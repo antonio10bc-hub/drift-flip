@@ -152,7 +152,7 @@ export function makeCar(part) {
   }
   function cycle(k, dir) { const ks = Object.keys(MODULES[k].v); cfg[k] = ks[(ks.indexOf(cfg[k]) + dir + ks.length) % ks.length]; build(); }
   build();
-  return { car, tilt, inner, body, wheels, tailM, tipL, tipR, exL, exR, get cfg() { return cfg; }, cycle, set(k, v) { cfg[k] = v; build(); }, random() { for (const k of ORDER) { const ks = Object.keys(MODULES[k].v); cfg[k] = ks[Math.random() * ks.length | 0]; } build(); }, build };
+  return { car, tilt, inner, body, wheels, tailM, tipL, tipR, exL, exR, get cfg() { return cfg; }, cycle, set(k, v) { cfg[k] = v; build(); }, load(o) { for (const k of ORDER) if (o && o[k] in MODULES[k].v) cfg[k] = o[k]; build(); }, random() { for (const k of ORDER) { const ks = Object.keys(MODULES[k].v); cfg[k] = ks[Math.random() * ks.length | 0]; } build(); }, build };
 }
 
 // ---------- taller: panel con ◀ ▶ por módulo (tecla G lo abre/cierra) ----------
@@ -163,13 +163,35 @@ export function makeGarage(C) {
   const css = document.createElement('style');
   css.textContent = `#garage h2{font:400 16px var(--font);color:var(--pink);margin:0 0 8px}#garage .r{display:grid;grid-template-columns:auto 22px 104px 22px;align-items:center;gap:4px;margin:2px 0}
 #garage .k{color:var(--cyan);padding-right:8px}#garage .v{text-align:center;color:var(--yellow)}#garage button{font:400 11px var(--font);background:var(--ink);color:var(--txt);border:2px solid #3a3a52;cursor:pointer;padding:2px 0}
-#garage button:hover{border-color:var(--yellow)}#garage .rnd{width:100%;margin-top:8px;padding:5px}#garage p{margin:8px 0 0;font-size:9px;color:#a8acb8}`;
+#garage button:hover{border-color:var(--yellow)}#garage .rnd{width:100%;margin-top:8px;padding:5px}#garage p{margin:8px 0 0;font-size:9px;color:#a8acb8}
+#garage h3{font:400 12px var(--font);color:var(--cyan);margin:12px 0 6px}#garage .sv{display:flex;gap:4px}#garage input{flex:1;min-width:0;font:400 11px var(--font);background:#1c1c2c;color:var(--txt);border:2px solid #3a3a52;padding:3px 6px}
+#garage input:focus{outline:none;border-color:var(--yellow)}#garage .sv button{padding:2px 8px}#garage .pr{display:grid;grid-template-columns:1fr 26px;gap:4px;margin-top:4px}#garage .pr button:first-child{text-align:left;padding:3px 6px;color:var(--yellow)}`;
   document.head.append(css); document.body.append(el);
+  // combinaciones guardadas (en este navegador)
+  let presets = []; try { presets = JSON.parse(localStorage.getItem('driftflip.presets') || '[]'); } catch {}
+  const savePresets = () => { try { localStorage.setItem('driftflip.presets', JSON.stringify(presets)); } catch {} };
+  const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const render = () => {
-    el.innerHTML = '<h2>TALLER <small style="font-size:9px;color:#a8acb8">v4</small></h2>' + ORDER.map((k, i) => `<div class="r"><span class="k">${i < 10 ? (i + 1) % 10 + ' ' : ''}${MODULES[k].label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${C.cfg[k].toUpperCase()}</span><button data-k="${k}" data-d="1">▶</button></div>`).join('')
-      + '<button class="rnd" data-r="1">ALEATORIO</button><p>G CERRAR · 1-0 CAMBIAN PIEZA<br>ARRASTRA PARA GIRAR · RUEDA ZOOM<br>W/S/A/D/ESPACIO/Q/E PARA PROBAR</p>';
+    el.innerHTML = '<h2>TALLER <small style="font-size:9px;color:#a8acb8">v5</small></h2>' + ORDER.map((k, i) => `<div class="r"><span class="k">${i < 10 ? (i + 1) % 10 + ' ' : ''}${MODULES[k].label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${C.cfg[k].toUpperCase()}</span><button data-k="${k}" data-d="1">▶</button></div>`).join('')
+      + '<button class="rnd" data-r="1">ALEATORIO</button>'
+      + '<h3>MIS COCHES</h3><div class="sv"><input id="gname" maxlength="18" placeholder="NOMBRE" autocomplete="off"><button data-save="1">GUARDAR</button></div>'
+      + (presets.length ? presets.map((p, i) => `<div class="pr"><button data-load="${i}">${esc(p.name)}</button><button data-del="${i}" title="Borrar">✕</button></div>`).join('') : '<p>AÚN NO HAS GUARDADO NINGUNO</p>')
+      + '<p>G CERRAR · 1-0 CAMBIAN PIEZA<br>ARRASTRA PARA GIRAR · RUEDA ZOOM<br>W/S/A/D/ESPACIO/Q/E PARA PROBAR</p>';
   };
-  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.r) C.random(); else C.cycle(b.dataset.k, +b.dataset.d); render(); b.blur(); });
+  const save = () => {
+    const inp = el.querySelector('#gname'), name = (inp.value.trim() || 'COCHE ' + (presets.length + 1)).toUpperCase();
+    const i = presets.findIndex(p => p.name === name), item = { name, cfg: { ...C.cfg } };
+    if (i >= 0) presets[i] = item; else presets.push(item); savePresets(); render();
+  };
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.save) save(); else if (d.load) C.load(presets[+d.load].cfg); else if (d.del) { presets.splice(+d.del, 1); savePresets(); }
+    else if (d.r) C.random(); else C.cycle(d.k, +d.d);
+    render(); b.blur();
+  });
+  // escribir el nombre no debe mover el coche ni cerrar el taller
+  el.addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT') return; e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') e.target.blur(); });
+  el.addEventListener('keyup', e => { if (e.target.tagName === 'INPUT') e.stopPropagation(); });
   addEventListener('keydown', e => {
     if (e.code === 'KeyG') { el.hidden = !el.hidden; if (!el.hidden) render(); return; }
     const m = e.code.match(/^Digit(\d)$/); if (!m || el.hidden) return;
