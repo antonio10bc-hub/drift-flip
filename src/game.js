@@ -244,7 +244,7 @@ for (let i = 0; i < 72; i++) { const a = i / 72 * TAU; const m = part(world, .5,
 
 // ---------- coche deportivo voxel modular (tipo Supra; piezas en src/car.js, taller con G) ----------
 const CAR = makeCar(part), { car, tilt, inner, body, wheels, tailM, tipL, tipR, exL, exR } = CAR; scene.add(car);
-makeGarage(CAR);
+const garageEl = makeGarage(CAR);
 const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.7), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: .32, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 
@@ -661,9 +661,55 @@ addEventListener('keydown', e => {
   if (!running && (e.code === 'KeyW' || e.code === 'Space')) start.click();
 });
 addEventListener('resize', resize); resize();
+// ---------- taller: el coche flota quieto en el sitio, cámara orbital con el ratón y los controles siguen animándolo ----------
+const GR = { lift: 0, yaw: 0, pitch: .25, dist: 8, spin: 0, trick: null, drag: null, on: false };
+canvas.addEventListener('pointerdown', e => { if (!garageEl.hidden) { GR.drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); } });
+canvas.addEventListener('pointermove', e => { if (!GR.drag) return; GR.yaw -= (e.clientX - GR.drag[0]) * .008; GR.pitch = clamp(GR.pitch + (e.clientY - GR.drag[1]) * .006, -.35, 1.3); GR.drag = [e.clientX, e.clientY]; });
+addEventListener('pointerup', () => { GR.drag = null; });
+canvas.addEventListener('wheel', e => { if (!garageEl.hidden) { GR.dist = clamp(GR.dist * (1 + Math.sign(e.deltaY) * .1), 4, 16); e.preventDefault(); } }, { passive: false });
+function garageStep(dt) {
+  const open = !garageEl.hidden;
+  if (!GR.on) {   // entrar: parar el coche en el suelo y olvidar estados de movimiento
+    GR.on = true; GR.yaw = camYaw.v + Math.PI * .8; GR.trick = null; GR.spin = 0;
+    S.grind = null; S.trick = null; S.vflip = null; S.drifting = false; S.combo = null; S.vx = S.vz = S.vy = S.w = 0;
+    S.y = groundH(S.x, S.z); S.grounded = true; S.pitch = S.lean = 0; elDrift.textContent = ''; elCombo.hidden = true;
+  }
+  const thr = K.KeyW || K.ArrowUp, brk = K.KeyS || K.ArrowDown, hb = K.Space;
+  const sIn = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0);
+  S.sSm += (sIn - S.sSm) * Math.min(1, dt * (sIn ? 7 : 10));
+  for (const [code, q] of [['KeyQ', true], ['KeyE', false]]) if (pressed[code] && open && !GR.trick) { GR.trick = { T: TR[pickTrick(q)], t: 0 }; blip(300, 600, .2, 'triangle', .3); }
+  pressed.KeyQ = pressed.KeyE = pressed.Space = pressed.KeyP = false;
+  GR.spin = hb ? GR.spin * Math.exp(-6 * dt) : clamp(GR.spin + ((thr ? 40 : 0) - (brk ? 30 : 0)) * dt - GR.spin * .6 * dt, -12, 60);   // velocidad virtual de las ruedas
+  GR.lift += ((open ? 2.4 : 0) - GR.lift) * Math.min(1, dt * 4);
+  if (!open && GR.lift < .03) { GR.on = false; GR.lift = 0; camPos.copy(camera.position); return false; }
+  let tR = 0, tP = 0, tY = 0;
+  if (GR.trick) { const T = GR.trick.T; GR.trick.t += dt; const p = clamp(GR.trick.t / T.dur, 0, 1), e = (1 - (1 - p) ** 2.4) * TAU; tR = (T.roll || 0) * e; tP = (T.pitch || 0) * e; tY = (T.yaw || 0) * e; if (p >= 1) GR.trick = null; }
+  const lT = S.sSm * -.08 * clamp(GR.spin / 20, 0, 1) + (hb ? S.sSm * .1 : 0), pT = thr ? -.05 : brk ? .06 : 0;
+  S.leanV += (140 * (lT - S.lean) - 11 * S.leanV) * dt; S.lean += S.leanV * dt;
+  S.pitchV += (140 * (pT - S.pitch) - 11 * S.pitchV) * dt; S.pitch += S.pitchV * dt;
+  const t = performance.now() / 1000, bob = Math.sin(t * 1.6) * .08;
+  car.position.set(S.x, S.y + GR.lift + bob, S.z); car.rotation.y = S.yaw + (hb ? S.sSm * .35 : 0);
+  tilt.rotation.set(S.pitch + tP, tY, S.lean + tR); body.scale.set(1, 1, 1); body.position.y = 0;
+  for (const w of wheels) { w.sp.rotation.x += GR.spin * dt / .36; if (w.front) w.piv.rotation.y = S.sSm * .45; }
+  tailM.color.setHex(brk || hb ? 0xff3040 : 0x9a1a28);
+  const fx = Math.sin(car.rotation.y), fz = Math.cos(car.rotation.y);
+  if (thr && GR.spin > 25) for (const ex of [exL, exR]) spawn([0xffffff, 0xffe070, 0xff8a20][Math.random() * 3 | 0], ex.getWorldPosition(V()), V(-fx * 8 + rnd(-1, 1), rnd(0, 1.5), -fz * 8 + rnd(-1, 1)), .15, rnd(.2, .4), { basic: true });
+  if (hb && GR.spin > 4) for (const k of [1, -1]) if (Math.random() < .5) spawn(smokeCols[Math.random() * 3 | 0], toWorld(k * .88, -GR.lift - bob, -1.4).setY(S.y + GR.lift + bob + .1), V(rnd(-1, 1) - fx * 2, rnd(.5, 1.5), rnd(-1, 1) - fz * 2), rnd(.5, .8), rnd(.3, .55), { drag: 1.5, grow: true });
+  if (GR.trick) for (const tp of [tipL, tipR]) spawn(0xf4f4ff, tp.getWorldPosition(V()), V(), .35, .22, { basic: true });
+  const sh = groundH(S.x, S.z); shadow.position.set(S.x, sh + .05, S.z); shadow.rotation.z = car.rotation.y; shadow.scale.setScalar(.85); shadow.material.opacity = .25;
+  if (!GR.drag && open) GR.yaw += dt * .12;   // giro lento si no se toca
+  const c = V(S.x, S.y + GR.lift + .8, S.z), d = GR.dist * Math.cos(GR.pitch);
+  const cp = c.clone().add(V(Math.sin(GR.yaw) * d, Math.sin(GR.pitch) * GR.dist, Math.cos(GR.yaw) * d));
+  cp.y = Math.max(cp.y, groundH(cp.x, cp.z) + .5);
+  camera.position.lerp(cp, Math.min(1, dt * (open ? 8 : 3))); camera.lookAt(c);
+  camera.fov += (55 - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); sky.position.copy(camera.position);
+  post.uniforms.uVig.value = .28; elSpd.firstChild.nodeValue = 0;
+  if (AC && !muted) { eng.frequency.setTargetAtTime(55 + GR.spin * 2.2, AC.currentTime, .05); eng2.frequency.setTargetAtTime(55 + GR.spin * 2.2, AC.currentTime, .05); engF.frequency.setTargetAtTime(thr ? 1400 : 600, AC.currentTime, .1); skG.gain.setTargetAtTime(hb && GR.spin > 4 ? .2 : 0, AC.currentTime, .05); }
+  return true;
+}
 function frame(now) {
   const dt = Math.min(.033, (now - last) / 1000); last = now;
-  if (running) step(dt);
+  if (running && !((!garageEl.hidden || GR.on) && garageStep(dt))) step(dt);
   else { camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, .8, S.z); car.position.set(S.x, 0, S.z); sky.position.copy(camera.position); }
   updParts(dt);
   gl.setRenderTarget(target); gl.render(scene, camera); gl.setRenderTarget(null); gl.render(postScene, postCam);

@@ -167,7 +167,7 @@ export function makeGarage(C) {
   document.head.append(css); document.body.append(el);
   const render = () => {
     el.innerHTML = '<h2>TALLER</h2>' + ORDER.map((k, i) => `<div class="r"><span class="k">${i < 10 ? (i + 1) % 10 + ' ' : ''}${MODULES[k].label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${C.cfg[k].toUpperCase()}</span><button data-k="${k}" data-d="1">▶</button></div>`).join('')
-      + '<button class="rnd" data-r="1">ALEATORIO</button><p>G CERRAR · 1-0 CAMBIAN PIEZA</p>';
+      + '<button class="rnd" data-r="1">ALEATORIO</button><p>G CERRAR · 1-0 CAMBIAN PIEZA<br>ARRASTRA PARA GIRAR · RUEDA ZOOM<br>W/S/A/D/ESPACIO/Q/E PARA PROBAR</p>';
   };
   el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.r) C.random(); else C.cycle(b.dataset.k, +b.dataset.d); render(); b.blur(); });
   addEventListener('keydown', e => {
