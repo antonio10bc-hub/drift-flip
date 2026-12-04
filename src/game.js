@@ -58,14 +58,6 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.Sha
     c = mix(c, vec3(1.,.96,.8), step(.9975, s)) + vec3(1.,.85,.5) * floor(smoothstep(.95, .998, s) * 4.) / 4. * .25;
     if (vD.y < 0.) c = hor; gl_FragColor = vec4(c, 1.); }` }));
 scene.add(sky);
-const clouds = new THREE.Group(); scene.add(clouds);
-for (let i = 0; i < 34; i++) {
-  const g = new THREE.Group(), a = rnd(0, TAU), r = rnd(300, 700);
-  g.position.set(Math.cos(a) * r, rnd(110, 240), Math.sin(a) * r);
-  const n = 4 + (Math.random() * 6 | 0), s = rnd(10, 22);
-  for (let k = 0; k < n; k++) part(g, s * rnd(.8, 1.8), s * rnd(.4, .8), s * rnd(.8, 1.5), 0, rnd(-1.4, 1.4) * s, rnd(0, .5) * s, rnd(-.8, .8) * s, false, mat(k % 3 ? 0xffffff : 0xe4eefa, false));
-  clouds.add(g);
-}
 
 // ---------- suelo ----------
 const TN = 32, td = new Uint8Array(TN * TN * 4);
@@ -197,7 +189,7 @@ kicker(80, -26, 0, 7, 9, 2.2); rail(80, -12, 80, 24, 1.4); rail(68, -22, 68, 22,
 // (-80,0) gran salto que cae a un cuarto de tubo
 kicker(-80, -26, 0, 10, 13, 3.4); qp(-80, 14, 0, 26, 7.5); rail(-96, -20, -96, 20, 1.2);
 // (80,80) jardín de barras: rectas, una en S y bordillo
-railPath([[58, 72, 1], [70, 72, 1], ...arcPts(78, 80, 8, -Math.PI / 2, Math.PI / 2, 1, 1, 14).slice(1), [100, 88, 1.6]]); block(80, 80, 30, 5, .45, 0xc4c4cc); rail(66, 96, 94, 96, .9); kicker(52, 72, Math.PI / 2, 5, 5, 1.1);
+railPath(arcPts(80, 120, 50, -Math.PI * .72, -Math.PI * .28, 1, 1.6, 20)); block(80, 80, 30, 5, .45, 0xc4c4cc); rail(66, 96, 94, 96, .9); kicker(52, 72, Math.PI / 2, 5, 5, 1.1);
 // (-80,80) bol: dos cuartos de tubo enfrentados con rampa al centro
 qp(-80, 89, 0, 40, 7); qp(-80, 71, Math.PI, 40, 7); kicker(-96, 80, Math.PI / 2, 6, 6, 1.4); rail(-66, 74, -66, 86, 1.1);
 // (80,-80) barra larga con rampa de entrada
@@ -207,25 +199,25 @@ kicker(-80, -104, 0, 8, 10, 2.4); kicker(-80, -56, Math.PI, 8, 10, 2.4); rail(-8
 // --- anillo exterior de parques con alturas ---
 // (160,0) terrazas: suelo → 4 m → 8 m, y una barra que baja desde arriba hasta la calle
 slope(160, -27, 0, 10, 16, 4); platform(160, -1, 40, 20, 4); slope(148, 9, 0, 10, 16, 4, 4); platform(150, 29, 20, 8, 8);
-railPath([[150, 29, 9.1], [162, 29, 9], [170, 33, 8.6], [175, 38, 8], [182, 40, 7], [200, 40, 4.5], [230, 40, 2], [262, 40, 1.2]]);
+railPath([[150, 29, 9.1], [165, 29, 9], [177, 31, 8.5], [187, 35, 7.6], [196, 39, 6.4], [206, 40, 5], [235, 40, 2.2], [262, 40, 1.2]]);
 rail(134, -20, 134, 24, 1.3);
 // (-160,0) barra larga en S entre pilares, a ras de suelo
-railPath([...arcPts(-148, -14, 12, 2 * Math.PI, Math.PI, 1.2, 1.2, 16), ...arcPts(-172, -14, 12, 0, Math.PI, 1.2, 1.6, 16).slice(1), [-184, 20, 2.2]]);
+railPath(Array.from({ length: 27 }, (_, i) => { const z = -26 + i * 2; return [-160 + Math.sin(z / 14) * 6, z, 1.2 + (i / 26) * .8]; }));
 block(-172, -14, 3, 3, 9, 0x8e8e9a); block(-148, -14, 3, 3, 9, 0x8e8e9a);
 kicker(-160, -40, 0, 8, 8, 1.8);
 // (0,160) megarrampa: 30 m hasta 10 m, hueco y rampa de caída
 kicker(0, 122, 0, 12, 28, 10); slope(0, 196, Math.PI, 16, 24, 7);
 rail(-14, 150, -14, 186, 1.2); rail(14, 150, 14, 186, 1.2);
 // (0,-160) aro de grind alrededor de una torre de 6 m con rampa de subida y barra de bajada
-railPath(arcPts(0, -160, 18, 0, TAU, 1.3, 1.3, 40).slice(0, -1), true); platform(0, -160, 14, 14, 6);
-slope(0, -188, 0, 6, 21, 6); kicker(-24, -160, Math.PI / 2, 6, 5, 1.6); rail(7, -164, 26, -164, 6.6, 1.3);
+railPath(arcPts(0, -160, 24, -Math.PI / 4, Math.PI / 4, 1.3, 1.3, 14)); railPath(arcPts(0, -160, 24, Math.PI * .75, Math.PI * 1.25, 1.3, 1.3, 14)); platform(0, -160, 14, 14, 6);
+slope(0, -188, 0, 6, 21, 6); kicker(-40, -160, Math.PI / 2, 6, 6, 1.8); rail(5, -167, 5, -192, 6.6, 1.3);
 // (160,-160) azotea a 6 m con barras arriba y caída a un cuarto de tubo
 slope(136, -178, Math.PI / 2, 10, 14, 6); platform(162, -170, 24, 26, 6); rail(155, -180, 155, -160, 7); rail(170, -180, 170, -160, 7.3);
 qp(160, -134, 0, 30, 7);
 // (-160,160) half pipe gigante
 halfpipe(-160, 160, true, 30, 16, 13);
 // (160,160) circuito de barras curvas
-railPath(arcPts(160, 160, 20, -Math.PI * .9, Math.PI * .9, 1, 3.2, 36)); railPath(arcPts(160, 160, 11, Math.PI * .1, Math.PI * 1.9, 1, 1, 24));
+railPath(arcPts(160, 200, 40, -Math.PI * .75, -Math.PI * .25, 1, 3.2, 24)); railPath(arcPts(160, 110, 40, Math.PI * .3, Math.PI * .7, 1, 1, 16));
 // (-160,-160) escalera de plataformas
 platform(-170, -170, 20, 20, 3); platform(-170, -138, 20, 14, 6); slope(-170, -192, 0, 8, 12, 3); slope(-170, -160, 0, 8, 15, 3, 3);
 rail(-162, -138, -136, -138, 7, 1.2); rail(-184, -178, -184, -134, 1.2, 4);
@@ -427,11 +419,22 @@ function snapRail(dt) {
   if (S.vy > 1 || S.railCd > 0) return false;
   for (const r of rails) {
     const n = railNear(r, S.x, S.z); if (!n) continue;
-    const t = r.closed ? n.s : clamp(n.s, .3, r.len - .3), q = railAt(r, t), px = q.x, pz = q.z, d = Math.hypot(S.x - px, S.z - pz), yb = q.h - .25;
-    // imán: cayendo cerca y por encima de la barra, el coche se desliza hacia ella
-    if (d < 3.6 && S.y > yb - .3 && S.y < yb + 5) { const k = Math.min(1, dt * 7); S.x += (px - S.x) * k; S.z += (pz - S.z) * k; }
-    if (d > 2.8) continue;
+    let t = r.closed ? n.s : clamp(n.s, .3, r.len - .3), q = railAt(r, t);
+    const Fx = Math.sin(S.yaw), Fz = Math.cos(S.yaw), Rx = -Fz, Rz = Fx, wx = S.x - q.x, wz = S.z - q.z;
+    const cr = q.dx * Fz - q.dz * Fx;   // seno del ángulo entre barra y coche
+    let off, lat;
+    if (Math.abs(cr) < .35) {   // casi paralela: imán lateral hacia la barra
+      lat = -(wx * Rx + wz * Rz); off = 0;
+      if (Math.abs(lat) < 3.6 && S.y > q.h - .55 && S.y < q.h + 5) { const k = Math.min(1, dt * 7); S.x += Rx * lat * k; S.z += Rz * lat * k; }
+    } else {   // cruzada: dónde corta la barra al eje del coche
+      const tc = (wx * Fz - wz * Fx) / cr; off = (wx * q.dz - wz * q.dx) / cr; lat = 0;
+      if (Math.abs(tc) > 3) continue; t = r.closed ? t + tc : clamp(t + tc, .3, r.len - .3); q = railAt(r, t);
+    }
+    if (Math.abs(lat) > 2.8 || Math.abs(off) > 2.4) continue;
+    const yb = q.h - .25;
     if (!(S.prevY >= yb - .6 && S.y <= yb + .7)) continue;
+    // eje de apoyo: delantero, centro o trasero según dónde cae la barra (en paralelo: cayendo en picado = morro, a medio truco = cola)
+    let axle = Math.abs(cr) < .35 ? (S.trick && !S.trick.done ? -1.4 : S.vy < -8 ? 1.4 : 0) : off > .7 ? 1.4 : off < -.7 ? -1.4 : 0;
     if (S.trick && !S.trick.done) { if (S.trick.t / S.trick.T.dur < .5) continue; finishTrick(); }
     const vd = S.vx * q.dx + S.vz * q.dz; let dir = Math.sign(vd);
     if (Math.abs(vd) < 3) dir = Math.sign(Math.sin(S.yaw) * q.dx + Math.cos(S.yaw) * q.dz) || 1;
@@ -441,9 +444,10 @@ function snapRail(dt) {
       spd = Math.min(75, spd + (S.railTrick ? 11 : 6)); S.boost = .7; pop('¡ACELERÓN!', '#ff8a30'); blip(200, 900, .3, 'sawtooth', .25);
     }
     S.railTrick = false;
-    S.grind = { r, dir, t, spd, slide, side: Math.sign(a) || 1, back: Math.abs(a) >= 2.4 };
-    S.trick = null; S.vflip = null; S.grounded = false; S.vy = 0; S.x = px; S.z = pz; S.y = yb; S.drifting = false;
-    addCombo(slide ? 'BOARDSLIDE' : 'GRIND', 150); S.compV += 2; S.trauma = Math.min(1, S.trauma + .15);
+    S.grind = { r, dir, t, spd, slide, side: Math.sign(a) || 1, back: Math.abs(a) >= 2.4, axle };
+    S.trick = null; S.vflip = null; S.grounded = false; S.vy = 0; S.x = q.x - Fx * axle; S.z = q.z - Fz * axle; S.y = yb; S.drifting = false;
+    const GN = axle > 0 ? (slide ? 'NOSESLIDE' : 'NOSEGRIND') : axle < 0 ? (slide ? 'TAILSLIDE' : '5-0 GRIND') : (slide ? 'BOARDSLIDE' : 'GRIND');
+    addCombo(GN, axle ? 200 : 150); S.compV += 2; S.trauma = Math.min(1, S.trauma + .15);
     blip(900, 400, .15, 'square', .3);
     return true;
   }
@@ -471,12 +475,13 @@ function step(dt) {
     let q = railAt(r, g.t);
     g.spd = clamp(g.spd + ((thr ? 5 : 0) - 1.2 - G * q.dh * g.dir * .5) * dt, 5, 75); g.t += g.dir * g.spd * dt;   // cuesta abajo acelera
     if (r.closed) g.t = ((g.t % r.len) + r.len) % r.len;
-    q = railAt(r, g.t); S.x = q.x; S.z = q.z; S.y = q.h - .25;
+    q = railAt(r, g.t);
     const base = Math.atan2(q.dx * g.dir, q.dz * g.dir) + (g.slide ? g.side * Math.PI / 2 : g.back ? Math.PI : 0);
     S.yaw += angDiff(base, S.yaw) * Math.min(1, dt * 14); S.w = 0;
+    S.x = q.x - Math.sin(S.yaw) * g.axle; S.z = q.z - Math.cos(S.yaw) * g.axle; S.y = q.h - .25;
     S.vx = q.dx * g.dir * g.spd; S.vz = q.dz * g.dir * g.spd; S.vy = q.dh * g.dir * g.spd;
     S.combo.pts += (120 + g.spd * 3) * dt;
-    const cp = V(S.x, q.h + .1, S.z);
+    const cp = V(q.x, q.h + .1, q.z);
     for (let i = 0; i < 3; i++) spawn(i ? 0xffe070 : 0xffffff, cp, V(-S.vx * .25 + rnd(-3, 3), rnd(1, 5), -S.vz * .25 + rnd(-3, 3)), .35, .13, { g: 22, basic: true });
     if (pressed.Space) {   // bajarse de la barra
       S.grind = null; S.vy = 7; S.railCd = .3; const k = -sIn * 7; S.vx += rx * k; S.vz += rz * k; blip(300, 500, .15, 'triangle', .3);
@@ -495,7 +500,7 @@ function step(dt) {
       const gt = hb ? .8 : S.drifting ? 2.3 : 13;
       S.grip = gt < S.grip ? gt : S.grip + (gt - S.grip) * Math.min(1, dt * 2.5);
       vl *= Math.exp(-S.grip * dt);
-      if (hb || S.drifting) { const m = spd0 * (1 - (hb ? .3 : .1) * dt); if (Math.abs(vf) > 2) vf = Math.sign(vf) * Math.sqrt(Math.max(0, m * m - vl * vl)); }
+      if (hb || S.drifting) { const m = spd0 * (1 - (hb ? .3 : .1) * dt); if (vf > 2) vf = Math.sqrt(Math.max(0, m * m - vl * vl)); }
     } else {
       if (!S.vflip) S.w += (S.sSm * 1.6 - S.w) * Math.min(1, dt * 3);
       vf -= vf * .05 * dt;
@@ -552,8 +557,8 @@ function step(dt) {
 
   // derrape
   fx = Math.sin(S.yaw); fz = Math.cos(S.yaw); vf = S.vx * fx + S.vz * fz; vl = S.vx * -fz + S.vz * fx;
-  const spd = Math.hypot(S.vx, S.vz), slip = Math.atan2(Math.abs(vl), Math.abs(vf) + .01);
-  if (!S.drifting && S.grounded && spd > 9 && (slip > .22 || (hb && Math.abs(S.sSm) > .3 && slip > .1))) { S.drifting = true; S.driftT = 0; S.driftScore = 0; S.noDrift = 0; }
+  const spd = Math.hypot(S.vx, S.vz), slip = Math.atan2(Math.abs(vl), vf + .01);   // marcha atrás da > 90°: no es derrape
+  if (!S.drifting && S.grounded && spd > 9 && vf > 4 && (slip > .22 || (hb && Math.abs(S.sSm) > .3 && slip > .1))) { S.drifting = true; S.driftT = 0; S.driftScore = 0; S.noDrift = 0; }
   if (S.drifting && !S.grounded) endDrift(true);   // en el aire, en barra o en un tubo no se acumula derrape
   if (S.drifting) {
     const [gx, gz] = gradH(S.x, S.z);
@@ -561,7 +566,7 @@ function step(dt) {
   }
   if (S.drifting) {
     S.driftT += dt; S.driftScore += slip * spd * dt * 14;
-    if (slip < .1 || spd < 5 || (slip > 1.35 && !hb)) { S.noDrift += dt; if (S.noDrift > .25) endDrift(true); } else S.noDrift = 0;
+    if (slip < .1 || spd < 5 || vf < 1 || (slip > 1.35 && !hb)) { S.noDrift += dt; if (S.noDrift > .25) endDrift(true); } else S.noDrift = 0;
   }
   const lvl = !S.drifting ? 0 : S.driftT > 2.6 ? 2 : S.driftT > 1.1 ? 1 : 0;
 
@@ -569,7 +574,7 @@ function step(dt) {
   const aF = (vf - S.prevVf) / Math.max(dt, 1e-3); S.prevVf = vf;
   let pT;
   if (S.vflip) { const p = clamp(S.vflip.t / S.vflip.dur, 0, 1); pT = -(1 - 2 * p) * 1.25; }
-  else pT = S.grounded ? clamp(-aF * .006, -.1, .1) : S.grind ? 0 : clamp(-Math.atan2(S.vy, Math.max(spd, 5)) * .5, -.4, .4);
+  else pT = S.grounded ? clamp(-aF * .006, -.1, .1) : S.grind ? S.grind.axle * .09 : clamp(-Math.atan2(S.vy, Math.max(spd, 5)) * .5, -.4, .4);
   const lT = S.grind ? Math.sin(performance.now() / 120) * .05 : S.grounded ? clamp(S.w * vf * .005 + (S.drifting ? -Math.sign(vl) * .06 : 0), -.14, .14) : 0;
   S.pitchV += (140 * (pT - S.pitch) - 11 * S.pitchV) * dt; S.pitch += S.pitchV * dt;
   S.leanV += (140 * (lT - S.lean) - 11 * S.leanV) * dt; S.lean += S.leanV * dt;
@@ -589,7 +594,7 @@ function step(dt) {
     const wp = toWorld(k ? -.88 : .88, 0, -1.4);
     if (slide) {
       skidSeg(k, wp);
-      if (Math.random() < (burn ? .9 : clamp(slip * 2.5 + (hb ? .4 : 0), .25, 1))) spawn(smokeCols[Math.random() * 3 | 0], wp.clone().setY(wp.y + .3), V(S.vx * .15 + rnd(-1.5, 1.5), rnd(1, 2.6), S.vz * .15 + rnd(-1.5, 1.5)), rnd(.6, 1), rnd(.45, .85), { drag: 1.5, grow: true });
+      if (Math.random() < .62 * (burn ? .9 : clamp(slip * 2.5 + (hb ? .4 : 0), .25, 1))) spawn(smokeCols[Math.random() * 3 | 0], wp.clone().setY(wp.y + .3), V(S.vx * .15 + rnd(-1.5, 1.5), rnd(1, 2.4), S.vz * .15 + rnd(-1.5, 1.5)), rnd(.5, .85), rnd(.38, .7), { drag: 1.5, grow: true });
       if (lvl) for (let i = 0; i < 2; i++) spawn(lvl === 2 ? (i ? 0xffb030 : 0xff6a20) : (i ? 0x8ad8f0 : 0x3a8af0), wp.clone().setY(wp.y + .15), V(-fx * 6 + rnd(-3, 3), rnd(2, 6), -fz * 6 + rnd(-3, 3)), .3, .14, { g: 20, basic: true });
     } else skLast[k] = null;
   }
@@ -690,7 +695,7 @@ function frame(now) {
   const dt = Math.min(.033, (now - last) / 1000); last = now;
   if (running) step(dt);
   else { camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, .8, S.z); car.position.set(S.x, 0, S.z); sky.position.copy(camera.position); }
-  updParts(dt); clouds.rotation.y += dt * .004;
+  updParts(dt);
   gl.setRenderTarget(target); gl.render(scene, camera); gl.setRenderTarget(null); gl.render(postScene, postCam);
   requestAnimationFrame(frame);
 }
