@@ -121,7 +121,10 @@ export function buildCity({ world, scene, boxes, surfs, grad, LOT, PARK, railPat
   const ship = (sx, sz, L) => {
     B.box(L, 10, 24, 0x1f2f4a, sx, 5, sz); B.box(L + .2, 3, 24.2, 0xb8342a, sx, .5, sz, 0, false); B.box(L * .98, .6, 23, 0xe8ecf0, sx, 10.2, sz, 0, false);
     B.box(12, 16, 20, 0xf0f0e8, sx + L / 2 - 12, 18, sz); B.box(12.2, 1.4, 20.2, 0x3a6a9a, sx + L / 2 - 12, 22, sz, 0, false);
-    for (let a = -L / 2 + 8; a < L / 2 - 22; a += 6.4) for (let b = -1; b <= 1; b++) { const n = 1 + (Math.random() * 3 | 0); for (let y = 0; y < n; y++) container(a + sx, 10.3 + y * 2.6, sz + b * 7.5, Math.PI / 2, pick(CONT), false); }
+    for (let a = -L / 2 + 8; a < L / 2 - 22; a += 6.4) for (let b = -1; b <= 1; b++) { const n = 1 + (Math.random() * 3 | 0); for (let y = 0; y < n; y++) container(a + sx, 10.3 + y * 2.6, sz + b * 7.5, Math.PI / 2, pick(CONT), false);
+      boxes.push({ x: a + sx, z: sz + b * 7.5, hw: 1.3, hd: 3.1, h: 10.3 + n * 2.6, floor: true }); }
+    // colisión: cubierta transitable (se aterriza desde la barra o el cable) y puente de mando para wallride
+    boxes.push({ x: sx, z: sz, hw: L / 2, hd: 12, h: 10.5, floor: true }, { x: sx + L / 2 - 12, z: sz, hw: 6, hd: 10, h: 26, floor: false });
   };
   // (-240) funbox de contenedores: rampa, plataforma de 2 alturas y barra de bajada
   ramp(-266, -240, Math.PI / 2, 10, 13, 5.2, 0, CR, false);

@@ -1,7 +1,7 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=13';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT } from './city.js?v=14';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT } from './city.js?v=15';
 THREE.ColorManagement.enabled = false;
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;   // a - b en (-π, π]
@@ -376,7 +376,7 @@ let S;
 function reset() {
   S = { x: 0, z: -104, y: 0, yaw: 0, vx: 0, vz: 0, vy: 0, w: 0, grounded: true, grip: 13, sSm: 0, drifting: false, driftT: 0, driftScore: 0, noDrift: 0,
     boost: 0, trick: null, gvy: 0, trauma: 0, comp: 0, compV: 0, pitch: 0, pitchV: 0, lean: 0, leanV: 0, prevVf: 0, launch: 0, airT: 0,
-    surfP: 0, surfR: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, multBump: 0, lip: null, airYaw: 0, spinK: 0, sinceDone: 9, slip: 0 };
+    surfP: 0, surfR: 0, camRef: 0, camOcc: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, multBump: 0, lip: null, airYaw: 0, spinK: 0, sinceDone: 9, slip: 0 };
   skLast[0] = skLast[1] = null;
   for (const c of cones) { c.fly = false; c.g.position.copy(c.home); c.g.rotation.set(0, 0, 0); }
   if (typeof CITY !== 'undefined') CITY.brk.restore();
@@ -626,7 +626,9 @@ function step(dt) {
     else if (!blocked(S.x, nz)) { S.z = nz; hitImp = Math.abs(S.vx); S.vx *= -.3; }
     else { hitImp = Math.hypot(S.vx, S.vz); S.vx *= -.3; S.vz *= -.3; }
     if (Math.abs(S.x) > WORLD) { S.x = clamp(S.x, -WORLD, WORLD); hitImp = Math.max(hitImp, Math.abs(S.vx)); S.vx *= -.4; }
-    if (S.z > WORLD || S.z < -SOUTH_LIMIT) { S.z = clamp(S.z, -SOUTH_LIMIT, WORLD); hitImp = Math.max(hitImp, Math.abs(S.vz)); S.vz *= -.4; }
+    // el borde del muelle es un muro a ras de suelo; por el aire (saltos, barra del barco, cable de la grúa) se puede pasar sobre el agua
+    const zMin = S.grounded && S.y < .5 ? -SOUTH_LIMIT : -470;
+    if (S.z > WORLD || S.z < zMin) { S.z = clamp(S.z, zMin, WORLD); hitImp = Math.max(hitImp, Math.abs(S.vz)); S.vz *= -.4; }
 
     // cuarto de tubo: al cruzar la zona casi vertical sale hacia arriba y vuelve a caer en la curva
     if (S.grounded) for (const sf of surfs) {
@@ -649,7 +651,7 @@ function step(dt) {
     if (!S.grounded) {
       S.airT += dt; S.vy -= G * dt; S.y += S.vy * dt;
       if (S.trick && !S.trick.done) { S.trick.t += dt; if (S.trick.t >= S.trick.T.dur) finishTrick(); }
-      if (!snapRail(dt) && S.y <= h) land(h);
+      if (!snapRail(dt) && S.y <= h) { if (S.z < -SOUTH_LIMIT - .2 && h < .5) { splash(); return; } land(h); }
     } else S.airT = 0;
   }
   if (S.grind && S.trick) S.trick = null;
@@ -752,9 +754,33 @@ function step(dt) {
   const velYaw = spd > 3 ? Math.atan2(S.vx, S.vz) : S.yaw;
   let dyaw = angDiff(velYaw, S.yaw); if (vf < -1 || S.grind) dyaw = 0;
   if (!S.vflip) camYaw.v += angDiff(S.yaw + dyaw * .55 + (S.grind && S.grind.slide ? -S.grind.side * Math.PI / 2 : 0), camYaw.v) * Math.min(1, dt * 5);
-  const dist = 7 + spd * .06 + (S.vflip ? 4 : 0), cf = V(Math.sin(camYaw.v), 0, Math.cos(camYaw.v));
-  const tp = V(S.x, S.y, S.z).addScaledVector(cf, -dist); tp.y = (S.vflip ? S.y * .45 + 6 : S.y * .7 + 3) + spd * .015;
-  camPos.lerp(tp, Math.min(1, dt * 7)); camPos.y = Math.max(camPos.y, groundH(camPos.x, camPos.z) + 1.2);
+  // altura de referencia: la del último apoyo (suelo, barra, pared). En el aire no sube del todo para que el salto se note, pero nunca se queda más de 6 m por debajo
+  const sup = S.grounded || S.grind || S.wall, refT = sup ? S.y : clamp(S.camRef, S.y - 6, S.y);
+  S.camRef += (refT - S.camRef) * Math.min(1, dt * (sup || refT < S.camRef ? 5 : 8));
+  const dist = 7 + spd * .06 + (S.vflip ? 4 : 0), look = V(S.x, S.y + 1.1, S.z);
+  let camY = (S.vflip ? S.camRef + 6 + (S.y - S.camRef) * .45 : S.camRef + 3 + (S.y - S.camRef) * .6) + spd * .015;
+  let camAt = a => V(S.x - Math.sin(camYaw.v + a) * dist, camY, S.z - Math.cos(camYaw.v + a) * dist);
+  if (S.grind) {   // en barra: detrás según la barra; en curvas cerradas (espiral de la torre) se abre hacia fuera de la curva
+    const g = S.grind, at = k => railAt(g.r, g.r.closed ? g.t - g.dir * dist * k : clamp(g.t - g.dir * dist * k, 0, g.r.len));
+    const c0 = at(0), q = at(1), m = at(.5); let nx = m.x - (q.x + S.x) / 2, nz = m.z - (q.z + S.z) / 2; const sg = Math.hypot(nx, nz);
+    const b = clamp((sg - .2) * 1.2, 0, .95);   // ángulo de apertura según lo cerrada que sea la curva (hasta ~55°)
+    if (sg > .01) { nx /= sg; nz /= sg; } camY += b * 3;   // y algo más alta, para ver por encima de las vueltas de la barra
+    const bx = (-c0.dx * g.dir * Math.cos(b) + nx * Math.sin(b)) * dist, bz = (-c0.dz * g.dir * Math.cos(b) + nz * Math.sin(b)) * dist;
+    camAt = a => V(S.x + bx * Math.cos(a) + bz * Math.sin(a), camY, S.z - bx * Math.sin(a) + bz * Math.cos(a));
+  }
+  // si detrás hay una torre o un edificio, gira la cámara hacia el lado libre más cercano (p. ej. por fuera de la espiral)
+  camNear(S.x, S.z, dist + 4);
+  let occT = 0;
+  if (segHit(look, camAt(0)) < 1) {   // detrás está tapado: el ángulo libre más cercano al actual
+    occT = S.camOcc;
+    for (const a of [.4, -.4, .8, -.8, 1.2, -1.2, 1.6, -1.6, 2.1, -2.1].sort((p, q) => Math.abs(p - S.camOcc) - Math.abs(q - S.camOcc) + (Math.abs(p) - Math.abs(q)) * .3))
+      if (segHit(look, camAt(a)) >= 1) { occT = a; break; }
+  }
+  S.camOcc += (occT - S.camOcc) * Math.min(1, dt * 4); if (Math.abs(S.camOcc) < .005) S.camOcc = 0;
+  if (S.grind && S.camLast) camPos.add(V(S.x, S.y, S.z).sub(S.camLast));   // en barra suaviza el desfase respecto al coche (si no, en la espiral corta por dentro de la torre)
+  S.camLast = V(S.x, S.y, S.z);
+  camPos.lerp(camAt(S.camOcc), Math.min(1, dt * 7)); camPos.y = Math.max(camPos.y, groundH(camPos.x, camPos.z) + 1.2);
+  pullIn(look, camPos);
   camLook.lerp(V(S.x + fx * 3, S.y + 1.1, S.z + fz * 3), Math.min(1, dt * 10));
   const tr = S.trauma * S.trauma;
   camera.position.copy(camPos).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(tr * .6));
@@ -852,6 +878,36 @@ function lipDrop(ok) {
   [S.x, S.z] = qpAt(sf, u, L.v); S.y = qpH(sf.R, u) + .1; S.vx = -sf.s * 4; S.vz = -sf.c * 4; S.vy = -2; S.railCd = .3; S.airT = 0; S.grounded = false;
   if (!ok) { loseCombo(); pop('¡TE CAÍSTE DEL BORDE!', '#d83a4a'); S.trauma = .8; blip(160, 40, .4, 'square', .5); }
 }
+// ---- cámara contra la geometría: segmento coche→cámara contra las cajas cercanas (edificios, torre, contenedores, barco) ----
+let camBoxes = [];
+function camNear(x, z, r) { camBoxes = boxes.filter(b => b.h > .8 && Math.abs(b.x - x) < b.hw + r && Math.abs(b.z - z) < b.hd + r); }
+function segHit(a, b, pad = .4) {   // fracción del recorrido a→b libre hasta la primera caja (1 = sin choque)
+  let best = 1; const D = [b.x - a.x, b.y - a.y, b.z - a.z], A = [a.x, a.y, a.z];
+  for (const o of camBoxes) {
+    const lo = [o.x - o.hw - pad, -1, o.z - o.hd - pad], hi = [o.x + o.hw + pad, o.h + pad, o.z + o.hd + pad];
+    if (A[0] > lo[0] && A[0] < hi[0] && A[2] > lo[2] && A[2] < hi[2] && A[1] < hi[1]) continue;   // el coche ya está dentro del margen
+    let t0 = 0, t1 = best, ok = true;
+    for (let k = 0; k < 3 && ok; k++) {
+      if (Math.abs(D[k]) < 1e-6) { ok = A[k] >= lo[k] && A[k] <= hi[k]; continue; }
+      let u = (lo[k] - A[k]) / D[k], v = (hi[k] - A[k]) / D[k]; if (u > v) [u, v] = [v, u];
+      t0 = Math.max(t0, u); t1 = Math.min(t1, v); ok = t0 <= t1;
+    }
+    if (ok && t0 < best) best = t0;
+  }
+  return best;
+}
+function pullIn(from, cam) {   // acerca la cámara al coche si algo se interpone (nunca a menos de 1,5 m)
+  const h = segHit(from, cam); if (h >= 1) return;
+  const d = from.distanceTo(cam); cam.sub(from).multiplyScalar(Math.max(h * .92, Math.min(1, 1.5 / Math.max(d, .01)))).add(from);
+}
+function splash() {   // caer al mar: chapuzón y vuelta al muelle
+  const p = V(S.x, .3, S.z);
+  for (let i = 0; i < 34; i++) spawn(i % 3 ? 0x8ad8f0 : 0xffffff, p, V(rnd(-5, 5), rnd(6, 15), rnd(-5, 5)), rnd(.6, 1.1), rnd(.25, .5), { g: 26 });
+  blip(320, 60, .45, 'sine', .5); loseCombo(); pop('¡AL AGUA!', '#8ad8f0');
+  S.x = clamp(S.x, -WORLD + 6, WORLD - 6); S.z = -SOUTH_LIMIT + 9; S.y = groundH(S.x, S.z); S.vx = S.vz = S.vy = S.w = 0; S.yaw = 0;
+  S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = null; S.airYaw = 0; S.drifting = false; S.trauma = .6; S.camRef = S.y; S.camOcc = 0;
+  camYaw.v = 0; camPos.set(S.x, S.y + 4, S.z - 8);
+}
 function endDrift(ok) {
   const linked = !!S.combo;
   if (ok && S.driftT > 1.1) { const lv = S.driftT > 2.6 ? 2 : 1; S.boost = lv === 2 ? .9 : .5; S.trauma = Math.min(1, S.trauma + .2); blip(200, 800, .35, 'sawtooth', .25); pop((lv === 2 ? 'TURBO MÁXIMO ' : 'TURBO ') + '+' + fmt(S.driftScore), lv === 2 ? '#ff8a30' : '#8ad8f0'); }
@@ -916,7 +972,9 @@ function garageStep(dt) {
   const c = V(S.x, S.y + GR.lift * .55 + .6, S.z), d = GR.dist * Math.cos(GR.pitch);
   const cp = c.clone().add(V(Math.sin(GR.yaw) * d, Math.sin(GR.pitch) * GR.dist, Math.cos(GR.yaw) * d));
   cp.y = Math.max(cp.y, groundH(cp.x, cp.z) + .5);
-  camera.position.lerp(cp, Math.min(1, dt * (open ? 8 : 3))); camera.lookAt(c);
+  camNear(c.x, c.z, GR.dist + 3);
+  for (let k = 1; k <= 4 && segHit(c, cp) < 1; k++) { const pa = Math.min(1.3, GR.pitch + k * .3), dd = GR.dist * Math.cos(pa); cp.set(c.x + Math.sin(GR.yaw) * dd, c.y + Math.sin(pa) * GR.dist, c.z + Math.cos(GR.yaw) * dd); }   // pared detrás: mira desde más arriba
+  camera.position.lerp(cp, Math.min(1, dt * (open ? 8 : 3))); pullIn(c, camera.position); camera.lookAt(c);
   camera.fov += (55 - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); sky.position.copy(camera.position);
   post.uniforms.uVig.value = .28; elSpd.firstChild.nodeValue = 0;
   if (AC && !muted) { eng.frequency.setTargetAtTime(55 + GR.spin * 2.2, AC.currentTime, .05); eng2.frequency.setTargetAtTime(55 + GR.spin * 2.2, AC.currentTime, .05); engF.frequency.setTargetAtTime(thr ? 1400 : 600, AC.currentTime, .1); skG.gain.setTargetAtTime(hb && GR.spin > 4 ? .2 : 0, AC.currentTime, .05); whG.gain.setTargetAtTime(0, AC.currentTime, .05); grG.gain.setTargetAtTime(0, AC.currentTime, .05); }
@@ -934,33 +992,47 @@ function applyRec(f) {
   for (const w of wheels) { w.sp.rotation.x = f[12]; if (w.front) w.piv.rotation.y = f[13]; } tailM.color.setHex(f[14]);
   const sh = groundH(f[1], f[3]); shadow.position.set(f[1], sh + .05, f[3]); shadow.rotation.z = f[4]; const hk = clamp(1 - (f[2] - sh) / 12, .3, 1); shadow.scale.setScalar(.7 + hk * .3); shadow.material.opacity = .32 * hk;
 }
+function anchorAt() {   // trípode: donde estará el coche dentro de 1,3 s, a un lado de la trayectoria
+  let j = RP.i; while (j < REC.length - 1 && REC[j][0] < RP.t + 1.3) j++;
+  const f = REC[j], c = Math.cos(f[4]), s = Math.sin(f[4]);
+  RP.anchor = V(f[1] - c * 7 * RP.side, f[2] + 1.6, f[3] + s * 7 * RP.side); RP.aimP = V(f[1], f[2] + .8, f[3]);
+}
+function shotCam(f) {
+  const p = V(f[1], f[2] + .8, f[3]), fx = Math.sin(f[4]), fz = Math.cos(f[4]);
+  let cp, fov = 55, k = 1;
+  if (RP.shot === 0) { cp = RP.anchor.clone(); fov = 45; }   // trípode fijo junto a la trayectoria
+  else if (RP.shot === 1) { const up = f[2] - groundH(f[1], f[3]) > .6 ? 1 : 0; cp = p.clone().add(V(-fx * 5 - fz * 1.4 * RP.side, -.3 + up, -fz * 5 + fx * 1.4 * RP.side)); fov = 78; k = RP.dt * 6; }   // persecución a ras de suelo (en barra, a un lado para no meterse en ella)
+  else if (RP.shot === 2) { const a = RP.a + RP.st * .7; cp = p.clone().add(V(Math.sin(a) * 8, 2.2, Math.cos(a) * 8)); }   // órbita
+  else if (RP.shot === 3) { cp = p.clone().add(V(-fz * 3 * RP.side, 16, -fx * 3 - fz * 4)); fov = 50; k = RP.dt * 4; }   // cenital
+  else { cp = p.clone().add(V(-fz * 6 * RP.side + fx * 2, .2, fx * 6 * RP.side + fz * 2)); fov = 60; k = RP.dt * 5; }   // travelling lateral
+  return { p, cp, fov, k };
+}
 function newShot() {
   RP.shot = (RP.shot + 1 + (Math.random() < .3 ? 1 : 0)) % 5; RP.st = 0; RP.side = Math.random() < .5 ? -1 : 1; RP.a = rnd(0, TAU); RP.cut = true;
-  let j = RP.i; while (j < REC.length - 1 && REC[j][0] < RP.t + 1.3) j++;   // trípode: donde estará el coche dentro de 1,3 s
-  const f = REC[j], c = Math.cos(f[4]), s = Math.sin(f[4]);
-  RP.anchor = V(f[1] - c * 7 * RP.side, f[2] + 1.6, f[3] + s * 7 * RP.side);
+  anchorAt();
+  // si el plano nace tapado (edificio, torre, barco...), prueba el otro lado y, si tampoco, el cenital
+  for (let n = 0; n < 2; n++) {
+    const { p, cp } = shotCam(REC[RP.i]); camNear(p.x, p.z, 26);
+    if (segHit(p, cp) >= 1 && (RP.shot !== 0 || segHit(RP.aimP, RP.anchor) >= 1)) return;
+    if (n === 0) { RP.side *= -1; RP.a += Math.PI; anchorAt(); } else RP.shot = 3;
+  }
 }
 function replayStep(dt) {
-  RP.t += dt; RP.st += dt;
+  RP.t += dt; RP.st += dt; RP.dt = dt;
   if (RP.t > REC[REC.length - 1][0]) { RP.t = REC[0][0]; RP.i = 0; newShot(); }
   while (RP.i < REC.length - 1 && REC[RP.i + 1][0] <= RP.t) RP.i++;
   if (RP.st > 2.6) newShot();
   const f = REC[RP.i]; applyRec(f);
-  const p = V(f[1], f[2] + .8, f[3]), fx = Math.sin(f[4]), fz = Math.cos(f[4]);
-  let cp, fov = 55, k = 1;
-  if (RP.shot === 0) { cp = RP.anchor; fov = 45; }   // trípode fijo junto a la trayectoria
-  else if (RP.shot === 1) { cp = p.clone().add(V(-fx * 5, -.3, -fz * 5)); fov = 78; k = dt * 6; }   // persecución a ras de suelo
-  else if (RP.shot === 2) { const a = RP.a + RP.st * .7; cp = p.clone().add(V(Math.sin(a) * 8, 2.2, Math.cos(a) * 8)); }   // órbita
-  else if (RP.shot === 3) { cp = p.clone().add(V(-fz * 3 * RP.side, 16, -fx * 3 - fz * 4)); fov = 50; k = dt * 4; }   // cenital
-  else { cp = p.clone().add(V(-fz * 6 * RP.side + fx * 2, .2, fx * 6 * RP.side + fz * 2)); fov = 60; k = dt * 5; }   // travelling lateral
+  let { p, cp, fov, k } = shotCam(f);
   if (RP.cut) { k = 1; RP.cut = false; }
   camera.position.lerp(cp, Math.min(1, k)); camera.position.y = Math.max(camera.position.y, groundH(camera.position.x, camera.position.z) + .4);
+  camNear(p.x, p.z, camera.position.distanceTo(p) + 2); pullIn(p, camera.position);   // nunca dentro de un edificio ni detrás de una pared
   camera.lookAt(p); camera.fov = fov; camera.updateProjectionMatrix(); sky.position.copy(camera.position); post.uniforms.uVig.value = .35;
 }
 function toggleReplay() {
   if (RP) { RP = null; document.body.classList.remove('replay'); $('rp').hidden = true; for (const k in pressed) pressed[k] = false; if (REC.length) applyRec(REC[REC.length - 1]); return; }
   if (REC.length < 30) return;
-  RP = { t: REC[0][0], i: 0, shot: -1, st: 0 }; newShot(); document.body.classList.add('replay'); $('rp').hidden = false;
+  RP = { t: REC[0][0], i: 0, shot: -1, st: 0, dt: 0 }; newShot(); document.body.classList.add('replay'); $('rp').hidden = false;
   if (AC && whG) for (const g of [skG, whG, grG]) g.gain.setValueAtTime(0, AC.currentTime);
 }
 function frame(now) {
@@ -978,4 +1050,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__dbg = { get S() { return S; }, get RP() { return RP; }, REC, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk };
+window.__dbg = { camNear, segHit, railAt, get S() { return S; }, get RP() { return RP; }, REC, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk };
