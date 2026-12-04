@@ -445,17 +445,20 @@ function endManual(ok) {
 }
 // ---- wallride: tocar la pared de un edificio en el aire con velocidad la recorre unos metros ----
 function tryWall(nx, nz) {
-  if (S.railCd > 0 || S.y < .9) return false;
+  if (S.railCd > 0 || S.y < .3) return false;
   for (const b of boxes) {
-    if (b.floor || b.h < 6 || S.y > b.h - 1.5) continue;
+    if (b.floor || b.h < 6 || b.hw < 2 || b.hd < 2 || S.y > b.h - 1.5) continue;
     const ex = Math.abs(nx - b.x) - b.hw, ez = Math.abs(nz - b.z) - b.hd;
-    if (Math.max(ex, ez) > 2.6 || Math.max(ex, ez) < -.5 || Math.min(ex, ez) > -1) continue;
+    if (Math.max(ex, ez) > 3.5 || Math.max(ex, ez) < -.5 || Math.min(ex, ez) > -1) continue;
     const alongX = ez > ex, n = alongX ? [0, Math.sign(nz - b.z)] : [Math.sign(nx - b.x), 0];
-    const vt = alongX ? S.vx : S.vz; if (Math.abs(vt) < 9) return false;
-    if (S.trick && !S.trick.done) { if (S.trick.t / S.trick.T.dur < .5) return false; finishTrick(); }
-    const d = Math.sign(vt);
-    S.wall = { b, n, alongX, tx: alongX ? d : 0, tz: alongX ? 0 : d, spd: Math.abs(vt), t: 0, face: alongX ? b.z + n[1] * b.hd : b.x + n[0] * b.hw };
-    S.vy = clamp(S.vy + 3, 2, 8); S.trick = null; S.vflip = null; S.trauma = Math.min(1, S.trauma + .2);
+    // dirección a lo largo de la pared: la de la velocidad, o la del morro si vas casi de frente
+    const sp = Math.hypot(S.vx, S.vz); let vt = alongX ? S.vx : S.vz;
+    if (Math.abs(vt) < 6) { const ft = alongX ? Math.sin(S.yaw) : Math.cos(S.yaw); if (sp < 8 || Math.abs(ft) < .2) return false; vt = Math.sign(ft) * sp; }
+    // un barrel roll hacia la pared siempre engancha (cuenta como hecho); otros trucos, a partir de la mitad
+    if (S.trick && !S.trick.done) { if (!S.trick.T.lat && S.trick.t / S.trick.T.dur < .5) return false; finishTrick(); }
+    const d = Math.sign(vt), spd = Math.max(Math.abs(vt), sp * .85);
+    S.wall = { b, n, alongX, tx: alongX ? d : 0, tz: alongX ? 0 : d, spd, t: 0, face: alongX ? b.z + n[1] * b.hd : b.x + n[0] * b.hw };
+    S.vy = clamp(Math.max(S.vy, 0) + 5 + spd * .15, 7, 13);   // sube por la pared S.trick = null; S.vflip = null; S.trauma = Math.min(1, S.trauma + .2);
     addCombo('WALLRIDE', 250); showTrick('WALLRIDE', 250); blip(700, 350, .2, 'square', .3);
     return true;
   }
@@ -463,7 +466,7 @@ function tryWall(nx, nz) {
 }
 function wallStep(dt) {
   const w = S.wall; w.t += dt; w.spd = Math.max(8, w.spd - 4 * dt);
-  S.vy -= G * .32 * dt; S.y += S.vy * dt;
+  S.vy -= G * .26 * dt; S.y += S.vy * dt;
   S.x += w.tx * w.spd * dt; S.z += w.tz * w.spd * dt;
   if (w.alongX) S.z = w.face + w.n[1] * .8; else S.x = w.face + w.n[0] * .8;
   S.vx = w.tx * w.spd; S.vz = w.tz * w.spd; S.w = 0;
@@ -473,7 +476,7 @@ function wallStep(dt) {
   for (let i = 0; i < 2; i++) spawn(i ? 0xffe070 : 0xffffff, wp, V(-S.vx * .2 + w.n[0] * 3 + rnd(-2, 2), rnd(-2, 3), -S.vz * .2 + w.n[1] * 3 + rnd(-2, 2)), .3, .13, { g: 18, basic: true });
   const along = w.alongX ? Math.abs(S.x - w.b.x) - w.b.hw : Math.abs(S.z - w.b.z) - w.b.hd;
   if (pressed.Space) exitWall(true);
-  else if (along > -.5 || w.t > 1.6 || S.y > w.b.h - .8 || S.y < groundH(S.x, S.z) + .6) exitWall(false);
+  else if (along > -.5 || w.t > 2 || S.y > w.b.h - .8 || (w.t > .3 && S.y < groundH(S.x, S.z) + .4)) exitWall(false);
 }
 function exitWall(jump) {
   const w = S.wall; S.wall = null; S.railCd = .25;
