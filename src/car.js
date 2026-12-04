@@ -108,13 +108,99 @@ const MODULES = {
     },
   } },
 };
+
+// ---------- variantes extra (ampliación del taller) ----------
+const GOLD = 0xe8c870, RED = 0xd83a4a;
+Object.assign(PAINTS, {
+  amarillo: { m: 0xf2c230, d: 0xc89a20, a: DK },
+  morado:   { m: 0x8a4ad8, d: 0x6a34a8, a: 0xf2c230 },
+  cian:     { m: 0x4ac8e8, d: 0x2a98b8, a: DK },
+  oro:      { m: 0xd8a83a, d: 0xa87a2a, a: DK },
+  plata:    { m: 0xb8bcc8, d: 0x8a8e9a, a: RED },
+  camuflaje:{ m: 0x6a7a4a, d: 0x4a5a34, a: 0x9a8a5a },
+});
+MODULES.pintura.v = Object.fromEntries(Object.keys(PAINTS).map(k => [k, null]));
+Object.assign(MODULES.cuerpo.v, {
+  muscle: (g, P, put) => { put(1.96, .5, 4.4, P.m, 0, .6, 0); put(1.9, .2, 1.1, P.m, 0, .94, -1.6); put(1.98, .06, 4.3, P.d, 0, .78, 0, false); mirrors(put, 1.02); },
+  rally: (g, P, put) => {
+    put(1.9, .42, 4.4, P.m, 0, .62, 0); put(1.86, .24, 1.1, P.m, 0, .94, -1.6); mirrors(put, 1.04);
+    for (const z of [1.4, -1.4]) for (const s of [1, -1]) put(.12, .2, 1.0, DK, s * 1.0, .76, z);
+    for (const s of [1, -1]) put(.36, .3, .04, RED, s * .88, .28, -1.92, false);   // faldillas
+  },
+  cuna: (g, P, put) => {   // cuña ochentera: morro escalonado muy bajo
+    put(1.9, .36, 4.4, P.m, 0, .53, 0); put(1.86, .14, 1.5, P.m, 0, .78, 1.2); put(1.86, .3, 1.4, P.m, 0, .86, -1.5); put(1.92, .05, 4.3, DK, 0, .6, 0, false); mirrors(put, .96);
+  },
+});
+Object.assign(MODULES.capo.v, {
+  rejilla: (g, P, put) => { put(1.82, .2, 1.5, P.m, 0, .86, 1.35); put(1.5, .14, .9, P.d, 0, .98, .8); for (let i = 0; i < 5; i++) put(1.1, .03, .08, DK, 0, .97, .85 + i * .2, false); },
+  compresor: (g, P, put) => {
+    put(1.82, .2, 1.5, P.m, 0, .86, 1.35); put(1.5, .14, .9, P.d, 0, .98, .8);
+    put(.6, .3, .7, MET, 0, 1.1, 1.0); put(.5, .2, .3, DK, 0, 1.34, 1.05); put(.4, .06, .2, GOLD, 0, 1.46, 1.05, false);
+  },
+  pintado: (g, P, put) => { put(1.82, .2, 1.5, P.m, 0, .86, 1.35); put(1.5, .14, .9, P.d, 0, .98, .8); put(1.1, .02, 1.3, P.a, 0, .97, 1.35, false); put(.9, .02, .8, P.a, 0, 1.06, .8, false); },
+});
+Object.assign(MODULES.techo.v, {
+  ventilado: (g, P, put) => { put(1.62, .46, 1.9, GL, 0, 1.0, -.4); put(1.4, .1, .5, CY, 0, 1.1, .45, false); put(1.48, .14, 1.3, P.m, 0, 1.3, -.5); put(.5, .14, .5, P.d, 0, 1.42, -.2); put(.36, .08, .04, DK, 0, 1.43, .06, false); },
+  baca: (g, P, put) => {   // portaequipajes con caja
+    put(1.62, .46, 1.9, GL, 0, 1.0, -.4); put(1.4, .1, .5, CY, 0, 1.1, .45, false); put(1.48, .14, 1.3, P.m, 0, 1.3, -.5);
+    for (const s of [1, -1]) put(.06, .06, 1.4, MET, s * .66, 1.42, -.5, false); for (const z of [-1.0, 0]) put(1.4, .06, .06, MET, 0, 1.42, z, false);
+    put(1.0, .26, .9, DK, 0, 1.58, -.5);
+  },
+  burbuja: (g, P, put) => { put(1.62, .46, 1.9, GL, 0, 1.0, -.4); put(1.4, .1, .5, CY, 0, 1.1, .45, false); put(1.48, .1, 1.3, P.m, 0, 1.28, -.5); for (const s of [1, -1]) put(.6, .1, 1.1, P.m, s * .38, 1.36, -.5); },
+});
+Object.assign(MODULES.aleron.v, {
+  doble: (g, P, put) => {
+    for (const s of [1, -1]) put(.1, .5, .14, DK, s * .72, 1.22, -1.95);
+    put(2.0, .08, .4, P.m, 0, 1.3, -2.0); put(2.0, .08, .36, P.a, 0, 1.5, -2.06);
+    for (const s of [1, -1]) put(.1, .4, .6, DK, s * 1.0, 1.42, -2.02, false);
+    return { tips: [[1.02, 1.5, -2.05], [-1.02, 1.5, -2.05]] };
+  },
+  cisne: (g, P, put) => {   // soportes que bajan desde arriba
+    for (const s of [1, -1]) { put(.08, .5, .1, MET, s * .6, 1.24, -1.88); put(.08, .08, .26, MET, s * .6, 1.48, -1.98, false); }
+    put(2.1, .08, .46, CARB, 0, 1.44, -2.08); for (const s of [1, -1]) put(.08, .3, .6, CARB, s * 1.05, 1.4, -2.08, false);
+    return { tips: [[1.06, 1.44, -2.08], [-1.06, 1.44, -2.08]] };
+  },
+  techo: (g, P, put) => { put(1.5, .08, .4, P.d, 0, 1.38, -1.18); for (const s of [1, -1]) put(.08, .14, .4, DK, s * .74, 1.36, -1.18, false); return { tips: [[.76, 1.38, -1.2], [-.76, 1.38, -1.2]] }; },
+});
+Object.assign(MODULES.paraD.v, {
+  labio: (g, P, put) => { put(1.98, .14, .32, DK, 0, .38, 2.14); put(2.0, .06, .34, P.a, 0, .28, 2.2); },
+  faros: (g, P, put) => { put(1.98, .14, .32, DK, 0, .34, 2.14); put(1.5, .06, .06, MET, 0, .52, 2.36, false); for (const x of [-.54, -.18, .18, .54]) { put(.28, .24, .1, DK, x, .62, 2.38); put(.2, .16, .02, 0, x, .62, 2.44, false, glowM(0xfff6c0)); } },
+  tubo: (g, P, put) => { put(1.98, .14, .32, DK, 0, .34, 2.14); put(1.8, .1, .1, MET, 0, .38, 2.36); for (const s of [1, -1]) put(.1, .1, .3, MET, s * .86, .38, 2.24, false); },
+});
+Object.assign(MODULES.paraT.v, {
+  tubo: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); put(1.8, .1, .1, MET, 0, .36, -2.38); for (const s of [1, -1]) put(.1, .1, .3, MET, s * .86, .36, -2.26, false); },
+  ancho: (g, P, put) => { put(2.1, .22, .34, P.d, 0, .38, -2.16); for (const s of [1, -1]) put(.3, .1, .04, RED, s * .8, .44, -2.34, false); },
+  rejilla: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); put(1.4, .14, .04, CARB, 0, .58, -2.22, false); for (const x of [-.5, -.25, 0, .25, .5]) put(.04, .14, .05, MET, x, .58, -2.23, false); },
+});
+Object.assign(MODULES.escape.v, {
+  zoomies: (g, P, put) => { for (const s of [1, -1]) for (const z of [.8, .55]) { put(.12, .4, .12, MET, s * 1.0, .72, z); put(.1, .04, .1, DK, s * 1.0, .93, z, false); } return { ex: [[1.0, .98, .7], [-1.0, .98, .7]] }; },
+  ovalado: (g, P, put) => { put(.56, .3, .16, MET, .5, .38, -2.28); put(.42, .18, .02, DK, .5, .38, -2.37, false); return { ex: [[.55, .38, -2.44], [.45, .38, -2.44]] }; },
+  rally: (g, P, put) => { put(.18, .18, .4, MET, -.7, .3, -2.3); put(.2, .2, .06, GOLD, -.7, .3, -2.52, false); return { ex: [[-.66, .3, -2.58], [-.74, .3, -2.58]] }; },
+});
+Object.assign(MODULES.faldones.v, {
+  neon: (g, P, put) => { put(1.7, .1, 2.5, DK, 0, .32, 0, false); for (const s of [1, -1]) put(.06, .04, 2.6, 0, s * .9, .24, 0, false, glowM(CY)); put(1.6, .04, .06, 0, 0, .24, 1.3, false, glowM(CY)); },
+  tubos: (g, P, put) => { put(1.96, .12, 2.5, DK, 0, .36, 0); for (const s of [1, -1]) { put(.1, .1, 1.8, MET, s * 1.08, .42, 0); for (const z of [-.7, .7]) put(.12, .06, .06, MET, s * 1.03, .42, z, false); } },
+  bicolor: (g, P, put) => { put(1.96, .12, 2.5, P.d, 0, .36, 0); for (const s of [1, -1]) put(.03, .06, 3.9, P.a, s * .97, .46, 0, false); },
+});
+Object.assign(MODULES.ruedas.v, {
+  blanca: (g, P, put) => { put(.34, .72, .72, 0x24242e, 0, 0, 0); put(.35, .58, .58, W, 0, 0, 0, false); put(.36, .5, .5, 0x24242e, 0, 0, 0, false); put(.37, .3, .3, 0xb8bcc8, 0, 0, 0, false); },
+  tapacubos: (g, P, put) => { put(.34, .72, .72, 0x24242e, 0, 0, 0); put(.36, .5, .5, P.m, 0, 0, 0, false); put(.37, .16, .16, P.a, 0, 0, 0, false); },
+  malla: (g, P, put) => { put(.34, .72, .72, 0x24242e, 0, 0, 0); put(.36, .48, .48, 0xb8bcc8, 0, 0, 0, false); for (const a of [-.12, 0, .12]) { put(.37, .44, .04, 0x6a6e7a, 0, 0, a, false); put(.37, .04, .44, 0x6a6e7a, 0, a, 0, false); } },
+  tacos: (g, P, put) => { put(.4, .76, .76, 0x24242e, 0, 0, 0); for (const [y, z] of [[.36, 0], [-.36, 0], [0, .36], [0, -.36], [.26, .26], [-.26, .26], [.26, -.26], [-.26, -.26]]) put(.42, .1, .1, 0x34343e, 0, y, z, false); put(.42, .3, .3, GOLD, 0, 0, 0, false); },
+});
+Object.assign(MODULES.vinilo.v, {
+  cuadros: (g, P, put) => { for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) put(.28, .02, .24, (i + j) % 4 === 1 ? DK : W, -.42 + j * .28, .97, .75 + i * .24, false); },
+  rayo: (g, P, put) => { for (const s of [1, -1]) { const x = s * .96; put(.04, .08, 1.1, P.a, x, .7, .9, false); put(.04, .08, .7, P.a, x, .56, .1, false); put(.04, .08, 1.0, P.a, x, .7, -.7, false); put(.04, .2, .08, P.a, x, .63, .35, false); put(.04, .2, .08, P.a, x, .63, -.2, false); } },
+  bicolor: (g, P, put) => { for (const s of [1, -1]) put(.03, .2, 4.2, P.d, s * .96, .44, 0, false); put(1.84, .03, .2, P.d, 0, .98, -.5, false); },
+  patrocinio: (g, P, put) => { for (const s of [1, -1]) { put(.04, .14, .9, W, s * .96, .66, .9, false); put(.05, .06, .6, RED, s * .97, .66, .9, false); put(.04, .12, .5, 0x3a6ad8, s * .96, .5, -1.1, false); } put(.6, .02, .3, W, 0, 1.38, -.9, false); },
+});
 const ORDER = ['cuerpo', 'capo', 'techo', 'aleron', 'paraD', 'paraT', 'escape', 'faldones', 'ruedas', 'pintura', 'vinilo'];
 const DEFAULT = Object.fromEntries(ORDER.map(k => [k, Object.keys(MODULES[k].v)[0]]));
 function mirrors(put, y) { put(.16, .1, .14, DK, .98, y - .06, .3); put(.16, .1, .14, DK, -.98, y - .06, .3); }
 const glowCache = new Map(); function glowM(c) { let m = glowCache.get(c); if (!m) glowCache.set(c, m = new THREE.MeshBasicMaterial({ color: c })); return m; }
 
 // part(g, w, h, d, color, x, y, z, hull, mat) viene de game.js (material toon + contorno de tinta)
-export function makeCar(part) {
+export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist === false: no guarda (miniaturas)
   const car = new THREE.Group();
   const tilt = new THREE.Group(); tilt.position.y = .7; tilt.rotation.order = 'YXZ'; car.add(tilt);
   const inner = new THREE.Group(); inner.position.y = -.7; tilt.add(inner);
@@ -130,6 +216,7 @@ export function makeCar(part) {
     wheels.push({ piv, sp, front: z > 0 });
   }
   let cfg = { ...DEFAULT };
+  if (opt.cfg) { for (const k of ORDER) if (opt.cfg[k] in MODULES[k].v) cfg[k] = opt.cfg[k]; } else
   try { const s = JSON.parse(localStorage.getItem('driftflip.car') || '{}'); for (const k in s) if (MODULES[k]?.v && s[k] in MODULES[k].v) cfg[k] = s[k]; } catch {}
 
   function build() {
@@ -148,7 +235,7 @@ export function makeCar(part) {
     put(1.7, .14, .08, 0, 0, .8, -2.21, false, tailM);
     tipL.position.set(...pts.tips[0]); tipR.position.set(...pts.tips[1]);
     exL.position.set(...pts.ex[0]); exR.position.set(...pts.ex[1]);
-    try { localStorage.setItem('driftflip.car', JSON.stringify(cfg)); } catch {}
+    if (opt.persist !== false) try { localStorage.setItem('driftflip.car', JSON.stringify(cfg)); } catch {}
   }
   function cycle(k, dir) { const ks = Object.keys(MODULES[k].v); cfg[k] = ks[(ks.indexOf(cfg[k]) + dir + ks.length) % ks.length]; build(); }
   build();
@@ -156,7 +243,7 @@ export function makeCar(part) {
 }
 
 // ---------- taller: panel con ◀ ▶ por módulo (tecla G lo abre/cierra) ----------
-export function makeGarage(C) {
+export function makeGarage(C, snap) {   // snap(cfg) -> dataURL con la miniatura del coche
   const el = document.createElement('div');
   el.id = 'garage'; el.className = 'hud box'; el.hidden = true;
   el.style.cssText = 'left:max(16px,env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);pointer-events:auto;font-size:11px;line-height:1.4;padding:10px 12px;max-height:80vh;overflow:auto';
@@ -175,32 +262,64 @@ export function makeGarage(C) {
   const toggleAuto = () => { auto = !auto; try { localStorage.setItem('driftflip.autorot', auto ? '1' : '0'); } catch {} };
   const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const render = () => {
-    el.innerHTML = '<h2>TALLER <small style="font-size:9px;color:#a8acb8">v7</small></h2>' + ORDER.map((k, i) => `<div class="r"><span class="k">${i < 10 ? (i + 1) % 10 + ' ' : ''}${MODULES[k].label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${C.cfg[k].toUpperCase()}</span><button data-k="${k}" data-d="1">▶</button></div>`).join('')
+    el.innerHTML = '<h2>TALLER <small style="font-size:9px;color:#a8acb8">v8</small></h2>' + ORDER.map((k, i) => `<div class="r"><span class="k">${i < 10 ? (i + 1) % 10 + ' ' : ''}${MODULES[k].label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${C.cfg[k].toUpperCase()}</span><button data-k="${k}" data-d="1">▶</button></div>`).join('')
       + '<button class="rnd" data-r="1">ALEATORIO</button>'
       + `<button class="rnd" data-auto="1">GIRO AUTOMÁTICO: ${auto ? 'SÍ' : 'NO'} (R)</button>`
-      + '<h3>MIS COCHES</h3><div class="sv"><input id="gname" maxlength="18" placeholder="NOMBRE" autocomplete="off"><button data-save="1">GUARDAR</button></div>'
-      + (presets.length ? presets.map((p, i) => `<div class="pr"><button data-load="${i}">${esc(p.name)}</button><button data-del="${i}" title="Borrar">✕</button></div>`).join('') : '<p>AÚN NO HAS GUARDADO NINGUNO</p>')
+      + `<button class="rnd mc" data-sub="1">MIS COCHES (${presets.length}) ${sub.hidden ? '▸' : '◂'}</button>`
       + '<p>G CERRAR · 1-0 CAMBIAN PIEZA<br>ARRASTRA PARA GIRAR · RUEDA ZOOM<br>W/S/A/D/ESPACIO/Q/E PARA PROBAR</p>';
   };
+  // ---- submenú MIS COCHES: tarjetas con miniatura; clic para ponértelo, otro clic para quitarlo ----
+  const sub = document.createElement('div'); sub.id = 'mycars'; sub.className = 'hud box'; sub.hidden = true;
+  sub.style.cssText = 'right:max(16px,env(safe-area-inset-right,0px));top:50%;transform:translateY(-50%);pointer-events:auto;font-size:11px;padding:10px 12px;width:min(520px,calc(100vw - 32px));max-height:80vh;overflow:auto';
+  document.body.append(sub);
+  css.textContent += `#mycars h2{font:400 16px var(--font);color:var(--pink);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}#mycars button{font:400 11px var(--font);background:var(--ink);color:var(--txt);border:2px solid #3a3a52;cursor:pointer;padding:3px 8px}
+#mycars button:hover{border-color:var(--yellow)}#mycars .sv{display:flex;gap:4px;margin-bottom:10px}#mycars input{flex:1;min-width:0;font:400 11px var(--font);background:#1c1c2c;color:var(--txt);border:2px solid #3a3a52;padding:3px 6px}#mycars input:focus{outline:none;border-color:var(--yellow)}
+#mycars .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}#mycars .c{position:relative;border:3px solid #3a3a52;background:#1c1c2c;cursor:pointer;padding:0}#mycars .c:hover{border-color:var(--cyan)}#mycars .c.on{border-color:var(--yellow);box-shadow:0 0 0 2px var(--yellow)}
+#mycars .c img{display:block;width:100%;aspect-ratio:8/5;image-rendering:pixelated}#mycars .c span{display:block;padding:4px 6px;text-align:left;color:var(--yellow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mycars .c.on span:after{content:' ✓';color:var(--cyan)}
+#mycars .c .x{position:absolute;top:4px;right:4px;padding:0 5px;border-width:2px}#mycars p{margin:8px 0 0;font-size:9px;color:#a8acb8}#mycars .mc{width:auto}`;
+  const thumbs = new Map(), thumb = cfg => { const k = JSON.stringify(cfg); if (!thumbs.has(k)) thumbs.set(k, snap ? snap(cfg) : ''); return thumbs.get(k); };
+  let sel = null, prevCfg = null;   // tarjeta puesta y coche que llevabas antes de elegirla
+  const same = (a, b) => ORDER.every(k => a[k] === b[k]);
+  const renderSub = () => {
+    if (sel !== null && (!presets[sel] || !same(presets[sel].cfg, C.cfg))) sel = null;
+    if (sel === null) { const i = presets.findIndex(p => same(p.cfg, C.cfg)); if (i >= 0) sel = i; }
+    sub.innerHTML = '<h2>MIS COCHES <button data-close="1">✕</button></h2>'
+      + '<div class="sv"><input id="gname" maxlength="18" placeholder="NOMBRE DEL COCHE ACTUAL" autocomplete="off"><button data-save="1">GUARDAR</button></div>'
+      + (presets.length ? '<div class="g">' + presets.map((p, i) => `<div class="c${i === sel ? ' on' : ''}" data-pick="${i}"><img alt="" src="${thumb(p.cfg)}"><span>${esc(p.name)}</span><button class="x" data-del="${i}" title="Borrar">✕</button></div>`).join('') + '</div>'
+        : '<p>AÚN NO HAS GUARDADO NINGUNO: MONTA UN COCHE Y PULSA GUARDAR</p>')
+      + '<p>CLIC EN UN COCHE PARA PONÉRTELO · OTRO CLIC PARA QUITARLO</p>';
+  };
+  sub.addEventListener('click', e => {
+    const t = e.target, d = (t.closest('button') || t.closest('[data-pick]') || {}).dataset; if (!d) return;
+    if (d.close) { sub.hidden = true; render(); return; }
+    if (d.save) { save(); return; }
+    if (d.del) { const i = +d.del; presets.splice(i, 1); savePresets(); if (sel === i) sel = null; else if (sel > i) sel--; }
+    else if (d.pick !== undefined) {
+      const i = +d.pick;
+      if (sel !== null && !(presets[sel] && same(presets[sel].cfg, C.cfg))) sel = null;   // lo has retocado: ya no cuenta como puesto
+      if (sel === i) { C.load(prevCfg || DEFAULT); sel = null; prevCfg = null; }   // deseleccionar: vuelves al coche que llevabas
+      else { if (sel === null) prevCfg = { ...C.cfg }; C.load(presets[i].cfg); sel = i; }
+    }
+    renderSub(); render();
+  });
+  sub.addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT') return; e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') e.target.blur(); });
+  sub.addEventListener('keyup', e => { if (e.target.tagName === 'INPUT') e.stopPropagation(); });
   const save = () => {
-    const inp = el.querySelector('#gname'), name = (inp.value.trim() || 'COCHE ' + (presets.length + 1)).toUpperCase();
+    const inp = sub.querySelector('#gname'), name = (inp.value.trim() || 'COCHE ' + (presets.length + 1)).toUpperCase();
     const i = presets.findIndex(p => p.name === name), item = { name, cfg: { ...C.cfg } };
-    if (i >= 0) presets[i] = item; else presets.push(item); savePresets(); render();
+    if (i >= 0) presets[i] = item; else presets.push(item); savePresets(); sel = i >= 0 ? i : presets.length - 1; prevCfg = null; renderSub(); render();
   };
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.auto) toggleAuto(); else if (d.save) save(); else if (d.load) C.load(presets[+d.load].cfg); else if (d.del) { presets.splice(+d.del, 1); savePresets(); }
+    if (d.auto) toggleAuto(); else if (d.sub) { sub.hidden = !sub.hidden; if (!sub.hidden) renderSub(); }
     else if (d.r) C.random(); else C.cycle(d.k, +d.d);
-    render(); b.blur();
+    render(); if (!sub.hidden && !d.sub) renderSub(); b.blur();
   });
-  // escribir el nombre no debe mover el coche ni cerrar el taller
-  el.addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT') return; e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') e.target.blur(); });
-  el.addEventListener('keyup', e => { if (e.target.tagName === 'INPUT') e.stopPropagation(); });
   addEventListener('keydown', e => {
-    if (e.code === 'KeyG') { el.hidden = !el.hidden; if (!el.hidden) render(); return; }
+    if (e.code === 'KeyG') { el.hidden = !el.hidden; if (el.hidden) sub.hidden = true; else render(); return; }
     if (e.code === 'KeyR' && !el.hidden) { toggleAuto(); render(); return; }
     const m = e.code.match(/^Digit(\d)$/); if (!m || el.hidden) return;
-    const i = (+m[1] + 9) % 10; C.cycle(ORDER[i], e.shiftKey ? -1 : 1); render();
+    const i = (+m[1] + 9) % 10; C.cycle(ORDER[i], e.shiftKey ? -1 : 1); render(); if (!sub.hidden) renderSub();
   });
   return el;
 }

@@ -1,6 +1,6 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
-import { makeCar, makeGarage } from './car.js?v=7';
+import { makeCar, makeGarage } from './car.js?v=13';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME } from './city.js?v=12';
 THREE.ColorManagement.enabled = false;
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
@@ -238,7 +238,21 @@ const TRAFFIC = makeTraffic({ world, boxes, surfs, rails, M: CITY.M, blip }); TR
 
 // ---------- coche deportivo voxel modular (tipo Supra; piezas en src/car.js, taller con G) ----------
 const CAR = makeCar(part), { car, tilt, inner, body, wheels, tailM, tipL, tipR, exL, exR } = CAR; scene.add(car);
-const garageEl = makeGarage(CAR);
+// miniaturas de MIS COCHES: se monta un coche aparte y se renderiza a una textura pequeña
+const TW = 240, TH = 150, thumbRT = new THREE.WebGLRenderTarget(TW, TH), thumbScene = new THREE.Scene(), thumbCam = new THREE.PerspectiveCamera(23, TW / TH, .1, 60);
+thumbScene.background = new THREE.Color(0x2a2a40); { const l = new THREE.DirectionalLight(0xfff6e8, 2.2); l.position.set(-60, 120, 80); thumbScene.add(l, new THREE.HemisphereLight(0xe6eeff, 0x5a4aa8, 1.25)); }
+thumbCam.position.set(6.2, 3.3, 7.2); thumbCam.lookAt(0, .65, 0);
+const thumbCv = document.createElement('canvas'); thumbCv.width = TW; thumbCv.height = TH;
+function snapCar(cfg) {
+  const c = makeCar(part, { cfg, persist: false }); thumbScene.add(c.car);
+  const px = new Uint8Array(TW * TH * 4), prev = gl.getRenderTarget();
+  gl.setRenderTarget(thumbRT); gl.render(thumbScene, thumbCam); gl.readRenderTargetPixels(thumbRT, 0, 0, TW, TH, px); gl.setRenderTarget(prev);
+  thumbScene.remove(c.car); c.tailM.dispose();
+  const cx = thumbCv.getContext('2d'), img = cx.createImageData(TW, TH);
+  for (let y = 0; y < TH; y++) img.data.set(px.subarray((TH - 1 - y) * TW * 4, (TH - y) * TW * 4), y * TW * 4);   // WebGL lee de abajo arriba
+  cx.putImageData(img, 0, 0); return thumbCv.toDataURL();
+}
+const garageEl = makeGarage(CAR, snapCar);
 const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.7), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: .32, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 
@@ -755,10 +769,10 @@ addEventListener('keydown', e => {
 addEventListener('resize', resize); resize();
 // ---------- taller: el coche flota quieto en el sitio, cámara orbital con el ratón y los controles siguen animándolo ----------
 const GR = { lift: 0, yaw: 0, pitch: .12, dist: 10, spin: 0, trick: null, drag: null, on: false };
-addEventListener('pointerdown', e => { if (!garageEl.hidden && !e.target.closest?.('#garage')) GR.drag = [e.clientX, e.clientY]; });
+addEventListener('pointerdown', e => { if (!garageEl.hidden && !e.target.closest?.('#garage,#mycars')) GR.drag = [e.clientX, e.clientY]; });
 addEventListener('pointermove', e => { if (!GR.drag) return; GR.yaw -= (e.clientX - GR.drag[0]) * .008; GR.pitch = clamp(GR.pitch + (e.clientY - GR.drag[1]) * .006, -.35, 1.3); GR.drag = [e.clientX, e.clientY]; });
 addEventListener('pointerup', () => { GR.drag = null; });
-addEventListener('wheel', e => { if (!garageEl.hidden && !e.target.closest?.('#garage')) { GR.dist = clamp(GR.dist * (1 + Math.sign(e.deltaY) * .1), 4, 16); e.preventDefault(); } }, { passive: false });
+addEventListener('wheel', e => { if (!garageEl.hidden && !e.target.closest?.('#garage,#mycars')) { GR.dist = clamp(GR.dist * (1 + Math.sign(e.deltaY) * .1), 4, 16); e.preventDefault(); } }, { passive: false });
 function garageStep(dt) {
   const open = !garageEl.hidden;
   if (!GR.on) {   // entrar: parar el coche en el suelo y olvidar estados de movimiento
@@ -857,4 +871,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__dbg = { get S() { return S; }, get RP() { return RP; }, REC, boxes, tryWall, GR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk };
+window.__dbg = { get S() { return S; }, get RP() { return RP; }, REC, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk };
