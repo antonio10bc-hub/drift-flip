@@ -3,482 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Derrape Voxel</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<title>Drift Flip</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap">
 <style>
-/* VOICE occasion: juego, prototipo de game feel
-   IDEA heredado de Imperium: render pixelado a 360 líneas, toon de 3 tonos, contorno tinta
-   PICTURE la escena 3D a pantalla completa
-   COLOUR tinta #0f0f1b, amarillo #e8c870, cian #8ad8f0, rosa #d83a4a
-   TYPE Silkscreen
-   LAYOUT lienzo a pantalla completa, HUD en esquinas */
-:root{--ink:#0f0f1b;--yellow:#e8c870;--cyan:#8ad8f0;--pink:#d83a4a;--txt:#e8ecdc;--font:'Silkscreen',ui-monospace,Menlo,monospace;color-scheme:dark}
+:root{--ink:#0f0f1b;--yellow:#e8c870;--rail:#f2c230;--cyan:#8ad8f0;--pink:#d83a4a;--txt:#e8ecdc;--font:'Silkscreen',ui-monospace,Menlo,monospace;color-scheme:dark}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:#0f0f1b}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
 .hud{position:fixed;pointer-events:none;font-family:var(--font);color:var(--txt);text-shadow:0 3px 0 var(--ink)}
-#spd{left:max(16px,env(safe-area-inset-left,0px));top:max(16px,env(safe-area-inset-top,0px));background:rgba(15,15,27,.82);border:3px solid var(--ink);padding:8px 12px;font-size:28px;line-height:1}
+.box{background:rgba(15,15,27,.82);border:3px solid var(--ink);padding:8px 12px;line-height:1}
+#spd{left:max(16px,env(safe-area-inset-left,0px));top:max(16px,env(safe-area-inset-top,0px));font-size:28px}
 #spd small{font-size:12px;margin-left:6px;color:var(--cyan)}
-#pts{right:max(16px,env(safe-area-inset-right,0px));top:max(16px,env(safe-area-inset-top,0px));background:rgba(15,15,27,.82);border:3px solid var(--ink);padding:8px 12px;font-size:20px;line-height:1;text-align:right}
+#pts{right:max(16px,env(safe-area-inset-right,0px));top:max(16px,env(safe-area-inset-top,0px));font-size:20px;text-align:right}
 #pts small{display:block;font-size:10px;color:var(--yellow);margin-bottom:4px}
 #drift{left:50%;top:18%;transform:translateX(-50%);font-size:26px;white-space:nowrap;text-align:center}
 #drift small{display:block;font-size:12px}
-#pop{left:50%;top:34%;transform:translateX(-50%);font-size:30px;white-space:nowrap;color:var(--yellow);text-align:center}
-#keys{left:50%;bottom:max(14px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);font-size:11px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:min(96vw,900px)}
+#pop{left:50%;top:30%;transform:translateX(-50%);font-size:28px;white-space:nowrap;color:var(--yellow);text-align:center}
+#combo{left:50%;bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 44px);transform:translateX(-50%);text-align:center;white-space:nowrap}
+#combo .l{font-size:13px;color:var(--txt)}
+#combo .n{font-size:24px;color:var(--rail);margin-top:4px}
+#keys{left:50%;bottom:max(14px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);font-size:11px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:min(96vw,980px)}
 #keys span{background:rgba(15,15,27,.82);border:2px solid var(--ink);padding:5px 7px;white-space:nowrap}
 #keys b{font-weight:400;color:var(--yellow)}
 #start{position:fixed;inset:0;display:grid;place-items:center;background:rgba(15,15,27,.35);cursor:pointer;font-family:var(--font)}
-#start div{background:#e8f0d0;color:var(--ink);border:4px solid var(--ink);box-shadow:0 8px 0 var(--ink);padding:22px 26px;text-align:center;max-width:min(520px,88vw)}
-#start h1{font:400 clamp(24px,5vw,38px)/1.1 var(--font);color:var(--pink);margin:0 0 10px}
-#start p{font-size:12px;line-height:2;margin:0}
-#start p.go{margin-top:14px;font-size:16px;color:#3a6ad8}
+#start>div{background:#e8f0d0;color:var(--ink);border:4px solid var(--ink);box-shadow:0 8px 0 var(--ink);padding:22px 26px;max-width:min(600px,90vw)}
+#start h1{font:400 clamp(26px,5vw,40px)/1.1 var(--font);color:var(--pink);margin:0 0 10px;text-align:center}
+#start p{font-size:12px;line-height:1.9;margin:0}
+#start table{font-size:11px;line-height:1.7;border-collapse:collapse;margin:10px auto 0}
+#start td{padding:0 10px}
+#start td:first-child{color:#3a6ad8;text-align:right;white-space:nowrap}
+#start p.go{margin-top:14px;font-size:16px;color:#3a6ad8;text-align:center}
 </style>
-
+</head>
+<body>
 <canvas id="c"></canvas>
-<div class="hud" id="spd">0<small>KM/H</small></div>
-<div class="hud" id="pts"><small>PUNTOS</small><span id="ptsv">0</span></div>
+<div class="hud box" id="spd">0<small>KM/H</small></div>
+<div class="hud box" id="pts"><small>PUNTOS</small><span id="ptsv">0</span></div>
 <div class="hud" id="drift"></div>
 <div class="hud" id="pop"></div>
-<div class="hud" id="keys"><span><b>W</b> ACELERAR</span><span><b>A D</b> GIRAR</span><span><b>ESPACIO</b> FRENO DE MANO</span><span><b>Q E</b> BARREL ROLL</span><span><b>S</b> FRENAR</span><span><b>R</b> REINICIAR</span><span><b>M</b> SONIDO</span><span><b>P</b> PÍXEL</span></div>
-<div id="start"><div><h1>DERRAPE VOXEL</h1><p>Prototipo de conducción. Gira y mantén espacio para derrapar; suelta tras un derrape largo para ganar turbo. Q y E saltan con barrel roll. Pasa por las rampas y tira los conos.</p><p class="go">HAZ CLIC PARA CONDUCIR</p></div></div>
-
+<div class="hud" id="combo" hidden><div class="l" id="comboL"></div><div class="n" id="comboN"></div></div>
+<div class="hud" id="keys"><span><b>W</b> ACELERAR</span><span><b>A D</b> GIRAR</span><span><b>ESPACIO</b> FRENO DE MANO</span><span><b>Q E</b> SALTO Y TRUCOS</span><span><b>A/W/D + Q/E</b> OTROS TRUCOS</span><span><b>S</b> FRENAR</span><span><b>R</b> REINICIAR</span><span><b>M</b> SONIDO</span></div>
+<div id="start"><div>
+  <h1>DRIFT FLIP</h1>
+  <p>La ciudad es un skatepark. Derrapa con giro + espacio, salta con Q/E y combina con A, W o D para cambiar el truco. Cae sobre una barra amarilla para grindar y sigue saltando sobre ella para alargar el combo. Tocar el suelo cobra el combo; caer a medio truco lo pierde.</p>
+  <table>
+    <tr><td>Q · E</td><td>Barrel roll izquierda · derecha</td></tr>
+    <tr><td>W+Q · W+E</td><td>Front flip · Back flip (toca W junto a la tecla)</td></tr>
+    <tr><td>A+Q · D+E</td><td>Helicóptero izquierda · derecha</td></tr>
+    <tr><td>D+Q · A+E</td><td>Sacacorchos izquierda · derecha</td></tr>
+    <tr><td>ESPACIO en barra</td><td>Bajarse (con A/D hacia ese lado)</td></tr>
+  </table>
+  <p class="go">HAZ CLIC PARA CONDUCIR</p>
+</div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
-<script type="module">
-import * as THREE from 'three';
-THREE.ColorManagement.enabled = false;
-const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
-const INK = 0x0f0f1b;
-
-// ---------- render retro (igual que Imperium: objetivo de baja resolución + post) ----------
-const canvas = document.getElementById('c');
-const gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-gl.setPixelRatio(1); gl.outputColorSpace = THREE.LinearSRGBColorSpace;
-const target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
-const post = new THREE.ShaderMaterial({
-  uniforms: { tDiffuse: { value: target.texture }, uSat: { value: 1.06 }, uVig: { value: .28 } },
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat, uVig; varying vec2 vUv;
-  void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float l = dot(c, vec3(.299,.587,.114)); c = mix(vec3(l), c, uSat);
-    vec2 d = vUv - .5; c *= 1. - uVig * smoothstep(.28, .75, dot(d, d) * 2.2); gl_FragColor = vec4(c, 1.); }`,
-  depthTest: false, depthWrite: false });
-const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post); quad.frustumCulled = false; postScene.add(quad);
-let LINES = 360;
-function resize() {
-  const w = innerWidth, h = innerHeight; gl.setSize(w, h, false);
-  const th = Math.min(LINES, h); target.setSize(Math.round(th * w / h), th);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
-}
-const HORIZON = new THREE.Color(0xbfe6f4);
-const scene = new THREE.Scene(); scene.fog = new THREE.Fog(HORIZON, 90, 470);
-const camera = new THREE.PerspectiveCamera(62, 1, .3, 2000);
-const sun = new THREE.DirectionalLight(0xfff6e8, 2.2); sun.position.set(-60, 120, 80);
-scene.add(sun, new THREE.HemisphereLight(0xe6eeff, 0x5a4aa8, 1.25));
-
-// ---------- materiales ----------
-const grad = new THREE.DataTexture(new Uint8Array([120, 195, 255]), 3, 1, THREE.RedFormat);
-grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
-const BOX = new THREE.BoxGeometry(1, 1, 1);
-const HULL = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
-const mats = new Map();
-const mat = (c, fog = true) => { const k = c + '|' + fog; let m = mats.get(k); if (!m) mats.set(k, m = new THREE.MeshToonMaterial({ color: c, gradientMap: grad, fog })); return m; };
-const glow = c => new THREE.MeshBasicMaterial({ color: c });
-function part(g, w, h, d, c, x, y, z, hull = true, m) {
-  const o = new THREE.Mesh(BOX, m || mat(c)); o.scale.set(w, h, d); o.position.set(x, y, z); g.add(o);
-  if (hull) { const e = new THREE.Mesh(BOX, HULL); e.scale.set(w + .09, h + .09, d + .09); e.position.copy(o.position); g.add(e); }
-  return o;
-}
-
-// ---------- cielo: degradado por bandas, sol y nubes voxel ----------
-const SUN_DIR = new THREE.Vector3(-.45, .38, .8).normalize();
-const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uSun: { value: SUN_DIR } },
-  vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
-  fragmentShader: `uniform vec3 uSun; varying vec3 vD;
-  void main(){ float t = clamp(vD.y, 0., 1.); t = floor(pow(t, .55) * 9.) / 9.;
-    vec3 hor = vec3(.75,.9,.96), mid = vec3(.35,.72,.94), top = vec3(.11,.31,.77);
-    vec3 c = t < .5 ? mix(hor, mid, t * 2.) : mix(mid, top, (t - .5) * 2.);
-    float s = dot(normalize(vD), uSun);
-    c = mix(c, vec3(1.,.96,.8), step(.9975, s)) + vec3(1.,.85,.5) * floor(smoothstep(.95, .998, s) * 4.) / 4. * .25;
-    if (vD.y < 0.) c = hor; gl_FragColor = vec4(c, 1.); }` }));
-scene.add(sky);
-const clouds = new THREE.Group(); scene.add(clouds);
-for (let i = 0; i < 34; i++) {
-  const g = new THREE.Group(), a = rnd(0, TAU), r = rnd(260, 700);
-  g.position.set(Math.cos(a) * r, rnd(90, 230), Math.sin(a) * r);
-  const n = 4 + (Math.random() * 6 | 0), s = rnd(10, 22);
-  for (let k = 0; k < n; k++) part(g, s * rnd(.8, 1.8), s * rnd(.4, .8), s * rnd(.8, 1.5), k % 3 ? 0xffffff : 0xeef6ff, rnd(-1.4, 1.4) * s, rnd(0, .5) * s, rnd(-.8, .8) * s, false, mat(k % 3 ? 0xffffff : 0xe4eefa, false));
-  clouds.add(g);
-}
-
-// ---------- suelo: losas de hormigón gris ----------
-const TN = 32, td = new Uint8Array(TN * TN * 4);
-for (let y = 0; y < TN; y++) for (let x = 0; x < TN; x++) {
-  const tile = ((x >> 3) * 7 + (y >> 3) * 13) % 5, seam = (x & 7) === 0 || (y & 7) === 0;
-  let v = 150 + tile * 5 + (Math.random() * 6 | 0); if (seam) v -= 22;
-  const i = (y * TN + x) * 4; td[i] = v; td[i + 1] = v; td[i + 2] = v + 8; td[i + 3] = 255;
-}
-const gtex = new THREE.DataTexture(td, TN, TN); gtex.wrapS = gtex.wrapT = THREE.RepeatWrapping;
-gtex.magFilter = THREE.NearestFilter; gtex.minFilter = THREE.NearestMipmapNearestFilter; gtex.generateMipmaps = true; gtex.repeat.set(70, 70); gtex.needsUpdate = true;
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(2240, 2240), new THREE.MeshToonMaterial({ map: gtex, gradientMap: grad }));
-ground.rotation.x = -Math.PI / 2; scene.add(ground);
-const world = new THREE.Group(); scene.add(world);
-// pintura: círculo para hacer donuts y líneas guía
-for (let i = 0; i < 72; i++) { const a = i / 72 * TAU, r = 26; const m = part(world, .5, .04, 2.4, 0xf4f4e8, 40 + Math.cos(a) * r, .02, -30 + Math.sin(a) * r, false); m.rotation.y = -a; }
-for (let i = 0; i < 30; i++) { part(world, .4, .04, 4, 0xe8c870, -6, .02, -60 + i * 9, false); part(world, .4, .04, 4, 0xe8c870, 6, .02, -60 + i * 9, false); }
-// edificios grises de fondo (silueta de la futura ciudad)
-for (let i = 0; i < 90; i++) {
-  const a = i / 90 * TAU + rnd(-.03, .03), r = rnd(300, 420), w = rnd(14, 34), h = rnd(18, 75), v = rnd(.68, .8);
-  const c = new THREE.Color(v, v + .02, v + .07).getHex();
-  const b = part(world, w, h, rnd(14, 34), c, Math.cos(a) * r, h / 2, Math.sin(a) * r); b.rotation.y = -a;
-}
-
-// ---------- obstáculos (cajas) y rampas: todo es altura del suelo ----------
-const boxes = [], ramps = [];
-function block(x, z, w, d, h, c = 0x9a9aa4) { boxes.push({ x, z, hw: w / 2, hd: d / 2, h }); part(world, w, h, d, c, x, h / 2, z); }
-function ramp(x, z, yaw, w, L, H) {
-  ramps.push({ x, z, yaw, w, L, H, s: Math.sin(yaw), c: Math.cos(yaw) });
-  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; world.add(g);
-  const n = 10; for (let i = 0; i < n; i++) { const h = (i + 1) / n * H; part(g, w, h, L / n, i % 2 ? 0xa8a8b2 : 0xb4b4be, 0, h / 2, (i + .5) * L / n); }
-  part(g, w + .2, .25, .3, 0xe8c870, 0, H + .02, L - .15, false);
-}
-block(-30, 20, 8, 8, 2.4); block(-42, 36, 6, 14, 1.6); block(28, 40, 20, 4, 1.2); block(-20, -40, 4, 4, 3); block(60, 10, 10, 10, 1.4, 0x8c8c96);
-block(-70, -20, 30, 3, 1.5); block(0, 110, 40, 6, 2.2); block(-90, 70, 12, 12, 5);
-ramp(0, 30, 0, 7, 12, 2.6); ramp(-60, -60, Math.PI / 2, 8, 16, 3.6); ramp(80, -80, -Math.PI * .75, 7, 10, 2); ramp(30, 80, Math.PI, 7, 14, 3);
-function groundH(x, z) {
-  let h = 0;
-  for (const b of boxes) if (Math.abs(x - b.x) <= b.hw && Math.abs(z - b.z) <= b.hd && b.h > h) h = b.h;
-  for (const r of ramps) { const dx = x - r.x, dz = z - r.z, u = dx * r.s + dz * r.c, v = dx * r.c - dz * r.s;
-    if (u >= 0 && u <= r.L && Math.abs(v) <= r.w / 2) { const k = r.H * u / r.L; if (k > h) h = k; } }
-  return h;
-}
-// conos que salen volando
-const cones = [];
-function cone(x, z) {
-  const g = new THREE.Group(); part(g, .7, .12, .7, 0xe86a20, 0, .06, 0); part(g, .44, .3, .44, 0xf07a1c, 0, .27, 0); part(g, .34, .14, .34, 0xf4f4e8, 0, .49, 0); part(g, .24, .22, .24, 0xf07a1c, 0, .67, 0);
-  g.position.set(x, groundH(x, z), z); world.add(g); cones.push({ g, home: g.position.clone(), v: new THREE.Vector3(), w: new THREE.Vector3(), fly: false });
-}
-for (let i = 0; i < 12; i++) cone(-6 + (i % 2 ? 3 : -3) + 6, -40 + i * 8);
-for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; cone(40 + Math.cos(a) * 12, -30 + Math.sin(a) * 12); }
-for (let i = 0; i < 10; i++) cone(-30 + i * 2.2, 60);
-
-// ---------- coche deportivo voxel (tipo Supra) ----------
-const car = new THREE.Group(); scene.add(car);
-const tilt = new THREE.Group(); tilt.position.y = .7; car.add(tilt);
-const inner = new THREE.Group(); inner.position.y = -.7; tilt.add(inner);
-const body = new THREE.Group(); inner.add(body);
-const OR = 0xf07a1c, ORD = 0xc85a14, DK = 0x1c1e2b, GL = 0x26305a;
-part(body, 1.9, .42, 4.4, OR, 0, .56, 0);
-part(body, 1.96, .12, 2.5, DK, 0, .36, 0);
-part(body, 1.82, .2, 1.5, OR, 0, .86, 1.35);
-part(body, 1.5, .14, .9, ORD, 0, .98, .8);
-part(body, 1.62, .46, 1.9, GL, 0, 1.0, -.4);
-part(body, 1.4, .1, .5, 0x8ad8f0, 0, 1.1, .45, false);
-part(body, 1.48, .14, 1.3, OR, 0, 1.3, -.5);
-part(body, 1.86, .24, 1.1, OR, 0, .88, -1.6);
-part(body, 1.98, .14, .32, DK, 0, .34, 2.14);
-part(body, 1.98, .16, .3, DK, 0, .4, -2.16);
-part(body, .5, .14, .1, 0xfff2b0, .58, .74, 2.2, false, glow(0xfff2b0));
-part(body, .5, .14, .1, 0xfff2b0, -.58, .74, 2.2, false, glow(0xfff2b0));
-const tailM = glow(0x9a1a28);
-part(body, 1.7, .14, .08, 0, 0, .8, -2.21, false, tailM);
-part(body, .2, .2, .12, 0x5e5a64, .45, .42, -2.26); part(body, .2, .2, .12, 0x5e5a64, -.45, .42, -2.26);
-part(body, .1, .26, .14, DK, .72, 1.12, -1.95); part(body, .1, .26, .14, DK, -.72, 1.12, -1.95);
-part(body, 2.0, .08, .42, OR, 0, 1.28, -2.0);
-part(body, .1, .2, .5, DK, .99, 1.33, -2.0, false); part(body, .1, .2, .5, DK, -.99, 1.33, -2.0, false);
-part(body, .16, .1, .14, DK, .98, .92, .3);  part(body, .16, .1, .14, DK, -.98, .92, .3);
-const tipL = new THREE.Object3D(); tipL.position.set(1.0, 1.3, -2.0); body.add(tipL);
-const tipR = new THREE.Object3D(); tipR.position.set(-1.0, 1.3, -2.0); body.add(tipR);
-const exL = new THREE.Object3D(); exL.position.set(.45, .42, -2.4); body.add(exL);
-const exR = new THREE.Object3D(); exR.position.set(-.45, .42, -2.4); body.add(exR);
-const wheels = [];
-for (const [x, z] of [[.88, 1.4], [-.88, 1.4], [.88, -1.4], [-.88, -1.4]]) {
-  const piv = new THREE.Group(); piv.position.set(x, .36, z); inner.add(piv);
-  const sp = new THREE.Group(); piv.add(sp);
-  part(sp, .34, .72, .72, 0x24242e, 0, 0, 0); part(sp, .36, .38, .38, 0xb8bcc8, 0, 0, 0, false);
-  part(sp, .37, .1, .5, 0x8a8e9a, 0, 0, 0, false);
-  wheels.push({ piv, sp, front: z > 0, x, z });
-}
-const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.7), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: .32, depthWrite: false }));
-shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
-
-// ---------- partículas (cajas reutilizadas) ----------
-const pool = [], parts = [];
-function spawn(color, pos, v, life, size, o = {}) {
-  if (parts.length > 900) return;
-  const m = pool.pop() || new THREE.Mesh(BOX); m.material = o.basic ? glowMat(color) : mat(color); m.position.copy(pos); m.visible = true;
-  m.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3)); if (o.yaw !== undefined) m.rotation.set(0, o.yaw, 0);
-  scene.add(m); parts.push({ m, v, life, t: life, s: size, g: o.g ?? 0, drag: o.drag ?? 0, grow: o.grow, stretch: o.stretch });
-}
-const glowCache = new Map(); const glowMat = c => { let m = glowCache.get(c); if (!m) glowCache.set(c, m = glow(c)); return m; };
-function updParts(dt) {
-  for (let i = parts.length - 1; i >= 0; i--) {
-    const p = parts[i]; p.t -= dt;
-    if (p.t <= 0) { scene.remove(p.m); pool.push(p.m); parts.splice(i, 1); continue; }
-    p.v.y -= p.g * dt; if (p.drag) p.v.multiplyScalar(Math.exp(-p.drag * dt)); p.m.position.addScaledVector(p.v, dt);
-    const a = 1 - p.t / p.life;
-    if (p.stretch) p.m.scale.set(p.s, p.s, p.stretch * (1 - a));
-    else { const k = p.grow ? (.5 + a * 1.3) * (a > .6 ? (1 - a) / .4 : 1) : (1 - a); p.m.scale.setScalar(p.s * k); }
-    if (p.m.position.y < .05 && p.g > 0) { p.m.position.y = .05; p.v.y *= -.4; p.v.x *= .7; p.v.z *= .7; }
-  }
-}
-// marcas de neumático: buffer circular de segmentos
-const SKN = 3000, skid = new THREE.InstancedMesh(BOX, new THREE.MeshBasicMaterial({ color: 0x24242e, transparent: true, opacity: .55, depthWrite: false }), SKN);
-skid.frustumCulled = false; scene.add(skid);
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
-_m.makeScale(0, 0, 0); for (let i = 0; i < SKN; i++) skid.setMatrixAt(i, _m);
-let skI = 0; const skLast = [null, null];
-function skidSeg(k, p) {
-  const l = skLast[k]; skLast[k] = p.clone(); if (!l) return;
-  const dx = p.x - l.x, dz = p.z - l.z, len = Math.hypot(dx, dz); if (len < .01 || len > 3) return;
-  _p.set((p.x + l.x) / 2, Math.max(p.y, l.y) + .03, (p.z + l.z) / 2); _q.setFromEuler(_e.set(0, Math.atan2(dx, dz), 0)); _s.set(.3, .02, len + .05);
-  skid.setMatrixAt(skI, _m.compose(_p, _q, _s)); skI = (skI + 1) % SKN; skid.instanceMatrix.needsUpdate = true;
-}
-
-// ---------- entrada ----------
-const K = {}, pressed = {};
-addEventListener('keydown', e => { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (!K[e.code]) pressed[e.code] = true; K[e.code] = true; });
-addEventListener('keyup', e => { K[e.code] = false; });
-addEventListener('blur', () => { for (const k in K) K[k] = false; });
-
-// ---------- sonido (sintetizado) ----------
-let AC = null, eng, eng2, engF, engG, skG, master, muted = false;
-function initAudio() {
-  if (AC) return; try { AC = new AudioContext(); } catch (e) { return; }
-  master = AC.createGain(); master.gain.value = .16; master.connect(AC.destination);
-  engF = AC.createBiquadFilter(); engF.type = 'lowpass'; engF.frequency.value = 700; engG = AC.createGain(); engG.gain.value = .5;
-  eng = AC.createOscillator(); eng.type = 'sawtooth'; eng2 = AC.createOscillator(); eng2.type = 'square'; eng2.detune.value = -1200;
-  eng.connect(engF); eng2.connect(engF); engF.connect(engG); engG.connect(master); eng.start(); eng2.start();
-  const nb = AC.createBuffer(1, AC.sampleRate, AC.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const ns = AC.createBufferSource(); ns.buffer = nb; ns.loop = true; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 1.2;
-  skG = AC.createGain(); skG.gain.value = 0; ns.connect(bp); bp.connect(skG); skG.connect(master); ns.start();
-}
-function blip(f0, f1, dur, type = 'sine', vol = .5) {
-  if (!AC || muted) return; const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
-  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur);
-}
-
-// ---------- estado del coche ----------
-const VMAX = 44, ACC = 24, G = 34;
-let S;
-function reset() {
-  S = { x: 0, z: -70, y: 0, yaw: 0, vx: 0, vz: 0, vy: 0, w: 0, grounded: true, grip: 13, sSm: 0, drifting: false, driftT: 0, driftScore: 0, noDrift: 0,
-    boost: 0, roll: null, tricks: 0, gvy: 0, trauma: 0, comp: 0, compV: 0, pitch: 0, pitchV: 0, lean: 0, leanV: 0, prevVf: 0, launch: 0, airT: 0 };
-  skLast[0] = skLast[1] = null;
-  for (const c of cones) { c.fly = false; c.g.position.copy(c.home); c.g.rotation.set(0, 0, 0); }
-}
-reset();
-let score = 0, popT = 0;
-const camPos = new THREE.Vector3(0, 4, -28), camLook = new THREE.Vector3(), camYaw = { v: 0 };
-const elSpd = document.getElementById('spd'), elPts = document.getElementById('ptsv'), elDrift = document.getElementById('drift'), elPop = document.getElementById('pop');
-function pop(text, color = '#e8c870') { elPop.textContent = text; elPop.style.color = color; popT = 1.3; }
-const toWorld = (lx, ly, lz) => { const c = Math.cos(S.yaw), s = Math.sin(S.yaw); return new THREE.Vector3(S.x + lx * c + lz * s, S.y + ly, S.z - lx * s + lz * c); };
-const FOOT = [[.9, 2.1], [-.9, 2.1], [.9, -2.1], [-.9, -2.1], [0, 2.25], [0, -2.25]];
-function footH(x, z, yaw) {
-  const c = Math.cos(yaw), s = Math.sin(yaw); let mx = 0, hf = 0, hr = 0;
-  for (const [lx, lz] of FOOT) { const h = groundH(x + lx * c + lz * s, z - lx * s + lz * c); if (h > mx) mx = h; if (lx === 0) lz > 0 ? hf = h : hr = h; }
-  return { mx, hf, hr, h: Math.max(groundH(x, z), (hf + hr) / 2) };
-}
-const smokeCols = [0xffffff, 0xf4f6fa, 0xe8ecf2];
-
-function step(dt) {
-  const thr = K.KeyW || K.ArrowUp, brk = K.KeyS || K.ArrowDown, hb = K.Space;
-  const sIn = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0);
-  S.sSm += (sIn - S.sSm) * Math.min(1, dt * (sIn ? 7 : 10));
-  const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), rx = -fz, rz = fx;
-  let vf = S.vx * fx + S.vz * fz, vl = S.vx * rx + S.vz * rz;
-  const spd0 = Math.hypot(vf, vl);
-  if (S.grounded) {
-    if (thr) { if (vf < 0) vf += 30 * dt; else vf += ACC * (1 - clamp(vf / VMAX, 0, 1) ** 2) * dt; }
-    if (brk) { if (vf > .5) vf -= 34 * dt; else vf = Math.max(vf - 14 * dt, -12); }
-    if (!thr && !brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 3.5 * dt);
-    vf -= vf * .1 * dt;
-    if (S.boost > 0) vf += 26 * dt;
-    const spdK = clamp(Math.abs(vf) / 7, 0, 1), hiK = 1 - .38 * clamp(Math.abs(vf) / VMAX, 0, 1);
-    let tw = S.sSm * 2.4 * spdK * hiK * (vf < -.5 ? -1 : 1);
-    if (hb) tw *= 1.8; else if (S.drifting) tw *= 1.4;
-    S.w += (tw - S.w) * Math.min(1, dt * (S.drifting || hb ? 5 : 12));
-    const gt = hb ? .8 : S.drifting ? 2.3 : 13;
-    S.grip = gt < S.grip ? gt : S.grip + (gt - S.grip) * Math.min(1, dt * 2.5);
-    vl *= Math.exp(-S.grip * dt);
-    if (hb || S.drifting) { // el derrape conserva la inercia: la velocidad gira hacia el morro sin perderse
-      const m = spd0 * (1 - (hb ? .3 : .1) * dt); if (Math.abs(vf) > 2) vf = Math.sign(vf) * Math.sqrt(Math.max(0, m * m - vl * vl));
-    }
-  } else {
-    S.w += (S.sSm * 1.6 - S.w) * Math.min(1, dt * 3);
-    vf -= vf * .05 * dt;
-  }
-  S.vx = fx * vf + rx * vl; S.vz = fz * vf + rz * vl;
-  S.yaw += S.w * dt;
-  S.boost = Math.max(0, S.boost - dt);
-
-  // barrel roll
-  for (const [code, dir] of [['KeyQ', -1], ['KeyE', 1]]) if (pressed[code] && !S.roll) {
-    const side = dir, wasG = S.grounded; // -1 izquierda, 1 derecha (en el vector derecha)
-    if (wasG) {
-      S.vy = 11.5; S.grounded = false; S.vx += rx * side * 7.5; S.vz += rz * side * 7.5;
-      S.compV -= 3.5; S.trauma = Math.min(1, S.trauma + .25); S.tricks = 0;
-      for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; spawn(smokeCols[i % 3], new THREE.Vector3(S.x + Math.cos(a) * 1.5, S.y + .3, S.z + Math.sin(a) * 1.5), new THREE.Vector3(Math.cos(a) * 7, rnd(.5, 2), Math.sin(a) * 7), .55, .7, { drag: 4, grow: true }); }
-      blip(220, 520, .25, 'triangle', .35);
-    } else blip(300, 600, .2, 'triangle', .3);
-    S.roll = { t: 0, dur: wasG ? .66 : .55, dir: side };
-  }
-  pressed.KeyQ = pressed.KeyE = false;
-  if (pressed.KeyR) { reset(); pressed.KeyR = false; return; }
-  if (S.roll) { S.roll.t += dt; if (S.roll.t >= S.roll.dur && !S.roll.done) { S.roll.done = true; S.tricks++; pop(S.tricks > 1 ? 'BARREL ROLL x' + S.tricks : 'BARREL ROLL', '#8ad8f0'); } }
-
-  // movimiento con colisiones por ejes contra la altura del suelo
-  const nx = S.x + S.vx * dt, nz = S.z + S.vz * dt;
-  const blocked = (x, z) => footH(x, z, S.yaw).mx - S.y > .6;
-  let hitImp = 0;
-  if (!blocked(nx, nz)) { S.x = nx; S.z = nz; }
-  else {
-    if (!blocked(nx, S.z)) { S.x = nx; hitImp = Math.abs(S.vz); S.vz *= -.3; }
-    else if (!blocked(S.x, nz)) { S.z = nz; hitImp = Math.abs(S.vx); S.vx *= -.3; }
-    else { hitImp = Math.hypot(S.vx, S.vz); S.vx *= -.3; S.vz *= -.3; }
-  }
-  if (Math.abs(S.x) > 190) { S.x = clamp(S.x, -190, 190); hitImp = Math.max(hitImp, Math.abs(S.vx)); S.vx *= -.4; }
-  if (Math.abs(S.z) > 190) { S.z = clamp(S.z, -190, 190); hitImp = Math.max(hitImp, Math.abs(S.vz)); S.vz *= -.4; }
-  if (hitImp > 4) {
-    S.trauma = Math.min(1, S.trauma + hitImp / 25); S.w += rnd(-1, 1) * hitImp * .08; S.compV += hitImp * .08;
-    const p = toWorld(0, .6, 2.3); for (let i = 0; i < 14; i++) spawn(i % 2 ? 0xffe070 : 0xffffff, p, new THREE.Vector3(rnd(-6, 6), rnd(2, 8), rnd(-6, 6)), .4, .14, { g: 25, basic: true });
-    blip(140, 50, .25, 'square', .4); if (S.drifting) endDrift(false);
-  }
-
-  // vertical: pegado al suelo, despega al acabar una rampa, aterriza con squash
-  const F = footH(S.x, S.z, S.yaw);
-  let pitchG = Math.atan2(F.hf - F.hr, 4.5);
-  if (S.grounded) {
-    if (F.h < S.y - .15) { S.grounded = false; S.vy = clamp(S.gvy, 0, 22); S.tricks = 0; }
-    else { S.gvy = (F.h - S.y) / dt; S.y = F.h; }
-  }
-  if (!S.grounded) {
-    S.airT += dt; S.vy -= G * dt; S.y += S.vy * dt;
-    if (S.y <= F.h) {
-      const imp = -S.vy; S.y = F.h; S.vy = 0; S.grounded = true;
-      const bad = S.roll && !S.roll.done && S.roll.t / S.roll.dur < .82;
-      S.compV += clamp(imp, 0, 30) * .09; S.trauma = Math.min(1, S.trauma + clamp(imp / 30, .1, .6));
-      for (let i = 0; i < 22; i++) { const a = i / 22 * TAU; spawn(smokeCols[i % 3], new THREE.Vector3(S.x + Math.cos(a) * 1.8, S.y + .25, S.z + Math.sin(a) * 1.8), new THREE.Vector3(Math.cos(a) * imp * .5, rnd(.5, 2.5), Math.sin(a) * imp * .5), .6, .8, { drag: 4, grow: true }); }
-      blip(120, 40, .22, 'sine', .6);
-      if (bad) { S.vx *= .4; S.vz *= .4; S.w += rnd(-3, 3); S.trauma = 1; pop('¡MAL ATERRIZAJE!', '#d83a4a'); blip(160, 40, .4, 'square', .5); S.tricks = 0; }
-      else if (S.tricks) { const pts = 500 * S.tricks * S.tricks; score += pts; pop((S.tricks > 1 ? 'COMBO x' + S.tricks + '  ' : 'LIMPIO  ') + '+' + pts, '#e8c870'); blip(500, 900, .18, 'square', .25); }
-      else if (S.airT > .6) { const pts = Math.round(S.airT * 200); score += pts; pop('AIRE +' + pts, '#f4f4e8'); }
-      S.roll = null; S.tricks = 0; S.airT = 0;
-    }
-  } else S.airT = 0;
-
-  // derrape: puntuación, niveles de mini-turbo y fin
-  const fx2 = Math.sin(S.yaw), fz2 = Math.cos(S.yaw); vf = S.vx * fx2 + S.vz * fz2; vl = S.vx * -fz2 + S.vz * fx2;
-  const spd = Math.hypot(S.vx, S.vz), slip = Math.atan2(Math.abs(vl), Math.abs(vf) + .01);
-  if (!S.drifting && S.grounded && spd > 9 && (slip > .22 || (hb && Math.abs(S.sSm) > .3 && slip > .1))) { S.drifting = true; S.driftT = 0; S.driftScore = 0; S.noDrift = 0; }
-  if (S.drifting && S.grounded) {
-    S.driftT += dt; S.driftScore += slip * spd * dt * 14;
-    if (slip < .1 || spd < 5) { S.noDrift += dt; if (S.noDrift > .25) endDrift(true); } else S.noDrift = 0;
-  }
-  const lvl = !S.drifting ? 0 : S.driftT > 2.6 ? 2 : S.driftT > 1.1 ? 1 : 0;
-
-  // suspensión: cabeceo, balanceo y squash con muelles
-  const aF = (vf - S.prevVf) / Math.max(dt, 1e-3); S.prevVf = vf;
-  const pT = S.grounded ? clamp(-aF * .006, -.1, .1) : clamp(-Math.atan2(S.vy, Math.max(spd, 5)) * .5, -.4, .4);
-  const lT = S.grounded ? clamp(S.w * vf * .005 + (S.drifting ? -Math.sign(vl) * .06 : 0), -.14, .14) : 0;
-  S.pitchV += (140 * (pT - S.pitch) - 11 * S.pitchV) * dt; S.pitch += S.pitchV * dt;
-  S.leanV += (140 * (lT - S.lean) - 11 * S.leanV) * dt; S.lean += S.leanV * dt;
-  S.compV += (-200 * S.comp - 12 * S.compV) * dt; S.comp += S.compV * dt; S.comp = clamp(S.comp, -.35, .4);
-  S.trauma = Math.max(0, S.trauma - dt * 1.6);
-  S.launch = thr && vf < 9 && S.grounded ? Math.min(1, S.launch + dt) : 0;
-
-  // ---- VFX ----
-  const burn = S.launch > 0 && S.launch < .9 && vf < 9;
-  const slide = S.grounded && ((S.drifting && slip > .1) || (hb && spd > 4) || (brk && vf > 14) || burn);
-  for (let k = 0; k < 2; k++) {
-    const wp = toWorld(k ? -.88 : .88, 0, -1.4);
-    if (slide) {
-      skidSeg(k, wp);
-      if (Math.random() < (burn ? .9 : clamp(slip * 2.5 + (hb ? .4 : 0), .25, 1))) spawn(smokeCols[Math.random() * 3 | 0], wp.clone().setY(wp.y + .3), new THREE.Vector3(S.vx * .15 + rnd(-1.5, 1.5), rnd(1, 2.6), S.vz * .15 + rnd(-1.5, 1.5)), rnd(.6, 1), rnd(.45, .85), { drag: 1.5, grow: true });
-      if (lvl) for (let i = 0; i < 2; i++) spawn(lvl === 2 ? (i ? 0xffb030 : 0xff6a20) : (i ? 0x8ad8f0 : 0x3a8af0), wp.clone().setY(wp.y + .15), new THREE.Vector3(-fx2 * 6 + rnd(-3, 3), rnd(2, 6), -fz2 * 6 + rnd(-3, 3)), .3, .14, { g: 20, basic: true });
-    } else skLast[k] = null;
-  }
-  if (S.boost > 0) for (const ex of [exL, exR]) { const p = ex.getWorldPosition(new THREE.Vector3()); for (let i = 0; i < 2; i++) spawn([0xffffff, 0xffe070, 0xff8a20][Math.random() * 3 | 0], p, new THREE.Vector3(-fx2 * 10 + rnd(-1, 1), rnd(0, 1.5), -fz2 * 10 + rnd(-1, 1)), .18, rnd(.25, .45), { basic: true }); }
-  if (!S.grounded && S.roll) for (const tp of [tipL, tipR]) spawn(0xf4f4ff, tp.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(), .35, .22, { basic: true });
-  if (spd > 26) { const n = (spd - 26) * .12; for (let i = 0; i < n; i++) { const a = rnd(0, TAU), r = rnd(2.5, 6);
-    const p = camera.position.clone().add(new THREE.Vector3(fx2 * rnd(6, 22) + Math.cos(a) * r * fz2, Math.sin(a) * r * .6 + 1.5, fz2 * rnd(6, 22) - Math.cos(a) * r * fx2));
-    if (p.y > .3) spawn(0xffffff, p, new THREE.Vector3(), .2, .05, { basic: true, yaw: S.yaw, stretch: 3 + spd * .06 }); } }
-
-  // conos
-  for (const c of cones) {
-    if (!c.fly) { const dx = c.g.position.x - S.x, dz = c.g.position.z - S.z; if (dx * dx + dz * dz < 4.4 && Math.abs(c.g.position.y - S.y) < 1.5 && spd > 2) {
-      c.fly = true; c.v.set(S.vx * 1.15 + dx * 2, 5 + spd * .25, S.vz * 1.15 + dz * 2); c.w.set(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12));
-      score += 50; blip(700, 300, .12, 'square', .25); for (let i = 0; i < 6; i++) spawn(0xf07a1c, c.g.position, new THREE.Vector3(rnd(-4, 4), rnd(2, 6), rnd(-4, 4)), .5, .2, { g: 20 }); } }
-    else { c.v.y -= G * dt; c.g.position.addScaledVector(c.v, dt); c.g.rotation.x += c.w.x * dt; c.g.rotation.y += c.w.y * dt; c.g.rotation.z += c.w.z * dt;
-      const h = groundH(c.g.position.x, c.g.position.z); if (c.g.position.y < h) { c.g.position.y = h; c.v.y *= -.35; c.v.x *= .6; c.v.z *= .6; c.w.multiplyScalar(.6); } }
-  }
-
-  // ---- aplicar al modelo ----
-  car.position.set(S.x, S.y, S.z); car.rotation.y = S.yaw;
-  const rollA = S.roll ? S.roll.dir * TAU * (1 - (1 - clamp(S.roll.t / S.roll.dur, 0, 1)) ** 2.4) : 0;
-  tilt.rotation.order = 'YXZ'; tilt.rotation.set(S.pitch + (S.grounded ? -pitchG : 0), 0, S.lean + rollA);
-  body.scale.set(1 + S.comp * .5, 1 - S.comp, 1 + S.comp * .25); body.position.y = -S.comp * .2;
-  for (const w of wheels) { w.sp.rotation.x += vf * dt / .36; if (w.front) w.piv.rotation.y = S.sSm * .45; }
-  tailM.color.setHex(brk || hb ? 0xff3040 : 0x9a1a28);
-  const sh = groundH(S.x, S.z); shadow.position.set(S.x, sh + .03, S.z); shadow.rotation.z = S.yaw; const hk = clamp(1 - (S.y - sh) / 12, .3, 1); shadow.scale.setScalar(.7 + hk * .3); shadow.material.opacity = .32 * hk;
-
-  // ---- cámara: persigue la dirección de la velocidad al derrapar, FOV con la velocidad, temblor ----
-  const velYaw = spd > 3 ? Math.atan2(S.vx, S.vz) : S.yaw;
-  let dyaw = ((velYaw - S.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI; if (vf < -1) dyaw = 0;
-  const want = S.yaw + dyaw * .55; let d = ((want - camYaw.v + Math.PI) % TAU + TAU) % TAU - Math.PI; camYaw.v += d * Math.min(1, dt * 5);
-  const dist = 7 + spd * .06, cf = new THREE.Vector3(Math.sin(camYaw.v), 0, Math.cos(camYaw.v));
-  const tp = new THREE.Vector3(S.x, S.y, S.z).addScaledVector(cf, -dist); tp.y = S.y * .7 + 3 + spd * .015;
-  camPos.lerp(tp, Math.min(1, dt * 7)); camPos.y = Math.max(camPos.y, groundH(camPos.x, camPos.z) + 1);
-  camLook.lerp(new THREE.Vector3(S.x + fx2 * 3, S.y + 1.1, S.z + fz2 * 3), Math.min(1, dt * 10));
-  const tr = S.trauma * S.trauma;
-  camera.position.copy(camPos).add(new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(tr * .6));
-  camera.lookAt(camLook); camera.rotateZ(rnd(-1, 1) * tr * .05 + (S.roll ? -S.roll.dir * Math.sin(Math.PI * clamp(S.roll.t / S.roll.dur, 0, 1)) * .08 : 0));
-  const fov = 60 + spd * .32 + (S.boost > 0 ? 10 : 0); camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
-  post.uniforms.uVig.value = .28 + (S.boost > 0 ? .25 : 0) + clamp((spd - 30) / 40, 0, .15);
-  sky.position.copy(camera.position);
-
-  // ---- HUD ----
-  elSpd.firstChild.nodeValue = Math.round(spd * 3.6);
-  elPts.textContent = score.toLocaleString('es-ES');
-  if (S.drifting && S.driftT > .3) { elDrift.style.color = lvl === 2 ? '#ff8a30' : lvl === 1 ? '#8ad8f0' : '#f4f4e8'; elDrift.textContent = ''; elDrift.append('DRIFT ' + Math.round(S.driftScore)); const sm = document.createElement('small'); sm.textContent = lvl === 2 ? 'TURBO MÁXIMO' : lvl === 1 ? 'TURBO' : ''; elDrift.append(sm); elDrift.style.transform = `translateX(-50%) scale(${1 + Math.sin(performance.now() / 60) * .03 * lvl})`; }
-  else elDrift.textContent = '';
-  popT -= dt; elPop.style.opacity = clamp(popT * 2, 0, 1); elPop.style.transform = `translateX(-50%) translateY(${-(1.3 - popT) * 20}px) scale(${1 + Math.max(0, popT - 1) * 1.5})`;
-
-  // ---- sonido ----
-  if (AC && !muted) {
-    const gr = Math.floor(spd / 11), f = 55 + (spd - gr * 11) / 11 * 80 + gr * 14 + (thr ? 10 : 0) + (S.boost > 0 ? 25 : 0);
-    eng.frequency.setTargetAtTime(f, AC.currentTime, .05); eng2.frequency.setTargetAtTime(f, AC.currentTime, .05);
-    engF.frequency.setTargetAtTime(thr ? 1400 : 600, AC.currentTime, .1);
-    skG.gain.setTargetAtTime(slide ? clamp(slip * 1.2 + .15, 0, .45) * clamp(spd / 20, .3, 1) : 0, AC.currentTime, .05);
-  }
-}
-function endDrift(ok) {
-  if (ok && S.driftT > 1.1) { const lv = S.driftT > 2.6 ? 2 : 1; S.boost = lv === 2 ? .9 : .5; S.trauma = Math.min(1, S.trauma + .2); blip(200, 800, .35, 'sawtooth', .25); pop((lv === 2 ? 'TURBO MÁXIMO ' : 'TURBO ') + '+' + Math.round(S.driftScore), lv === 2 ? '#ff8a30' : '#8ad8f0'); }
-  if (ok && S.driftT > .5) score += Math.round(S.driftScore);
-  S.drifting = false; S.driftT = 0; S.driftScore = 0;
-}
-
-// ---------- bucle ----------
-let last = performance.now(), running = false;
-const start = document.getElementById('start');
-start.addEventListener('click', () => { start.hidden = true; running = true; initAudio(); if (AC) AC.resume(); canvas.focus?.(); });
-addEventListener('keydown', e => {
-  if (e.code === 'KeyM') { muted = !muted; if (master) master.gain.value = muted ? 0 : .16; }
-  if (e.code === 'KeyP') { LINES = LINES === 360 ? 720 : 360; resize(); }
-  if (!running && (e.code === 'KeyW' || e.code === 'Space')) start.click();
-});
-addEventListener('resize', resize); resize();
-function frame(now) {
-  const dt = Math.min(.033, (now - last) / 1000); last = now;
-  if (running) step(dt); else { camYaw.v += dt * .15; const p = new THREE.Vector3(S.x + Math.sin(camYaw.v) * 9, 3.2, S.z + Math.cos(camYaw.v) * 9); camera.position.copy(p); camera.lookAt(S.x, .8, S.z); car.position.set(S.x, 0, S.z); sky.position.copy(camera.position); }
-  updParts(dt); clouds.rotation.y += dt * .004;
-  gl.setRenderTarget(target); gl.render(scene, camera); gl.setRenderTarget(null); gl.render(postScene, postCam);
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-window.__S = () => S;
-</script>
-
+<script type="module" src="src/game.js"></script>
+</body>
 </html>
