@@ -311,6 +311,39 @@ function initAudio() {
   const nb = AC.createBuffer(1, AC.sampleRate, AC.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const ns = AC.createBufferSource(); ns.buffer = nb; ns.loop = true; skBP = AC.createBiquadFilter(); skBP.type = 'bandpass'; skBP.frequency.value = 1100; skBP.Q.value = 1.2;
   skG = AC.createGain(); skG.gain.value = 0; ns.connect(skBP); skBP.connect(skG); skG.connect(master); ns.start();
+  NB = nb;
+  // grind: chirrido metálico (dos cuadradas desafinadas por un pasabanda)
+  grF = AC.createBiquadFilter(); grF.type = 'bandpass'; grF.frequency.value = 2400; grF.Q.value = 6; grG = AC.createGain(); grG.gain.value = 0;
+  grO = [1870, 2730].map(f => { const o = AC.createOscillator(); o.type = 'square'; o.frequency.value = f; o.connect(grF); o.start(); return o; });
+  grF.connect(grG); grG.connect(master);
+  // whoosh al rotar: ruido filtrado cuyo volumen sigue la velocidad de giro
+  const ws = AC.createBufferSource(); ws.buffer = nb; ws.loop = true; whF = AC.createBiquadFilter(); whF.type = 'bandpass'; whF.Q.value = .8; whF.frequency.value = 500;
+  whG = AC.createGain(); whG.gain.value = 0; ws.connect(whF); whF.connect(whG); whG.connect(master); ws.start();
+  musG = AC.createGain(); musG.gain.value = .55; musG.connect(master);
+}
+let NB, grF, grG, grO, whF, whG, musG;
+function crunch(vol) {   // golpe de suspensión al aterrizar
+  if (!AC || muted) return; const t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = NB; f.type = 'lowpass'; f.frequency.setValueAtTime(1400, t); f.frequency.exponentialRampToValueAtTime(120, t + .25);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .3); s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + .32);
+  blip(70, 38, .25, 'sine', vol * .9);
+}
+// ---- ritmo de fondo: más tempo y más capas cuanto mayor es el multiplicador ----
+const MUS = { next: 0, step: 0 }, SCALE = [0, 3, 5, 7, 10, 12, 15];
+function mTone(t, f0, f1, dur, type, vol) { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g); g.connect(musG); o.start(t); o.stop(t + dur + .02); }
+function mNoise(t, dur, freq, vol) { const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = NB; f.type = 'highpass'; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(f); f.connect(g); g.connect(musG); s.start(t, Math.random()); s.stop(t + dur + .02); }
+function music() {
+  const m = S.combo ? S.combo.mult : 0, sp = 60 / (100 + Math.min(m, 8) * 5) / 4, now = AC.currentTime;   // semicorcheas
+  if (MUS.next < now) MUS.next = now + .05;
+  while (MUS.next < now + .15) {
+    const t = MUS.next, i = MUS.step % 16, bar = (MUS.step >> 4) % 4, root = 55 * [1, 1, 1.335, 1.189][bar];
+    if (i % 8 === 0 || (m >= 4 && i === 10)) mTone(t, 120, 40, .18, 'sine', .5);   // bombo
+    if (i % 4 === 2) mNoise(t, .04, 7000, m ? .12 : .06);   // charles
+    if (m >= 2 && i % 8 === 4) mNoise(t, .12, 1800, .2);   // caja
+    if (i === 0 || i === 3 || i === 6 || (m >= 1 && (i === 10 || i === 12))) mTone(t, root, root * .98, sp * 2.5, 'sawtooth', .12);   // bajo
+    if (m >= 3 && i % 2 === 0) { const f = root * 4 * 2 ** (SCALE[(i / 2 + bar * 3) % SCALE.length] / 12); mTone(t, f, f, sp * 1.6, 'square', .035 + Math.min(m, 8) * .004); }   // arpegio
+    MUS.next += sp; MUS.step++;
+  }
 }
 function blip(f0, f1, dur, type = 'sine', vol = .5) {
   if (!AC || muted) return; const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
@@ -343,7 +376,7 @@ let S;
 function reset() {
   S = { x: 0, z: -104, y: 0, yaw: 0, vx: 0, vz: 0, vy: 0, w: 0, grounded: true, grip: 13, sSm: 0, drifting: false, driftT: 0, driftScore: 0, noDrift: 0,
     boost: 0, trick: null, gvy: 0, trauma: 0, comp: 0, compV: 0, pitch: 0, pitchV: 0, lean: 0, leanV: 0, prevVf: 0, launch: 0, airT: 0,
-    surfP: 0, surfR: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, multBump: 0 };
+    surfP: 0, surfR: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, multBump: 0, lip: null, airYaw: 0, spinK: 0, sinceDone: 9, slip: 0 };
   skLast[0] = skLast[1] = null;
   for (const c of cones) { c.fly = false; c.g.position.copy(c.home); c.g.rotation.set(0, 0, 0); }
   if (typeof CITY !== 'undefined') CITY.brk.restore();
@@ -358,7 +391,19 @@ function pop(text, color = '#e8c870') { elPop.textContent = text; elPop.style.co
 const toWorld = (lx, ly, lz) => { const c = Math.cos(S.yaw), s = Math.sin(S.yaw); return V(S.x + lx * c + lz * s, S.y + ly, S.z - lx * s + lz * c); };
 const FOOT = [[.9, 2.1], [-.9, 2.1], [.9, -2.1], [-.9, -2.1], [0, 2.25], [0, -2.25], [.9, 0], [-.9, 0]];
 const fmt = n => Math.round(n).toLocaleString('es-ES');
-function addCombo(name, pts) { if (!S.combo) S.combo = { items: [], pts: 0 }; S.combo.items.push(name); S.combo.pts += pts; S.multBump = 1; }
+// récords guardados en el navegador: mejor puntuación de sesión y mejor combo
+const BEST = (() => { try { return Object.assign({ score: 0, combo: 0 }, JSON.parse(localStorage.getItem('driftflip.best'))); } catch (e) { return { score: 0, combo: 0 }; } })();
+const elBest = $('best');
+function saveBest() { try { localStorage.setItem('driftflip.best', JSON.stringify(BEST)); } catch (e) {} elBest.textContent = 'RÉCORD ' + fmt(BEST.score) + ' · COMBO ' + fmt(BEST.combo); }
+saveBest(); addEventListener('pagehide', saveBest);
+// trucos repetidos dentro del combo valen menos (100 %, 50 %, 25 %, 10 %) y desde la 3.ª vez no suben el multiplicador
+const REP = [1, .5, .25, .1];
+function addCombo(name, pts) {
+  if (!S.combo) S.combo = { items: [], pts: 0, mult: 0 };
+  const n = S.combo.items.filter(i => i === name).length; pts = Math.round(pts * REP[Math.min(n, 3)]);
+  S.combo.items.push(name); S.combo.pts += pts; if (n < 2) { S.combo.mult++; S.multBump = 1; }
+  return pts;
+}
 // nombre del truco grande en pantalla (con sus puntos)
 function showTrick(name, pts) { elTrick.textContent = name; const sm = document.createElement('small'); sm.textContent = '+' + fmt(pts); elTrick.append(sm); trickT = 1.3; }
 // equilibrio (grind y manual): tiende a irse a un lado; A/D lo corrigen. Devuelve true si se cae
@@ -369,10 +414,12 @@ function balStep(m, dt, sIn, k) {
 }
 function bankCombo() {
   const c = S.combo; S.combo = null; if (!c) return;
-  const total = Math.round(c.pts * c.items.length); score += total;
+  const total = Math.round(c.pts * c.mult); score += total;
   const hs = total >= 3000 ? .15 : total >= 1000 ? .1 : total >= 400 ? .06 : 0;   // hitstop: congela un instante al cobrar trucos grandes
   if (hs) { hitstop = hs; camera.fov -= hs * 40; S.trauma = Math.min(1, S.trauma + hs * 3); }
-  pop((c.items.length > 1 ? 'COMBO x' + c.items.length + '  ' : '') + '+' + fmt(total), '#f2c230'); blip(500, 1000, .2, 'square', .25);
+  const rec = total > BEST.combo && total >= 500; if (total > BEST.combo) BEST.combo = total; saveBest();
+  pop((rec ? '¡RÉCORD! ' : '') + (c.mult > 1 ? 'COMBO x' + c.mult + '  ' : '') + '+' + fmt(total), rec ? '#ff8a30' : '#f2c230'); blip(500, 1000, .2, 'square', .25);
+  if (rec) blip(700, 1400, .35, 'square', .2);
 }
 function loseCombo() { if (S.combo) pop('¡COMBO PERDIDO!', '#d83a4a'); S.combo = null; }
 
@@ -400,7 +447,7 @@ function startTrick(id) {
     const fromRail = !!S.grind;
     S.vy = Math.max(11.5, G * T.dur * .56); S.grounded = false; S.compV -= 3.5; S.trauma = Math.min(1, S.trauma + .2);
     if (fromRail) { S.grind = null; S.railCd = .2; S.railTrick = true; }
-    else { S.railTrick = false; if (T.lat) { S.vx += rx * T.lat * 7.5; S.vz += rz * T.lat * 7.5; } dustRing(S.x, S.y, S.z, 16, 7); if (S.drifting) endDrift(true); }
+    else { S.railTrick = false; if (S.drifting && S.driftT > 1.1 && !S.combo) addCombo('DRIFT', Math.round(S.driftScore)); if (T.lat) { S.vx += rx * T.lat * 7.5; S.vz += rz * T.lat * 7.5; } dustRing(S.x, S.y, S.z, 16, 7); if (S.drifting) endDrift(true); }
     blip(220, 520, .25, 'triangle', .35);
   } else blip(300, 600, .2, 'triangle', .3);
   S.trick = { T, t: 0, done: false };
@@ -433,7 +480,7 @@ function snapRail(dt) {
     if (S.trick) {   // truco cayendo en barra = acelerón (más fuerte si saltaste desde la propia barra)
       spd = Math.min(75, spd + (S.railTrick ? 11 : 6)); S.boost = .7; pop('¡ACELERÓN!', '#ff8a30'); blip(200, 900, .3, 'sawtooth', .25);
     }
-    S.railTrick = false;
+    S.railTrick = false; awardSpin();
     S.grind = { r, dir, t, spd, slide, side: Math.sign(a) || 1, back: Math.abs(a) >= 2.4, axle, bal: rnd(-.2, .2), balV: rnd(-.6, .6), time: 0 };
     S.trick = null; S.vflip = null; S.grounded = false; S.vy = 0; S.x = q.x - Fx * axle; S.z = q.z - Fz * axle; S.y = yb; S.drifting = false;
     const GN = axle > 0 ? (slide ? 'NOSESLIDE' : 'NOSEGRIND') : axle < 0 ? (slide ? 'TAILSLIDE' : '5-0 GRIND') : (slide ? 'BOARDSLIDE' : 'GRIND');
@@ -443,9 +490,9 @@ function snapRail(dt) {
   }
   return false;
 }
-function finishTrick() { const T = S.trick.T; S.trick.done = true; addCombo(T.name, T.pts); showTrick(T.name, T.pts); }
+function finishTrick() { const T = S.trick.T; S.trick.done = true; const p = addCombo(T.name, T.pts); showTrick(T.name + (p < T.pts ? ' ↓' : ''), p); S.sinceDone = 0; }
 // ---- manual: S+W en el suelo, el coche va a dos ruedas y mantiene vivo el combo ----
-function manualStart() { S.manual = { t: 0, bal: rnd(-.15, .15), balV: rnd(-.5, .5) }; addCombo('MANUAL', 120); showTrick('MANUAL', 120); blip(400, 700, .15, 'triangle', .25); }
+function manualStart() { S.manual = { t: 0, bal: rnd(-.15, .15), balV: rnd(-.5, .5) }; showTrick('MANUAL', addCombo('MANUAL', 120)); blip(400, 700, .15, 'triangle', .25); }
 function manualStep(dt, thr, brk, hb, vf, sIn) {
   const want = thr && brk && !hb && vf > 6 && !S.drifting;
   if (!S.manual) { if (!want) return false; manualStart(); }
@@ -472,9 +519,9 @@ function tryWall(nx, nz) {
     // un barrel roll hacia la pared siempre engancha (cuenta como hecho); otros trucos, a partir de la mitad
     if (S.trick && !S.trick.done) { if (!S.trick.T.lat && S.trick.t / S.trick.T.dur < .5) return false; finishTrick(); }
     const d = Math.sign(vt), spd = Math.max(Math.abs(vt), sp * .85);
-    S.wall = { b, n, alongX, tx: alongX ? d : 0, tz: alongX ? 0 : d, spd, t: 0, face: alongX ? b.z + n[1] * b.hd : b.x + n[0] * b.hw };
+    S.airYaw = 0; S.wall = { b, n, alongX, tx: alongX ? d : 0, tz: alongX ? 0 : d, spd, t: 0, face: alongX ? b.z + n[1] * b.hd : b.x + n[0] * b.hw };
     S.vy = clamp(Math.max(S.vy, 0) + 5 + spd * .15, 7, 13);   // sube por la pared S.trick = null; S.vflip = null; S.trauma = Math.min(1, S.trauma + .2);
-    addCombo('WALLRIDE', 250); showTrick('WALLRIDE', 250); blip(700, 350, .2, 'square', .3);
+    showTrick('WALLRIDE', addCombo('WALLRIDE', 250)); blip(700, 350, .2, 'square', .3);
     return true;
   }
   return false;
@@ -505,9 +552,9 @@ function step(dt) {
   const sIn = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0);
   S.sSm += (sIn - S.sSm) * Math.min(1, dt * (sIn ? 7 : 10));
   if (pressed.KeyP) { pressed.KeyP = false; reset(); return; }
-  S.prevY = S.y; S.railCd = Math.max(0, S.railCd - dt);
+  S.prevY = S.y; S.railCd = Math.max(0, S.railCd - dt); S.sinceDone += dt;
   // trucos (suelo, barra o aire)
-  for (const [code, q] of [['KeyQ', true], ['KeyE', false]]) if (pressed[code] && (!S.trick || S.trick.done)) { if (S.wall) exitWall(true); startTrick(pickTrick(q)); }
+  for (const [code, q] of [['KeyQ', true], ['KeyE', false]]) if (pressed[code] && !S.lip && (!S.trick || S.trick.done)) { if (S.wall) exitWall(true); startTrick(pickTrick(q)); }
   pressed.KeyQ = pressed.KeyE = false;
   let fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), rx = -fz, rz = fx;
   let vf = S.vx * fx + S.vz * fz, vl = S.vx * rx + S.vz * rz;
@@ -537,6 +584,8 @@ function step(dt) {
     } else if (!r.closed && (g.t <= 0 || g.t >= r.len)) { S.grind = null; S.vy = 3.5 + Math.max(0, S.vy); S.railCd = .25; }
   } else if (S.wall) {
     wallStep(dt);
+  } else if (S.lip) {
+    lipStep(dt, sIn);
   } else {
     if (S.grounded) {
       if (!manualStep(dt, thr, brk, hb, vf, sIn)) {
@@ -549,13 +598,16 @@ function step(dt) {
       const spdK = clamp(Math.abs(vf) / 7, 0, 1), hiK = 1 - .38 * clamp(Math.abs(vf) / VMAX, 0, 1);
       let tw = S.sSm * 2.4 * spdK * hiK * (vf < -.5 ? -1 : 1) * (S.manual ? .5 : 1);
       if (hb) tw *= 1.8; else if (S.drifting) tw *= 1.4;
+      if (S.drifting && S.slip > .85) tw *= clamp((1.25 - S.slip) / .4, -.6, 1);   // contravolante automático: el derrape no se convierte en trompo
       S.w += (tw - S.w) * Math.min(1, dt * (S.drifting || hb ? 5 : 12));
       const gt = hb ? .8 : S.drifting ? 2.3 : 13;
       S.grip = gt < S.grip ? gt : S.grip + (gt - S.grip) * Math.min(1, dt * 2.5);
-      vl *= Math.exp(-S.grip * dt);
-      if (hb || S.drifting) { const m = spd0 * (1 - (hb ? .3 : .1) * dt); if (vf > 2) vf = Math.sqrt(Math.max(0, m * m - vl * vl)); }
+      const vl0 = vl; vl *= Math.exp(-S.grip * dt);
+      if (vf > 2 && vf < VMAX * 1.05 && S.grip < 12.5) vf += Math.abs(vl0 - vl) * .6;   // al recuperar agarre, la velocidad lateral pasa a la marcha
+      if (hb || S.drifting) { const m = spd0 * (1 - (hb ? .12 : .05) * dt); if (vf > 2) vf = Math.sqrt(Math.max(0, m * m - vl * vl)); }
     } else {
-      if (!S.vflip) S.w += (S.sSm * 1.6 - S.w) * Math.min(1, dt * 3);
+      S.spinK = sIn ? Math.min(1, S.spinK + dt * 2.5) : 0;
+      if (!S.vflip) S.w += (S.sSm * (1.6 + S.spinK * 4) - S.w) * Math.min(1, dt * 5);
       vf -= vf * .05 * dt;
     }
     S.vx = fx * vf + rx * vl; S.vz = fz * vf + rz * vl;
@@ -564,7 +616,7 @@ function step(dt) {
       if (g2 > .001 && g2 < 40) { S.vx -= G * hx / (1 + g2) * dt; S.vz -= G * hz / (1 + g2) * dt; }
     }
     if (S.vflip) { const v = S.vflip; v.t += dt; const p = clamp(v.t / v.dur, 0, 1); S.yaw = v.from + v.dir * Math.PI * (p * p * (3 - 2 * p)); }
-    else S.yaw += S.w * dt;
+    else { S.yaw += S.w * dt; if (!S.grounded) S.airYaw += S.w * dt; }
 
     // movimiento con colisiones por ejes
     const ox = S.x, oz = S.z, nx = S.x + S.vx * dt, nz = S.z + S.vz * dt;
@@ -582,6 +634,7 @@ function step(dt) {
       if (!(u0 < uL && u1 >= uL && Math.abs(v1) <= sf.w / 2)) continue;
       const vn = S.vx * sf.s + S.vz * sf.c; if (vn < 2) continue;
       const hL = qpH(sf.R, uL), vy = Math.min(44, vn * 1.05 - 2); if (vy < 5) continue;   // cuanto más rápido entras, más alto sales
+      if (K.Space) { lipStart(sf, v1); break; }
       S.x -= sf.s * (u1 - uL); S.z -= sf.c * (u1 - uL); S.y = hL;
       S.vy = vy; S.vx -= sf.s * (vn + 1.2); S.vz -= sf.c * (vn + 1.2); S.grounded = false;
       S.vflip = { from: S.yaw, t: 0, dur: 2 * S.vy / G, dir: S.sSm < 0 ? -1 : 1 }; S.w = 0; if (S.drifting) endDrift(true);
@@ -620,17 +673,19 @@ function step(dt) {
     if (gx * gx + gz * gz > .1) endDrift(true);   // en rampas/tubos la gravedad empuja de lado: no es un derrape
   }
   if (S.drifting) {
-    S.driftT += dt; S.driftScore += slip * spd * dt * 14;
+    S.driftT += dt; S.driftScore += slip * spd * dt * 14; if (S.combo) S.combo.pts += slip * spd * dt * 6;
     if (slip < .1 || spd < 5 || vf < 1 || (slip > 1.35 && !hb)) { S.noDrift += dt; if (S.noDrift > .25) endDrift(true); } else S.noDrift = 0;
   }
+  S.slip = S.drifting ? slip : 0;
+  if (S.combo && S.grounded && !S.drifting && !S.manual && !S.lip && !S.grind) { const [gx, gz] = gradH(S.x, S.z); if (gx * gx + gz * gz < .1) bankCombo(); }
   const lvl = !S.drifting ? 0 : S.driftT > 2.6 ? 2 : S.driftT > 1.1 ? 1 : 0;
 
   // suspensión, inclinación con la superficie y squash
   const aF = (vf - S.prevVf) / Math.max(dt, 1e-3); S.prevVf = vf;
   let pT;
   if (S.vflip) { const p = clamp(S.vflip.t / S.vflip.dur, 0, 1); pT = -(1 - 2 * p) * 1.25; }
-  else pT = S.manual ? -.3 : S.grounded ? clamp(-aF * .006, -.1, .1) : S.grind ? S.grind.axle * .09 : clamp(-Math.atan2(S.vy, Math.max(spd, 5)) * .5, -.4, .4);
-  const lT = S.grind ? S.grind.bal * .45 + Math.sin(performance.now() / 120) * .03 : S.manual ? S.manual.bal * .3 : S.grounded ? clamp(S.w * vf * .005 + (S.drifting ? -Math.sign(vl) * .06 : 0), -.14, .14) : 0;
+  else pT = S.lip ? .45 : S.manual ? -.3 : S.grounded ? clamp(-aF * .006, -.1, .1) : S.grind ? S.grind.axle * .09 : clamp(-Math.atan2(S.vy, Math.max(spd, 5)) * .5, -.4, .4);
+  const lT = S.grind ? S.grind.bal * .45 + Math.sin(performance.now() / 120) * .03 : S.manual ? S.manual.bal * .3 : S.lip ? S.lip.bal * .35 : S.grounded ? clamp(S.w * vf * .005 + (S.drifting ? -Math.sign(vl) * .06 : 0), -.14, .14) : 0;
   S.pitchV += (140 * (pT - S.pitch) - 11 * S.pitchV) * dt; S.pitch += S.pitchV * dt;
   S.leanV += (140 * (lT - S.lean) - 11 * S.leanV) * dt; S.lean += S.leanV * dt;
   S.compV += (-200 * S.comp - 12 * S.compV) * dt; S.comp += S.compV * dt; S.comp = clamp(S.comp, -.35, .4);
@@ -710,15 +765,15 @@ function step(dt) {
 
   // ---- HUD ----
   elSpd.firstChild.nodeValue = Math.round(spd * 3.6);
-  elPts.textContent = fmt(score);
+  elPts.textContent = fmt(score); if (score > BEST.score) { BEST.score = score; if (!S.combo) saveBest(); }
   if (S.drifting && S.driftT > .3) { elDrift.style.color = lvl === 2 ? '#ff8a30' : lvl === 1 ? '#8ad8f0' : '#f4f4e8'; elDrift.textContent = 'DRIFT ' + fmt(S.driftScore); const sm = document.createElement('small'); sm.textContent = lvl === 2 ? 'TURBO MÁXIMO' : lvl === 1 ? 'TURBO' : ''; elDrift.append(sm); elDrift.style.transform = `translateX(-50%) scale(${1 + Math.sin(performance.now() / 60) * .03 * lvl})`; }
   else elDrift.textContent = '';
   popT -= dt; elPop.style.opacity = clamp(popT * 2, 0, 1); elPop.style.transform = `translateX(-50%) translateY(${-(1.4 - popT) * 20}px) scale(${1 + Math.max(0, popT - 1.1) * 1.5})`;
   elCombo.hidden = !S.combo;
-  if (S.combo) { elComboL.textContent = S.combo.items.slice(-4).join(' + '); elComboN.textContent = fmt(S.combo.pts); elMult.textContent = '×' + S.combo.items.length; elMult.style.transform = `scale(${1 + S.multBump * .7})`; }
+  if (S.combo) { elComboL.textContent = S.combo.items.slice(-4).join(' + '); elComboN.textContent = fmt(S.combo.pts); elMult.textContent = '×' + S.combo.mult; elMult.style.transform = `scale(${1 + S.multBump * .7})`; }
   S.multBump = Math.max(0, S.multBump - dt * 4);
   trickT -= dt; elTrick.style.opacity = clamp(trickT * 2.5, 0, 1); elTrick.style.transform = `translateX(-50%) scale(${1 + Math.max(0, trickT - 1) * 2.5})`;
-  const bm = S.grind || S.manual; elBal.hidden = !bm; if (bm) { elBalN.style.left = (50 + clamp(bm.bal, -1, 1) * 50) + '%'; elBalN.style.background = Math.abs(bm.bal) > .7 ? '#d83a4a' : '#f4f4e8'; }
+  const bm = S.grind || S.manual || S.lip; elBal.hidden = !bm; if (bm) { elBalN.style.left = (50 + clamp(bm.bal, -1, 1) * 50) + '%'; elBalN.style.background = Math.abs(bm.bal) > .7 ? '#d83a4a' : '#f4f4e8'; }
 
   // ---- sonido ----
   if (AC && !muted) {
@@ -726,7 +781,13 @@ function step(dt) {
     eng.frequency.setTargetAtTime(f, AC.currentTime, .05); eng2.frequency.setTargetAtTime(f, AC.currentTime, .05);
     engF.frequency.setTargetAtTime(thr ? 1400 : 600, AC.currentTime, .1);
     skBP.frequency.setTargetAtTime(S.grind ? 3400 : 1100, AC.currentTime, .05);
-    skG.gain.setTargetAtTime(S.grind ? .35 : slide ? clamp(slip * 1.2 + .15, 0, .45) * clamp(spd / 20, .3, 1) : 0, AC.currentTime, .05);
+    const tn = AC.currentTime, rot = !S.grounded && !S.grind && S.trick && !S.trick.done ? Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) : 0;
+    const wk = Math.min(1, rot + (S.grounded || S.grind ? 0 : Math.abs(S.w) / 6) + (S.vflip ? .3 : 0));
+    whG.gain.setTargetAtTime(wk * .3, tn, .04); whF.frequency.setTargetAtTime(350 + wk * 1300, tn, .05);
+    grG.gain.setTargetAtTime(S.grind ? .045 + Math.sin(tn * 37) * .015 : 0, tn, .03);
+    if (S.grind) { const k = .8 + S.grind.spd / 60; grO[0].frequency.setTargetAtTime(1870 * k, tn, .05); grO[1].frequency.setTargetAtTime(2730 * k, tn, .05); }
+    music();
+    skG.gain.setTargetAtTime(S.grind ? .2 : slide ? clamp(slip * 1.2 + .15, 0, .45) * clamp(spd / 20, .3, 1) : 0, AC.currentTime, .05);
   }
 }
 function land(h) {
@@ -745,23 +806,68 @@ function land(h) {
   blip(120, 40, .22, 'sine', .6);
   if (bad) { S.vx *= .4; S.vz *= .4; S.w += rnd(-3, 3); S.trauma = 1; loseCombo(); pop('¡MAL ATERRIZAJE!', '#d83a4a'); blip(160, 40, .4, 'square', .5); }
   else if (S.trick && !S.trick.done) finishTrick();
-  if (!bad && S.combo) { if ((K.KeyW || K.ArrowUp) && (K.KeyS || K.ArrowDown) && Math.hypot(S.vx, S.vz) > 6) manualStart(); else bankCombo(); }
+  if (!bad) { awardSpin(); cleanLanding(); } else S.airYaw = 0;
+  crunch(clamp(imp / 25, .12, .6));
+  const sp = Math.hypot(S.vx, S.vz);
+  if (!bad && S.combo) {
+    if ((K.KeyW || K.ArrowUp) && (K.KeyS || K.ArrowDown) && sp > 6) manualStart();
+    else if (K.Space && Math.abs(S.sSm) > .3 && sp > 8) driftLink();   // caer derrapando enlaza el combo con el derrape
+    else bankCombo();
+  }
   else if (!bad && S.airT > .7) { const pts = Math.round(S.airT * 200); score += pts; pop('AIRE +' + pts, '#f4f4e8'); }
   S.trick = null; S.airT = 0;
 }
+// giros libres en el aire (A/D mantenidas): cada media vuelta completa puntúa al caer
+function awardSpin() {
+  const a = Math.abs(S.airYaw), n = Math.round(a / Math.PI); S.airYaw = 0;
+  if (n < 1 || Math.abs(a - n * Math.PI) > .9) return;
+  const deg = String(n * 180); showTrick(deg, addCombo(deg, 80 * n * (n + 1)));
+}
+// aterrizaje limpio: alineado con la marcha y con el truco acabado justo antes de tocar el suelo
+function cleanLanding() {
+  if (S.airT < .45 || S.sinceDone > .3 || Math.hypot(S.vx, S.vz) < 6) return;
+  const a = Math.abs(angDiff(Math.atan2(S.vx, S.vz), S.yaw)); if (a > .3 && a < Math.PI - .3) return;
+  showTrick('¡LIMPIO!', addCombo('LIMPIO', 200)); S.boost = Math.max(S.boost, .45); S.trauma = Math.min(1, S.trauma + .35); S.compV += 1.5;
+  blip(600, 1200, .18, 'square', .25);
+}
+function driftLink() {
+  S.drifting = true; S.driftT = 0; S.driftScore = 0; S.noDrift = -.4;
+  showTrick('DRIFT', addCombo('DRIFT', 150)); blip(300, 700, .15, 'sawtooth', .2);
+}
+// ---- lip stall: espacio al llegar arriba de un cuarto de tubo te deja en el borde; soltarlo te deja caer dentro ----
+const qpAt = (sf, u, v) => [sf.x + sf.s * u + sf.c * v, sf.z + sf.c * u - sf.s * v];
+function lipStart(sf, v) {
+  [S.x, S.z] = qpAt(sf, sf.dm + .4, v); S.y = sf.Hc; S.vx = S.vz = S.vy = 0; S.w = 0; S.grounded = false; S.airYaw = 0;
+  S.yaw = Math.atan2(-sf.s, -sf.c); S.drifting = false; S.grounded = true;
+  S.lip = { sf, v, t: 0, bal: rnd(-.15, .15), balV: rnd(-.5, .5) };
+  showTrick('LIP STALL', addCombo('LIP STALL', 250)); S.compV += 2; S.trauma = Math.min(1, S.trauma + .2); blip(800, 500, .12, 'square', .3);
+}
+function lipStep(dt, sIn) {
+  const L = S.lip; L.t += dt; S.vx = S.vz = S.vy = 0;
+  if (S.combo) S.combo.pts += 110 * dt;
+  if (balStep(L, dt, sIn, 1 + L.t * .25)) lipDrop(false); else if (!K.Space || L.t > 3) lipDrop(true);
+}
+function lipDrop(ok) {
+  const L = S.lip, sf = L.sf, u = sf.dm - .25; S.lip = null;
+  [S.x, S.z] = qpAt(sf, u, L.v); S.y = qpH(sf.R, u) + .1; S.vx = -sf.s * 4; S.vz = -sf.c * 4; S.vy = -2; S.railCd = .3; S.airT = 0; S.grounded = false;
+  if (!ok) { loseCombo(); pop('¡TE CAÍSTE DEL BORDE!', '#d83a4a'); S.trauma = .8; blip(160, 40, .4, 'square', .5); }
+}
 function endDrift(ok) {
+  const linked = !!S.combo;
   if (ok && S.driftT > 1.1) { const lv = S.driftT > 2.6 ? 2 : 1; S.boost = lv === 2 ? .9 : .5; S.trauma = Math.min(1, S.trauma + .2); blip(200, 800, .35, 'sawtooth', .25); pop((lv === 2 ? 'TURBO MÁXIMO ' : 'TURBO ') + '+' + fmt(S.driftScore), lv === 2 ? '#ff8a30' : '#8ad8f0'); }
-  if (ok && S.driftT > .5) score += Math.round(S.driftScore);
+  if (!linked && ok && S.driftT > .5) score += Math.round(S.driftScore);
   S.drifting = false; S.driftT = 0; S.driftScore = 0;
+  if (linked && !ok) loseCombo();   // derrape enlazado: un choque lo pierde; si acaba bien, el combo se cobra en el suelo (o sigue si despega)
 }
 
 // ---------- bucle ----------
-let last = performance.now(), running = false;
+let last = performance.now(), running = false, keysT = 0;
 const start = $('start');
 start.addEventListener('click', () => { start.hidden = true; running = true; initAudio(); if (AC) AC.resume(); });
 addEventListener('keydown', e => {
   if (e.code === 'KeyG' && !running) start.click();   // abrir el taller también arranca el juego
   if (e.code === 'KeyM') { muted = !muted; if (master) master.gain.value = muted ? 0 : .16; const k = [...document.querySelectorAll('#keys span')].find(s => s.textContent.startsWith('M ')); if (k) k.lastChild.nodeValue = muted ? ' SONIDO (OFF)' : ' SONIDO (ON)'; }
+  if (e.code === 'KeyH') { keysT = $('keys').classList.contains('fade') ? 0 : 99; }
   if (e.code === 'KeyK') { LINES = LINES === 360 ? 720 : 360; resize(); }
   if ((e.code === 'KeyL' || (e.code === 'Escape' && RP)) && running && garageEl.hidden && !GR.on) toggleReplay();
   if (!running && (e.code === 'KeyW' || e.code === 'Space')) start.click();
@@ -777,7 +883,7 @@ function garageStep(dt) {
   const open = !garageEl.hidden;
   if (!GR.on) {   // entrar: parar el coche en el suelo y olvidar estados de movimiento
     GR.on = true; GR.yaw = camYaw.v + Math.PI * .8; GR.pitch = .12; GR.trick = null; GR.spin = 0;
-    S.grind = null; S.trick = null; S.vflip = null; S.drifting = false; S.combo = null; S.manual = null; S.wall = null; S.wallRoll = 0; elBal.hidden = true; S.vx = S.vz = S.vy = S.w = 0;
+    S.grind = null; S.trick = null; S.vflip = null; S.drifting = false; S.combo = null; S.manual = null; S.wall = null; S.lip = null; S.airYaw = 0; S.wallRoll = 0; elBal.hidden = true; S.vx = S.vz = S.vy = S.w = 0;
     S.y = groundH(S.x, S.z); S.grounded = true; S.pitch = S.lean = 0; elDrift.textContent = ''; elCombo.hidden = true;
   }
   const thr = K.KeyW || K.ArrowUp, brk = K.KeyS || K.ArrowDown, hb = K.Space;
@@ -813,7 +919,7 @@ function garageStep(dt) {
   camera.position.lerp(cp, Math.min(1, dt * (open ? 8 : 3))); camera.lookAt(c);
   camera.fov += (55 - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); sky.position.copy(camera.position);
   post.uniforms.uVig.value = .28; elSpd.firstChild.nodeValue = 0;
-  if (AC && !muted) { eng.frequency.setTargetAtTime(55 + GR.spin * 2.2, AC.currentTime, .05); eng2.frequency.setTargetAtTime(55 + GR.spin * 2.2, AC.currentTime, .05); engF.frequency.setTargetAtTime(thr ? 1400 : 600, AC.currentTime, .1); skG.gain.setTargetAtTime(hb && GR.spin > 4 ? .2 : 0, AC.currentTime, .05); }
+  if (AC && !muted) { eng.frequency.setTargetAtTime(55 + GR.spin * 2.2, AC.currentTime, .05); eng2.frequency.setTargetAtTime(55 + GR.spin * 2.2, AC.currentTime, .05); engF.frequency.setTargetAtTime(thr ? 1400 : 600, AC.currentTime, .1); skG.gain.setTargetAtTime(hb && GR.spin > 4 ? .2 : 0, AC.currentTime, .05); whG.gain.setTargetAtTime(0, AC.currentTime, .05); grG.gain.setTargetAtTime(0, AC.currentTime, .05); }
   return true;
 }
 // ---------- repetición: últimos 10 s con cámaras de cine (L) ----------
@@ -855,11 +961,12 @@ function toggleReplay() {
   if (RP) { RP = null; document.body.classList.remove('replay'); $('rp').hidden = true; for (const k in pressed) pressed[k] = false; if (REC.length) applyRec(REC[REC.length - 1]); return; }
   if (REC.length < 30) return;
   RP = { t: REC[0][0], i: 0, shot: -1, st: 0 }; newShot(); document.body.classList.add('replay'); $('rp').hidden = false;
-  if (AC) skG.gain.setValueAtTime(0, AC.currentTime);
+  if (AC && whG) for (const g of [skG, whG, grG]) g.gain.setValueAtTime(0, AC.currentTime);
 }
 function frame(now) {
   const dt = Math.min(.033, (now - last) / 1000); last = now;
   if (running) {
+    keysT += dt; $('keys').classList.toggle('fade', keysT > 8);
     if (RP) replayStep(dt);
     else if (hitstop > 0 && garageEl.hidden && !GR.on) hitstop -= dt;   // hitstop: todo congelado un instante
     else if (!((!garageEl.hidden || GR.on) && garageStep(dt))) { step(dt); record(dt); }

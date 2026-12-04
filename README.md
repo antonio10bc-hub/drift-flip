@@ -17,11 +17,17 @@ Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
 | D+Q / A+E | Sacacorchos izquierda / derecha |
 | S | Frenar / marcha atrás |
 | S+W (en el suelo) | Manual a dos ruedas: mantiene vivo el combo entre trucos/barras; A/D equilibran |
+| A / D mantenidas en el aire | Giros libres: 180 / 360 / 540 puntúan al caer |
+| Espacio al caer con combo | Derrape enlazado: el combo sigue vivo mientras derrapas |
+| Espacio arriba de un cuarto de tubo | Lip stall en el borde (equilibrio con A/D; suéltalo para caer dentro) |
+| H | Mostrar/ocultar la barra de teclas (se oculta sola a los 8 s) |
 | L | Repetición de los últimos 10 s con cámaras de cine (L o Esc para salir) |
 | P · M · K | Reiniciar · sonido · resolución |
 
 **Wallride:** en el aire y con velocidad, roza la pared de un edificio para rodar por ella; Q/E (con truco) o espacio para saltar.
 **Equilibrio:** en barras y en manual un medidor se va hacia un lado; A/D lo corrigen. Si llega al rojo te caes y pierdes el combo.
+**Combo:** los trucos repetidos dentro del mismo combo valen menos (100/50/25/10 %) y desde la 3.ª vez no suben el multiplicador. Saltar desde un derrape largo lo mete en el combo. Caer alineado y con el truco acabado justo antes de tocar el suelo da **¡LIMPIO!** (+200 y mini turbo). Récord de puntuación y de combo guardados en el navegador.
+**Sonido:** grind metálico, golpe de suspensión al aterrizar, whoosh al rotar y un ritmo de fondo que gana tempo y capas con el multiplicador.
 **Feedback:** el nombre del truco sale en grande, el multiplicador del combo (×N) late al subir y los combos grandes congelan la imagen un instante (hitstop).
 
 El mapa son 7×7 manzanas: centro de plazas-skatepark, un anillo de parques con alturas (terrazas, azotea, torre con aro de grind, megarrampa, half pipe gigante) y edificios en el borde. Las barras pueden ser rectas, curvas, en pendiente (bajando aceleran) o cerradas en aro; hay una de 300 m en la calle sur y una ondulada en la calle este.
