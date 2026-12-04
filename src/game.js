@@ -762,7 +762,9 @@ function step(dt) {
   let camAt = a => V(S.x - Math.sin(camYaw.v + a) * dist, camY, S.z - Math.cos(camYaw.v + a) * dist);
   if (S.grind) {   // en barra: detrás según la barra; en curvas cerradas (espiral de la torre) se abre hacia fuera de la curva
     const g = S.grind, at = k => railAt(g.r, g.r.closed ? g.t - g.dir * dist * k : clamp(g.t - g.dir * dist * k, 0, g.r.len));
-    const c0 = at(0), q = at(1), m = at(.5); let nx = m.x - (q.x + S.x) / 2, nz = m.z - (q.z + S.z) / 2; const sg = Math.hypot(nx, nz);
+    // flecha de la curva medida sobre la propia barra (no sobre el coche, que en nose/5-0 va desplazado 1,4 m y fingía una curva) y sin componente a lo largo de ella
+    const c0 = at(0), q = at(1), m = at(.5), tx = c0.dx * g.dir, tz = c0.dz * g.dir;
+    let nx = m.x - (q.x + c0.x) / 2, nz = m.z - (q.z + c0.z) / 2; const al = nx * tx + nz * tz; nx -= al * tx; nz -= al * tz; const sg = Math.hypot(nx, nz);
     const b = clamp((sg - .2) * 1.2, 0, .95);   // ángulo de apertura según lo cerrada que sea la curva (hasta ~55°)
     if (sg > .01) { nx /= sg; nz /= sg; } camY += b * 3;   // y algo más alta, para ver por encima de las vueltas de la barra
     const bx = (-c0.dx * g.dir * Math.cos(b) + nx * Math.sin(b)) * dist, bz = (-c0.dz * g.dir * Math.cos(b) + nz * Math.sin(b)) * dist;
