@@ -1,7 +1,7 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=7';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME } from './city.js?v=8';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME } from './city.js?v=10';
 THREE.ColorManagement.enabled = false;
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;   // a - b en (-π, π]
@@ -234,7 +234,7 @@ for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; cone(-40 + Math.cos(a) * 
 for (let i = 0; i < 10; i++) cone(40 + (i % 2 ? 3 : -3), 60 + i * 7);
 for (let i = 0; i < 72; i++) { const a = i / 72 * TAU; const m = part(world, .5, .04, 2.4, 0xf4f4e8, 40 + Math.cos(a) * 12, .02, -40 + Math.sin(a) * 12, false); m.rotation.y = -a; }
 
-const TRAFFIC = makeTraffic({ world, boxes, surfs, M: CITY, blip }); TRAFFIC.update(0, null);   // coches lentos: obstáculo, y la grúa hace de rampa
+const TRAFFIC = makeTraffic({ world, boxes, surfs, rails, M: CITY, blip }); TRAFFIC.update(0, null);   // coches lentos: obstáculo, y la grúa hace de rampa
 
 // ---------- coche deportivo voxel modular (tipo Supra; piezas en src/car.js, taller con G) ----------
 const CAR = makeCar(part), { car, tilt, inner, body, wheels, tailM, tipL, tipR, exL, exR } = CAR; scene.add(car);

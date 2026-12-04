@@ -157,20 +157,17 @@ function ringPath(h, dir, R = 9) {   // cuadrado de lado 2h con esquinas redonde
 }
 function pathAt(p, s) { s = ((s % p.len) + p.len) % p.len; let g = p.segs[0]; for (const q of p.segs) { if (s >= q.s0) g = q; else break; } const t = s - g.s0; return { x: g.ax + g.dx * t, z: g.az + g.dz * t, yaw: Math.atan2(g.dx, g.dz) }; }
 
-const CARCOL = [0xd83a4a, 0x2e6ac8, 0xf4f4e8, 0x3a8a4a, 0xe8c870, 0x5a5a66, 0x8ad8f0, 0xe8803a];
 function carModel(type, c) {   // modelos de coche a lo largo de +z, con el suelo en y=0
   const B = new Batch(), W = 0x1a1a24, GL = 0x2a3a5a;
   const wheels = (L, w) => { for (const a of [-1, 1]) for (const b of [-1, 1]) B.box(.5, .8, .8, W, a * w / 2, .4, b * (L / 2 - .9)); };
-  if (type === 'sedan') {
-    B.box(2, .8, 4.2, c, 0, .75, 0); B.box(1.8, .7, 2.2, c, 0, 1.5, -.2); B.box(1.84, .5, 2.24, GL, 0, 1.5, -.2, 0, false);
-    B.box(.5, .2, .1, 0xfff2c0, -.6, .9, 2.12, 0, false, true); B.box(.5, .2, .1, 0xfff2c0, .6, .9, 2.12, 0, false, true);
-    B.box(.4, .2, .1, 0xff3040, -.65, .9, -2.12, 0, false, true); B.box(.4, .2, .1, 0xff3040, .65, .9, -2.12, 0, false, true);
-    wheels(4.2, 2); return { B, L: 4.2, w: 2, h: 1.85 };
-  }
-  if (type === 'van') {
-    B.box(2.2, 2.2, 5, c, 0, 1.4, 0); B.box(2.24, .7, 1.2, GL, 0, 1.9, 1.9, 0, false); B.box(2.24, .5, 3, 0xf4f4e8, 0, 1.4, -.8, 0, false);
-    B.box(.5, .25, .1, 0xfff2c0, -.7, .8, 2.52, 0, false, true); B.box(.5, .25, .1, 0xfff2c0, .7, .8, 2.52, 0, false, true);
-    wheels(5, 2.2); return { B, L: 5, w: 2.2, h: 2.5 };
+  if (type === 'rail') {   // góndola larga con una barra de grind amarilla encima: grind en marcha
+    const L = 15, RH = 2.6;
+    B.box(2.4, 2.2, 2.6, c, 0, 1.4, L / 2 - 1.4); B.box(2.44, .7, 1, GL, 0, 1.9, L / 2 - .5, 0, false);
+    B.box(.5, .25, .1, 0xfff2c0, -.8, .8, L / 2 - .08, 0, false, true); B.box(.5, .25, .1, 0xfff2c0, .8, .8, L / 2 - .08, 0, false, true);
+    B.box(2.5, .5, L - 3, 0x3a3a46, 0, .9, -1.4); B.box(2.6, .2, L - 3, c, 0, 1.25, -1.4, 0, false);
+    for (let z = -L / 2 + .6; z < L / 2 - 2.6; z += 2.4) B.box(.22, RH - 1.3, .22, 0x2a2a36, 0, (RH + 1.3) / 2, z);
+    B.box(.26, .26, L - 2.4, 0xf2c230, 0, RH, -1.2); for (let z = -L / 2 + 1.5; z < L / 2 - 2.4; z += 4) B.box(.28, .27, .5, 0x2a2a36, 0, RH, z, 0, false);
+    wheels(L, 2.5); return { B, L, w: 2.5, h: 1.4, rail: { a: -L / 2 + .2, b: L / 2 - 2.6, h: RH } };
   }
   // grúa portacoches: plataforma inclinada desde el suelo (detrás) hasta 2.6 m (delante): rampa en marcha
   B.box(2.4, 1.9, 2.4, c, 0, 1.25, 3.3); B.box(2.44, .7, .9, GL, 0, 1.7, 4.1, 0, false); B.box(.5, .25, .1, 0xfff2c0, -.8, .8, 4.52, 0, false, true); B.box(.5, .25, .1, 0xfff2c0, .8, .8, 4.52, 0, false, true);
@@ -183,18 +180,19 @@ function carModel(type, c) {   // modelos de coche a lo largo de +z, con el suel
   wheels(9, 2.6); return { B, L: 9, w: 2.6, h: 1.2, ramp: { L: RL, H: RH, back: 4.5 } };
 }
 
-export function makeTraffic({ world, boxes, surfs, M, blip }) {
+export function makeTraffic({ world, boxes, surfs, rails, M, blip }) {
   const cars = [], lanes = LANES.map(l => ({ ...l, p: ringPath(l.h, l.dir), cars: [] }));
   const cache = {};
   for (const ln of lanes) for (let k = 0; k < ln.n; k++) {
-    const type = k % 4 === 1 ? 'tow' : Math.random() < .3 ? 'van' : 'sedan', col = type === 'tow' ? 0xe8803a : pick(CARCOL);
+    const type = k % 2 ? 'tow' : 'rail', col = type === 'tow' ? 0xe8803a : pick([0x2e6ac8, 0xd83a4a, 0x3a8a4a, 0x8a3ab0]);   // solo vehículos con rampa o con barra
     const key = type + col; const md = cache[key] || (cache[key] = carModel(type, col));
     if (!md.meshes) md.meshes = md.B.meshes(M);
     const g = new THREE.Group(); for (const m of md.meshes) g.add(new THREE.Mesh(m.geometry, m.material));
     world.add(g);
     const box = { x: 0, z: 0, hw: 1, hd: 1, h: md.h, floor: false }; boxes.push(box);
     let surf = null; if (md.ramp) { surf = { k: 'k', x: 0, z: 0, yaw: 0, w: md.w, L: md.ramp.L, H: md.ramp.H, b: 0, end: md.ramp.L, s: 0, c: 1 }; surfs.push(surf); }
-    const c = { g, md, box, surf, ln, s: k / ln.n * ln.p.len + rnd(-8, 8), v: rnd(8, 10), vmax: rnd(8, 10.5), honk: 0 };
+    const c0 = {}; let rail = null; if (md.rail) { const ln0 = md.rail.b - md.rail.a; rail = { segs: [{ ax: 0, az: 0, ah: md.rail.h, dx: 0, dz: 1, dh: 0, len: ln0, s0: 0 }], len: ln0, closed: false, minx: 0, maxx: 0, minz: 0, maxz: 0, moving: true }; rails.push(rail); c0.cab = { x: 0, z: 0, hw: 1.3, hd: 1.3, h: 2.5, floor: false }; boxes.push(c0.cab); }
+    const c = { ...c0, g, md, box, surf, rail, ln, s: k / ln.n * ln.p.len + rnd(-8, 8), v: rnd(8, 10), vmax: rnd(8, 10.5), honk: 0 };
     cars.push(c); ln.cars.push(c);
   }
   for (const ln of lanes) ln.cars.sort((a, b) => a.s - b.s);
@@ -204,7 +202,7 @@ export function makeTraffic({ world, boxes, surfs, M, blip }) {
       const q = pathAt(ln.p, c.s), fx = Math.sin(q.yaw), fz = Math.cos(q.yaw);
       let tgt = c.vmax;
       // frena si el jugador está delante en su carril (o encima/al lado, para no atravesarlo)
-      if (S) { const dx = S.x - q.x, dz = S.z - q.z, fwd = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx);
+      if (S && !S.grind) { const dx = S.x - q.x, dz = S.z - q.z, fwd = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx);
         if (S.y < c.md.h + 1.5 && lat < c.md.w / 2 + 1.6 && fwd > -c.md.L / 2 - 1 && fwd < c.md.L / 2 + 9) {
           tgt = 0; if (fwd > 0 && c.honk <= 0 && Math.hypot(S.vx, S.vz) < 3) { c.honk = 4; blip && blip(330, 320, .35, 'square', .18); } } }
       c.honk -= dt;
@@ -217,6 +215,14 @@ export function makeTraffic({ world, boxes, surfs, M, blip }) {
       if (c.surf) {   // la rampa empieza en la trasera y sube hacia delante
         const s = c.surf, sy = Math.sin(yaw), cy = Math.cos(yaw); s.yaw = yaw; s.s = sy; s.c = cy; s.x = q.x - sy * c.md.ramp.back; s.z = q.z - cy * c.md.ramp.back;
         c.box.x = q.x + sy * 3.7; c.box.z = q.z + cy * 3.7; c.box.hw = c.box.hd = 1.1; c.box.h = 2.1;   // solo la cabina ocupa sitio: el chasis queda bajo la rampa
+      }
+      if (c.rail) {   // la barra viaja con el camión (quien grinda se mueve con ella)
+        const r = c.rail, g = r.segs[0], sy = Math.sin(yaw), cy = Math.cos(yaw);
+        g.ax = q.x + sy * c.md.rail.a; g.az = q.z + cy * c.md.rail.a; g.dx = sy; g.dz = cy;
+        const bx = g.ax + sy * g.len, bz = g.az + cy * g.len;
+        c.cab.x = q.x + sy * (c.md.L / 2 - 1.4); c.cab.z = q.z + cy * (c.md.L / 2 - 1.4);   // cabina alta; la caja baja cubre la góndola
+        c.box.x = q.x - sy * 1.4; c.box.z = q.z - cy * 1.4; const sx2 = Math.abs(sy) > .7071; c.box.hw = (sx2 ? c.md.L - 3 : c.md.w) / 2; c.box.hd = (sx2 ? c.md.w : c.md.L - 3) / 2;
+        r.minx = Math.min(g.ax, bx) - 3.5; r.maxx = Math.max(g.ax, bx) + 3.5; r.minz = Math.min(g.az, bz) - 3.5; r.maxz = Math.max(g.az, bz) + 3.5;
       }
     }
   }
