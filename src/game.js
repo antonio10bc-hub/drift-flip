@@ -293,10 +293,10 @@ addEventListener('keyup', e => { K[e.code] = false; });
 addEventListener('blur', () => { for (const k in K) K[k] = false; });
 
 // ---------- sonido sintetizado ----------
-let AC = null, eng, eng2, engF, skG, skBP, master, muted = false;
+let AC = null, eng, eng2, engF, skG, skBP, master, muted = true;   // arranca en silencio: M activa el sonido
 function initAudio() {
   if (AC) return; try { AC = new AudioContext(); } catch (e) { return; }
-  master = AC.createGain(); master.gain.value = .16; master.connect(AC.destination);
+  master = AC.createGain(); master.gain.value = muted ? 0 : .16; master.connect(AC.destination);
   engF = AC.createBiquadFilter(); engF.type = 'lowpass'; engF.frequency.value = 700; const engG = AC.createGain(); engG.gain.value = .5;
   eng = AC.createOscillator(); eng.type = 'sawtooth'; eng2 = AC.createOscillator(); eng2.type = 'square'; eng2.detune.value = -1200;
   eng.connect(engF); eng2.connect(engF); engF.connect(engG); engG.connect(master); eng.start(); eng2.start();
@@ -656,7 +656,8 @@ let last = performance.now(), running = false;
 const start = $('start');
 start.addEventListener('click', () => { start.hidden = true; running = true; initAudio(); if (AC) AC.resume(); });
 addEventListener('keydown', e => {
-  if (e.code === 'KeyM') { muted = !muted; if (master) master.gain.value = muted ? 0 : .16; }
+  if (e.code === 'KeyG' && !running) start.click();   // abrir el taller también arranca el juego
+  if (e.code === 'KeyM') { muted = !muted; if (master) master.gain.value = muted ? 0 : .16; const k = [...document.querySelectorAll('#keys span')].find(s => s.textContent.startsWith('M ')); if (k) k.lastChild.nodeValue = muted ? ' SONIDO (OFF)' : ' SONIDO (ON)'; }
   if (e.code === 'KeyL') { LINES = LINES === 360 ? 720 : 360; resize(); }
   if (!running && (e.code === 'KeyW' || e.code === 'Space')) start.click();
 });
