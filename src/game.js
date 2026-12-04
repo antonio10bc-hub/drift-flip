@@ -21,7 +21,7 @@ const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post); quad.frustumCulled = false; postScene.add(quad);
 let LINES = 360;
 const HORIZON = new THREE.Color(0xbfe6f4);
-const scene = new THREE.Scene(); scene.fog = new THREE.Fog(HORIZON, 110, 520);
+const scene = new THREE.Scene(); scene.fog = new THREE.Fog(HORIZON, 150, 700);
 const camera = new THREE.PerspectiveCamera(62, 1, .3, 2000);
 function resize() {
   const w = innerWidth, h = innerHeight; gl.setSize(w, h, false);
@@ -82,15 +82,22 @@ const world = new THREE.Group(); scene.add(world);
 
 // ---------- piezas del parque: todo se reduce a altura del suelo + muros + barras ----------
 const boxes = [], surfs = [], rails = [];
-function block(x, z, w, d, h, c = 0x9a9aa4, hull = true) { boxes.push({ x, z, hw: w / 2, hd: d / 2, h }); return part(world, w, h, d, c, x, h / 2, z, hull); }
-function surfGroup(s) { const g = new THREE.Group(); g.position.set(s.x, 0, s.z); g.rotation.y = s.yaw; world.add(g); return g; }
-// rampa de salto: sube linealmente a lo largo de u
-function kicker(x, z, yaw, w, L, H) {
-  const s = { k: 'k', x, z, yaw, w, L, H, end: L, s: Math.sin(yaw), c: Math.cos(yaw) }; surfs.push(s);
-  const g = surfGroup(s), n = 10;
-  for (let i = 0; i < n; i++) { const h = (i + .6) / n * H; part(g, w, h, L / n, i % 2 ? 0xa8a8b2 : 0xb4b4be, 0, h / 2, (i + .5) * L / n); }
-  part(g, w + .2, .22, .3, RAIL, 0, H, L - .15, false);
+// floor: se puede subir encima (plataformas); si no, solo cuenta como suelo si es bajo (bordillos)
+function block(x, z, w, d, h, c = 0x9a9aa4, hull = true, floor = false) { boxes.push({ x, z, hw: w / 2, hd: d / 2, h, floor }); return part(world, w, h, d, c, x, h / 2, z, hull); }
+function platform(x, z, w, d, h) {
+  block(x, z, w, d, h, 0x9c9ca8, true, true);
+  part(world, w - .4, .06, d - .4, 0xbcbcc6, x, h + .03, z, false);
+  part(world, w + .1, .3, d + .1, RAIL, x, h - .15, z, false);   // borde pintado
 }
+function surfGroup(s) { const g = new THREE.Group(); g.position.set(s.x, 0, s.z); g.rotation.y = s.yaw; world.add(g); return g; }
+// rampa: sube linealmente a lo largo de u desde la altura base b (sirve de salto o para subir de nivel)
+function kicker(x, z, yaw, w, L, H, b = 0, lip = true) {
+  const s = { k: 'k', x, z, yaw, w, L, H, b, end: L, s: Math.sin(yaw), c: Math.cos(yaw) }; surfs.push(s);
+  const g = surfGroup(s), n = Math.max(10, Math.round(L / 1.2));
+  for (let i = 0; i < n; i++) { const h = b + (i + .6) / n * H; part(g, w, h, L / n, i % 2 ? 0xa8a8b2 : 0xb4b4be, 0, h / 2, (i + .5) * L / n); }
+  if (lip) part(g, w + .2, .22, .3, RAIL, 0, b + H, L - .15, false);
+}
+const slope = (x, z, yaw, w, L, H, b = 0) => kicker(x, z, yaw, w, L, H, b, false);
 // cuarto de tubo: curva circular de radio R casi hasta la vertical, con plataforma detrás
 const qpH = (R, u) => R - Math.sqrt(R * R - u * u);
 function qp(x, z, yaw, w, R) {
@@ -101,28 +108,61 @@ function qp(x, z, yaw, w, R) {
   part(g, w + .1, .32, .32, 0xd8dce6, 0, Hc + .1, dm + .1);
 }
 const halfpipe = (x, z, alongX, w, flat, R) => alongX ? (qp(x + flat / 2, z, Math.PI / 2, w, R), qp(x - flat / 2, z, -Math.PI / 2, w, R)) : (qp(x, z + flat / 2, 0, w, R), qp(x, z - flat / 2, Math.PI, w, R));
-// barra de grind amarilla sobre postes
-function rail(ax, az, bx, bz, h = 1) {
-  const len = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / len, dz = (bz - az) / len;
-  const r = { ax, az, bx, bz, h, len, dx, dz, minx: Math.min(ax, bx) - .3, maxx: Math.max(ax, bx) + .3, minz: Math.min(az, bz) - .3, maxz: Math.max(az, bz) + .3 }; rails.push(r);
-  const g = new THREE.Group(); g.position.set(ax, 0, az); g.rotation.y = Math.atan2(dx, dz); world.add(g);
-  part(g, .26, .26, len, RAIL, 0, h, len / 2);
-  for (let i = 0; i <= len; i += 4) part(g, .16, h, .16, 0x4a4a56, 0, h / 2, Math.min(i + .3, len - .3));
-  for (let i = 2; i < len - 1; i += 4) part(g, .28, .27, .5, 0x2a2a36, 0, h + .01, i, false);   // franjas negras de aviso
+// barras de grind: polilíneas [x, z, h] (rectas, curvas, en pendiente o cerradas en aro)
+function railPath(pts, closed = false) {
+  if (closed) pts = [...pts, pts[0]];
+  const segs = []; let s0 = 0, minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az, ah] = pts[i], [bx, bz, bh] = pts[i + 1], len = Math.hypot(bx - ax, bz - az); if (len < .01) continue;
+    segs.push({ ax, az, ah, dx: (bx - ax) / len, dz: (bz - az) / len, dh: (bh - ah) / len, len, s0 }); s0 += len;
+    minx = Math.min(minx, ax, bx); maxx = Math.max(maxx, ax, bx); minz = Math.min(minz, az, bz); maxz = Math.max(maxz, az, bz);
+  }
+  rails.push({ segs, len: s0, closed, minx: minx - 3.5, maxx: maxx + 3.5, minz: minz - 3.5, maxz: maxz + 3.5 });
+}
+const rail = (ax, az, bx, bz, h = 1, h2 = h) => railPath([[ax, az, h], [bx, bz, h2]]);
+const arcPts = (cx, cz, r, a0, a1, h0, h1 = h0, n = 24) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, a = a0 + (a1 - a0) * t; return [cx + Math.cos(a) * r, cz + Math.sin(a) * r, h0 + (h1 - h0) * t]; });
+function railAt(r, s) {   // punto, tangente horizontal y pendiente en la longitud s
+  if (r.closed) s = ((s % r.len) + r.len) % r.len;
+  let g = r.segs[0]; for (const q of r.segs) { if (s >= q.s0) g = q; else break; }
+  const t = clamp(s - g.s0, 0, g.len); return { x: g.ax + g.dx * t, z: g.az + g.dz * t, h: g.ah + g.dh * t, dx: g.dx, dz: g.dz, dh: g.dh };
+}
+function railNear(r, x, z) {
+  if (x < r.minx || x > r.maxx || z < r.minz || z > r.maxz) return null;
+  let best = null;
+  for (const g of r.segs) {
+    const t = clamp((x - g.ax) * g.dx + (z - g.az) * g.dz, 0, g.len), px = g.ax + g.dx * t, pz = g.az + g.dz * t, d = Math.hypot(x - px, z - pz);
+    if (!best || d < best.d) best = { d, s: g.s0 + t, x: px, z: pz, h: g.ah + g.dh * t };
+  }
+  return best;
+}
+function buildRails() {   // se construyen al final para que los postes bajen hasta el suelo real
+  for (const r of rails) {
+    for (const g of r.segs) {
+      const o = new THREE.Group(); o.position.set(g.ax + g.dx * g.len / 2, g.ah + g.dh * g.len / 2, g.az + g.dz * g.len / 2);
+      o.rotation.order = 'YXZ'; o.rotation.set(-Math.atan(g.dh), Math.atan2(g.dx, g.dz), 0); world.add(o);
+      part(o, .26, .26, g.len * Math.sqrt(1 + g.dh * g.dh) + .12, RAIL, 0, 0, 0);
+    }
+    for (let s = .3; s < r.len; s += 4) {
+      const p = railAt(r, s), gh = groundH(p.x, p.z), ph = p.h - gh;
+      if (ph > .15) part(world, .16, ph, .16, 0x4a4a56, p.x, gh + ph / 2, p.z);
+      const st = new THREE.Group(); st.position.set(p.x, p.h + .01, p.z); st.rotation.order = 'YXZ'; st.rotation.set(-Math.atan(p.dh), Math.atan2(p.dx, p.dz), 0); world.add(st);
+      part(st, .28, .27, .5, 0x2a2a36, 0, 0, 2, false);   // franjas negras de aviso
+    }
+  }
 }
 function surfLocal(s, x, z) { const dx = x - s.x, dz = z - s.z; return [dx * s.s + dz * s.c, dx * s.c - dz * s.s]; }
 const surfIn = (s, u, v) => u >= 0 && u <= s.end && Math.abs(v) <= s.w / 2;
-const surfH = (s, u) => s.k === 'k' ? s.H * u / s.L : u <= s.dm ? qpH(s.R, u) : s.Hc;
+const surfH = (s, u) => s.k === 'k' ? s.b + s.H * u / s.L : u <= s.dm ? qpH(s.R, u) : s.Hc;
 function groundH(x, z) {
   let h = 0;
-  for (const b of boxes) if (b.h < 3 && Math.abs(x - b.x) <= b.hw && Math.abs(z - b.z) <= b.hd && b.h > h) h = b.h;
+  for (const b of boxes) if ((b.floor || b.h < 3) && Math.abs(x - b.x) <= b.hw && Math.abs(z - b.z) <= b.hd && b.h > h) h = b.h;
   for (const s of surfs) { const [u, v] = surfLocal(s, x, z); if (surfIn(s, u, v)) { const k = surfH(s, u); if (k > h) h = k; } }
   return h;
 }
 function gradH(x, z) { const e = .35; return [(groundH(x + e, z) - groundH(x - e, z)) / (2 * e), (groundH(x, z + e) - groundH(x, z - e)) / (2 * e)]; }
 
-// ---------- la ciudad: manzanas de 56 m con calles de 24 m ----------
-const LOT = 80, WORLD = 200;
+// ---------- la ciudad: 7×7 manzanas de 56 m con calles de 24 m ----------
+const LOT = 80, WORLD = 272;
 const plaza = (x, z) => part(world, 56, .04, 56, 0xbcbcc6, x, 0, z, false);
 const BCOL = [0x9aa0ac, 0xa8a49c, 0x8e96a4, 0xb0aca6, 0x98a4a8, 0xa0a0a8];
 function building(x, z, w, d, h) {
@@ -130,20 +170,22 @@ function building(x, z, w, d, h) {
   for (let y = 5; y < h - 3; y += 4.5) part(world, w + .12, 1.4, d + .12, 0x3a4a6a, x, y, z, false);   // bandas de ventanas
   part(world, w * .5, 2.4, d * .4, 0x7e828e, x + w * .15, h + 1.2, z - d * .1);   // casetas del tejado
 }
-for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
-  if (Math.abs(i) < 2 && Math.abs(j) < 2) continue;
+const PARK = new Set(['0,2', '0,-2', '2,0', '-2,0', '2,-2', '-2,2', '2,2', '-2,-2']);
+for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+  if ((Math.abs(i) < 2 && Math.abs(j) < 2) || PARK.has(i + ',' + j)) continue;
   const x = i * LOT, z = j * LOT;
   if ((i + j) % 2) { building(x - 13, z - 13, 28, 28, rnd(26, 70)); building(x + 14, z + 6, 26, 42, rnd(18, 48)); block(x - 13, z + 18, 26, 18, .45, 0xc4c4cc); }
   else { building(x, z, 50, 50, rnd(36, 90)); }
 }
 // rayas de calle discontinuas (instanciadas)
-const dashes = []; for (const c of [-120, -40, 40, 120]) for (let t = -196; t < 196; t += 7) { dashes.push([c, t, 0]); dashes.push([t, c, 1]); }
+const dashes = []; for (const c of [-200, -120, -40, 40, 120, 200]) for (let t = -268; t < 268; t += 7) { dashes.push([c, t, 0]); dashes.push([t, c, 1]); }
 const dashM = new THREE.InstancedMesh(BOX, mat(0xe8dca0), dashes.length);
 { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
   dashes.forEach(([a, b, k], i) => { p.set(a, .02, b); q.setFromEuler(new THREE.Euler(0, k ? Math.PI / 2 : 0, 0)); s.set(.35, .04, 3); dashM.setMatrixAt(i, m.compose(p, q, s)); }); }
 world.add(dashM);
-// plazas-skatepark del centro
+// plazas-skatepark
 for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) plaza(i * LOT, j * LOT);
+for (const k of PARK) { const [i, j] = k.split(',').map(Number); plaza(i * LOT, j * LOT); }
 // (0,-80) salida: barras paralelas y rampa pequeña
 rail(-8, -96, -8, -62, 1); rail(9, -96, 9, -62, 1.3); kicker(0, -84, 0, 6, 7, 1.5); block(-20, -72, 6, 14, .5, 0xc4c4cc);
 // (0,0) half pipe en X
@@ -154,20 +196,48 @@ halfpipe(0, 80, false, 24, 14, 9.5);
 kicker(80, -26, 0, 7, 9, 2.2); rail(80, -12, 80, 24, 1.4); rail(68, -22, 68, 22, 1); rail(92, -22, 92, 22, 1);
 // (-80,0) gran salto que cae a un cuarto de tubo
 kicker(-80, -26, 0, 10, 13, 3.4); qp(-80, 14, 0, 26, 7.5); rail(-96, -20, -96, 20, 1.2);
-// (80,80) jardín de barras y bordillos
-rail(58, 72, 102, 72, 1); rail(58, 88, 102, 88, 1.6); block(80, 80, 30, 5, .45, 0xc4c4cc); rail(66, 96, 94, 96, .9); kicker(52, 72, Math.PI / 2, 5, 5, 1.1);
+// (80,80) jardín de barras: rectas, una en S y bordillo
+railPath([[58, 72, 1], [70, 72, 1], ...arcPts(78, 80, 8, -Math.PI / 2, Math.PI / 2, 1, 1, 14).slice(1), [100, 88, 1.6]]); block(80, 80, 30, 5, .45, 0xc4c4cc); rail(66, 96, 94, 96, .9); kicker(52, 72, Math.PI / 2, 5, 5, 1.1);
 // (-80,80) bol: dos cuartos de tubo enfrentados con rampa al centro
 qp(-80, 89, 0, 40, 7); qp(-80, 71, Math.PI, 40, 7); kicker(-96, 80, Math.PI / 2, 6, 6, 1.4); rail(-66, 74, -66, 86, 1.1);
 // (80,-80) barra larga con rampa de entrada
 kicker(52, -86, Math.PI / 2, 6, 7, 1.6); rail(62, -80, 106, -80, 1.1); rail(62, -70, 100, -70, 1.4); qp(80, -102, Math.PI, 30, 6);
 // (-80,-80) salto de hueco con barra en medio
 kicker(-80, -104, 0, 8, 10, 2.4); kicker(-80, -56, Math.PI, 8, 10, 2.4); rail(-80, -88, -80, -72, 1.3);
-// barras en las calles centrales
+// --- anillo exterior de parques con alturas ---
+// (160,0) terrazas: suelo → 4 m → 8 m, y una barra que baja desde arriba hasta la calle
+slope(160, -27, 0, 10, 16, 4); platform(160, -1, 40, 20, 4); slope(148, 9, 0, 10, 16, 4, 4); platform(150, 29, 20, 8, 8);
+railPath([[150, 29, 9.1], [162, 29, 9], [170, 33, 8.6], [175, 38, 8], [182, 40, 7], [200, 40, 4.5], [230, 40, 2], [262, 40, 1.2]]);
+rail(134, -20, 134, 24, 1.3);
+// (-160,0) barra larga en S entre pilares, a ras de suelo
+railPath([...arcPts(-148, -14, 12, 2 * Math.PI, Math.PI, 1.2, 1.2, 16), ...arcPts(-172, -14, 12, 0, Math.PI, 1.2, 1.6, 16).slice(1), [-184, 20, 2.2]]);
+block(-172, -14, 3, 3, 9, 0x8e8e9a); block(-148, -14, 3, 3, 9, 0x8e8e9a);
+kicker(-160, -40, 0, 8, 8, 1.8);
+// (0,160) megarrampa: 30 m hasta 10 m, hueco y rampa de caída
+kicker(0, 122, 0, 12, 28, 10); slope(0, 196, Math.PI, 16, 24, 7);
+rail(-14, 150, -14, 186, 1.2); rail(14, 150, 14, 186, 1.2);
+// (0,-160) aro de grind alrededor de una torre de 6 m con rampa de subida y barra de bajada
+railPath(arcPts(0, -160, 18, 0, TAU, 1.3, 1.3, 40).slice(0, -1), true); platform(0, -160, 14, 14, 6);
+slope(0, -188, 0, 6, 21, 6); kicker(-24, -160, Math.PI / 2, 6, 5, 1.6); rail(7, -164, 26, -164, 6.6, 1.3);
+// (160,-160) azotea a 6 m con barras arriba y caída a un cuarto de tubo
+slope(136, -178, Math.PI / 2, 10, 14, 6); platform(162, -170, 24, 26, 6); rail(155, -180, 155, -160, 7); rail(170, -180, 170, -160, 7.3);
+qp(160, -134, 0, 30, 7);
+// (-160,160) half pipe gigante
+halfpipe(-160, 160, true, 30, 16, 13);
+// (160,160) circuito de barras curvas
+railPath(arcPts(160, 160, 20, -Math.PI * .9, Math.PI * .9, 1, 3.2, 36)); railPath(arcPts(160, 160, 11, Math.PI * .1, Math.PI * 1.9, 1, 1, 24));
+// (-160,-160) escalera de plataformas
+platform(-170, -170, 20, 20, 3); platform(-170, -138, 20, 14, 6); slope(-170, -192, 0, 8, 12, 3); slope(-170, -160, 0, 8, 15, 3, 3);
+rail(-162, -138, -136, -138, 7, 1.2); rail(-184, -178, -184, -134, 1.2, 4);
+// barras en las calles: las de siempre, una de 300 m y una ondulada
 rail(40, -25, 40, 25, 1); rail(-40, -25, -40, 25, 1); rail(-25, 40, 25, 40, 1); rail(-25, -40, 25, -40, 1);
+rail(-150, -120, 150, -120, 1.1);
+railPath(Array.from({ length: 61 }, (_, i) => { const z = -150 + i * 5; return [120 + Math.sin(z / 18) * 5, z, 1.4 + Math.sin(z / 11) * .6]; }));
+buildRails();
 // silueta lejana
-for (let i = 0; i < 80; i++) {
-  const a = i / 80 * TAU + rnd(-.03, .03), r = rnd(330, 440), w = rnd(16, 36), h = rnd(30, 110), v = rnd(.68, .8);
-  const b = part(world, w, h, rnd(16, 36), new THREE.Color(v, v + .02, v + .07).getHex(), Math.cos(a) * r, h / 2, Math.sin(a) * r); b.rotation.y = -a;
+for (let i = 0; i < 90; i++) {
+  const a = i / 90 * TAU + rnd(-.03, .03), r = rnd(420, 540), w = rnd(18, 40), h = rnd(40, 130), v = rnd(.68, .8);
+  const b = part(world, w, h, rnd(18, 40), new THREE.Color(v, v + .02, v + .07).getHex(), Math.cos(a) * r, h / 2, Math.sin(a) * r); b.rotation.y = -a;
 }
 // conos
 const cones = [];
@@ -330,8 +400,8 @@ function blocked(nx, nz) {
   for (const [lx, lz] of FOOT) {
     const px = nx + lx * c + lz * s, pz = nz - lx * s + lz * c, ox = S.x + lx * c + lz * s, oz = S.z - lx * s + lz * c;
     // solo bloquea al entrar: si el coche ya está solapado (p. ej. cayó encima), puede salir
-    for (const b of boxes) if (b.h - S.y > .6 && Math.abs(px - b.x) <= b.hw && Math.abs(pz - b.z) <= b.hd && !(Math.abs(ox - b.x) <= b.hw && Math.abs(oz - b.z) <= b.hd)) return true;
-    if (!S.grind) for (const r of rails) if (r.h - S.y > .25 && S.y < r.h + .1 && px > r.minx && px < r.maxx && pz > r.minz && pz < r.maxz && !(ox > r.minx && ox < r.maxx && oz > r.minz && oz < r.maxz)) return true;
+    for (const b of boxes) if (b.h - S.y > (b.floor ? 1.3 : .6) && Math.abs(px - b.x) <= b.hw && Math.abs(pz - b.z) <= b.hd && !(Math.abs(ox - b.x) <= b.hw && Math.abs(oz - b.z) <= b.hd)) return true;
+    if (!S.grind) for (const r of rails) { const n = railNear(r, px, pz); if (n && n.d < .45 && n.h - S.y > .25 && n.h - S.y < 1.6) { const o = railNear(r, ox, oz); if (!(o && o.d < .45)) return true; } }
     for (const sf of surfs) {
       const [u, v] = surfLocal(sf, px, pz); if (!surfIn(sf, u, v)) continue;
       const [uo, vo] = surfLocal(sf, ox, oz); if (surfIn(sf, uo, vo)) continue;
@@ -347,8 +417,8 @@ function startTrick(id) {
   if (S.grounded || S.grind) {
     const fromRail = !!S.grind;
     S.vy = Math.max(11.5, G * T.dur * .56); S.grounded = false; S.compV -= 3.5; S.trauma = Math.min(1, S.trauma + .2);
-    if (fromRail) { S.grind = null; S.railCd = .2; }
-    else { if (T.lat) { S.vx += rx * T.lat * 7.5; S.vz += rz * T.lat * 7.5; } dustRing(S.x, S.y, S.z, 16, 7); if (S.drifting) endDrift(true); }
+    if (fromRail) { S.grind = null; S.railCd = .2; S.railTrick = true; }
+    else { S.railTrick = false; if (T.lat) { S.vx += rx * T.lat * 7.5; S.vz += rz * T.lat * 7.5; } dustRing(S.x, S.y, S.z, 16, 7); if (S.drifting) endDrift(true); }
     blip(220, 520, .25, 'triangle', .35);
   } else blip(300, 600, .2, 'triangle', .3);
   S.trick = { T, t: 0, done: false };
@@ -356,17 +426,22 @@ function startTrick(id) {
 function snapRail(dt) {
   if (S.vy > 1 || S.railCd > 0) return false;
   for (const r of rails) {
-    let t = (S.x - r.ax) * r.dx + (S.z - r.az) * r.dz; if (t < -.8 || t > r.len + .8) continue; t = clamp(t, .3, r.len - .3);
-    const px = r.ax + r.dx * t, pz = r.az + r.dz * t, d = Math.hypot(S.x - px, S.z - pz), yb = r.h - .25;
+    const n = railNear(r, S.x, S.z); if (!n) continue;
+    const t = r.closed ? n.s : clamp(n.s, .3, r.len - .3), q = railAt(r, t), px = q.x, pz = q.z, d = Math.hypot(S.x - px, S.z - pz), yb = q.h - .25;
     // imán: cayendo cerca y por encima de la barra, el coche se desliza hacia ella
     if (d < 3.6 && S.y > yb - .3 && S.y < yb + 5) { const k = Math.min(1, dt * 7); S.x += (px - S.x) * k; S.z += (pz - S.z) * k; }
     if (d > 2.8) continue;
     if (!(S.prevY >= yb - .6 && S.y <= yb + .7)) continue;
     if (S.trick && !S.trick.done) { if (S.trick.t / S.trick.T.dur < .5) continue; finishTrick(); }
-    const vd = S.vx * r.dx + S.vz * r.dz; let dir = Math.sign(vd);
-    if (Math.abs(vd) < 3) dir = Math.sign(Math.sin(S.yaw) * r.dx + Math.cos(S.yaw) * r.dz) || 1;
-    const railYaw = Math.atan2(r.dx * dir, r.dz * dir), a = angDiff(S.yaw, railYaw), slide = Math.abs(a) > .75 && Math.abs(a) < 2.4;
-    S.grind = { r, dir, t, spd: Math.max(Math.abs(vd), 11), slide, side: Math.sign(a) || 1, back: Math.abs(a) >= 2.4 };
+    const vd = S.vx * q.dx + S.vz * q.dz; let dir = Math.sign(vd);
+    if (Math.abs(vd) < 3) dir = Math.sign(Math.sin(S.yaw) * q.dx + Math.cos(S.yaw) * q.dz) || 1;
+    const railYaw = Math.atan2(q.dx * dir, q.dz * dir), a = angDiff(S.yaw, railYaw), slide = Math.abs(a) > .75 && Math.abs(a) < 2.4;
+    let spd = Math.max(Math.abs(vd), 11);
+    if (S.trick) {   // truco cayendo en barra = acelerón (más fuerte si saltaste desde la propia barra)
+      spd = Math.min(75, spd + (S.railTrick ? 11 : 6)); S.boost = .7; pop('¡ACELERÓN!', '#ff8a30'); blip(200, 900, .3, 'sawtooth', .25);
+    }
+    S.railTrick = false;
+    S.grind = { r, dir, t, spd, slide, side: Math.sign(a) || 1, back: Math.abs(a) >= 2.4 };
     S.trick = null; S.vflip = null; S.grounded = false; S.vy = 0; S.x = px; S.z = pz; S.y = yb; S.drifting = false;
     addCombo(slide ? 'BOARDSLIDE' : 'GRIND', 150); S.compV += 2; S.trauma = Math.min(1, S.trauma + .15);
     blip(900, 400, .15, 'square', .3);
@@ -393,17 +468,19 @@ function step(dt) {
   if (S.grind) {
     // ---- grind: avanza por la barra, sin perder la dirección ----
     const g = S.grind, r = g.r;
-    g.spd = clamp(g.spd + ((thr ? 5 : 0) - 1.2) * dt, 6, 46); g.t += g.dir * g.spd * dt;
-    S.x = r.ax + r.dx * g.t; S.z = r.az + r.dz * g.t; S.y = r.h - .25;
-    const base = Math.atan2(r.dx * g.dir, r.dz * g.dir) + (g.slide ? g.side * Math.PI / 2 : g.back ? Math.PI : 0);
+    let q = railAt(r, g.t);
+    g.spd = clamp(g.spd + ((thr ? 5 : 0) - 1.2 - G * q.dh * g.dir * .5) * dt, 5, 75); g.t += g.dir * g.spd * dt;   // cuesta abajo acelera
+    if (r.closed) g.t = ((g.t % r.len) + r.len) % r.len;
+    q = railAt(r, g.t); S.x = q.x; S.z = q.z; S.y = q.h - .25;
+    const base = Math.atan2(q.dx * g.dir, q.dz * g.dir) + (g.slide ? g.side * Math.PI / 2 : g.back ? Math.PI : 0);
     S.yaw += angDiff(base, S.yaw) * Math.min(1, dt * 14); S.w = 0;
-    S.vx = r.dx * g.dir * g.spd; S.vz = r.dz * g.dir * g.spd; S.vy = 0;
-    S.combo.pts += 120 * dt;
-    const cp = V(S.x, r.h + .1, S.z);
+    S.vx = q.dx * g.dir * g.spd; S.vz = q.dz * g.dir * g.spd; S.vy = q.dh * g.dir * g.spd;
+    S.combo.pts += (120 + g.spd * 3) * dt;
+    const cp = V(S.x, q.h + .1, S.z);
     for (let i = 0; i < 3; i++) spawn(i ? 0xffe070 : 0xffffff, cp, V(-S.vx * .25 + rnd(-3, 3), rnd(1, 5), -S.vz * .25 + rnd(-3, 3)), .35, .13, { g: 22, basic: true });
     if (pressed.Space) {   // bajarse de la barra
       S.grind = null; S.vy = 7; S.railCd = .3; const k = -sIn * 7; S.vx += rx * k; S.vz += rz * k; blip(300, 500, .15, 'triangle', .3);
-    } else if (g.t < 0 || g.t > r.len) { S.grind = null; S.vy = 3.5; S.railCd = .25; }
+    } else if (!r.closed && (g.t <= 0 || g.t >= r.len)) { S.grind = null; S.vy = 3.5 + Math.max(0, S.vy); S.railCd = .25; }
   } else {
     if (S.grounded) {
       if (thr) { if (vf < 0) vf += 30 * dt; else vf += ACC * (1 - clamp(vf / VMAX, 0, 1) ** 2) * dt; }

@@ -18,7 +18,9 @@ Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
 | S | Frenar / marcha atrás |
 | P · M · L | Reiniciar · sonido · resolución |
 
-Caer sobre una barra amarilla la grinda (o boardslide si caes cruzado). Desde la barra, Q/E saltan con truco y vuelves a caer en ella sin perder la dirección. Trucos y grinds suman un combo que se cobra al tocar el suelo; caer a medio truco lo pierde.
+El mapa son 7×7 manzanas: centro de plazas-skatepark, un anillo de parques con alturas (terrazas, azotea, torre con aro de grind, megarrampa, half pipe gigante) y edificios en el borde. Las barras pueden ser rectas, curvas, en pendiente (bajando aceleran) o cerradas en aro; hay una de 300 m en la calle sur y una ondulada en la calle este.
+
+Caer sobre una barra amarilla la grinda (o boardslide si caes cruzado). Desde la barra, Q/E saltan con truco y vuelves a caer en ella sin perder la dirección; caer en barra con un truco hecho da un acelerón (mayor si saltaste desde la propia barra). Trucos y grinds suman un combo que se cobra al tocar el suelo; caer a medio truco lo pierde.
 
 ## Código
 
