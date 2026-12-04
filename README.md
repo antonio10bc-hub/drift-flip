@@ -16,7 +16,7 @@ Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
 | A+Q / D+E | Helicóptero izquierda / derecha |
 | D+Q / A+E | Sacacorchos izquierda / derecha |
 | S | Frenar / marcha atrás |
-| R · M · P | Reiniciar · sonido · resolución |
+| P · M · L | Reiniciar · sonido · resolución |
 
 Caer sobre una barra amarilla la grinda (o boardslide si caes cruzado). Desde la barra, Q/E saltan con truco y vuelves a caer en ella sin perder la dirección. Trucos y grinds suman un combo que se cobra al tocar el suelo; caer a medio truco lo pierde.
 

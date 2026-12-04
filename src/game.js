@@ -380,7 +380,7 @@ function step(dt) {
   const thr = K.KeyW || K.ArrowUp, brk = K.KeyS || K.ArrowDown, hb = K.Space;
   const sIn = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0);
   S.sSm += (sIn - S.sSm) * Math.min(1, dt * (sIn ? 7 : 10));
-  if (pressed.KeyR) { pressed.KeyR = false; reset(); return; }
+  if (pressed.KeyP) { pressed.KeyP = false; reset(); return; }
   S.prevY = S.y; S.railCd = Math.max(0, S.railCd - dt);
   // trucos (suelo, barra o aire)
   for (const [code, q] of [['KeyQ', true], ['KeyE', false]]) if (pressed[code] && (!S.trick || S.trick.done)) startTrick(pickTrick(q));
@@ -605,7 +605,7 @@ const start = $('start');
 start.addEventListener('click', () => { start.hidden = true; running = true; initAudio(); if (AC) AC.resume(); });
 addEventListener('keydown', e => {
   if (e.code === 'KeyM') { muted = !muted; if (master) master.gain.value = muted ? 0 : .16; }
-  if (e.code === 'KeyP') { LINES = LINES === 360 ? 720 : 360; resize(); }
+  if (e.code === 'KeyL') { LINES = LINES === 360 ? 720 : 360; resize(); }
   if (!running && (e.code === 'KeyW' || e.code === 'Space')) start.click();
 });
 addEventListener('resize', resize); resize();
