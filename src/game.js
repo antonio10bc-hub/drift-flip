@@ -1,7 +1,7 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=13';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT } from './city.js?v=15';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt } from './city.js?v=16';
 THREE.ColorManagement.enabled = false;
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;   // a - b en (-π, π]
@@ -131,6 +131,7 @@ function railNear(r, x, z) {
 }
 function buildRails() {   // se construyen al final para que los postes bajen hasta el suelo real
   for (const r of rails) {
+    if (r.own) continue;   // la barra infinita y las del jefe se dibujan aparte
     for (const g of r.segs) {
       const o = new THREE.Group(); o.position.set(g.ax + g.dx * g.len / 2, g.ah + g.dh * g.len / 2, g.az + g.dz * g.len / 2);
       o.rotation.order = 'YXZ'; o.rotation.set(-Math.atan(g.dh), Math.atan2(g.dx, g.dz), 0); world.add(o);
@@ -155,68 +156,24 @@ function groundH(x, z) {
 }
 function gradH(x, z) { const e = .35; return [(groundH(x + e, z) - groundH(x - e, z)) / (2 * e), (groundH(x, z + e) - groundH(x, z - e)) / (2 * e)]; }
 
-// ---------- la ciudad: 7×7 manzanas de 56 m con calles de 24 m ----------
-const LOT = 80, WORLD = 272;
-const plaza = (x, z) => part(world, 56, .04, 56, 0xbcbcc6, x, 0, z, false);
-const PARK = new Set(['0,2', '0,-2', '2,0', '-2,0', '2,-2', '-2,2', '2,2', '-2,-2']);
-// distritos: puerto (sur), centro y polígono (norte); decorado fusionado en src/city.js
-const CITY = buildCity({ world, scene, boxes, surfs, grad, LOT, PARK, railPath, arcPts });
-// rayas de calle discontinuas (instanciadas)
+// ---------- el mapa: cuadrícula de 7×7 celdas de 80 m (piezas y circuitos en src/city.js) ----------
+const WORLD = 272;
+// barra infinita: anillo amarillo en el cielo sobre la calle exterior, siempre visible (sin niebla); se sube por las barras-ascensor
+const RING = (() => {
+  const h = 200, R = 24, pts = [];
+  for (const [cx, cz, a0] of [[h - R, h - R, 0], [-(h - R), h - R, Math.PI / 2], [-(h - R), -(h - R), Math.PI], [h - R, -(h - R), Math.PI * 1.5]])
+    for (let k = 0; k <= 8; k++) { const a = a0 + k / 8 * Math.PI / 2; pts.push([cx + Math.cos(a) * R, cz + Math.sin(a) * R]); }
+  let L = 0; const ls = pts.map((p, i) => (i && (L += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1])), L)); L += Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]);
+  railPath(pts.map((p, i) => [p[0], p[1], 34 + 2.5 * Math.sin(ls[i] / L * TAU * 6)]), true, true);
+  const r = rails.at(-1); r.own = r.sky = true; return r;
+})();
+const CITY = buildCity({ world, scene, boxes, surfs, rails, grad, railPath, arcPts, ring: RING, railNear });
+// rayas de calle discontinuas (pintura en el suelo de las calles)
 const dashes = []; for (const c of [-200, -120, -40, 40, 120, 200]) for (let t = -268; t < 268; t += 7) { dashes.push([c, t, 0]); dashes.push([t, c, 1]); }
 const dashM = new THREE.InstancedMesh(BOX, mat(0xe8dca0), dashes.length);
 { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
   dashes.forEach(([a, b, k], i) => { p.set(a, .02, b); q.setFromEuler(new THREE.Euler(0, k ? Math.PI / 2 : 0, 0)); s.set(.35, .04, 3); dashM.setMatrixAt(i, m.compose(p, q, s)); }); }
 world.add(dashM);
-// plazas-skatepark
-for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) plaza(i * LOT, j * LOT);
-for (const k of PARK) { const [i, j] = k.split(',').map(Number); plaza(i * LOT, j * LOT); }
-// (0,-80) salida: barras paralelas y rampa pequeña
-rail(-8, -96, -8, -62, 1); rail(9, -96, 9, -62, 1.3); kicker(0, -84, 0, 6, 7, 1.5); block(-20, -72, 6, 14, .5, 0xc4c4cc);
-// (0,0) half pipe en X
-halfpipe(0, 0, true, 26, 12, 8);
-// (0,80) half pipe en Z, más grande
-halfpipe(0, 80, false, 24, 14, 9.5);
-// (80,0) funbox: rampa que lanza a una barra larga, y dos barras paralelas
-kicker(80, -26, 0, 7, 9, 2.2); rail(80, -12, 80, 24, 1.4); rail(68, -22, 68, 22, 1); rail(92, -22, 92, 22, 1);
-// (-80,0) gran salto que cae a un cuarto de tubo
-kicker(-80, -26, 0, 10, 13, 3.4); qp(-80, 14, 0, 26, 7.5); rail(-96, -20, -96, 20, 1.2);
-// (80,80) jardín de barras: rectas, una en S y bordillo
-railPath(arcPts(80, 120, 50, -Math.PI * .72, -Math.PI * .28, 1, 1.6, 20)); block(80, 80, 30, 5, .45, 0xc4c4cc); rail(66, 96, 94, 96, .9); kicker(52, 72, Math.PI / 2, 5, 5, 1.1);
-// (-80,80) bol: dos cuartos de tubo enfrentados con rampa al centro
-qp(-80, 89, 0, 40, 7); qp(-80, 71, Math.PI, 40, 7); kicker(-96, 80, Math.PI / 2, 6, 6, 1.4); rail(-66, 74, -66, 86, 1.1);
-// (80,-80) barra larga con rampa de entrada
-kicker(52, -86, Math.PI / 2, 6, 7, 1.6); rail(62, -80, 106, -80, 1.1); rail(62, -70, 100, -70, 1.4); qp(80, -102, Math.PI, 30, 6);
-// (-80,-80) salto de hueco con barra en medio
-kicker(-80, -104, 0, 8, 10, 2.4); kicker(-80, -56, Math.PI, 8, 10, 2.4); rail(-80, -88, -80, -72, 1.3);
-// --- anillo exterior de parques con alturas ---
-// (160,0) terrazas: suelo → 4 m → 8 m, y una barra que baja desde arriba hasta la calle
-slope(160, -27, 0, 10, 16, 4); platform(160, -1, 40, 20, 4); slope(148, 9, 0, 10, 16, 4, 4); platform(150, 29, 20, 8, 8);
-railPath([[150, 29, 9.1], [165, 29, 9], [177, 31, 8.5], [187, 35, 7.6], [196, 39, 6.4], [206, 40, 5], [235, 40, 2.2], [262, 40, 1.2]]);
-rail(134, -20, 134, 24, 1.3);
-// (-160,0) barra larga en S entre pilares, a ras de suelo
-railPath(Array.from({ length: 27 }, (_, i) => { const z = -26 + i * 2; return [-160 + Math.sin(z / 14) * 6, z, 1.2 + (i / 26) * .8]; }));
-block(-172, -14, 3, 3, 9, 0x8e8e9a); block(-148, -14, 3, 3, 9, 0x8e8e9a);
-kicker(-160, -40, 0, 8, 8, 1.8);
-// (0,160) megarrampa: 30 m hasta 10 m, hueco y rampa de caída
-kicker(0, 122, 0, 12, 28, 10); slope(0, 196, Math.PI, 16, 24, 7);
-rail(-14, 150, -14, 186, 1.2); rail(14, 150, 14, 186, 1.2);
-// (0,-160) aro de grind alrededor de una torre de 6 m con rampa de subida y barra de bajada
-railPath(arcPts(0, -160, 24, -Math.PI / 4, Math.PI / 4, 1.3, 1.3, 14)); railPath(arcPts(0, -160, 24, Math.PI * .75, Math.PI * 1.25, 1.3, 1.3, 14)); platform(0, -160, 14, 14, 6);
-slope(0, -188, 0, 6, 21, 6); kicker(-40, -160, Math.PI / 2, 6, 6, 1.8); rail(5, -167, 5, -192, 6.6, 1.3);
-// (160,-160) azotea a 6 m con barras arriba y caída a un cuarto de tubo
-slope(136, -178, Math.PI / 2, 10, 14, 6); platform(162, -170, 24, 26, 6); rail(155, -180, 155, -160, 7); rail(170, -180, 170, -160, 7.3);
-qp(160, -134, 0, 30, 7);
-// (-160,160) half pipe gigante
-halfpipe(-160, 160, true, 30, 16, 13);
-// (160,160) circuito de barras curvas
-railPath(arcPts(160, 200, 40, -Math.PI * .75, -Math.PI * .25, 1, 3.2, 24)); railPath(arcPts(160, 110, 40, Math.PI * .3, Math.PI * .7, 1, 1, 16));
-// (-160,-160) escalera de plataformas
-platform(-170, -170, 20, 20, 3); platform(-170, -138, 20, 14, 6); slope(-170, -192, 0, 8, 12, 3); slope(-170, -160, 0, 8, 15, 3, 3);
-rail(-162, -138, -136, -138, 7, 1.2); rail(-184, -178, -184, -134, 1.2, 4);
-// barras en las calles: las de siempre, una de 300 m y una ondulada
-rail(40, -25, 40, 25, 1); rail(-40, -25, -40, 25, 1); rail(-25, 40, 25, 40, 1); rail(-25, -40, 25, -40, 1);
-rail(-150, -120, 150, -120, 1.1);
-railPath(Array.from({ length: 61 }, (_, i) => { const z = -150 + i * 5; return [120 + Math.sin(z / 18) * 5, z, 1.4 + Math.sin(z / 11) * .6]; }));
 buildRails();
 // silueta lejana
 for (let i = 0; i < 90; i++) {
@@ -230,11 +187,166 @@ function cone(x, z) {
   const g = new THREE.Group(); part(g, .7, .12, .7, 0xe86a20, 0, .06, 0); part(g, .44, .3, .44, 0xf07a1c, 0, .27, 0); part(g, .34, .14, .34, 0xf4f4e8, 0, .49, 0); part(g, .24, .22, .24, 0xf07a1c, 0, .67, 0);
   g.position.set(x, groundH(x, z), z); world.add(g); cones.push({ g, home: g.position.clone(), v: new THREE.Vector3(), w: new THREE.Vector3(), fly: false });
 }
-for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; cone(-40 + Math.cos(a) * 9, -40 + Math.sin(a) * 9); }
-for (let i = 0; i < 10; i++) cone(40 + (i % 2 ? 3 : -3), 60 + i * 7);
-for (let i = 0; i < 72; i++) { const a = i / 72 * TAU; const m = part(world, .5, .04, 2.4, 0xf4f4e8, 40 + Math.cos(a) * 12, .02, -40 + Math.sin(a) * 12, false); m.rotation.y = -a; }
+for (const [x, z] of CITY.cones) cone(x, z);
 
 const TRAFFIC = makeTraffic({ world, boxes, surfs, rails, M: CITY.M, blip }); TRAFFIC.update(0, null);   // coches lentos: obstáculo, y la grúa hace de rampa
+
+// ================= LOCURAS: barra infinita, edificio que se dobla, grúa imán y el jefe =================
+const smooth = t => t * t * (3 - 2 * t);
+function drawPoly(parent, pts, Mt, th = .3) {   // barra dibujada a partir de puntos [x, z, h] (en coordenadas del padre)
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az, ah] = pts[i], [bx, bz, bh] = pts[i + 1], len = Math.hypot(bx - ax, bz - az); if (len < .01) continue;
+    const o = new THREE.Group(); o.position.set((ax + bx) / 2, (ah + bh) / 2, (az + bz) / 2); o.rotation.order = 'YXZ'; o.rotation.set(-Math.atan((bh - ah) / len), Math.atan2(bx - ax, bz - az), 0); parent.add(o);
+    const L = Math.hypot(len, bh - ah) + .1, add = (m, w, l) => { const e = new THREE.Mesh(BOX, m); e.scale.set(w, w, l); o.add(e); return e; };
+    add(Mt.r, th, L); add(Mt.i, th + .09, L + .09); if (Mt.g) add(Mt.g, th * 4, L);
+    for (let s = 1.5; s < L - 1; s += 4) add(Mt.s, th + .02, .5).position.z = s - L / 2;
+  }
+}
+// ---- barra infinita (siempre visible: sin niebla y con halo) ----
+{ const Mt = { r: new THREE.MeshBasicMaterial({ color: 0xffd23a, fog: false }), i: new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide, fog: false }), s: new THREE.MeshBasicMaterial({ color: 0x2a2a36, fog: false }),
+    g: new THREE.MeshBasicMaterial({ color: 0xfff0a0, fog: false, transparent: true, opacity: .25, depthWrite: false }) };
+  const pts = RING.segs.map(g => [g.ax, g.az, g.ah]); pts.push(pts[0]); drawPoly(world, pts, Mt, .55); }
+
+// ---- edificio que se dobla: dos torres que, al acercarte, curvan su base en un half pipe gigante ----
+const BENDS = CITY.anchors.filter(a => a.type === 'bend').map(a => {
+  const R = 13.5, dm = R * .96, Hc = qpH(R, dm), Wl = 52, Hb = 58, back = 31, N = 12, g = new THREE.Group(); g.position.set(a.cx, 0, a.cz); g.rotation.y = a.rho; world.add(g);
+  const sides = [1, -1].map((sd, si) => {
+    const Y = a.rho + sd * Math.PI / 2, col = si ? 0xa8a49c : 0x9aa0ac;
+    const surf = { k: 'q', x: a.cx, z: a.cz, yaw: Y, w: Wl, R, dm, Hc, end: dm + 3, s: Math.sin(Y), c: Math.cos(Y) };
+    const box = { h: Hb, floor: false }; boxes.push(box);
+    const face = f => { const lx = sd * (f + back) / 2; box.x = a.cx + lx * a.c; box.z = a.cz - lx * a.s; box.hw = (a.odd ? Wl : back - f) / 2; box.hd = (a.odd ? back - f : Wl) / 2; };
+    face(dm);   // doblado, la pared retrocede 3 m: el coche llega al labio del tubo sin chocar
+    const up = new THREE.Group(); up.position.set(sd * dm, Hc, 0); g.add(up);
+    part(up, back - dm, Hb - Hc, Wl, col, sd * (back - dm) / 2, (Hb - Hc) / 2, 0);
+    for (let y = 4; y < Hb - Hc - 3; y += 4.5) part(up, back - dm + .12, 1.4, Wl + .12, 0x3a4a6a, sd * (back - dm) / 2, y, 0, false);
+    part(up, (back - dm) * .5, 2.4, Wl * .4, 0x7e828e, sd * (back - dm) * .5, Hb - Hc + 1.2, 0);
+    part(up, .5, .4, Wl + .1, RAIL, sd * .25, .2, 0, false);
+    const slabs = [];
+    for (let k = 0; k < N; k++) {
+      const y0 = k * Hc / N, y1 = (k + 1) * Hc / N, ym = (y0 + y1) / 2;
+      const m = part(g, 1, y1 - y0, Wl, k % 3 === 1 ? 0x3a4a6a : col, 0, (y0 + y1) / 2, 0), hl = g.children.at(-1);
+      slabs.push({ m, hl, uB: Math.sqrt(Math.max(0, R * R - (R - ym) ** 2)) });
+    }
+    return { sd, surf, up, slabs, face };
+  });
+  const B = { a, sides, dm, back, e: 0, tgt: 0, on: false };
+  B.set = e => { for (const S of sides) { for (const sl of S.slabs) { const f = dm + (sl.uB - dm) * e, d = back - f, x = S.sd * (f + back) / 2; sl.m.scale.x = d; sl.m.position.x = x; sl.hl.scale.x = d + .09; sl.hl.position.x = x; } S.up.rotation.z = S.sd * .09 * e; } };
+  B.set(0); return B;
+});
+function bendStep(dt, live) {
+  for (const B of BENDS) {
+    const tgt = live && Math.hypot(S.x - B.a.cx, S.z - B.a.cz) < 72 ? 1 : 0;
+    if (tgt && !B.tgt) { pop('¡EL EDIFICIO SE DOBLA!', '#ff8a30'); blip(70, 35, 1.3, 'sawtooth', .35); S.trauma = Math.min(1, S.trauma + .35); }
+    B.tgt = tgt; const e0 = B.e; B.e = clamp(B.e + (tgt ? 1 : -1) * dt / 1.3, 0, 1);
+    if (B.e !== e0) { B.set(smooth(B.e)); if (tgt && Math.random() < .5) S.trauma = Math.min(1, S.trauma + dt * .6); }
+    const on = B.e > .97;
+    if (on !== B.on) { B.on = on; for (const sd of B.sides) { if (on) surfs.push(sd.surf); else surfs.splice(surfs.indexOf(sd.surf), 1); sd.face(on ? B.dm + 3 : B.dm); } }
+  }
+}
+
+// ---- grúa imán (polígono): te atrapa en el aire, gira y te lanza como catapulta a otro barrio ----
+const CRANE = (() => {
+  const a = CITY.anchors.find(a => a.type === 'crane'); if (!a) return null;
+  const top = 34, magY = 11, arm = Math.hypot(a.gx - a.mx, a.gz - a.mz), idle = Math.atan2(a.gx - a.mx, a.gz - a.mz);
+  const head = new THREE.Group(); head.position.set(a.mx, top, a.mz); head.rotation.y = idle; world.add(head);
+  part(head, 2.4, 2.4, arm + 4, 0xe8b02e, 0, 1.2, (arm + 4) / 2 - 2);
+  for (let z = 2; z < arm; z += 4) part(head, 2.5, .5, .5, 0xc83a2e, 0, 2.2, z, false);
+  part(head, 2, 1.6, 10, 0xe8b02e, 0, 1, -6); part(head, 3.4, 3, 3.4, 0x5a5e66, 0, .2, -10); part(head, 3, 2.6, 3, 0xf4f4e8, 0, -1.4, 2.2); part(head, .8, 7, .8, 0xe8b02e, 0, 4.5, 0);
+  part(head, 2.6, .8, 2.6, 0x3a3a46, 0, -.4, arm); part(head, .16, top - magY - 1, .16, 0x1a1a24, 0, -(top - magY) / 2, arm, false);
+  const mag = new THREE.Group(); mag.position.set(0, magY - top, arm); head.add(mag);
+  part(mag, 5, 1.4, 5, 0x2a2a36, 0, 0, 0); part(mag, 5.1, .4, 5.1, 0xc83a2e, 0, .3, 0, false);
+  const gm = new THREE.MeshBasicMaterial({ color: 0x8ad8f0 }); part(mag, 4.4, .2, 4.4, 0, 0, -.8, 0, false, gm);
+  const roof = CITY.anchors.find(a => a.type === 'roof');
+  const cat = [{ n: 'BARRA INFINITA', x: 200, z: 40, ring: true }, { n: 'PARQUE', x: 0, z: 0, h: 0, apex: 105 }];
+  if (roof) cat.push({ n: 'PUERTO', x: roof.x, z: roof.z, h: roof.h, apex: 115 });
+  return { a, magY, arm, idle, th: idle, cd: 0, n: 0, head, gm, cat };
+})();
+const magPos = th => [CRANE.a.mx + Math.sin(th) * CRANE.arm, CRANE.magY - 1.9, CRANE.a.mz + Math.cos(th) * CRANE.arm];
+let DT = 1 / 60;
+function magStep(dt) {
+  const m = S.mag, C = CRANE, P = .45, SW = 1.25; m.t += dt;
+  if (m.t < P) { const k = smooth(m.t / P), [x, y, z] = magPos(C.th); S.x = m.x0 + (x - m.x0) * k; S.y = m.y0 + (y - m.y0) * k; S.z = m.z0 + (z - m.z0) * k; S.yaw += dt * 4; }
+  else { const k = smooth(Math.min(1, (m.t - P) / SW)); C.th = m.th0 + angDiff(m.th1, m.th0) * k; [S.x, S.y, S.z] = magPos(C.th); S.yaw += dt * 6 * (1 - k); }
+  C.head.rotation.y = C.th; S.vx = S.vy = S.vz = 0; S.w = 0; S.grounded = false; S.airT = 0; S.trick = null; S.vflip = null;
+  if (m.t < P + SW) return;
+  const tg = m.tg; let ty = tg.h, apex = tg.apex;
+  if (tg.ring) { ty = railNear(RING, tg.x, tg.z).h - .25; apex = ty + 14; }
+  const vy0 = Math.sqrt(2 * G * Math.max(1, apex - S.y)), T = (vy0 + Math.sqrt(Math.max(0, vy0 * vy0 - 2 * G * (ty - S.y)))) / G;
+  S.vx = (tg.x - S.x) / T; S.vz = (tg.z - S.z) / T; S.vy = vy0 + .5 * G * DT;   // corrige el integrador (Euler semi-implícito)
+  S.yaw = Math.atan2(S.vx, S.vz); S.mag = null; S.cat = true; S.railCd = .5; S.trauma = Math.min(1, S.trauma + .6); C.cd = 3.5;
+  showTrick('CATAPULTA', addCombo('IMÁN', 300)); pop('→ ' + tg.n, '#8ad8f0'); blip(120, 900, .6, 'sawtooth', .35);
+}
+function craneStep(dt, live) {
+  const C = CRANE; if (!C) return;
+  C.cd -= dt; if (!(live && S.mag)) { C.th += angDiff(C.idle, C.th) * Math.min(1, dt * 1.2); C.head.rotation.y = C.th; }
+  const ready = C.cd <= 0 && Math.abs(angDiff(C.idle, C.th)) < .05; C.gm.color.setHex(ready ? 0x8ad8f0 : 0x3a4a5a);
+  if (!live || !ready || S.mag || S.grounded || S.grind || S.wall || S.lip) return;
+  const [x, y, z] = magPos(C.th);
+  if (Math.hypot(S.x - x, S.z - z) < 7 && S.y > 1.5 && S.y < y + 4) {
+    const tg = C.cat[C.n++ % C.cat.length];
+    S.mag = { t: 0, x0: S.x, y0: S.y, z0: S.z, th0: C.th, th1: Math.atan2(tg.x - C.a.mx, tg.z - C.a.mz), tg }; S.cat = false;
+    if (S.drifting) endDrift(true); pop('¡IMÁN!', '#8ad8f0'); blip(60, 240, .5, 'square', .35);
+  }
+}
+
+// ---- el jefe: EL GRAN BICHO, criatura gigante que da vueltas por las calles del parque; no se le derrota, se le grinda ----
+const BOSS = (() => {
+  const P = ringPath(40, 1, 14), g = new THREE.Group(); world.add(g);
+  const PU = 0x7a3aa8, DP = 0x4a2a6a, BE = 0xe8c870, eye = glow(0xff3030);
+  part(g, 11, 7, 26, PU, 0, 13.5, 0); for (const z of [-9, -3, 3, 9]) part(g, 11.2, 1, 1.2, DP, 0, 13.5, z, false);
+  part(g, 9, 2, 22, BE, 0, 10.4, 0);
+  part(g, 9, 7, 8, PU, 0, 14, 17); part(g, 8, 2.2, 7, DP, 0, 9.6, 17.6);
+  for (const x of [-2.4, 2.4]) { part(g, 2.2, 1.4, .3, 0, x, 15.6, 21.1, false, eye); part(g, 1.2, 4, 1.2, 0xf4f4e8, x * 1.5, 19, 15.5); }
+  for (let x = -3; x <= 3; x += 1.5) part(g, .6, .9, .4, 0xf4f4e8, x, 10.9, 21.2, false);
+  for (let z = -10; z <= 10; z += 5) for (const x of [-3, 3]) part(g, .8, 1.6, 2, DP, x, 17.8, z);
+  const legs = [[-5.5, 8, 0], [5.5, 8, Math.PI], [-5.5, -8, Math.PI], [5.5, -8, 0]].map(([x, z, off]) => {
+    const lg = new THREE.Group(); lg.position.set(x, 10.5, z); g.add(lg);
+    part(lg, 3, 10.5, 3.2, DP, 0, -5.25, 0); part(lg, 4, 1.2, 5, 0x2a1a3a, 0, -10, .8); for (const k of [-1.3, 0, 1.3]) part(lg, .7, .7, 1.2, 0xf4f4e8, k, -10.2, 3.6, false);
+    return { lg, x, z, off };
+  });
+  const spine = [[0, -33, 1.3], [0, -27, 5.5], [0, -20, 11.5], [0, -13, 17.6], [0, 12, 17.6]];
+  for (let k = 0; k < 7; k++) { const t = k / 6, z = -13 - t * 19, sz = 5 - t * 3.2, h = 17.6 - (17.6 - 1.3) * Math.pow(t, 1.1); part(g, sz, sz, 3.4, k % 2 ? DP : PU, 0, Math.max(sz / 2, h - .4 - sz / 2), z); }
+  const Mt = { r: mat(RAIL), i: HULL, s: mat(0x2a2a36) };
+  const rl = [spine, [[-5.9, -10, 17.2], [-5.9, 10, 17.2]], [[5.9, -10, 17.2], [5.9, 10, 17.2]]].map((pts, i) => {
+    railPath(pts, false, true); const r = rails.at(-1); r.own = r.boss = r.moving = true; if (!i) r.lift = 22; drawPoly(g, pts, Mt); return { r, pts };
+  });
+  const box = { x: 0, z: 0, hw: 1, hd: 1, h: 17, floor: true }; boxes.push(box);
+  return { P, g, legs, rl, box, s: 30, yaw: 0, ph: 0, seen: false, x: 0, z: 0 };
+})();
+function bossStep(dt, live) {
+  const B = BOSS; B.s = (B.s + 4 * dt) % B.P.len;
+  const q = pathAt(B.P, B.s), p2 = pathAt(B.P, B.s + 8), ty = Math.atan2(p2.x - q.x, p2.z - q.z);
+  B.yaw += angDiff(ty, B.yaw) * Math.min(1, dt * 1.5);
+  const dx = q.x - B.x, dz = q.z - B.z; B.x = q.x; B.z = q.z; B.g.position.set(q.x, 0, q.z); B.g.rotation.y = B.yaw;
+  const c = Math.cos(B.yaw), s = Math.sin(B.yaw), toW = (x, z) => [q.x + x * c + z * s, q.z - x * s + z * c];
+  for (const { r, pts } of B.rl) {
+    let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9;
+    r.segs.forEach((g, i) => { const [ax, az] = toW(pts[i][0], pts[i][1]), [bx, bz] = toW(pts[i + 1][0], pts[i + 1][1]); g.ax = ax; g.az = az; g.dx = (bx - ax) / g.len; g.dz = (bz - az) / g.len;
+      mnx = Math.min(mnx, ax, bx); mxx = Math.max(mxx, ax, bx); mnz = Math.min(mnz, az, bz); mxz = Math.max(mxz, az, bz); });
+    r.minx = mnx - 3.5; r.maxx = mxx + 3.5; r.minz = mnz - 3.5; r.maxz = mxz + 3.5;
+  }
+  [B.box.x, B.box.z] = toW(0, 4); B.box.hw = Math.abs(c) * 5.5 + Math.abs(s) * 17; B.box.hd = Math.abs(s) * 5.5 + Math.abs(c) * 17;
+  // patas: paso pesado que hace temblar el suelo y patea los conos
+  const ph0 = B.ph; B.ph += dt * 2.4;
+  for (const L of B.legs) {
+    L.lg.rotation.x = Math.sin(B.ph + L.off) * .4;
+    if (Math.sin(ph0 + L.off) > 0 && Math.sin(B.ph + L.off) <= 0) {
+      const [fx, fz] = toW(L.x, L.z + 1); dustRing(fx, 0, fz, 10, 6, .8);
+      for (const cn of cones) if (!cn.fly && Math.hypot(cn.g.position.x - fx, cn.g.position.z - fz) < 5) { cn.fly = true; cn.v.set(rnd(-8, 8), 14, rnd(-8, 8)); cn.w.set(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)); }
+      if (live) { const d = Math.hypot(S.x - fx, S.z - fz); if (d < 90) { S.trauma = Math.min(1, S.trauma + .22 * (1 - d / 90)); blip(55, 28, .3, 'square', .4 * (1 - d / 90)); } }
+    }
+  }
+  if (!live) return;
+  const wx = S.x - q.x, wz = S.z - q.z, lx = wx * c - wz * s, lz = wx * s + wz * c, inside = Math.abs(lx) < 6.2 && lz > -14 && lz < 22;
+  const d = Math.hypot(wx, wz); if (d < 75 && !B.seen) { B.seen = true; pop('¡EL GRAN BICHO!', '#d83a4a'); } else if (d > 130) B.seen = false;
+  if (S.grind || S.mag) return;
+  if (inside && S.grounded && Math.abs(S.y - 17) < .5) { S.x += dx; S.z += dz; }   // de pie en su lomo: te lleva
+  else if (inside && S.y < 15) {   // se te echa encima: te aparta de un manotazo
+    const sd = Math.sign(lx) || 1; [S.x, S.z] = toW(sd * 8.2, lz); S.vx += c * sd * 14; S.vz -= s * sd * 14; S.vy = 9; S.grounded = false;
+    S.trauma = Math.min(1, S.trauma + .7); pop('¡EL JEFE TE APARTA!', '#d83a4a'); blip(90, 40, .4, 'square', .5); if (S.drifting) endDrift(true);
+  }
+}
+function loco(dt, live) { DT += (dt - DT) * .1; bendStep(dt, live); craneStep(dt, live); bossStep(dt, live); }
 
 // ---------- coche deportivo voxel modular (tipo Supra; piezas en src/car.js, taller con G) ----------
 const CAR = makeCar(part), { car, tilt, inner, body, wheels, tailM, tipL, tipR, exL, exR } = CAR; scene.add(car);
@@ -374,7 +486,7 @@ function pickTrick(q) {   // A/D se leen mantenidas; W solo si se tocó junto a 
 const VMAX = 44, ACC = 24, G = 34;
 let S;
 function reset() {
-  S = { x: 0, z: -104, y: 0, yaw: 0, vx: 0, vz: 0, vy: 0, w: 0, grounded: true, grip: 13, sSm: 0, drifting: false, driftT: 0, driftScore: 0, noDrift: 0,
+  S = { x: CITY.spawn.x, z: CITY.spawn.z, y: 0, yaw: CITY.spawn.yaw, vx: 0, vz: 0, vy: 0, w: 0, grounded: true, grip: 13, sSm: 0, drifting: false, driftT: 0, driftScore: 0, noDrift: 0,
     boost: 0, trick: null, gvy: 0, trauma: 0, comp: 0, compV: 0, pitch: 0, pitchV: 0, lean: 0, leanV: 0, prevVf: 0, launch: 0, airT: 0,
     surfP: 0, surfR: 0, camRef: 0, camOcc: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, multBump: 0, lip: null, airYaw: 0, spinK: 0, sinceDone: 9, slip: 0 };
   skLast[0] = skLast[1] = null;
@@ -383,7 +495,7 @@ function reset() {
 }
 reset();
 let score = 0, popT = 0, trickT = 0, hitstop = 0;
-const camPos = V(0, 4, -112), camLook = V(), camYaw = { v: 0 };
+const camPos = V(S.x - Math.sin(S.yaw) * 8, 4, S.z - Math.cos(S.yaw) * 8), camLook = V(), camYaw = { v: S.yaw };
 const $ = id => document.getElementById(id);
 const elTrick = $('trick'), elMult = $('mult'), elBal = $('bal'), elBalN = $('balN');
 const elSpd = $('spd'), elPts = $('ptsv'), elDrift = $('drift'), elPop = $('pop'), elCombo = $('combo'), elComboL = $('comboL'), elComboN = $('comboN');
@@ -484,7 +596,9 @@ function snapRail(dt) {
     S.grind = { r, dir, t, spd, slide, side: Math.sign(a) || 1, back: Math.abs(a) >= 2.4, axle, bal: rnd(-.2, .2), balV: rnd(-.6, .6), time: 0 };
     S.trick = null; S.vflip = null; S.grounded = false; S.vy = 0; S.x = q.x - Fx * axle; S.z = q.z - Fz * axle; S.y = yb; S.drifting = false;
     const GN = axle > 0 ? (slide ? 'NOSESLIDE' : 'NOSEGRIND') : axle < 0 ? (slide ? 'TAILSLIDE' : '5-0 GRIND') : (slide ? 'BOARDSLIDE' : 'GRIND');
-    addCombo(GN, axle ? 200 : 150); S.compV += 2; S.trauma = Math.min(1, S.trauma + .15);
+    addCombo(GN, axle ? 200 : 150); S.cat = false;
+    if (r.boss) { pop('¡ENCIMA DEL JEFE!', '#d83a4a'); addCombo('JEFE', 400); } else if (r.sky) pop('BARRA INFINITA', '#ffd23a');
+    S.compV += 2; S.trauma = Math.min(1, S.trauma + .15);
     blip(900, 400, .15, 'square', .3);
     return true;
   }
@@ -554,7 +668,7 @@ function step(dt) {
   if (pressed.KeyP) { pressed.KeyP = false; reset(); return; }
   S.prevY = S.y; S.railCd = Math.max(0, S.railCd - dt); S.sinceDone += dt;
   // trucos (suelo, barra o aire)
-  for (const [code, q] of [['KeyQ', true], ['KeyE', false]]) if (pressed[code] && !S.lip && (!S.trick || S.trick.done)) { if (S.wall) exitWall(true); startTrick(pickTrick(q)); }
+  for (const [code, q] of [['KeyQ', true], ['KeyE', false]]) if (pressed[code] && !S.lip && !S.mag && (!S.trick || S.trick.done)) { if (S.wall) exitWall(true); startTrick(pickTrick(q)); }
   pressed.KeyQ = pressed.KeyE = false;
   let fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), rx = -fz, rz = fx;
   let vf = S.vx * fx + S.vz * fz, vl = S.vx * rx + S.vz * rz;
@@ -565,7 +679,7 @@ function step(dt) {
     // ---- grind: avanza por la barra, sin perder la dirección ----
     const g = S.grind, r = g.r;
     let q = railAt(r, g.t);
-    g.spd = clamp(g.spd + ((thr ? 5 : 0) - 1.2 - G * q.dh * g.dir * .5) * dt, 5, 75); g.t += g.dir * g.spd * dt;   // cuesta abajo acelera
+    g.spd = clamp(g.spd + ((thr ? 5 : 0) - 1.2 - G * q.dh * g.dir * .5) * dt, 5, 75); if (r.lift) g.spd = Math.max(g.spd, r.lift); g.t += g.dir * g.spd * dt;   // cuesta abajo acelera
     if (r.closed) g.t = ((g.t % r.len) + r.len) % r.len;
     q = railAt(r, g.t);
     const base = Math.atan2(q.dx * g.dir, q.dz * g.dir) + (g.slide ? g.side * Math.PI / 2 : g.back ? Math.PI : 0);
@@ -581,7 +695,12 @@ function step(dt) {
       S.trauma = .8; loseCombo(); pop('¡TE CAÍSTE!', '#d83a4a'); blip(160, 40, .4, 'square', .5);
     } else if (pressed.Space) {   // bajarse de la barra
       S.grind = null; S.vy = 7; S.railCd = .3; const k = -sIn * 7; S.vx += rx * k; S.vz += rz * k; blip(300, 500, .15, 'triangle', .3);
+    } else if (r.link && g.t >= r.len) {   // la barra-ascensor desemboca en la barra infinita
+      const L = r.link, n = railNear(L, S.x, S.z), q2 = railAt(L, n.s); g.r = L; g.t = n.s; g.dir = Math.sign(S.vx * q2.dx + S.vz * q2.dz) || 1;
+      pop('BARRA INFINITA', '#ffd23a'); addCombo('CIELO', 300);
     } else if (!r.closed && (g.t <= 0 || g.t >= r.len)) { S.grind = null; S.vy = 3.5 + Math.max(0, S.vy); S.railCd = .25; }
+  } else if (S.mag) {
+    magStep(dt);
   } else if (S.wall) {
     wallStep(dt);
   } else if (S.lip) {
@@ -608,7 +727,7 @@ function step(dt) {
     } else {
       S.spinK = sIn ? Math.min(1, S.spinK + dt * 2.5) : 0;
       if (!S.vflip) S.w += (S.sSm * (1.6 + S.spinK * 4) - S.w) * Math.min(1, dt * 5);
-      vf -= vf * .05 * dt;
+      if (!S.cat) vf -= vf * .05 * dt;   // la catapulta no pierde velocidad: cae justo en el destino
     }
     S.vx = fx * vf + rx * vl; S.vz = fz * vf + rz * vl;
     if (S.grounded) {   // la gravedad tira cuesta abajo en rampas y tubos
@@ -820,6 +939,7 @@ function step(dt) {
 }
 function land(h) {
   // la velocidad se proyecta sobre la superficie: caer en la curva de un tubo te devuelve hacia abajo con inercia
+  if (S.cat) { S.cat = false; S.vx *= .45; S.vz *= .45; }
   const [hx, hz] = gradH(S.x, S.z); let imp = -S.vy; S.gvy = 0;
   if (hx * hx + hz * hz > .09) {
     const n = V(-hx, 1, -hz).normalize(), v3 = V(S.vx, S.vy, S.vz), d = v3.dot(n);
@@ -1047,10 +1167,10 @@ function frame(now) {
     else if (!((!garageEl.hidden || GR.on) && garageStep(dt))) { step(dt); record(dt); }
   }
   else { camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, .8, S.z); car.position.set(S.x, 0, S.z); sky.position.copy(camera.position); }
-  if (!RP && !(hitstop > 0)) TRAFFIC.update(dt, running ? S : null);
+  if (!RP && !(hitstop > 0)) { TRAFFIC.update(dt, running ? S : null); loco(dt, running && garageEl.hidden && !GR.on); }
   updParts(hitstop > 0 && !RP ? 0 : dt);
   gl.setRenderTarget(target); gl.render(scene, camera); gl.setRenderTarget(null); gl.render(postScene, postCam);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__dbg = { camNear, segHit, railAt, get S() { return S; }, get RP() { return RP; }, REC, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk };
+window.__dbg = { scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return RP; }, REC, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk };
