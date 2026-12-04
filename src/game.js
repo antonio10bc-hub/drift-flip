@@ -1,7 +1,7 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=13';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME } from './city.js?v=12';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT } from './city.js?v=14';
 THREE.ColorManagement.enabled = false;
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;   // a - b en (-π, π]
@@ -103,7 +103,7 @@ function qp(x, z, yaw, w, R) {
 }
 const halfpipe = (x, z, alongX, w, flat, R) => alongX ? (qp(x + flat / 2, z, Math.PI / 2, w, R), qp(x - flat / 2, z, -Math.PI / 2, w, R)) : (qp(x, z + flat / 2, 0, w, R), qp(x, z - flat / 2, Math.PI, w, R));
 // barras de grind: polilíneas [x, z, h] (rectas, curvas, en pendiente o cerradas en aro)
-function railPath(pts, closed = false) {
+function railPath(pts, closed = false, np = false) {   // np: cable sin postes
   if (closed) pts = [...pts, pts[0]];
   const segs = []; let s0 = 0, minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -111,7 +111,7 @@ function railPath(pts, closed = false) {
     segs.push({ ax, az, ah, dx: (bx - ax) / len, dz: (bz - az) / len, dh: (bh - ah) / len, len, s0 }); s0 += len;
     minx = Math.min(minx, ax, bx); maxx = Math.max(maxx, ax, bx); minz = Math.min(minz, az, bz); maxz = Math.max(maxz, az, bz);
   }
-  rails.push({ segs, len: s0, closed, minx: minx - 3.5, maxx: maxx + 3.5, minz: minz - 3.5, maxz: maxz + 3.5 });
+  rails.push({ segs, len: s0, closed, np, minx: minx - 3.5, maxx: maxx + 3.5, minz: minz - 3.5, maxz: maxz + 3.5 });
 }
 const rail = (ax, az, bx, bz, h = 1, h2 = h) => railPath([[ax, az, h], [bx, bz, h2]]);
 const arcPts = (cx, cz, r, a0, a1, h0, h1 = h0, n = 24) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, a = a0 + (a1 - a0) * t; return [cx + Math.cos(a) * r, cz + Math.sin(a) * r, h0 + (h1 - h0) * t]; });
@@ -138,7 +138,7 @@ function buildRails() {   // se construyen al final para que los postes bajen ha
     }
     for (let s = .3; s < r.len; s += 4) {
       const p = railAt(r, s), gh = groundH(p.x, p.z), ph = p.h - gh;
-      if (ph > .15 && !onRoad(p.x, p.z)) part(world, .16, ph, .16, 0x4a4a56, p.x, gh + ph / 2, p.z);
+      if (ph > .15 && !r.np && !onRoad(p.x, p.z)) part(world, .16, ph, .16, 0x4a4a56, p.x, gh + ph / 2, p.z);
       const st = new THREE.Group(); st.position.set(p.x, p.h + .01, p.z); st.rotation.order = 'YXZ'; st.rotation.set(-Math.atan(p.dh), Math.atan2(p.dx, p.dz), 0); world.add(st);
       part(st, .28, .27, .5, 0x2a2a36, 0, 0, 2, false);   // franjas negras de aviso
     }
@@ -160,7 +160,7 @@ const LOT = 80, WORLD = 272;
 const plaza = (x, z) => part(world, 56, .04, 56, 0xbcbcc6, x, 0, z, false);
 const PARK = new Set(['0,2', '0,-2', '2,0', '-2,0', '2,-2', '-2,2', '2,2', '-2,-2']);
 // distritos: puerto (sur), centro y polígono (norte); decorado fusionado en src/city.js
-const CITY = buildCity({ world, scene, boxes, grad, LOT, PARK });
+const CITY = buildCity({ world, scene, boxes, surfs, grad, LOT, PARK, railPath, arcPts });
 // rayas de calle discontinuas (instanciadas)
 const dashes = []; for (const c of [-200, -120, -40, 40, 120, 200]) for (let t = -268; t < 268; t += 7) { dashes.push([c, t, 0]); dashes.push([t, c, 1]); }
 const dashM = new THREE.InstancedMesh(BOX, mat(0xe8dca0), dashes.length);
@@ -574,7 +574,7 @@ function step(dt) {
     else if (!blocked(S.x, nz)) { S.z = nz; hitImp = Math.abs(S.vx); S.vx *= -.3; }
     else { hitImp = Math.hypot(S.vx, S.vz); S.vx *= -.3; S.vz *= -.3; }
     if (Math.abs(S.x) > WORLD) { S.x = clamp(S.x, -WORLD, WORLD); hitImp = Math.max(hitImp, Math.abs(S.vx)); S.vx *= -.4; }
-    if (Math.abs(S.z) > WORLD) { S.z = clamp(S.z, -WORLD, WORLD); hitImp = Math.max(hitImp, Math.abs(S.vz)); S.vz *= -.4; }
+    if (S.z > WORLD || S.z < -SOUTH_LIMIT) { S.z = clamp(S.z, -SOUTH_LIMIT, WORLD); hitImp = Math.max(hitImp, Math.abs(S.vz)); S.vz *= -.4; }
 
     // cuarto de tubo: al cruzar la zona casi vertical sale hacia arriba y vuelve a caer en la curva
     if (S.grounded) for (const sf of surfs) {
@@ -660,7 +660,7 @@ function step(dt) {
     if (p.y > .3) spawn(0xffffff, p, V(), .2, .05, { basic: true, yaw: Math.atan2(S.vx, S.vz), stretch: 3 + spd * .06 }); } }
 
   // cartel al cambiar de distrito
-  const dN = districtOf(S.z); if (S.dist !== dN) { if (S.dist && !S.combo) pop(DISTRICT_NAME[dN], '#8ad8f0'); S.dist = dN; }
+  const dN = districtOf(S.x, S.z); if (S.dist !== dN) { if (S.dist && !S.combo) pop(DISTRICT_NAME[dN], '#8ad8f0'); S.dist = dN; }
 
   // decorado pequeño rompible (árboles, farolas, bidones, palés, bolardos): estalla en voxels sin frenar en seco
   if (spd > 3) for (const o of CITY.brk.list) {
