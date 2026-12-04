@@ -880,12 +880,13 @@ function lipDrop(ok) {
 }
 // ---- cámara contra la geometría: segmento coche→cámara contra las cajas cercanas (edificios, torre, contenedores, barco) ----
 let camBoxes = [];
-function camNear(x, z, r) { camBoxes = boxes.filter(b => b.h > .8 && Math.abs(b.x - x) < b.hw + r && Math.abs(b.z - z) < b.hd + r); }
+function camNear(x, z, r) { camBoxes = boxes.filter(b => b.h > 2.5 && Math.abs(b.x - x) < b.hw + r && Math.abs(b.z - z) < b.hd + r); }
 function segHit(a, b, pad = .4) {   // fracción del recorrido a→b libre hasta la primera caja (1 = sin choque)
   let best = 1; const D = [b.x - a.x, b.y - a.y, b.z - a.z], A = [a.x, a.y, a.z];
   for (const o of camBoxes) {
     const lo = [o.x - o.hw - pad, -1, o.z - o.hd - pad], hi = [o.x + o.hw + pad, o.h + pad, o.z + o.hd + pad];
     if (A[0] > lo[0] && A[0] < hi[0] && A[2] > lo[2] && A[2] < hi[2] && A[1] < hi[1]) continue;   // el coche ya está dentro del margen
+    if (hi[1] < A[1] + .3 && D[1] >= 0) continue;   // caja más baja que el coche y la cámara por encima: no puede taparlo
     let t0 = 0, t1 = best, ok = true;
     for (let k = 0; k < 3 && ok; k++) {
       if (Math.abs(D[k]) < 1e-6) { ok = A[k] >= lo[k] && A[k] <= hi[k]; continue; }
