@@ -1,5 +1,6 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
+import { makeCar, makeGarage } from './car.js';
 THREE.ColorManagement.enabled = false;
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;   // a - b en (-π, π]
@@ -241,40 +242,9 @@ for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; cone(-40 + Math.cos(a) * 
 for (let i = 0; i < 10; i++) cone(40 + (i % 2 ? 3 : -3), 60 + i * 7);
 for (let i = 0; i < 72; i++) { const a = i / 72 * TAU; const m = part(world, .5, .04, 2.4, 0xf4f4e8, 40 + Math.cos(a) * 12, .02, -40 + Math.sin(a) * 12, false); m.rotation.y = -a; }
 
-// ---------- coche deportivo voxel (tipo Supra) ----------
-const car = new THREE.Group(); scene.add(car);
-const tilt = new THREE.Group(); tilt.position.y = .7; tilt.rotation.order = 'YXZ'; car.add(tilt);
-const inner = new THREE.Group(); inner.position.y = -.7; tilt.add(inner);
-const body = new THREE.Group(); inner.add(body);
-const OR = 0xf07a1c, ORD = 0xc85a14, DK = 0x1c1e2b, GL = 0x26305a;
-part(body, 1.9, .42, 4.4, OR, 0, .56, 0);
-part(body, 1.96, .12, 2.5, DK, 0, .36, 0);
-part(body, 1.82, .2, 1.5, OR, 0, .86, 1.35);
-part(body, 1.5, .14, .9, ORD, 0, .98, .8);
-part(body, 1.62, .46, 1.9, GL, 0, 1.0, -.4);
-part(body, 1.4, .1, .5, 0x8ad8f0, 0, 1.1, .45, false);
-part(body, 1.48, .14, 1.3, OR, 0, 1.3, -.5);
-part(body, 1.86, .24, 1.1, OR, 0, .88, -1.6);
-part(body, 1.98, .14, .32, DK, 0, .34, 2.14);
-part(body, 1.98, .16, .3, DK, 0, .4, -2.16);
-part(body, .5, .14, .1, 0, .58, .74, 2.2, false, glow(0xfff2b0));
-part(body, .5, .14, .1, 0, -.58, .74, 2.2, false, glow(0xfff2b0));
-const tailM = new THREE.MeshBasicMaterial({ color: 0x9a1a28 });
-part(body, 1.7, .14, .08, 0, 0, .8, -2.21, false, tailM);
-part(body, .2, .2, .12, 0x5e5a64, .45, .42, -2.26); part(body, .2, .2, .12, 0x5e5a64, -.45, .42, -2.26);
-part(body, .1, .26, .14, DK, .72, 1.12, -1.95); part(body, .1, .26, .14, DK, -.72, 1.12, -1.95);
-part(body, 2.0, .08, .42, OR, 0, 1.28, -2.0);
-part(body, .1, .2, .5, DK, .99, 1.33, -2.0, false); part(body, .1, .2, .5, DK, -.99, 1.33, -2.0, false);
-part(body, .16, .1, .14, DK, .98, .92, .3); part(body, .16, .1, .14, DK, -.98, .92, .3);
-const marker = (x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); body.add(o); return o; };
-const tipL = marker(1.0, 1.3, -2.0), tipR = marker(-1.0, 1.3, -2.0), exL = marker(.45, .42, -2.4), exR = marker(-.45, .42, -2.4);
-const wheels = [];
-for (const [x, z] of [[.88, 1.4], [-.88, 1.4], [.88, -1.4], [-.88, -1.4]]) {
-  const piv = new THREE.Group(); piv.position.set(x, .36, z); inner.add(piv);
-  const sp = new THREE.Group(); piv.add(sp);
-  part(sp, .34, .72, .72, 0x24242e, 0, 0, 0); part(sp, .36, .38, .38, 0xb8bcc8, 0, 0, 0, false); part(sp, .37, .1, .5, 0x8a8e9a, 0, 0, 0, false);
-  wheels.push({ piv, sp, front: z > 0 });
-}
+// ---------- coche deportivo voxel modular (tipo Supra; piezas en src/car.js, taller con G) ----------
+const CAR = makeCar(part), { car, tilt, inner, body, wheels, tailM, tipL, tipR, exL, exR } = CAR; scene.add(car);
+makeGarage(CAR);
 const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.7), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: .32, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 

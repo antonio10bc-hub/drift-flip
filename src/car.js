@@ -1,0 +1,179 @@
+// Coche voxel modular: cada módulo tiene variantes intercambiables en caliente (taller con la tecla G).
+// Coordenadas del coche: +z = morro, x = lateral, y = altura (las ruedas tocan el suelo en y = 0).
+import * as THREE from 'three';
+
+const DK = 0x1c1e2b, GL = 0x26305a, CY = 0x8ad8f0, MET = 0x5e5a64, CARB = 0x2c2c36, W = 0xf4f4ec;
+
+// Pintura = capa de color que leen todos los módulos (m = principal, d = sombra, a = acento del vinilo)
+const PAINTS = {
+  naranja: { m: 0xf07a1c, d: 0xc85a14, a: W },
+  rojo:    { m: 0xd83a4a, d: 0xa02434, a: W },
+  azul:    { m: 0x3a6ad8, d: 0x2a4aa8, a: 0xe8c870 },
+  blanco:  { m: 0xe8ecdc, d: 0xb8bcb0, a: 0xd83a4a },
+  negro:   { m: 0x34343e, d: 0x24242c, a: 0xe8c870 },
+  lima:    { m: 0x9ad83a, d: 0x6aa82a, a: DK },
+  rosa:    { m: 0xf08ab8, d: 0xc86a98, a: W },
+};
+
+// Cada variante: (g, P, put, c) -> añade piezas al grupo g. put(w,h,d,color,x,y,z,hull,mat). c = config actual.
+// Las que definen puntas de alerón o salidas de escape devuelven esos puntos.
+const MODULES = {
+  cuerpo: { label: 'CUERPO', v: {
+    serie: (g, P, put) => { put(1.9, .42, 4.4, P.m, 0, .56, 0); put(1.86, .24, 1.1, P.m, 0, .88, -1.6); mirrors(put, .98); },
+    ancho: (g, P, put) => {
+      put(1.9, .42, 4.4, P.m, 0, .56, 0); put(1.86, .24, 1.1, P.m, 0, .88, -1.6); mirrors(put, .98);
+      for (const z of [1.4, -1.4]) for (const s of [1, -1]) { put(.16, .34, 1.06, P.m, s * 1.02, .62, z); put(.18, .06, 1.1, DK, s * 1.03, .44, z); }
+    },
+    shooting: (g, P, put) => {   // shooting brake: trasera alargada y cuadrada
+      put(1.9, .42, 4.4, P.m, 0, .56, 0); put(1.86, .5, 1.3, P.m, 0, 1.0, -1.5); put(1.5, .3, .9, GL, 0, 1.12, -1.3); mirrors(put, .98);
+    },
+  } },
+  capo: { label: 'CAPÓ', v: {
+    serie: (g, P, put) => { put(1.82, .2, 1.5, P.m, 0, .86, 1.35); put(1.5, .14, .9, P.d, 0, .98, .8); },
+    toma: (g, P, put) => { put(1.82, .2, 1.5, P.m, 0, .86, 1.35); put(1.5, .14, .9, P.d, 0, .98, .8); put(.7, .2, .6, P.d, 0, 1.04, 1.25); put(.5, .1, .06, DK, 0, 1.06, 1.56, false); },
+    carbono: (g, P, put) => { put(1.82, .2, 1.5, CARB, 0, .86, 1.35); put(1.5, .14, .9, CARB, 0, .98, .8); for (const x of [-.45, .45]) for (let i = 0; i < 3; i++) put(.36, .03, .08, DK, x, .97, 1.1 + i * .18, false); },
+  } },
+  techo: { label: 'TECHO', v: {
+    coupe: (g, P, put) => { put(1.62, .46, 1.9, GL, 0, 1.0, -.4); put(1.4, .1, .5, CY, 0, 1.1, .45, false); put(1.48, .14, 1.3, P.m, 0, 1.3, -.5); },
+    targa: (g, P, put) => { put(1.62, .46, 1.9, GL, 0, 1.0, -.4); put(1.4, .1, .5, CY, 0, 1.1, .45, false); put(1.48, .14, .6, DK, 0, 1.3, -.15); put(1.48, .16, .5, P.m, 0, 1.3, -.88); },
+    descapotable: (g, P, put) => {
+      put(1.6, .32, .12, GL, 0, 1.05, .4); put(1.3, .06, .08, CY, 0, 1.12, .47, false);
+      for (const s of [1, -1]) { put(.5, .14, .5, DK, s * .4, .84, -.5); put(.5, .5, .14, DK, s * .4, 1.02, -.78); }
+      put(1.5, .1, .1, MET, 0, 1.32, -.95); for (const s of [1, -1]) put(.1, .42, .1, MET, s * .7, 1.1, -.95);
+    },
+  } },
+  aleron: { label: 'ALERÓN', v: {
+    gt: (g, P, put) => {
+      put(.1, .26, .14, DK, .72, 1.12, -1.95); put(.1, .26, .14, DK, -.72, 1.12, -1.95); put(2.0, .08, .42, P.m, 0, 1.28, -2.0);
+      put(.1, .2, .5, DK, .99, 1.33, -2.0, false); put(.1, .2, .5, DK, -.99, 1.33, -2.0, false);
+      return { tips: [[1.0, 1.3, -2.0], [-1.0, 1.3, -2.0]] };
+    },
+    pato: (g, P, put) => { put(1.8, .1, .34, P.d, 0, 1.05, -2.02); put(1.7, .08, .1, DK, 0, 1.1, -2.17, false); return { tips: [[.9, 1.08, -2.1], [-.9, 1.08, -2.1]] }; },
+    gigante: (g, P, put) => {
+      for (const s of [1, -1]) put(.1, .6, .14, DK, s * .7, 1.28, -1.95);
+      put(2.3, .08, .5, P.a, 0, 1.6, -2.05); put(2.3, .06, .2, P.m, 0, 1.68, -2.22);
+      put(.1, .32, .64, DK, 1.15, 1.62, -2.05, false); put(.1, .32, .64, DK, -1.15, 1.62, -2.05, false);
+      return { tips: [[1.16, 1.62, -2.05], [-1.16, 1.62, -2.05]] };
+    },
+    ninguno: () => ({ tips: [[.75, 1.3, -1.1], [-.75, 1.3, -1.1]] }),
+  } },
+  paraD: { label: 'PARACHOQUES DEL.', v: {
+    serie: (g, P, put) => { put(1.98, .14, .32, DK, 0, .34, 2.14); },
+    splitter: (g, P, put) => { put(1.98, .14, .32, DK, 0, .38, 2.14); put(2.14, .05, .5, CARB, 0, .26, 2.26); for (const s of [1, -1]) put(.3, .05, .22, CARB, s * .92, .5, 2.18); },
+    bullbar: (g, P, put) => { put(1.98, .14, .32, DK, 0, .34, 2.14); put(1.6, .08, .08, MET, 0, .56, 2.42); put(1.6, .08, .08, MET, 0, .34, 2.42); for (const x of [-.5, 0, .5]) put(.08, .3, .08, MET, x, .45, 2.42, false); for (const s of [1, -1]) put(.08, .08, .26, MET, s * .7, .45, 2.3, false); },
+  } },
+  paraT: { label: 'PARACHOQUES TRAS.', v: {
+    serie: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); },
+    difusor: (g, P, put) => { put(1.98, .16, .3, DK, 0, .44, -2.16); put(1.6, .06, .4, CARB, 0, .3, -2.2); for (const x of [-.6, -.2, .2, .6]) put(.05, .16, .4, CARB, x, .32, -2.2, false); },
+    gancho: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); put(.14, .14, .3, 0xd83a4a, .62, .36, -2.4); put(.14, .06, .1, 0xd83a4a, .62, .26, -2.5, false); },
+  } },
+  escape: { label: 'ESCAPE', v: {
+    doble: (g, P, put) => { put(.2, .2, .12, MET, .45, .42, -2.26); put(.2, .2, .12, MET, -.45, .42, -2.26); return { ex: [[.45, .42, -2.4], [-.45, .42, -2.4]] }; },
+    central: (g, P, put) => { put(.4, .26, .14, MET, 0, .38, -2.28); put(.28, .16, .02, DK, 0, .38, -2.36, false); return { ex: [[.1, .38, -2.44], [-.1, .38, -2.44]] }; },
+    cuadruple: (g, P, put) => { for (const x of [.62, .38, -.38, -.62]) put(.16, .16, .12, MET, x, .4, -2.26); return { ex: [[.5, .4, -2.4], [-.5, .4, -2.4]] }; },
+    lateral: (g, P, put) => { for (const s of [1, -1]) { put(.12, .16, .5, MET, s * 1.02, .36, .3); put(.1, .1, .04, DK, s * 1.02, .36, .04, false); } return { ex: [[1.05, .36, 0], [-1.05, .36, 0]] }; },
+  } },
+  faldones: { label: 'FALDONES', v: {
+    serie: (g, P, put) => { put(1.96, .12, 2.5, DK, 0, .36, 0); },
+    aero: (g, P, put) => { put(2.08, .1, 2.5, CARB, 0, .3, 0); for (const s of [1, -1]) put(.04, .04, 2.3, P.a, s * 1.05, .36, 0, false); },
+    ninguno: (g, P, put) => { put(1.7, .1, 2.5, DK, 0, .32, 0, false); },
+  } },
+  ruedas: { label: 'RUEDAS', wheel: true, v: {
+    serie: (g, P, put) => { put(.34, .72, .72, 0x24242e, 0, 0, 0); put(.36, .38, .38, 0xb8bcc8, 0, 0, 0, false); put(.37, .1, .5, 0x8a8e9a, 0, 0, 0, false); },
+    radios: (g, P, put) => { put(.34, .72, .72, 0x24242e, 0, 0, 0); put(.36, .46, .46, 0xe8c870, 0, 0, 0, false); put(.37, .08, .44, DK, 0, 0, 0, false); put(.37, .44, .08, DK, 0, 0, 0, false); put(.38, .12, .12, 0xe8c870, 0, 0, 0, false); },
+    plato: (g, P, put) => { put(.34, .72, .72, 0x24242e, 0, 0, 0); put(.36, .52, .52, W, 0, 0, 0, false); put(.37, .4, .4, DK, 0, 0, 0, false); put(.38, .14, .14, P.m, 0, 0, 0, false); },
+    neon: (g, P, put) => { put(.34, .72, .72, 0x24242e, 0, 0, 0); put(.36, .4, .4, 0, 0, 0, 0, false, glowM(CY)); put(.37, .26, .26, DK, 0, 0, 0, false); },
+  } },
+  pintura: { label: 'PINTURA', paint: true, v: Object.fromEntries(Object.keys(PAINTS).map(k => [k, null])) },
+  vinilo: { label: 'VINILO', v: {
+    ninguno: () => {},
+    franjas: (g, P, put, c) => {
+      for (const x of [-.22, .22]) {
+        put(.22, .02, 1.5, P.a, x, .97, 1.35, false); put(.22, .02, .9, P.a, x, 1.06, .8, false);
+        if (c.techo === 'coupe') put(.22, .02, 1.3, P.a, x, 1.38, -.5, false);
+        put(.22, .02, 1.1, P.a, x, 1.01, -1.6, false);
+      }
+    },
+    numero: (g, P, put) => {
+      for (const s of [1, -1]) {
+        const x = s * .96;
+        put(.04, .34, .44, W, x, .58, -.1, false);   // placa con un 7
+        put(.05, .06, .26, DK, x, .7, -.1, false); put(.05, .26, .07, DK, x, .54, -.15, false);
+        put(.03, .05, 3.8, P.a, s * .96, .4, 0, false);
+      }
+    },
+    llamas: (g, P, put) => {
+      const F = [0xffe070, 0xff8a20, 0xd83a4a];
+      for (const s of [1, -1]) for (let i = 0; i < 5; i++) put(.04, .1, .9 - i * .14, F[i % 3], s * .96, .48 + i * .08, 1.6 - i * .2 - (.9 - i * .14) / 2, false);
+    },
+  } },
+};
+const ORDER = ['cuerpo', 'capo', 'techo', 'aleron', 'paraD', 'paraT', 'escape', 'faldones', 'ruedas', 'pintura', 'vinilo'];
+const DEFAULT = Object.fromEntries(ORDER.map(k => [k, Object.keys(MODULES[k].v)[0]]));
+function mirrors(put, y) { put(.16, .1, .14, DK, .98, y - .06, .3); put(.16, .1, .14, DK, -.98, y - .06, .3); }
+const glowCache = new Map(); function glowM(c) { let m = glowCache.get(c); if (!m) glowCache.set(c, m = new THREE.MeshBasicMaterial({ color: c })); return m; }
+
+// part(g, w, h, d, color, x, y, z, hull, mat) viene de game.js (material toon + contorno de tinta)
+export function makeCar(part) {
+  const car = new THREE.Group();
+  const tilt = new THREE.Group(); tilt.position.y = .7; tilt.rotation.order = 'YXZ'; car.add(tilt);
+  const inner = new THREE.Group(); inner.position.y = -.7; tilt.add(inner);
+  const body = new THREE.Group(); inner.add(body);
+  const mods = new THREE.Group(); body.add(mods);
+  const tailM = new THREE.MeshBasicMaterial({ color: 0x9a1a28 });
+  const marker = () => { const o = new THREE.Object3D(); body.add(o); return o; };
+  const tipL = marker(), tipR = marker(), exL = marker(), exR = marker();
+  const wheels = [];
+  for (const [x, z] of [[.88, 1.4], [-.88, 1.4], [.88, -1.4], [-.88, -1.4]]) {
+    const piv = new THREE.Group(); piv.position.set(x, .36, z); inner.add(piv);
+    const sp = new THREE.Group(); piv.add(sp);
+    wheels.push({ piv, sp, front: z > 0 });
+  }
+  let cfg = { ...DEFAULT };
+  try { const s = JSON.parse(localStorage.getItem('driftflip.car') || '{}'); for (const k in s) if (MODULES[k]?.v && s[k] in MODULES[k].v) cfg[k] = s[k]; } catch {}
+
+  function build() {
+    mods.clear(); for (const w of wheels) w.sp.clear();
+    const P = PAINTS[cfg.pintura];
+    const put = (w, h, d, c, x, y, z, hull = true, m) => part(mods, w, h, d, c, x, y, z, hull, m);
+    const pts = {};
+    for (const k of ORDER) {
+      const M = MODULES[k], f = M.v[cfg[k]];
+      if (M.paint || !f) continue;
+      if (M.wheel) { for (const w of wheels) f(w.sp, P, (a, b, cc, col, x, y, z, hull = true, m) => part(w.sp, a, b, cc, col, x, y, z, hull, m), cfg); continue; }
+      Object.assign(pts, f(mods, P, put, cfg) || {});
+    }
+    // luces fijas del chasis
+    put(.5, .14, .1, 0, .58, .74, 2.2, false, glowM(0xfff2b0)); put(.5, .14, .1, 0, -.58, .74, 2.2, false, glowM(0xfff2b0));
+    put(1.7, .14, .08, 0, 0, .8, -2.21, false, tailM);
+    tipL.position.set(...pts.tips[0]); tipR.position.set(...pts.tips[1]);
+    exL.position.set(...pts.ex[0]); exR.position.set(...pts.ex[1]);
+    try { localStorage.setItem('driftflip.car', JSON.stringify(cfg)); } catch {}
+  }
+  function cycle(k, dir) { const ks = Object.keys(MODULES[k].v); cfg[k] = ks[(ks.indexOf(cfg[k]) + dir + ks.length) % ks.length]; build(); }
+  build();
+  return { car, tilt, inner, body, wheels, tailM, tipL, tipR, exL, exR, get cfg() { return cfg; }, cycle, set(k, v) { cfg[k] = v; build(); }, random() { for (const k of ORDER) { const ks = Object.keys(MODULES[k].v); cfg[k] = ks[Math.random() * ks.length | 0]; } build(); }, build };
+}
+
+// ---------- taller: panel con ◀ ▶ por módulo (tecla G lo abre/cierra) ----------
+export function makeGarage(C) {
+  const el = document.createElement('div');
+  el.id = 'garage'; el.className = 'hud box'; el.hidden = true;
+  el.style.cssText = 'left:max(16px,env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);pointer-events:auto;font-size:11px;line-height:1.4;padding:10px 12px;max-height:80vh;overflow:auto';
+  const css = document.createElement('style');
+  css.textContent = `#garage h2{font:400 16px var(--font);color:var(--pink);margin:0 0 8px}#garage .r{display:grid;grid-template-columns:auto 22px 104px 22px;align-items:center;gap:4px;margin:2px 0}
+#garage .k{color:var(--cyan);padding-right:8px}#garage .v{text-align:center;color:var(--yellow)}#garage button{font:400 11px var(--font);background:var(--ink);color:var(--txt);border:2px solid #3a3a52;cursor:pointer;padding:2px 0}
+#garage button:hover{border-color:var(--yellow)}#garage .rnd{width:100%;margin-top:8px;padding:5px}#garage p{margin:8px 0 0;font-size:9px;color:#a8acb8}`;
+  document.head.append(css); document.body.append(el);
+  const render = () => {
+    el.innerHTML = '<h2>TALLER</h2>' + ORDER.map((k, i) => `<div class="r"><span class="k">${i < 10 ? (i + 1) % 10 + ' ' : ''}${MODULES[k].label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${C.cfg[k].toUpperCase()}</span><button data-k="${k}" data-d="1">▶</button></div>`).join('')
+      + '<button class="rnd" data-r="1">ALEATORIO</button><p>G CERRAR · 1-0 CAMBIAN PIEZA</p>';
+  };
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.r) C.random(); else C.cycle(b.dataset.k, +b.dataset.d); render(); b.blur(); });
+  addEventListener('keydown', e => {
+    if (e.code === 'KeyG') { el.hidden = !el.hidden; if (!el.hidden) render(); return; }
+    const m = e.code.match(/^Digit(\d)$/); if (!m || el.hidden) return;
+    const i = (+m[1] + 9) % 10; C.cycle(ORDER[i], e.shiftKey ? -1 : 1); render();
+  });
+  return el;
+}
