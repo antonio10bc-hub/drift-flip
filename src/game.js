@@ -329,8 +329,9 @@ function blocked(nx, nz) {
   const c = Math.cos(S.yaw), s = Math.sin(S.yaw);
   for (const [lx, lz] of FOOT) {
     const px = nx + lx * c + lz * s, pz = nz - lx * s + lz * c, ox = S.x + lx * c + lz * s, oz = S.z - lx * s + lz * c;
-    for (const b of boxes) if (b.h - S.y > .6 && Math.abs(px - b.x) <= b.hw && Math.abs(pz - b.z) <= b.hd) return true;
-    if (!S.grind) for (const r of rails) if (r.h - S.y > .25 && S.y < r.h + .1 && px > r.minx && px < r.maxx && pz > r.minz && pz < r.maxz) return true;
+    // solo bloquea al entrar: si el coche ya está solapado (p. ej. cayó encima), puede salir
+    for (const b of boxes) if (b.h - S.y > .6 && Math.abs(px - b.x) <= b.hw && Math.abs(pz - b.z) <= b.hd && !(Math.abs(ox - b.x) <= b.hw && Math.abs(oz - b.z) <= b.hd)) return true;
+    if (!S.grind) for (const r of rails) if (r.h - S.y > .25 && S.y < r.h + .1 && px > r.minx && px < r.maxx && pz > r.minz && pz < r.maxz && !(ox > r.minx && ox < r.maxx && oz > r.minz && oz < r.maxz)) return true;
     for (const sf of surfs) {
       const [u, v] = surfLocal(sf, px, pz); if (!surfIn(sf, u, v)) continue;
       const [uo, vo] = surfLocal(sf, ox, oz); if (surfIn(sf, uo, vo)) continue;
