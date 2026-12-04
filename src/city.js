@@ -237,7 +237,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const orig = geos.map(g => g.attributes.position.array.slice());
   const setRange = (o, on) => { geos.forEach((g, i) => { const a = g.attributes.position.array, s0 = o.st[i] * 72, s1 = o.en[i] * 72; if (s1 <= s0) return;
     if (on) a.set(orig[i].subarray(s0, s1), s0); else a.fill(0, s0, s1); g.attributes.position.needsUpdate = true; }); };
-  const brkApi = { list, smash(o) { o.broken = true; setRange(o, false); }, restore() { for (const o of list) if (o.broken) { o.broken = false; setRange(o, true); } } };
+  const brkApi = { list, smash(o) { o.broken = true; setRange(o, false); }, fix(o) { if (o.broken) { o.broken = false; setRange(o, true); } }, restore() { for (const o of list) if (o.broken) { o.broken = false; setRange(o, true); } } };
   return { M, brk: brkApi, anchors, cones, spawn };
 }
 

@@ -1,7 +1,7 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=13';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt } from './city.js?v=16';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt } from './city.js?v=17';
 THREE.ColorManagement.enabled = false;
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;   // a - b en (-π, π]
@@ -370,12 +370,15 @@ shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 
 // ---------- partículas (cajas reutilizadas) ----------
 const pool = [], parts = [];
+const REC = [], FXL = [], ZERO = new THREE.Matrix4().makeScale(0, 0, 0); let simT = 0, RP = null;   // FXL: efectos grabados (partículas, marcas, roturas)
 function spawn(color, pos, v, life, size, o = {}) {
   if (parts.length > 900) return;
   const m = pool.pop() || new THREE.Mesh(BOX); m.material = o.basic ? glow(color) : mat(color); m.position.copy(pos); m.visible = true;
   if (o.yaw !== undefined) m.rotation.set(0, o.yaw, 0); else m.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
   scene.add(m); parts.push({ m, v, life, t: life, s: size, g: o.g ?? 0, drag: o.drag ?? 0, grow: o.grow, stretch: o.stretch });
+  if (!RP && !o.stretch) FXL.push([simT, 'p', color, pos.clone(), v.clone(), life, size, o]);   // se graba para la repetición (las rayas de velocidad van pegadas a la cámara: no)
 }
+function clearParts() { for (const p of parts) { scene.remove(p.m); pool.push(p.m); } parts.length = 0; }
 function updParts(dt) {
   for (let i = parts.length - 1; i >= 0; i--) {
     const p = parts[i]; p.t -= dt;
@@ -400,7 +403,7 @@ function skidSeg(k, p) {
   const l = skLast[k]; skLast[k] = p.clone(); if (!l) return;
   const dx = p.x - l.x, dz = p.z - l.z, len = Math.hypot(dx, dz); if (len < .01 || len > 3 || Math.abs(p.y - l.y) > .3) return;
   _p.set((p.x + l.x) / 2, Math.max(p.y, l.y) + .04, (p.z + l.z) / 2); _q.setFromEuler(_e.set(0, Math.atan2(dx, dz), 0)); _s.set(.3, .02, len + .05);
-  skid.setMatrixAt(skI, _m.compose(_p, _q, _s)); skI = (skI + 1) % SKN; skid.instanceMatrix.needsUpdate = true;
+  skid.setMatrixAt(skI, _m.compose(_p, _q, _s)); FXL.push([simT, 's', skI, _m.clone()]); skI = (skI + 1) % SKN; skid.instanceMatrix.needsUpdate = true;
 }
 
 // ---------- entrada ----------
@@ -491,7 +494,7 @@ function reset() {
     surfP: 0, surfR: 0, camRef: 0, camOcc: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, multBump: 0, lip: null, airYaw: 0, spinK: 0, sinceDone: 9, slip: 0 };
   skLast[0] = skLast[1] = null;
   for (const c of cones) { c.fly = false; c.g.position.copy(c.home); c.g.rotation.set(0, 0, 0); }
-  if (typeof CITY !== 'undefined') CITY.brk.restore();
+  if (typeof CITY !== 'undefined') { CITY.brk.restore(); for (let i = FXL.length - 1; i >= 0; i--) if (FXL[i][1] === 'b') FXL.splice(i, 1); }
 }
 reset();
 let score = 0, popT = 0, trickT = 0, hitstop = 0;
@@ -842,7 +845,7 @@ function step(dt) {
   if (spd > 3) for (const o of CITY.brk.list) {
     if (o.broken) continue; const dx = o.x - S.x, dz = o.z - S.z, rr = o.r + 1.5;
     if (dx * dx + dz * dz > rr * rr || S.y > o.h) continue;
-    CITY.brk.smash(o); score += 25; S.vx *= .94; S.vz *= .94; S.trauma = Math.min(1, S.trauma + .12); blip(500, 120, .15, 'square', .22);
+    CITY.brk.smash(o); FXL.push([simT, 'b', o]); score += 25; S.vx *= .94; S.vz *= .94; S.trauma = Math.min(1, S.trauma + .12); blip(500, 120, .15, 'square', .22);
     const n = 10 + Math.min(14, o.h * 2 | 0);
     for (let i = 0; i < n; i++) spawn(o.cols[i % o.cols.length], V(o.x + rnd(-o.r, o.r), rnd(.3, Math.max(.5, o.h)), o.z + rnd(-o.r, o.r)), V(S.vx * rnd(.3, .9) + rnd(-4, 4), rnd(3, 9), S.vz * rnd(.3, .9) + rnd(-4, 4)), rnd(.8, 1.4), rnd(.25, .5), { g: 26 });
   }
@@ -1104,11 +1107,18 @@ function garageStep(dt) {
   return true;
 }
 // ---------- repetición: últimos 10 s con cámaras de cine (L) ----------
-const REC = []; let simT = 0, RP = null;
+function fxPlay(e, on = true) {
+  if (e[1] === 'p') { if (on) spawn(e[2], e[3], e[4].clone(), e[5], e[6], e[7]); }
+  else if (e[1] === 's') { skid.setMatrixAt(e[2], on ? e[3] : ZERO); skid.instanceMatrix.needsUpdate = true; }
+  else if (on) CITY.brk.smash(e[2]); else CITY.brk.fix(e[2]);
+}
+function fxRewind() { clearParts(); for (let i = FXL.length - 1; i >= 0; i--) fxPlay(FXL[i], false); RP.fi = 0; }   // deja el mundo como al principio de la repetición
+function fxTo(t) { while (RP.fi < FXL.length && FXL[RP.fi][0] <= t) fxPlay(FXL[RP.fi++]); }
 function record(dt) {
   simT += dt; const fw = wheels.find(w => w.front);
   REC.push([simT, car.position.x, car.position.y, car.position.z, car.rotation.y, tilt.rotation.x, tilt.rotation.y, tilt.rotation.z, body.scale.x, body.scale.y, body.scale.z, body.position.y, wheels[0].sp.rotation.x, fw ? fw.piv.rotation.y : 0, tailM.color.getHex()]);
   while (REC[0][0] < simT - 10) REC.shift();
+  while (FXL.length && FXL[0][0] < REC[0][0]) FXL.shift();
 }
 function applyRec(f) {
   car.position.set(f[1], f[2], f[3]); car.rotation.y = f[4]; tilt.rotation.set(f[5], f[6], f[7]); body.scale.set(f[8], f[9], f[10]); body.position.y = f[11];
@@ -1142,7 +1152,8 @@ function newShot() {
 }
 function replayStep(dt) {
   RP.t += dt; RP.st += dt; RP.dt = dt;
-  if (RP.t > REC[REC.length - 1][0]) { RP.t = REC[0][0]; RP.i = 0; newShot(); }
+  if (RP.t > REC[REC.length - 1][0]) { RP.t = REC[0][0]; RP.i = 0; fxRewind(); newShot(); }
+  fxTo(RP.t);
   while (RP.i < REC.length - 1 && REC[RP.i + 1][0] <= RP.t) RP.i++;
   if (RP.st > 2.6) newShot();
   const f = REC[RP.i]; applyRec(f);
@@ -1153,9 +1164,9 @@ function replayStep(dt) {
   camera.lookAt(p); camera.fov = fov; camera.updateProjectionMatrix(); sky.position.copy(camera.position); post.uniforms.uVig.value = .35;
 }
 function toggleReplay() {
-  if (RP) { RP = null; document.body.classList.remove('replay'); $('rp').hidden = true; for (const k in pressed) pressed[k] = false; if (REC.length) applyRec(REC[REC.length - 1]); return; }
+  if (RP) { clearParts(); for (let i = RP.fi; i < FXL.length; i++) if (FXL[i][1] !== 'p') fxPlay(FXL[i]); RP = null; document.body.classList.remove('replay'); $('rp').hidden = true; for (const k in pressed) pressed[k] = false; if (REC.length) applyRec(REC[REC.length - 1]); return; }
   if (REC.length < 30) return;
-  RP = { t: REC[0][0], i: 0, shot: -1, st: 0, dt: 0 }; newShot(); document.body.classList.add('replay'); $('rp').hidden = false;
+  RP = { t: REC[0][0], i: 0, shot: -1, st: 0, dt: 0, fi: 0 }; fxRewind(); newShot(); document.body.classList.add('replay'); $('rp').hidden = false;
   if (AC && whG) for (const g of [skG, whG, grG]) g.gain.setValueAtTime(0, AC.currentTime);
 }
 function frame(now) {
@@ -1173,4 +1184,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__dbg = { scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return RP; }, REC, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk };
+window.__dbg = { scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return RP; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk };
