@@ -352,13 +352,16 @@ function startTrick(id) {
   } else blip(300, 600, .2, 'triangle', .3);
   S.trick = { T, t: 0, done: false };
 }
-function snapRail() {
-  if (S.vy > 0 || S.railCd > 0) return false;
+function snapRail(dt) {
+  if (S.vy > 1 || S.railCd > 0) return false;
   for (const r of rails) {
-    const t = (S.x - r.ax) * r.dx + (S.z - r.az) * r.dz; if (t < .4 || t > r.len - .4) continue;
-    const px = r.ax + r.dx * t, pz = r.az + r.dz * t; if (Math.hypot(S.x - px, S.z - pz) > 1.5) continue;
-    const yb = r.h - .25; if (!(S.prevY >= yb - .25 && S.y <= yb + .4)) continue;
-    if (S.trick && !S.trick.done) { if (S.trick.t / S.trick.T.dur < .7) continue; finishTrick(); }
+    let t = (S.x - r.ax) * r.dx + (S.z - r.az) * r.dz; if (t < -.8 || t > r.len + .8) continue; t = clamp(t, .3, r.len - .3);
+    const px = r.ax + r.dx * t, pz = r.az + r.dz * t, d = Math.hypot(S.x - px, S.z - pz), yb = r.h - .25;
+    // imán: cayendo cerca y por encima de la barra, el coche se desliza hacia ella
+    if (d < 3.6 && S.y > yb - .3 && S.y < yb + 5) { const k = Math.min(1, dt * 7); S.x += (px - S.x) * k; S.z += (pz - S.z) * k; }
+    if (d > 2.8) continue;
+    if (!(S.prevY >= yb - .6 && S.y <= yb + .7)) continue;
+    if (S.trick && !S.trick.done) { if (S.trick.t / S.trick.T.dur < .5) continue; finishTrick(); }
     const vd = S.vx * r.dx + S.vz * r.dz; let dir = Math.sign(vd);
     if (Math.abs(vd) < 3) dir = Math.sign(Math.sin(S.yaw) * r.dx + Math.cos(S.yaw) * r.dz) || 1;
     const railYaw = Math.atan2(r.dx * dir, r.dz * dir), a = angDiff(S.yaw, railYaw), slide = Math.abs(a) > .75 && Math.abs(a) < 2.4;
@@ -441,7 +444,7 @@ function step(dt) {
       if (sf.k !== 'q') continue; const uL = sf.R * .9, [u0] = surfLocal(sf, ox, oz), [u1, v1] = surfLocal(sf, S.x, S.z);
       if (!(u0 < uL && u1 >= uL && Math.abs(v1) <= sf.w / 2)) continue;
       const vn = S.vx * sf.s + S.vz * sf.c; if (vn < 2) continue;
-      const hL = qpH(sf.R, uL), vy = Math.min(22, Math.sqrt(Math.max(0, vn * vn - G * hL))); if (vy < 5) continue;
+      const hL = qpH(sf.R, uL), vy = Math.min(44, vn * 1.05 - 2); if (vy < 5) continue;   // cuanto más rápido entras, más alto sales
       S.x -= sf.s * (u1 - uL); S.z -= sf.c * (u1 - uL); S.y = hL;
       S.vy = vy; S.vx -= sf.s * (vn + 1.2); S.vz -= sf.c * (vn + 1.2); S.grounded = false;
       S.vflip = { from: S.yaw, t: 0, dur: 2 * S.vy / G, dir: S.sSm < 0 ? -1 : 1 }; S.w = 0; if (S.drifting) endDrift(true);
@@ -450,13 +453,13 @@ function step(dt) {
     // vertical
     const h = groundH(S.x, S.z);
     if (S.grounded) {
-      if (h < S.y - .15 - Math.max(0, -S.gvy) * dt * 1.5) { S.grounded = false; S.vy = clamp(S.gvy, 0, 24); }
+      if (h < S.y - .15 - Math.max(0, -S.gvy) * dt * 1.5) { S.grounded = false; S.vy = clamp(S.gvy, 0, 24); if (S.drifting) endDrift(true); }
       else { S.gvy = (h - S.y) / dt; S.y = h; }
     }
     if (!S.grounded) {
       S.airT += dt; S.vy -= G * dt; S.y += S.vy * dt;
       if (S.trick && !S.trick.done) { S.trick.t += dt; if (S.trick.t >= S.trick.T.dur) finishTrick(); }
-      if (!snapRail() && S.y <= h) land(h);
+      if (!snapRail(dt) && S.y <= h) land(h);
     } else S.airT = 0;
   }
   if (S.grind && S.trick) S.trick = null;
@@ -473,9 +476,14 @@ function step(dt) {
   fx = Math.sin(S.yaw); fz = Math.cos(S.yaw); vf = S.vx * fx + S.vz * fz; vl = S.vx * -fz + S.vz * fx;
   const spd = Math.hypot(S.vx, S.vz), slip = Math.atan2(Math.abs(vl), Math.abs(vf) + .01);
   if (!S.drifting && S.grounded && spd > 9 && (slip > .22 || (hb && Math.abs(S.sSm) > .3 && slip > .1))) { S.drifting = true; S.driftT = 0; S.driftScore = 0; S.noDrift = 0; }
-  if (S.drifting && S.grounded) {
+  if (S.drifting && !S.grounded) endDrift(true);   // en el aire, en barra o en un tubo no se acumula derrape
+  if (S.drifting) {
+    const [gx, gz] = gradH(S.x, S.z);
+    if (gx * gx + gz * gz > .1) endDrift(true);   // en rampas/tubos la gravedad empuja de lado: no es un derrape
+  }
+  if (S.drifting) {
     S.driftT += dt; S.driftScore += slip * spd * dt * 14;
-    if (slip < .1 || spd < 5) { S.noDrift += dt; if (S.noDrift > .25) endDrift(true); } else S.noDrift = 0;
+    if (slip < .1 || spd < 5 || (slip > 1.35 && !hb)) { S.noDrift += dt; if (S.noDrift > .25) endDrift(true); } else S.noDrift = 0;
   }
   const lvl = !S.drifting ? 0 : S.driftT > 2.6 ? 2 : S.driftT > 1.1 ? 1 : 0;
 
