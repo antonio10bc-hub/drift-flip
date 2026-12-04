@@ -1,6 +1,6 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
-import { makeCar, makeGarage } from './car.js?v=5';
+import { makeCar, makeGarage } from './car.js?v=6';
 THREE.ColorManagement.enabled = false;
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;   // a - b en (-π, π]
@@ -698,7 +698,7 @@ function garageStep(dt) {
   if (hb && GR.spin > 4) for (const k of [1, -1]) if (Math.random() < .5) spawn(smokeCols[Math.random() * 3 | 0], toWorld(k * .88, -GR.lift - bob, -1.4).setY(S.y + GR.lift + bob + .1), V(rnd(-1, 1) - fx * 2, rnd(.5, 1.5), rnd(-1, 1) - fz * 2), rnd(.5, .8), rnd(.3, .55), { drag: 1.5, grow: true });
   if (GR.trick) for (const tp of [tipL, tipR]) spawn(0xf4f4ff, tp.getWorldPosition(V()), V(), .35, .22, { basic: true });
   const sh = groundH(S.x, S.z); shadow.position.set(S.x, sh + .05, S.z); shadow.rotation.z = car.rotation.y; shadow.scale.setScalar(.9 + bob); shadow.material.opacity = .45;
-  if (!GR.drag && open) GR.yaw += dt * .12;   // giro lento si no se toca
+  if (!GR.drag && open && garageEl.auto) GR.yaw += dt * .12;   // giro lento si no se toca
   const c = V(S.x, S.y + GR.lift * .55 + .6, S.z), d = GR.dist * Math.cos(GR.pitch);
   const cp = c.clone().add(V(Math.sin(GR.yaw) * d, Math.sin(GR.pitch) * GR.dist, Math.cos(GR.yaw) * d));
   cp.y = Math.max(cp.y, groundH(cp.x, cp.z) + .5);

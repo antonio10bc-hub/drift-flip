@@ -170,10 +170,14 @@ export function makeGarage(C) {
   // combinaciones guardadas (en este navegador)
   let presets = []; try { presets = JSON.parse(localStorage.getItem('driftflip.presets') || '[]'); } catch {}
   const savePresets = () => { try { localStorage.setItem('driftflip.presets', JSON.stringify(presets)); } catch {} };
+  let auto = true; try { auto = localStorage.getItem('driftflip.autorot') !== '0'; } catch {}
+  Object.defineProperty(el, 'auto', { get: () => auto });
+  const toggleAuto = () => { auto = !auto; try { localStorage.setItem('driftflip.autorot', auto ? '1' : '0'); } catch {} };
   const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const render = () => {
-    el.innerHTML = '<h2>TALLER <small style="font-size:9px;color:#a8acb8">v5</small></h2>' + ORDER.map((k, i) => `<div class="r"><span class="k">${i < 10 ? (i + 1) % 10 + ' ' : ''}${MODULES[k].label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${C.cfg[k].toUpperCase()}</span><button data-k="${k}" data-d="1">▶</button></div>`).join('')
+    el.innerHTML = '<h2>TALLER <small style="font-size:9px;color:#a8acb8">v6</small></h2>' + ORDER.map((k, i) => `<div class="r"><span class="k">${i < 10 ? (i + 1) % 10 + ' ' : ''}${MODULES[k].label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${C.cfg[k].toUpperCase()}</span><button data-k="${k}" data-d="1">▶</button></div>`).join('')
       + '<button class="rnd" data-r="1">ALEATORIO</button>'
+      + `<button class="rnd" data-auto="1">GIRO AUTOMÁTICO: ${auto ? 'SÍ' : 'NO'} (R)</button>`
       + '<h3>MIS COCHES</h3><div class="sv"><input id="gname" maxlength="18" placeholder="NOMBRE" autocomplete="off"><button data-save="1">GUARDAR</button></div>'
       + (presets.length ? presets.map((p, i) => `<div class="pr"><button data-load="${i}">${esc(p.name)}</button><button data-del="${i}" title="Borrar">✕</button></div>`).join('') : '<p>AÚN NO HAS GUARDADO NINGUNO</p>')
       + '<p>G CERRAR · 1-0 CAMBIAN PIEZA<br>ARRASTRA PARA GIRAR · RUEDA ZOOM<br>W/S/A/D/ESPACIO/Q/E PARA PROBAR</p>';
@@ -185,7 +189,7 @@ export function makeGarage(C) {
   };
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.save) save(); else if (d.load) C.load(presets[+d.load].cfg); else if (d.del) { presets.splice(+d.del, 1); savePresets(); }
+    if (d.auto) toggleAuto(); else if (d.save) save(); else if (d.load) C.load(presets[+d.load].cfg); else if (d.del) { presets.splice(+d.del, 1); savePresets(); }
     else if (d.r) C.random(); else C.cycle(d.k, +d.d);
     render(); b.blur();
   });
@@ -194,6 +198,7 @@ export function makeGarage(C) {
   el.addEventListener('keyup', e => { if (e.target.tagName === 'INPUT') e.stopPropagation(); });
   addEventListener('keydown', e => {
     if (e.code === 'KeyG') { el.hidden = !el.hidden; if (!el.hidden) render(); return; }
+    if (e.code === 'KeyR' && !el.hidden) { toggleAuto(); render(); return; }
     const m = e.code.match(/^Digit(\d)$/); if (!m || el.hidden) return;
     const i = (+m[1] + 9) % 10; C.cycle(ORDER[i], e.shiftKey ? -1 : 1); render();
   });
