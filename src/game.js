@@ -1,6 +1,6 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
-import { makeCar, makeGarage } from './car.js?v=6';
+import { makeCar, makeGarage } from './car.js?v=7';
 THREE.ColorManagement.enabled = false;
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;   // a - b en (-π, π]
@@ -635,6 +635,7 @@ function land(h) {
   }
   if (S.vflip) S.yaw = S.vflip.from + S.vflip.dir * Math.PI;
   S.y = h; S.vy = 0; S.grounded = true; S.vflip = null;
+  if (S.slam) { S.slam = false; S.trauma = 1; S.compV += 2; dustRing(S.x, S.y, S.z, 24, 14, .5); blip(90, 30, .35, 'square', .6); }
   const bad = S.trick && !S.trick.done && S.trick.t / S.trick.T.dur < .82;
   S.compV += clamp(imp, 0, 30) * .09; S.trauma = Math.min(1, S.trauma + clamp(imp / 30, .1, .6));
   dustRing(S.x, S.y, S.z, 16, clamp(imp, 4, 20) * .45, .5);
@@ -682,7 +683,10 @@ function garageStep(dt) {
   pressed.KeyQ = pressed.KeyE = pressed.Space = pressed.KeyP = false;
   GR.spin = hb ? GR.spin * Math.exp(-6 * dt) : clamp(GR.spin + ((thr ? 40 : 0) - (brk ? 30 : 0)) * dt - GR.spin * .6 * dt, -12, 60);   // velocidad virtual de las ruedas
   GR.lift += ((open ? 3.2 : 0) - GR.lift) * Math.min(1, dt * 4);
-  if (!open && GR.lift < .03) { GR.on = false; GR.lift = 0; camPos.copy(camera.position); return false; }
+  if (!open) {   // salir: caída en picado desde donde flota y aterrizaje con golpe (lo resuelve la física normal)
+    const h = groundH(S.x, S.z); S.y = h + GR.lift; S.grounded = false; S.vy = -30; S.airT = 0; S.slam = true;
+    GR.on = false; GR.lift = 0; GR.trick = null; camPos.copy(camera.position); return false;
+  }
   let tR = 0, tP = 0, tY = 0;
   if (GR.trick) { const T = GR.trick.T; GR.trick.t += dt; const p = clamp(GR.trick.t / T.dur, 0, 1), e = (1 - (1 - p) ** 2.4) * TAU; tR = (T.roll || 0) * e; tP = (T.pitch || 0) * e; tY = (T.yaw || 0) * e; if (p >= 1) GR.trick = null; }
   const lT = S.sSm * -.08 * clamp(GR.spin / 20, 0, 1) + (hb ? S.sSm * .1 : 0), pT = thr ? -.05 : brk ? .06 : 0;

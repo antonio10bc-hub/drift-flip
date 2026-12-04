@@ -175,7 +175,7 @@ export function makeGarage(C) {
   const toggleAuto = () => { auto = !auto; try { localStorage.setItem('driftflip.autorot', auto ? '1' : '0'); } catch {} };
   const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const render = () => {
-    el.innerHTML = '<h2>TALLER <small style="font-size:9px;color:#a8acb8">v6</small></h2>' + ORDER.map((k, i) => `<div class="r"><span class="k">${i < 10 ? (i + 1) % 10 + ' ' : ''}${MODULES[k].label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${C.cfg[k].toUpperCase()}</span><button data-k="${k}" data-d="1">▶</button></div>`).join('')
+    el.innerHTML = '<h2>TALLER <small style="font-size:9px;color:#a8acb8">v7</small></h2>' + ORDER.map((k, i) => `<div class="r"><span class="k">${i < 10 ? (i + 1) % 10 + ' ' : ''}${MODULES[k].label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${C.cfg[k].toUpperCase()}</span><button data-k="${k}" data-d="1">▶</button></div>`).join('')
       + '<button class="rnd" data-r="1">ALEATORIO</button>'
       + `<button class="rnd" data-auto="1">GIRO AUTOMÁTICO: ${auto ? 'SÍ' : 'NO'} (R)</button>`
       + '<h3>MIS COCHES</h3><div class="sv"><input id="gname" maxlength="18" placeholder="NOMBRE" autocomplete="off"><button data-save="1">GUARDAR</button></div>'
