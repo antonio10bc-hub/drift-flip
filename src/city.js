@@ -56,6 +56,9 @@ export function buildCity({ world, scene, boxes, grad, LOT, PARK }) {
   };
   const B = new Batch();
   const solid = (w, h, d, c, x, z, y0 = 0, hull = true) => { boxes.push({ x, z, hw: w / 2, hd: d / 2, h: y0 + h, floor: false }); B.box(w, h, d, c, x, y0 + h / 2, z, 0, hull); };
+  // objetos pequeños rompibles: van en su propio lote; romper uno = colapsar sus vértices (sin colisión dura)
+  const BR = new Batch(), list = [];
+  const brk = (x, z, r, h, cols, fn) => { const st = [BR.b.length, BR.h.length, BR.g.length]; fn(BR); list.push({ x, z, r, h, cols, st, en: [BR.b.length, BR.h.length, BR.g.length], broken: false }); };
   const lot = (x, z, c) => B.box(56, .04, 56, c, x, 0, z, 0, false);
 
   // --- CENTRO: torres de cristal, neones, árboles y farolas ---
@@ -66,8 +69,8 @@ export function buildCity({ world, scene, boxes, grad, LOT, PARK }) {
     B.box(w * .6, 6, d * .6, c, x, H + 3, z); B.box(w * .6 + .1, .6, d * .6 + .1, pick(NEON), x, H + 6.2, z, 0, false, true);   // corona con neón
     if (Math.random() < .7) B.box(.4, 7, w * .5, pick(NEON), x + w / 2 + .3, H - 9, z, 0, true, true);   // rótulo vertical
   };
-  const tree = (x, z) => { solid(1.6, .8, 1.6, 0x9a8a78, x, z); B.box(.5, 3, .5, 0x6a4a32, x, 2.3, z); B.box(3.2, 2.4, 3.2, 0x4f9a4a, x, 4.6, z); B.box(2, 1.4, 2, 0x67b85a, x, 6.4, z); };
-  const lamp = (x, z, c = 0xfff2c0) => { solid(.4, 7, .4, 0x2a2a36, x, z); B.box(1.6, .3, .6, 0x2a2a36, x, 7, z); B.box(1, .3, .5, c, x, 6.75, z, 0, false, true); };
+  const tree = (x, z) => brk(x, z, 1.2, 7, [0x4f9a4a, 0x67b85a, 0x6a4a32, 0x9a8a78], B => { B.box(1.6, .8, 1.6, 0x9a8a78, x, .4, z); B.box(.5, 3, .5, 0x6a4a32, x, 2.3, z); B.box(3.2, 2.4, 3.2, 0x4f9a4a, x, 4.6, z); B.box(2, 1.4, 2, 0x67b85a, x, 6.4, z); });
+  const lamp = (x, z, c = 0xfff2c0) => brk(x, z, .5, 7.2, [0x2a2a36, c, 0x2a2a36], B => { B.box(.4, 7, .4, 0x2a2a36, x, 3.5, z); B.box(1.6, .3, .6, 0x2a2a36, x, 7, z); B.box(1, .3, .5, c, x, 6.75, z, 0, false, true); });
   function centro(x, z) {
     lot(x, z, 0xc9bfae);
     if (Math.random() < .55) {
@@ -77,7 +80,7 @@ export function buildCity({ world, scene, boxes, grad, LOT, PARK }) {
     } else {
       tower(x - 13, z, 24, 44, rnd(32, 60), pick(CF)); tower(x + 14, z - 13, 22, 22, rnd(22, 42), pick(CF));
       for (const [a, b] of [[8, 9], [20, 9], [8, 21], [20, 21]]) tree(x + a, z + b);
-      B.box(3, .6, 1, 0x8a5a3a, x + 14, .5, z + 15);
+      brk(x + 14, z + 15, 1.5, 1, [0x8a5a3a], B => B.box(3, .6, 1, 0x8a5a3a, x + 14, .5, z + 15));   // banco
     }
     for (const [a, b] of [[-27, -27], [27, -27], [-27, 27], [27, 27]]) lamp(x + a, z + b);
   }
@@ -96,7 +99,7 @@ export function buildCity({ world, scene, boxes, grad, LOT, PARK }) {
     for (let k = -24; k <= 24; k += 12) B.box(.4, .05, 50, 0xe8c870, x + k, .02, z, 0, false);
     shed(x, z + 14, 50, 22, rnd(10, 14), pick(PW), 0x4a5260);
     for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const n = 1 + (Math.random() * 3 | 0); stack(x - 17 + c * 17, z - 21 + r * 7, n); }
-    for (let k = 0; k < 4; k++) solid(.6, 1, .6, 0x2a2a36, x - 27 + k * 18, z - 27.5);
+    for (let k = 0; k < 4; k++) { const bx = x - 27 + k * 18, bz = z - 27.5; brk(bx, bz, .4, 1, [0x2a2a36, 0xe8c870], B => { B.box(.6, 1, .6, 0x2a2a36, bx, .5, bz); B.box(.66, .2, .66, 0xe8c870, bx, .8, bz, 0, false); }); }
   }
   // muelle al sur, fuera de la zona jugable (agua, grúas y barco)
   {
@@ -124,8 +127,8 @@ export function buildCity({ world, scene, boxes, grad, LOT, PARK }) {
   const IW = [0xb8a070, 0x7a8a6a, 0x9a9a94, 0xa86a4a];
   const chimney = (x, z, H) => { solid(3, H, 3, 0xe8e4dc, x, z); for (let y = H - 2; y > H - 12; y -= 4) B.box(3.14, 2, 3.14, 0xc83a2e, x, y, z, 0, false); B.box(3.6, 1, 3.6, 0x3a3a46, x, H + .5, z); };
   const silo = (x, z, H) => { solid(6, H, 4, 0xd8d8d0, x, z); B.box(4, H, 6, 0xd8d8d0, x, H / 2, z); B.box(4.4, 1.6, 4.4, 0xa8a8a0, x, H + .8, z); B.box(.4, H, .4, 0x4a4a56, x + 3.2, H / 2, z, 0, false); };
-  const drums = (x, z) => { for (let k = 0; k < 4; k++) solid(1, 1.2, 1, pick([0x2e6ac8, 0xc83a2e, 0x3a8a4a]), x + (k % 2) * 1.2, z + (k >> 1) * 1.2); };
-  const pallets = (x, z) => { const n = 1 + (Math.random() * 3 | 0); solid(2.4, n * .5, 2.4, 0xb08a5a, x, z); for (let k = 0; k < n; k++) B.box(2.5, .12, 2.5, 0x7a5a3a, x, k * .5 + .06, z, 0, false); };
+  const drums = (x, z) => { for (let k = 0; k < 4; k++) { const c = pick([0x2e6ac8, 0xc83a2e, 0x3a8a4a, 0xe8c870]), dx = x + (k % 2) * 1.2, dz = z + (k >> 1) * 1.2; brk(dx, dz, .55, 1.2, [c, 0x2a2a36], B => { B.box(1, 1.2, 1, c, dx, .6, dz); B.box(1.04, .12, 1.04, 0x2a2a36, dx, .8, dz, 0, false); }); } };
+  const pallets = (x, z) => { const n = 1 + (Math.random() * 3 | 0); brk(x, z, 1.3, n * .5, [0xb08a5a, 0x7a5a3a], B => { B.box(2.4, n * .5, 2.4, 0xb08a5a, x, n * .25, z); for (let k = 0; k < n; k++) B.box(2.5, .12, 2.5, 0x7a5a3a, x, k * .5 + .06, z, 0, false); }); };
   function poligono(x, z) {
     lot(x, z, 0x8c8880);
     for (let k = -26; k < 26; k += 3) B.box(1.5, .05, .5, k % 2 ? 0x1a1a24 : 0xe8c870, x + k, .03, z - 2, 0, false);   // franja de peligro
@@ -142,7 +145,13 @@ export function buildCity({ world, scene, boxes, grad, LOT, PARK }) {
     if (d === 'puerto') puerto(x, z); else if (d === 'poligono') poligono(x, z); else centro(x, z);
   }
   for (const m of B.meshes(M)) world.add(m);
-  return M;
+  const geos = [Batch.geo(BR.b), Batch.geo(BR.h, false), Batch.geo(BR.g)];
+  [M.toon, M.hull, M.glow].forEach((m, i) => { const o = new THREE.Mesh(geos[i], m); o.frustumCulled = false; world.add(o); });
+  const orig = geos.map(g => g.attributes.position.array.slice());
+  const setRange = (o, on) => { geos.forEach((g, i) => { const a = g.attributes.position.array, s0 = o.st[i] * 72, s1 = o.en[i] * 72; if (s1 <= s0) return;
+    if (on) a.set(orig[i].subarray(s0, s1), s0); else a.fill(0, s0, s1); g.attributes.position.needsUpdate = true; }); };
+  const brkApi = { list, smash(o) { o.broken = true; setRange(o, false); }, restore() { for (const o of list) if (o.broken) { o.broken = false; setRange(o, true); } } };
+  return { M, brk: brkApi };
 }
 
 // ---------- tráfico ligero: coches lentos que rodean la ciudad, se paran ante el jugador y la grúa sirve de rampa ----------

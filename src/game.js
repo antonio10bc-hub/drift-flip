@@ -1,7 +1,7 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=7';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME } from './city.js?v=10';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME } from './city.js?v=11';
 THREE.ColorManagement.enabled = false;
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;   // a - b en (-π, π]
@@ -234,7 +234,7 @@ for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; cone(-40 + Math.cos(a) * 
 for (let i = 0; i < 10; i++) cone(40 + (i % 2 ? 3 : -3), 60 + i * 7);
 for (let i = 0; i < 72; i++) { const a = i / 72 * TAU; const m = part(world, .5, .04, 2.4, 0xf4f4e8, 40 + Math.cos(a) * 12, .02, -40 + Math.sin(a) * 12, false); m.rotation.y = -a; }
 
-const TRAFFIC = makeTraffic({ world, boxes, surfs, rails, M: CITY, blip }); TRAFFIC.update(0, null);   // coches lentos: obstáculo, y la grúa hace de rampa
+const TRAFFIC = makeTraffic({ world, boxes, surfs, rails, M: CITY.M, blip }); TRAFFIC.update(0, null);   // coches lentos: obstáculo, y la grúa hace de rampa
 
 // ---------- coche deportivo voxel modular (tipo Supra; piezas en src/car.js, taller con G) ----------
 const CAR = makeCar(part), { car, tilt, inner, body, wheels, tailM, tipL, tipR, exL, exR } = CAR; scene.add(car);
@@ -332,6 +332,7 @@ function reset() {
     surfP: 0, surfR: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, multBump: 0 };
   skLast[0] = skLast[1] = null;
   for (const c of cones) { c.fly = false; c.g.position.copy(c.home); c.g.rotation.set(0, 0, 0); }
+  if (typeof CITY !== 'undefined') CITY.brk.restore();
 }
 reset();
 let score = 0, popT = 0, trickT = 0, hitstop = 0;
@@ -647,6 +648,15 @@ function step(dt) {
   // cartel al cambiar de distrito
   const dN = districtOf(S.z); if (S.dist !== dN) { if (S.dist && !S.combo) pop(DISTRICT_NAME[dN], '#8ad8f0'); S.dist = dN; }
 
+  // decorado pequeño rompible (árboles, farolas, bidones, palés, bolardos): estalla en voxels sin frenar en seco
+  if (spd > 3) for (const o of CITY.brk.list) {
+    if (o.broken) continue; const dx = o.x - S.x, dz = o.z - S.z, rr = o.r + 1.5;
+    if (dx * dx + dz * dz > rr * rr || S.y > o.h) continue;
+    CITY.brk.smash(o); score += 25; S.vx *= .94; S.vz *= .94; S.trauma = Math.min(1, S.trauma + .12); blip(500, 120, .15, 'square', .22);
+    const n = 10 + Math.min(14, o.h * 2 | 0);
+    for (let i = 0; i < n; i++) spawn(o.cols[i % o.cols.length], V(o.x + rnd(-o.r, o.r), rnd(.3, Math.max(.5, o.h)), o.z + rnd(-o.r, o.r)), V(S.vx * rnd(.3, .9) + rnd(-4, 4), rnd(3, 9), S.vz * rnd(.3, .9) + rnd(-4, 4)), rnd(.8, 1.4), rnd(.25, .5), { g: 26 });
+  }
+
   // conos
   for (const c of cones) {
     if (!c.fly) { const dx = c.g.position.x - S.x, dz = c.g.position.z - S.z; if (dx * dx + dz * dz < 4.4 && Math.abs(c.g.position.y - S.y) < 1.5 && spd > 2) {
@@ -847,4 +857,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__dbg = { get S() { return S; }, get RP() { return RP; }, REC, boxes, tryWall, GR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC };
+window.__dbg = { get S() { return S; }, get RP() { return RP; }, REC, boxes, tryWall, GR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk };
