@@ -1,6 +1,7 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=7';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME } from './city.js?v=8';
 THREE.ColorManagement.enabled = false;
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;   // a - b en (-π, π]
@@ -137,7 +138,7 @@ function buildRails() {   // se construyen al final para que los postes bajen ha
     }
     for (let s = .3; s < r.len; s += 4) {
       const p = railAt(r, s), gh = groundH(p.x, p.z), ph = p.h - gh;
-      if (ph > .15) part(world, .16, ph, .16, 0x4a4a56, p.x, gh + ph / 2, p.z);
+      if (ph > .15 && !onRoad(p.x, p.z)) part(world, .16, ph, .16, 0x4a4a56, p.x, gh + ph / 2, p.z);
       const st = new THREE.Group(); st.position.set(p.x, p.h + .01, p.z); st.rotation.order = 'YXZ'; st.rotation.set(-Math.atan(p.dh), Math.atan2(p.dx, p.dz), 0); world.add(st);
       part(st, .28, .27, .5, 0x2a2a36, 0, 0, 2, false);   // franjas negras de aviso
     }
@@ -157,19 +158,9 @@ function gradH(x, z) { const e = .35; return [(groundH(x + e, z) - groundH(x - e
 // ---------- la ciudad: 7×7 manzanas de 56 m con calles de 24 m ----------
 const LOT = 80, WORLD = 272;
 const plaza = (x, z) => part(world, 56, .04, 56, 0xbcbcc6, x, 0, z, false);
-const BCOL = [0x9aa0ac, 0xa8a49c, 0x8e96a4, 0xb0aca6, 0x98a4a8, 0xa0a0a8];
-function building(x, z, w, d, h) {
-  const c = BCOL[Math.random() * BCOL.length | 0]; block(x, z, w, d, h, c);
-  for (let y = 5; y < h - 3; y += 4.5) part(world, w + .12, 1.4, d + .12, 0x3a4a6a, x, y, z, false);   // bandas de ventanas
-  part(world, w * .5, 2.4, d * .4, 0x7e828e, x + w * .15, h + 1.2, z - d * .1);   // casetas del tejado
-}
 const PARK = new Set(['0,2', '0,-2', '2,0', '-2,0', '2,-2', '-2,2', '2,2', '-2,-2']);
-for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
-  if ((Math.abs(i) < 2 && Math.abs(j) < 2) || PARK.has(i + ',' + j)) continue;
-  const x = i * LOT, z = j * LOT;
-  if ((i + j) % 2) { building(x - 13, z - 13, 28, 28, rnd(26, 70)); building(x + 14, z + 6, 26, 42, rnd(18, 48)); block(x - 13, z + 18, 26, 18, .45, 0xc4c4cc); }
-  else { building(x, z, 50, 50, rnd(36, 90)); }
-}
+// distritos: puerto (sur), centro y polígono (norte); decorado fusionado en src/city.js
+const CITY = buildCity({ world, scene, boxes, grad, LOT, PARK });
 // rayas de calle discontinuas (instanciadas)
 const dashes = []; for (const c of [-200, -120, -40, 40, 120, 200]) for (let t = -268; t < 268; t += 7) { dashes.push([c, t, 0]); dashes.push([t, c, 1]); }
 const dashM = new THREE.InstancedMesh(BOX, mat(0xe8dca0), dashes.length);
@@ -229,7 +220,8 @@ railPath(Array.from({ length: 61 }, (_, i) => { const z = -150 + i * 5; return [
 buildRails();
 // silueta lejana
 for (let i = 0; i < 90; i++) {
-  const a = i / 90 * TAU + rnd(-.03, .03), r = rnd(420, 540), w = rnd(18, 40), h = rnd(40, 130), v = rnd(.68, .8);
+  const a = i / 90 * TAU + rnd(-.03, .03), r = rnd(420, 540); if (Math.sin(a) < -.45) continue;   // al sur está el mar del puerto
+  const w = rnd(18, 40), h = rnd(40, 130), v = rnd(.68, .8);
   const b = part(world, w, h, rnd(18, 40), new THREE.Color(v, v + .02, v + .07).getHex(), Math.cos(a) * r, h / 2, Math.sin(a) * r); b.rotation.y = -a;
 }
 // conos
@@ -241,6 +233,8 @@ function cone(x, z) {
 for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; cone(-40 + Math.cos(a) * 9, -40 + Math.sin(a) * 9); }
 for (let i = 0; i < 10; i++) cone(40 + (i % 2 ? 3 : -3), 60 + i * 7);
 for (let i = 0; i < 72; i++) { const a = i / 72 * TAU; const m = part(world, .5, .04, 2.4, 0xf4f4e8, 40 + Math.cos(a) * 12, .02, -40 + Math.sin(a) * 12, false); m.rotation.y = -a; }
+
+const TRAFFIC = makeTraffic({ world, boxes, surfs, M: CITY, blip }); TRAFFIC.update(0, null);   // coches lentos: obstáculo, y la grúa hace de rampa
 
 // ---------- coche deportivo voxel modular (tipo Supra; piezas en src/car.js, taller con G) ----------
 const CAR = makeCar(part), { car, tilt, inner, body, wheels, tailM, tipL, tipR, exL, exR } = CAR; scene.add(car);
@@ -647,6 +641,9 @@ function step(dt) {
     const p = camera.position.clone().add(V(fx * rnd(6, 22) + Math.cos(a) * r * fz, Math.sin(a) * r * .6 + 1.5, fz * rnd(6, 22) - Math.cos(a) * r * fx));
     if (p.y > .3) spawn(0xffffff, p, V(), .2, .05, { basic: true, yaw: Math.atan2(S.vx, S.vz), stretch: 3 + spd * .06 }); } }
 
+  // cartel al cambiar de distrito
+  const dN = districtOf(S.z); if (S.dist !== dN) { if (S.dist && !S.combo) pop(DISTRICT_NAME[dN], '#8ad8f0'); S.dist = dN; }
+
   // conos
   for (const c of cones) {
     if (!c.fly) { const dx = c.g.position.x - S.x, dz = c.g.position.z - S.z; if (dx * dx + dz * dz < 4.4 && Math.abs(c.g.position.y - S.y) < 1.5 && spd > 2) {
@@ -841,9 +838,10 @@ function frame(now) {
     else if (!((!garageEl.hidden || GR.on) && garageStep(dt))) { step(dt); record(dt); }
   }
   else { camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, .8, S.z); car.position.set(S.x, 0, S.z); sky.position.copy(camera.position); }
+  if (!RP && !(hitstop > 0)) TRAFFIC.update(dt, running ? S : null);
   updParts(hitstop > 0 && !RP ? 0 : dt);
   gl.setRenderTarget(target); gl.render(scene, camera); gl.setRenderTarget(null); gl.render(postScene, postCam);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__dbg = { get S() { return S; }, get RP() { return RP; }, REC, boxes, tryWall, GR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT };
+window.__dbg = { get S() { return S; }, get RP() { return RP; }, REC, boxes, tryWall, GR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC };
