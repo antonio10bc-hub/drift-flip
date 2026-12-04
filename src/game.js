@@ -335,23 +335,34 @@ let S;
 function reset() {
   S = { x: 0, z: -104, y: 0, yaw: 0, vx: 0, vz: 0, vy: 0, w: 0, grounded: true, grip: 13, sSm: 0, drifting: false, driftT: 0, driftScore: 0, noDrift: 0,
     boost: 0, trick: null, gvy: 0, trauma: 0, comp: 0, compV: 0, pitch: 0, pitchV: 0, lean: 0, leanV: 0, prevVf: 0, launch: 0, airT: 0,
-    surfP: 0, surfR: 0, vflip: null, grind: null, railCd: 0, combo: null };
+    surfP: 0, surfR: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, multBump: 0 };
   skLast[0] = skLast[1] = null;
   for (const c of cones) { c.fly = false; c.g.position.copy(c.home); c.g.rotation.set(0, 0, 0); }
 }
 reset();
-let score = 0, popT = 0;
+let score = 0, popT = 0, trickT = 0, hitstop = 0;
 const camPos = V(0, 4, -112), camLook = V(), camYaw = { v: 0 };
 const $ = id => document.getElementById(id);
+const elTrick = $('trick'), elMult = $('mult'), elBal = $('bal'), elBalN = $('balN');
 const elSpd = $('spd'), elPts = $('ptsv'), elDrift = $('drift'), elPop = $('pop'), elCombo = $('combo'), elComboL = $('comboL'), elComboN = $('comboN');
 function pop(text, color = '#e8c870') { elPop.textContent = text; elPop.style.color = color; popT = 1.4; }
 const toWorld = (lx, ly, lz) => { const c = Math.cos(S.yaw), s = Math.sin(S.yaw); return V(S.x + lx * c + lz * s, S.y + ly, S.z - lx * s + lz * c); };
 const FOOT = [[.9, 2.1], [-.9, 2.1], [.9, -2.1], [-.9, -2.1], [0, 2.25], [0, -2.25], [.9, 0], [-.9, 0]];
 const fmt = n => Math.round(n).toLocaleString('es-ES');
-function addCombo(name, pts) { if (!S.combo) S.combo = { items: [], pts: 0 }; S.combo.items.push(name); S.combo.pts += pts; }
+function addCombo(name, pts) { if (!S.combo) S.combo = { items: [], pts: 0 }; S.combo.items.push(name); S.combo.pts += pts; S.multBump = 1; }
+// nombre del truco grande en pantalla (con sus puntos)
+function showTrick(name, pts) { elTrick.textContent = name; const sm = document.createElement('small'); sm.textContent = '+' + fmt(pts); elTrick.append(sm); trickT = 1.3; }
+// equilibrio (grind y manual): tiende a irse a un lado; A/D lo corrigen. Devuelve true si se cae
+function balStep(m, dt, sIn, k) {
+  m.balV += (m.bal * k * 2.2 + rnd(-1, 1) * 2.6 * k - sIn * 5.5) * dt;
+  m.balV *= Math.exp(-1.2 * dt); m.bal += m.balV * dt;
+  return Math.abs(m.bal) >= 1;
+}
 function bankCombo() {
   const c = S.combo; S.combo = null; if (!c) return;
   const total = Math.round(c.pts * c.items.length); score += total;
+  const hs = total >= 3000 ? .15 : total >= 1000 ? .1 : total >= 400 ? .06 : 0;   // hitstop: congela un instante al cobrar trucos grandes
+  if (hs) { hitstop = hs; camera.fov -= hs * 40; S.trauma = Math.min(1, S.trauma + hs * 3); }
   pop((c.items.length > 1 ? 'COMBO x' + c.items.length + '  ' : '') + '+' + fmt(total), '#f2c230'); blip(500, 1000, .2, 'square', .25);
 }
 function loseCombo() { if (S.combo) pop('¡COMBO PERDIDO!', '#d83a4a'); S.combo = null; }
@@ -414,7 +425,7 @@ function snapRail(dt) {
       spd = Math.min(75, spd + (S.railTrick ? 11 : 6)); S.boost = .7; pop('¡ACELERÓN!', '#ff8a30'); blip(200, 900, .3, 'sawtooth', .25);
     }
     S.railTrick = false;
-    S.grind = { r, dir, t, spd, slide, side: Math.sign(a) || 1, back: Math.abs(a) >= 2.4, axle };
+    S.grind = { r, dir, t, spd, slide, side: Math.sign(a) || 1, back: Math.abs(a) >= 2.4, axle, bal: rnd(-.2, .2), balV: rnd(-.6, .6), time: 0 };
     S.trick = null; S.vflip = null; S.grounded = false; S.vy = 0; S.x = q.x - Fx * axle; S.z = q.z - Fz * axle; S.y = yb; S.drifting = false;
     const GN = axle > 0 ? (slide ? 'NOSESLIDE' : 'NOSEGRIND') : axle < 0 ? (slide ? 'TAILSLIDE' : '5-0 GRIND') : (slide ? 'BOARDSLIDE' : 'GRIND');
     addCombo(GN, axle ? 200 : 150); S.compV += 2; S.trauma = Math.min(1, S.trauma + .15);
@@ -423,7 +434,59 @@ function snapRail(dt) {
   }
   return false;
 }
-function finishTrick() { const T = S.trick.T; S.trick.done = true; addCombo(T.name, T.pts); pop(T.name, '#8ad8f0'); }
+function finishTrick() { const T = S.trick.T; S.trick.done = true; addCombo(T.name, T.pts); showTrick(T.name, T.pts); }
+// ---- manual: S+W en el suelo, el coche va a dos ruedas y mantiene vivo el combo ----
+function manualStart() { S.manual = { t: 0, bal: rnd(-.15, .15), balV: rnd(-.5, .5) }; addCombo('MANUAL', 120); showTrick('MANUAL', 120); blip(400, 700, .15, 'triangle', .25); }
+function manualStep(dt, thr, brk, hb, vf, sIn) {
+  const want = thr && brk && !hb && vf > 6 && !S.drifting;
+  if (!S.manual) { if (!want) return false; manualStart(); }
+  if (!want) { endManual(true); return false; }
+  const m = S.manual; m.t += dt; if (S.combo) S.combo.pts += 90 * dt;
+  if (balStep(m, dt, sIn, .9 + m.t * .12)) { endManual(false); return false; }
+  return true;
+}
+function endManual(ok) {
+  S.manual = null;
+  if (ok) bankCombo(); else { S.trauma = 1; S.compV += 3; loseCombo(); pop('¡TE CAÍSTE DEL MANUAL!', '#d83a4a'); blip(160, 40, .4, 'square', .5); }
+}
+// ---- wallride: tocar la pared de un edificio en el aire con velocidad la recorre unos metros ----
+function tryWall(nx, nz) {
+  if (S.railCd > 0 || S.y < .9) return false;
+  for (const b of boxes) {
+    if (b.floor || b.h < 6 || S.y > b.h - 1.5) continue;
+    const ex = Math.abs(nx - b.x) - b.hw, ez = Math.abs(nz - b.z) - b.hd;
+    if (Math.max(ex, ez) > 2.6 || Math.max(ex, ez) < -.5 || Math.min(ex, ez) > -1) continue;
+    const alongX = ez > ex, n = alongX ? [0, Math.sign(nz - b.z)] : [Math.sign(nx - b.x), 0];
+    const vt = alongX ? S.vx : S.vz; if (Math.abs(vt) < 9) return false;
+    if (S.trick && !S.trick.done) { if (S.trick.t / S.trick.T.dur < .5) return false; finishTrick(); }
+    const d = Math.sign(vt);
+    S.wall = { b, n, alongX, tx: alongX ? d : 0, tz: alongX ? 0 : d, spd: Math.abs(vt), t: 0, face: alongX ? b.z + n[1] * b.hd : b.x + n[0] * b.hw };
+    S.vy = clamp(S.vy + 3, 2, 8); S.trick = null; S.vflip = null; S.trauma = Math.min(1, S.trauma + .2);
+    addCombo('WALLRIDE', 250); showTrick('WALLRIDE', 250); blip(700, 350, .2, 'square', .3);
+    return true;
+  }
+  return false;
+}
+function wallStep(dt) {
+  const w = S.wall; w.t += dt; w.spd = Math.max(8, w.spd - 4 * dt);
+  S.vy -= G * .32 * dt; S.y += S.vy * dt;
+  S.x += w.tx * w.spd * dt; S.z += w.tz * w.spd * dt;
+  if (w.alongX) S.z = w.face + w.n[1] * .8; else S.x = w.face + w.n[0] * .8;
+  S.vx = w.tx * w.spd; S.vz = w.tz * w.spd; S.w = 0;
+  S.yaw += angDiff(Math.atan2(w.tx, w.tz), S.yaw) * Math.min(1, dt * 12);
+  if (S.combo) S.combo.pts += (100 + w.spd * 2) * dt;
+  const wp = V(w.alongX ? S.x : w.face, S.y + .7, w.alongX ? w.face : S.z);
+  for (let i = 0; i < 2; i++) spawn(i ? 0xffe070 : 0xffffff, wp, V(-S.vx * .2 + w.n[0] * 3 + rnd(-2, 2), rnd(-2, 3), -S.vz * .2 + w.n[1] * 3 + rnd(-2, 2)), .3, .13, { g: 18, basic: true });
+  const along = w.alongX ? Math.abs(S.x - w.b.x) - w.b.hw : Math.abs(S.z - w.b.z) - w.b.hd;
+  if (pressed.Space) exitWall(true);
+  else if (along > -.5 || w.t > 1.6 || S.y > w.b.h - .8 || S.y < groundH(S.x, S.z) + .6) exitWall(false);
+}
+function exitWall(jump) {
+  const w = S.wall; S.wall = null; S.railCd = .25;
+  const k = jump ? 9 : 4; S.vx += w.n[0] * k; S.vz += w.n[1] * k;
+  if (jump) { S.vy = Math.max(S.vy, 0) + 10; blip(220, 520, .25, 'triangle', .35); }
+  if (w.alongX) S.z = w.face + w.n[1] * 1.05; else S.x = w.face + w.n[0] * 1.05;
+}
 
 function step(dt) {
   const thr = K.KeyW || K.ArrowUp, brk = K.KeyS || K.ArrowDown, hb = K.Space;
@@ -432,7 +495,7 @@ function step(dt) {
   if (pressed.KeyP) { pressed.KeyP = false; reset(); return; }
   S.prevY = S.y; S.railCd = Math.max(0, S.railCd - dt);
   // trucos (suelo, barra o aire)
-  for (const [code, q] of [['KeyQ', true], ['KeyE', false]]) if (pressed[code] && (!S.trick || S.trick.done)) startTrick(pickTrick(q));
+  for (const [code, q] of [['KeyQ', true], ['KeyE', false]]) if (pressed[code] && (!S.trick || S.trick.done)) { if (S.wall) exitWall(true); startTrick(pickTrick(q)); }
   pressed.KeyQ = pressed.KeyE = false;
   let fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), rx = -fz, rz = fx;
   let vf = S.vx * fx + S.vz * fz, vl = S.vx * rx + S.vz * rz;
@@ -451,20 +514,28 @@ function step(dt) {
     S.x = q.x - Math.sin(S.yaw) * g.axle; S.z = q.z - Math.cos(S.yaw) * g.axle; S.y = q.h - .25;
     S.vx = q.dx * g.dir * g.spd; S.vz = q.dz * g.dir * g.spd; S.vy = q.dh * g.dir * g.spd;
     S.combo.pts += (120 + g.spd * 3) * dt;
+    g.time += dt;
     const cp = V(q.x, q.h + .1, q.z);
     for (let i = 0; i < 3; i++) spawn(i ? 0xffe070 : 0xffffff, cp, V(-S.vx * .25 + rnd(-3, 3), rnd(1, 5), -S.vz * .25 + rnd(-3, 3)), .35, .13, { g: 22, basic: true });
-    if (pressed.Space) {   // bajarse de la barra
+    if (balStep(g, dt, sIn, 1 + g.time * .1 + g.spd / 60)) {   // perdió el equilibrio: cae hacia ese lado
+      const k = Math.sign(g.bal) * 6; S.grind = null; S.vy = 4; S.railCd = .5; S.vx += rx * k; S.vz += rz * k;
+      S.trauma = .8; loseCombo(); pop('¡TE CAÍSTE!', '#d83a4a'); blip(160, 40, .4, 'square', .5);
+    } else if (pressed.Space) {   // bajarse de la barra
       S.grind = null; S.vy = 7; S.railCd = .3; const k = -sIn * 7; S.vx += rx * k; S.vz += rz * k; blip(300, 500, .15, 'triangle', .3);
     } else if (!r.closed && (g.t <= 0 || g.t >= r.len)) { S.grind = null; S.vy = 3.5 + Math.max(0, S.vy); S.railCd = .25; }
+  } else if (S.wall) {
+    wallStep(dt);
   } else {
     if (S.grounded) {
+      if (!manualStep(dt, thr, brk, hb, vf, sIn)) {
       if (thr) { if (vf < 0) vf += 30 * dt; else vf += ACC * (1 - clamp(vf / VMAX, 0, 1) ** 2) * dt; }
       if (brk) { if (vf > .5) vf -= 34 * dt; else vf = Math.max(vf - 14 * dt, -12); }
       if (!thr && !brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 3.5 * dt);
+      }
       vf -= vf * .1 * dt;
       if (S.boost > 0) vf += 26 * dt;
       const spdK = clamp(Math.abs(vf) / 7, 0, 1), hiK = 1 - .38 * clamp(Math.abs(vf) / VMAX, 0, 1);
-      let tw = S.sSm * 2.4 * spdK * hiK * (vf < -.5 ? -1 : 1);
+      let tw = S.sSm * 2.4 * spdK * hiK * (vf < -.5 ? -1 : 1) * (S.manual ? .5 : 1);
       if (hb) tw *= 1.8; else if (S.drifting) tw *= 1.4;
       S.w += (tw - S.w) * Math.min(1, dt * (S.drifting || hb ? 5 : 12));
       const gt = hb ? .8 : S.drifting ? 2.3 : 13;
@@ -485,7 +556,8 @@ function step(dt) {
 
     // movimiento con colisiones por ejes
     const ox = S.x, oz = S.z, nx = S.x + S.vx * dt, nz = S.z + S.vz * dt;
-    if (!blocked(nx, nz)) { S.x = nx; S.z = nz; }
+    if (!S.grounded && blocked(nx, nz) && tryWall(nx, nz)) { /* entra en wallride */ }
+    else if (!blocked(nx, nz)) { S.x = nx; S.z = nz; }
     else if (!blocked(nx, S.z)) { S.x = nx; hitImp = Math.abs(S.vz); S.vz *= -.3; }
     else if (!blocked(S.x, nz)) { S.z = nz; hitImp = Math.abs(S.vx); S.vx *= -.3; }
     else { hitImp = Math.hypot(S.vx, S.vz); S.vx *= -.3; S.vz *= -.3; }
@@ -516,6 +588,7 @@ function step(dt) {
     } else S.airT = 0;
   }
   if (S.grind && S.trick) S.trick = null;
+  if (S.manual && !S.grounded) S.manual = null;   // despegó a medio manual: el combo sigue en el aire
   pressed.Space = false;
   S.boost = Math.max(0, S.boost - dt);
 
@@ -544,8 +617,8 @@ function step(dt) {
   const aF = (vf - S.prevVf) / Math.max(dt, 1e-3); S.prevVf = vf;
   let pT;
   if (S.vflip) { const p = clamp(S.vflip.t / S.vflip.dur, 0, 1); pT = -(1 - 2 * p) * 1.25; }
-  else pT = S.grounded ? clamp(-aF * .006, -.1, .1) : S.grind ? S.grind.axle * .09 : clamp(-Math.atan2(S.vy, Math.max(spd, 5)) * .5, -.4, .4);
-  const lT = S.grind ? Math.sin(performance.now() / 120) * .05 : S.grounded ? clamp(S.w * vf * .005 + (S.drifting ? -Math.sign(vl) * .06 : 0), -.14, .14) : 0;
+  else pT = S.manual ? -.3 : S.grounded ? clamp(-aF * .006, -.1, .1) : S.grind ? S.grind.axle * .09 : clamp(-Math.atan2(S.vy, Math.max(spd, 5)) * .5, -.4, .4);
+  const lT = S.grind ? S.grind.bal * .45 + Math.sin(performance.now() / 120) * .03 : S.manual ? S.manual.bal * .3 : S.grounded ? clamp(S.w * vf * .005 + (S.drifting ? -Math.sign(vl) * .06 : 0), -.14, .14) : 0;
   S.pitchV += (140 * (pT - S.pitch) - 11 * S.pitchV) * dt; S.pitch += S.pitchV * dt;
   S.leanV += (140 * (lT - S.lean) - 11 * S.leanV) * dt; S.lean += S.leanV * dt;
   S.compV += (-200 * S.comp - 12 * S.compV) * dt; S.comp += S.compV * dt; S.comp = clamp(S.comp, -.35, .4);
@@ -584,10 +657,13 @@ function step(dt) {
   }
 
   // ---- modelo ----
-  car.position.set(S.x, S.y, S.z); car.rotation.y = S.yaw;
+  S.manK += ((S.manual ? 1 : 0) - S.manK) * Math.min(1, dt * 10);
+  let wr = 0; if (S.wall) wr = -Math.sign(Math.cos(S.yaw) * S.wall.n[0] - Math.sin(S.yaw) * S.wall.n[1]) * Math.PI / 2 * .92;   // ruedas contra la pared
+  S.wallRoll += (wr - S.wallRoll) * Math.min(1, dt * 14);
+  car.position.set(S.x, S.y + S.manK * .42, S.z); car.rotation.y = S.yaw;
   let tR = 0, tP = 0, tY = 0;
   if (S.trick) { const p = S.trick.done ? 1 : clamp(S.trick.t / S.trick.T.dur, 0, 1), e = (1 - (1 - p) ** 2.4) * TAU, T = S.trick.T; tR = (T.roll || 0) * e; tP = (T.pitch || 0) * e; tY = (T.yaw || 0) * e; }
-  tilt.rotation.set(S.pitch - S.surfP + tP, tY, S.lean + S.surfR + tR);
+  tilt.rotation.set(S.pitch - S.surfP + tP, tY, S.lean + S.surfR + tR + S.wallRoll);
   body.scale.set(1 + S.comp * .5, 1 - S.comp, 1 + S.comp * .25); body.position.y = -S.comp * .2;
   for (const w of wheels) { w.sp.rotation.x += (S.grind ? 0 : vf) * dt / .36; if (w.front) w.piv.rotation.y = S.sSm * .45; }
   tailM.color.setHex(brk || hb ? 0xff3040 : 0x9a1a28);
@@ -615,7 +691,10 @@ function step(dt) {
   else elDrift.textContent = '';
   popT -= dt; elPop.style.opacity = clamp(popT * 2, 0, 1); elPop.style.transform = `translateX(-50%) translateY(${-(1.4 - popT) * 20}px) scale(${1 + Math.max(0, popT - 1.1) * 1.5})`;
   elCombo.hidden = !S.combo;
-  if (S.combo) { elComboL.textContent = S.combo.items.slice(-4).join(' + '); elComboN.textContent = fmt(S.combo.pts) + ' × ' + S.combo.items.length; }
+  if (S.combo) { elComboL.textContent = S.combo.items.slice(-4).join(' + '); elComboN.textContent = fmt(S.combo.pts); elMult.textContent = '×' + S.combo.items.length; elMult.style.transform = `scale(${1 + S.multBump * .7})`; }
+  S.multBump = Math.max(0, S.multBump - dt * 4);
+  trickT -= dt; elTrick.style.opacity = clamp(trickT * 2.5, 0, 1); elTrick.style.transform = `translateX(-50%) scale(${1 + Math.max(0, trickT - 1) * 2.5})`;
+  const bm = S.grind || S.manual; elBal.hidden = !bm; if (bm) { elBalN.style.left = (50 + clamp(bm.bal, -1, 1) * 50) + '%'; elBalN.style.background = Math.abs(bm.bal) > .7 ? '#d83a4a' : '#f4f4e8'; }
 
   // ---- sonido ----
   if (AC && !muted) {
@@ -642,7 +721,7 @@ function land(h) {
   blip(120, 40, .22, 'sine', .6);
   if (bad) { S.vx *= .4; S.vz *= .4; S.w += rnd(-3, 3); S.trauma = 1; loseCombo(); pop('¡MAL ATERRIZAJE!', '#d83a4a'); blip(160, 40, .4, 'square', .5); }
   else if (S.trick && !S.trick.done) finishTrick();
-  if (!bad && S.combo) bankCombo();
+  if (!bad && S.combo) { if ((K.KeyW || K.ArrowUp) && (K.KeyS || K.ArrowDown) && Math.hypot(S.vx, S.vz) > 6) manualStart(); else bankCombo(); }
   else if (!bad && S.airT > .7) { const pts = Math.round(S.airT * 200); score += pts; pop('AIRE +' + pts, '#f4f4e8'); }
   S.trick = null; S.airT = 0;
 }
@@ -659,7 +738,8 @@ start.addEventListener('click', () => { start.hidden = true; running = true; ini
 addEventListener('keydown', e => {
   if (e.code === 'KeyG' && !running) start.click();   // abrir el taller también arranca el juego
   if (e.code === 'KeyM') { muted = !muted; if (master) master.gain.value = muted ? 0 : .16; const k = [...document.querySelectorAll('#keys span')].find(s => s.textContent.startsWith('M ')); if (k) k.lastChild.nodeValue = muted ? ' SONIDO (OFF)' : ' SONIDO (ON)'; }
-  if (e.code === 'KeyL') { LINES = LINES === 360 ? 720 : 360; resize(); }
+  if (e.code === 'KeyK') { LINES = LINES === 360 ? 720 : 360; resize(); }
+  if ((e.code === 'KeyL' || (e.code === 'Escape' && RP)) && running && garageEl.hidden && !GR.on) toggleReplay();
   if (!running && (e.code === 'KeyW' || e.code === 'Space')) start.click();
 });
 addEventListener('resize', resize); resize();
@@ -673,7 +753,7 @@ function garageStep(dt) {
   const open = !garageEl.hidden;
   if (!GR.on) {   // entrar: parar el coche en el suelo y olvidar estados de movimiento
     GR.on = true; GR.yaw = camYaw.v + Math.PI * .8; GR.pitch = .12; GR.trick = null; GR.spin = 0;
-    S.grind = null; S.trick = null; S.vflip = null; S.drifting = false; S.combo = null; S.vx = S.vz = S.vy = S.w = 0;
+    S.grind = null; S.trick = null; S.vflip = null; S.drifting = false; S.combo = null; S.manual = null; S.wall = null; S.wallRoll = 0; elBal.hidden = true; S.vx = S.vz = S.vy = S.w = 0;
     S.y = groundH(S.x, S.z); S.grounded = true; S.pitch = S.lean = 0; elDrift.textContent = ''; elCombo.hidden = true;
   }
   const thr = K.KeyW || K.ArrowUp, brk = K.KeyS || K.ArrowDown, hb = K.Space;
@@ -712,13 +792,58 @@ function garageStep(dt) {
   if (AC && !muted) { eng.frequency.setTargetAtTime(55 + GR.spin * 2.2, AC.currentTime, .05); eng2.frequency.setTargetAtTime(55 + GR.spin * 2.2, AC.currentTime, .05); engF.frequency.setTargetAtTime(thr ? 1400 : 600, AC.currentTime, .1); skG.gain.setTargetAtTime(hb && GR.spin > 4 ? .2 : 0, AC.currentTime, .05); }
   return true;
 }
+// ---------- repetición: últimos 10 s con cámaras de cine (L) ----------
+const REC = []; let simT = 0, RP = null;
+function record(dt) {
+  simT += dt; const fw = wheels.find(w => w.front);
+  REC.push([simT, car.position.x, car.position.y, car.position.z, car.rotation.y, tilt.rotation.x, tilt.rotation.y, tilt.rotation.z, body.scale.x, body.scale.y, body.scale.z, body.position.y, wheels[0].sp.rotation.x, fw ? fw.piv.rotation.y : 0, tailM.color.getHex()]);
+  while (REC[0][0] < simT - 10) REC.shift();
+}
+function applyRec(f) {
+  car.position.set(f[1], f[2], f[3]); car.rotation.y = f[4]; tilt.rotation.set(f[5], f[6], f[7]); body.scale.set(f[8], f[9], f[10]); body.position.y = f[11];
+  for (const w of wheels) { w.sp.rotation.x = f[12]; if (w.front) w.piv.rotation.y = f[13]; } tailM.color.setHex(f[14]);
+  const sh = groundH(f[1], f[3]); shadow.position.set(f[1], sh + .05, f[3]); shadow.rotation.z = f[4]; const hk = clamp(1 - (f[2] - sh) / 12, .3, 1); shadow.scale.setScalar(.7 + hk * .3); shadow.material.opacity = .32 * hk;
+}
+function newShot() {
+  RP.shot = (RP.shot + 1 + (Math.random() < .3 ? 1 : 0)) % 5; RP.st = 0; RP.side = Math.random() < .5 ? -1 : 1; RP.a = rnd(0, TAU); RP.cut = true;
+  let j = RP.i; while (j < REC.length - 1 && REC[j][0] < RP.t + 1.3) j++;   // trípode: donde estará el coche dentro de 1,3 s
+  const f = REC[j], c = Math.cos(f[4]), s = Math.sin(f[4]);
+  RP.anchor = V(f[1] - c * 7 * RP.side, f[2] + 1.6, f[3] + s * 7 * RP.side);
+}
+function replayStep(dt) {
+  RP.t += dt; RP.st += dt;
+  if (RP.t > REC[REC.length - 1][0]) { RP.t = REC[0][0]; RP.i = 0; newShot(); }
+  while (RP.i < REC.length - 1 && REC[RP.i + 1][0] <= RP.t) RP.i++;
+  if (RP.st > 2.6) newShot();
+  const f = REC[RP.i]; applyRec(f);
+  const p = V(f[1], f[2] + .8, f[3]), fx = Math.sin(f[4]), fz = Math.cos(f[4]);
+  let cp, fov = 55, k = 1;
+  if (RP.shot === 0) { cp = RP.anchor; fov = 45; }   // trípode fijo junto a la trayectoria
+  else if (RP.shot === 1) { cp = p.clone().add(V(-fx * 5, -.3, -fz * 5)); fov = 78; k = dt * 6; }   // persecución a ras de suelo
+  else if (RP.shot === 2) { const a = RP.a + RP.st * .7; cp = p.clone().add(V(Math.sin(a) * 8, 2.2, Math.cos(a) * 8)); }   // órbita
+  else if (RP.shot === 3) { cp = p.clone().add(V(-fz * 3 * RP.side, 16, -fx * 3 - fz * 4)); fov = 50; k = dt * 4; }   // cenital
+  else { cp = p.clone().add(V(-fz * 6 * RP.side + fx * 2, .2, fx * 6 * RP.side + fz * 2)); fov = 60; k = dt * 5; }   // travelling lateral
+  if (RP.cut) { k = 1; RP.cut = false; }
+  camera.position.lerp(cp, Math.min(1, k)); camera.position.y = Math.max(camera.position.y, groundH(camera.position.x, camera.position.z) + .4);
+  camera.lookAt(p); camera.fov = fov; camera.updateProjectionMatrix(); sky.position.copy(camera.position); post.uniforms.uVig.value = .35;
+}
+function toggleReplay() {
+  if (RP) { RP = null; document.body.classList.remove('replay'); $('rp').hidden = true; for (const k in pressed) pressed[k] = false; if (REC.length) applyRec(REC[REC.length - 1]); return; }
+  if (REC.length < 30) return;
+  RP = { t: REC[0][0], i: 0, shot: -1, st: 0 }; newShot(); document.body.classList.add('replay'); $('rp').hidden = false;
+  if (AC) skG.gain.setValueAtTime(0, AC.currentTime);
+}
 function frame(now) {
   const dt = Math.min(.033, (now - last) / 1000); last = now;
-  if (running) { if (!((!garageEl.hidden || GR.on) && garageStep(dt))) step(dt); }
+  if (running) {
+    if (RP) replayStep(dt);
+    else if (hitstop > 0 && garageEl.hidden && !GR.on) hitstop -= dt;   // hitstop: todo congelado un instante
+    else if (!((!garageEl.hidden || GR.on) && garageStep(dt))) { step(dt); record(dt); }
+  }
   else { camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, .8, S.z); car.position.set(S.x, 0, S.z); sky.position.copy(camera.position); }
-  updParts(dt);
+  updParts(hitstop > 0 && !RP ? 0 : dt);
   gl.setRenderTarget(target); gl.render(scene, camera); gl.setRenderTarget(null); gl.render(postScene, postCam);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__dbg = { get S() { return S; }, GR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT };
+window.__dbg = { get S() { return S; }, get RP() { return RP; }, REC, boxes, tryWall, GR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT };
