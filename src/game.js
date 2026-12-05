@@ -495,6 +495,7 @@ function reset() {
     surfP: 0, surfR: 0, camRef: 0, camOcc: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, multBump: 0, lip: null, airYaw: 0, spinK: 0, sinceDone: 9, slip: 0 };
   skLast[0] = skLast[1] = null;
   for (const c of cones) { c.fly = false; c.g.position.copy(c.home); c.g.rotation.set(0, 0, 0); }
+  extrasReset();
   if (typeof CITY !== 'undefined') { CITY.brk.restore(); for (let i = FXL.length - 1; i >= 0; i--) if (FXL[i][1] === 'b') FXL.splice(i, 1); }
 }
 reset();
@@ -908,6 +909,8 @@ function step(dt) {
       const h = groundH(c.g.position.x, c.g.position.z); if (c.g.position.y < h) { c.g.position.y = h; c.v.y *= -.35; c.v.x *= .6; c.v.z *= .6; c.w.multiplyScalar(.6); } }
   }
 
+  extrasStep(dt, spd);
+
   // ---- modelo ----
   S.manK += ((S.manual ? 1 : 0) - S.manK) * Math.min(1, dt * 10);
   let wr = 0; if (S.wall) wr = -Math.sign(Math.cos(S.yaw) * S.wall.n[0] - Math.sin(S.yaw) * S.wall.n[1]) * Math.PI / 2 * .92;   // ruedas contra la pared
@@ -1191,6 +1194,7 @@ function drawMini() {
     if (p === nxt) { x.setLineDash([4, 3]); x.strokeStyle = '#f2c230'; x.lineWidth = 2; x.stroke(); x.setLineDash([]); }
     if (ZFIRST[p.zone] === p) { const [a, b] = P(p.entry.x, p.entry.z); x.fillStyle = ZCOL[p.zone]; x.fillRect(a - 4, b - 4, 8, 8); x.strokeStyle = '#0f0f1b'; x.lineWidth = 2; x.strokeRect(a - 4, b - 4, 8, 8); }
   }
+  for (const L of EX.letters) if (!EX.got.has(L.i)) { const [a, b] = P(L.x, L.z); if (a > -4 && a < MMS + 4 && b > -4 && b < MMS + 4) { x.fillStyle = '#d83a4a'; x.fillRect(a - 3, b - 3, 6, 6); x.strokeStyle = '#f2c230'; x.lineWidth = 1.5; x.strokeRect(a - 3, b - 3, 6, 6); } }
   x.lineCap = 'round';
   rails.forEach((r, i) => {
     if (r.own && !r.sky) return; if (r.maxx < S.x - MMR * 1.5 || r.minx > S.x + MMR * 1.5 || r.maxz < S.z - MMR * 1.5 || r.minz > S.z + MMR * 1.5) return;
@@ -1228,7 +1232,7 @@ function drawMap() {
 function goZone(z) { placeAt(ZFIRST[z].entry); S.combo = null; N.cur = N.run = N.guide = null; toggleMap(false); pop(DISTRICT_NAME[z], ZCOL[z]); }
 function toggleMap(on = mapEl.hidden) { mapEl.hidden = !on; if (on) drawMap(); for (const k in pressed) pressed[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }
 addEventListener('keydown', e => {
-  if (e.code === 'Tab') { e.preventDefault(); if (running && garageEl.hidden && !GR.on && !RP && !RACE.on) toggleMap(); return; }
+  if (e.code === 'Tab') { e.preventDefault(); if (running && !PH && garageEl.hidden && !GR.on && !RP && !RACE.on) toggleMap(); return; }
   if (mapEl.hidden) return;
   if (e.code === 'Escape') toggleMap(false);
   const d = /^Digit([1-4])$/.exec(e.code); if (d) goZone(ZONES[d[1] - 1]);
@@ -1350,6 +1354,7 @@ setEl.addEventListener('click', e => { e.stopPropagation(); if (e.target.id === 
 start.querySelector('[data-set]').addEventListener('click', e => { e.stopPropagation(); toggleSet(true); });
 start.addEventListener('click', () => { start.hidden = true; running = true; AU.init(); });
 addEventListener('keydown', e => {
+  if (PH) return;
   if (e.code === 'KeyC' && e.target.tagName !== 'INPUT' && garageEl.hidden && !GR.on && mapEl.hidden) { toggleSet(); return; }
   if (!setEl.hidden) { if (e.code === 'Escape') toggleSet(false); return; }
   if (e.code === 'KeyV' && RP) { recVideo(); return; }
@@ -1526,24 +1531,173 @@ function audioFrame(dt) {
     boss: RACE.on ? { x: 1e4, z: 1e4 } : { x: BOSS.x, z: BOSS.z }, music: true, mult: S.combo ? S.combo.mult : 0 };
   AU.update(dt, c, env, RP ? RP.t : simT);
 }
+// ================= EXTRAS: rampas hidráulicas, carteles rompibles, letras D-R-I-F-T-F-L-I-P y modo foto =================
+// (var: reset() los consulta antes de que exista este bloque)
+var EX = null, PH = null;
+function extrasReset() { if (!EX) return; for (const s of EX.signs) if (s.broken) { s.broken = false; s.g.visible = true; } }
+EX = (() => {
+  const busy = (x, z, r) => boxes.some(b => Math.abs(b.x - x) < b.hw + r && Math.abs(b.z - z) < b.hd + r)
+    || surfs.some(s => Math.hypot(s.x - x, s.z - z) < r + 10) || rails.some(q => { const n = railNear(q, x, z); return n && n.d < r; }) || onRoad(x, z);
+  const spread = (cands, n, seed = []) => {   // muestreo del punto más lejano: reparte por toda la ciudad
+    const out = [...seed]; cands = cands.slice();
+    while (out.length < n && cands.length) {
+      let bi = 0, bd = -1;
+      cands.forEach((c, i) => { const d = out.length ? Math.min(...out.map(o => Math.hypot(o.x - c.x, o.z - c.z))) : 1e9; if (d > bd) { bd = d; bi = i; } });
+      out.push(cands.splice(bi, 1)[0]);
+    }
+    return out;
+  };
+  // ---- rampas hidráulicas: planas en la calle; se levantan cuando te acercas ----
+  const cand = [];
+  for (const c of [-40, 40]) for (let t = -168; t <= 168; t += 12) {
+    if (Math.abs(Math.abs(t) - 40) < 18) continue;
+    const dir = (t / 12 | 0) % 2 ? 1 : -1;
+    if (!busy(c, t, 7)) cand.push({ x: c, z: t, yaw: dir > 0 ? 0 : Math.PI });
+    if (!busy(t, c, 7)) cand.push({ x: t, z: c, yaw: dir > 0 ? Math.PI / 2 : -Math.PI / 2 });
+  }
+  const L = 8, H = 2.8;
+  const pops = spread(cand, 6).map(p => {
+    const sx = Math.sin(p.yaw), cz = Math.cos(p.yaw);
+    kicker(p.x - sx * L / 2, p.z - cz * L / 2, p.yaw, 6, L, H);
+    const s = surfs.at(-1), g = world.children.at(-1); s.pop = true;
+    // franjas de aviso amarillas y negras en el suelo, alrededor de la plataforma
+    for (let i = -2; i <= 2; i++) part(world, 1, .04, .5, i % 2 ? INK : RAIL, p.x + Math.cos(p.yaw) * i * 1.2 - sx * (L / 2 + .6), .02, p.z - Math.sin(p.yaw) * i * 1.2 - cz * (L / 2 + .6), false);
+    const o = { ...p, s, g, k: .05, up: false }; s.H = H * o.k; g.scale.y = o.k; return o;
+  });
+  // ---- carteles en el aire, al final de los saltos (rampas con hueco delante) ----
+  const SC = [[0xd83a4a, 0xf4f4e8], [0x3a8ae8, 0xf2c230], [0x5ad06a, 0x0f0f1b], [0xe86a8a, 0xf4f4e8], [0xf2c230, 0x0f0f1b]];
+  const sc = [];
+  for (const s of surfs) {
+    if (s.k !== 'k') continue; const top = s.b + (s.pop ? H : s.H); if (top - s.b < 1.8) continue;
+    const ex = s.x + s.s * s.L, ez = s.z + s.c * s.L; if (groundH(ex + s.s * 2.5, ez + s.c * 2.5) > top - 1) continue;   // rampa que sube a otro nivel, no salto
+    const d = 7 + (top - s.b) * .3, x = ex + s.s * d, z = ez + s.c * d, y = top + 1.3;   // donde pasa el coche a velocidad normal
+    if (groundH(x, z) > y - 3.2 || boxes.some(b => b.h > y - 3 && Math.abs(b.x - x) < b.hw + 4 && Math.abs(b.z - z) < b.hd + 4)) continue;
+    sc.push({ x, z, y, yaw: s.yaw });
+  }
+  const signs = spread(sc, 22).map((p, i) => {
+    const g = new THREE.Group(), [c1, c2] = SC[i % SC.length], gh = groundH(p.x, p.z), ph = p.y - gh - 1.2;
+    part(g, 4.6, 2.4, .25, c1, 0, 0, 0); part(g, 4.0, .45, .28, c2, 0, .35, 0, false); part(g, 2.6, .3, .28, c2, 0, -.4, 0, false);
+    for (const k of [-1.9, 1.9]) part(g, .16, ph, .16, 0x6a6a78, k, -1.2 - ph / 2, 0);
+    g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw; world.add(g);
+    return { ...p, g, cols: [c1, c2], broken: false, t: 0 };
+  });
+  // ---- letras: D R I F T F L I P sobre barras repartidas por la ciudad (la primera, en la barra infinita) ----
+  const WORD = 'DRIFTFLIP';
+  let got = new Set(); try { got = new Set(JSON.parse(localStorage.getItem('driftflip.letras')) || []); } catch (e) {}
+  const rc = rails.filter(r => !r.own && !r.moving && !r.boss && r.len > 6).map(r => { const m = railAt(r, r.len / 2); return { x: m.x, z: m.z, h: m.h }; });
+  const sk = railAt(RING, RING.len * .37), spots = spread(rc, WORD.length, [{ x: sk.x, z: sk.z, h: sk.h }]);
+  const letters = spots.map((p, i) => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.NoColorSpace;
+    const draw = () => { const x = cv.getContext('2d'); x.clearRect(0, 0, 64, 64); x.fillStyle = '#0f0f1b'; x.fillRect(4, 4, 56, 56); x.fillStyle = '#d83a4a'; x.fillRect(8, 8, 48, 48);
+      x.font = '40px Silkscreen, monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#0f0f1b'; x.fillText(WORD[i], 33, 37); x.fillStyle = '#f2c230'; x.fillText(WORD[i], 32, 34); tex.needsUpdate = true; };
+    draw(); document.fonts?.ready.then(draw);
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, fog: false, depthWrite: false })); m.scale.set(2.2, 2.2, 1);
+    m.position.set(p.x, p.h + 1.9, p.z); m.visible = !got.has(i); world.add(m);
+    return { ...p, i, m, y: p.h + 1.9 };
+  });
+  const elL = document.createElement('small'); elL.id = 'lets'; $('pts').append(elL);
+  const hudL = () => { elL.innerHTML = [...WORD].map((c, i) => `<i${got.has(i) ? ' class="g"' : ''}>${c}</i>`).join(''); };
+  hudL();
+  return { pops, signs, letters, got, hudL, WORD };
+})();
+
+function extrasStep(dt, spd) {
+  if (RACE.on) return;
+  // rampas hidráulicas
+  for (const p of EX.pops) {
+    const d = Math.hypot(S.x - p.x, S.z - p.z), up = d < 48;
+    const k = clamp(p.k + (up ? 2.2 : -1.2) * dt, .05, 1);
+    if (up && !p.up && k > .1) { AU.sfx('magGrab', p.x, 1, p.z); p.up = true; } else if (!up && k < .1) p.up = false;
+    if (k !== p.k) { p.k = k; p.s.H = 2.8 * k; p.g.scale.y = k; }
+  }
+  // carteles: se rompen al atravesarlos y suman al combo
+  for (const s of EX.signs) {
+    if (s.broken) { if (simT - s.t > 30 && Math.hypot(S.x - s.x, S.z - s.z) > 80) { s.broken = false; s.g.visible = true; } continue; }
+    const dx = S.x - s.x, dz = S.z - s.z, a = dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw), l = dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw);
+    if (Math.abs(a) > 1.6 || Math.abs(l) > 3.2 || Math.abs(S.y + .7 - s.y) > 2.2 || spd < 4) continue;
+    s.broken = true; s.t = simT; s.g.visible = false;
+    const p = addCombo('CARTEL', 250); showTrick('¡CARTEL ROTO!', p); S.trauma = Math.min(1, S.trauma + .3); hitstop = Math.max(hitstop, .05);
+    AU.sfx('smash', 'crate', s.x, s.y, s.z, 1.6);
+    for (let i = 0; i < 26; i++) spawn(s.cols[i % 2], V(s.x + rnd(-2.2, 2.2), s.y + rnd(-1.1, 1.1), s.z), V(S.vx * rnd(.3, .8) + rnd(-5, 5), rnd(2, 8), S.vz * rnd(.3, .8) + rnd(-5, 5)), rnd(.9, 1.5), rnd(.25, .55), { g: 26 });
+  }
+  // letras
+  for (const L of EX.letters) {
+    if (EX.got.has(L.i)) continue;
+    L.m.position.y = L.y + Math.sin(simT * 3 + L.i) * .25;
+    if (Math.hypot(S.x - L.x, S.y + .6 - L.m.position.y, S.z - L.z) > 3) continue;
+    EX.got.add(L.i); L.m.visible = false; EX.hudL(); try { localStorage.setItem('driftflip.letras', JSON.stringify([...EX.got])); } catch (e) {}
+    for (let i = 0; i < 18; i++) spawn(i % 2 ? 0xf2c230 : 0xd83a4a, L.m.position, V(rnd(-5, 5), rnd(2, 7), rnd(-5, 5)), rnd(.6, 1.1), rnd(.2, .4), { g: 14 });
+    if (EX.got.size === EX.WORD.length) { score += 10000; pop('¡DRIFTFLIP COMPLETO! +10.000', '#f2c230'); AU.sfx('sky'); }
+    else { score += 500; pop('LETRA ' + EX.WORD[L.i] + ' · ' + EX.got.size + '/' + EX.WORD.length, '#f2c230'); AU.sfx('clean'); }
+  }
+}
+
+// ---------- modo foto (F): todo se congela, cámara libre alrededor del coche y guardar PNG ----------
+const phEl = $('ph');
+function togglePhoto(on = !PH) {
+  if (on) {
+    if (!running || RP || !garageEl.hidden || GR.on || !mapEl.hidden || !setEl.hidden) return;
+    const dx = camera.position.x - car.position.x, dz = camera.position.z - car.position.z;
+    PH = { yaw: Math.atan2(dx, dz), pitch: .22, dist: clamp(Math.hypot(dx, dz), 4, 30), ptr: new Map(), pd: 0, snap: false };
+  } else PH = null;
+  document.body.classList.toggle('photo', !!PH); phEl.hidden = !PH;
+  for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
+  AU.sfx('ui', on ? 'open' : 'close');
+}
+function photoCam(dt) {
+  const r = dt * 1.6;
+  if (K.ArrowLeft || K.KeyA) PH.yaw -= r; if (K.ArrowRight || K.KeyD) PH.yaw += r;
+  if (K.ArrowUp || K.KeyW) PH.dist = Math.max(2.5, PH.dist - dt * 8); if (K.ArrowDown || K.KeyS) PH.dist = Math.min(40, PH.dist + dt * 8);
+  if (K.KeyQ) PH.pitch = Math.min(1.45, PH.pitch + r * .6); if (K.KeyE) PH.pitch = Math.max(-.3, PH.pitch - r * .6);
+  const t = car.position, cp = Math.cos(PH.pitch), cx = t.x + Math.sin(PH.yaw) * cp * PH.dist, cz = t.z + Math.cos(PH.yaw) * cp * PH.dist;
+  camera.position.set(cx, Math.max(groundH(cx, cz) + .3, t.y + .8 + Math.sin(PH.pitch) * PH.dist), cz); camera.lookAt(t.x, t.y + .8, t.z); sky.position.copy(camera.position);
+}
+canvas.style.touchAction = 'none';
+canvas.addEventListener('pointerdown', e => { if (!PH) return; PH.ptr.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); PH.pd = 0; });
+canvas.addEventListener('pointermove', e => {
+  if (!PH || !PH.ptr.has(e.pointerId)) return; const [px, py] = PH.ptr.get(e.pointerId); PH.ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  if (PH.ptr.size === 1) { PH.yaw -= (e.clientX - px) * .008; PH.pitch = clamp(PH.pitch + (e.clientY - py) * .006, -.3, 1.45); return; }
+  const [a, b] = [...PH.ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (PH.pd) PH.dist = clamp(PH.dist * PH.pd / d, 2.5, 40); PH.pd = d;   // pellizco: zoom
+});
+for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, e => { if (PH) { PH.ptr.delete(e.pointerId); PH.pd = 0; } });
+canvas.addEventListener('wheel', e => { if (PH) PH.dist = clamp(PH.dist * (1 + Math.sign(e.deltaY) * .1), 2.5, 40); }, { passive: true });
+phEl.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'snap') PH.snap = true; else togglePhoto(false); });
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'KeyF') togglePhoto(); else if (PH && e.code === 'Escape') togglePhoto(false); else if (PH && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); PH.snap = true; }
+});
+function savePhoto() {   // se llama justo después de pintar el fotograma: copia el lienzo escalado sin suavizar (píxel nítido)
+  const k = Math.max(1, Math.ceil(1080 / canvas.height)), c = document.createElement('canvas'); c.width = canvas.width * k; c.height = canvas.height * k;
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(canvas, 0, 0, c.width, c.height);
+  x.font = 16 * k + 'px Silkscreen, monospace'; x.textAlign = 'right'; x.fillStyle = '#0f0f1b'; x.fillText('DRIFT FLIP', c.width - 12 * k, c.height - 10 * k); x.fillStyle = '#d83a4a'; x.fillText('DRIFT FLIP', c.width - 12 * k, c.height - 12 * k);
+  phEl.classList.remove('fl'); void phEl.offsetWidth; phEl.classList.add('fl'); AU.sfx('ui', 'save');
+  c.toBlob(b => {
+    const name = 'driftflip-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.png', f = new File([b], name, { type: 'image/png' });
+    const dl = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+    if (document.body.classList.contains('touch') && navigator.canShare?.({ files: [f] })) navigator.share({ files: [f] }).catch(e => e.name !== 'AbortError' && dl()); else dl();
+  }, 'image/png');
+}
+
 function frame(now) {
   const dt = Math.min(.033, (now - last) / 1000); last = now;
   if (running) {
     keysT += dt; $('keys').classList.toggle('fade', keysT > 8);
     if (RP) replayStep(dt);
+    else if (PH) photoCam(dt);   // modo foto: todo congelado
     else if (hitstop > 0 && garageEl.hidden && !GR.on) hitstop -= dt;   // hitstop: todo congelado un instante
     else if (!mapEl.hidden || !setEl.hidden) { /* mapa o ajustes abiertos: pausa */ }
     else if (!((!garageEl.hidden || GR.on) && garageStep(dt))) { const sd = raceSlow(dt); step(sd); record(sd); if (RACE.on) raceStep(sd); else nav(sd); }
     if (!RP) RACE.on ? drawRaceMini() : drawMini();
   }
   else { camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, .8, S.z); car.position.set(S.x, 0, S.z); sky.position.copy(camera.position); }
-  if (!RP && !(hitstop > 0) && !RACE.on) { TRAFFIC.update(dt, running ? S : null); loco(dt, running && garageEl.hidden && !GR.on); }
-  if (RACE.on && !RP && !(hitstop > 0) && mapEl.hidden && setEl.hidden) RACE.riv.update(RACE.slow > 0 ? dt * .3 : dt);
-  updParts(hitstop > 0 && !RP ? 0 : RACE.slow > 0 ? dt * .3 : dt);
+  if (!RP && !PH && !(hitstop > 0) && !RACE.on) { TRAFFIC.update(dt, running ? S : null); loco(dt, running && garageEl.hidden && !GR.on); }
+  if (RACE.on && !RP && !PH && !(hitstop > 0) && mapEl.hidden && setEl.hidden) RACE.riv.update(RACE.slow > 0 ? dt * .3 : dt);
+  updParts(PH || (hitstop > 0 && !RP) ? 0 : RACE.slow > 0 ? dt * .3 : dt);
   if (running) audioFrame(dt);
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
   gl.setRenderTarget(target); gl.render(scene, camera); gl.setRenderTarget(null); gl.render(postScene, postCam);
+  if (PH && PH.snap) { PH.snap = false; savePhoto(); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__dbg = { RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return RP; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU };
+window.__dbg = { EX, get PH() { return PH; }, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return RP; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU };

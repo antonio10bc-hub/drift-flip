@@ -23,6 +23,12 @@ Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
 | H | Mostrar/ocultar la barra de teclas (se oculta sola a los 8 s) |
 | L | Repetición de los últimos 10 s con cámaras de cine (L o Esc para salir) |
 | P · M · K | Reiniciar · sonido · resolución |
+| F | Modo foto: todo se congela, cámara libre (arrastrar, rueda/pellizco, Q/E) y GUARDAR descarga un PNG |
+
+**Letras:** D-R-I-F-T-F-L-I-P flotan sobre barras repartidas por la ciudad (una en la barra infinita); salen en el minimapa y se guardan entre partidas. +500 cada una, +10.000 al completar.
+**Rampas hidráulicas:** en las calles interiores hay plataformas planas que se levantan al acercarte.
+**Carteles:** al final de los saltos hay carteles en el aire; atravesarlos los rompe y suma CARTEL al combo.
+**Móvil:** botones táctiles (src/touch.js) y funciona sin conexión tras la primera visita (sw.js).
 
 **Wallride:** en el aire y con velocidad, roza la pared de un edificio para rodar por ella; Q/E (con truco) o espacio para saltar.
 **Equilibrio:** en barras y en manual un medidor se va hacia un lado; A/D lo corrigen. Si llega al rojo te caes y pierdes el combo.
