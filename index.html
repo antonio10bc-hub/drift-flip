@@ -166,7 +166,7 @@ body.replay #tflash,body.replay #tlines{display:none}
 body.touch #mmc,body.touch #mmt{display:none}
 #zn{display:inline-block;margin-top:6px;background:var(--ink);color:#fff;-webkit-text-stroke:0;font-size:12px;padding:5px 10px;opacity:0;transition:opacity .35s}#zn.on{opacity:1}
 @media (max-width:700px),(max-height:500px){#combo .l{font-size:10px;padding:3px 7px}#combo::before{display:none}#spd{font-size:22px}#pts{font-size:16px;padding:6px 9px}#pts small{font-size:8px}#mm{top:calc(max(12px,env(safe-area-inset-top,0px)) + 74px)}#mmc{width:112px;height:112px}#zn{position:fixed;left:50%;right:auto;top:calc(max(12px,env(safe-area-inset-top,0px)) + 54px);transform:translateX(-50%);margin:0;white-space:nowrap;font-size:11px}}
-#bal{background:linear-gradient(90deg,var(--red) 0 15%,#9a9a9a 15% 35%,#fff 35% 65%,#9a9a9a 65% 85%,var(--red) 85%)}#bal i{background:var(--ink);border-color:#fff}
+#bal i{background:var(--ink);border-color:#fff}
 #keys span{background:var(--paper);color:var(--ink);border:2px solid var(--ink);-webkit-text-stroke:0}#keys b{color:var(--red)}
 #mmc{border-color:var(--ink);box-shadow:4px 4px 0 var(--red)}#mmt{color:#fff;-webkit-text-stroke:4px var(--ink)}
 #tb{background:linear-gradient(0deg,#fff 0 34%,#dcdcdc 34% 81%,#ffd0d6 81%);box-shadow:3px 3px 0 var(--red)}#tbf{background:var(--ink)}#tbl{-webkit-text-stroke:4px var(--ink);color:#fff}
@@ -322,8 +322,8 @@ button:focus-visible,input:focus-visible,[data-z]:focus-visible{outline:3px soli
   <p class="go">HAZ CLIC PARA CONDUCIR</p>
 </div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
-<script type="module" src="src/game.js?v=49"></script>
-<script type="module" src="src/touch.js?v=49"></script>
+<script type="module" src="src/game.js?v=50"></script>
+<script type="module" src="src/touch.js?v=50"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>

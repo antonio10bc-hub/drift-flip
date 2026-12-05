@@ -1111,7 +1111,8 @@ function land(h) {
   if (S.vflip) S.yaw = S.vflip.from + S.vflip.dir * Math.PI;
   S.y = h; S.vy = 0; S.grounded = true; S.vflip = null; S.lastRail = null;
   if (S.slam) { S.slam = false; S.trauma = 1; S.compV += 2; dustRing(S.x, S.y, S.z, 24, 14, .5); AU.sfx('slam'); }
-  const bad = S.trick && !S.trick.done && S.trick.t / S.trick.T.dur < .82;
+  // en una rampa o un tubo se toca suelo antes que en el llano: basta con llevar el truco casi a la mitad
+  const slopeLand = hx * hx + hz * hz > .09, bad = S.trick && !S.trick.done && S.trick.t / S.trick.T.dur < (slopeLand ? .45 : .82);
   S.compV += clamp(imp, 0, 30) * .09; S.trauma = Math.min(1, S.trauma + clamp(imp / 30, .1, .6));
   dustRing(S.x, S.y, S.z, 16, clamp(imp, 4, 20) * .45, .5);
   if (!bad) AU.sfx('land', clamp(imp / 25, .1, 1));
@@ -1557,11 +1558,29 @@ function fxRewind() { clearParts(); for (let i = FXL.length - 1; i >= 0; i--) fx
 function fxTo(t) { while (RP.fi < FXL.length && FXL[RP.fi][0] <= t) fxPlay(FXL[RP.fi++]); }
 function record(dt) {
   simT += dt; const fw = wheels.find(w => w.front);
-  REC.push([simT, car.position.x, car.position.y, car.position.z, car.rotation.y, tilt.rotation.x, tilt.rotation.y, tilt.rotation.z, body.scale.x, body.scale.y, body.scale.z, body.position.y, wheels[0].sp.rotation.x, fw ? fw.piv.rotation.y : 0, tailM.color.getHex()]);
+  REC.push([simT, car.position.x, car.position.y, car.position.z, car.rotation.y, tilt.rotation.x, tilt.rotation.y, tilt.rotation.z, body.scale.x, body.scale.y, body.scale.z, body.position.y, wheels[0].sp.rotation.x, fw ? fw.piv.rotation.y : 0, tailM.color.getHex(), worldSnap()]);
   while (REC[0][0] < simT - 10) REC.shift();
   let k = 0; while (k < FXL.length && FXL[k][0] < REC[0][0]) k++; if (k) FXL.splice(0, k);   // un solo corte (FXL tiene miles de entradas: shift() en bucle era O(n²))
 }
+// lo que se mueve en el mundo también se graba (si no, en la repetición el jefe, el tráfico o los rivales se quedan quietos y el coche flota)
+function worldSnap() {
+  if (RACE.on) { const a = []; for (const r of RACE.riv.list) { const c = r.C.car, t = r.C.tilt; a.push(c.position.x, c.position.y, c.position.z, c.rotation.y, t.rotation.x, t.rotation.y, t.rotation.z, r.sh.position.x, r.sh.position.y, r.sh.position.z); } a.race = true; return a; }
+  const a = [BOSS.x, BOSS.z, BOSS.yaw, BOSS.ph, CRANE ? CRANE.th : 0];
+  for (const B of BENDS) a.push(B.e); for (const p of EX.pops) a.push(p.k);
+  for (const c of TRAFFIC.cars) a.push(c.g.position.x, c.g.position.z, c.g.rotation.y);
+  return a;
+}
+function applyWorld(w) {
+  if (!w) return;
+  if (w.race) { if (RACE.on) RACE.riv.list.forEach((r, i) => { const o = i * 10; r.C.car.position.set(w[o], w[o + 1], w[o + 2]); r.C.car.rotation.y = w[o + 3]; r.C.tilt.rotation.set(w[o + 4], w[o + 5], w[o + 6]); r.sh.position.set(w[o + 7], w[o + 8], w[o + 9]); }); return; }
+  if (RACE.on) return;
+  BOSS.g.position.set(w[0], 0, w[1]); BOSS.g.rotation.y = w[2]; for (const L of BOSS.legs) L.lg.rotation.x = Math.sin(w[3] + L.off) * .4;
+  if (CRANE) CRANE.head.rotation.y = w[4];
+  let i = 5; for (const B of BENDS) B.set(smooth(w[i++])); for (const p of EX.pops) p.g.scale.y = w[i++];
+  for (const c of TRAFFIC.cars) { c.g.position.set(w[i], 0, w[i + 1]); c.g.rotation.y = w[i + 2]; i += 3; }
+}
 function applyRec(f) {
+  applyWorld(f[15]);
   car.position.set(f[1], f[2], f[3]); car.rotation.y = f[4]; tilt.rotation.set(f[5], f[6], f[7]); body.scale.set(f[8], f[9], f[10]); body.position.y = f[11];
   for (const w of wheels) { w.sp.rotation.x = f[12]; if (w.front) w.piv.rotation.y = f[13]; } tailM.color.setHex(f[14]);
   const sh = groundH(f[1], f[3]); shadow.position.set(f[1], sh + .05, f[3]); shadow.rotation.z = f[4]; const hk = clamp(1 - (f[2] - sh) / 12, .3, 1); shadow.scale.setScalar(.7 + hk * .3); shadow.material.opacity = .32 * hk;
