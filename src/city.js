@@ -40,22 +40,27 @@ class Batch {
   }
 }
 
-// ---------- cuadrícula: celdas de 80 m; cada celda tiene UNA pieza dentro de un interior de ±32 m ----------
-// El margen de 8 m junto al borde de cada celda está SIEMPRE vacío (solo suelo): de una pieza a la siguiente siempre hay calle.
+// ---------- cuadrícula: celdas de 80 m; cada celda tiene UNA pieza dentro de un interior de ±26 m ----------
+// El margen de 14 m junto al borde de cada celda está SIEMPRE vacío (solo suelo): entre dos piezas hay 28 m de calle.
 // Cada pieza se completa sola, pero está orientada (entrada → salida) para que encadenadas formen el circuito de su zona.
-// Marco local de una pieza: se entra por z = -32 avanzando hacia +z; las rectas salen por z = +32 y los giros por x = +32.
-export const CELL = 80, IN = 32;
-const ci = v => Math.max(-3, Math.min(3, v));
-export const zoneOf = (i, j) => j === -3 ? 'puerto' : i >= 2 && j >= 2 ? 'poligono' : Math.abs(i) <= 1 && Math.abs(j) <= 1 ? 'parque' : 'centro';
-export const districtOf = (x, z) => zoneOf(ci(Math.round(x / CELL)), ci(Math.round(z / CELL)));
+// Marco local de una pieza: se entra por z = -32 avanzando hacia +z; las rectas salen por z = +32 y los giros por x = +32
+// (las piezas se dibujan a escala K para caber en el interior, con un pequeño desplazamiento al azar para que no sean calcadas).
+export const CELL = 80, IN = 26;
+const K0 = .75, JIT = 2;
+const ci = (v, lo = -3) => Math.max(lo, Math.min(3, v));
+export const zoneOf = (i, j) => j <= -3 ? (Math.abs(i) <= 2 ? 'puerto' : 'centro') : i >= 2 && j >= 2 ? 'poligono' : Math.abs(i) <= 1 && Math.abs(j) <= 1 ? 'parque' : 'centro';
+export const districtOf = (x, z) => zoneOf(ci(Math.round(x / CELL)), ci(Math.round(z / CELL), -4));
 export const DISTRICT_NAME = { puerto: 'PUERTO', centro: 'CIUDAD', poligono: 'POLÍGONO', parque: 'PARQUE' };
-export const SOUTH_LIMIT = 298;   // el muelle se puede recorrer hasta el borde del agua
+export const SOUTH_LIMIT = 282;   // borde del muelle: más al sur es mar (los barcos están en la fila de celdas del mar)
 // circuitos: orden de las celdas de cada zona (la salida de cada pieza apunta a la siguiente)
 export const CIRCUITS = {
   parque: { cells: [[-1, -1], [0, -1], [1, -1], [1, 0], [0, 0], [-1, 0], [-1, 1], [0, 1], [1, 1]], next: [1, 2] },
   centro: { cells: [[1, 2], [1, 3], [0, 3], [0, 2], [-1, 2], [-1, 3], [-2, 3], [-3, 3], [-3, 2], [-2, 2], [-2, 1], [-3, 1], [-3, 0], [-2, 0], [-2, -1], [-3, -1], [-3, -2], [-2, -2], [-1, -2], [0, -2], [1, -2], [2, -2], [3, -2], [3, -1], [2, -1], [2, 0], [3, 0], [3, 1], [2, 1]], prev: [1, 1] },
   poligono: { cells: [[2, 2], [3, 2], [3, 3], [2, 3]], closed: true },
-  puerto: { cells: [[-3, -3], [-2, -3], [-1, -3], [0, -3], [1, -3], [2, -3], [3, -3]] },
+  // puerto: 5 celdas en tierra (oeste → este) y 5 barcos en el mar (este → oeste). Los barcos del medio solo se alcanzan desde el primero o el último.
+  puerto: { cells: [[-2, -3], [-1, -3], [0, -3], [1, -3], [2, -3], [2, -4], [1, -4], [0, -4], [-1, -4], [-2, -4]], closed: true },
+  // celdas sueltas (fuera de un circuito): su pieza apunta hacia la celda vecina del circuito
+  spurs: { cells: [[-3, -3], [3, -3]], to: [[-3, -2], [3, -2]] },
 };
 
 // carriles del tráfico: anillo exterior (2 sentidos) e interior (1 sentido); van por las calles (margen entre celdas)
@@ -69,16 +74,18 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     glow: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }),
   };
   const B = new Batch(), BR = new Batch(), list = [], anchors = [], cones = [];
-  // ---- transformación local → mundo de la celda actual (giro en múltiplos de 90° y espejo en x) ----
-  let T;
-  const setT = (cx, cz, rho, m) => { T = { cx, cz, rho, m, c: Math.cos(rho), s: Math.sin(rho), odd: Math.round(rho / (Math.PI / 2)) & 1 }; };
-  const W = (x, z) => { x *= T.m; return [T.cx + x * T.c + z * T.s, T.cz - x * T.s + z * T.c]; };
+  // ---- transformación local → mundo de la celda actual (escala K, desplazamiento j, giro en múltiplos de 90° y espejo en x) ----
+  let T, K = K0;
+  const setT = (cx, cz, rho, m, k = K0, j = JIT) => { K = k; T = { cx, cz, rho, m, c: Math.cos(rho), s: Math.sin(rho), odd: Math.round(rho / (Math.PI / 2)) & 1, jx: rnd(-j, j), jz: rnd(-j, j) }; };
+  const Wr = (x, z) => { x *= T.m; return [T.cx + x * T.c + z * T.s, T.cz - x * T.s + z * T.c]; };   // sin escala ni desplazamiento
+  const W = (x, z) => Wr(x * K + T.jx, z * K + T.jz);
   const WY = y => T.rho + T.m * y;
-  // ---- kit de construcción (todo en coordenadas locales de la pieza) ----
-  const solid = (w, h, d, c, x, z, y0 = 0, hull = true, floor = false) => { const [X, Z] = W(x, z); boxes.push({ x: X, z: Z, hw: (T.odd ? d : w) / 2, hd: (T.odd ? w : d) / 2, h: y0 + h, floor }); B.box(w, h, d, c, X, y0 + h / 2, Z, T.rho, hull); };
-  const deco = (w, h, d, c, x, y, z, ry = 0, hull = true, glow = false) => { const [X, Z] = W(x, z); B.box(w, h, d, c, X, y, Z, WY(ry), hull, glow); };
+  // ---- kit de construcción (coordenadas locales; las medidas horizontales se escalan con K, las alturas no) ----
+  const solid = (w, h, d, c, x, z, y0 = 0, hull = true, floor = false) => { const [X, Z] = W(x, z); w *= K; d *= K; boxes.push({ x: X, z: Z, hw: (T.odd ? d : w) / 2, hd: (T.odd ? w : d) / 2, h: y0 + h, floor }); B.box(w, h, d, c, X, y0 + h / 2, Z, T.rho, hull); };
+  const decoR = (w, h, d, c, x, y, z, ry = 0, hull = true, glow = false) => { const [X, Z] = W(x, z); B.box(w, h, d, c, X, y, Z, WY(ry), hull, glow); };   // medidas sin escalar
+  const deco = (w, h, d, c, x, y, z, ry = 0, hull = true, glow = false) => decoR(w * K, h, d * K, c, x, y, z, ry, hull, glow);
   function ramp(x, z, yaw, w, L, H, b = 0, cols = [0xa8a8b2, 0xb4b4be], lip = true) {
-    const [X, Z] = W(x, z), Y = WY(yaw), s = { k: 'k', x: X, z: Z, yaw: Y, w, L, H, b, end: L, s: Math.sin(Y), c: Math.cos(Y) }; surfs.push(s);
+    const [X, Z] = W(x, z), Y = WY(yaw); w *= K; L *= K; const s = { k: 'k', x: X, z: Z, yaw: Y, w, L, H, b, end: L, s: Math.sin(Y), c: Math.cos(Y) }; surfs.push(s);
     const n = Math.max(8, Math.round(L / 1.3));
     for (let i = 0; i < n; i++) { const h = b + (i + .6) / n * H, u = (i + .5) * L / n; B.box(w, h, L / n, cols[i % cols.length], X + s.s * u, h / 2, Z + s.c * u, Y); }
     if (lip) B.box(w + .2, .22, .3, 0xf2c230, X + s.s * (L - .15), b + H, Z + s.c * (L - .15), Y, false);
@@ -86,150 +93,211 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   }
   const qpH = (R, u) => R - Math.sqrt(R * R - u * u);
   function qp(x, z, yaw, w, R, cols = [0xa4a4b0, 0xb0b0bc], back = 0x8e8e9a) {   // cuarto de tubo (misma física que los del parque)
-    const [X, Z] = W(x, z), Y = WY(yaw), dm = R * .96, Hc = qpH(R, dm), s = { k: 'q', x: X, z: Z, yaw: Y, w, R, dm, Hc, end: dm + 3, s: Math.sin(Y), c: Math.cos(Y) }; surfs.push(s);
+    const [X, Z] = W(x, z), Y = WY(yaw); w *= K; R *= K; const dm = R * .96, Hc = qpH(R, dm), s = { k: 'q', x: X, z: Z, yaw: Y, w, R, dm, Hc, end: dm + 3, s: Math.sin(Y), c: Math.cos(Y) }; surfs.push(s);
     for (let i = 0; i < 16; i++) { const u0 = i * dm / 16, u1 = (i + 1) * dm / 16, um = (u0 + u1) / 2, h = qpH(R, um) + .05; B.box(w, h, u1 - u0, cols[i % 2], X + s.s * um, h / 2, Z + s.c * um, Y); }
     B.box(w, Hc, 3, back, X + s.s * (dm + 1.5), Hc / 2, Z + s.c * (dm + 1.5), Y);
     B.box(w + .1, .32, .32, 0xd8dce6, X + s.s * (dm + .1), Hc + .1, Z + s.c * (dm + .1), Y, false);
     return s;
   }
-  const rail = (pts, np = false) => { railPath(pts.map(([x, z, h]) => [...W(x, z), h]), false, np); return rails[rails.length - 1]; };
+  const rail = (pts, np = false, raw = false) => { railPath(pts.map(([x, z, h]) => [...(raw ? Wr : W)(x, z), h]), false, np); return rails[rails.length - 1]; };
   const arc = (cx, cz, r, a0, a1, h0, h1 = h0, n = 24) => arcPts(cx, cz, r, a0, a1, h0, h1, n);
-  const platform = (x, z, w, d, h) => { solid(w, h, d, 0x9c9ca8, x, z, 0, true, true); deco(w - .4, .06, d - .4, 0xbcbcc6, x, h + .03, z, 0, false); deco(w + .1, .3, d + .1, 0xf2c230, x, h - .15, z, 0, false); };
+  const platform = (x, z, w, d, h) => { solid(w, h, d, 0x9c9ca8, x, z, 0, true, true); decoR(w * K - .4, .06, d * K - .4, 0xbcbcc6, x, h + .03, z, 0, false); decoR(w * K + .1, .3, d * K + .1, 0xf2c230, x, h - .15, z, 0, false); };
   // rompibles: van en su propio lote; romper uno = colapsar sus vértices (sin colisión dura)
   const brk = (x, z, r, h, cols, fn) => { const [X, Z] = W(x, z), st = [BR.b.length, BR.h.length, BR.g.length]; fn(BR, X, Z); list.push({ x: X, z: Z, r, h, cols, st, en: [BR.b.length, BR.h.length, BR.g.length], broken: false }); };
-  const tree = (x, z) => brk(x, z, 1.2, 7, [0x4f9a4a, 0x67b85a, 0x6a4a32, 0x9a8a78], (B, x, z) => { B.box(1.6, .8, 1.6, 0x9a8a78, x, .4, z); B.box(.5, 3, .5, 0x6a4a32, x, 2.3, z); B.box(3.2, 2.4, 3.2, 0x4f9a4a, x, 4.6, z); B.box(2, 1.4, 2, 0x67b85a, x, 6.4, z); });
+  const tree = (x, z, s = rnd(.85, 1.25)) => brk(x, z, 1.2, 7 * s, [0x4f9a4a, 0x67b85a, 0x6a4a32, 0x9a8a78], (B, x, z) => { B.box(1.6, .8, 1.6, 0x9a8a78, x, .4, z); B.box(.5, 3 * s, .5, 0x6a4a32, x, 1.5 * s + .8, z); B.box(3.2 * s, 2.4 * s, 3.2 * s, pick([0x4f9a4a, 0x5a9a3a, 0x3f8a4a]), x + rnd(-.3, .3), 3.4 * s + 1, z + rnd(-.3, .3), rnd(0, 1)); B.box(2 * s, 1.4 * s, 2 * s, 0x67b85a, x, 5 * s + 1.2, z, rnd(0, 1)); });
+  const bush = (x, z) => brk(x, z, 1, 1.4, [0x4f9a4a, 0x67b85a], (B, x, z) => { B.box(rnd(1.6, 2.6), rnd(.9, 1.4), rnd(1.6, 2.6), pick([0x4f9a4a, 0x67b85a, 0x5a9a3a]), x, .6, z, rnd(0, 1)); });
   const lamp = (x, z) => brk(x, z, .5, 7.2, [0x2a2a36, 0xfff2c0, 0x2a2a36], (B, x, z) => { B.box(.4, 7, .4, 0x2a2a36, x, 3.5, z); B.box(1.6, .3, .6, 0x2a2a36, x, 7, z); B.box(1, .3, .5, 0xfff2c0, x, 6.75, z, 0, false, true); });
   const crate = (x, y, z, c = pick([0xb08a5a, 0xc49a62, 0xa07a4a])) => brk(x, z, .9, y + 1.6, [c, 0x6a4a2a, 0xe8c870], (B, x, z) => { B.box(1.6, 1.6, 1.6, c, x, y + .8, z); B.box(1.66, .2, 1.66, 0x6a4a2a, x, y + 1.3, z, 0, false); B.box(1.66, .2, 1.66, 0x6a4a2a, x, y + .3, z, 0, false); });
-  const crates = (x, z, n = 3) => { for (let r = 0; r < n; r++) for (let k = 0; k < n - r; k++) crate(x + (k - (n - r - 1) / 2) * 1.75, r * 1.6, z); };
-  const drums = (x, z) => { for (let k = 0; k < 4; k++) { const c = pick([0x2e6ac8, 0xc83a2e, 0x3a8a4a, 0xe8c870]); brk(x + (k % 2) * 1.2, z + (k >> 1) * 1.2, .55, 1.2, [c, 0x2a2a36], (B, x, z) => { B.box(1, 1.2, 1, c, x, .6, z); B.box(1.04, .12, 1.04, 0x2a2a36, x, .8, z, 0, false); }); } };
+  const crates = (x, z, n = 3) => { for (let r = 0; r < n; r++) for (let k = 0; k < n - r; k++) crate(x + (k - (n - r - 1) / 2) * 1.75 / K, r * 1.6, z); };
+  const drums = (x, z) => { for (let k = 0; k < 4; k++) { const c = pick([0x2e6ac8, 0xc83a2e, 0x3a8a4a, 0xe8c870]); brk(x + (k % 2) * 1.2 / K, z + (k >> 1) * 1.2 / K, .55, 1.2, [c, 0x2a2a36], (B, x, z) => { B.box(1, 1.2, 1, c, x, .6, z); B.box(1.04, .12, 1.04, 0x2a2a36, x, .8, z, 0, false); }); } };
   const cone = (x, z) => cones.push(W(x, z));
-  // ciudad: edificios grises (paredes de wallride)
+  // ciudad: edificios grises escalonados (la base es la pared de wallride)
   const BCOL = [0x9aa0ac, 0xa8a49c, 0x8e96a4, 0xb0aca6, 0x98a4a8, 0xa0a0a8];
   const building = (x, z, w, d, h) => {
-    solid(w, h, d, pick(BCOL), x, z);
-    for (let y = 5; y < h - 3; y += 4.5) deco(w + .12, 1.4, d + .12, 0x3a4a6a, x, y, z, 0, false);   // bandas de ventanas
-    deco(w * .5, 2.4, d * .4, 0x7e828e, x + w * .15, h + 1.2, z - d * .1);
+    const c = pick(BCOL), h1 = h * rnd(.45, .75); solid(w, h1, d, c, x, z);
+    for (let y = 5; y < h1 - 2; y += 4.5) decoR(w * K + .12, 1.4, d * K + .12, 0x3a4a6a, x, y, z, 0, false);   // bandas de ventanas
+    const w2 = w * rnd(.55, .85), d2 = d * rnd(.55, .85), ox = (w - w2) / 2 * rnd(-1, 1), oz = (d - d2) / 2 * rnd(-1, 1);   // cuerpo alto retranqueado
+    solid(w2, h - h1, d2, pick(BCOL), x + ox, z + oz, h1);
+    for (let y = h1 + 3; y < h - 3; y += 4.5) decoR(w2 * K + .12, 1.4, d2 * K + .12, 0x3a4a6a, x + ox, y, z + oz, 0, false);
+    deco(w2 * .5, 2.4, d2 * .4, 0x7e828e, x + ox + w2 * .15, h + 1.2, z + oz - d2 * .1);
   };
-  // puerto: contenedores a lo largo de la marcha (eje z local)
+  // puerto: contenedores (ax: a lo largo de x local)
   const CONT = [0xc8402e, 0x2e6ac8, 0x2ea88a, 0xe8902e, 0x8a3ab0, 0xd8c43a, 0x5a6a7a], CR = [0xc8402e, 0x2e6ac8, 0xe8902e, 0x2ea88a];
-  const container = (x, y, z, c = pick(CONT), ribs = true) => { deco(2.5, 2.6, 6.1, c, x, y + 1.3, z); if (ribs) for (const k of [-2, -.7, .7, 2]) deco(2.56, 2.2, .12, INK, x, y + 1.3, z + k, 0, false); };
-  const cblock = (x, z, nx, nz, ny, floor = false, ribs = true) => {   // nx de ancho (2,5 m) × nz de largo (6,1 m) × ny de alto
-    const [X, Z] = W(x, z), w = nx * 2.5, d = nz * 6.1; boxes.push({ x: X, z: Z, hw: (T.odd ? d : w) / 2, hd: (T.odd ? w : d) / 2, h: ny * 2.6, floor });
-    for (let a = 0; a < nx; a++) for (let c = 0; c < nz; c++) for (let y = 0; y < ny; y++) container(x + (a - (nx - 1) / 2) * 2.5, y * 2.6, z + (c - (nz - 1) / 2) * 6.1, pick(CONT), ribs && y === ny - 1);
+  const container = (x, y, z, c = pick(CONT), ribs = true, ax = false) => { const r = ax ? Math.PI / 2 : 0; decoR(2.5, 2.6, 6.1, c, x, y + 1.3, z, r); if (ribs) for (const k of [-2, -.7, .7, 2]) decoR(2.56, 2.2, .12, INK, x + (ax ? k : 0), y + 1.3, z + (ax ? 0 : k), r, false); };
+  const cblock = (x, z, nx, nz, ny, floor = false, ribs = true, ax = false) => {   // nx de ancho (2,5 m) × nz de largo (6,1 m) × ny de alto
+    const [X, Z] = W(x, z); let w = nx * 2.5, d = nz * 6.1; if (ax) [w, d] = [d, w];
+    boxes.push({ x: X, z: Z, hw: (T.odd ? d : w) / 2, hd: (T.odd ? w : d) / 2, h: ny * 2.6, floor });
+    for (let a = 0; a < nx; a++) for (let c = 0; c < nz; c++) for (let y = 0; y < ny; y++) {
+      const p = (a - (nx - 1) / 2) * 2.5, q = (c - (nz - 1) / 2) * 6.1;
+      container(x + (ax ? q : p), y * 2.6, z + (ax ? p : q), pick(CONT), ribs && y === ny - 1, ax);
+    }
   };
+  // barco (estilo de los de antes: casco azul, franja roja, cubierta blanca, contenedores y puente de mando); a lo largo de z local
+  // barcos (estilo de los de antes: casco azul, franja roja, cubierta blanca, contenedores y puente de mando).
+  // Las celdas del mar se montan en ejes del mundo (x este, z norte); el barco va a lo largo de x y su carril libre es el lado norte (z = +8).
+  const ship = (x, z, L, Wd, hull = 0x1f2f4a) => {
+    solid(L, 10.5, Wd, hull, x, z, 0, true, true); decoR(L + .2, 3, Wd + .2, 0xb8342a, x, 1.5, z, 0, false); decoR(L - .6, .3, Wd - .6, 0xe8ecf0, x, 10.55, z, 0, false);
+    for (let k = -L / 2 + 3; k < L / 2 - 2; k += 4) decoR(.3, .5, .3, 0xf2c230, x + k, 11, z + Wd / 2 - .2, 0, false);
+    decoR(4, 3, Wd * .6, hull, x + L / 2 + 1.5, 7, z, 0, true);   // proa
+  };
+  const bridgeTower = (x, z, w, d, h) => { solid(w, h - 10.5, d, 0xf0f0e8, x, z, 10.5); decoR(w + .2, 1.4, d + .2, 0x3a6a9a, x, h - 3, z, 0, false); decoR(1, 4, 1, 0xc83a2e, x, h + 2, z); };
+  const deckCont = (x, z, n, c) => { for (let y = 0; y < n; y++) container(x, 10.5 + y * 2.6, z, c || pick(CONT), y === n - 1, true); const [X, Z] = W(x, z); boxes.push({ x: X, z: Z, hw: 3.05, hd: 1.25, h: 10.5 + n * 2.6, floor: true }); };
   // polígono: tejados transitables y chimeneas
-  const roof = (x, z, w, d, h, c) => { solid(w, h, d, c, x, z, 0, true, true); deco(w + .2, .4, d + .2, 0x4a5260, x, h + .1, z, 0, false); for (let k = -w / 2 + 3; k < w / 2 - 1; k += 6) deco(1.6, .1, d - 3, 0x8ad8f0, x + k, h + .32, z, 0, false); };
-  const chimney = (x, z, H) => { solid(3, H, 3, 0xe8e4dc, x, z); for (let y = H - 2; y > H - 12; y -= 4) deco(3.14, 2, 3.14, 0xc83a2e, x, y, z, 0, false); deco(3.6, 1, 3.6, 0x3a3a46, x, H + .5, z); };
+  const roof = (x, z, w, d, h, c) => { solid(w, h, d, c, x, z, 0, true, true); decoR(w * K + .2, .4, d * K + .2, 0x4a5260, x, h + .1, z, 0, false); for (let k = -w / 2 + 3; k < w / 2 - 1; k += 6) deco(1.6, .1, d - 3, 0x8ad8f0, x + k, h + .32, z, 0, false); };
+  const chimney = (x, z, H) => { solid(3, H, 3, 0xe8e4dc, x, z); for (let y = H - 2; y > H - 12; y -= 4) decoR(3 * K + .14, 2, 3 * K + .14, 0xc83a2e, x, y, z, 0, false); decoR(3 * K + .6, 1, 3 * K + .6, 0x3a3a46, x, H + .5, z); };
   const GR = [0xa8a8b2, 0xb4b4be], DK = [0x5a5e66, 0x6a6e76];
   // flechas pintadas: marcan por dónde se entra y hacia dónde sigue el circuito
-  const arrow = (x, z, yaw) => { const fx = Math.sin(yaw), fz = Math.cos(yaw); for (const k of [-1, 1]) deco(.5, .05, 2.6, 0xf2c230, x - fx * .5 + fz * k * .8, .04, z - fz * .5 - fx * k * .8, yaw - k * .6, false); };
+  const arrow = (x, z, yaw) => { const fx = Math.sin(yaw), fz = Math.cos(yaw); for (const k of [-1, 1]) decoR(.5, .05, 2.6, 0xf2c230, x - fx * .7 + fz * k * 1.1, .04, z - fz * .7 - fx * k * 1.1, yaw - k * .6, false); };
   const corner = (r = 26) => arc(32, -32, r, Math.PI * .97, Math.PI * .53, 1.2, 1.2, 14);   // barra que sigue la curva de un giro
 
   // ===================== PIEZAS =====================
   // ---- PARQUE: el skatepark de siempre, ahora como cadena de piezas ----
   const P = {
-    barras: { t: 'S', f() { ramp(0, -14, 0, 6, 7, 1.5); rail([[-7, -20, 1], [-7, 22, 1]]); rail([[7, -20, 1.3], [7, 22, 1.3]]); for (let i = 0; i < 6; i++) cone(i % 2 ? 2.5 : -2.5, 4 + i * 4); } },
-    hueco: { t: 'S', f() { ramp(0, -26, 0, 8, 10, 2.4); ramp(0, 26, Math.PI, 8, 10, 2.4); rail([[0, -10, 1.3], [0, 10, 1.3]]); rail([[-12, -18, 1], [-12, 18, 1]]); } },
-    halfpipe: { t: 'S', f() { qp(6, 0, Math.PI / 2, 40, 8); qp(-6, 0, -Math.PI / 2, 40, 8); } },
-    mega: { t: 'S', f() { ramp(0, -29, 0, 12, 27, 9); ramp(0, 29, Math.PI, 16, 17, 6, 0, GR, false); rail([[-13, -12, 1.2], [-13, 18, 1.2]]); rail([[13, -12, 1.2], [13, 18, 1.2]]); } },
-    terrazas: { t: 'T', f() { ramp(0, -28, 0, 10, 14, 4, 0, GR, false); platform(0, -4, 20, 20, 4); rail([[-6, 2, 5.1], [8, 2, 5.1], [20, 2, 2.6], [29, 2, 1.2]]); rail([[-14, -16, 1.3], [-14, 14, 1.3]]); } },
-    bol: { t: 'T', f() { qp(-12, 4, -Math.PI / 2, 36, 7); qp(4, 12, 0, 36, 7); ramp(-2, -24, 0, 6, 6, 1.4); rail(corner(20)); } },
-    arco: { t: 'T', f() { ramp(0, -26, 0, 6, 6, 1.4); rail(arc(32, -32, 26, Math.PI * .97, Math.PI * .53, 1, 1.6, 18)); rail([[-14, -10, .9], [-14, 18, .9]]); solid(16, .45, 4, 0xc4c4cc, -4, 24); } },
+    barras: { t: 'S', f() { ramp(0, -14, 0, 6, 7, 1.5); rail([[-7, -20, 1], [-5, 0, 1], [-8, 22, 1]]); rail([[7, -20, 1.3], [8, 22, 1.3]]); for (let i = 0; i < 6; i++) cone(i % 2 ? 2.5 : -2.5, 4 + i * 4); } },
+    hueco: { t: 'S', f() { ramp(0, -26, 0, 8, 10, 2.4); ramp(0, 26, Math.PI, 8, 10, 2.4); rail([[0, -10, 1.3], [0, 10, 1.3]]); rail(arc(-30, 0, 18, -.6, .6, 1, 1, 10)); } },
+    halfpipe: { t: 'S', f() { qp(6, 0, Math.PI / 2, 40, 9); qp(-6, 0, -Math.PI / 2, 40, 9); } },
+    mega: { t: 'S', f() { ramp(0, -29, 0, 12, 27, 9); ramp(0, 29, Math.PI, 16, 17, 6, 0, GR, false); rail([[-13, -12, 1.2], [-15, 4, 1.2], [-13, 18, 1.2]]); rail([[13, -12, 1.2], [13, 18, 1.2]]); } },
+    terrazas: { t: 'T', f() { ramp(0, -28, 0, 10, 14, 4, 0, GR, false); platform(0, -4, 20, 20, 4); rail([[-6, 2, 5.1], [8, 2, 5.1], [20, 3, 2.6], [29, 5, 1.2]]); rail([[-14, -16, 1.3], [-16, 0, 1.3], [-12, 14, 1.3]]); } },
+    bol: { t: 'T', f() { qp(-12, 4, -Math.PI / 2, 36, 8); qp(4, 12, 0, 36, 8); ramp(-2, -24, 0, 6, 6, 1.4); rail(corner(20)); } },
+    arco: { t: 'T', f() { ramp(0, -26, 0, 6, 6, 1.4); rail(arc(32, -32, 26, Math.PI * .97, Math.PI * .53, 1, 1.6, 18)); rail([[-14, -10, .9], [-12, 4, .9], [-15, 18, .9]]); solid(16, .45, 4, 0xc4c4cc, -4, 24); } },
     escalera: { t: 'T', f() { ramp(0, -30, 0, 8, 8, 3, 0, GR, false); platform(0, -14, 20, 16, 3); ramp(4, -6, 0, 8, 7, 3, 3, GR, false); platform(4, 8, 18, 14, 6); rail([[9, 12, 7], [20, 12, 4], [29, 12, 1.2]]); rail([[-14, -20, 1.2], [-14, 14, 4]]); } },
     aro: { t: 'T', f() { ramp(-12, -13, 0, 6, 18, 6, 0, GR, false); platform(-12, 12, 14, 14, 6); rail([[-6, 12, 6.6], [8, 12, 4], [28, 12, 1.2]]); rail(corner(24)); } },
   };
   // ---- CIUDAD: edificios grises que son paredes de wallride, saltos que acaban en cosas rompibles ----
   const C = {
-    choque: { t: 'S', f() { building(-23, 0, 14, 60, rnd(30, 70)); building(23, 0, 14, 60, rnd(30, 70)); ramp(0, -26, 0, 8, 10, 3.4); crates(-6, 4, 3); crates(6, 10, 3); crates(0, 18, 2); tree(-10, 14); tree(10, 24); lamp(-4, 27); lamp(9, 1); } },
-    pasillo: { t: 'S', f() { building(-20, -2, 10, 52, rnd(30, 75)); building(20, -2, 10, 52, rnd(30, 75)); ramp(-6, -22, -.35, 6, 7, 2.2); ramp(6, 2, .35, 6, 7, 2.2); rail([[0, -14, 1.2], [0, 24, 1.2]]); lamp(-12, 26); lamp(12, 26); } },
-    ese: { t: 'S', f() { rail(Array.from({ length: 25 }, (_, i) => { const z = -22 + i * 2; return [Math.sin(z / 9) * 6, z, 1.2 + i / 24 * .8]; })); ramp(-.4, -28.7, -.47, 8, 6, 1.6); /* alineada con el arranque de la ese */ solid(3, 9, 3, 0x8e8e9a, -12, -6); solid(3, 9, 3, 0x8e8e9a, 12, 8); building(-25, 16, 12, 28, rnd(25, 60)); building(25, -14, 12, 28, rnd(25, 60)); tree(-14, 20); tree(14, -20); } },
+    choque: { t: 'S', f() { building(-23, -2, 14, 52, rnd(30, 70)); building(24, 3, 12, 50, rnd(30, 70)); ramp(0, -26, 0, 8, 10, 3.4); crates(-6, 4, 3); crates(6, 10, 3); crates(0, 18, 2); tree(-10, 14); tree(10, 24); lamp(-4, 27); lamp(9, 1); } },
+    pasillo: { t: 'S', f() { building(-20, -4, 10, 46, rnd(30, 75)); building(21, 4, 10, 44, rnd(30, 75)); ramp(-6, -22, -.35, 6, 7, 2.2); ramp(6, 2, .35, 6, 7, 2.2); rail([[0, -14, 1.2], [-2, 6, 1.2], [1, 24, 1.2]]); lamp(-12, 26); lamp(12, 26); } },
+    ese: { t: 'S', f() { rail(Array.from({ length: 25 }, (_, i) => { const z = -22 + i * 2; return [Math.sin(z / 9) * 6, z, 1.2 + i / 24 * .8]; })); ramp(-.4, -28.7, -.47, 8, 6, 1.6); solid(3, 9, 3, 0x8e8e9a, -12, -6); solid(3, 9, 3, 0x8e8e9a, 12, 8); building(-25, 16, 12, 28, rnd(25, 60)); building(25, -14, 12, 28, rnd(25, 60)); tree(-14, 20); tree(14, -20); } },
     subida: { t: 'S', f() {   // ascensor a la barra infinita: barra con tracción que sube hasta el anillo del cielo
       building(-24, -4, 14, 44, rnd(30, 60)); ramp(0, -28, 0, 5, 6, 1.2);
-      const [ex, ez] = W(12, 40), Hr = railNear(ring, ex, ez).h;
-      const r = rail([[0, -20, 1.3], [0, 28, Hr - 3], ...arc(12, 28, 12, Math.PI, Math.PI / 2, Hr - 3, Hr, 8).slice(1)], true);
+      const [ex, ez] = Wr(12, 40), Hr = railNear(ring, ex, ez).h;
+      const r = rail([[0, -16, 1.3], [0, 28, Hr - 3], ...arc(12, 28, 12, Math.PI, Math.PI / 2, Hr - 3, Hr, 8).slice(1)], true, true);
       r.link = ring; r.lift = 24;
-      for (const z of [-4, 12, 24]) { const h = 1.3 + (z + 20) / 48 * (Hr - 4.3) - .5; solid(.7, h, .7, 0x4a4a56, 0, z, 0, true); deco(1.6, .4, 1.6, 0xf2c230, 0, h, z, 0, false); }
+      for (const z of [-2, 12, 24]) { const h = 1.3 + (z + 16) / 44 * (Hr - 4.3) - .5, [X, Z] = Wr(0, z); boxes.push({ x: X, z: Z, hw: .35, hd: .35, h, floor: false }); B.box(.7, h, .7, 0x4a4a56, X, h / 2, Z); B.box(1.6, .4, 1.6, 0xf2c230, X, h, Z, 0, false); }
       lamp(10, -10); lamp(10, 10);
     } },
     dobla: { t: 'S', f() { anchors.push({ type: 'bend', ...T }); } },
     esquina: { t: 'T', f() { building(-21, 21, 22, 22, rnd(45, 85)); building(25, -25, 14, 14, rnd(20, 40)); ramp(-2, -22, -.3, 7, 8, 2.6); rail(corner(26)); lamp(-4, 2); } },
-    plaza: { t: 'T', f() { qp(-14, 4, -Math.PI / 2, 30, 7); building(-28.5, 4, 6, 30, rnd(25, 60)); building(4, 26.5, 40, 9, rnd(25, 60)); ramp(0, -24, 0, 8, 9, 2.8); tree(4, 6); tree(12, -4); tree(-2, 14); lamp(-4, -6); lamp(16, 8); } },
+    plaza: { t: 'T', f() { qp(-14, 4, -Math.PI / 2, 30, 8); building(-28.5, 4, 6, 30, rnd(25, 60)); building(4, 26.5, 40, 9, rnd(25, 60)); ramp(0, -24, 0, 8, 9, 2.8); tree(4, 6); tree(12, -4); tree(-2, 14); lamp(-4, -6); lamp(16, 8); } },
   };
   // ---- POLÍGONO: tejados unidos por saltos, torre con espiral y la grúa imán ----
   const Q = {
     tejados: { t: 'T', f() { ramp(0, -30, 0, 10, 14, 6, 0, [0x9a9a94, 0xe8c870], false); roof(0, -6, 24, 20, 6, 0xb8a070); ramp(6, -6, Math.PI / 2, 8, 6, 2.4, 6, DK); roof(19, -2, 6, 12, 6, 0xa86a4a); ramp(32, -2, -Math.PI / 2, 12, 10, 6, 0, DK, false); chimney(-22, 22, 30); drums(-24, -20); } },
     torre: { t: 'T', f() {
       solid(8, 22, 8, 0xd8d8d0, -12, 12); deco(8.2, 1.2, 8.2, 0xc83a2e, -12, 18, 12, 0, false); deco(8.6, .6, 8.6, 0x3a3a46, -12, 22.2, 12, 0, false);
-      rail([...arc(-12, 12, 7, 0, Math.PI * 5.5, 1.3, 20, 90), [8, 5, 11], [29, 5, 1.3]]); ramp(-5, -8, 0, 5, 5, 1.2); chimney(22, 24, 34); crates(20, -22);
+      rail([...arc(-12, 12, 8, 0, Math.PI * 5.5, 1.3, 20, 90), [8, 4, 11], [29, 4, 1.3]]); ramp(-4, -8, 0, 5, 5, 1.2); chimney(22, 24, 34); crates(20, -22);
     } },
     grua: { t: 'T', f() {   // la grúa (mástil, pluma y electroimán) la monta game.js en este ancla
       ramp(0, -24, 0, 8, 9, 3.2, 0, [0x9a9a94, 0xe8c870]);
-      const [mx, mz] = W(-20, 17), [gx, gz] = W(0, -3); solid(3.2, 34, 3.2, 0xe8b02e, -20, 17); for (let y = 4; y < 34; y += 6) deco(3.3, 1, 3.3, 0xc83a2e, -20, y, 17, 0, false);
-      for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; deco(.5, .05, 2.2, 0xf2c230, Math.cos(a) * 7, .04, -3 + Math.sin(a) * 7, -a, false); }
+      const [mx, mz] = W(-20, 17), [gx, gz] = W(0, -3); solid(3.2 / K, 34, 3.2 / K, 0xe8b02e, -20, 17); for (let y = 4; y < 34; y += 6) decoR(3.3, 1, 3.3, 0xc83a2e, -20, y, 17, 0, false);
+      for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; decoR(.5, .05, 2.2, 0xf2c230, Math.cos(a) * 7 / K, .04, -3 + Math.sin(a) * 7 / K, -a, false); }
       anchors.push({ type: 'crane', mx, mz, gx, gz }); drums(18, -8); drums(22, 6);
     } },
     tejadoC: { t: 'T', f() { ramp(0, -30, 0, 10, 14, 6, 0, [0x9a9a94, 0xe8c870], false); roof(-2, -3, 26, 26, 6, 0x7a8a6a); roof(14.5, -3, 7, 12, 6, 0x7a8a6a); ramp(30, -3, -Math.PI / 2, 10, 12, 6, 0, DK, false); rail([[-10, -12, 7.2], [-10, 6, 7.2]]); rail([[-8, 7, 7.2], [8, 7, 7.2]]); chimney(-24, 24, 28); drums(-24, -22); } },
   };
-  // ---- PUERTO: de oeste a este, plataformas de juego con piel portuaria ----
+  // ---- PUERTO (escala 1, ya medido para ±26 m): tierra de oeste a este y barcos de este a oeste ----
   const H = {
-    funbox: { t: 'S', f() { ramp(0, -28, 0, 10, 12, 5.2, 0, CR, false); cblock(0, -6.85, 4, 3, 2, true); ramp(0, 2.3, 0, 6, 5, 1.4, 5.2, CR); rail([[7.5, -14, 6.2], [7.5, 4, 6.2], [7.5, 18, 1.4]]); crates(0, 24); cblock(-12, 20, 1, 1, 1, true); } },
-    cable: { t: 'S', f() {
-      ramp(0, -30, 0, 10, 22, 10.4, 0, CR, false); cblock(0, -4.95, 4, 1, 4, true); ramp(0, -1.9, 0, 6, 3, 1, 10.4, CR);
-      for (const x of [-10, 10]) for (const z of [8, 24]) solid(1.6, 22, 1.6, 0xe8b02e, x, z);
-      deco(21.6, 2.2, 2.2, 0xe8b02e, 0, 23, 8); deco(21.6, 2.2, 2.2, 0xe8b02e, 0, 23, 24); deco(3.4, 2.6, 20, 0xe8b02e, 0, 25.4, 16); deco(4.4, 3.4, 5, 0xc83a2e, 0, 22, 18);
-      rail([[0, 4, 11.8], [0, 10, 20.4], [0, 22, 20.8], [0, 30, 9]], true);
-    } },
-    barco: { t: 'S', f() {   // barco en dique seco: cubierta transitable y barra que pasa por encima de la carga
-      solid(14, 7, 44, 0x1f2f4a, 0, 4); deco(14.2, 2.4, 44.2, 0xb8342a, 0, 1.2, 4, 0, false); deco(13.6, .4, 43, 0xe8ecf0, 0, 7.1, 4, 0, false);
-      for (let z = -14; z <= 12; z += 6.4) for (const x of [-4.4, 4.4]) { const n = 1 + (Math.random() * 2 | 0); for (let y = 0; y < n; y++) container(x, 7 + y * 2.6, z, pick(CONT), false); solid(2.5, n * 2.6, 6.1, 0, x, z, 7, false, true); B.b.pop(); }
-      solid(5, 11, 8, 0xf0f0e8, -4.5, 20, 7); deco(5.2, 1.4, 8.2, 0x3a6a9a, -4.5, 15, 20, 0, false);
-      for (const z of [-12, 4, 20]) deco(16, .8, 2, 0x6a6a72, 0, .4, z, 0, false);
-      rail([[2, -28, 1.4], [2, -20, 7], [2, -14, 11], [2, 20, 11], [2, 26, 8], [2, 31, 2]], true);
+    // (-2,-3) giro: llegas del último barco por el cable (desde el sur) y sigues al este por un funbox de contenedores
+    llegada: { t: 'T', f() {
+      ramp(-4, -2, Math.PI / 2, 10, 10, 5.2, 0, CR, false); cblock(12.1, -2, 4, 2, 2, true, true, true);
+      ramp(18.2, -2, Math.PI / 2, 6, 4, 1.4, 5.2, CR); rail([[6, -9.5, 6.2], [18, -9.5, 6.2], [25, -9.5, 1.4]]);
+      cblock(-16, 16, 1, 2, 1, true); crates(4, 18); drums(-20, -20);
     } },
     muro: { t: 'S', f() {   // dos paredes de 21 m a 6 m: salta de una a otra; arriba hay una barra
-      cblock(-5.5, 0, 2, 7, 8, false, false); cblock(5.5, 0, 2, 7, 8, false, false); ramp(0, -29, 0, 5, 6, 1.6);
-      for (const x of [-2.6, 2.6]) deco(.2, .2, 42.7, 0xf2c230, x, 1.2, 0, 0, false);
-      rail([[5.5, -20, 21.8], [5.5, 20, 21.8], [5.5, 30, 12]], true);
+      cblock(-5.5, 0, 2, 6, 8, false, false); cblock(5.5, 0, 2, 6, 8, false, false); ramp(0, -26, 0, 5, 5, 1.6);
+      for (const x of [-2.6, 2.6]) decoR(.2, .2, 36.6, 0xf2c230, x, 1.2, 0, 0, false);
+      rail([[5.5, -17, 21.8], [5.5, 17, 21.8], [5.5, 25, 13]], true);
     } },
     nave: { t: 'S', f() {   // nave con tejado transitable (destino de la catapulta)
-      ramp(0, -30, 0, 8, 16, 8, 0, CR, false); solid(24, 8, 40, 0x2f7a7a, 0, 6, 0, true, true); deco(24.2, .3, 40.2, 0x4a5260, 0, 8.1, 6, 0, false);
-      for (let k = -9; k <= 9; k += 6) deco(2, .1, 36, 0x8ad8f0, k, 8.25, 6, 0, false);
-      rail([[-8, -10, 9.2], [-8, 22, 9.2]]); rail([[8, -10, 9.2], [8, 22, 9.2]]); ramp(0, 20, 0, 8, 6, 1.8, 8, [0x4a5260, 0x5a6270]);
-      const [rx, rz] = W(0, 4); anchors.push({ type: 'roof', x: rx, z: rz, h: 8 });
+      ramp(0, -26, 0, 8, 12, 8, 0, CR, false); solid(24, 8, 36, 0x2f7a7a, 0, 4, 0, true, true); decoR(24.2, .3, 36.2, 0x4a5260, 0, 8.1, 4, 0, false);
+      for (let k = -9; k <= 9; k += 6) decoR(2, .1, 32, 0x8ad8f0, k, 8.25, 4, 0, false);
+      rail([[-8, -10, 9.2], [-8, 16, 9.2]]); rail([[8, -10, 9.2], [8, 16, 9.2]]); ramp(0, 16, 0, 8, 6, 1.8, 8, [0x4a5260, 0x5a6270]);
+      const [rx, rz] = W(0, 2); anchors.push({ type: 'roof', x: rx, z: rz, h: 8 });
     } },
-    cajas: { t: 'S', f() { ramp(0, -26, 0, 8, 10, 3, 0, CR); for (let a = 0; a < 4; a++) for (let b = 0; b < 3; b++) crates(-9 + a * 6, -2 + b * 10, 2 + (a + b) % 2); cblock(-14, 24, 1, 1, 2, true); drums(12, -20); } },
-    patio: { t: 'S', f() { ramp(0, -30, 0, 6, 8, 2.6, 0, CR, false); cblock(0, -13, 2, 3, 1, true); ramp(0, -3.85, 0, 5, 5, 2.6, 2.6, CR, false); cblock(0, 10.3, 2, 3, 2, true); rail([[0, 20.6, 6.2], [0, 30, 1.4]]); rail([[3.8, -20, 3.6], [3.8, -5, 3.6]]); drums(-12, 0); } },
+    cajas: { t: 'S', f() { ramp(0, -24, 0, 8, 10, 3, 0, CR); for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) crates(-7 + a * 7 + rnd(-1, 1), -4 + b * 9, 2 + (a + b) % 2); cblock(-14, 20, 1, 1, 2, true); drums(14, -18); } },
+    // (2,-3) giro hacia el mar: rampa de contenedores hasta 10 m y cable de embarque que cruza el muelle hasta el primer barco
+    embarque: { t: 'T', f() {
+      ramp(0, -26, 0, 10, 16, 10.4, 0, CR, false); cblock(0, -6.95, 4, 1, 4, true); ramp(0, -3.9, 0, 6, 3, 1, 10.4, CR);
+      for (const x of [-7, 7]) { solid(1.6, 24, 1.6, 0xe8b02e, x, 6); } decoR(15.6, 2, 2, 0xe8b02e, 0, 25, 6); decoR(4, 3, 4, 0xc83a2e, 0, 22.5, 6);
+    } },
+    // barcos: tú caes en cubierta desde el cable anterior y sales por el cable siguiente (los del medio solo se alcanzan así)
+    barcoA: { t: 'T', f() { ship(0, 0, 48, 24); bridgeTower(18, -7, 8, 9, 26); for (const x of [-14, -7, 0, 7]) deckCont(x, -7, 1 + (Math.random() * 3 | 0)); deckCont(-14, -1, 1); deckCont(0, -1, 1); } },
+    barcoB: { t: 'S', f() {   // barra que pasa por encima de la carga
+      ship(0, 0, 48, 24); for (const x of [-14, -7, 0, 7, 14]) deckCont(x, -7, 1 + (Math.random() * 2 | 0)); deckCont(-8, -1, 1); deckCont(8, -1, 1);
+      rail([[21, -1, 11.6], [15, -1, 15], [-14, -1, 15], [-20, -1, 11.6]]); bridgeTower(-20, -8, 6, 7, 22);
+    } },
+    barcoC: { t: 'S', f() {   // petrolero: tuberías-barra en cubierta y chimenea para wallride
+      ship(0, 0, 48, 24, 0x6a2a2a); for (const z of [-7, -2]) rail([[14, z, 11.6], [-20, z, 11.6]]); for (let x = -18; x <= 12; x += 6) decoR(1, 1, 6, 0x3a3a46, x, 11, -4.5);
+      solid(5, 24, 5, 0x2a2a36, 19, -6, 10.5); decoR(5.2, 2, 5.2, 0xe8b02e, 19, 30, -6, 0, false);
+    } },
+    barcoD: { t: 'S', f() {   // ferry: rampa a la cubierta alta y salto desde ella
+      ship(0, 0, 48, 24, 0x2a4a6a); ramp(16, -6, -Math.PI / 2, 10, 12, 4.5, 10.5, [0xe8ecf0, 0xc8ccd0], false); solid(22, 4.5, 10, 0xe8ecf0, -7, -6, 10.5, true, true); ramp(-18, -6, -Math.PI / 2, 8, 5, 1.6, 15, [0xc8ccd0, 0xe8ecf0]);
+      for (let x = -16; x <= 2; x += 3) decoR(.8, 1, 10.2, 0x3a6a9a, x, 13, -6, 0, false);
+    } },
+    barcoE: { t: 'T', f() { ship(0, 0, 48, 24); solid(4, 22, 4, 0xe8b02e, -18, -6, 10.5); decoR(18, 2, 3, 0xe8b02e, -12, 33, -6); for (const x of [-7, 0, 7]) deckCont(x, -7, 1 + (Math.random() * 2 | 0)); } },
   };
   const ASSIGN = {
     parque: { '-1,-1': P.barras, '0,-1': P.hueco, '1,-1': P.terrazas, '1,0': P.bol, '0,0': P.halfpipe, '-1,0': P.arco, '-1,1': P.escalera, '0,1': P.mega, '1,1': P.aro },
     centro: { '1,2': C.subida, '2,-2': C.subida, '-1,-2': C.dobla },
     poligono: { '2,2': Q.tejados, '3,2': Q.torre, '3,3': Q.grua, '2,3': Q.tejadoC },
-    puerto: { '-3,-3': H.funbox, '-2,-3': H.cable, '-1,-3': H.barco, '0,-3': H.muro, '1,-3': H.nave, '2,-3': H.cajas, '3,-3': H.patio },
+    puerto: { '-2,-3': H.llegada, '-1,-3': H.muro, '0,-3': H.nave, '1,-3': H.cajas, '2,-3': H.embarque, '2,-4': H.barcoA, '1,-4': H.barcoB, '0,-4': H.barcoC, '-1,-4': H.barcoD, '-2,-4': H.barcoE },
   };
-  const FLOOR = { parque: 0xbcbcc6, centro: 0xc4c4cc, poligono: 0x8c8880, puerto: 0x8f9aa0 };
+  const FLOOR = { parque: [0xbcbcc6, 0xc4c4cc, 0xb4b4c0], centro: [0xc4c4cc, 0xbcbcc4, 0xcacad0], poligono: [0x8c8880, 0x96928a, 0x84807a], puerto: [0x8f9aa0, 0x98a2a8, 0x88929a] };
   const ROT = { S: [C.choque, C.pasillo, C.ese], T: [C.esquina, C.plaza] }, rot = { S: 0, T: 0 };
   const yawOf = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]);
+  // suelo orgánico: manchas giradas de varios tonos dentro del interior (el margen queda como calle)
+  function floorBlob(cols) {
+    const [cx, cz] = [T.cx, T.cz];
+    B.box(IN * 1.55, .03, IN * 1.55, cols[0], cx, .015, cz, rnd(-.12, .12), false);
+    for (let k = 0; k < 7; k++) { const a = rnd(0, Math.PI * 2), r = rnd(4, 11), s = rnd(10, 20); B.box(s, .04 + k * .002, s * rnd(.5, 1), cols[k % cols.length], cx + Math.cos(a) * r, .02, cz + Math.sin(a) * r, rnd(0, 3), false); }
+  }
+  // relleno orgánico: árboles, arbustos, farolas o bidones al azar donde no estorban (son rompibles)
+  function scatter(zone, turn, b0, s0, r0) {
+    const kinds = { centro: [tree, tree, bush, lamp], parque: [tree, bush, bush], poligono: [drums, (x, z) => crates(x, z, 2), bush], puerto: [drums, (x, z) => crates(x, z, 2)] }[zone];
+    for (let n = 0, tries = 0; n < 7 && tries < 60; tries++) {
+      const x = rnd(-31, 31), z = rnd(-31, 31);
+      if (turn ? Math.abs(Math.hypot(x - 32, z + 32) - 32) < 8 : Math.abs(x) < 7) continue;   // deja libre la línea de la marcha
+      const [X, Z] = W(x, z);
+      if (Math.abs(X - T.cx) > IN - 1 || Math.abs(Z - T.cz) > IN - 1) continue;
+      if (boxes.slice(b0).some(b => Math.abs(X - b.x) < b.hw + 2.5 && Math.abs(Z - b.z) < b.hd + 2.5)) continue;
+      if (surfs.slice(s0).some(s => { const dx = X - s.x, dz = Z - s.z, u = dx * s.s + dz * s.c, v = dx * s.c - dz * s.s; return u > -3 && u < s.end + 3 && Math.abs(v) < s.w / 2 + 2.5; })) continue;
+      if (rails.slice(r0).some(r => r.segs.some(g => { const t = Math.max(0, Math.min(g.len, (X - g.ax) * g.dx + (Z - g.az) * g.dz)); return Math.hypot(X - g.ax - g.dx * t, Z - g.az - g.dz * t) < 3; }))) continue;
+      pick(kinds)(x, z); n++;
+    }
+  }
   let spawn = null;
+  const place = (zone, c, yin, yout) => {
+    const d = ((yout - yin + Math.PI * 3) % (Math.PI * 2)) - Math.PI, turn = Math.abs(d) > .5, sea = c[1] === -4, port = zone === 'puerto';
+    if (sea) setT(c[0] * CELL, c[1] * CELL, 0, 1, 1, 0); else setT(c[0] * CELL, c[1] * CELL, yin, d < 0 ? -1 : 1, port ? 1 : K0, port ? 0 : JIT);
+    let pc = (ASSIGN[zone] || {})[c.join(',')]; const t = turn ? 'T' : 'S';
+    if (!pc || pc.t !== t) pc = zone === 'centro' ? ROT[t][rot[t]++ % ROT[t].length] : turn ? P.bol : P.hueco;
+    if (!sea) { floorBlob(FLOOR[zone]); K = .82; arrow(0, -30, 0); if (turn) arrow(30, 0, Math.PI / 2); else arrow(0, 30, 0); K = port ? 1 : K0; }
+    const b0 = boxes.length, s0 = surfs.length, r0 = rails.length;
+    pc.f();
+    if (!sea) scatter(zone, turn, b0, s0, r0);
+    if (!spawn) { const [x, z] = W(0, -30); spawn = { x, z, yaw: yin }; }
+  };
   for (const [zone, cir] of Object.entries(CIRCUITS)) {
+    if (zone === 'spurs') continue;
     const cs = cir.cells, n = cs.length;
     cs.forEach((c, k) => {
       const prev = k > 0 ? cs[k - 1] : cir.closed ? cs[n - 1] : cir.prev, next = k < n - 1 ? cs[k + 1] : cir.closed ? cs[0] : cir.next;
       const yin = prev ? yawOf(prev, c) : yawOf(c, next), yout = next ? yawOf(c, next) : yin;
-      const d = ((yout - yin + Math.PI * 3) % (Math.PI * 2)) - Math.PI, turn = Math.abs(d) > .5;
-      setT(c[0] * CELL, c[1] * CELL, yin, d < 0 ? -1 : 1);
-      let pc = ASSIGN[zone][c.join(',')]; const t = turn ? 'T' : 'S';
-      if (!pc || pc.t !== t) pc = zone === 'centro' ? ROT[t][rot[t]++ % ROT[t].length] : turn ? P.bol : P.hueco;
-      deco(64, .04, 64, FLOOR[zone], 0, 0, 0, 0, false);
-      arrow(0, -29, 0); if (turn) arrow(29, 0, Math.PI / 2); else arrow(0, 29, 0);
-      pc.f();
-      if (!spawn) { const [x, z] = W(0, -27); spawn = { x, z, yaw: yin }; }
+      place(zone, c, yin, yout);
     });
   }
-  // muelle y mar (fuera de la cuadrícula: el borde del agua)
-  B.box(560, .05, 18, 0x9aa0a4, 0, .02, -289, 0, false);
-  for (let k = -270; k < 270; k += 4) B.box(2, .4, .5, (k / 4) % 2 ? 0x1a1a24 : 0xe8c870, k, .2, -298.8, 0, false);
+  CIRCUITS.spurs.cells.forEach((c, k) => { const y = yawOf(c, CIRCUITS.spurs.to[k]); place('centro', c, y, y); });
+  // cables entre barcos y con tierra (excepción a la regla del margen: cruzan el agua). Mundo: barcos a lo largo de x, cubierta a 10,5 m.
+  setT(0, 0, 0, 1, 1, 0);
+  const cable = pts => rail(pts, true, true), kick = (x, z, yaw) => ramp(x, z, yaw, 5, 5, 1.2, 10.5, [0xe8ecf0, 0xc8ccd0]);
+  cable([[162.5, -240, 11.8], [170, -240, 19], [176, -246, 20], [178, -258, 20.4], [178, -290, 18], [178, -304, 13], [178, -312, 12]]);   // embarque → barco A
+  for (const x of [160, 80, 0, -80]) { kick(x - 14, -312, -Math.PI / 2); cable([[x - 21, -312, 12.4], [x - 40, -312, 16.5], [x - 58, -312, 12.2]]); }   // barco → barco (hacia el oeste)
+  kick(-158, -312, -Math.PI / 2); cable([[-165, -312, 12.4], [-172, -311, 13.5], [-177, -307, 14.5], [-179, -300, 15], [-179, -284, 14], [-179, -268, 6], [-179, -258, 1.3]]);   // último barco → tierra
+  // muelle y mar
+  B.box(560, .05, 18, 0x9aa0a4, 0, .02, -273, 0, false);
+  for (let k = -270; k < 270; k += 4) B.box(2, .4, .5, (k / 4) % 2 ? 0x1a1a24 : 0xe8c870, k, .2, -282.8, 0, false);
   const water = new THREE.Mesh(new THREE.PlaneGeometry(2240, 820), new THREE.MeshToonMaterial({ color: 0x2f78a8, gradientMap: grad }));
-  water.rotation.x = -Math.PI / 2; water.position.set(0, .05, -299 - 410); scene.add(water);
+  water.rotation.x = -Math.PI / 2; water.position.set(0, .05, -283 - 410); scene.add(water);
 
   for (const m of B.meshes(M)) world.add(m);
   const geos = [Batch.geo(BR.b), Batch.geo(BR.h, false), Batch.geo(BR.g)];
