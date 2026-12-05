@@ -23,8 +23,8 @@ Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
 | H | Mostrar/ocultar la barra de teclas (se oculta sola a los 8 s) |
 | L | Repetición de los últimos 10 s con cámaras de cine (L o Esc para salir) |
 | P · M · K | Reiniciar · sonido · resolución |
-| T | En modo foto o repetición: cambiar filtro entre los 20 estilos (Actual, Mate plano, Pastel de mañana, Gouache, Mediodía duro, Golden hour, Synthwave, Noche neón, Manga tinta, Risografía, Cel anime, Nocturno lluvia, Hora azul, Brutalismo, Acuarela, Línea clara, Calima, Halftone, Niebla espesa, Infrarrojo; también con el botón FILTRO) |
-| G → ESTILO | En el taller: estilo visual del juego (los mismos 20; se guarda) |
+| T | En modo foto o repetición: cambiar filtro entre los 9 estilos de hora del día y tiempo (Actual, Pastel de mañana, Mediodía duro, Calima, Niebla espesa, Golden hour, Hora azul, Noche neón, Nocturno lluvia) |
+| G → ESTILO | En el taller: estilo visual del juego (los mismos 9; se guarda) |
 | F | Modo foto: todo se congela, cámara libre (arrastrar, rueda/pellizco, Q/E) y GUARDAR descarga un PNG |
 
 **Letras:** D-R-I-F-T-F-L-I-P flotan sobre barras repartidas por la ciudad (una en la barra infinita); salen en el minimapa y se guardan entre partidas. +500 cada una, +10.000 al completar.

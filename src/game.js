@@ -19,31 +19,19 @@ const target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilte
 target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
 const graded = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
 // post a baja resolución (los efectos caen en la rejilla de píxel): contorno tinta por profundidad, brillo de neón, gradación,
-// opcionales (posterizado + grano de papel) y, en foto/repetición, filtros (trama manga, risografía...)
+// y, según el estilo (hora del día o tiempo), asfalto mojado con reflejos y lluvia
 const V3 = (x, y, z) => ({ value: new THREE.Vector3(x, y, z) }), F = v => ({ value: v });
 const post = new THREE.ShaderMaterial({
   uniforms: { tDiffuse: F(target.texture), tDepth: F(target.depthTexture), uTex: F(new THREE.Vector2(1, 1)), uNear: F(.3), uFar: F(2000), uInk: F(new THREE.Color(INK)),
-    uSat: F(1.06), uVig: F(.28), uVig2: F(0), uCon: F(.18), uLift: F(0), uBloom: F(.07), uInkA: F(.85), uInkW: F(1), uPost: F(0), uHalf: F(0), uRiso: F(0), uGrain: F(0), uDesat: F(0),
-    uTime: F(0), uCA: F(0), uWet: F(0), uRain: F(0), uBrut: F(0), uWater: F(0), uDots: F(0), uIR: F(0), uInkFar: F(1), uAcc: V3(.78, 1, .2),
-    uSh: V3(.9, .92, 1.06), uHi: V3(1.03, 1.01, .98), uTint: V3(1, 1, 1), uRA: V3(.2, .35, .75), uRB: V3(1, .35, .55), uPaper: V3(.97, .94, .86) },
+    uSat: F(1.06), uVig: F(.28), uVig2: F(0), uCon: F(.18), uLift: F(0), uBloom: F(.07), uInkA: F(.85), uInkW: F(1),
+    uTime: F(0), uWet: F(0), uRain: F(0), uInkFar: F(1), uSh: V3(.9, .92, 1.06), uHi: V3(1.03, 1.01, .98) },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
   fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 uTex; uniform float uNear, uFar, uSat, uVig, uVig2; uniform vec3 uInk; varying vec2 vUv;
-  uniform float uCon, uLift, uBloom, uInkA, uInkW, uPost, uHalf, uRiso, uGrain, uDesat; uniform vec3 uSh, uHi, uTint, uRA, uRB, uPaper;
-  uniform float uTime, uCA, uWet, uRain, uBrut, uWater, uDots, uIR, uInkFar; uniform vec3 uAcc;
+  uniform float uCon, uLift, uBloom, uInkA, uInkW, uTime, uWet, uRain, uInkFar; uniform vec3 uSh, uHi;
   float iz(vec2 o){ float z = texture2D(tDepth, vUv + o * uTex).r * 2. - 1.; return ((uFar + uNear) - z * (uFar - uNear)) / (2. * uFar * uNear); }   // 1/distancia: lineal en pantalla sobre planos
   vec3 hot(vec2 o){ vec3 c = texture2D(tDiffuse, vUv + o * uTex).rgb; float ch = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); return c * smoothstep(.55, .95, max(c.r, max(c.g, c.b))) * smoothstep(.25, .6, ch) * step(.0025, iz(o)); }   // el cielo (sin profundidad) no brilla
   float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
-  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1.,0.)), f.x), mix(h(i + vec2(0.,1.)), h(i + 1.), f.x), f.y); }
-  float lum(vec2 o){ return dot(texture2D(tDiffuse, vUv + o * uTex).rgb, vec3(.299,.587,.114)); }
   void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; vec2 P = gl_FragCoord.xy;
-    if (uCA > 0.) { c.r = texture2D(tDiffuse, vUv + vec2(uCA, 0.) * uTex).r; c.b = texture2D(tDiffuse, vUv - vec2(uCA, 0.) * uTex).b; }   // desplazamiento cromático de imprenta
-    if (uWater > 0.) {   // acuarela: bordes que sangran (muestreo desplazado por ruido), lavado y manchas de pigmento
-      vec2 wo = (vec2(vn(P / 23.), vn(P / 23. + 17.)) - .5) * 7. * uWater; vec3 bl = vec3(0.);
-      for (int i = 0; i < 8; i++) { float a = float(i) * .785; bl += texture2D(tDiffuse, vUv + (wo + vec2(cos(a), sin(a)) * 2.5) * uTex).rgb; }
-      bl /= 8.; float sk = 1. - step(.0025, iz(vec2(0.)));
-      vec3 wc = mix(bl, texture2D(tDiffuse, vUv + wo * 2. * uTex).rgb, .35 + .4 * sk);
-      wc *= .84 + .3 * vn(P / (60. + 40. * sk)); wc -= .25 * length(wc - bl) * (1. - sk);   // pigmento acumulado y borde húmedo
-      c = mix(c, wc, uWater); }
     // contorno: laplaciano de 1/z (cero en superficies planas, salta en siluetas y pliegues); solo en el lado cercano, se apaga con la distancia
     float w = iz(vec2(0.)), k = uInkW, lap = iz(vec2(k,0.)) + iz(vec2(-k,0.)) + iz(vec2(0.,k)) + iz(vec2(0.,-k)) - 4. * w;
     float e = smoothstep(.08, .18, -lap / w) * (1. - smoothstep(60. * uInkFar, 260. * uInkFar, 1. / w));
@@ -55,33 +43,14 @@ const post = new THREE.ShaderMaterial({
     // brillo solo en colores vivos y luminosos (barras, neones, turbo); el blanco y el gris no brillan
     vec3 b = hot(vec2(2.,0.)) + hot(vec2(-2.,0.)) + hot(vec2(0.,2.)) + hot(vec2(0.,-2.)) + (hot(vec2(3.,3.)) + hot(vec2(-3.,3.)) + hot(vec2(3.,-3.)) + hot(vec2(-3.,-3.))) * .6;
     if (uBloom > .1) b += (hot(vec2(6.,0.)) + hot(vec2(-6.,0.)) + hot(vec2(0.,6.)) + hot(vec2(0.,-6.))) * .5;
-    c = (c + b * uBloom) * uTint;
+    c = c + b * uBloom;
     float l = dot(c, vec3(.299,.587,.114)); c = mix(vec3(l), c, uSat);
     c = clamp(c, 0., 1.); c = mix(c, c * c * (3. - 2. * c), uCon);
     c *= mix(uSh, uHi, smoothstep(.15, .8, l));   // sombras frías, luces cálidas
     c = uLift + c * (1. - uLift);
-    if (uPost > 0.) { float lq = dot(c, vec3(.299,.587,.114)), ch = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); c = mix(vec3(lq), c, smoothstep(.03, .09, ch));   // los casi grises (suelo) quedan grises: no viran a rosa
-      c *= (floor(lq * uPost + .5) / uPost) / max(lq, .001); }   // gouache: el valor en pocos escalones, el tono intacto (los grises no se tiñen)
-    l = dot(c, vec3(.299,.587,.114));
-    if (uDesat > 0.) c = mix(c, vec3(l), uDesat);
-    if (uBrut > 0.) {   // brutalismo: blanco o negro, bordes por luminancia (marcan la rejilla del suelo) y un único acento
-      vec3 o = texture2D(tDiffuse, vUv).rgb; float ll = lum(vec2(1.,0.)) + lum(vec2(-1.,0.)) + lum(vec2(0.,1.)) + lum(vec2(0.,-1.)) - 4. * lum(vec2(0.));
-      float ch = max(o.r, max(o.g, o.b)) - min(o.r, min(o.g, o.b)), ac = smoothstep(.3, .45, ch) * step(.4, max(o.r, o.g)) * step(o.b, min(o.r, o.g) * .75);
-      vec3 bw = vec3(step(.5, l)) * (1. - step(.07, abs(ll))); c = mix(c, mix(bw, uAcc, ac), uBrut); }
-    if (uDots > 0.) {   // trama de puntos a 45°: papel en las luces, puntos en los medios tonos
-      vec2 f = fract(mat2(.7071, -.7071, .7071, .7071) * P / 4.) - .5; float r = sqrt(clamp(1. - l, 0., 1.)) * .66, dm = 1. - smoothstep(r - .08, r + .08, length(f));
-      vec3 hue = c / max(max(c.r, max(c.g, c.b)), .05); c = mix(c, mix(uPaper * mix(vec3(1.), hue, .25), c * .8, dm), uDots); }
-    if (uIR > 0.) {   // infrarrojo: follaje y superficies claras a rosa/blanco, azules hundidos
-      float g = clamp((c.g - max(c.r, c.b)) * 5., 0., 1.), lt = smoothstep(.5, .85, l); vec3 o = mix(c, vec3(1., .8, .88) * (.75 + .35 * l), max(g, lt * .75));
-      o = mix(o, o * .3, clamp((c.b - max(c.r, c.g)) * 4., 0., 1.)); c = mix(c, o, uIR); }
-    if (uHalf > 0.) { vec2 f = fract(gl_FragCoord.xy / 3.5) - .5; c = mix(c, c * .35, step(length(f), (1. - l) * .6) * uHalf * smoothstep(.75, .35, l)); }   // trama manga en las sombras
-    if (uRiso > 0.) { float la = dot(texture2D(tDiffuse, vUv + vec2(1.,0.) * uTex).rgb, vec3(.299,.587,.114)); vec3 s0 = texture2D(tDiffuse, vUv - vec2(0.,1.) * uTex).rgb;   // dos tintas desregistradas
-      float A = floor(smoothstep(.97, .35, la) * 4. + .5) / 4., B = floor(clamp((s0.r - s0.b) * 2.2, 0., 1.) * 3.) / 3.;
-      c = mix(c, uPaper * mix(vec3(1.), uRA, A) * mix(vec3(1.), uRB, B), uRiso); }
     c = mix(c, uInk, e * uInkA);
     if (uRain > 0.) { float col = floor((P.x + P.y * .22) / 3.), s = h(vec2(col, floor((P.y + uTime * 520. + h(vec2(col, 7.)) * 900.) / 16.)));   // lluvia: trazos finos inclinados
       c = mix(c, vec3(.72, .8, .92), step(.988, s) * .35 * uRain); }
-    c += (h(floor(gl_FragCoord.xy)) - .5) * uGrain;   // grano de papel
     vec2 d = vUv - .5; c *= 1. - (uVig + uVig2) * smoothstep(.28, .75, dot(d, d) * 2.2); gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }`,
   depthTest: false, depthWrite: false });
 const blit = new THREE.MeshBasicMaterial({ map: graded.texture, depthTest: false, depthWrite: false });
@@ -135,58 +104,42 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.Sha
     if (vD.y < 0.) c = uHor; gl_FragColor = vec4(c, 1.); }` }));
 scene.add(sky);
 
-// ---------- estilo: pastel de mañana por defecto; los 20 estilos se recorren como filtros en el modo foto y la repetición (T o botón) ----------
-const LOOK0 = { sat: 1.06, vig2: 0, con: .18, lift: 0, bloom: .07, inkA: .85, inkW: 1, post: 0, half: 0, riso: 0, grain: 0, desat: 0, sh: [.9, .92, 1.06], hi: [1.03, 1.01, .98], tint: [1, 1, 1], ink: INK,
-  ca: 0, wet: 0, rain: 0, brut: 0, acc: [.78, 1, .2], water: 0, dots: 0, ir: 0, inkFar: 1, win: 0, paper: [.97, .94, .86],
+// ---------- estilo: horas del día y tiempo atmosférico; pastel de mañana por defecto. Se elige en el taller (fila ESTILO) y como filtro en foto/repetición (T o botón) ----------
+const LOOK0 = { sat: 1.06, vig2: 0, con: .18, lift: 0, bloom: .07, inkA: .85, inkW: 1, sh: [.9, .92, 1.06], hi: [1.03, 1.01, .98], wet: 0, rain: 0, inkFar: 1, win: 0,
   sun: [0xfff6e8, 2.2, -60, 120, 80], rim: [0x9ab8ff, .45], hemi: [0xe6eeff, 0x5a4aa8, 1.25], fog: [0xbfe6f4, 150, 700], grad: [120, 195, 255],
   sky: [[.75, .9, .96], [.35, .72, .94], [.11, .31, .77], [1, .96, .8], [1, .85, .5]], sunDir: [-.45, .38, .8] };
 const skyOf = (h, m, t, s) => [h, m, t, s, s];
 const LOOKS = [
-  ['ACTUAL', {}],   // 00 referencia
-  ['MATE PLANO', { rim: [0x9ab8ff, 0], con: 0, sh: [1, 1, 1], hi: [1, 1, 1], grad: [175, 215, 250], hemi: [0xf0f2ff, 0x8a84b0, 1.5], sun: [0xfff6e8, 1.6, -60, 120, 80], inkA: .5, inkFar: .8, bloom: .03, sat: 1 }],
+  ['ACTUAL', {}],   // referencia: día despejado
   ['PASTEL DE MAÑANA', { grad: [160, 210, 255], hemi: [0xfff0f6, 0x9a8ad0, 1.6], sun: [0xfff0e0, 1.8, -60, 120, 80], lift: .08, sat: .85, con: 0, sh: [.98, .96, 1.06], hi: [1.04, 1, 1], inkA: .55,
     fog: [0xf4e2ec, 90, 520], sky: skyOf([.96, .88, .92], [.72, .8, .96], [.5, .62, .92], [1, .95, .85]) }],
-  ['GOUACHE', { post: 5, grain: .07, sat: 1.1, con: .1, lift: .03, sh: [.95, .96, 1.03], hi: [1.03, 1.02, .98] }],   // color en pocos niveles + papel (los grises se quedan grises)
   ['MEDIODÍA DURO', { grad: [95, 95, 255], sun: [0xfffaf0, 2.6, 10, 220, 25], sunDir: [-.1, .95, .25], sh: [.68, .8, 1.32], hi: [1.04, 1.02, .97], hemi: [0xdde8ff, 0x2a3a90, .9], rim: [0x9ab8ff, .2],
     inkW: 2, inkA: 1, con: .28, sat: 1.1, sky: skyOf([.8, .92, 1], [.4, .7, 1], [.12, .35, .9], [1, 1, .95]) }],
-  ['GOLDEN HOUR', { sun: [0xffb070, 2.6, -140, 35, 40], rim: [0x8a70ff, .9], hemi: [0xffd8b0, 0x6a3a90, 1.0], fog: [0xf0b890, 120, 600], sh: [.88, .84, 1.08], hi: [1.08, 1.0, .9], sat: 1.12, bloom: .12,
-    sky: skyOf([.98, .72, .52], [.82, .62, .72], [.32, .3, .62], [1, .78, .45]), sunDir: [-.85, .12, .5] }],
-  ['SYNTHWAVE', { sun: [0xff7aa8, 2.2, -140, 30, 40], rim: [0x40e0ff, 1.3], hemi: [0xff9ad0, 0x3a1070, .9], fog: [0xd05aa0, 90, 520], sat: 1.25, bloom: .22, con: .25, sh: [.85, .75, 1.15], hi: [1.08, .95, 1.0],
-    sky: skyOf([1, .45, .55], [.62, .22, .62], [.12, .06, .3], [1, .85, .4]), sunDir: [-.85, .08, .5] }],
-  ['NOCHE NEÓN', { sun: [0x8a80d0, .6, 60, 120, -40], rim: [0xff40c0, .7], hemi: [0x5a5a90, 0x201838, 1.15], fog: [0x1c1a34, 70, 460], sat: 1.25, bloom: .45, con: .2, sh: [.86, .85, 1.1], hi: [1.08, 1, .96], vig2: .17, win: 1,
-    sky: skyOf([.16, .13, .26], [.06, .05, .15], [.01, .01, .05], [.9, .92, 1]), sunDir: [.3, .5, -.8] }],   // menos azul: ventanas encendidas y luces cálidas
-  ['MANGA TINTA', { desat: .92, half: 1, con: .35, inkW: 2, inkA: 1, sh: [1, 1, 1], hi: [1, 1, 1], bloom: 0, lift: .04, tint: [1.08, 1.08, 1.08] }],
-  ['RISOGRAFÍA', { riso: 1, ink: 0x1a2a6a, grain: .04, vig2: -.18, bloom: 0, inkA: .5 }],
-  ['CEL ANIME', { grad: [130, 130, 255], sat: 1.45, con: .22, inkW: 2, inkA: 1, rim: [0xbfe0ff, 1.4], sun: [0xfff4e0, 2.4, -60, 120, 80], hemi: [0xe0ecff, 0x4a3ab8, 1.2], bloom: .12,
-    fog: [0xa8dcff, 170, 750], sky: skyOf([.7, .9, 1], [.25, .6, 1], [.05, .25, .85], [1, 1, .9]) }],
-  ['NOCTURNO LLUVIA', { sun: [0x8090c0, .5, 60, 120, -40], rim: [0xffb060, .6], hemi: [0x506080, 0x1a1a28, 1.1], fog: [0x384a5e, 40, 330], sat: .9, con: .22, bloom: .35, wet: 1, rain: 1, win: 1,
-    sh: [.8, .88, 1.12], hi: [1.1, 1, .88], vig2: .12, sky: skyOf([.22, .28, .36], [.12, .16, .22], [.04, .05, .08], [.5, .55, .6]), sunDir: [.3, .5, -.8] }],
-  ['HORA AZUL', { sun: [0x7080e0, 1.0, -140, 30, 40], rim: [0xff7050, .6], hemi: [0x6a78d0, 0x1a1050, 1.1], fog: [0x2a3270, 90, 520], sat: 1.15, con: .35, bloom: .35, win: 1, sh: [.75, .82, 1.25], hi: [1.08, 1, .95],
-    sky: skyOf([.38, .36, .7], [.16, .18, .5], [.04, .05, .22], [.9, .8, .9]), sunDir: [-.85, .04, .5] }],
-  ['BRUTALISMO', { brut: 1, acc: [.78, 1, .2], inkA: 1, inkFar: 2, bloom: 0, con: .3, sat: 1, sh: [1, 1, 1], hi: [1, 1, 1], fog: [0xffffff, 200, 900], sky: skyOf([1, 1, 1], [1, 1, 1], [.95, .95, .95], [1, 1, 1]) }],
-  ['ACUARELA', { water: 1, inkA: 0, grain: .03, lift: .06, sat: .95, con: 0, bloom: 0, grad: [170, 215, 255], sh: [.95, .95, 1.04], hi: [1.03, 1.02, .98] }],
-  ['LÍNEA CLARA', { grad: [150, 150, 255], inkA: 1, inkFar: 3, sat: 1.18, con: .05, lift: .03, bloom: 0, rim: [0xffffff, .2], sh: [.94, .95, 1.04], hi: [1.02, 1.01, 1], hemi: [0xf4f6ff, 0x7a7ab0, 1.4],
-    sky: skyOf([.82, .92, .98], [.5, .78, .96], [.25, .55, .9], [1, .98, .85]) }],
   ['CALIMA', { sun: [0xfffaf0, 3.0, -20, 200, 30], sunDir: [-.15, .85, .3], hemi: [0xfff0dc, 0xc08a50, 1.1], rim: [0xffd8a0, .3], fog: [0xd8b888, 110, 560], sat: .95, con: .15, lift: .04,
     sh: [1.02, .95, .88], hi: [1.06, 1.02, .94], bloom: .08, grad: [150, 215, 255], sky: skyOf([.9, .8, .62], [.86, .84, .76], [.6, .68, .78], [1, 1, .96]) }],
-  ['HALFTONE', { dots: 1, ca: 1, sat: .8, con: .15, paper: [.96, .92, .82], grain: .03, bloom: 0, inkA: .8 }],
   ['NIEBLA ESPESA', { fog: [0xb8bcc0, 8, 140], sat: .55, con: .05, lift: .06, bloom: 0, inkA: .4, inkFar: .3, rim: [0xffffff, .1], sun: [0xf0f0f0, 1.0, -60, 120, 80], hemi: [0xdde0e4, 0x8a8c90, 1.6],
     sh: [1, 1, 1.02], hi: [1, 1, 1], sky: skyOf([.72, .74, .75], [.72, .74, .75], [.66, .68, .7], [.78, .79, .8]) }],
-  ['INFRARROJO', { ir: 1, sat: 1.1, con: .4, sun: [0xffffff, 2.6, -60, 120, 80], hemi: [0xffffff, 0x303040, 1.0], fog: [0x4a4858, 200, 900], bloom: .1,
-    sky: skyOf([.18, .2, .3], [.06, .07, .14], [.01, .01, .04], [1, 1, 1]) }],
+  ['GOLDEN HOUR', { sun: [0xffb070, 2.6, -140, 35, 40], rim: [0x8a70ff, .9], hemi: [0xffd8b0, 0x6a3a90, 1.0], fog: [0xf0b890, 120, 600], sh: [.88, .84, 1.08], hi: [1.08, 1.0, .9], sat: 1.12, bloom: .12,
+    sky: skyOf([.98, .72, .52], [.82, .62, .72], [.32, .3, .62], [1, .78, .45]), sunDir: [-.85, .12, .5] }],
+  ['HORA AZUL', { sun: [0x7080e0, 1.0, -140, 30, 40], rim: [0xff7050, .6], hemi: [0x6a78d0, 0x1a1050, 1.1], fog: [0x2a3270, 90, 520], sat: 1.15, con: .35, bloom: .35, win: 1, sh: [.75, .82, 1.25], hi: [1.08, 1, .95],
+    sky: skyOf([.38, .36, .7], [.16, .18, .5], [.04, .05, .22], [.9, .8, .9]), sunDir: [-.85, .04, .5] }],
+  ['NOCHE NEÓN', { sun: [0x8a80d0, .6, 60, 120, -40], rim: [0xff40c0, .7], hemi: [0x5a5a90, 0x201838, 1.15], fog: [0x1c1a34, 70, 460], sat: 1.25, bloom: .45, con: .2, sh: [.86, .85, 1.1], hi: [1.08, 1, .96], vig2: .17, win: 1,
+    sky: skyOf([.16, .13, .26], [.06, .05, .15], [.01, .01, .05], [.9, .92, 1]), sunDir: [.3, .5, -.8] }],   // menos azul: ventanas encendidas y luces cálidas
+  ['NOCTURNO LLUVIA', { sun: [0x8090c0, .5, 60, 120, -40], rim: [0xffb060, .6], hemi: [0x506080, 0x1a1a28, 1.1], fog: [0x384a5e, 40, 330], sat: .9, con: .22, bloom: .35, wet: 1, rain: 1, win: 1,
+    sh: [.8, .88, 1.12], hi: [1.1, 1, .88], vig2: .12, sky: skyOf([.22, .28, .36], [.12, .16, .22], [.04, .05, .08], [.5, .55, .6]), sunDir: [.3, .5, -.8] }],
 ].map(([n, o]) => [n, { ...LOOK0, ...o }]);
-const DEF_LOOK = 2;   // estilo de juego por defecto: pastel de mañana
-// estilo de juego elegido en el taller (se guarda por nombre; 'PASTEL' y 'CLÁSICO' son los nombres antiguos); FILT: filtro de foto/repetición
-const OLD_NAMES = { PASTEL: 'PASTEL DE MAÑANA', 'CLÁSICO': 'ACTUAL', MANGA: 'MANGA TINTA', RISO: 'RISOGRAFÍA' }, OLD_IDX = ['PASTEL', 'CLÁSICO', 'GOUACHE', 'GOLDEN HOUR', 'SYNTHWAVE', 'NOCHE NEÓN', 'MANGA', 'RISO'];
+const DEF_LOOK = LOOKS.findIndex(l => l[0] === 'PASTEL DE MAÑANA');   // estilo de juego por defecto
+// estilo de juego elegido en el taller (se guarda por nombre; un estilo que ya no existe vuelve al de por defecto); FILT: filtro de foto/repetición
+const OLD_NAMES = { PASTEL: 'PASTEL DE MAÑANA', 'CLÁSICO': 'ACTUAL' }, OLD_IDX = ['PASTEL', 'CLÁSICO', 'GOUACHE', 'GOLDEN HOUR', 'SYNTHWAVE', 'NOCHE NEÓN', 'MANGA', 'RISO'];
 let LOOK = DEF_LOOK, BASE = DEF_LOOK, WIN = null;   // WIN: ventanas encendidas de la ciudad (se asigna al construirla)
 try { let n = localStorage.getItem('driftflip.lookName'); if (!n && localStorage.getItem('driftflip.look') !== null) n = OLD_IDX[+localStorage.getItem('driftflip.look')];
   n = OLD_NAMES[n] || n; const i = LOOKS.findIndex(l => l[0] === n); if (i >= 0) BASE = i; } catch {}
 let FILT = BASE;
 function setLook(i) {
   LOOK = i; const c = LOOKS[i][1], u = post.uniforms, k = sky.material.uniforms;
-  for (const [n, v] of [['Sat', c.sat], ['Vig2', c.vig2], ['Con', c.con], ['Lift', c.lift], ['Bloom', c.bloom], ['InkA', c.inkA], ['InkW', c.inkW], ['Post', c.post], ['Half', c.half], ['Riso', c.riso], ['Grain', c.grain], ['Desat', c.desat],
-    ['CA', c.ca], ['Wet', c.wet], ['Rain', c.rain], ['Brut', c.brut], ['Water', c.water], ['Dots', c.dots], ['IR', c.ir], ['InkFar', c.inkFar]]) u['u' + n].value = v;
-  u.uSh.value.set(...c.sh); u.uHi.value.set(...c.hi); u.uTint.value.set(...c.tint); u.uInk.value.setHex(c.ink); u.uAcc.value.set(...c.acc); u.uPaper.value.set(...c.paper);
+  for (const [n, v] of [['Sat', c.sat], ['Vig2', c.vig2], ['Con', c.con], ['Lift', c.lift], ['Bloom', c.bloom], ['InkA', c.inkA], ['InkW', c.inkW],
+    ['Wet', c.wet], ['Rain', c.rain], ['InkFar', c.inkFar]]) u['u' + n].value = v;
+  u.uSh.value.set(...c.sh); u.uHi.value.set(...c.hi);
   sun.color.setHex(c.sun[0]); sun.intensity = c.sun[1]; sun.position.set(c.sun[2], c.sun[3], c.sun[4]); rim.color.setHex(c.rim[0]); rim.intensity = c.rim[1];
   hemi.color.setHex(c.hemi[0]); hemi.groundColor.setHex(c.hemi[1]); hemi.intensity = c.hemi[2];
   scene.fog.color.setHex(c.fog[0]); scene.fog.near = c.fog[1]; scene.fog.far = c.fog[2];
