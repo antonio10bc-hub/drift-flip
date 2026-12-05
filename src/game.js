@@ -167,6 +167,24 @@ const RING = (() => {
   railPath(pts.map((p, i) => [p[0], p[1], 34 + 2.5 * Math.sin(ls[i] / L * TAU * 6)]), true, true);
   const r = rails.at(-1); r.own = r.sky = true; return r;
 })();
+// muros del límite: invisibles salvo cerca del coche, donde aparece una rejilla holográfica de vóxeles (cian, rosa al chocar)
+const BWALL = (() => {
+  const u = { uCar: { value: new THREE.Vector3() }, uT: { value: 0 }, uHit: { value: 0 } };
+  const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+    vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform vec3 uCar; uniform float uT, uHit; varying vec3 vW;
+      float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main(){
+        float d = distance(vW, uCar), a = 1. - smoothstep(5., 34. + uHit * 20., d); if (a <= 0.) discard;
+        vec2 uv = vec2(vW.x + vW.z, vW.y) / 2.; vec2 c = floor(uv), f = fract(uv);
+        float e = step(.88, max(f.x, f.y)), fill = step(hs(c + floor(uT * 5.)), a * .7) * .3, scan = step(.92, fract(vW.y * .08 - uT * .6)) * .35;
+        float k = smoothstep(14., 4., d), al = a * (e * .85 + fill + scan) + uHit * a * .4;
+        gl_FragColor = vec4(mix(vec3(.54, .85, .94), vec3(.85, .23, .29), max(k * .6, uHit)), clamp(al, 0., .9)); }` });
+  const g = new THREE.Group(), H = 260, z0 = -470, zL = WORLD - z0;
+  for (const [w, x, z, ry] of [[zL, WORLD, (WORLD + z0) / 2, Math.PI / 2], [zL, -WORLD, (WORLD + z0) / 2, Math.PI / 2], [WORLD * 2, 0, WORLD, 0], [WORLD * 2, 0, z0, 0]]) {
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(w, H), m); o.position.set(x, H / 2 - 2, z); o.rotation.y = ry; o.renderOrder = 10; o.frustumCulled = false; g.add(o); }
+  scene.add(g); return u;
+})();
 const CITY = buildCity({ world, scene, boxes, surfs, rails, grad, railPath, arcPts, ring: RING, railNear });
 // rayas de calle discontinuas (pintura en el suelo de las calles)
 const dashes = []; for (const c of [-200, -120, -40, 40, 120, 200]) for (let t = -268; t < 268; t += 7) { dashes.push([c, t, 0]); dashes.push([t, c, 1]); }
@@ -755,10 +773,10 @@ function step(dt) {
     else if (!blocked(nx, S.z)) { S.x = nx; hitImp = Math.abs(S.vz); S.vz *= -.3; }
     else if (!blocked(S.x, nz)) { S.z = nz; hitImp = Math.abs(S.vx); S.vx *= -.3; }
     else { hitImp = Math.hypot(S.vx, S.vz); S.vx *= -.3; S.vz *= -.3; }
-    if (Math.abs(S.x) > WORLD) { S.x = clamp(S.x, -WORLD, WORLD); hitImp = Math.max(hitImp, Math.abs(S.vx)); S.vx *= -.4; }
+    if (Math.abs(S.x) > WORLD) { S.x = clamp(S.x, -WORLD, WORLD); if (Math.abs(S.vx) > 3) BWALL.uHit.value = 1; hitImp = Math.max(hitImp, Math.abs(S.vx)); S.vx *= -.4; }
     // el borde del muelle es un muro a ras de suelo; por el aire (saltos, barra del barco, cable de la grúa) se puede pasar sobre el agua
     const zMin = S.grounded && S.y < .5 ? -SOUTH_LIMIT : -470;
-    if (S.z > WORLD || S.z < zMin) { S.z = clamp(S.z, zMin, WORLD); hitImp = Math.max(hitImp, Math.abs(S.vz)); S.vz *= -.4; }
+    if (S.z > WORLD || S.z < zMin) { S.z = clamp(S.z, zMin, WORLD); if ((S.z >= WORLD || S.z <= -470) && Math.abs(S.vz) > 3) BWALL.uHit.value = 1; hitImp = Math.max(hitImp, Math.abs(S.vz)); S.vz *= -.4; }
 
     // cuarto de tubo: al cruzar la zona casi vertical sale hacia arriba y vuelve a caer en la curva
     if (S.grounded) for (const sf of surfs) {
@@ -1191,6 +1209,7 @@ function frame(now) {
   else { camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, .8, S.z); car.position.set(S.x, 0, S.z); sky.position.copy(camera.position); }
   if (!RP && !(hitstop > 0)) { TRAFFIC.update(dt, running ? S : null); loco(dt, running && garageEl.hidden && !GR.on); }
   updParts(hitstop > 0 && !RP ? 0 : dt);
+  BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
   gl.setRenderTarget(target); gl.render(scene, camera); gl.setRenderTarget(null); gl.render(postScene, postCam);
   requestAnimationFrame(frame);
 }
