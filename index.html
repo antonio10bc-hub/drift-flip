@@ -8,12 +8,12 @@
 <link rel="icon" href="/icons/icon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#3a8ae8">
+<meta name="theme-color" content="#111111">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap">
 <style>
-:root{--ink:#111;--yellow:#ff1f3d;--rail:#f2c230;--cyan:#111;--pink:#ff1f3d;--txt:#fff;--red:#ff1f3d;--paper:#fff;--font:'Dela Gothic One',system-ui,sans-serif;color-scheme:light}
+:root{/* paleta: tinta, papel, rojo (acento único), rosa (nivel intermedio), gris (texto secundario), amarillo de barra (solo mundo) */--ink:#111;--paper:#fff;--red:#ff1f3d;--red-soft:#ff8a9a;--grey:#555;--grey-2:#9a9a9a;--rail:#f2c230;--txt:#fff;/* alias heredados del estilo anterior */--yellow:var(--red);--pink:var(--red);--cyan:var(--ink);--font:'Dela Gothic One',system-ui,sans-serif;color-scheme:light}
 [hidden]{display:none!important}
-html,body{height:100%;margin:0;overflow:hidden;background:#0f0f1b;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);-webkit-font-smoothing:antialiased;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 /* móvil: sin zoom por doble toque, sin menú de mantener pulsado ni selección de texto */
 body.touch,body.touch *{touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 body.touch input{-webkit-user-select:auto;user-select:auto}
@@ -192,6 +192,52 @@ body #garage button,body #mycars button,body #circ button{background:var(--ink);
 body #garage input,body #mycars input{background:#fff;color:var(--ink);border:2px solid var(--ink)}body #garage input:focus,body #mycars input:focus{border-color:var(--red)}
 body #mycars .c,body #circ .cc{background:#fff;border-color:var(--ink)}body #mycars .c.on,body #circ .cc.on{border-color:var(--red);box-shadow:0 0 0 2px var(--red)}body #mycars .c.on span:after{color:var(--ink)}
 body #circ button.ex{color:#fff;background:var(--red)}
+/* ===== pulido + toque JDM (tuning japonés): legibilidad, botones, iconos, accesibilidad ===== */
+.hud{font-variant-numeric:tabular-nums}
+.ic{width:1.15em;height:1.15em;vertical-align:-.2em;margin-right:6px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:square;stroke-linejoin:miter}
+#tc .ic{width:26px;height:26px;margin:0}#tc .tf .ic,#tc .tp .ic{width:20px;height:20px}
+/* legibilidad: Dela Gothic One es muy gruesa; nada por debajo de 11px y contorno proporcional */
+#start .tr,#start .ext div,.lb,.pl,#map .mh,#set label,#set .sb,#circ p,#garage p,#mycars p,#circ .cc small{font-size:11px;line-height:1.4}
+#mapl small,#pts small,.k.sm{font-size:11px}
+#tbl,#mmt{font-size:11px;-webkit-text-stroke:3px var(--ink)}
+#combo::before{-webkit-text-stroke:2.5px var(--ink)}
+#set label{grid-template-columns:170px 1fr 52px}
+#start .ext{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}#start .ext .k{flex:none}
+@media (max-width:700px),(max-height:500px){#pts small{font-size:10px}#combo .l{font-size:11px}}
+/* turbo: niveles en la paleta (rosa → rojo), aguja de presión con marcas de manómetro */
+#tb{background:repeating-linear-gradient(0deg,transparent 0 17px,rgba(17,17,17,.28) 17px 18px),linear-gradient(0deg,#fff 0 34%,#dcdcdc 34% 81%,#ffd0d6 81%)}
+#tb.l1 #tbf{background:var(--red-soft);box-shadow:none}#tb.l2 #tbf{background:var(--red);box-shadow:0 0 14px var(--red)}#tb.cd #tbf{background:var(--grey-2)}
+#tb.l1 #tbl{color:var(--red-soft)}#tb.l2 #tbl{color:var(--red)}#tb.cd #tbl{color:var(--grey-2)}
+#tbl::after{content:' ブースト';font-size:9px}
+/* HUD: franja de librea roja en la base de las placas */
+.box{background-image:linear-gradient(var(--red),var(--red));background-size:100% 4px;background-position:0 100%;background-repeat:no-repeat;padding-bottom:12px}
+#keys span,#race{background-image:none;padding-bottom:5px}
+/* botones: una sola familia; sombra diagonal (seña del estilo) que se hunde al pulsar; foco visible */
+#ph button,#set button,body #garage button,body #mycars button,body #circ button{border:3px solid var(--ink);box-shadow:3px 3px 0 var(--red);transition:transform .1s ease-out,box-shadow .1s ease-out,background-color .15s ease;min-height:36px}
+#set button,#ph button[data-a=snap],body #circ button.ex{box-shadow:3px 3px 0 var(--ink)}
+body #garage .r button,body #garage .pr button,body #mycars .c .x{min-height:0;box-shadow:2px 2px 0 var(--red)}
+#ph button:active,#set button:active,body #garage button:active,body #mycars button:active,body #circ button:active{transform:translate(3px,3px);box-shadow:0 0 0 transparent}
+body #garage .r button:active,body #garage .pr button:active{transform:translate(2px,2px)}
+button:focus-visible,input:focus-visible,[data-z]:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#set button:focus-visible,#ph button[data-a=snap]:focus-visible,body #circ button.ex:focus-visible{outline-color:var(--ink)}
+#set input[type=range]:focus-visible{outline-offset:4px}
+#mapl>div{transition:transform .12s ease-out,box-shadow .12s ease-out}#mapl>div:hover{background-color:#fff;transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--red)}
+#tc button{transition:transform .08s ease-out}#tc button.on{transform:scale(.96)}
+/* JDM: banda de parabrisas, sello hanko y franja de librea en los paneles */
+#start>div,#map>div,#set>div{position:relative}
+#start>div::before{content:'走り屋 \2014  TOUGE SPEC \2014  峠';display:block;margin:-18px -22px 14px;padding:7px 10px;background:var(--ink);color:#fff;font-size:11px;letter-spacing:.35em;text-align:center;white-space:nowrap;overflow:hidden}
+#start h1{position:relative}
+#start h1::before{content:'峠';position:absolute;right:4%;top:50%;width:46px;height:46px;margin-top:-30px;display:grid;place-items:center;background:var(--red);color:#fff;border:3px solid var(--ink);font-size:24px;line-height:1;text-shadow:none;transform:rotate(-12deg);box-shadow:3px 3px 0 var(--ink)}
+#start>div::after,#map>div::after,#set>div::after{content:'';display:block;height:10px;margin:16px -22px -18px;background:repeating-linear-gradient(-45deg,var(--red) 0 10px,var(--paper) 10px 20px);border-top:3px solid var(--ink)}
+#map>div::after,#set>div::after{margin:14px -16px -14px}
+@media (max-width:640px){#start h1::before{width:34px;height:34px;font-size:18px;margin-top:-22px;right:0}#start>div::before{letter-spacing:.15em}}
+/* movimiento reducido: sin parpadeos, pulsos ni destellos fuertes */
+@media (prefers-reduced-motion:reduce){
+  #start p.go,#rp .lbl,#tb.l1,#tb.l2{animation:none}
+  #tflash,#ph.fl::after{opacity:0!important;animation:none}
+  #tlines{display:none}
+  #ph button,#set button,body #garage button,body #mycars button,body #circ button,#mapl>div,#tc button{transition:none}
+}
 </style>
 </head>
 <body>
@@ -206,7 +252,7 @@ body #circ button.ex{color:#fff;background:var(--red)}
 <div class="hud" id="bal" hidden><i id="balN"></i></div>
 <div class="hud" id="combo" hidden><div class="l" id="comboL"></div><div class="n"><span id="comboN"></span><b id="mult"></b></div></div>
 <div class="hud" id="keys"><span><b>W</b> ACELERAR</span><span><b>A D</b> GIRAR</span><span><b>ESPACIO</b> FRENO DE MANO</span><span><b>Q E</b> SALTO Y TRUCOS</span><span><b>A/W/D + Q/E</b> OTROS TRUCOS</span><span><b>S</b> FRENAR</span><span><b>S+W</b> MANUAL</span><span><b>L</b> REPETICIÓN</span><span><b>F</b> FOTO</span><span><b>O</b> REINICIAR PIEZA</span><span><b>TAB</b> MAPA</span><span><b>P</b> REINICIAR</span><span><b>M</b> SONIDO (OFF)</span><span><b>G</b> TALLER</span><span><b>C</b> AJUSTES</span><span><b>H</b> OCULTAR TECLAS</span></div>
-<div id="ph" hidden><div class="ht">MODO FOTO · ARRASTRA PARA GIRAR · RUEDA O PELLIZCO: ZOOM · Q/E ALTURA</div><div class="pb"><button data-a="snap">📷 GUARDAR</button><button data-a="x">✕ SALIR</button></div></div>
+<div id="ph" hidden><div class="ht">MODO FOTO · ARRASTRA PARA GIRAR · RUEDA O PELLIZCO: ZOOM · Q/E ALTURA</div><div class="pb"><button data-a="snap"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h3l1.5-2h3L11 5h3v8H2z"/><circle cx="8" cy="9" r="2.5"/></svg>GUARDAR</button><button data-a="x"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>SALIR</button></div></div>
 <div class="hud" id="mm"><canvas id="mmc" width="160" height="160"></canvas><div id="mmt"></div><div id="zn"></div></div>
 <div id="map" hidden><div><h2>MAPA</h2><div class="mg"><canvas id="mapc" width="420" height="480"></canvas><div><div id="mapl"></div><p class="mh">1-4 O CLIC: IR A LA ENTRADA DE LA ZONA<br>TAB · CERRAR</p></div></div></div></div>
 <div id="set" hidden><div><h2>AJUSTES</h2>
