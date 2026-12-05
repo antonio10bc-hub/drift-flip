@@ -74,6 +74,18 @@ body.replay .hud{display:none!important}
 #start .ext div{display:flex;gap:7px;align-items:center;font-size:10px;line-height:1.2}
 body:has(#start:not([hidden])) #keys{display:none}
 #start p.go{margin:14px 0 0;font-size:16px;color:var(--pink);text-align:center;animation:blink 1.2s steps(2) infinite}
+#mm{right:max(16px,env(safe-area-inset-right,0px));top:calc(max(16px,env(safe-area-inset-top,0px)) + 86px);text-align:right}
+#mmc{position:static;display:block;width:160px;height:160px;border:3px solid var(--ink);margin-left:auto}
+#mmt{font-size:10px;margin-top:5px;color:var(--yellow)}
+#map{position:fixed;inset:0;display:grid;place-items:center;background:rgba(15,15,27,.55);font-family:var(--font);z-index:5}
+#map>div{background:#e8f0d0;color:var(--ink);border:4px solid var(--ink);box-shadow:0 8px 0 var(--ink);padding:14px 16px;max-width:96vw;max-height:94vh;overflow:auto;box-sizing:border-box}
+#map h2{font:400 13px/1 var(--font);margin:0 0 10px;padding:5px 8px;display:inline-block;color:#e8f0d0;background:var(--ink)}
+#map .mg{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+#mapc{border:3px solid var(--ink);width:min(420px,80vw);height:auto;image-rendering:auto;position:static;cursor:pointer}
+#mapl>div{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;border:3px solid var(--ink);background:#f4f8e4;padding:7px 9px;margin-bottom:7px;cursor:pointer;font-size:12px}
+#mapl>div:hover{background:#fff}
+#mapl .k{grid-row:span 2}#mapl b{font-weight:400}#mapl small{font-size:9px;color:#3a6ad8}
+#map .mh{font-size:9px;line-height:1.5;margin:6px 0 0}
 @media (max-width:640px){#start .grid{grid-template-columns:1fr}.k.sp{min-width:130px}}
 </style>
 </head>
@@ -86,7 +98,9 @@ body:has(#start:not([hidden])) #keys{display:none}
 <div class="hud" id="trick"></div>
 <div class="hud" id="bal" hidden><i id="balN"></i></div>
 <div class="hud" id="combo" hidden><div class="l" id="comboL"></div><div class="n"><span id="comboN"></span><b id="mult"></b></div></div>
-<div class="hud" id="keys"><span><b>W</b> ACELERAR</span><span><b>A D</b> GIRAR</span><span><b>ESPACIO</b> FRENO DE MANO</span><span><b>Q E</b> SALTO Y TRUCOS</span><span><b>A/W/D + Q/E</b> OTROS TRUCOS</span><span><b>S</b> FRENAR</span><span><b>S+W</b> MANUAL</span><span><b>L</b> REPETICIÓN</span><span><b>P</b> REINICIAR</span><span><b>M</b> SONIDO (OFF)</span><span><b>G</b> TALLER</span><span><b>H</b> OCULTAR TECLAS</span></div>
+<div class="hud" id="keys"><span><b>W</b> ACELERAR</span><span><b>A D</b> GIRAR</span><span><b>ESPACIO</b> FRENO DE MANO</span><span><b>Q E</b> SALTO Y TRUCOS</span><span><b>A/W/D + Q/E</b> OTROS TRUCOS</span><span><b>S</b> FRENAR</span><span><b>S+W</b> MANUAL</span><span><b>L</b> REPETICIÓN</span><span><b>O</b> REINICIAR PIEZA</span><span><b>TAB</b> MAPA</span><span><b>P</b> REINICIAR</span><span><b>M</b> SONIDO (OFF)</span><span><b>G</b> TALLER</span><span><b>H</b> OCULTAR TECLAS</span></div>
+<div class="hud" id="mm"><canvas id="mmc" width="160" height="160"></canvas><div id="mmt"></div></div>
+<div id="map" hidden><div><h2>MAPA</h2><div class="mg"><canvas id="mapc" width="420" height="480"></canvas><div><div id="mapl"></div><p class="mh">1-4 O CLIC: IR A LA ENTRADA DE LA ZONA<br>TAB · CERRAR</p></div></div></div></div>
 <div id="rp" hidden><div class="bar bt"></div><div class="bar bb"></div><span class="lbl">● REPETICIÓN</span><span class="ex">L · SALIR</span></div>
 <div id="start"><div>
   <h1>DRIFT FLIP</h1>
@@ -123,6 +137,8 @@ body:has(#start:not([hidden])) #keys{display:none}
       <div class="ext">
         <div><span class="k p">L</span>REPETICIÓN 10 S</div>
         <div><span class="k p">G</span>TALLER</div>
+        <div><span class="k c">TAB</span>MAPA · IR A ZONA</div>
+        <div><span class="k y">O</span>REINICIAR PIEZA</div>
         <div><span class="k">P</span>REINICIAR</div>
         <div><span class="k">M</span>SONIDO</div>
         <div><span class="k">K</span>RESOLUCIÓN</div>

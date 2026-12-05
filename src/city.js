@@ -71,7 +71,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const M = {
     toon: new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: grad }),
     hull: new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }),
-    glow: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }),
+    glow: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, fog: false }),   // sin niebla: labios de rampa y bordes usables se ven de lejos
   };
   const B = new Batch(), BR = new Batch(), list = [], anchors = [], cones = [];
   // ---- transformación local → mundo de la celda actual (escala K, desplazamiento j, giro en múltiplos de 90° y espejo en x) ----
@@ -88,7 +88,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     const [X, Z] = W(x, z), Y = WY(yaw); w *= K; L *= K; const s = { k: 'k', x: X, z: Z, yaw: Y, w, L, H, b, end: L, s: Math.sin(Y), c: Math.cos(Y) }; surfs.push(s);
     const n = Math.max(8, Math.round(L / 1.3));
     for (let i = 0; i < n; i++) { const h = b + (i + .6) / n * H, u = (i + .5) * L / n; B.box(w, h, L / n, cols[i % cols.length], X + s.s * u, h / 2, Z + s.c * u, Y); }
-    if (lip) B.box(w + .2, .22, .3, 0xf2c230, X + s.s * (L - .15), b + H, Z + s.c * (L - .15), Y, false);
+    if (lip) B.box(w + .2, .22, .3, 0xf2c230, X + s.s * (L - .15), b + H, Z + s.c * (L - .15), Y, false, true);
     return s;
   }
   const qpH = (R, u) => R - Math.sqrt(R * R - u * u);
@@ -96,12 +96,12 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     const [X, Z] = W(x, z), Y = WY(yaw); w *= K; R *= K; const dm = R * .96, Hc = qpH(R, dm), s = { k: 'q', x: X, z: Z, yaw: Y, w, R, dm, Hc, end: dm + 3, s: Math.sin(Y), c: Math.cos(Y) }; surfs.push(s);
     for (let i = 0; i < 16; i++) { const u0 = i * dm / 16, u1 = (i + 1) * dm / 16, um = (u0 + u1) / 2, h = qpH(R, um) + .05; B.box(w, h, u1 - u0, cols[i % 2], X + s.s * um, h / 2, Z + s.c * um, Y); }
     B.box(w, Hc, 3, back, X + s.s * (dm + 1.5), Hc / 2, Z + s.c * (dm + 1.5), Y);
-    B.box(w + .1, .32, .32, 0xd8dce6, X + s.s * (dm + .1), Hc + .1, Z + s.c * (dm + .1), Y, false);
+    B.box(w + .1, .32, .32, 0xd8dce6, X + s.s * (dm + .1), Hc + .1, Z + s.c * (dm + .1), Y, false, true);
     return s;
   }
   const rail = (pts, np = false, raw = false) => { railPath(pts.map(([x, z, h]) => [...(raw ? Wr : W)(x, z), h]), false, np); return rails[rails.length - 1]; };
   const arc = (cx, cz, r, a0, a1, h0, h1 = h0, n = 24) => arcPts(cx, cz, r, a0, a1, h0, h1, n);
-  const platform = (x, z, w, d, h) => { solid(w, h, d, 0x9c9ca8, x, z, 0, true, true); decoR(w * K - .4, .06, d * K - .4, 0xbcbcc6, x, h + .03, z, 0, false); decoR(w * K + .1, .3, d * K + .1, 0xf2c230, x, h - .15, z, 0, false); };
+  const platform = (x, z, w, d, h) => { solid(w, h, d, 0x9c9ca8, x, z, 0, true, true); decoR(w * K - .4, .06, d * K - .4, 0xbcbcc6, x, h + .03, z, 0, false); decoR(w * K + .1, .3, d * K + .1, 0xf2c230, x, h - .15, z, 0, false, true); };
   // rompibles: van en su propio lote; romper uno = colapsar sus vértices (sin colisión dura)
   const brk = (x, z, r, h, cols, fn) => { const [X, Z] = W(x, z), st = [BR.b.length, BR.h.length, BR.g.length]; fn(BR, X, Z); list.push({ x: X, z: Z, r, h, cols, st, en: [BR.b.length, BR.h.length, BR.g.length], broken: false }); };
   const tree = (x, z, s = rnd(.85, 1.25)) => brk(x, z, 1.2, 7 * s, [0x4f9a4a, 0x67b85a, 0x6a4a32, 0x9a8a78], (B, x, z) => { B.box(1.6, .8, 1.6, 0x9a8a78, x, .4, z); B.box(.5, 3 * s, .5, 0x6a4a32, x, 1.5 * s + .8, z); B.box(3.2 * s, 2.4 * s, 3.2 * s, pick([0x4f9a4a, 0x5a9a3a, 0x3f8a4a]), x + rnd(-.3, .3), 3.4 * s + 1, z + rnd(-.3, .3), rnd(0, 1)); B.box(2 * s, 1.4 * s, 2 * s, 0x67b85a, x, 5 * s + 1.2, z, rnd(0, 1)); });
@@ -265,16 +265,19 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       pick(kinds)(x, z); n++;
     }
   }
-  let spawn = null;
-  const place = (zone, c, yin, yout) => {
+  let spawn = null; const pieces = [];
+  const place = (zone, c, yin, yout, idx = -1, n = 0) => {
     const d = ((yout - yin + Math.PI * 3) % (Math.PI * 2)) - Math.PI, turn = Math.abs(d) > .5, sea = c[1] === -4, port = zone === 'puerto';
     if (sea) setT(c[0] * CELL, c[1] * CELL, 0, 1, 1, 0); else setT(c[0] * CELL, c[1] * CELL, yin, d < 0 ? -1 : 1, port ? 1 : K0, port ? 0 : JIT);
+    const cx = c[0] * CELL, cz = c[1] * CELL; let entry;
+    if (sea) entry = { x: cx + 14, z: cz + 8, yaw: -Math.PI / 2 }; else { const [x, z] = W(0, -30); entry = { x, z, yaw: yin }; }   // barcos: en cubierta, carril libre
     let pc = (ASSIGN[zone] || {})[c.join(',')]; const t = turn ? 'T' : 'S';
     if (!pc || pc.t !== t) pc = zone === 'centro' ? ROT[t][rot[t]++ % ROT[t].length] : turn ? P.bol : P.hueco;
     if (!sea) { floorBlob(FLOOR[zone]); K = .82; arrow(0, -30, 0); if (turn) arrow(30, 0, Math.PI / 2); else arrow(0, 30, 0); K = port ? 1 : K0; }
     const b0 = boxes.length, s0 = surfs.length, r0 = rails.length;
     pc.f();
     if (!sea) scatter(zone, turn, b0, s0, r0);
+    pieces.push({ zone, idx, n, cell: c, cx, cz, yin, yout, din: [Math.sin(yin), Math.cos(yin)], dout: [Math.sin(yout), Math.cos(yout)], entry, sea, r0, r1: rails.length });
     if (!spawn) { const [x, z] = W(0, -30); spawn = { x, z, yaw: yin }; }
   };
   for (const [zone, cir] of Object.entries(CIRCUITS)) {
@@ -283,7 +286,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     cs.forEach((c, k) => {
       const prev = k > 0 ? cs[k - 1] : cir.closed ? cs[n - 1] : cir.prev, next = k < n - 1 ? cs[k + 1] : cir.closed ? cs[0] : cir.next;
       const yin = prev ? yawOf(prev, c) : yawOf(c, next), yout = next ? yawOf(c, next) : yin;
-      place(zone, c, yin, yout);
+      place(zone, c, yin, yout, k, n);
     });
   }
   CIRCUITS.spurs.cells.forEach((c, k) => { const y = yawOf(c, CIRCUITS.spurs.to[k]); place('centro', c, y, y); });
@@ -306,7 +309,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const setRange = (o, on) => { geos.forEach((g, i) => { const a = g.attributes.position.array, s0 = o.st[i] * 72, s1 = o.en[i] * 72; if (s1 <= s0) return;
     if (on) a.set(orig[i].subarray(s0, s1), s0); else a.fill(0, s0, s1); g.attributes.position.needsUpdate = true; }); };
   const brkApi = { list, smash(o) { o.broken = true; setRange(o, false); }, fix(o) { if (o.broken) { o.broken = false; setRange(o, true); } }, restore() { for (const o of list) if (o.broken) { o.broken = false; setRange(o, true); } } };
-  return { M, brk: brkApi, anchors, cones, spawn };
+  return { M, brk: brkApi, anchors, cones, spawn, pieces };
 }
 
 // ---------- tráfico ligero: coches lentos que rodean la ciudad, se paran ante el jugador y la grúa sirve de rampa ----------
