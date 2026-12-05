@@ -87,6 +87,20 @@ body:has(#start:not([hidden])) #keys{display:none}
 #mapl .k{grid-row:span 2}#mapl b{font-weight:400}#mapl small{font-size:9px;color:#3a6ad8}
 #map .mh{font-size:9px;line-height:1.5;margin:6px 0 0}
 @media (max-width:640px){#start .grid{grid-template-columns:1fr}.k.sp{min-width:130px}}
+#tb{left:max(16px,env(safe-area-inset-left,0px));bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 56px);width:26px;height:180px;border:3px solid var(--ink);background:linear-gradient(0deg,#2a2a3a 0 34%,#1c3a5a 34% 81%,#5a2a12 81%);box-shadow:0 3px 0 var(--ink)}
+#tb::before,#tb::after{content:'';position:absolute;left:0;right:0;height:3px;background:var(--ink);z-index:2}
+#tb::before{bottom:34%} #tb::after{bottom:81%}
+#tbf{position:absolute;left:0;right:0;bottom:0;height:0;background:#f4f4e8}
+#tb.l1 #tbf{background:#8ad8f0;box-shadow:0 0 14px #8ad8f0}
+#tb.l2 #tbf{background:#ff8a30;box-shadow:0 0 18px #ff8a30}
+#tb.l1,#tb.l2{animation:tbp .18s steps(2) infinite}
+#tb.cd #tbf{background:#6a6a7a}
+@keyframes tbp{50%{transform:scale(1.08)}}
+#tbl{position:absolute;left:-4px;top:-22px;font-size:10px;white-space:nowrap;color:var(--txt)}
+#tb.l1 #tbl{color:#8ad8f0} #tb.l2 #tbl{color:#ff8a30} #tb.cd #tbl{color:#8a8a9a}
+#tflash{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:5}
+#tlines{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:repeating-conic-gradient(from 0deg at 50% 50%,#fff0 0 2.2deg,#ffffff55 2.4deg 2.7deg,#fff0 2.9deg 7deg);-webkit-mask:radial-gradient(circle,#0000 38%,#000 75%);mask:radial-gradient(circle,#0000 38%,#000 75%);z-index:4}
+body.replay #tflash,body.replay #tlines{display:none}
 </style>
 </head>
 <body>
@@ -94,6 +108,7 @@ body:has(#start:not([hidden])) #keys{display:none}
 <div class="hud box" id="spd">0<small>KM/H</small></div>
 <div class="hud box" id="pts"><small>PUNTOS</small><span id="ptsv">0</span><small id="best" style="margin:6px 0 0;color:var(--cyan)"></small></div>
 <div class="hud" id="drift"></div>
+<div class="hud" id="tb"><div id="tbl">TURBO</div><div id="tbf"></div></div><div id="tlines"></div><div id="tflash"></div>
 <div class="hud" id="pop"></div>
 <div class="hud" id="trick"></div>
 <div class="hud" id="bal" hidden><i id="balN"></i></div>
@@ -149,6 +164,6 @@ body:has(#start:not([hidden])) #keys{display:none}
   <p class="go">HAZ CLIC PARA CONDUCIR</p>
 </div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
-<script type="module" src="src/game.js?v=30"></script>
+<script type="module" src="src/game.js?v=31"></script>
 </body>
 </html>

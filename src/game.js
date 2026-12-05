@@ -462,6 +462,7 @@ function pickTrick(q) {   // A/D se leen mantenidas; W solo si se tocó junto a 
 
 // ---------- estado ----------
 const VMAX = 44, ACC = 24, G = 34;
+const TB_LO = 1.1, TB_HI = 2.6, TB_MAX = 3.2, TB_CD = 3.5;   // turbo de derrape: azul desde TB_LO, naranja desde TB_HI; cooldown tras lanzarlo
 let S;
 function reset() {
   S = { x: CITY.spawn.x, z: CITY.spawn.z, y: 0, yaw: CITY.spawn.yaw, vx: 0, vz: 0, vy: 0, w: 0, grounded: true, grip: 13, sSm: 0, drifting: false, driftT: 0, driftScore: 0, noDrift: 0,
@@ -727,7 +728,7 @@ function step(dt) {
       if (!thr && !brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 3.5 * dt);
       }
       vf -= vf * .1 * dt;
-      if (S.boost > 0) vf += 26 * dt;
+      if (S.boost > 0) vf += (S.boostL === 2 ? 58 : S.boostL === 1 ? 42 : 26) * dt;
       const spdK = clamp(Math.abs(vf) / 7, 0, 1), hiK = 1 - .38 * clamp(Math.abs(vf) / VMAX, 0, 1);
       let tw = S.sSm * 2.4 * spdK * hiK * (vf < -.5 ? -1 : 1) * (S.manual ? .5 : 1);
       if (hb) tw *= 1.8; else if (S.drifting) tw *= 1.4;
@@ -791,7 +792,8 @@ function step(dt) {
   if (S.grind && S.trick) S.trick = null;
   if (S.manual && !S.grounded) S.manual = null;   // despegó a medio manual: el combo sigue en el aire
   pressed.Space = false;
-  S.boost = Math.max(0, S.boost - dt); S.turboCd = Math.max(0, (S.turboCd || 0) - dt);   // cooldown de 2 s tras lanzar turbo de derrape
+  S.boost = Math.max(0, S.boost - dt); S.turboCd = Math.max(0, (S.turboCd || 0) - dt);   // cooldown tras lanzar turbo de derrape
+  if (S.boost <= 0) S.boostL = 0;
 
   if (hitImp > 4) {
     S.trauma = Math.min(1, S.trauma + hitImp / 25); S.w += rnd(-1, 1) * hitImp * .08; S.compV += hitImp * .08;
@@ -809,16 +811,16 @@ function step(dt) {
     if (gx * gx + gz * gz > .1) endDrift(true);   // en rampas/tubos la gravedad empuja de lado: no es un derrape
   }
   if (S.drifting) {
-    if (!thr && (S.turboT || 0) > 1.1) { endDrift(true); }   // soltar W con turbo cargado: se dispara ya
+    if (!thr && (S.turboT || 0) > TB_LO) { endDrift(true); }   // soltar W con turbo cargado: se dispara ya
   }
   if (S.drifting) {
     if ((S.driftT < 1.1 && S.driftT + dt >= 1.1) || (S.driftT < 2.6 && S.driftT + dt >= 2.6)) AU.sfx('turboReady', S.driftT < 1.1 ? 1 : 2);
-    S.driftT += dt; if (!(S.turboCd > 0)) S.turboT = (S.turboT || 0) + dt; S.driftScore += slip * spd * dt * 14; if (S.combo) S.combo.pts += slip * spd * dt * 6;
+    S.driftT += dt; if (!(S.turboCd > 0)) S.turboT = Math.min(TB_MAX, (S.turboT || 0) + dt); S.driftScore += slip * spd * dt * 14; if (S.combo) S.combo.pts += slip * spd * dt * 6;
     if (slip < .1 || spd < 5 || vf < 1 || (slip > 1.35 && !hb)) { S.noDrift += dt; if (S.noDrift > .25) endDrift(true); } else S.noDrift = 0;
   }
   S.slip = S.drifting ? slip : 0;
   if (S.combo && S.grounded && !S.drifting && !S.manual && !S.lip && !S.grind) { const [gx, gz] = gradH(S.x, S.z); if (gx * gx + gz * gz < .1) bankCombo(); }
-  const tT = S.turboT || 0, lvl = !S.drifting ? 0 : tT > 2.6 ? 2 : tT > 1.1 ? 1 : 0;
+  const tT = S.turboT || 0, lvl = !S.drifting ? 0 : tT > TB_HI ? 2 : tT > TB_LO ? 1 : 0;
 
   // suspensión, inclinación con la superficie y squash
   const aF = (vf - S.prevVf) / Math.max(dt, 1e-3); S.prevVf = vf;
@@ -848,7 +850,7 @@ function step(dt) {
       if (lvl) for (let i = 0; i < 2; i++) spawn(lvl === 2 ? (i ? 0xffb030 : 0xff6a20) : (i ? 0x8ad8f0 : 0x3a8af0), wp.clone().setY(wp.y + .15), V(-fx * 6 + rnd(-3, 3), rnd(2, 6), -fz * 6 + rnd(-3, 3)), .3, .14, { g: 20, basic: true });
     } else skLast[k] = null;
   }
-  if (S.boost > 0) for (const ex of [exL, exR]) { const p = ex.getWorldPosition(V()); for (let i = 0; i < 2; i++) spawn([0xffffff, 0xffe070, 0xff8a20][Math.random() * 3 | 0], p, V(-fx * 10 + rnd(-1, 1), rnd(0, 1.5), -fz * 10 + rnd(-1, 1)), .18, rnd(.25, .45), { basic: true }); }
+  if (S.boost > 0) for (const ex of [exL, exR]) { const p = ex.getWorldPosition(V()), pal = S.boostL === 1 ? [0xffffff, 0x8ad8f0, 0x3a8af0] : [0xffffff, 0xffe070, 0xff8a20]; for (let i = 0; i < (S.boostL ? 5 : 2); i++) spawn(pal[Math.random() * 3 | 0], p, V(-fx * 10 + rnd(-1, 1), rnd(0, 1.5), -fz * 10 + rnd(-1, 1)), .18, rnd(.25, .45), { basic: true }); }
   if (!S.grounded && !S.grind && (S.trick || S.vflip)) for (const tp of [tipL, tipR]) spawn(S.trick ? 0xf4f4ff : 0x8ad8f0, tp.getWorldPosition(V()), V(), .35, .22, { basic: true });
   if (spd > 26) { const n = (spd - 26) * .12; for (let i = 0; i < n; i++) { const a = rnd(0, TAU), r = rnd(2.5, 6);
     const p = camera.position.clone().add(V(fx * rnd(6, 22) + Math.cos(a) * r * fz, Math.sin(a) * r * .6 + 1.5, fz * rnd(6, 22) - Math.cos(a) * r * fx));
@@ -925,15 +927,16 @@ function step(dt) {
   const tr = S.trauma * S.trauma;
   camera.position.copy(camPos).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(tr * .6));
   camera.lookAt(camLook); camera.rotateZ(rnd(-1, 1) * tr * .05 + (S.trick && S.trick.T.roll && !S.trick.done ? -S.trick.T.roll * Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) * .08 : 0));
-  const fov = 60 + spd * .32 + (S.boost > 0 ? 10 : 0); camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
-  post.uniforms.uVig.value = .28 + (S.boost > 0 ? .25 : 0) + clamp((spd - 30) / 40, 0, .15);
+  const fov = 60 + spd * .32 + (S.boost > 0 ? (S.boostL === 2 ? 22 : S.boostL === 1 ? 16 : 10) : 0); camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
+  post.uniforms.uVig.value = .28 + (S.boost > 0 ? (S.boostL ? .4 : .25) : 0) + clamp((spd - 30) / 40, 0, .15);
   sky.position.copy(camera.position);
 
   // ---- HUD ----
   elSpd.firstChild.nodeValue = Math.round(spd * 3.6);
   elPts.textContent = fmt(score); if (score > BEST.score) { BEST.score = score; if (!S.combo) saveBest(); }
-  if (S.drifting && S.driftT > .3) { elDrift.style.color = lvl === 2 ? '#ff8a30' : lvl === 1 ? '#8ad8f0' : '#f4f4e8'; elDrift.textContent = 'DRIFT ' + fmt(S.driftScore); const sm = document.createElement('small'); sm.textContent = lvl === 2 ? 'TURBO MÁXIMO' : lvl === 1 ? 'TURBO' : S.turboCd > 0 ? 'TURBO ENFRIANDO' : ''; elDrift.append(sm); elDrift.style.transform = `translateX(-50%) scale(${1 + Math.sin(performance.now() / 60) * .03 * lvl})`; }
+  if (S.drifting && S.driftT > .3) { elDrift.style.color = lvl === 2 ? '#ff8a30' : lvl === 1 ? '#8ad8f0' : '#f4f4e8'; elDrift.textContent = 'DRIFT ' + fmt(S.driftScore); const sm = document.createElement('small'); sm.textContent = ''; elDrift.append(sm); elDrift.style.transform = `translateX(-50%) scale(${1 + Math.sin(performance.now() / 60) * .03 * lvl})`; }
   else elDrift.textContent = '';
+  turboHud(lvl);
   popT -= dt; elPop.style.opacity = clamp(popT * 2, 0, 1); elPop.style.transform = `translateX(-50%) translateY(${-(1.4 - popT) * 20}px) scale(${1 + Math.max(0, popT - 1.1) * 1.5})`;
   elCombo.hidden = !S.combo;
   if (S.combo) { elComboL.textContent = S.combo.items.slice(-4).join(' + '); elComboN.textContent = fmt(S.combo.pts); elMult.textContent = '×' + S.combo.mult; elMult.style.transform = `scale(${1 + S.multBump * .7})`; }
@@ -1037,9 +1040,25 @@ function splash() {   // caer al mar: chapuzón y vuelta al muelle
   S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = null; S.airYaw = 0; S.drifting = false; S.trauma = .6; S.camRef = S.y; S.camOcc = 0;
   camYaw.v = 0; camPos.set(S.x, S.y + 4, S.z - 8);
 }
+const elTb = $('tb'), elTbf = $('tbf'), elTbl = $('tbl'), elFlash = $('tflash'), elLines = $('tlines');
+function turboHud(lvl) {
+  const cd = S.turboCd > 0;
+  elTb.className = 'hud ' + (cd ? 'cd' : lvl === 2 ? 'l2' : lvl === 1 ? 'l1' : '');
+  elTbf.style.height = (cd ? S.turboCd / TB_CD : S.drifting ? (S.turboT || 0) / TB_MAX : 0) * 100 + '%';
+  elTbl.textContent = cd ? 'ESPERA' : lvl === 2 ? '¡SUELTA!' : lvl === 1 ? '¡SUELTA!' : 'TURBO';
+  elLines.style.opacity = S.boost > 0 && S.boostL ? Math.min(1, S.boost * 1.5) * (S.boostL === 2 ? 1 : .7) : 0;
+}
+function turboKick(lv) {   // golpe de turbo: empujón inmediato + destello + anillo de chispas
+  const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), k = lv === 2 ? 11 : 7;
+  S.vx += fx * k; S.vz += fz * k;
+  elFlash.style.background = lv === 2 ? 'radial-gradient(circle,#ffb03000 30%,#ff6a20aa)' : 'radial-gradient(circle,#8ad8f000 30%,#3a8af0aa)';
+  elFlash.style.transition = 'none'; elFlash.style.opacity = 1; void elFlash.offsetWidth; elFlash.style.transition = 'opacity .5s ease-out'; elFlash.style.opacity = 0;
+  const c = lv === 2 ? [0xffffff, 0xffb030, 0xff6a20] : [0xffffff, 0x8ad8f0, 0x3a8af0];
+  for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; spawn(c[i % 3], V(S.x, S.y + .5, S.z), V(Math.cos(a) * 14 - fx * 6, rnd(1, 4), Math.sin(a) * 14 - fz * 6), .3, rnd(.3, .5), { basic: true }); }
+}
 function endDrift(ok) {
   const linked = !!S.combo;
-  if (ok && (S.turboT || 0) > 1.1) { const lv = S.turboT > 2.6 ? 2 : 1; S.turboCd = 2; S.boost = lv === 2 ? .9 : .5; S.trauma = Math.min(1, S.trauma + .2); AU.sfx('turbo', lv); pop((lv === 2 ? 'TURBO MÁXIMO ' : 'TURBO ') + '+' + fmt(S.driftScore), lv === 2 ? '#ff8a30' : '#8ad8f0'); }
+  if (ok && (S.turboT || 0) > TB_LO) { const lv = S.turboT > TB_HI ? 2 : 1; S.turboCd = TB_CD; S.boost = lv === 2 ? 1.6 : 1; S.boostL = lv; turboKick(lv); S.trauma = Math.min(1, S.trauma + (lv === 2 ? .55 : .4)); AU.sfx('turbo', lv); pop((lv === 2 ? 'TURBO MÁXIMO ' : 'TURBO ') + '+' + fmt(S.driftScore), lv === 2 ? '#ff8a30' : '#8ad8f0'); }
   if (!linked && ok && S.driftT > .5) score += Math.round(S.driftScore);
   S.drifting = false; S.driftT = 0; S.turboT = 0; S.driftScore = 0;
   if (linked && !ok) loseCombo();   // derrape enlazado: un choque lo pierde; si acaba bien, el combo se cobra en el suelo (o sigue si despega)
