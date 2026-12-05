@@ -16,26 +16,41 @@ gl.setPixelRatio(1); gl.outputColorSpace = THREE.LinearSRGBColorSpace;
 const target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
 target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
 const graded = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
-// post a baja resolución (los efectos caen en la rejilla de píxel): contorno tinta por profundidad, brillo de neón, gradación fría/cálida y viñeta
+// post a baja resolución (los efectos caen en la rejilla de píxel): contorno tinta por profundidad, brillo de neón, gradación,
+// acabado gouache (color en pocos niveles + grano de papel) y, en foto/repetición, filtros (trama manga, risografía...)
+const V3 = (x, y, z) => ({ value: new THREE.Vector3(x, y, z) }), F = v => ({ value: v });
 const post = new THREE.ShaderMaterial({
-  uniforms: { tDiffuse: { value: target.texture }, tDepth: { value: target.depthTexture }, uTex: { value: new THREE.Vector2(1, 1) },
-    uNear: { value: .3 }, uFar: { value: 2000 }, uSat: { value: 1.06 }, uVig: { value: .28 }, uInk: { value: new THREE.Color(INK) } },
+  uniforms: { tDiffuse: F(target.texture), tDepth: F(target.depthTexture), uTex: F(new THREE.Vector2(1, 1)), uNear: F(.3), uFar: F(2000), uInk: F(new THREE.Color(INK)),
+    uSat: F(1.06), uVig: F(.28), uVig2: F(0), uCon: F(.18), uLift: F(0), uBloom: F(.07), uInkA: F(.85), uInkW: F(1), uPost: F(0), uHalf: F(0), uRiso: F(0), uGrain: F(0), uDesat: F(0),
+    uSh: V3(.9, .92, 1.06), uHi: V3(1.03, 1.01, .98), uTint: V3(1, 1, 1), uRA: V3(.2, .35, .75), uRB: V3(1, .35, .55), uPaper: V3(.97, .94, .86) },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
-  fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 uTex; uniform float uNear, uFar, uSat, uVig; uniform vec3 uInk; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 uTex; uniform float uNear, uFar, uSat, uVig, uVig2; uniform vec3 uInk; varying vec2 vUv;
+  uniform float uCon, uLift, uBloom, uInkA, uInkW, uPost, uHalf, uRiso, uGrain, uDesat; uniform vec3 uSh, uHi, uTint, uRA, uRB, uPaper;
   float iz(vec2 o){ float z = texture2D(tDepth, vUv + o * uTex).r * 2. - 1.; return ((uFar + uNear) - z * (uFar - uNear)) / (2. * uFar * uNear); }   // 1/distancia: lineal en pantalla sobre planos
   vec3 hot(vec2 o){ vec3 c = texture2D(tDiffuse, vUv + o * uTex).rgb; float ch = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); return c * smoothstep(.55, .95, max(c.r, max(c.g, c.b))) * smoothstep(.25, .6, ch) * step(.0025, iz(o)); }   // el cielo (sin profundidad) no brilla
+  float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
   void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
     // contorno: laplaciano de 1/z (cero en superficies planas, salta en siluetas y pliegues); solo en el lado cercano, se apaga con la distancia
-    float w = iz(vec2(0.)), lap = iz(vec2(1.,0.)) + iz(vec2(-1.,0.)) + iz(vec2(0.,1.)) + iz(vec2(0.,-1.)) - 4. * w;
-    float dist = 1. / w, e = smoothstep(.08, .18, -lap / w) * (1. - smoothstep(60., 260., dist));
-    c = mix(c, uInk, e * .85);
-    // brillo suave solo en colores vivos y luminosos (barras, neones, turbo); el blanco y el gris no brillan
+    float w = iz(vec2(0.)), k = uInkW, lap = iz(vec2(k,0.)) + iz(vec2(-k,0.)) + iz(vec2(0.,k)) + iz(vec2(0.,-k)) - 4. * w;
+    float e = smoothstep(.08, .18, -lap / w) * (1. - smoothstep(60., 260., 1. / w));
+    // brillo solo en colores vivos y luminosos (barras, neones, turbo); el blanco y el gris no brillan
     vec3 b = hot(vec2(2.,0.)) + hot(vec2(-2.,0.)) + hot(vec2(0.,2.)) + hot(vec2(0.,-2.)) + (hot(vec2(3.,3.)) + hot(vec2(-3.,3.)) + hot(vec2(3.,-3.)) + hot(vec2(-3.,-3.))) * .6;
-    c += b * .07;
+    if (uBloom > .1) b += (hot(vec2(6.,0.)) + hot(vec2(-6.,0.)) + hot(vec2(0.,6.)) + hot(vec2(0.,-6.))) * .5;
+    c = (c + b * uBloom) * uTint;
     float l = dot(c, vec3(.299,.587,.114)); c = mix(vec3(l), c, uSat);
-    c = mix(c, c * c * (3. - 2. * c), .18);   // un punto de contraste
-    c *= mix(vec3(.9,.92,1.06), vec3(1.03,1.01,.98), smoothstep(.15, .8, l));   // sombras frías, luces cálidas
-    vec2 d = vUv - .5; c *= 1. - uVig * smoothstep(.28, .75, dot(d, d) * 2.2); gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }`,
+    c = clamp(c, 0., 1.); c = mix(c, c * c * (3. - 2. * c), uCon);
+    c *= mix(uSh, uHi, smoothstep(.15, .8, l));   // sombras frías, luces cálidas
+    c = uLift + c * (1. - uLift);
+    if (uPost > 0.) { float lq = dot(c, vec3(.299,.587,.114)); c *= (floor(lq * uPost + .5) / uPost) / max(lq, .001); }   // gouache: el valor en pocos escalones, el tono intacto (los grises no se tiñen)
+    l = dot(c, vec3(.299,.587,.114));
+    if (uDesat > 0.) c = mix(c, vec3(l), uDesat);
+    if (uHalf > 0.) { vec2 f = fract(gl_FragCoord.xy / 3.5) - .5; c = mix(c, c * .35, step(length(f), (1. - l) * .6) * uHalf * smoothstep(.75, .35, l)); }   // trama manga en las sombras
+    if (uRiso > 0.) { float la = dot(texture2D(tDiffuse, vUv + vec2(1.,0.) * uTex).rgb, vec3(.299,.587,.114)); vec3 s0 = texture2D(tDiffuse, vUv - vec2(0.,1.) * uTex).rgb;   // dos tintas desregistradas
+      float A = floor(smoothstep(.97, .35, la) * 4. + .5) / 4., B = floor(clamp((s0.r - s0.b) * 2.2, 0., 1.) * 3.) / 3.;
+      c = mix(c, uPaper * mix(vec3(1.), uRA, A) * mix(vec3(1.), uRB, B), uRiso); }
+    c = mix(c, uInk, e * uInkA);
+    c += (h(floor(gl_FragCoord.xy)) - .5) * uGrain;   // grano de papel
+    vec2 d = vUv - .5; c *= 1. - (uVig + uVig2) * smoothstep(.28, .75, dot(d, d) * 2.2); gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }`,
   depthTest: false, depthWrite: false });
 const blit = new THREE.MeshBasicMaterial({ map: graded.texture, depthTest: false, depthWrite: false });
 const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -46,6 +61,7 @@ function present() {
   quad.material = blit; gl.setRenderTarget(null); gl.render(postScene, postCam);
 }
 let LINES = 360;
+const SUN_DIR = new THREE.Vector3(-.45, .38, .8).normalize();
 const HORIZON = new THREE.Color(0xbfe6f4);
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(HORIZON, 150, 700);
 const camera = new THREE.PerspectiveCamera(62, 1, .3, 2000);
@@ -56,7 +72,8 @@ function resize() {
 }
 const sun = new THREE.DirectionalLight(0xfff6e8, 2.2); sun.position.set(-60, 120, 80);
 const rim = new THREE.DirectionalLight(0x9ab8ff, .45); rim.position.set(70, 40, -90);   // contraluz frío: separa coche y edificios del fondo
-scene.add(sun, rim, new THREE.HemisphereLight(0xe6eeff, 0x5a4aa8, 1.25));
+const hemi = new THREE.HemisphereLight(0xe6eeff, 0x5a4aa8, 1.25);
+scene.add(sun, rim, hemi);
 
 // ---------- materiales ----------
 const grad = new THREE.DataTexture(new Uint8Array([120, 195, 255]), 3, 1, THREE.RedFormat);
@@ -74,18 +91,47 @@ function part(g, w, h, d, c, x, y, z, hull = true, m) {
 }
 
 // ---------- cielo: degradado por bandas, sol y nubes voxel ----------
-const SUN_DIR = new THREE.Vector3(-.45, .38, .8).normalize();
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uSun: { value: SUN_DIR } },
+  side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uSun: { value: SUN_DIR.clone() }, uHor: V3(.75, .9, .96), uMid: V3(.35, .72, .94), uTop: V3(.11, .31, .77), uDisc: V3(1, .96, .8), uGlow: V3(1, .85, .5) },
   vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
-  fragmentShader: `uniform vec3 uSun; varying vec3 vD;
+  fragmentShader: `uniform vec3 uSun, uHor, uMid, uTop, uDisc, uGlow; varying vec3 vD;
   void main(){ float t = clamp(vD.y, 0., 1.); t = floor(pow(t, .55) * 9.) / 9.;
-    vec3 hor = vec3(.75,.9,.96), mid = vec3(.35,.72,.94), top = vec3(.11,.31,.77);
-    vec3 c = t < .5 ? mix(hor, mid, t * 2.) : mix(mid, top, (t - .5) * 2.);
+    vec3 c = t < .5 ? mix(uHor, uMid, t * 2.) : mix(uMid, uTop, (t - .5) * 2.);
     float s = dot(normalize(vD), uSun);
-    c = mix(c, vec3(1.,.96,.8), step(.9975, s)) + vec3(1.,.85,.5) * floor(smoothstep(.95, .998, s) * 4.) / 4. * .25;
-    if (vD.y < 0.) c = hor; gl_FragColor = vec4(c, 1.); }` }));
+    c = mix(c, uDisc, step(.9975, s)) + uGlow * floor(smoothstep(.95, .998, s) * 4.) / 4. * .25;
+    if (vD.y < 0.) c = uHor; gl_FragColor = vec4(c, 1.); }` }));
 scene.add(sky);
+
+// ---------- estilo: gouache por defecto; filtros para el modo foto y la repetición (T o botón) ----------
+const LOOK0 = { sat: 1.06, vig2: 0, con: .18, lift: 0, bloom: .07, inkA: .85, inkW: 1, post: 0, half: 0, riso: 0, grain: 0, desat: 0, sh: [.9, .92, 1.06], hi: [1.03, 1.01, .98], tint: [1, 1, 1], ink: INK,
+  sun: [0xfff6e8, 2.2, -60, 120, 80], rim: [0x9ab8ff, .45], hemi: [0xe6eeff, 0x5a4aa8, 1.25], fog: [0xbfe6f4, 150, 700], grad: [120, 195, 255],
+  sky: [[.75, .9, .96], [.35, .72, .94], [.11, .31, .77], [1, .96, .8], [1, .85, .5]], sunDir: [-.45, .38, .8] };
+const skyOf = (h, m, t, s) => [h, m, t, s, s];
+const LOOKS = [
+  ['ORIGINAL', { post: 5, grain: .07, sat: 1.12, con: .1, lift: .03, sh: [.95, .93, 1.05], hi: [1.04, 1.02, .96] }],   // gouache: color en pocos niveles + papel
+  ['GOLDEN HOUR', { sun: [0xffb070, 2.6, -140, 35, 40], rim: [0x8a70ff, .9], hemi: [0xffd8b0, 0x6a3a90, 1.0], fog: [0xf0b890, 120, 600], sh: [.88, .84, 1.08], hi: [1.08, 1.0, .9], sat: 1.12, bloom: .12,
+    sky: skyOf([.98, .72, .52], [.82, .62, .72], [.32, .3, .62], [1, .78, .45]), sunDir: [-.85, .12, .5] }],
+  ['SYNTHWAVE', { sun: [0xff7aa8, 2.2, -140, 30, 40], rim: [0x40e0ff, 1.3], hemi: [0xff9ad0, 0x3a1070, .9], fog: [0xd05aa0, 90, 520], sat: 1.25, bloom: .22, con: .25, sh: [.85, .75, 1.15], hi: [1.08, .95, 1.0],
+    sky: skyOf([1, .45, .55], [.62, .22, .62], [.12, .06, .3], [1, .85, .4]), sunDir: [-.85, .08, .5] }],
+  ['NOCHE NEÓN', { sun: [0x6a80ff, .7, 60, 120, -40], rim: [0xff40c0, .7], hemi: [0x5a6ac0, 0x201050, 1.3], fog: [0x1a2048, 70, 460], sat: 1.3, bloom: .45, con: .2, sh: [.8, .85, 1.2], hi: [1.05, 1, 1.05], vig2: .17,
+    sky: skyOf([.12, .14, .3], [.05, .06, .18], [.01, .01, .06], [.9, .92, 1]), sunDir: [.3, .5, -.8] }],
+  ['MANGA', { desat: .92, half: 1, con: .35, inkW: 2, inkA: 1, sh: [1, 1, 1], hi: [1, 1, 1], bloom: 0, lift: .04, tint: [1.08, 1.08, 1.08] }],
+  ['RISO', { riso: 1, ink: 0x1a2a6a, grain: .04, vig2: -.18, bloom: 0, inkA: .5 }],
+].map(([n, o]) => [n, { ...LOOK0, ...o }]);
+let LOOK = 0, FILT = 0;
+function setLook(i) {
+  LOOK = i; const c = LOOKS[i][1], u = post.uniforms, k = sky.material.uniforms;
+  for (const [n, v] of [['Sat', c.sat], ['Vig2', c.vig2], ['Con', c.con], ['Lift', c.lift], ['Bloom', c.bloom], ['InkA', c.inkA], ['InkW', c.inkW], ['Post', c.post], ['Half', c.half], ['Riso', c.riso], ['Grain', c.grain], ['Desat', c.desat]]) u['u' + n].value = v;
+  u.uSh.value.set(...c.sh); u.uHi.value.set(...c.hi); u.uTint.value.set(...c.tint); u.uInk.value.setHex(c.ink);
+  sun.color.setHex(c.sun[0]); sun.intensity = c.sun[1]; sun.position.set(c.sun[2], c.sun[3], c.sun[4]); rim.color.setHex(c.rim[0]); rim.intensity = c.rim[1];
+  hemi.color.setHex(c.hemi[0]); hemi.groundColor.setHex(c.hemi[1]); hemi.intensity = c.hemi[2];
+  scene.fog.color.setHex(c.fog[0]); scene.fog.near = c.fog[1]; scene.fog.far = c.fog[2];
+  grad.image.data.set(c.grad); grad.needsUpdate = true;
+  ['uHor', 'uMid', 'uTop', 'uDisc', 'uGlow'].forEach((n, j) => k[n].value.set(...c.sky[j])); k.uSun.value.set(...c.sunDir).normalize();
+  for (const el of document.querySelectorAll('[data-filt]')) el.textContent = 'FILTRO · ' + LOOKS[i][0];
+}
+const nextFilt = () => { FILT = (FILT + 1) % LOOKS.length; setLook(FILT); AU.sfx('ui', 'click'); };   // el último elegido se recuerda para la próxima foto/repetición
+setLook(0);
 
 // ---------- suelo ----------
 const TN = 32, td = new Uint8Array(TN * TN * 4);
@@ -1383,6 +1429,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyC' && e.target.tagName !== 'INPUT' && garageEl.hidden && !GR.on && mapEl.hidden) { toggleSet(); return; }
   if (!setEl.hidden) { if (e.code === 'Escape') toggleSet(false); return; }
   if (e.code === 'KeyV' && RP) { recVideo(); return; }
+  if (e.code === 'KeyT' && RP) { nextFilt(); return; }
   if (e.code === 'KeyG' && !running) start.click();   // abrir el taller también arranca el juego
   if (e.code === 'KeyM') { AU.init(); const muted = AU.toggle(); if (!muted && !AU.started) { AU.started = true; AU.sfx('start'); } const k = [...document.querySelectorAll('#keys span')].find(s => s.textContent.startsWith('M ')); if (k) k.lastChild.nodeValue = muted ? ' SONIDO (OFF)' : ' SONIDO (ON)'; }
   if (e.code === 'KeyH') { keysT = $('keys').classList.contains('fade') ? 0 : 99; }
@@ -1510,7 +1557,7 @@ function replayStep(dt) {
 }
 // ---------- exportar la repetición a vídeo (V): lienzo + mezcla de audio → mp4/webm descargable ----------
 let VREC = null;
-function rpLabel() { $('rpl').textContent = VREC ? '● GRABANDO ' + Math.round(clamp((RP.t - REC[0][0]) / (VREC.end - REC[0][0]), 0, 1) * 100) + '%' : '● REPETICIÓN'; $('rpx').innerHTML = VREC ? 'L · CANCELAR' : 'V · GUARDAR VÍDEO &nbsp; L · SALIR'; }
+function rpLabel() { $('rpl').textContent = VREC ? '● GRABANDO ' + Math.round(clamp((RP.t - REC[0][0]) / (VREC.end - REC[0][0]), 0, 1) * 100) + '%' : '● REPETICIÓN'; $('rpx').innerHTML = VREC ? 'L · CANCELAR' : 'T · FILTRO &nbsp; V · GUARDAR VÍDEO &nbsp; L · SALIR'; }
 function recVideo() {
   if (!RP || VREC) return;
   if (!window.MediaRecorder || !canvas.captureStream) { $('rpl').textContent = '● TU NAVEGADOR NO PUEDE GRABAR'; return; }
@@ -1532,9 +1579,9 @@ function recVideo() {
 }
 function stopVideo(cancel) { if (!VREC) return; VREC.cancel = cancel; if (VREC.mr.state !== 'inactive') VREC.mr.stop(); VREC = null; if (RP) rpLabel(); }
 function toggleReplay() {
-  if (RP) { stopVideo(true); clearParts(); for (let i = RP.fi; i < FXL.length; i++) if (FXL[i][1] !== 'p') fxPlay(FXL[i]); RP = null; AU.sfx('replayOut'); document.body.classList.remove('replay'); $('rp').hidden = true; for (const k in pressed) pressed[k] = false; if (REC.length) applyRec(REC[REC.length - 1]); return; }
+  if (RP) { stopVideo(true); clearParts(); for (let i = RP.fi; i < FXL.length; i++) if (FXL[i][1] !== 'p') fxPlay(FXL[i]); RP = null; setLook(0); AU.sfx('replayOut'); document.body.classList.remove('replay'); $('rp').hidden = true; for (const k in pressed) pressed[k] = false; if (REC.length) applyRec(REC[REC.length - 1]); return; }
   if (REC.length < 30) return;
-  RP = { t: REC[0][0], i: 0, shot: -1, st: 0, dt: 0, fi: 0 }; fxRewind(); newShot(); document.body.classList.add('replay'); $('rp').hidden = false; rpLabel();
+  RP = { t: REC[0][0], i: 0, shot: -1, st: 0, dt: 0, fi: 0 }; fxRewind(); newShot(); document.body.classList.add('replay'); $('rp').hidden = false; rpLabel(); setLook(FILT);
   AU.sfx('replayIn');
 }
 // estado para el sonido: coche (o la repetición) + oyente (cámara) + barrio y emisores del mundo
@@ -1666,6 +1713,7 @@ function togglePhoto(on = !PH) {
     const dx = camera.position.x - car.position.x, dz = camera.position.z - car.position.z;
     PH = { yaw: Math.atan2(dx, dz), pitch: .22, dist: clamp(Math.hypot(dx, dz), 4, 30), ptr: new Map(), pd: 0, snap: false };
   } else PH = null;
+  setLook(PH || RP ? FILT : 0);
   document.body.classList.toggle('photo', !!PH); phEl.hidden = !PH;
   for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
   AU.sfx('ui', on ? 'open' : 'close');
@@ -1687,10 +1735,11 @@ canvas.addEventListener('pointermove', e => {
 });
 for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, e => { if (PH) { PH.ptr.delete(e.pointerId); PH.pd = 0; } });
 canvas.addEventListener('wheel', e => { if (PH) PH.dist = clamp(PH.dist * (1 + Math.sign(e.deltaY) * .1), 2.5, 40); }, { passive: true });
-phEl.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'snap') PH.snap = true; else togglePhoto(false); });
+phEl.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'snap') PH.snap = true; else if (b.dataset.a === 'filt') nextFilt(); else togglePhoto(false); });
+$('rpf').addEventListener('click', e => { e.stopPropagation(); if (RP) nextFilt(); });
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
-  if (e.code === 'KeyF') togglePhoto(); else if (PH && e.code === 'Escape') togglePhoto(false); else if (PH && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); PH.snap = true; }
+  if (PH && e.code === 'KeyT') nextFilt(); else if (e.code === 'KeyF') togglePhoto(); else if (PH && e.code === 'Escape') togglePhoto(false); else if (PH && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); PH.snap = true; }
 });
 function savePhoto() {   // se llama justo después de pintar el fotograma: copia el lienzo escalado sin suavizar (píxel nítido)
   const k = Math.max(1, Math.ceil(1080 / canvas.height)), c = document.createElement('canvas'); c.width = canvas.width * k; c.height = canvas.height * k;

@@ -40,6 +40,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;image-renderi
 #rp .bar{position:absolute;left:0;right:0;height:9vh;background:#0f0f1b}
 #rp .bt{top:0} #rp .bb{bottom:0}
 #rp .lbl{position:absolute;top:calc(9vh + 12px);left:16px;color:var(--pink);font-size:16px;text-shadow:0 3px 0 var(--ink);animation:blink 1s steps(2) infinite}
+#rp #rpf{position:absolute;top:calc(9vh + 8px);right:16px;pointer-events:auto;font:400 12px/1 var(--font);padding:9px 12px;border:3px solid var(--ink);background:#fff;color:var(--ink);box-shadow:3px 3px 0 var(--red);cursor:pointer;touch-action:manipulation;min-height:36px}
+#rp #rpf:active{transform:translate(3px,3px);box-shadow:none}
 #rp .ex{position:absolute;bottom:calc(9vh + 12px);right:16px;color:var(--txt);font-size:12px;text-shadow:0 3px 0 var(--ink)}
 @keyframes blink{50%{opacity:0}}
 body.replay .hud{display:none!important}
@@ -252,7 +254,7 @@ button:focus-visible,input:focus-visible,[data-z]:focus-visible{outline:3px soli
 <div class="hud" id="bal" hidden><i id="balN"></i></div>
 <div class="hud" id="combo" hidden><div class="l" id="comboL"></div><div class="n"><span id="comboN"></span><b id="mult"></b></div></div>
 <div class="hud" id="keys"><span><b>W</b> ACELERAR</span><span><b>A D</b> GIRAR</span><span><b>ESPACIO</b> FRENO DE MANO</span><span><b>Q E</b> SALTO Y TRUCOS</span><span><b>A/W/D + Q/E</b> OTROS TRUCOS</span><span><b>S</b> FRENAR</span><span><b>S+W</b> MANUAL</span><span><b>L</b> REPETICIÓN</span><span><b>F</b> FOTO</span><span><b>O</b> REINICIAR PIEZA</span><span><b>TAB</b> MAPA</span><span><b>P</b> REINICIAR</span><span><b>M</b> SONIDO (OFF)</span><span><b>G</b> TALLER</span><span><b>C</b> AJUSTES</span><span><b>H</b> OCULTAR TECLAS</span></div>
-<div id="ph" hidden><div class="ht">MODO FOTO · ARRASTRA PARA GIRAR · RUEDA O PELLIZCO: ZOOM · Q/E ALTURA</div><div class="pb"><button data-a="snap"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h3l1.5-2h3L11 5h3v8H2z"/><circle cx="8" cy="9" r="2.5"/></svg>GUARDAR</button><button data-a="x"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>SALIR</button></div></div>
+<div id="ph" hidden><div class="ht">MODO FOTO · ARRASTRA PARA GIRAR · RUEDA O PELLIZCO: ZOOM · Q/E ALTURA</div><div class="pb"><button data-a="filt" data-filt>FILTRO · ORIGINAL</button><button data-a="snap"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h3l1.5-2h3L11 5h3v8H2z"/><circle cx="8" cy="9" r="2.5"/></svg>GUARDAR</button><button data-a="x"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>SALIR</button></div></div>
 <div class="hud" id="mm"><canvas id="mmc" width="160" height="160"></canvas><div id="mmt"></div><div id="zn"></div></div>
 <div id="map" hidden><div><h2>MAPA</h2><div class="mg"><canvas id="mapc" width="420" height="480"></canvas><div><div id="mapl"></div><p class="mh">1-4 O CLIC: IR A LA ENTRADA DE LA ZONA<br>TAB · CERRAR</p></div></div></div></div>
 <div id="set" hidden><div><h2>AJUSTES</h2>
@@ -270,7 +272,7 @@ button:focus-visible,input:focus-visible,[data-z]:focus-visible{outline:3px soli
   <label>VIBRACIÓN CÁMARA<input type="range" data-k="shake" min="0" max="100" step="10"><output></output></label>
   <div class="sb"><button id="setR">RESTABLECER</button><span>M · SONIDO ON/OFF &nbsp; C · CERRAR</span><button id="setX">CERRAR</button></div>
 </div></div>
-<div id="rp" hidden><div class="bar bt"></div><div class="bar bb"></div><span class="lbl" id="rpl">● REPETICIÓN</span><span class="ex" id="rpx">V · GUARDAR VÍDEO &nbsp; L · SALIR</span></div>
+<div id="rp" hidden><div class="bar bt"></div><div class="bar bb"></div><span class="lbl" id="rpl">● REPETICIÓN</span><span class="ex" id="rpx">T · FILTRO &nbsp; V · GUARDAR VÍDEO &nbsp; L · SALIR</span><button id="rpf" data-filt>FILTRO · ORIGINAL</button></div>
 <div id="start"><div>
   <h1>DRIFT FLIP</h1>
   <p class="tag">LA CIUDAD ES UN SKATEPARK · CAE EN LAS BARRAS AMARILLAS · TOCAR SUELO COBRA EL COMBO</p>
@@ -320,8 +322,8 @@ button:focus-visible,input:focus-visible,[data-z]:focus-visible{outline:3px soli
   <p class="go">HAZ CLIC PARA CONDUCIR</p>
 </div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
-<script type="module" src="src/game.js?v=43"></script>
-<script type="module" src="src/touch.js?v=43"></script>
+<script type="module" src="src/game.js?v=44"></script>
+<script type="module" src="src/touch.js?v=44"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>
