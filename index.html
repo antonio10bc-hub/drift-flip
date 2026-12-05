@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Drift Flip</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/icons/icon-32.png" type="image/png" sizes="32x32">
@@ -13,7 +13,11 @@
 <style>
 :root{--ink:#0f0f1b;--yellow:#e8c870;--rail:#f2c230;--cyan:#8ad8f0;--pink:#d83a4a;--txt:#e8ecdc;--font:'Silkscreen',ui-monospace,Menlo,monospace;color-scheme:dark}
 [hidden]{display:none!important}
-html,body{height:100%;margin:0;overflow:hidden;background:#0f0f1b}
+html,body{height:100%;margin:0;overflow:hidden;background:#0f0f1b;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+/* móvil: sin zoom por doble toque, sin menú de mantener pulsado ni selección de texto */
+body.touch,body.touch *{touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body.touch input{-webkit-user-select:auto;user-select:auto}
+body.touch canvas{touch-action:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
 .hud{position:fixed;pointer-events:none;font-family:var(--font);color:var(--txt);text-shadow:0 3px 0 var(--ink)}
 .box{background:rgba(15,15,27,.82);border:3px solid var(--ink);padding:8px 12px;line-height:1}
@@ -226,8 +230,8 @@ body.replay #tflash,body.replay #tlines{display:none}
   <p class="go">HAZ CLIC PARA CONDUCIR</p>
 </div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
-<script type="module" src="src/game.js?v=38"></script>
-<script type="module" src="src/touch.js?v=38"></script>
+<script type="module" src="src/game.js?v=39"></script>
+<script type="module" src="src/touch.js?v=39"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>

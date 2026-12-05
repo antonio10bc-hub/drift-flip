@@ -12,4 +12,13 @@ if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) {
   }
   document.body.append(box); document.body.classList.add('touch');
   box.addEventListener('contextmenu', e => e.preventDefault());
+  // bloquear gestos nativos de iOS: pellizco de zoom (gesture*), zoom por doble toque y menú contextual
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  let lastEnd = 0;
+  document.addEventListener('touchend', e => {   // dos toques seguidos fuera de botones y campos: no dejar que Safari haga zoom
+    const now = performance.now(); if (now - lastEnd < 350 && !e.target.closest('button,input,select,a,label')) e.preventDefault(); lastEnd = now;
+  }, { passive: false });
+  document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+  addEventListener('contextmenu', e => { if (!e.target.closest('input')) e.preventDefault(); });
 }
