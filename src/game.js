@@ -14,26 +14,49 @@ const canvas = document.getElementById('c');
 const gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 gl.setPixelRatio(1); gl.outputColorSpace = THREE.LinearSRGBColorSpace;
 const target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
+target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+const graded = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+// post a baja resolución (los efectos caen en la rejilla de píxel): contorno tinta por profundidad, brillo de neón, gradación fría/cálida y viñeta
 const post = new THREE.ShaderMaterial({
-  uniforms: { tDiffuse: { value: target.texture }, uSat: { value: 1.06 }, uVig: { value: .28 } },
+  uniforms: { tDiffuse: { value: target.texture }, tDepth: { value: target.depthTexture }, uTex: { value: new THREE.Vector2(1, 1) },
+    uNear: { value: .3 }, uFar: { value: 2000 }, uSat: { value: 1.06 }, uVig: { value: .28 }, uInk: { value: new THREE.Color(INK) } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat, uVig; varying vec2 vUv;
-  void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float l = dot(c, vec3(.299,.587,.114)); c = mix(vec3(l), c, uSat);
-    vec2 d = vUv - .5; c *= 1. - uVig * smoothstep(.28, .75, dot(d, d) * 2.2); gl_FragColor = vec4(c, 1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 uTex; uniform float uNear, uFar, uSat, uVig; uniform vec3 uInk; varying vec2 vUv;
+  float iz(vec2 o){ float z = texture2D(tDepth, vUv + o * uTex).r * 2. - 1.; return ((uFar + uNear) - z * (uFar - uNear)) / (2. * uFar * uNear); }   // 1/distancia: lineal en pantalla sobre planos
+  vec3 hot(vec2 o){ vec3 c = texture2D(tDiffuse, vUv + o * uTex).rgb; float ch = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); return c * smoothstep(.55, .95, max(c.r, max(c.g, c.b))) * smoothstep(.25, .6, ch) * step(.0025, iz(o)); }   // el cielo (sin profundidad) no brilla
+  void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
+    // contorno: laplaciano de 1/z (cero en superficies planas, salta en siluetas y pliegues); solo en el lado cercano, se apaga con la distancia
+    float w = iz(vec2(0.)), lap = iz(vec2(1.,0.)) + iz(vec2(-1.,0.)) + iz(vec2(0.,1.)) + iz(vec2(0.,-1.)) - 4. * w;
+    float dist = 1. / w, e = smoothstep(.08, .18, -lap / w) * (1. - smoothstep(60., 260., dist));
+    c = mix(c, uInk, e * .85);
+    // brillo suave solo en colores vivos y luminosos (barras, neones, turbo); el blanco y el gris no brillan
+    vec3 b = hot(vec2(2.,0.)) + hot(vec2(-2.,0.)) + hot(vec2(0.,2.)) + hot(vec2(0.,-2.)) + (hot(vec2(3.,3.)) + hot(vec2(-3.,3.)) + hot(vec2(3.,-3.)) + hot(vec2(-3.,-3.))) * .6;
+    c += b * .07;
+    float l = dot(c, vec3(.299,.587,.114)); c = mix(vec3(l), c, uSat);
+    c = mix(c, c * c * (3. - 2. * c), .18);   // un punto de contraste
+    c *= mix(vec3(.9,.92,1.06), vec3(1.03,1.01,.98), smoothstep(.15, .8, l));   // sombras frías, luces cálidas
+    vec2 d = vUv - .5; c *= 1. - uVig * smoothstep(.28, .75, dot(d, d) * 2.2); gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }`,
   depthTest: false, depthWrite: false });
+const blit = new THREE.MeshBasicMaterial({ map: graded.texture, depthTest: false, depthWrite: false });
 const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post); quad.frustumCulled = false; postScene.add(quad);
+function present() {
+  gl.setRenderTarget(target); gl.render(scene, camera);
+  quad.material = post; gl.setRenderTarget(graded); gl.render(postScene, postCam);
+  quad.material = blit; gl.setRenderTarget(null); gl.render(postScene, postCam);
+}
 let LINES = 360;
 const HORIZON = new THREE.Color(0xbfe6f4);
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(HORIZON, 150, 700);
 const camera = new THREE.PerspectiveCamera(62, 1, .3, 2000);
 function resize() {
   const w = innerWidth, h = innerHeight; gl.setSize(w, h, false);
-  const th = Math.min(LINES, h); target.setSize(Math.round(th * w / h), th);
+  const th = Math.min(LINES, h), tw = Math.round(th * w / h); target.setSize(tw, th); graded.setSize(tw, th); post.uniforms.uTex.value.set(1 / tw, 1 / th);
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 const sun = new THREE.DirectionalLight(0xfff6e8, 2.2); sun.position.set(-60, 120, 80);
-scene.add(sun, new THREE.HemisphereLight(0xe6eeff, 0x5a4aa8, 1.25));
+const rim = new THREE.DirectionalLight(0x9ab8ff, .45); rim.position.set(70, 40, -90);   // contraluz frío: separa coche y edificios del fondo
+scene.add(sun, rim, new THREE.HemisphereLight(0xe6eeff, 0x5a4aa8, 1.25));
 
 // ---------- materiales ----------
 const grad = new THREE.DataTexture(new Uint8Array([120, 195, 255]), 3, 1, THREE.RedFormat);
@@ -1698,7 +1721,7 @@ function frame(now) {
   updParts(PH || (hitstop > 0 && !RP) ? 0 : RACE.slow > 0 ? dt * .3 : dt);
   if (running) audioFrame(dt);
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
-  gl.setRenderTarget(target); gl.render(scene, camera); gl.setRenderTarget(null); gl.render(postScene, postCam);
+  present();
   if (PH && PH.snap) { PH.snap = false; savePhoto(); }
   requestAnimationFrame(frame);
 }
