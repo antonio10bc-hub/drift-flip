@@ -1,7 +1,7 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=13';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt } from './city.js?v=17';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt } from './city.js?v=18';
 THREE.ColorManagement.enabled = false;
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;   // a - b en (-π, π]
@@ -613,6 +613,34 @@ function snapRail(dt) {
     // eje de apoyo: delantero, centro o trasero según dónde cae la barra (en paralelo: cayendo en picado = morro, a medio truco = cola)
     let axle = Math.abs(cr) < .35 ? (S.trick && !S.trick.done ? -1.4 : S.vy < -8 ? 1.4 : 0) : off > .7 ? 1.4 : off < -.7 ? -1.4 : 0;
     if (S.trick && !S.trick.done) { if (S.trick.t / S.trick.T.dur < .5) continue; finishTrick(); }
+    grabRail(r, t, q, axle, yb); return true;
+  }
+  return false;
+}
+// auto-enganche: yendo rápido y alineado hacia una barra (p. ej. saliendo de una rampa), se sube sola en vez de chocar
+function autoRail() {
+  if (S.railCd > 0 || S.grind || S.wall || S.lip || S.mag) return false;
+  const sp = Math.hypot(S.vx, S.vz); if (sp < 9) return false;
+  if (S.trick && !S.trick.done && S.trick.t / S.trick.T.dur < .5) return false;
+  const vx = S.vx / sp, vz = S.vz / sp;
+  for (const r of rails) {
+    if (r === S.skipRail || r.sky) continue;
+    for (const ahead of [0, 1.2, 2.4]) {   // centro y morro: en barras empinadas el morro tropieza antes de que el centro llegue
+      const px = S.x + vx * ahead, pz = S.z + vz * ahead, n = railNear(r, px, pz); if (!n || n.d > 1.4) continue;
+      const q = railAt(r, n.s), cr = q.dx * vz - q.dz * vx; if (Math.abs(cr) > .5) continue;
+      const vd = S.vx * q.dx + S.vz * q.dz, dir = Math.sign(vd);
+      if (!r.closed && (dir > 0 ? r.len - n.s : n.s) < 2) continue;   // queda barra por delante
+      const t = r.closed ? n.s - dir * ahead : clamp(n.s - dir * ahead, .3, r.len - .3), q0 = railAt(r, t), yb = q0.h - .25;
+      const rel = q.h - S.y; if (rel < -1.2 || rel > 2.4 || yb - S.y > 1.6) continue;   // a la altura del coche: ni muy alta ni ya por debajo
+      if (S.trick && !S.trick.done) finishTrick();
+      grabRail(r, t, q0, 0, yb); return true;
+    }
+  }
+  return false;
+}
+function grabRail(r, t, q, axle, yb) {
+  const Fx = Math.sin(S.yaw), Fz = Math.cos(S.yaw);
+  {
     const vd = S.vx * q.dx + S.vz * q.dz; let dir = Math.sign(vd);
     if (Math.abs(vd) < 3) dir = Math.sign(Math.sin(S.yaw) * q.dx + Math.cos(S.yaw) * q.dz) || 1;
     const railYaw = Math.atan2(q.dx * dir, q.dz * dir), a = angDiff(S.yaw, railYaw), slide = Math.abs(a) > .75 && Math.abs(a) < 2.4;
@@ -628,9 +656,7 @@ function snapRail(dt) {
     if (r.boss) { pop('¡ENCIMA DEL JEFE!', '#d83a4a'); addCombo('JEFE', 400); } else if (r.sky) pop('BARRA INFINITA', '#ffd23a');
     S.compV += 2; S.trauma = Math.min(1, S.trauma + .15);
     blip(900, 400, .15, 'square', .3);
-    return true;
   }
-  return false;
 }
 function finishTrick() { const T = S.trick.T; S.trick.done = true; const p = addCombo(T.name, T.pts); showTrick(T.name + (p < T.pts ? ' ↓' : ''), p); S.sinceDone = 0; }
 // ---- manual: S+W en el suelo, el coche va a dos ruedas y mantiene vivo el combo ----
@@ -768,7 +794,8 @@ function step(dt) {
 
     // movimiento con colisiones por ejes
     const ox = S.x, oz = S.z, nx = S.x + S.vx * dt, nz = S.z + S.vz * dt;
-    if (!S.grounded && blocked(nx, nz) && tryWall(nx, nz)) { /* entra en wallride */ }
+    if (autoRail()) { /* se sube a la barra */ }
+    else if (!S.grounded && blocked(nx, nz) && tryWall(nx, nz)) { /* entra en wallride */ }
     else if (!blocked(nx, nz)) { S.x = nx; S.z = nz; }
     else if (!blocked(nx, S.z)) { S.x = nx; hitImp = Math.abs(S.vz); S.vz *= -.3; }
     else if (!blocked(S.x, nz)) { S.z = nz; hitImp = Math.abs(S.vx); S.vx *= -.3; }
