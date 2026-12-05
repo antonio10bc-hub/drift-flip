@@ -154,13 +154,15 @@ body.replay #tflash,body.replay #tlines{display:none}
 #spd{font-size:34px}#spd small{color:var(--red)}#spd small::after,#pts>small:first-child::after{content:' スピード';font-size:9px}#pts>small:first-child::after{content:' ポイント'}
 #pts{font-size:24px}#pts small{color:var(--red)}#best{color:#555!important}
 #lets i{color:#bbb}#lets i.g{color:#fff;background:var(--ink);padding:0 1px}
-#trick{font-size:44px;color:#fff;font-style:oblique 10deg;text-shadow:5px 5px 0 var(--red)}
-#trick small{display:inline-block;-webkit-text-stroke:0;text-shadow:none;background:var(--ink);color:#fff;font-size:16px;padding:4px 12px;margin-top:8px}
-#drift{font-size:30px}#drift:not(:empty)::before{content:'ドリフト';display:block;font-size:11px;-webkit-text-stroke:3px var(--ink);color:var(--red)}
-#pop{font-size:34px;-webkit-text-stroke:6px var(--ink);text-shadow:4px 4px 0 var(--ink)}
+#trick{font-size:clamp(18px,3.6vw,30px);color:#fff;font-style:oblique 10deg;text-shadow:3px 3px 0 var(--red);-webkit-text-stroke:4px var(--ink)}
+#trick small{display:inline-block;-webkit-text-stroke:0;text-shadow:none;background:var(--ink);color:#fff;font-size:12px;padding:3px 8px;margin-top:5px}
+#drift{font-size:clamp(15px,3vw,24px);-webkit-text-stroke:4px var(--ink)}
+#pop{font-size:clamp(16px,3.2vw,26px);-webkit-text-stroke:4px var(--ink);text-shadow:2px 2px 0 var(--ink)}
 #combo::before{content:'コンボ';display:block;font-size:11px;color:var(--red);-webkit-text-stroke:3px var(--ink);margin-bottom:3px}
 #combo .l{display:inline-block;-webkit-text-stroke:0;background:var(--ink);color:#fff;padding:4px 10px;font-size:12px}
-#combo .n{font-size:32px;color:#fff;margin-top:6px}#mult{font-size:44px;color:var(--red);-webkit-text-stroke:6px var(--ink)}
+#combo .n{font-size:clamp(18px,3.2vw,26px);color:#fff;margin-top:4px;-webkit-text-stroke:4px var(--ink)}#mult{font-size:clamp(22px,4vw,34px);color:var(--red);-webkit-text-stroke:5px var(--ink)}
+#zn{display:inline-block;margin-top:6px;background:var(--ink);color:#fff;-webkit-text-stroke:0;font-size:12px;padding:5px 10px;opacity:0;transition:opacity .35s}#zn.on{opacity:1}
+@media (max-width:700px),(max-height:500px){#combo .l{font-size:10px;padding:3px 7px}#combo::before{display:none}#spd{font-size:22px}#pts{font-size:16px;padding:6px 9px}#pts small{font-size:8px}#mm{top:calc(max(12px,env(safe-area-inset-top,0px)) + 74px)}#mmc{width:112px;height:112px}#zn{position:fixed;left:50%;right:auto;top:calc(max(12px,env(safe-area-inset-top,0px)) + 54px);transform:translateX(-50%);margin:0;white-space:nowrap;font-size:11px}}
 #bal{background:linear-gradient(90deg,var(--red) 0 15%,#9a9a9a 15% 35%,#fff 35% 65%,#9a9a9a 65% 85%,var(--red) 85%)}#bal i{background:var(--ink);border-color:#fff}
 #keys span{background:var(--paper);color:var(--ink);border:2px solid var(--ink);-webkit-text-stroke:0}#keys b{color:var(--red)}
 #mmc{border-color:var(--ink);box-shadow:4px 4px 0 var(--red)}#mmt{color:#fff;-webkit-text-stroke:4px var(--ink)}
@@ -204,7 +206,7 @@ body #circ button.ex{color:#fff;background:var(--red)}
 <div class="hud" id="combo" hidden><div class="l" id="comboL"></div><div class="n"><span id="comboN"></span><b id="mult"></b></div></div>
 <div class="hud" id="keys"><span><b>W</b> ACELERAR</span><span><b>A D</b> GIRAR</span><span><b>ESPACIO</b> FRENO DE MANO</span><span><b>Q E</b> SALTO Y TRUCOS</span><span><b>A/W/D + Q/E</b> OTROS TRUCOS</span><span><b>S</b> FRENAR</span><span><b>S+W</b> MANUAL</span><span><b>L</b> REPETICIÓN</span><span><b>F</b> FOTO</span><span><b>O</b> REINICIAR PIEZA</span><span><b>TAB</b> MAPA</span><span><b>P</b> REINICIAR</span><span><b>M</b> SONIDO (OFF)</span><span><b>G</b> TALLER</span><span><b>C</b> AJUSTES</span><span><b>H</b> OCULTAR TECLAS</span></div>
 <div id="ph" hidden><div class="ht">MODO FOTO · ARRASTRA PARA GIRAR · RUEDA O PELLIZCO: ZOOM · Q/E ALTURA</div><div class="pb"><button data-a="snap">📷 GUARDAR</button><button data-a="x">✕ SALIR</button></div></div>
-<div class="hud" id="mm"><canvas id="mmc" width="160" height="160"></canvas><div id="mmt"></div></div>
+<div class="hud" id="mm"><canvas id="mmc" width="160" height="160"></canvas><div id="mmt"></div><div id="zn"></div></div>
 <div id="map" hidden><div><h2>MAPA</h2><div class="mg"><canvas id="mapc" width="420" height="480"></canvas><div><div id="mapl"></div><p class="mh">1-4 O CLIC: IR A LA ENTRADA DE LA ZONA<br>TAB · CERRAR</p></div></div></div></div>
 <div id="set" hidden><div><h2>AJUSTES</h2>
   <h3>VOLUMEN</h3>
@@ -271,8 +273,8 @@ body #circ button.ex{color:#fff;background:var(--red)}
   <p class="go">HAZ CLIC PARA CONDUCIR</p>
 </div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
-<script type="module" src="src/game.js?v=40"></script>
-<script type="module" src="src/touch.js?v=40"></script>
+<script type="module" src="src/game.js?v=41"></script>
+<script type="module" src="src/touch.js?v=41"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>
