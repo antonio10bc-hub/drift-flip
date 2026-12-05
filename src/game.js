@@ -17,7 +17,7 @@ const target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilte
 target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
 const graded = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
 // post a baja resolución (los efectos caen en la rejilla de píxel): contorno tinta por profundidad, brillo de neón, gradación,
-// acabado gouache (color en pocos niveles + grano de papel) y, en foto/repetición, filtros (trama manga, risografía...)
+// opcionales (posterizado + grano de papel) y, en foto/repetición, filtros (trama manga, risografía...)
 const V3 = (x, y, z) => ({ value: new THREE.Vector3(x, y, z) }), F = v => ({ value: v });
 const post = new THREE.ShaderMaterial({
   uniforms: { tDiffuse: F(target.texture), tDepth: F(target.depthTexture), uTex: F(new THREE.Vector2(1, 1)), uNear: F(.3), uFar: F(2000), uInk: F(new THREE.Color(INK)),
@@ -102,13 +102,14 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.Sha
     if (vD.y < 0.) c = uHor; gl_FragColor = vec4(c, 1.); }` }));
 scene.add(sky);
 
-// ---------- estilo: gouache por defecto; filtros para el modo foto y la repetición (T o botón) ----------
+// ---------- estilo: pastel de mañana por defecto; filtros para el modo foto y la repetición (T o botón) ----------
 const LOOK0 = { sat: 1.06, vig2: 0, con: .18, lift: 0, bloom: .07, inkA: .85, inkW: 1, post: 0, half: 0, riso: 0, grain: 0, desat: 0, sh: [.9, .92, 1.06], hi: [1.03, 1.01, .98], tint: [1, 1, 1], ink: INK,
   sun: [0xfff6e8, 2.2, -60, 120, 80], rim: [0x9ab8ff, .45], hemi: [0xe6eeff, 0x5a4aa8, 1.25], fog: [0xbfe6f4, 150, 700], grad: [120, 195, 255],
   sky: [[.75, .9, .96], [.35, .72, .94], [.11, .31, .77], [1, .96, .8], [1, .85, .5]], sunDir: [-.45, .38, .8] };
 const skyOf = (h, m, t, s) => [h, m, t, s, s];
 const LOOKS = [
-  ['ORIGINAL', { post: 5, grain: .07, sat: 1.12, con: .1, lift: .03, sh: [.95, .93, 1.05], hi: [1.04, 1.02, .96] }],   // gouache: color en pocos niveles + papel
+  ['ORIGINAL', { grad: [160, 210, 255], hemi: [0xfff0f6, 0x9a8ad0, 1.6], sun: [0xfff0e0, 1.8, -60, 120, 80], lift: .08, sat: .85, con: 0, sh: [.98, .96, 1.06], hi: [1.04, 1, 1], inkA: .55,   // pastel de mañana
+    fog: [0xf4e2ec, 90, 520], sky: skyOf([.96, .88, .92], [.72, .8, .96], [.5, .62, .92], [1, .95, .85]) }],
   ['GOLDEN HOUR', { sun: [0xffb070, 2.6, -140, 35, 40], rim: [0x8a70ff, .9], hemi: [0xffd8b0, 0x6a3a90, 1.0], fog: [0xf0b890, 120, 600], sh: [.88, .84, 1.08], hi: [1.08, 1.0, .9], sat: 1.12, bloom: .12,
     sky: skyOf([.98, .72, .52], [.82, .62, .72], [.32, .3, .62], [1, .78, .45]), sunDir: [-.85, .12, .5] }],
   ['SYNTHWAVE', { sun: [0xff7aa8, 2.2, -140, 30, 40], rim: [0x40e0ff, 1.3], hemi: [0xff9ad0, 0x3a1070, .9], fog: [0xd05aa0, 90, 520], sat: 1.25, bloom: .22, con: .25, sh: [.85, .75, 1.15], hi: [1.08, .95, 1.0],

@@ -1,6 +1,6 @@
 # Drift Flip
 
-Juego de coches voxel que derrapan, grindean y hacen trucos como un skate, en una ciudad que es un skatepark gigante. Estilo visual basado en Imperium (Three.js, toon de 3 tonos, contorno tinta, render pixelado a 360 líneas; post a baja resolución con contorno tinta por profundidad, brillo en colores vivos, gradación sombras frías / luces cálidas y acabado gouache: valor en pocos escalones + grano de papel).
+Juego de coches voxel que derrapan, grindean y hacen trucos como un skate, en una ciudad que es un skatepark gigante. Estilo visual basado en Imperium (Three.js, toon de 3 tonos, contorno tinta, render pixelado a 360 líneas; post a baja resolución con contorno tinta por profundidad, brillo en colores vivos, gradación sombras frías / luces cálidas; por defecto luz pastel de mañana, con negros levantados y niebla rosada).
 
 Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
 
