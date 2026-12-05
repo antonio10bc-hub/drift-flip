@@ -572,7 +572,7 @@ addEventListener('blur', () => { for (const k in K) K[k] = false; });
 
 // ---------- sonido (src/audio.js): todo sintetizado, posicional, con firma propia para cada acción ----------
 const AU = makeAudio();
-const railMat = r => r.sky ? 2 : r.np && !r.boss ? 1 : r.moving && !r.boss ? 3 : 0;   // 0 metal · 1 cable · 2 barra infinita · 3 camión
+const railMat = r => r.sky ? 2 : r.np && !r.boss && !r.metal ? 1 : r.moving && !r.boss ? 3 : 0;   // 0 metal · 1 cable · 2 barra infinita · 3 camión
 const trickAxis = T => T.roll && T.yaw ? 'cork' : T.roll ? 'roll' : T.pitch ? 'pitch' : 'yaw';
 const brkKind = o => o.cols[1] === 0xfff2c0 ? 'lamp' : o.cols[2] === 0xe8c870 ? 'crate' : o.cols[1] === 0x2a2a36 ? 'drum' : o.h > 3 ? 'tree' : 'bush';
 
@@ -633,7 +633,7 @@ const elBest = $('best');
 function saveBest() { try { localStorage.setItem('driftflip.best', JSON.stringify(BEST)); } catch (e) {} elBest.textContent = 'RÉCORD ' + fmt(BEST.score) + ' · COMBO ' + fmt(BEST.combo); }
 saveBest(); addEventListener('pagehide', saveBest);
 // trucos repetidos dentro del combo valen menos (100 %, 50 %, 25 %, 10 %) y desde la 3.ª vez no suben el multiplicador
-const REP = [1, .5, .25, .1];
+const REP = [1, .5, .25, .1], BANK_GRACE = .45;   // s en suelo plano antes de cobrar el combo
 function addCombo(name, pts) {
   if (!S.combo) S.combo = { items: [], pts: 0, mult: 0 };
   const n = S.combo.items.filter(i => i === name).length; pts = Math.round(pts * REP[Math.min(n, 3)]);
@@ -686,8 +686,10 @@ function startTrick(id) {
     const fromRail = !!S.grind;
     // desde la barra conserva la inercia de la barra (también la vertical: en una cuesta arriba sigue subiendo con ella)
     S.vy = Math.max(11.5, G * T.dur * .56) + (fromRail ? S.vy : 0); S.grounded = false; S.compV -= 3.5; S.trauma = Math.min(1, S.trauma + .2);
-    if (fromRail) {
-      S.grind = null; S.railCd = .2; S.railTrick = true;
+    if (fromRail) {   // con A/D (o un barrel roll) el salto sale de lado: así se cambia a la barra paralela
+      const sl = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0), f = sl ? -sl : (T.lat || 0);
+      if (f) { const sp = Math.hypot(S.vx, S.vz) || 1, rx2 = -S.vz / sp, rz2 = S.vx / sp; S.vx += rx2 * f * 6.5; S.vz += rz2 * f * 6.5; }   // lateral respecto a la marcha por la barra (no al morro: en slides va de lado)
+      S.lastRail = S.grind.r; S.grind = null; S.railCd = .2; S.railTrick = true;
     }
     else { S.railTrick = false; if (S.drifting && S.driftT > 1.1 && !S.combo) addCombo('DRIFT', Math.round(S.driftScore)); if (T.lat) { S.vx += rx * T.lat * 7.5; S.vz += rz * T.lat * 7.5; } dustRing(S.x, S.y, S.z, 16, 7); if (S.drifting) endDrift(true); }
     AU.sfx('jump'); AU.sfx('trick', trickAxis(T));
@@ -752,7 +754,8 @@ function grabRail(r, t, q, axle, yb) {
     if (S.trick) {   // truco cayendo en barra = acelerón (más fuerte si saltaste desde la propia barra)
       spd = Math.min(75, spd + (S.railTrick ? 11 : 6)); S.boost = .7; pop('¡ACELERÓN!', '#ff1f3d'); AU.sfx('railBoost');
     }
-    S.railTrick = false; S.skipRail = null; awardSpin();
+    if (S.lastRail && S.lastRail !== r) { const p = addCombo('TRANSFER', 300); showTrick('¡TRANSFER!', p); S.trauma = Math.min(1, S.trauma + .15); }   // de una barra a otra sin tocar el suelo
+    S.lastRail = null; S.railTrick = false; S.skipRail = null; awardSpin();
     S.grind = { r, dir, t, spd, slide, side: Math.sign(a) || 1, back: Math.abs(a) >= 2.4, axle, bal: rnd(-.2, .2), balV: rnd(-.6, .6), time: 0 };
     S.trick = null; S.vflip = null; S.grounded = false; S.vy = 0; S.x = q.x - Fx * axle; S.z = q.z - Fz * axle; S.y = yb; S.drifting = false;
     const GN = axle > 0 ? (slide ? 'NOSESLIDE' : 'NOSEGRIND') : axle < 0 ? (slide ? 'TAILSLIDE' : '5-0 GRIND') : (slide ? 'BOARDSLIDE' : 'GRIND');
@@ -857,11 +860,11 @@ function step(dt) {
       const k = Math.sign(g.bal) * 6; S.grind = null; S.vy = 4; S.railCd = .5; S.vx += rx * k; S.vz += rz * k;
       S.trauma = .8; loseCombo(); pop('¡TE CAÍSTE!', '#ff1f3d'); AU.sfx('grindFall');
     } else if (pressed.Space) {   // bajarse de la barra
-      S.grind = null; S.vy = 7; S.railCd = .3; const k = -sIn * 7; S.vx += rx * k; S.vz += rz * k; AU.sfx('grindOff');
+      const sp = Math.hypot(S.vx, S.vz) || 1, k = -sIn * 7; S.lastRail = r; S.grind = null; S.vy = 7; S.railCd = .3; const ux = -S.vz / sp, uz = S.vx / sp; S.vx += ux * k; S.vz += uz * k; AU.sfx('grindOff');
     } else if (r.link && g.t >= r.len) {   // la barra-ascensor desemboca en la barra infinita
       const L = r.link, n = railNear(L, S.x, S.z), q2 = railAt(L, n.s); g.r = L; g.t = n.s; g.dir = Math.sign(S.vx * q2.dx + S.vz * q2.dz) || 1;
       pop('BARRA INFINITA', '#fff'); addCombo('CIELO', 300); AU.sfx('sky');
-    } else if (!r.closed && (g.t <= 0 || g.t >= r.len)) { S.grind = null; S.vy = 3.5 + Math.max(0, S.vy); S.railCd = .25; AU.sfx('grindOff'); }
+    } else if (!r.closed && (g.t <= 0 || g.t >= r.len)) { S.lastRail = r; S.grind = null; S.vy = 3.5 + Math.max(0, S.vy); S.railCd = .25; AU.sfx('grindOff'); }
   } else if (S.mag) {
     magStep(dt);
   } else if (S.wall) {
@@ -967,7 +970,8 @@ function step(dt) {
     if (slip < .1 || spd < 5 || vf < 1 || (slip > 1.35 && !hb)) { S.noDrift += dt; if (S.noDrift > .25) endDrift(true); } else S.noDrift = 0;
   }
   S.slip = S.drifting ? slip : 0;
-  if (S.combo && S.grounded && !S.drifting && !S.manual && !S.lip && !S.grind) { const [gx, gz] = gradH(S.x, S.z); if (gx * gx + gz * gz < .1) bankCombo(); }
+  // tocar suelo plano cobra el combo, pero con un margen: da tiempo a enlazar con la barra, el salto o el manual siguiente
+  if (S.combo && S.grounded && !S.drifting && !S.manual && !S.lip && !S.grind) { const [gx, gz] = gradH(S.x, S.z); if (gx * gx + gz * gz < .1) { S.bankT = (S.bankT || 0) + dt; if (S.bankT > BANK_GRACE) bankCombo(); } } else S.bankT = 0;
   const tT = S.turboT || 0, lvl = !S.drifting ? 0 : tT > TB_HI ? 2 : tT > TB_LO ? 1 : 0;
 
   // suspensión, inclinación con la superficie y squash
@@ -1089,7 +1093,7 @@ function step(dt) {
   turboHud(lvl);
   popT -= dt; if (popT > -.5) { setSty(elPop, 'opacity', String(clamp(popT * 2, 0, 1))); setSty(elPop, 'transform', `translateX(-50%) translateY(${(-(1.4 - Math.max(0, popT)) * 20).toFixed(1)}px) scale(${(1 + Math.max(0, popT - 1.1) * 1.5).toFixed(3)})`); }
   if (elCombo.hidden !== !S.combo) elCombo.hidden = !S.combo;
-  if (S.combo) { setTxt(elComboL, S.combo.items.slice(-4).join(' + ')); setTxt(elComboN, fmt(S.combo.pts)); setTxt(elMult, '×' + S.combo.mult); setSty(elMult, 'transform', `scale(${(1 + S.multBump * .7).toFixed(3)})`); }
+  if (S.combo) { setSty(elCombo, 'opacity', S.bankT > 0 && Math.sin(performance.now() / 45) > 0 ? '.55' : '1'); setTxt(elComboL, S.combo.items.slice(-4).join(' + ')); setTxt(elComboN, fmt(S.combo.pts)); setTxt(elMult, '×' + S.combo.mult); setSty(elMult, 'transform', `scale(${(1 + S.multBump * .7).toFixed(3)})`); }
   S.multBump = Math.max(0, S.multBump - dt * 4);
   trickT -= dt; if (trickT > -.5) { setSty(elTrick, 'opacity', String(clamp(trickT * 2.5, 0, 1))); setSty(elTrick, 'transform', `translateX(-50%) scale(${(1 + Math.max(0, trickT - 1) * 2.5).toFixed(3)})`); }
   const bm = S.grind || S.manual || S.lip; if (elBal.hidden !== !bm) elBal.hidden = !bm; if (bm) { setSty(elBalN, 'left', (50 + clamp(bm.bal, -1, 1) * 50).toFixed(1) + '%'); setSty(elBalN, 'background', Math.abs(bm.bal) > .7 ? '#d83a4a' : '#f4f4e8'); }
@@ -1105,7 +1109,7 @@ function land(h) {
     if (d < 0) { v3.addScaledVector(n, -d); S.vx = v3.x; S.vz = v3.z; S.gvy = Math.min(0, v3.y); imp = -d; }
   }
   if (S.vflip) S.yaw = S.vflip.from + S.vflip.dir * Math.PI;
-  S.y = h; S.vy = 0; S.grounded = true; S.vflip = null;
+  S.y = h; S.vy = 0; S.grounded = true; S.vflip = null; S.lastRail = null;
   if (S.slam) { S.slam = false; S.trauma = 1; S.compV += 2; dustRing(S.x, S.y, S.z, 24, 14, .5); AU.sfx('slam'); }
   const bad = S.trick && !S.trick.done && S.trick.t / S.trick.T.dur < .82;
   S.compV += clamp(imp, 0, 30) * .09; S.trauma = Math.min(1, S.trauma + clamp(imp / 30, .1, .6));
@@ -1118,7 +1122,7 @@ function land(h) {
   if (!bad && S.combo) {
     if ((K.KeyW || K.ArrowUp) && (K.KeyS || K.ArrowDown) && sp > 6) manualStart();
     else if (K.Space && Math.abs(S.sSm) > .3 && sp > 8) driftLink();   // caer derrapando enlaza el combo con el derrape
-    else bankCombo();
+    // si no, se cobra tras BANK_GRACE en suelo plano (en step)
   }
   else if (!bad && S.airT > .7) { const pts = Math.round(S.airT * 200); score += pts; pop('AIRE +' + pts, '#fff'); }
   S.trick = null; S.airT = 0;
@@ -1668,7 +1672,7 @@ EX = (() => {
   };
   // ---- rampas hidráulicas: planas en la calle; se levantan cuando te acercas ----
   const cand = [];
-  for (const c of [-40, 40]) for (let t = -168; t <= 168; t += 12) {
+  for (const c of [-120, -40, 40, 120]) for (let t = -168; t <= 168; t += 12) {
     if (Math.abs(Math.abs(t) - 40) < 18) continue;
     const dir = (t / 12 | 0) % 2 ? 1 : -1;
     if (!busy(c, t, 7)) cand.push({ x: c, z: t, yaw: dir > 0 ? 0 : Math.PI });

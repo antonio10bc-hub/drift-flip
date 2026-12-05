@@ -2,7 +2,7 @@
 // Todo el decorado estático se fusiona en pocas mallas (color por vértice) para no disparar las llamadas de dibujo.
 import * as THREE from 'three';
 
-const TAU = Math.PI * 2, rnd = (a = 0, b = 1) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0];
+const TAU = Math.PI * 2, rnd = (a = 0, b = 1) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const INK = 0x0f0f1b;
 
 // ---------- fusión de cajas en una sola geometría ----------
@@ -168,10 +168,21 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const P = {
     barras: { t: 'S', f() { ramp(0, -14, 0, 6, 7, 1.5); rail([[-7, -20, 1], [-5, 0, 1], [-8, 22, 1]]); rail([[7, -20, 1.3], [8, 22, 1.3]]); for (let i = 0; i < 6; i++) cone(i % 2 ? 2.5 : -2.5, 4 + i * 4); } },
     hueco: { t: 'S', f() { ramp(0, -26, 0, 8, 10, 2.4); ramp(0, 26, Math.PI, 8, 10, 2.4); rail([[0, -10, 1.3], [0, 10, 1.3]]); rail(arc(-30, 0, 18, -.6, .6, 1, 1, 10)); } },
-    halfpipe: { t: 'S', f() { qp(6, 0, Math.PI / 2, 40, 9); qp(-6, 0, -Math.PI / 2, 40, 9); } },
+    halfpipe: { t: 'S', f() {   // EL half pipe (el único del mapa): a tamaño real, paredes de 9,4 m, cubiertas con barra y rampas laterales para entrar desde arriba
+      K = 1; const R = 13, Hc = R - Math.sqrt(R * R - (R * .96) ** 2);
+      qp(6, 0, Math.PI / 2, 52, R); qp(-6, 0, -Math.PI / 2, 52, R);
+      for (const sd of [1, -1]) {
+        platform(sd * 23.7, 10, 4.5, 32, Hc);                                    // cubierta (prolonga la del labio)
+        ramp(sd * 23.7, -26, 0, 4.5, 20, Hc, 0, GR, false);                      // subida a la cubierta: desde arriba se entra en el tubo con velocidad
+        rail([[sd * 25, -4, Hc + 1], [sd * 25, 24, Hc + 1]]);                    // barra a lo largo de la cubierta
+      }
+    } },
     mega: { t: 'S', f() { ramp(0, -29, 0, 12, 27, 9); ramp(0, 29, Math.PI, 16, 17, 6, 0, GR, false); rail([[-13, -12, 1.2], [-15, 4, 1.2], [-13, 18, 1.2]]); rail([[13, -12, 1.2], [13, 18, 1.2]]); } },
     terrazas: { t: 'T', f() { ramp(0, -28, 0, 10, 14, 4, 0, GR, false); platform(0, -4, 20, 20, 4); rail([[-6, 2, 5.1], [8, 2, 5.1], [20, 3, 2.6], [29, 5, 1.2]]); rail([[-14, -16, 1.3], [-16, 0, 1.3], [-12, 14, 1.3]]); } },
-    bol: { t: 'T', f() { qp(-12, 4, -Math.PI / 2, 36, 8); qp(4, 12, 0, 36, 8); ramp(-2, -24, 0, 6, 6, 1.4); rail(corner(20)); } },
+    piramide: { t: 'T', f() {   // funbox: sube, cruza la plataforma y salta hacia la salida; barra que baja por un costado
+      ramp(2, -17, 0, 8, 8, 2.6, 0, GR, false); platform(2, -2, 14, 14, 2.6); ramp(9, -2, Math.PI / 2, 8, 5, 1.4, 2.6);
+      rail([[-4.4, -7, 3.6], [-4.4, 5, 3.6], [-4.4, 16, 1.2]]); rail(corner(22)); for (let i = 0; i < 4; i++) cone(-14 + i * 3, 18);
+    } },
     arco: { t: 'T', f() { ramp(0, -26, 0, 6, 6, 1.4); rail(arc(32, -32, 26, Math.PI * .97, Math.PI * .53, 1, 1.6, 18)); rail([[-14, -10, .9], [-12, 4, .9], [-15, 18, .9]]); solid(16, .45, 4, 0xc4c4cc, -4, 24); } },
     escalera: { t: 'T', f() { ramp(0, -30, 0, 8, 8, 3, 0, GR, false); platform(0, -14, 20, 16, 3); ramp(4, -6, 0, 8, 7, 3, 3, GR, false); platform(4, 8, 18, 14, 6); rail([[9, 12, 7], [20, 12, 4], [29, 12, 1.2]]); rail([[-14, -20, 1.2], [-14, 14, 4]]); } },
     aro: { t: 'T', f() { ramp(-12, -13, 0, 6, 18, 6, 0, GR, false); platform(-12, 12, 14, 14, 6); rail([[-6, 12, 6.6], [8, 12, 4], [28, 12, 1.2]]); rail(corner(24)); } },
@@ -190,8 +201,45 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       lamp(10, -10); lamp(10, 10);
     } },
     dobla: { t: 'S', f() { anchors.push({ type: 'bend', ...T }); } },
+    obras: { t: 'S', f() {   // obra: andamio con viga-barra que baja a la calle, segundo andamio, conos y palés
+      ramp(-12, -24, 0, 7, 9, 4, 0, GR, false); platform(-12, -6, 10, 18, 4);
+      for (const x of [-16.6, -7.4]) { deco(.3, .3, 18.4, 0xe8b02e, x, 7, -6, 0, false); for (const z of [-14.6, 2.6]) deco(.4, 7, .4, 0xe8b02e, x, 3.5, z, 0, false); }   // tubos del andamio
+      rail([[-8, 2, 5.1], [6, 8, 5.1], [14, 18, 2.8], [16, 27, 1.2]]);   // viga: del andamio a la calle
+      ramp(14, -24, 0, 6, 8, 2.6, 0, DK, false); platform(14, -10, 8, 12, 2.6); deco(8.2, .5, 12.2, 0xe8b02e, 14, 2.1, -10, 0, false);
+      for (let i = 0; i < 5; i++) cone(4, -18 + i * 5); crates(-24, 18, 3); drums(22, 18);
+    } },
+    parking: { t: 'S', f() {   // aparcamiento de dos plantas: rampa a cada planta, barandilla de arriba = grind largo hasta la calle; coches aparcados abajo
+      ramp(-10, -30, 0, 10, 9, 4, 0, GR, false); platform(-10, -1, 16, 40, 4);
+      ramp(-10, -9, 0, 8, 9, 4, 4, DK, false); platform(-10, 9, 16, 18, 8);
+      for (const y of [1.6, 5.6]) decoR(16 * K + .14, .8, 40 * K + .14, 0x3a4a6a, -10, y, -1, 0, false);   // huecos de la fachada
+      rail([[-2.5, 1, 9.1], [-2.5, 16, 9.1], [4, 24, 5], [6, 30, 1.2]]);
+      ramp(-10, 19, 0, 10, 4, 1.4, 4);   // trampolín al final de la planta baja
+      ramp(10, -26, 0, 6, 6, 1.8); for (const z of [-14, -6, 2, 10]) { solid(2.2, 1.4, 4.6, pick(CONT), 10, z); deco(2, .5, 2.4, 0x2a3a5a, 10, 1.65, z - .3, 0, false); }   // salta por encima de los coches
+    } },
+    escaleras: { t: 'S', f() {   // escalinata: sube por la rampa y baja grindando las barandillas; bordillos a los lados de la plaza
+      platform(0, 4, 30, 16, 2.4); ramp(0, -14, 0, 9, 10, 2.4, 0, GR, false);
+      ramp(0, 24, Math.PI, 16, 12, 2.4, 0, [0xc4c4cc, 0x9a9aa4], false);
+      for (const x of [-7, 7]) rail([[x, 11, 3.4], [x, 24, 1.1]]);
+      for (const x of [-14.2, 14.2]) rail([[x, -3, 3.3], [x, 11, 3.3]]);
+      solid(3, 4, 3, 0xd8d0c0, -9, 4, 2.4); building(-27, 2, 8, 44, rnd(30, 60)); building(27, -2, 8, 44, rnd(30, 60)); lamp(-12, -18); lamp(12, -18);
+    } },
+    fuente: { t: 'T', f() {   // plaza con fuente: aro de barra alrededor del agua y barra larga que sigue la curva por fuera
+      ramp(0, -24, 0, 6, 6, 1.6);
+      solid(5, 1, 5, 0xd8d0c0, 17, -17); deco(4.2, .2, 4.2, 0x8ad8f0, 17, 1.05, -17, 0, false, true); deco(1, 3, 1, 0xd8d0c0, 17, 2.5, -17);
+      rail(arc(17, -17, 7, 0, TAU, 1, 1, 28)); rail(corner(40));
+      building(-22, 22, 18, 18, rnd(40, 75)); tree(-6, 4); tree(4, 14); lamp(26, 12); lamp(-14, -14);
+    } },
+    mercado: { t: 'T', f() {   // mercado: tejados de puestos en la curva unidos por una barra; trampolín al final
+      const Pt = (d, r = 32) => { const a = d * Math.PI / 180; return [32 - r * Math.cos(a), -32 + r * Math.sin(a)]; }, AW = [0xd83a4a, 0x3a8ae8, 0x5ad06a, 0xf2c230];
+      { const [x, z] = Pt(6); ramp(x, z, 6 * Math.PI / 180, 7, 8, 2.4, 0, GR, false); }
+      [30, 62].forEach((d, k) => { const [x, z] = Pt(d); platform(x, z, 9, 9, 2.4); deco(9.3, .5, 9.3, AW[k], x, 1.9, z, 0, false); });
+      rail(arc(32, -32, 32, Math.PI - 36 * Math.PI / 180, Math.PI - 56 * Math.PI / 180, 3.3, 3.3, 8));
+      { const [x, z] = Pt(68); ramp(x, z, 68 * Math.PI / 180, 7, 4, 1.2, 2.4); }
+      [15, 45, 75].forEach((d, k) => { const [x, z] = Pt(d, 45); solid(4, 2.6, 3, AW[(k + 2) % 4], x, z); crate(x + 3, 0, z); });
+      building(-22, 22, 18, 18, rnd(30, 60)); drums(26, -24);
+    } },
     esquina: { t: 'T', f() { building(-21, 21, 22, 22, rnd(45, 85)); building(25, -25, 14, 14, rnd(20, 40)); ramp(-2, -22, -.3, 7, 8, 2.6); rail(corner(26)); lamp(-4, 2); } },
-    plaza: { t: 'T', f() { qp(-14, 4, -Math.PI / 2, 30, 8); building(-28.5, 4, 6, 30, rnd(25, 60)); building(4, 26.5, 40, 9, rnd(25, 60)); ramp(0, -24, 0, 8, 9, 2.8); tree(4, 6); tree(12, -4); tree(-2, 14); lamp(-4, -6); lamp(16, 8); } },
+    plaza: { t: 'T', f() { platform(-14, 2, 12, 20, 2.4); ramp(-14, -16, 0, 8, 8, 2.4, 0, GR, false); rail([[-8.6, -6, 3.4], [-8.6, 10, 3.4], [-4, 20, 1.2]]); building(-28.5, 4, 6, 30, rnd(25, 60)); building(4, 26.5, 40, 9, rnd(25, 60)); ramp(0, -24, 0, 8, 9, 2.8); tree(4, 6); tree(12, -4); tree(-2, 14); lamp(-4, -6); lamp(16, 8); } },
   };
   // ---- POLÍGONO: tejados unidos por saltos, torre con espiral y la grúa imán ----
   const Q = {
@@ -250,13 +298,13 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     barcoE: { t: 'T', f() { ship(0, 0, 48, 24); solid(4, 22, 4, 0xe8b02e, -18, -6, 10.5); decoR(18, 2, 3, 0xe8b02e, -12, 33, -6); for (const x of [-7, 0, 7]) deckCont(x, -7, 1 + (Math.random() * 2 | 0)); } },
   };
   const ASSIGN = {
-    parque: { '-1,-1': P.barras, '0,-1': P.hueco, '1,-1': P.terrazas, '1,0': P.bol, '0,0': P.halfpipe, '-1,0': P.arco, '-1,1': P.escalera, '0,1': P.mega, '1,1': P.aro },
+    parque: { '-1,-1': P.barras, '0,-1': P.hueco, '1,-1': P.terrazas, '1,0': P.piramide, '0,0': P.halfpipe, '-1,0': P.arco, '-1,1': P.escalera, '0,1': P.mega, '1,1': P.aro },
     centro: { '1,2': C.subida, '2,-2': C.subida, '-1,-2': C.dobla },
     poligono: { '2,2': Q.tejados, '3,2': Q.torre, '3,3': Q.grua, '2,3': Q.tejadoC },
     puerto: { '-2,-3': H.llegada, '-1,-3': H.muro, '0,-3': H.nave, '1,-3': H.cajas, '2,-3': H.embarque, '2,-4': H.barcoA, '1,-4': H.barcoB, '0,-4': H.barcoC, '-1,-4': H.barcoD, '-2,-4': H.barcoE },
   };
   const FLOOR = { parque: [0xbcbcc6, 0xc4c4cc, 0xb4b4c0], centro: [0xc4c4cc, 0xbcbcc4, 0xcacad0], poligono: [0x8c8880, 0x96928a, 0x84807a], puerto: [0x8f9aa0, 0x98a2a8, 0x88929a] };
-  const ROT = { S: [C.choque, C.pasillo, C.ese], T: [C.esquina, C.plaza] }, rot = { S: 0, T: 0 };
+  const ROT = { S: [C.choque, C.obras, C.pasillo, C.parking, C.ese, C.escaleras], T: [C.esquina, C.fuente, C.plaza, C.mercado] }, rot = { S: 0, T: 0 };
   const yawOf = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]);
   // suelo orgánico: manchas giradas de varios tonos dentro del interior (el margen queda como calle)
   function floorBlob(cols) {
@@ -285,7 +333,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     const cx = c[0] * CELL, cz = c[1] * CELL; let entry;
     if (sea) entry = { x: cx + 14, z: cz + 8, yaw: -Math.PI / 2 }; else { const [x, z] = W(0, -30); entry = { x, z, yaw: yin }; }   // barcos: en cubierta, carril libre
     let pc = (ASSIGN[zone] || {})[c.join(',')]; const t = turn ? 'T' : 'S';
-    if (!pc || pc.t !== t) pc = zone === 'centro' ? ROT[t][rot[t]++ % ROT[t].length] : turn ? P.bol : P.hueco;
+    if (!pc || pc.t !== t) pc = zone === 'centro' ? ROT[t][rot[t]++ % ROT[t].length] : turn ? P.piramide : P.hueco;
     if (!sea) { floorBlob(FLOOR[zone]); K = .82; arrow(0, -30, 0); if (turn) arrow(30, 0, Math.PI / 2); else arrow(0, 30, 0); K = port ? 1 : K0; }
     const b0 = boxes.length, s0 = surfs.length, r0 = rails.length;
     pc.f();
@@ -303,6 +351,113 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     });
   }
   CIRCUITS.spurs.cells.forEach((c, k) => { const y = yawOf(c, CIRCUITS.spurs.to[k]); place('centro', c, y, y); });
+
+  // ===================== CALLES =====================
+  // Entre pieza y pieza hay 28 m de calle; antes era suelo plano que cobraba el combo. Ahora:
+  //  - cada paso del circuito (pieza → siguiente) lleva un enlace: funbox, barra-puente o salto; si el paso cruza el carril del tráfico, salto por encima
+  //  - las calles sin paso llevan barras largas DOBLES a lo largo (pasan por encima de los cruces y siguen varias manzanas). Cada una se corta en
+  //    tramos alternos: para no perder el grind hay que saltar a la paralela (TRANSFER). O, en tramos sueltos, mobiliario: escalera con
+  //    barandillas, banco-bordillo, quiosco o coche aparcado con trampolín
+  const pieceOf = c => pieces.find(p => p.cell[0] === c[0] && p.cell[1] === c[1]);
+  const laneNear = (x, z, m = 3.6) => LANES.some(({ h }) => (Math.abs(Math.abs(x) - h) < m && Math.abs(z) <= h + m) || (Math.abs(Math.abs(z) - h) < m && Math.abs(x) <= h + m));
+  // ¿choca un rectángulo (centro, giro, medias medidas lateral/longitudinal) con algo ya construido, con el carril del tráfico o con el borde?
+  function footBusy(cx, cz, rho, hw, hl, pad = .8) {
+    const c = Math.cos(rho), s = Math.sin(rho), ex = Math.abs(c) * hw + Math.abs(s) * hl + 3, ez = Math.abs(s) * hw + Math.abs(c) * hl + 3;
+    const x0 = cx - ex, x1 = cx + ex, z0 = cz - ez, z1 = cz + ez;
+    const Bx = boxes.filter(b => b.x + b.hw > x0 && b.x - b.hw < x1 && b.z + b.hd > z0 && b.z - b.hd < z1);
+    const Sx = surfs.filter(q => { const qx = q.x + q.s * q.end, qz = q.z + q.c * q.end, r = q.w / 2 + 1; return Math.max(q.x, qx) + r > x0 && Math.min(q.x, qx) - r < x1 && Math.max(q.z, qz) + r > z0 && Math.min(q.z, qz) - r < z1; });
+    const Rx = rails.filter(r => r.maxx > x0 && r.minx < x1 && r.maxz > z0 && r.minz < z1);
+    const Ox = list.filter(o => o.x > x0 - 2 && o.x < x1 + 2 && o.z > z0 - 2 && o.z < z1 + 2), Cx = cones.filter(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1);
+    for (let u = -hw; u <= hw + 1e-6; u += Math.min(1.5, hw || 1.5)) for (let v = -hl; v <= hl + 1e-6; v += 1.5) {
+      const X = cx + u * c + v * s, Z = cz - u * s + v * c;
+      if (laneNear(X, Z) || Math.abs(X) > 266 || Math.abs(Z) > 266) return true;
+      for (const b of Bx) if (Math.abs(X - b.x) < b.hw + pad && Math.abs(Z - b.z) < b.hd + pad) return true;
+      for (const q of Sx) { const dx = X - q.x, dz = Z - q.z, uu = dx * q.s + dz * q.c, vv = dx * q.c - dz * q.s; if (uu > -pad && uu < q.end + pad && Math.abs(vv) < q.w / 2 + pad) return true; }
+      for (const r of Rx) for (const g of r.segs) { const t = clamp((X - g.ax) * g.dx + (Z - g.az) * g.dz, 0, g.len); if (Math.hypot(X - g.ax - g.dx * t, Z - g.az - g.dz * t) < 1.2 + pad) return true; }
+      for (const o of Ox) if (Math.hypot(X - o.x, Z - o.z) < o.r + pad) return true;
+      for (const [x, z] of Cx) if (Math.hypot(X - x, Z - z) < 1 + pad) return true;
+    }
+    return false;
+  }
+  // pasos del circuito entre celdas vecinas de tierra (los barcos van por cable)
+  const links = new Map(), lk = (a, b) => (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])) ? a + '|' + b : b + '|' + a;
+  const addLink = (a, b) => { if (!a || !b || a[1] < -3 || b[1] < -3 || Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return; links.set(lk(a, b), { from: a, to: b }); };
+  for (const [zone, cir] of Object.entries(CIRCUITS)) { if (zone === 'spurs') continue; const cs = cir.cells; cs.forEach((c, k) => addLink(c, k < cs.length - 1 ? cs[k + 1] : cir.closed ? cs[0] : cir.next)); }
+  CIRCUITS.spurs.cells.forEach((c, k) => addLink(c, CIRCUITS.spurs.to[k]));
+  // enlaces (marco local: +z = hacia la pieza siguiente, en metros reales)
+  const LINK = {
+    funbox: { hw: 4, hl: 12, f() { ramp(0, -12, 0, 7, 5, 1.8, 0, GR, false); platform(0, 0, 7, 14, 1.8); ramp(0, 12, Math.PI, 7, 5, 1.8, 0, GR, false); rail([[2.9, -6.5, 2.8], [2.9, 6.5, 2.8]]); } },
+    puente: { hw: 1, hl: 13, f() { rail([[0, -13, 1.2], [0, -6, 1.7], [0, 6, 1.7], [0, 13, 1.2]]); } },
+    salto: { hw: 4, hl: 12, f() { ramp(0, -12, 0, 7, 6, 2.2); ramp(0, 12, Math.PI, 8, 7, 2.2, 0, GR, false); } },
+  };
+  function linkConn({ from, to }) {
+    const mx = (from[0] + to[0]) / 2 * CELL, mz = (from[1] + to[1]) / 2 * CELL, rho = Math.atan2(to[0] - from[0], to[1] - from[1]), c = Math.cos(rho), s = Math.sin(rho);
+    const e = pieceOf(to).entry, lat = clamp((e.x - mx) * c - (e.z - mz) * s, -5, 5);
+    const at = (u, v) => [mx + u * c + v * s, mz - u * s + v * c];   // (lateral, a lo largo) → mundo
+    let l0 = null, l1 = null; for (let v = -24; v <= 24; v += .5) { const [x, z] = at(lat, v); if (laneNear(x, z)) { if (l0 === null) l0 = v; l1 = v; } }
+    if (l0 !== null) {   // cruza el carril: trampolín antes y rampa de caída después, a un lado de la línea de la marcha
+      const H = l1 - l0 > 10 ? 3.2 : 2.4, L1 = 7, L2 = 8;
+      for (const o of [5, -5, 9, -9]) {
+        const [ax, az] = at(lat + o, l0 - .5 - L1 / 2), [bx, bz] = at(lat + o, l1 + .5 + L2 / 2);
+        if (footBusy(ax, az, rho, 4, L1 / 2) || footBusy(bx, bz, rho, 4, L2 / 2)) continue;
+        const [ox, oz] = at(lat + o, 0); setT(ox, oz, rho, 1, 1, 0); ramp(0, l0 - .5 - L1, 0, 7, L1, H); ramp(0, l1 + .5 + L2, Math.PI, 7, L2, H, 0, GR, false); return;
+      }
+      return;
+    }
+    const opts = [['funbox', 0], ['puente', 2.6], ['salto', 5], ['puente', -2.6], ['salto', -5]], k0 = Math.random() * opts.length | 0;
+    for (let k = 0; k < opts.length; k++) {
+      const [name, off] = opts[(k0 + k) % opts.length], E = LINK[name], [ox, oz] = at(lat + off, 0);
+      if (footBusy(ox, oz, rho, E.hw, E.hl)) continue;
+      setT(ox, oz, rho, 1, 1, 0); E.f(); return;
+    }
+  }
+  // mobiliario de un tramo suelto (marco local: +z a lo largo de la calle)
+  const ALONG = {
+    escalera: { hw: 3.5, hl: 18, f() { ramp(0, -18, 0, 5, 7, 1.8, 0, GR, false); platform(0, -6, 6, 10, 1.8); ramp(0, 8, Math.PI, 6, 9, 1.8, 0, [0xc4c4cc, 0x9a9aa4], false); for (const x of [-2.4, 2.4]) rail([[x, -1.5, 2.8], [x, 8, 1]]); } },
+    banco: { hw: 1.5, hl: 8, f() { solid(1.2, .55, 14, 0x8a8a94, 0, 0, 0, true, true); rail([[0, -7, 1], [0, 7, 1]]); } },
+    quiosco: { hw: 2.5, hl: 12, f() { ramp(0, -12, 0, 4, 6, 3, 0, GR, false); solid(4, 3, 10, 0x5a6a7a, 0, -1, 0, true, true); decoR(4.2, .3, 10.2, 0xd83a4a, 0, 3.1, -1, 0, false); rail([[1.6, -5, 3.9], [1.6, 3.5, 3.9]]); } },
+    coche: { hw: 3, hl: 9, f() { ramp(0, -9, 0, 5, 5, 1.6); solid(2.1, 1.4, 4.4, pick(CONT), 0, 3); decoR(1.9, .5, 2.2, 0x2a3a5a, 0, 1.65, 2.6, 0, false); } },
+  };
+  const PAIRS = [[-2.25, 2.25], [4, 8.5], [-8.5, -4], [7, 11.5], [-11.5, -7]];   // desplazamientos laterales de las dos barras paralelas
+  const lines = [];
+  for (let i = -3; i <= 2; i++) lines.push({ vert: true, C: i * CELL + 40, segs: [-3, -2, -1, 0, 1, 2, 3].map(j => ({ a: [i, j], b: [i + 1, j], S: j * CELL })) });
+  for (let j = -3; j <= 2; j++) lines.push({ vert: false, C: j * CELL + 40, segs: [-3, -2, -1, 0, 1, 2, 3].map(i => ({ a: [i, j], b: [i, j + 1], S: i * CELL })) });
+  for (const g of links.values()) linkConn(g);
+  const railPts = (P, o, a, b, h) => { const pts = []; for (let s = a; s < b; s += 3) pts.push([...P(o, s), h(s)]); pts.push([...P(o, b), h(b)]); return pts; };
+  function longRails(ln, P, k0, k1, pr) {   // barras dobles de varias manzanas: suben a 3,7 m sobre cada cruce (se pasa por debajo)
+    setT(0, 0, 0, 1, 1, 0);
+    const S0 = ln.segs[k0].S - 22, S1 = ln.segs[k1].S + 22, I = []; for (let k = k0; k < k1; k++) I.push(ln.segs[k].S + 40);
+    const h = s => { let v = 1.3 + .3 * Math.sin(s / 9); for (const c of I) { const t = clamp((22 - Math.abs(s - c)) / 7, 0, 1); v += (3.7 - v) * t * t * (3 - 2 * t); } return v; };
+    pr.forEach((o, w) => {
+      const gaps = []; for (let k = k0; k <= k1; k++) if ((k - k0) % 2 === (w ? 0 : 1)) gaps.push([ln.segs[k].S - 5, ln.segs[k].S + 5]);   // cortes alternos: una sigue donde la otra se acaba
+      let a = S0;
+      for (const [g0, g1] of [...gaps, [S1, S1]]) { if (g0 - a > 6) rail(railPts(P, o, a, g0, h), true, true).metal = true; a = g1; }
+      for (let s = S0 + 1; s < S1; s += 4) { if (I.some(c => Math.abs(s - c) < 15) || gaps.some(([g0, g1]) => s > g0 - .5 && s < g1 + .5)) continue; const [x, z] = P(o, s), hh = h(s); B.box(.16, hh, .16, 0x4a4a56, x, hh / 2, z); }   // postes solo en la acera: los cruces quedan libres
+    });
+  }
+  function single(ln, P, rho, g, pairs) {
+    if (pairs.length && Math.random() < .5) {   // barras dobles cortas escalonadas: la primera acaba donde la otra ya va por la mitad
+      setT(0, 0, 0, 1, 1, 0); const [o1, o2] = Math.random() < .5 ? pairs[0] : [...pairs[0]].reverse(), h = s => 1.3 + .3 * Math.sin(s / 6);
+      rail(railPts(P, o1, g.S - 22, g.S + 6, h), false, true); rail(railPts(P, o2, g.S - 6, g.S + 22, h), false, true); return;
+    }
+    const names = Object.keys(ALONG), k0 = Math.random() * names.length | 0;
+    for (let k = 0; k < names.length; k++) {
+      const E = ALONG[names[(k0 + k) % names.length]];
+      for (const o of [0, 4, -4, 7, -7, 10, -10]) { const [x, z] = P(o, g.S); if (footBusy(x, z, rho, E.hw, E.hl)) continue; setT(x, z, rho + (Math.random() < .5 ? Math.PI : 0), 1, 1, 0); E.f(); return; }
+    }
+  }
+  for (const ln of lines) {
+    const rho = ln.vert ? 0 : Math.PI / 2, P = (o, s) => ln.vert ? [ln.C + o, s] : [s, ln.C + o];
+    const free = ln.segs.map(g => links.has(lk(g.a, g.b)) ? null : PAIRS.filter(pr => pr.every(o => { const [x, z] = P(o, g.S); return !footBusy(x, z, rho, .6, 23); })));
+    const crossFree = (k, pr) => pr.every(o => { const [x, z] = P(o, ln.segs[k].S + 40); return !footBusy(x, z, rho, .6, 17); });
+    for (let k = 0; k < ln.segs.length;) {
+      if (!free[k]) { k++; continue; }
+      let best = { pr: null, e: k };
+      for (const pr of free[k]) { let e = k; while (e + 1 < ln.segs.length && e - k < 3 && free[e + 1] && free[e + 1].includes(pr) && crossFree(e, pr)) e++; if (!best.pr || e > best.e) best = { pr, e }; }
+      if (best.e > k) longRails(ln, P, k, best.e, best.pr); else single(ln, P, rho, ln.segs[k], free[k]);
+      k = best.e + 1;
+    }
+  }
   // cables entre barcos y con tierra (excepción a la regla del margen: cruzan el agua). Mundo: barcos a lo largo de x, cubierta a 10,5 m.
   setT(0, 0, 0, 1, 1, 0);
   const cable = pts => rail(pts, true, true), kick = (x, z, yaw) => ramp(x, z, yaw, 5, 5, 1.2, 10.5, [0xe8ecf0, 0xc8ccd0]);
