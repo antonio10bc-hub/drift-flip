@@ -276,7 +276,7 @@ const BENDS = CITY.anchors.filter(a => a.type === 'bend').map(a => {
 function bendStep(dt, live) {
   for (const B of BENDS) {
     const tgt = live && Math.hypot(S.x - B.a.cx, S.z - B.a.cz) < 72 ? 1 : 0;
-    if (tgt && !B.tgt) { pop('¡EL EDIFICIO SE DOBLA!', '#ff8a30'); AU.sfx('bend', B.a.cx, 12, B.a.cz); S.trauma = Math.min(1, S.trauma + .35); }
+    if (tgt && !B.tgt) { pop('¡EL EDIFICIO SE DOBLA!', '#ff1f3d'); AU.sfx('bend', B.a.cx, 12, B.a.cz); S.trauma = Math.min(1, S.trauma + .35); }
     B.tgt = tgt; const e0 = B.e; B.e = clamp(B.e + (tgt ? 1 : -1) * dt / 1.3, 0, 1);
     if (B.e !== e0) { B.set(smooth(B.e)); if (tgt && Math.random() < .5) S.trauma = Math.min(1, S.trauma + dt * .6); }
     const on = B.e > .97;
@@ -314,7 +314,7 @@ function magStep(dt) {
   const vy0 = Math.sqrt(2 * G * Math.max(1, apex - S.y)), T = (vy0 + Math.sqrt(Math.max(0, vy0 * vy0 - 2 * G * (ty - S.y)))) / G;
   S.vx = (tg.x - S.x) / T; S.vz = (tg.z - S.z) / T; S.vy = vy0 + .5 * G * DT;   // corrige el integrador (Euler semi-implícito)
   S.yaw = Math.atan2(S.vx, S.vz); S.mag = null; S.cat = true; S.railCd = .5; S.trauma = Math.min(1, S.trauma + .6); C.cd = 3.5;
-  showTrick('CATAPULTA', addCombo('IMÁN', 300)); pop('→ ' + tg.n, '#8ad8f0'); AU.sfx('catapult', S.x, S.y, S.z);
+  showTrick('CATAPULTA', addCombo('IMÁN', 300)); pop('→ ' + tg.n, '#fff'); AU.sfx('catapult', S.x, S.y, S.z);
 }
 function craneStep(dt, live) {
   const C = CRANE; if (!C) return;
@@ -325,7 +325,7 @@ function craneStep(dt, live) {
   if (Math.hypot(S.x - x, S.z - z) < 7 && S.y > 1.5 && S.y < y + 4) {
     const tg = C.cat[C.n++ % C.cat.length];
     S.mag = { t: 0, x0: S.x, y0: S.y, z0: S.z, th0: C.th, th1: Math.atan2(tg.x - C.a.mx, tg.z - C.a.mz), tg }; S.cat = false;
-    if (S.drifting) endDrift(true); pop('¡IMÁN!', '#8ad8f0'); AU.sfx('magGrab', S.x, S.y, S.z);
+    if (S.drifting) endDrift(true); pop('¡IMÁN!', '#fff'); AU.sfx('magGrab', S.x, S.y, S.z);
   }
 }
 
@@ -381,14 +381,14 @@ function bossStep(dt, live) {
   }
   if (!live) return;
   const wx = S.x - q.x, wz = S.z - q.z, lx = wx * c - wz * s, lz = wx * s + wz * c, inside = Math.abs(lx) < 6.2 && lz > -14 && lz < 22;
-  const d = Math.hypot(wx, wz); if (d < 75 && !B.seen) { B.seen = true; pop('¡EL GRAN BICHO!', '#d83a4a'); AU.sfx('roar', q.x, 16, q.z); } else if (d > 130) B.seen = false;
+  const d = Math.hypot(wx, wz); if (d < 75 && !B.seen) { B.seen = true; pop('¡EL GRAN BICHO!', '#ff1f3d'); AU.sfx('roar', q.x, 16, q.z); } else if (d > 130) B.seen = false;
   if (S.grind || S.mag) return;
   if (inside && S.grounded && Math.abs(S.y - 17) < .5) { S.x += dx; S.z += dz; }   // de pie en su lomo: te lleva
   else if (S.y < 11) for (const L of B.legs) {   // por debajo se pasa entre las patas; si una pata te pisa, te aparta de un manotazo
     const ox = lx - L.x, oz = lz - L.z, dd = Math.hypot(ox, oz); if (dd > 2.6) continue;
     const ux = dd > .01 ? ox / dd : Math.sign(L.x) || 1, uz = dd > .01 ? oz / dd : 0, [nx, nz] = toW(L.x + ux * 3.4, L.z + uz * 3.4);
     S.x = nx; S.z = nz; const wx2 = ux * c + uz * s, wz2 = -ux * s + uz * c; S.vx += wx2 * 14; S.vz += wz2 * 14; S.vy = 9; S.grounded = false;
-    S.trauma = Math.min(1, S.trauma + .7); pop('¡EL JEFE TE APARTA!', '#d83a4a'); AU.sfx('shove', q.x, 14, q.z); if (S.drifting) endDrift(true); break;
+    S.trauma = Math.min(1, S.trauma + .7); pop('¡EL JEFE TE APARTA!', '#ff1f3d'); AU.sfx('shove', q.x, 14, q.z); if (S.drifting) endDrift(true); break;
   }
 }
 function loco(dt, live) { DT += (dt - DT) * .1; bendStep(dt, live); craneStep(dt, live); bossStep(dt, live); }
@@ -506,7 +506,7 @@ const elTrick = $('trick'), elMult = $('mult'), elBal = $('bal'), elBalN = $('ba
 const elSpd = $('spd'), elPts = $('ptsv'), elDrift = $('drift'), elPop = $('pop'), elCombo = $('combo'), elComboL = $('comboL'), elComboN = $('comboN');
 const elZn = $('zn'); let znT = 0;
 function zoneMsg(text) { elZn.textContent = text; elZn.classList.add('on'); clearTimeout(znT); znT = setTimeout(() => elZn.classList.remove('on'), 2500); }   // barrio/lugar: debajo del minimapa, sin tapar
-function pop(text, color = '#e8c870') { elPop.textContent = text; elPop.style.color = color; popT = 1.4; }
+function pop(text, color = '#fff') { elPop.textContent = text; elPop.style.color = color; popT = 1.4; }
 const toWorld = (lx, ly, lz) => { const c = Math.cos(S.yaw), s = Math.sin(S.yaw); return V(S.x + lx * c + lz * s, S.y + ly, S.z - lx * s + lz * c); };
 const FOOT = [[.9, 2.1], [-.9, 2.1], [.9, -2.1], [-.9, -2.1], [0, 2.25], [0, -2.25], [.9, 0], [-.9, 0]];
 const fmt = n => Math.round(n).toLocaleString('es-ES');
@@ -542,9 +542,9 @@ function bankCombo() {
   const hs = total >= 3000 ? .15 : total >= 1000 ? .1 : total >= 400 ? .06 : 0;   // hitstop: congela un instante al cobrar trucos grandes
   if (hs) { hitstop = hs; camera.fov -= hs * 40; S.trauma = Math.min(1, S.trauma + hs * 3); }
   const rec = total > BEST.combo && total >= 500; if (total > BEST.combo) BEST.combo = total; saveBest();
-  pop((rec ? '¡RÉCORD! ' : '') + (c.mult > 1 ? 'COMBO x' + c.mult + '  ' : '') + '+' + fmt(total), rec ? '#ff8a30' : '#f2c230'); AU.sfx('bank', total, rec);
+  pop((rec ? '¡RÉCORD! ' : '') + (c.mult > 1 ? 'COMBO x' + c.mult + '  ' : '') + '+' + fmt(total), rec ? '#ff1f3d' : '#fff'); AU.sfx('bank', total, rec);
 }
-function loseCombo() { if (S.combo) { pop('¡COMBO PERDIDO!', '#d83a4a'); AU.sfx('lose'); } S.combo = null; }
+function loseCombo() { if (S.combo) { pop('¡COMBO PERDIDO!', '#ff1f3d'); AU.sfx('lose'); } S.combo = null; }
 
 // muro: cajas altas, barras y los laterales/traseras de rampas (por delante sí se puede subir)
 function blocked(nx, nz) {
@@ -637,14 +637,14 @@ function grabRail(r, t, q, axle, yb) {
     const railYaw = Math.atan2(q.dx * dir, q.dz * dir), a = angDiff(S.yaw, railYaw), slide = Math.abs(a) > .75 && Math.abs(a) < 2.4;
     let spd = Math.max(Math.abs(vd), 11);
     if (S.trick) {   // truco cayendo en barra = acelerón (más fuerte si saltaste desde la propia barra)
-      spd = Math.min(75, spd + (S.railTrick ? 11 : 6)); S.boost = .7; pop('¡ACELERÓN!', '#ff8a30'); AU.sfx('railBoost');
+      spd = Math.min(75, spd + (S.railTrick ? 11 : 6)); S.boost = .7; pop('¡ACELERÓN!', '#ff1f3d'); AU.sfx('railBoost');
     }
     S.railTrick = false; S.skipRail = null; awardSpin();
     S.grind = { r, dir, t, spd, slide, side: Math.sign(a) || 1, back: Math.abs(a) >= 2.4, axle, bal: rnd(-.2, .2), balV: rnd(-.6, .6), time: 0 };
     S.trick = null; S.vflip = null; S.grounded = false; S.vy = 0; S.x = q.x - Fx * axle; S.z = q.z - Fz * axle; S.y = yb; S.drifting = false;
     const GN = axle > 0 ? (slide ? 'NOSESLIDE' : 'NOSEGRIND') : axle < 0 ? (slide ? 'TAILSLIDE' : '5-0 GRIND') : (slide ? 'BOARDSLIDE' : 'GRIND');
     addCombo(GN, axle ? 200 : 150); S.cat = false;
-    if (r.boss) { pop('¡ENCIMA DEL JEFE!', '#d83a4a'); addCombo('JEFE', 400); } else if (r.sky) { pop('BARRA INFINITA', '#ffd23a'); AU.sfx('sky'); }
+    if (r.boss) { pop('¡ENCIMA DEL JEFE!', '#ff1f3d'); addCombo('JEFE', 400); } else if (r.sky) { pop('BARRA INFINITA', '#fff'); AU.sfx('sky'); }
     S.compV += 2; S.trauma = Math.min(1, S.trauma + .15);
     AU.sfx('grindOn', railMat(r), axle);
   }
@@ -662,7 +662,7 @@ function manualStep(dt, thr, brk, hb, vf, sIn) {
 }
 function endManual(ok) {
   S.manual = null;
-  if (ok) bankCombo(); else { S.trauma = 1; S.compV += 3; loseCombo(); pop('¡TE CAÍSTE DEL MANUAL!', '#d83a4a'); AU.sfx('manualFall'); }
+  if (ok) bankCombo(); else { S.trauma = 1; S.compV += 3; loseCombo(); pop('¡TE CAÍSTE DEL MANUAL!', '#ff1f3d'); AU.sfx('manualFall'); }
 }
 // ---- wallride: tocar la pared de un edificio en el aire con velocidad la recorre unos metros ----
 function tryWall(nx, nz) {
@@ -741,12 +741,12 @@ function step(dt) {
     for (let i = 0; i < 3; i++) spawn(i ? 0xffe070 : 0xffffff, cp, V(-S.vx * .25 + rnd(-3, 3), rnd(1, 5), -S.vz * .25 + rnd(-3, 3)), .35, .13, { g: 22, basic: true });
     if (balStep(g, dt, sIn, 1 + g.time * .1 + g.spd / 60)) {   // perdió el equilibrio: cae hacia ese lado
       const k = Math.sign(g.bal) * 6; S.grind = null; S.vy = 4; S.railCd = .5; S.vx += rx * k; S.vz += rz * k;
-      S.trauma = .8; loseCombo(); pop('¡TE CAÍSTE!', '#d83a4a'); AU.sfx('grindFall');
+      S.trauma = .8; loseCombo(); pop('¡TE CAÍSTE!', '#ff1f3d'); AU.sfx('grindFall');
     } else if (pressed.Space) {   // bajarse de la barra
       S.grind = null; S.vy = 7; S.railCd = .3; const k = -sIn * 7; S.vx += rx * k; S.vz += rz * k; AU.sfx('grindOff');
     } else if (r.link && g.t >= r.len) {   // la barra-ascensor desemboca en la barra infinita
       const L = r.link, n = railNear(L, S.x, S.z), q2 = railAt(L, n.s); g.r = L; g.t = n.s; g.dir = Math.sign(S.vx * q2.dx + S.vz * q2.dz) || 1;
-      pop('BARRA INFINITA', '#ffd23a'); addCombo('CIELO', 300); AU.sfx('sky');
+      pop('BARRA INFINITA', '#fff'); addCombo('CIELO', 300); AU.sfx('sky');
     } else if (!r.closed && (g.t <= 0 || g.t >= r.len)) { S.grind = null; S.vy = 3.5 + Math.max(0, S.vy); S.railCd = .25; AU.sfx('grindOff'); }
   } else if (S.mag) {
     magStep(dt);
@@ -970,7 +970,7 @@ function step(dt) {
   // ---- HUD ----
   elSpd.firstChild.nodeValue = Math.round(spd * 3.6);
   elPts.textContent = fmt(score); if (score > BEST.score) { BEST.score = score; if (!S.combo) saveBest(); }
-  if (S.drifting && S.driftT > .3) { elDrift.style.color = lvl === 2 ? '#ff8a30' : lvl === 1 ? '#8ad8f0' : '#f4f4e8'; elDrift.textContent = 'DRIFT ' + fmt(S.driftScore); const sm = document.createElement('small'); sm.textContent = ''; elDrift.append(sm); elDrift.style.transform = `translateX(-50%) scale(${1 + Math.sin(performance.now() / 60) * .03 * lvl})`; }
+  if (S.drifting && S.driftT > .3) { elDrift.style.color = lvl === 2 ? '#ff1f3d' : lvl === 1 ? '#ff8a9a' : '#fff'; elDrift.textContent = 'DRIFT ' + fmt(S.driftScore); const sm = document.createElement('small'); sm.textContent = ''; elDrift.append(sm); elDrift.style.transform = `translateX(-50%) scale(${1 + Math.sin(performance.now() / 60) * .03 * lvl})`; }
   else elDrift.textContent = '';
   turboHud(lvl);
   popT -= dt; elPop.style.opacity = clamp(popT * 2, 0, 1); elPop.style.transform = `translateX(-50%) translateY(${-(1.4 - popT) * 20}px) scale(${1 + Math.max(0, popT - 1.1) * 1.5})`;
@@ -997,7 +997,7 @@ function land(h) {
   S.compV += clamp(imp, 0, 30) * .09; S.trauma = Math.min(1, S.trauma + clamp(imp / 30, .1, .6));
   dustRing(S.x, S.y, S.z, 16, clamp(imp, 4, 20) * .45, .5);
   if (!bad) AU.sfx('land', clamp(imp / 25, .1, 1));
-  if (bad) { S.vx *= .4; S.vz *= .4; S.w += rnd(-3, 3); S.trauma = 1; loseCombo(); pop('¡MAL ATERRIZAJE!', '#d83a4a'); AU.sfx('badLand'); }
+  if (bad) { S.vx *= .4; S.vz *= .4; S.w += rnd(-3, 3); S.trauma = 1; loseCombo(); pop('¡MAL ATERRIZAJE!', '#ff1f3d'); AU.sfx('badLand'); }
   else if (S.trick && !S.trick.done) finishTrick();
   if (!bad) { awardSpin(); cleanLanding(); } else S.airYaw = 0;
   const sp = Math.hypot(S.vx, S.vz);
@@ -1006,7 +1006,7 @@ function land(h) {
     else if (K.Space && Math.abs(S.sSm) > .3 && sp > 8) driftLink();   // caer derrapando enlaza el combo con el derrape
     else bankCombo();
   }
-  else if (!bad && S.airT > .7) { const pts = Math.round(S.airT * 200); score += pts; pop('AIRE +' + pts, '#f4f4e8'); }
+  else if (!bad && S.airT > .7) { const pts = Math.round(S.airT * 200); score += pts; pop('AIRE +' + pts, '#fff'); }
   S.trick = null; S.airT = 0;
 }
 // giros libres en el aire (A/D mantenidas): cada media vuelta completa puntúa al caer
@@ -1042,7 +1042,7 @@ function lipStep(dt, sIn) {
 function lipDrop(ok) {
   const L = S.lip, sf = L.sf, u = sf.dm - .25; S.lip = null;
   [S.x, S.z] = qpAt(sf, u, L.v); S.y = qpH(sf.R, u) + .1; S.vx = -sf.s * 4; S.vz = -sf.c * 4; S.vy = -2; S.railCd = .3; S.airT = 0; S.grounded = false;
-  if (!ok) { loseCombo(); pop('¡TE CAÍSTE DEL BORDE!', '#d83a4a'); S.trauma = .8; AU.sfx('lipFall'); }
+  if (!ok) { loseCombo(); pop('¡TE CAÍSTE DEL BORDE!', '#ff1f3d'); S.trauma = .8; AU.sfx('lipFall'); }
 }
 // ---- cámara contra la geometría: segmento coche→cámara contra las cajas cercanas (edificios, torre, contenedores, barco) ----
 let camBoxes = [];
@@ -1070,7 +1070,7 @@ function pullIn(from, cam) {   // acerca la cámara al coche si algo se interpon
 function splash() {   // caer al mar: chapuzón y vuelta al muelle
   const p = V(S.x, .3, S.z);
   for (let i = 0; i < 34; i++) spawn(i % 3 ? 0x8ad8f0 : 0xffffff, p, V(rnd(-5, 5), rnd(6, 15), rnd(-5, 5)), rnd(.6, 1.1), rnd(.25, .5), { g: 26 });
-  AU.sfx('splash'); loseCombo(); pop('¡AL AGUA!', '#8ad8f0');
+  AU.sfx('splash'); loseCombo(); pop('¡AL AGUA!', '#fff');
   const nx = N.last && N.last.next; if (nx && Math.hypot(nx.entry.x - S.x, nx.entry.z - S.z) < 260) { placeAt(nx.entry); S.trauma = .6; N.cur = null; N.guide = null; return; }
   S.x = clamp(S.x, -WORLD + 6, WORLD - 6); S.z = -SOUTH_LIMIT + 9; S.y = groundH(S.x, S.z); S.vx = S.vz = S.vy = S.w = 0; S.yaw = 0;
   S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = null; S.airYaw = 0; S.drifting = false; S.trauma = .6; S.camRef = S.y; S.camOcc = 0;
@@ -1094,7 +1094,7 @@ function turboKick(lv) {   // golpe de turbo: empujón inmediato + destello + an
 }
 function endDrift(ok) {
   const linked = !!S.combo;
-  if (ok && (S.turboT || 0) > TB_LO) { const lv = S.turboT > TB_HI ? 2 : 1; S.turboCd = TB_CD; S.boost = lv === 2 ? 1.6 : 1; S.boostL = lv; turboKick(lv); S.trauma = Math.min(1, S.trauma + (lv === 2 ? .55 : .4)); AU.sfx('turbo', lv); pop((lv === 2 ? 'TURBO MÁXIMO ' : 'TURBO ') + '+' + fmt(S.driftScore), lv === 2 ? '#ff8a30' : '#8ad8f0'); }
+  if (ok && (S.turboT || 0) > TB_LO) { const lv = S.turboT > TB_HI ? 2 : 1; S.turboCd = TB_CD; S.boost = lv === 2 ? 1.6 : 1; S.boostL = lv; turboKick(lv); S.trauma = Math.min(1, S.trauma + (lv === 2 ? .55 : .4)); AU.sfx('turbo', lv); pop((lv === 2 ? 'TURBO MÁXIMO ' : 'TURBO ') + '+' + fmt(S.driftScore), lv === 2 ? '#ff1f3d' : '#fff'); }
   if (!linked && ok && S.driftT > .5) score += Math.round(S.driftScore);
   S.drifting = false; S.driftT = 0; S.turboT = 0; S.driftScore = 0;
   if (linked && !ok) loseCombo();   // derrape enlazado: un choque lo pierde; si acaba bien, el combo se cobra en el suelo (o sigue si despega)
@@ -1146,7 +1146,7 @@ function placeAt(e) {   // teletransporte limpio a una entrada (parado, mirando 
 }
 function restartPiece() {   // O: vuelve a la entrada de la pieza en la que estás
   const p = pieceAt(S.x, S.z) || N.cur; loseCombo(); placeAt(p ? p.entry : CITY.spawn); N.cur = null; N.guide = null;
-  if (p) pop('PIEZA ' + (p.idx >= 0 ? (p.idx + 1) + '/' + p.n : ''), '#8ad8f0'); AU.sfx('ui', 'part');
+  if (p) pop('PIEZA ' + (p.idx >= 0 ? (p.idx + 1) + '/' + p.n : ''), '#fff'); AU.sfx('ui', 'part');
 }
 function pieceDone(c) {
   N.last = c; const R = N.run;
@@ -1155,7 +1155,7 @@ function pieceDone(c) {
     if (R.k === c.n - 1) {   // circuito completo
       const t = simT - R.t0, rec = ZREC[c.zone] == null || t < ZREC[c.zone];
       if (rec) { ZREC[c.zone] = t; try { localStorage.setItem('driftflip.zonas', JSON.stringify(ZREC)); } catch (e) {} drawSign(c.zone); }
-      pop((rec ? '¡RÉCORD ' : 'CIRCUITO ') + DISTRICT_NAME[c.zone] + (rec ? '! ' : ' ') + fmtT(t), rec ? '#ff8a30' : ZCOL[c.zone]); AU.sfx('bank', 1000, rec); N.run = null;
+      pop((rec ? '¡RÉCORD ' : 'CIRCUITO ') + DISTRICT_NAME[c.zone] + (rec ? '! ' : ' ') + fmtT(t), rec ? '#ff1f3d' : ZCOL[c.zone]); AU.sfx('bank', 1000, rec); N.run = null;
     }
   } else if (c.idx >= 0) N.run = null;
   if (c.next) N.guide = { to: c.next, a: 0, off: 0, t: 0, dead: false };
@@ -1266,7 +1266,7 @@ function enterRace() {
   RACE.city = swapSets(RACE.set); RACE.on = true;
   cityWorld.visible = false; if (WATER) WATER.visible = false; raceGroup.visible = true; guide.visible = false; N.cur = N.run = N.guide = null;
   clearSkids(); clearParts(); REC.length = 0; FXL.length = 0; elRace.hidden = false;
-  raceRespawn(true); pop('CIRCUITO URBANO', '#e8c870');
+  raceRespawn(true); pop('CIRCUITO URBANO', '#fff');
 }
 function exitRace() {
   if (!RACE.on) return;
@@ -1299,7 +1299,7 @@ function raceStep(dt) {
         if (RACE.lap !== null && RACE.cps === 7) {
           const t = simT - RACE.lap, rec = RACE.best === null || t < RACE.best; RACE.last = t;
           if (rec) { RACE.best = t; try { const o = JSON.parse(localStorage.getItem('driftflip.circuitos') || '{}'); o.urbano = t; localStorage.setItem('driftflip.circuitos', JSON.stringify(o)); } catch (e) {} }
-          pop((rec ? '¡MEJOR VUELTA! ' : 'VUELTA ') + fmtT(t), rec ? '#ff8a30' : '#8ad8f0'); AU.sfx('bank', 1000, rec);
+          pop((rec ? '¡MEJOR VUELTA! ' : 'VUELTA ') + fmtT(t), rec ? '#ff1f3d' : '#fff'); AU.sfx('bank', 1000, rec);
         }
         RACE.lap = simT; RACE.cps = 0;
       }
@@ -1630,8 +1630,8 @@ function extrasStep(dt, spd) {
     if (Math.hypot(S.x - L.x, S.y + .6 - L.m.position.y, S.z - L.z) > 3) continue;
     EX.got.add(L.i); L.m.visible = false; EX.hudL(); try { localStorage.setItem('driftflip.letras', JSON.stringify([...EX.got])); } catch (e) {}
     for (let i = 0; i < 18; i++) spawn(i % 2 ? 0xf2c230 : 0xd83a4a, L.m.position, V(rnd(-5, 5), rnd(2, 7), rnd(-5, 5)), rnd(.6, 1.1), rnd(.2, .4), { g: 14 });
-    if (EX.got.size === EX.WORD.length) { score += 10000; pop('¡DRIFTFLIP COMPLETO! +10.000', '#f2c230'); AU.sfx('sky'); }
-    else { score += 500; pop('LETRA ' + EX.WORD[L.i] + ' · ' + EX.got.size + '/' + EX.WORD.length, '#f2c230'); AU.sfx('clean'); }
+    if (EX.got.size === EX.WORD.length) { score += 10000; pop('¡DRIFTFLIP COMPLETO! +10.000', '#fff'); AU.sfx('sky'); }
+    else { score += 500; pop('LETRA ' + EX.WORD[L.i] + ' · ' + EX.got.size + '/' + EX.WORD.length, '#fff'); AU.sfx('clean'); }
   }
 }
 
