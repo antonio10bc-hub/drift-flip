@@ -105,7 +105,8 @@ function qp(x, z, yaw, w, R) {
 }
 const halfpipe = (x, z, alongX, w, flat, R) => alongX ? (qp(x + flat / 2, z, Math.PI / 2, w, R), qp(x - flat / 2, z, -Math.PI / 2, w, R)) : (qp(x, z + flat / 2, 0, w, R), qp(x, z - flat / 2, Math.PI, w, R));
 // barras de grind: polilíneas [x, z, h] (rectas, curvas, en pendiente o cerradas en aro)
-function railPath(pts, closed = false, np = false) {   // np: cable sin postes
+function railPath(pts, closed = false, np = false) { rails.push(railGeo(pts, closed, np)); }   // np: cable sin postes
+function railGeo(pts, closed = false, np = false) {
   if (closed) pts = [...pts, pts[0]];
   const segs = []; let s0 = 0, minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -113,7 +114,23 @@ function railPath(pts, closed = false, np = false) {   // np: cable sin postes
     segs.push({ ax, az, ah, dx: (bx - ax) / len, dz: (bz - az) / len, dh: (bh - ah) / len, len, s0 }); s0 += len;
     minx = Math.min(minx, ax, bx); maxx = Math.max(maxx, ax, bx); minz = Math.min(minz, az, bz); maxz = Math.max(maxz, az, bz);
   }
-  rails.push({ segs, len: s0, closed, np, minx: minx - 3.5, maxx: maxx + 3.5, minz: minz - 3.5, maxz: maxz + 3.5 });
+  return { segs, len: s0, closed, np, minx: minx - 3.5, maxx: maxx + 3.5, minz: minz - 3.5, maxz: maxz + 3.5 };
+}
+// entradas y salidas a ras del suelo: si un extremo queda entre 0,2 y 2,2 m por encima de lo que hay debajo (suelo, cubierta de barco,
+// tejado...), baja hasta casi tocarlo en los últimos 3,5 m; así llegar de frente nunca es chocar con la punta de la barra
+function taperRail(r) {
+  if (r.own || r.closed || r.moving || r.sky) return;
+  const pts = r.segs.map(g => [g.ax, g.az, g.ah]), e = r.segs.at(-1); pts.push([e.ax + e.dx * e.len, e.az + e.dz * e.len, e.ah + e.dh * e.len]);
+  let changed = false;
+  for (const end of [0, 1]) {
+    const P = end ? pts : pts.slice().reverse(), [x, z, h] = P[P.length - 1], gh = groundH(x, z);
+    if (h - gh <= .2 || h - gh > 2.2) continue;
+    const [px, pz] = P[P.length - 2], d = Math.hypot(x - px, z - pz);
+    if (d > 4.5) { const k = 3.5 / d; P.splice(P.length - 1, 0, [x + (px - x) * k, z + (pz - z) * k, h]); }
+    P[P.length - 1] = [x, z, gh + .12]; changed = true;
+    if (end) pts.splice(0, pts.length, ...P); else pts.splice(0, pts.length, ...P.reverse());
+  }
+  if (changed) Object.assign(r, railGeo(pts, false, r.np));
 }
 const rail = (ax, az, bx, bz, h = 1, h2 = h) => railPath([[ax, az, h], [bx, bz, h2]]);
 const arcPts = (cx, cz, r, a0, a1, h0, h1 = h0, n = 24) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, a = a0 + (a1 - a0) * t; return [cx + Math.cos(a) * r, cz + Math.sin(a) * r, h0 + (h1 - h0) * t]; });
@@ -133,6 +150,7 @@ function railNear(r, x, z) {
 }
 function buildRails() {   // se construyen al final para que los postes bajen hasta el suelo real
   for (const r of rails) {
+    taperRail(r);
     if (r.own) continue;   // la barra infinita y las del jefe se dibujan aparte
     for (const g of r.segs) {
       const o = new THREE.Group(); o.position.set(g.ax + g.dx * g.len / 2, g.ah + g.dh * g.len / 2, g.az + g.dz * g.len / 2);
