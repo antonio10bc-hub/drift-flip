@@ -243,7 +243,7 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
 }
 
 // ---------- taller: panel con ◀ ▶ por módulo (tecla G lo abre/cierra) ----------
-export function makeGarage(C, snap) {   // snap(cfg) -> dataURL con la miniatura del coche
+export function makeGarage(C, snap, look) {   // snap(cfg) -> dataURL con la miniatura del coche; look: { name, step(dir) } estilo visual del juego
   const el = document.createElement('div');
   el.id = 'garage'; el.className = 'hud box'; el.hidden = true;
   el.style.cssText = 'left:max(16px,env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);pointer-events:auto;font-size:11px;line-height:1.4;padding:10px 12px;max-height:80vh;overflow:auto';
@@ -263,6 +263,7 @@ export function makeGarage(C, snap) {   // snap(cfg) -> dataURL con la miniatura
   const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const render = () => {
     el.innerHTML = '<h2>TALLER <small style="font-size:9px;color:#a8acb8">v8</small></h2>' + ORDER.map((k, i) => `<div class="r"><span class="k">${i < 10 ? (i + 1) % 10 + ' ' : ''}${MODULES[k].label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${C.cfg[k].toUpperCase()}</span><button data-k="${k}" data-d="1">▶</button></div>`).join('')
+      + (look ? `<div class="r"><span class="k">ESTILO</span><button data-look="-1">◀</button><span class="v">${look.name}</span><button data-look="1">▶</button></div>` : '')
       + '<button class="rnd" data-r="1">ALEATORIO</button>'
       + `<button class="rnd" data-auto="1">GIRO AUTOMÁTICO: ${auto ? 'SÍ' : 'NO'} (R)</button>`
       + `<button class="rnd mc" data-sub="1">MIS COCHES (${presets.length}) ${sub.hidden ? '▸' : '◂'}</button>`
@@ -311,7 +312,7 @@ export function makeGarage(C, snap) {   // snap(cfg) -> dataURL con la miniatura
   };
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.auto) toggleAuto(); else if (d.sub) { sub.hidden = !sub.hidden; if (!sub.hidden) renderSub(); }
+    if (d.look) look.step(+d.look); else if (d.auto) toggleAuto(); else if (d.sub) { sub.hidden = !sub.hidden; if (!sub.hidden) renderSub(); }
     else if (d.r) C.random(); else C.cycle(d.k, +d.d);
     render(); if (!sub.hidden && !d.sub) renderSub(); b.blur();
   });

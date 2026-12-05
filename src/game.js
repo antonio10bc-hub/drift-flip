@@ -1,6 +1,6 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
-import { makeCar, makeGarage } from './car.js?v=13';
+import { makeCar, makeGarage } from './car.js?v=14';
 import { makeAudio } from './audio.js?v=3';
 import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=1';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=20';
@@ -108,8 +108,10 @@ const LOOK0 = { sat: 1.06, vig2: 0, con: .18, lift: 0, bloom: .07, inkA: .85, in
   sky: [[.75, .9, .96], [.35, .72, .94], [.11, .31, .77], [1, .96, .8], [1, .85, .5]], sunDir: [-.45, .38, .8] };
 const skyOf = (h, m, t, s) => [h, m, t, s, s];
 const LOOKS = [
-  ['ORIGINAL', { grad: [160, 210, 255], hemi: [0xfff0f6, 0x9a8ad0, 1.6], sun: [0xfff0e0, 1.8, -60, 120, 80], lift: .08, sat: .85, con: 0, sh: [.98, .96, 1.06], hi: [1.04, 1, 1], inkA: .55,   // pastel de mañana
+  ['PASTEL', { grad: [160, 210, 255], hemi: [0xfff0f6, 0x9a8ad0, 1.6], sun: [0xfff0e0, 1.8, -60, 120, 80], lift: .08, sat: .85, con: 0, sh: [.98, .96, 1.06], hi: [1.04, 1, 1], inkA: .55,   // pastel de mañana
     fog: [0xf4e2ec, 90, 520], sky: skyOf([.96, .88, .92], [.72, .8, .96], [.5, .62, .92], [1, .95, .85]) }],
+  ['CLÁSICO', {}],
+  ['GOUACHE', { post: 5, grain: .07, sat: 1.12, con: .1, lift: .03, sh: [.95, .93, 1.05], hi: [1.04, 1.02, .96] }],   // valor en pocos escalones + papel
   ['GOLDEN HOUR', { sun: [0xffb070, 2.6, -140, 35, 40], rim: [0x8a70ff, .9], hemi: [0xffd8b0, 0x6a3a90, 1.0], fog: [0xf0b890, 120, 600], sh: [.88, .84, 1.08], hi: [1.08, 1.0, .9], sat: 1.12, bloom: .12,
     sky: skyOf([.98, .72, .52], [.82, .62, .72], [.32, .3, .62], [1, .78, .45]), sunDir: [-.85, .12, .5] }],
   ['SYNTHWAVE', { sun: [0xff7aa8, 2.2, -140, 30, 40], rim: [0x40e0ff, 1.3], hemi: [0xff9ad0, 0x3a1070, .9], fog: [0xd05aa0, 90, 520], sat: 1.25, bloom: .22, con: .25, sh: [.85, .75, 1.15], hi: [1.08, .95, 1.0],
@@ -119,7 +121,8 @@ const LOOKS = [
   ['MANGA', { desat: .92, half: 1, con: .35, inkW: 2, inkA: 1, sh: [1, 1, 1], hi: [1, 1, 1], bloom: 0, lift: .04, tint: [1.08, 1.08, 1.08] }],
   ['RISO', { riso: 1, ink: 0x1a2a6a, grain: .04, vig2: -.18, bloom: 0, inkA: .5 }],
 ].map(([n, o]) => [n, { ...LOOK0, ...o }]);
-let LOOK = 0, FILT = 0;
+let LOOK = 0, BASE = 0; try { BASE = Math.min(+localStorage.getItem('driftflip.look') || 0, 7); } catch {}
+let FILT = BASE;   // estilo de juego elegido en el taller; FILT: filtro de foto/repetición (empieza en el estilo de juego)
 function setLook(i) {
   LOOK = i; const c = LOOKS[i][1], u = post.uniforms, k = sky.material.uniforms;
   for (const [n, v] of [['Sat', c.sat], ['Vig2', c.vig2], ['Con', c.con], ['Lift', c.lift], ['Bloom', c.bloom], ['InkA', c.inkA], ['InkW', c.inkW], ['Post', c.post], ['Half', c.half], ['Riso', c.riso], ['Grain', c.grain], ['Desat', c.desat]]) u['u' + n].value = v;
@@ -132,7 +135,8 @@ function setLook(i) {
   for (const el of document.querySelectorAll('[data-filt]')) el.textContent = 'FILTRO · ' + LOOKS[i][0];
 }
 const nextFilt = () => { FILT = (FILT + 1) % LOOKS.length; setLook(FILT); AU.sfx('ui', 'click'); };   // el último elegido se recuerda para la próxima foto/repetición
-setLook(0);
+setLook(BASE);
+const lookCtl = { get name() { return LOOKS[BASE][0]; }, step(d) { BASE = FILT = (BASE + d + LOOKS.length) % LOOKS.length; try { localStorage.setItem('driftflip.look', BASE); } catch {} setLook(BASE); } };
 
 // ---------- suelo ----------
 const TN = 32, td = new Uint8Array(TN * TN * 4);
@@ -479,7 +483,7 @@ function snapCar(cfg) {
   for (let y = 0; y < TH; y++) img.data.set(px.subarray((TH - 1 - y) * TW * 4, (TH - y) * TW * 4), y * TW * 4);   // WebGL lee de abajo arriba
   cx.putImageData(img, 0, 0); return thumbCv.toDataURL();
 }
-const garageEl = makeGarage(CAR, snapCar);
+const garageEl = makeGarage(CAR, snapCar, lookCtl);
 const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.7), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: .32, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 
@@ -1580,7 +1584,7 @@ function recVideo() {
 }
 function stopVideo(cancel) { if (!VREC) return; VREC.cancel = cancel; if (VREC.mr.state !== 'inactive') VREC.mr.stop(); VREC = null; if (RP) rpLabel(); }
 function toggleReplay() {
-  if (RP) { stopVideo(true); clearParts(); for (let i = RP.fi; i < FXL.length; i++) if (FXL[i][1] !== 'p') fxPlay(FXL[i]); RP = null; setLook(0); AU.sfx('replayOut'); document.body.classList.remove('replay'); $('rp').hidden = true; for (const k in pressed) pressed[k] = false; if (REC.length) applyRec(REC[REC.length - 1]); return; }
+  if (RP) { stopVideo(true); clearParts(); for (let i = RP.fi; i < FXL.length; i++) if (FXL[i][1] !== 'p') fxPlay(FXL[i]); RP = null; setLook(BASE); AU.sfx('replayOut'); document.body.classList.remove('replay'); $('rp').hidden = true; for (const k in pressed) pressed[k] = false; if (REC.length) applyRec(REC[REC.length - 1]); return; }
   if (REC.length < 30) return;
   RP = { t: REC[0][0], i: 0, shot: -1, st: 0, dt: 0, fi: 0 }; fxRewind(); newShot(); document.body.classList.add('replay'); $('rp').hidden = false; rpLabel(); setLook(FILT);
   AU.sfx('replayIn');
@@ -1714,7 +1718,7 @@ function togglePhoto(on = !PH) {
     const dx = camera.position.x - car.position.x, dz = camera.position.z - car.position.z;
     PH = { yaw: Math.atan2(dx, dz), pitch: .22, dist: clamp(Math.hypot(dx, dz), 4, 30), ptr: new Map(), pd: 0, snap: false };
   } else PH = null;
-  setLook(PH || RP ? FILT : 0);
+  setLook(PH || RP ? FILT : BASE);
   document.body.classList.toggle('photo', !!PH); phEl.hidden = !PH;
   for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
   AU.sfx('ui', on ? 'open' : 'close');
