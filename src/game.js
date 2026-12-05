@@ -1117,8 +1117,8 @@ const PORT = {};
 function drawSign(z) {
   const { cv, tex } = PORT[z], x = cv.getContext('2d');
   x.fillStyle = '#0f0f1b'; x.fillRect(0, 0, 256, 96); x.strokeStyle = ZCOL[z]; x.lineWidth = 6; x.strokeRect(3, 3, 250, 90);
-  x.textAlign = 'center'; x.fillStyle = ZCOL[z]; x.font = '30px Silkscreen, monospace'; x.fillText(DISTRICT_NAME[z], 128, 40);
-  x.fillStyle = '#e8c870'; x.font = '18px Silkscreen, monospace'; x.fillText('RÉCORD ' + fmtT(ZREC[z]), 128, 74); tex.needsUpdate = true;
+  x.textAlign = 'center'; x.fillStyle = ZCOL[z]; x.font = "30px 'Dela Gothic One', sans-serif"; x.fillText(DISTRICT_NAME[z], 128, 40);
+  x.fillStyle = '#e8c870'; x.font = "18px 'Dela Gothic One', sans-serif"; x.fillText('RÉCORD ' + fmtT(ZREC[z]), 128, 74); tex.needsUpdate = true;
 }
 for (const z of ZONES) {
   const e = ZFIRST[z].entry, g = new THREE.Group(), c = parseInt(ZCOL[z].slice(1), 16);
@@ -1225,7 +1225,7 @@ function drawMap() {
     const [a, b] = mpx(p.cx, p.cz), [c, d] = mpx(p.next.cx, p.next.cz); x.strokeStyle = x.fillStyle = p.idx < 0 || p.next.zone !== p.zone ? 'rgba(244,244,232,.5)' : '#0f0f1b';
     x.lineWidth = 3; x.setLineDash(p.next.zone !== p.zone || p.idx < 0 ? [4, 4] : []); x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.stroke(); x.setLineDash([]); arrowTo(a, b, c, d);
   }
-  ZONES.forEach((z, i) => { const [a, b] = mpx(ZFIRST[z].entry.x, ZFIRST[z].entry.z); x.fillStyle = '#f4f4e8'; x.strokeStyle = '#0f0f1b'; x.lineWidth = 3; x.beginPath(); x.arc(a, b, 10, 0, TAU); x.fill(); x.stroke(); x.fillStyle = '#0f0f1b'; x.font = '13px Silkscreen, monospace'; x.textAlign = 'center'; x.fillText(i + 1, a, b + 5); });
+  ZONES.forEach((z, i) => { const [a, b] = mpx(ZFIRST[z].entry.x, ZFIRST[z].entry.z); x.fillStyle = '#f4f4e8'; x.strokeStyle = '#0f0f1b'; x.lineWidth = 3; x.beginPath(); x.arc(a, b, 10, 0, TAU); x.fill(); x.stroke(); x.fillStyle = '#0f0f1b'; x.font = "13px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.fillText(i + 1, a, b + 5); });
   const [a, b] = mpx(S.x, S.z), an = S.yaw; x.save(); x.translate(a, b); x.rotate(-an + Math.PI); x.beginPath(); x.moveTo(0, -9); x.lineTo(7, 7); x.lineTo(-7, 7); x.closePath(); x.fillStyle = '#d83a4a'; x.fill(); x.strokeStyle = '#f4f4e8'; x.lineWidth = 2; x.stroke(); x.restore();
   $('mapl').innerHTML = ZONES.map((z, i) => `<div data-z="${z}"><span class="k sm" style="background:${ZCOL[z]}">${i + 1}</span><b style="color:${ZCOL[z]}">${DISTRICT_NAME[z]}</b><small>${ZFIRST[z].n} PIEZAS · RÉCORD ${fmtT(ZREC[z])}</small></div>`).join('');
 }
@@ -1590,7 +1590,7 @@ EX = (() => {
   const letters = spots.map((p, i) => {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.NoColorSpace;
     const draw = () => { const x = cv.getContext('2d'); x.clearRect(0, 0, 64, 64); x.fillStyle = '#0f0f1b'; x.fillRect(4, 4, 56, 56); x.fillStyle = '#d83a4a'; x.fillRect(8, 8, 48, 48);
-      x.font = '40px Silkscreen, monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#0f0f1b'; x.fillText(WORD[i], 33, 37); x.fillStyle = '#f2c230'; x.fillText(WORD[i], 32, 34); tex.needsUpdate = true; };
+      x.font = "40px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#0f0f1b'; x.fillText(WORD[i], 33, 37); x.fillStyle = '#f2c230'; x.fillText(WORD[i], 32, 34); tex.needsUpdate = true; };
     draw(); document.fonts?.ready.then(draw);
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, fog: false, depthWrite: false })); m.scale.set(2.2, 2.2, 1);
     m.position.set(p.x, p.h + 1.9, p.z); m.visible = !got.has(i); world.add(m);
@@ -1670,7 +1670,7 @@ addEventListener('keydown', e => {
 function savePhoto() {   // se llama justo después de pintar el fotograma: copia el lienzo escalado sin suavizar (píxel nítido)
   const k = Math.max(1, Math.ceil(1080 / canvas.height)), c = document.createElement('canvas'); c.width = canvas.width * k; c.height = canvas.height * k;
   const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(canvas, 0, 0, c.width, c.height);
-  x.font = 16 * k + 'px Silkscreen, monospace'; x.textAlign = 'right'; x.fillStyle = '#0f0f1b'; x.fillText('DRIFT FLIP', c.width - 12 * k, c.height - 10 * k); x.fillStyle = '#d83a4a'; x.fillText('DRIFT FLIP', c.width - 12 * k, c.height - 12 * k);
+  x.font = 16 * k + "px 'Dela Gothic One', sans-serif"; x.textAlign = 'right'; x.fillStyle = '#0f0f1b'; x.fillText('DRIFT FLIP', c.width - 12 * k, c.height - 10 * k); x.fillStyle = '#d83a4a'; x.fillText('DRIFT FLIP', c.width - 12 * k, c.height - 12 * k);
   phEl.classList.remove('fl'); void phEl.offsetWidth; phEl.classList.add('fl'); AU.sfx('ui', 'save');
   c.toBlob(b => {
     const name = 'driftflip-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.png', f = new File([b], name, { type: 'image/png' });

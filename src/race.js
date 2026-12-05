@@ -112,7 +112,7 @@ export function buildRace(H) {
     const g = new THREE.Group(); g.position.set(p.x, 8.2, p.z); g.rotation.y = p.h; group.add(g);
     part(g, (HW + 1.5) * 2 + .7, .8, .8, 0xd83a4a, 0, 0, 0);
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const x = cv.getContext('2d');
-    const draw = () => { x.fillStyle = '#0f0f1b'; x.fillRect(0, 0, 512, 96); x.strokeStyle = '#e8c870'; x.lineWidth = 6; x.strokeRect(3, 3, 506, 90); x.fillStyle = '#e8c870'; x.font = '44px Silkscreen, monospace'; x.textAlign = 'center'; x.fillText('DRIFT FLIP GP', 256, 64); tex.needsUpdate = true; };
+    const draw = () => { x.fillStyle = '#0f0f1b'; x.fillRect(0, 0, 512, 96); x.strokeStyle = '#e8c870'; x.lineWidth = 6; x.strokeRect(3, 3, 506, 90); x.fillStyle = '#e8c870'; x.font = "44px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.fillText('DRIFT FLIP GP', 256, 64); tex.needsUpdate = true; };
     const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.NoColorSpace; draw(); document.fonts?.ready.then(draw);
     for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(12, 2.25), new THREE.MeshBasicMaterial({ map: tex })); m.position.set(0, 1.7, s * .42); if (s < 0) m.rotation.y = Math.PI; g.add(m); }
     part(g, 12.3, 2.5, .6, 0x0f0f1b, 0, 1.7, 0, false);

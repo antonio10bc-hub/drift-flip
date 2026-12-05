@@ -9,9 +9,9 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#3a8ae8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap">
 <style>
-:root{--ink:#0f0f1b;--yellow:#e8c870;--rail:#f2c230;--cyan:#8ad8f0;--pink:#d83a4a;--txt:#e8ecdc;--font:'Silkscreen',ui-monospace,Menlo,monospace;color-scheme:dark}
+:root{--ink:#111;--yellow:#ff1f3d;--rail:#f2c230;--cyan:#111;--pink:#ff1f3d;--txt:#fff;--red:#ff1f3d;--paper:#fff;--font:'Dela Gothic One',system-ui,sans-serif;color-scheme:light}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:#0f0f1b;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 /* móvil: sin zoom por doble toque, sin menú de mantener pulsado ni selección de texto */
@@ -148,6 +148,47 @@ body.replay #tflash,body.replay #tlines{display:none}
 #circ button{font:400 11px var(--font);background:var(--ink);color:var(--txt);border:2px solid #3a3a52;cursor:pointer;padding:5px 8px;margin:4px 8px 0}
 #circ button:hover{border-color:var(--yellow)}#circ button.ex{width:100%;margin:8px 0 0;color:var(--pink)}
 #circ p{margin:8px 0 0;font-size:9px;color:#a8acb8;line-height:1.5}
+/* ===== estilo MANGA TUNER: blanco y negro + rojo, contorno tinta, katakana, trama ===== */
+.hud{color:#fff;text-shadow:none;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;letter-spacing:.02em}
+.box{background:var(--paper);color:var(--ink);border:3px solid var(--ink);-webkit-text-stroke:0;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
+#spd{font-size:34px}#spd small{color:var(--red)}#spd small::after,#pts>small:first-child::after{content:' スピード';font-size:9px}#pts>small:first-child::after{content:' ポイント'}
+#pts{font-size:24px}#pts small{color:var(--red)}#best{color:#555!important}
+#lets i{color:#bbb}#lets i.g{color:#fff;background:var(--ink);padding:0 1px}
+#trick{font-size:44px;color:#fff;font-style:oblique 10deg;text-shadow:5px 5px 0 var(--red)}
+#trick small{display:inline-block;-webkit-text-stroke:0;text-shadow:none;background:var(--ink);color:#fff;font-size:16px;padding:4px 12px;margin-top:8px}
+#drift{font-size:30px}#drift:not(:empty)::before{content:'ドリフト';display:block;font-size:11px;-webkit-text-stroke:3px var(--ink);color:var(--red)}
+#pop{font-size:34px;-webkit-text-stroke:6px var(--ink);text-shadow:4px 4px 0 var(--ink)}
+#combo::before{content:'コンボ';display:block;font-size:11px;color:var(--red);-webkit-text-stroke:3px var(--ink);margin-bottom:3px}
+#combo .l{display:inline-block;-webkit-text-stroke:0;background:var(--ink);color:#fff;padding:4px 10px;font-size:12px}
+#combo .n{font-size:32px;color:#fff;margin-top:6px}#mult{font-size:44px;color:var(--red);-webkit-text-stroke:6px var(--ink)}
+#bal{background:linear-gradient(90deg,var(--red) 0 15%,#9a9a9a 15% 35%,#fff 35% 65%,#9a9a9a 65% 85%,var(--red) 85%)}#bal i{background:var(--ink);border-color:#fff}
+#keys span{background:var(--paper);color:var(--ink);border:2px solid var(--ink);-webkit-text-stroke:0}#keys b{color:var(--red)}
+#mmc{border-color:var(--ink);box-shadow:4px 4px 0 var(--red)}#mmt{color:#fff;-webkit-text-stroke:4px var(--ink)}
+#tb{background:linear-gradient(0deg,#fff 0 34%,#dcdcdc 34% 81%,#ffd0d6 81%);box-shadow:3px 3px 0 var(--red)}#tbf{background:var(--ink)}#tbl{-webkit-text-stroke:4px var(--ink);color:#fff}
+#race{color:var(--ink)}
+#rp .lbl,#rp .ex,#ph .ht{text-shadow:none;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill}#rp .lbl{color:var(--red)}#rp .ex,#ph .ht{color:#fff}
+#ph button{background:#fff;border-radius:0;box-shadow:4px 4px 0 var(--ink)}#ph button[data-a=snap]{background:var(--red);color:#fff}
+#start,#map,#set{background:radial-gradient(circle,rgba(0,0,0,.35) 1.3px,transparent 1.8px) 0 0/8px 8px,rgba(255,255,255,.35)}
+#start>div,#map>div,#set>div{background:var(--paper);box-shadow:10px 10px 0 var(--red);clip-path:none}
+#start h1{color:var(--ink);transform:skewX(-10deg);text-shadow:5px 5px 0 var(--red);font-size:clamp(30px,6vw,56px)}
+#start h1::after{content:'ドリフト・フリップ';display:block;font-size:13px;color:var(--red);text-shadow:none;letter-spacing:.2em;margin-top:4px}
+#start .tag,#start .tr em,.lb b,#set h3,#mapl small{color:var(--red)}
+#start h2,#map h2,#set h2{color:#fff;background:var(--ink);transform:skewX(-10deg)}#start h2 i{color:var(--red)}
+#start section,#mapl>div{background:var(--paper);background-image:radial-gradient(circle,rgba(0,0,0,.07) 1px,transparent 1.5px);background-size:6px 6px}
+#start p.go{color:#fff;background:var(--red);display:table;margin:14px auto 0;padding:8px 18px;transform:skewX(-10deg)}
+.k{background:#fff;color:var(--ink);border-radius:0;box-shadow:0 3px 0 var(--ink)}
+.k.y,.k.p{background:var(--red);color:#fff;box-shadow:0 3px 0 var(--ink)}.k.c{background:var(--ink);color:#fff;box-shadow:0 3px 0 var(--red)}
+.k.sm,.k.sm.y,.k.sm.c{box-shadow:0 2px 0 var(--ink)}
+#set button{background:var(--red);color:#fff;border-radius:0}#set input[type=range]{accent-color:var(--red)}
+#tc button{border-color:var(--ink);background:rgba(255,255,255,.55);color:var(--ink);text-shadow:none;-webkit-text-stroke:0}#tc button.on{background:rgba(255,31,61,.75);color:#fff}
+#tc .tg{background:rgba(17,17,17,.55);color:#fff}#tc .th,#tc .tq,#tc .te{background:rgba(255,31,61,.4)}
+body #garage h2,body #mycars h2,body #circ h2{color:var(--ink);transform:skewX(-10deg)}
+body #garage .k,body #garage h3,body #circ .cc small{color:var(--ink)}body #garage .v,body #garage .pr button:first-child,body #mycars .c span,body #circ .cc b{color:var(--red)}
+body #garage p,body #mycars p,body #circ p,body #garage h2 small{color:#555!important}
+body #garage button,body #mycars button,body #circ button{background:var(--ink);color:#fff;border:2px solid var(--ink)}body #garage button:hover,body #mycars button:hover,body #circ button:hover{background:var(--red);border-color:var(--red)}
+body #garage input,body #mycars input{background:#fff;color:var(--ink);border:2px solid var(--ink)}body #garage input:focus,body #mycars input:focus{border-color:var(--red)}
+body #mycars .c,body #circ .cc{background:#fff;border-color:var(--ink)}body #mycars .c.on,body #circ .cc.on{border-color:var(--red);box-shadow:0 0 0 2px var(--red)}body #mycars .c.on span:after{color:var(--ink)}
+body #circ button.ex{color:#fff;background:var(--red)}
 </style>
 </head>
 <body>
@@ -230,8 +271,8 @@ body.replay #tflash,body.replay #tlines{display:none}
   <p class="go">HAZ CLIC PARA CONDUCIR</p>
 </div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
-<script type="module" src="src/game.js?v=39"></script>
-<script type="module" src="src/touch.js?v=39"></script>
+<script type="module" src="src/game.js?v=40"></script>
+<script type="module" src="src/touch.js?v=40"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>
