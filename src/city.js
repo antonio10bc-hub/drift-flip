@@ -72,8 +72,9 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     toon: new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: grad }),
     hull: new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }),
     glow: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, fog: false }),   // sin niebla: labios de rampa y bordes usables se ven de lejos
+    win: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }),   // ventanas encendidas: solo se ven en los estilos nocturnos
   };
-  const B = new Batch(), BR = new Batch(), list = [], anchors = [], cones = [];
+  const B = new Batch(), BR = new Batch(), WB = new Batch(), list = [], anchors = [], cones = [];
   // ---- transformación local → mundo de la celda actual (escala K, desplazamiento j, giro en múltiplos de 90° y espejo en x) ----
   let T, K = K0;
   const setT = (cx, cz, rho, m, k = K0, j = JIT) => { K = k; T = { cx, cz, rho, m, c: Math.cos(rho), s: Math.sin(rho), odd: Math.round(rho / (Math.PI / 2)) & 1, jx: rnd(-j, j), jz: rnd(-j, j) }; };
@@ -113,12 +114,24 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const cone = (x, z) => cones.push(W(x, z));
   // ciudad: edificios grises escalonados (la base es la pared de wallride)
   const BCOL = [0x9aa0ac, 0xa8a49c, 0x8e96a4, 0xb0aca6, 0x98a4a8, 0xa0a0a8];
+  // ventanas encendidas sobre una banda (coordenadas locales sin escalar): sueltas al azar en las cuatro caras
+  const WINC = [0xffd890, 0xffe6a8, 0xfff2d0, 0xffb874, 0x9ad8ff];
+  const litBand = (x, z, w, d, y) => {
+    if (Math.random() < .3) return;
+    for (const [fx, fz, len, ax] of [[0, d / 2, w, 1], [0, -d / 2, w, 1], [w / 2, 0, d, 0], [-w / 2, 0, d, 0]]) {
+      const n = Math.max(1, Math.floor(len * K / 3.2));
+      for (let i = 0; i < n; i++) if (Math.random() < .42) {
+        const a = (i + .5) / n * len - len / 2, [X, Z] = W(ax ? x + a : x + fx, ax ? z + fz : z + a);
+        WB.box(ax ? 2.1 : .3, 1, ax ? .3 : 2.1, pick(WINC), X, y, Z, T.rho, false, true);
+      }
+    }
+  };
   const building = (x, z, w, d, h) => {
     const c = pick(BCOL), h1 = h * rnd(.45, .75); solid(w, h1, d, c, x, z);
-    for (let y = 5; y < h1 - 2; y += 4.5) decoR(w * K + .12, 1.4, d * K + .12, 0x3a4a6a, x, y, z, 0, false);   // bandas de ventanas
+    for (let y = 5; y < h1 - 2; y += 4.5) { decoR(w * K + .12, 1.4, d * K + .12, 0x3a4a6a, x, y, z, 0, false); litBand(x, z, w, d, y); }   // bandas de ventanas
     const w2 = w * rnd(.55, .85), d2 = d * rnd(.55, .85), ox = (w - w2) / 2 * rnd(-1, 1), oz = (d - d2) / 2 * rnd(-1, 1);   // cuerpo alto retranqueado
     solid(w2, h - h1, d2, pick(BCOL), x + ox, z + oz, h1);
-    for (let y = h1 + 3; y < h - 3; y += 4.5) decoR(w2 * K + .12, 1.4, d2 * K + .12, 0x3a4a6a, x + ox, y, z + oz, 0, false);
+    for (let y = h1 + 3; y < h - 3; y += 4.5) { decoR(w2 * K + .12, 1.4, d2 * K + .12, 0x3a4a6a, x + ox, y, z + oz, 0, false); litBand(x + ox, z + oz, w2, d2, y); }
     deco(w2 * .5, 2.4, d2 * .4, 0x7e828e, x + ox + w2 * .15, h + 1.2, z + oz - d2 * .1);
   };
   // puerto: contenedores (ax: a lo largo de x local)
@@ -303,13 +316,16 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   water.rotation.x = -Math.PI / 2; water.position.set(0, .05, -283 - 410); scene.add(water);
 
   for (const m of B.meshes(M)) world.add(m);
+  const win = new THREE.Mesh(Batch.geo(WB.g), M.win); win.visible = false; world.add(win);
   const geos = [Batch.geo(BR.b), Batch.geo(BR.h, false), Batch.geo(BR.g)];
   [M.toon, M.hull, M.glow].forEach((m, i) => { const o = new THREE.Mesh(geos[i], m); o.frustumCulled = false; world.add(o); });
   const orig = geos.map(g => g.attributes.position.array.slice());
-  const setRange = (o, on) => { geos.forEach((g, i) => { const a = g.attributes.position.array, s0 = o.st[i] * 72, s1 = o.en[i] * 72; if (s1 <= s0) return;
-    if (on) a.set(orig[i].subarray(s0, s1), s0); else a.fill(0, s0, s1); g.attributes.position.needsUpdate = true; }); };
-  const brkApi = { list, smash(o) { o.broken = true; setRange(o, false); }, fix(o) { if (o.broken) { o.broken = false; setRange(o, true); } }, restore() { for (const o of list) if (o.broken) { o.broken = false; setRange(o, true); } } };
-  return { M, brk: brkApi, anchors, cones, spawn, pieces };
+  // romper/reponer: solo se sube a la GPU el tramo de vértices de ese objeto (no el lote entero)
+  const setRange = (o, on, part = true) => { geos.forEach((g, i) => { const P = g.attributes.position, a = P.array, s0 = o.st[i] * 72, s1 = o.en[i] * 72; if (s1 <= s0) return;
+    if (on) a.set(orig[i].subarray(s0, s1), s0); else a.fill(0, s0, s1); if (part) P.addUpdateRange(s0, s1 - s0); P.needsUpdate = true; }); };
+  const brkApi = { list, smash(o) { o.broken = true; setRange(o, false); }, fix(o) { if (o.broken) { o.broken = false; setRange(o, true); } },
+    restore() { for (const g of geos) g.attributes.position.clearUpdateRanges(); for (const o of list) if (o.broken) { o.broken = false; setRange(o, true, false); } } };
+  return { M, brk: brkApi, anchors, cones, spawn, pieces, win };
 }
 
 // ---------- tráfico ligero: coches lentos que rodean la ciudad, se paran ante el jugador y la grúa sirve de rampa ----------
@@ -355,10 +371,10 @@ export function makeTraffic({ world, boxes, surfs, rails, M, blip }) {
     const key = type + col; const md = cache[key] || (cache[key] = carModel(type, col));
     if (!md.meshes) md.meshes = md.B.meshes(M);
     const g = new THREE.Group(); for (const m of md.meshes) g.add(new THREE.Mesh(m.geometry, m.material));
-    world.add(g);
-    const box = { x: 0, z: 0, hw: 1, hd: 1, h: md.h, floor: false }; boxes.push(box);
-    let surf = null; if (md.ramp) { surf = { k: 'k', x: 0, z: 0, yaw: 0, w: md.w, L: md.ramp.L, H: md.ramp.H, b: 0, end: md.ramp.L, s: 0, c: 1 }; surfs.push(surf); }
-    const c0 = {}; let rail = null; if (md.rail) { const ln0 = md.rail.b - md.rail.a; rail = { segs: [{ ax: 0, az: 0, ah: md.rail.h, dx: 0, dz: 1, dh: 0, len: ln0, s0: 0 }], len: ln0, closed: false, minx: 0, maxx: 0, minz: 0, maxz: 0, moving: true }; rails.push(rail); c0.cab = { x: 0, z: 0, hw: 1.3, hd: 1.3, h: 2.5, floor: false }; boxes.push(c0.cab); }
+    g.userData.dyn = true; world.add(g);
+    const box = { x: 0, z: 0, hw: 1, hd: 1, h: md.h, floor: false, dyn: true }; boxes.push(box);
+    let surf = null; if (md.ramp) { surf = { k: 'k', x: 0, z: 0, yaw: 0, w: md.w, L: md.ramp.L, H: md.ramp.H, b: 0, end: md.ramp.L, s: 0, c: 1, dyn: true }; surfs.push(surf); }
+    const c0 = {}; let rail = null; if (md.rail) { const ln0 = md.rail.b - md.rail.a; rail = { segs: [{ ax: 0, az: 0, ah: md.rail.h, dx: 0, dz: 1, dh: 0, len: ln0, s0: 0 }], len: ln0, closed: false, minx: 0, maxx: 0, minz: 0, maxz: 0, moving: true, dyn: true }; rails.push(rail); c0.cab = { x: 0, z: 0, hw: 1.3, hd: 1.3, h: 2.5, floor: false, dyn: true }; boxes.push(c0.cab); }
     const c = { ...c0, g, md, box, surf, rail, ln, s: k / ln.n * ln.p.len + rnd(-8, 8), v: rnd(8, 10), vmax: rnd(8, 10.5), honk: 0 };
     cars.push(c); ln.cars.push(c);
   }
@@ -371,7 +387,7 @@ export function makeTraffic({ world, boxes, surfs, rails, M, blip }) {
       // frena si el jugador está delante en su carril (o encima/al lado, para no atravesarlo)
       if (S && !S.grind) { const dx = S.x - q.x, dz = S.z - q.z, fwd = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx);
         if (S.y < c.md.h + 1.5 && lat < c.md.w / 2 + 1.6 && fwd > -c.md.L / 2 - 1 && fwd < c.md.L / 2 + 9) {
-          tgt = 0; if (fwd > 0 && c.honk <= 0 && Math.hypot(S.vx, S.vz) < 3) { c.honk = 4; blip && blip(330, 320, .35, 'square', .18); } } }
+          tgt = 0; if (fwd > 0 && c.honk <= 0 && Math.hypot(S.vx, S.vz) < 3) { c.honk = 4; blip && blip(q.x, q.z); } } }
       c.honk -= dt;
       const gap = ((lead.s - c.s) % L + L) % L - (lead.md.L + c.md.L) / 2;
       if (lead !== c) tgt = Math.min(tgt, Math.max(0, (gap - 4) * .8));

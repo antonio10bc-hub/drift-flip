@@ -227,8 +227,8 @@ export function makeRivals(R, H) {
   RIVALS.forEach((def, i) => {
     const C = makeCar(part, { persist: false });
     for (let k = 0; k < 30; k++) { C.random(); if (!used.has(C.cfg.pintura)) break; } used.add(C.cfg.pintura);
-    group.add(C.car);
-    const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.7), new THREE.MeshBasicMaterial({ color: 0x0f0f1b, transparent: true, opacity: .3, depthWrite: false })); sh.rotation.x = -Math.PI / 2; group.add(sh);
+    C.car.userData.dyn = true; group.add(C.car);
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.7), new THREE.MeshBasicMaterial({ color: 0x0f0f1b, transparent: true, opacity: .3, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.userData.dyn = true; group.add(sh);
     const route = buildRoute(R, def, railAt);
     list.push({ def, C, sh, route, s: route.L * (i + .5) / RIVALS.length, v: 20, y: 0, vy: 0, gvy: 0, air: false, rail: false, off: 0, offV: 0, yaw: 0, drift: 0, trick: null, cd: 0, x: 0, z: 0, vx: 0, vz: 0 });
   });

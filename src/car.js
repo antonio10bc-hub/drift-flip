@@ -1,6 +1,7 @@
 // Coche voxel modular: cada módulo tiene variantes intercambiables en caliente (taller con la tecla G).
 // Coordenadas del coche: +z = morro, x = lateral, y = altura (las ruedas tocan el suelo en y = 0).
 import * as THREE from 'three';
+import { bake, disposeBaked } from './bake.js?v=1';
 
 const DK = 0x1c1e2b, GL = 0x26305a, CY = 0x8ad8f0, MET = 0x5e5a64, CARB = 0x2c2c36, W = 0xf4f4ec;
 
@@ -219,7 +220,9 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
   if (opt.cfg) { for (const k of ORDER) if (opt.cfg[k] in MODULES[k].v) cfg[k] = opt.cfg[k]; } else
   try { const s = JSON.parse(localStorage.getItem('driftflip.car') || '{}'); for (const k in s) if (MODULES[k]?.v && s[k] in MODULES[k].v) cfg[k] = s[k]; } catch {}
 
+  let baked = [];
   function build() {
+    disposeBaked(baked); baked = [];   // libera las mallas fusionadas del montaje anterior (si no, cada cambio de pieza deja geometría en la GPU)
     mods.clear(); for (const w of wheels) w.sp.clear();
     const P = PAINTS[cfg.pintura];
     const put = (w, h, d, c, x, y, z, hull = true, m) => part(mods, w, h, d, c, x, y, z, hull, m);
@@ -232,14 +235,16 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
     }
     // luces fijas del chasis
     put(.5, .14, .1, 0, .58, .74, 2.2, false, glowM(0xfff2b0)); put(.5, .14, .1, 0, -.58, .74, 2.2, false, glowM(0xfff2b0));
-    put(1.7, .14, .08, 0, 0, .8, -2.21, false, tailM);
+    put(1.7, .14, .08, 0, 0, .8, -2.21, false, tailM).userData.dyn = true;   // luz de freno: cambia de color, no se fusiona
     tipL.position.set(...pts.tips[0]); tipR.position.set(...pts.tips[1]);
     exL.position.set(...pts.ex[0]); exR.position.set(...pts.ex[1]);
+    // ~150 cajas sueltas → unas pocas mallas: carrocería (mods) y cada rueda (gira por separado)
+    baked.push(...bake(mods)); for (const w of wheels) baked.push(...bake(w.sp));
     if (opt.persist !== false) try { localStorage.setItem('driftflip.car', JSON.stringify(cfg)); } catch {}
   }
   function cycle(k, dir) { const ks = Object.keys(MODULES[k].v); cfg[k] = ks[(ks.indexOf(cfg[k]) + dir + ks.length) % ks.length]; build(); }
   build();
-  return { car, tilt, inner, body, wheels, tailM, tipL, tipR, exL, exR, get cfg() { return cfg; }, cycle, set(k, v) { cfg[k] = v; build(); }, load(o) { for (const k of ORDER) if (o && o[k] in MODULES[k].v) cfg[k] = o[k]; build(); }, random() { for (const k of ORDER) { const ks = Object.keys(MODULES[k].v); cfg[k] = ks[Math.random() * ks.length | 0]; } build(); }, build };
+  return { car, tilt, inner, body, wheels, tailM, tipL, tipR, exL, exR, dispose() { disposeBaked(baked); baked = []; tailM.dispose(); }, get cfg() { return cfg; }, cycle, set(k, v) { cfg[k] = v; build(); }, load(o) { for (const k of ORDER) if (o && o[k] in MODULES[k].v) cfg[k] = o[k]; build(); }, random() { for (const k of ORDER) { const ks = Object.keys(MODULES[k].v); cfg[k] = ks[Math.random() * ks.length | 0]; } build(); }, build };
 }
 
 // ---------- taller: panel con ◀ ▶ por módulo (tecla G lo abre/cierra) ----------
