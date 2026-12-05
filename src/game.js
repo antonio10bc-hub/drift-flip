@@ -496,7 +496,7 @@ function reset() {
   skLast[0] = skLast[1] = null;
   for (const c of cones) { c.fly = false; c.g.position.copy(c.home); c.g.rotation.set(0, 0, 0); }
   extrasReset();
-  if (typeof CITY !== 'undefined') { CITY.brk.restore(); for (let i = FXL.length - 1; i >= 0; i--) if (FXL[i][1] === 'b') FXL.splice(i, 1); }
+  if (typeof CITY !== 'undefined') { CITY.brk.restore(); for (let i = FXL.length - 1; i >= 0; i--) if ('bcC'.includes(FXL[i][1])) FXL.splice(i, 1); }
 }
 reset();
 let score = 0, popT = 0, trickT = 0, hitstop = 0;
@@ -1428,6 +1428,7 @@ function garageStep(dt) {
 function fxPlay(e, on = true) {
   if (e[1] === 'p') { if (on) spawn(e[2], e[3], e[4].clone(), e[5], e[6], e[7]); }
   else if (e[1] === 's') { skid.setMatrixAt(e[2], on ? e[3] : ZERO); skid.instanceMatrix.needsUpdate = true; }
+  else if (e[1] === 'c' || e[1] === 'C') { const b = (e[1] === 'c') === on; e[2].broken = b; e[2].g.visible = !b; }   // cartel roto (c) o repuesto (C)
   else if (on) CITY.brk.smash(e[2]); else CITY.brk.fix(e[2]);
 }
 function fxRewind() { clearParts(); for (let i = FXL.length - 1; i >= 0; i--) fxPlay(FXL[i], false); RP.fi = 0; }   // deja el mundo como al principio de la repetición
@@ -1612,10 +1613,10 @@ function extrasStep(dt, spd) {
   }
   // carteles: se rompen al atravesarlos y suman al combo
   for (const s of EX.signs) {
-    if (s.broken) { if (simT - s.t > 30 && Math.hypot(S.x - s.x, S.z - s.z) > 80) { s.broken = false; s.g.visible = true; } continue; }
+    if (s.broken) { if (simT - s.t > 30 && Math.hypot(S.x - s.x, S.z - s.z) > 80) { s.broken = false; s.g.visible = true; FXL.push([simT, 'C', s]); } continue; }
     const dx = S.x - s.x, dz = S.z - s.z, a = dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw), l = dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw);
     if (Math.abs(a) > 1.6 || Math.abs(l) > 3.2 || Math.abs(S.y + .7 - s.y) > 2.2 || spd < 4) continue;
-    s.broken = true; s.t = simT; s.g.visible = false;
+    s.broken = true; s.t = simT; s.g.visible = false; FXL.push([simT, 'c', s]);
     const p = addCombo('CARTEL', 250); showTrick('¡CARTEL ROTO!', p); S.trauma = Math.min(1, S.trauma + .3); hitstop = Math.max(hitstop, .05);
     AU.sfx('smash', 'crate', s.x, s.y, s.z, 1.6);
     for (let i = 0; i < 26; i++) spawn(s.cols[i % 2], V(s.x + rnd(-2.2, 2.2), s.y + rnd(-1.1, 1.1), s.z), V(S.vx * rnd(.3, .8) + rnd(-5, 5), rnd(2, 8), S.vz * rnd(.3, .8) + rnd(-5, 5)), rnd(.9, 1.5), rnd(.25, .55), { g: 26 });
