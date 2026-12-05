@@ -577,14 +577,11 @@ function blocked(nx, nz) {
 function startTrick(id) {
   const T = TR[id], fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), rx = -fz, rz = fx;
   if (S.grounded || S.grind) {
-    const g = S.grind, fromRail = !!g;
+    const fromRail = !!S.grind;
     // desde la barra conserva la inercia de la barra (también la vertical: en una cuesta arriba sigue subiendo con ella)
     S.vy = Math.max(11.5, G * T.dur * .56) + (fromRail ? S.vy : 0); S.grounded = false; S.compV -= 3.5; S.trauma = Math.min(1, S.trauma + .2);
     if (fromRail) {
       S.grind = null; S.railCd = .2; S.railTrick = true;
-      if (T.lat) {   // Q/E solos en barra: salto lateral fuera de la barra (Q izq., E der., según el sentido de la marcha) para saltar a otra barra o a una pared
-        const q = railAt(g.r, g.t), tx = q.dx * g.dir, tz = q.dz * g.dir; S.vx += -tz * T.lat * 8.5; S.vz += tx * T.lat * 8.5; S.skipRail = g.r;
-      }
     }
     else { S.railTrick = false; if (S.drifting && S.driftT > 1.1 && !S.combo) addCombo('DRIFT', Math.round(S.driftScore)); if (T.lat) { S.vx += rx * T.lat * 7.5; S.vz += rz * T.lat * 7.5; } dustRing(S.x, S.y, S.z, 16, 7); if (S.drifting) endDrift(true); }
     blip(220, 520, .25, 'triangle', .35);
