@@ -57,7 +57,7 @@ const ENGINES = {
 const GEARS = [560, 330, 235, 180, 140, 112, 92];   // rpm por m/s en cada marcha
 
 export function makeAudio() {
-  let ac = null, muted = true, master, comp, world, sfxB, carIn, carG, carPan, ambB, musB, uiB, revIn, revG, rev, revSmall;
+  let ac = null, muted = true, VOL = { gen: 1, eng: 1, sfx: 1, amb: 1, mus: 1 }, engV, fxV, ambV, recDst = null, lim, master, comp, world, sfxB, carIn, carG, carPan, ambB, musB, uiB, revIn, revG, rev, revSmall;
   let WHITE, PINK, BROWN, engNode = null, engLP, engG, engProf = ENGINES.doble, engKey = 'doble';
   const L = { x: 0, y: 0, z: 0, fx: 0, fz: 1 }, CAR = { x: 0, y: 0, z: 0, d: 8, pd: 8, dop: 1 };
   const st = { rpm: 900, gear: 0, cut: 0, load: 0, thrP: false, tp: 0, pops: 0, lim: 0, drift: 0, ring: 0 };
@@ -138,17 +138,18 @@ export function makeAudio() {
   // ---- grafo ----
   function build() {
     WHITE = noiseBuf('w'); PINK = noiseBuf('p'); BROWN = noiseBuf('b');
-    master = G(muted ? 0 : .9); comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .18;
-    const lim = ac.createDynamicsCompressor(); lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .08;
+    master = G(muted ? 0 : .9 * VOL.gen); comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .18;
+    lim = ac.createDynamicsCompressor(); lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .08;
     chain(comp, lim, master, ac.destination);
     world = F('lowpass', 20000, .5); world.connect(comp);   // filtro del mundo (repetición, agua, Taller)
-    sfxB = G(1); sfxB.connect(world); ambB = G(.8); ambB.connect(world); musB = G(.2); musB.connect(comp); uiB = G(.7); uiB.connect(comp);
+    fxV = G(1); fxV.connect(world); ambV = G(1); ambV.connect(world);
+    sfxB = G(1); sfxB.connect(fxV); ambB = G(.8); ambB.connect(ambV); musB = G(.2); musB.connect(comp); uiB = G(.7); uiB.connect(comp);
     rev = ac.createConvolver(); rev.buffer = impulse(2.4, 3.2, .008); revIn = G(1); revG = G(.55); chain(revIn, rev, revG, world);
     revSmall = ac.createConvolver(); revSmall.buffer = impulse(.6, 2.5); const rsG = G(.35); chain(revSmall, rsG, world);
-    carIn = G(1); carG = G(1); carPan = ac.createStereoPanner(); chain(carIn, carG, carPan, world); const cs = G(.12); carPan.connect(cs); cs.connect(revIn);
+    carIn = G(1); carG = G(1); carPan = ac.createStereoPanner(); const cfx = G(1); chain(carIn, cfx, carG, carPan, world); engV = G(1); engV.connect(carG); A._cfx = cfx; const cs = G(.12); carPan.connect(cs); cs.connect(revIn);
 
     // motor: worklet (o, si no hay, onda periódica de reserva)
-    engLP = F('lowpass', 2400, .6); engG = G(.0); const engSat = sat(1.6); chain(engLP, engSat, engG, carIn);
+    engLP = F('lowpass', 2400, .6); engG = G(.0); const engSat = sat(1.6); chain(engLP, engSat, engG, engV);
     const blob = URL.createObjectURL(new Blob([ENGINE_WORKLET], { type: 'application/javascript' }));
     (ac.audioWorklet ? ac.audioWorklet.addModule(blob) : Promise.reject()).then(() => {
       engNode = new AudioWorkletNode(ac, 'df-engine', { numberOfOutputs: 1, outputChannelCount: [1] }); engNode.connect(engLP); setEngine(engKey);
@@ -158,9 +159,9 @@ export function makeAudio() {
     });
     // admisión (aspiración que sube con la carga), silbido del turbo, rodadura, neumáticos, viento
     const L2 = (name, s, ...n) => { const g = G(0); chain(s, ...n, g); LOOP[name] = g; return g; };
-    LOOP.intakeF = F('bandpass', 600, 1.4); L2('intake', src(PINK), LOOP.intakeF).connect(carIn);
-    LOOP.turboO = ac.createOscillator(); LOOP.turboO.type = 'sine'; LOOP.turboO.frequency.value = 3000; LOOP.turboO.start(); L2('turbo', LOOP.turboO).connect(carIn);
-    LOOP.whistF = F('bandpass', 4000, 18); L2('whist', src(WHITE), LOOP.whistF).connect(carIn);
+    LOOP.intakeF = F('bandpass', 600, 1.4); L2('intake', src(PINK), LOOP.intakeF).connect(engV);
+    LOOP.turboO = ac.createOscillator(); LOOP.turboO.type = 'sine'; LOOP.turboO.frequency.value = 3000; LOOP.turboO.start(); L2('turbo', LOOP.turboO).connect(engV);
+    LOOP.whistF = F('bandpass', 4000, 18); L2('whist', src(WHITE), LOOP.whistF).connect(engV);
     LOOP.rollF = F('lowpass', 400, .7); L2('roll', src(BROWN), LOOP.rollF).connect(carIn);
     LOOP.hissF = F('bandpass', 2600, .6); L2('hiss', src(PINK), LOOP.hissF).connect(carIn);
     // chirrido de neumático: dos bandas estrechas que tiemblan + rozamiento grave de goma
@@ -336,7 +337,7 @@ export function makeAudio() {
   // un sonido puntual: suena ya y se apunta para la repetición
   let clock = () => 0;
   A.sfx = (name, ...args) => {
-    if (!ac || muted || !SFX[name]) return;
+    if (!ac || !SFX[name]) return;   // suena aunque esté en mute (master a 0): así la repetición y el vídeo exportado tienen audio
     if (!replay && !['ui', 'garageIn', 'replayIn', 'replayOut', 'start'].includes(name)) AEV.push([clock(), name, args]);
     try { SFX[name](...args); } catch (e) { /* un sonido nunca debe parar el juego */ }
   };
@@ -405,7 +406,7 @@ export function makeAudio() {
   // ---- por fotograma ----
   // c: estado del coche (lo arma game.js); env: oyente, barrio, emisores; t: reloj de juego (o de la repetición)
   A.update = (dt, c, env, t) => {
-    if (!ac || muted) return;
+    if (!ac) return;
     L.x = env.lx; L.y = env.ly; L.z = env.lz; const fl = Math.hypot(env.lfx, env.lfz) || 1; L.fx = env.lfx / fl; L.fz = env.lfz / fl;
     // el coche, como fuente: panorama + distancia + Doppler (en la repetición la cámara no le sigue)
     const q = place(env.cx, env.cy, env.cz, 10); CAR.pd = CAR.d; CAR.d = q.d; const vr = dt > 0 ? (CAR.d - CAR.pd) / dt : 0; CAR.dop = clamp(343 / (343 + clamp(vr, -60, 60)), .85, 1.2);
@@ -459,10 +460,14 @@ export function makeAudio() {
   A.init = () => {
     if (ac) { ac.resume(); return; }
     try { ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); } catch (e) { return; }
-    build();
+    build(); applyVol();
   };
-  A.toggle = () => { muted = !muted; if (ac) { if (!muted) ac.resume(); master.gain.setTargetAtTime(muted ? 0 : .9, ac.currentTime, .05); if (!muted) SFX.ui('mute'); } return muted; };
-  A.setMuted = m => { muted = m; if (master) master.gain.value = muted ? 0 : .9; };
+  A.toggle = () => { muted = !muted; if (ac) { if (!muted) ac.resume(); master.gain.setTargetAtTime(muted ? 0 : .9 * VOL.gen, ac.currentTime, .05); if (!muted) SFX.ui('mute'); } return muted; };
+  A.setMuted = m => { muted = m; if (master) master.gain.value = muted ? 0 : .9 * VOL.gen; };
+  function applyVol() { if (!ac) return; const t = ac.currentTime; master.gain.setTargetAtTime(muted ? 0 : .9 * VOL.gen, t, .05); engV.gain.setTargetAtTime(VOL.eng, t, .05); A._cfx.gain.setTargetAtTime(VOL.sfx, t, .05); fxV.gain.setTargetAtTime(VOL.sfx, t, .05); uiB.gain.setTargetAtTime(.7 * VOL.sfx, t, .05); ambV.gain.setTargetAtTime(VOL.amb, t, .05); musB.gain.setTargetAtTime(.2 * VOL.mus, t, .05); if (recDst) recDst.g.gain.setTargetAtTime(.9 * VOL.gen, t, .05); }
+  A.setVol = v => { Object.assign(VOL, v); applyVol(); };
+  // grabación: toma la mezcla antes del volumen/silencio (se graba con sonido aunque esté en mute)
+  A.recStream = () => { if (!ac) return null; ac.resume(); if (!recDst) { const g = G(.9 * VOL.gen), d = ac.createMediaStreamDestination(); lim.connect(g); g.connect(d); recDst = { g, d }; } return recDst.d.stream; };
   A.SFX = SFX; A.ENGINES = ENGINES; A._st = st; A._tap = () => master; A._dbg = () => ({ LOOP, EM, engLP, revG, carPan, world, ambB, sfxB, musB, uiB });
   return A;
 }

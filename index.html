@@ -86,6 +86,16 @@ body:has(#start:not([hidden])) #keys{display:none}
 #mapl>div:hover{background:#fff}
 #mapl .k{grid-row:span 2}#mapl b{font-weight:400}#mapl small{font-size:9px;color:#3a6ad8}
 #map .mh{font-size:9px;line-height:1.5;margin:6px 0 0}
+#set{position:fixed;inset:0;display:grid;place-items:center;background:rgba(15,15,27,.55);font-family:var(--font);z-index:6}
+#set>div{background:#e8f0d0;color:var(--ink);border:4px solid var(--ink);box-shadow:0 8px 0 var(--ink);padding:14px 16px;width:min(520px,94vw);max-height:94vh;overflow:auto;box-sizing:border-box}
+#set h2{font:400 13px/1 var(--font);margin:0 0 10px;padding:5px 8px;display:inline-block;color:#e8f0d0;background:var(--ink)}
+#set h3{font:400 11px/1 var(--font);margin:12px 0 6px;color:#3a6ad8}
+#set label{display:grid;grid-template-columns:150px 1fr 48px;gap:8px;align-items:center;font-size:10px;margin:5px 0}
+#set label output{text-align:right}
+#set input[type=range]{width:100%;accent-color:var(--pink)}
+#set .sb{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:12px;font-size:9px}
+#set button{font:400 11px/1 var(--font);background:var(--yellow);color:var(--ink);border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink);padding:7px 10px;cursor:pointer}
+#start .ext [data-set]{cursor:pointer}
 @media (max-width:640px){#start .grid{grid-template-columns:1fr}.k.sp{min-width:130px}}
 #tb{left:max(16px,env(safe-area-inset-left,0px));bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 56px);width:26px;height:180px;border:3px solid var(--ink);background:linear-gradient(0deg,#2a2a3a 0 34%,#1c3a5a 34% 81%,#5a2a12 81%);box-shadow:0 3px 0 var(--ink)}
 #tb::before,#tb::after{content:'';position:absolute;left:0;right:0;height:3px;background:var(--ink);z-index:2}
@@ -113,10 +123,25 @@ body.replay #tflash,body.replay #tlines{display:none}
 <div class="hud" id="trick"></div>
 <div class="hud" id="bal" hidden><i id="balN"></i></div>
 <div class="hud" id="combo" hidden><div class="l" id="comboL"></div><div class="n"><span id="comboN"></span><b id="mult"></b></div></div>
-<div class="hud" id="keys"><span><b>W</b> ACELERAR</span><span><b>A D</b> GIRAR</span><span><b>ESPACIO</b> FRENO DE MANO</span><span><b>Q E</b> SALTO Y TRUCOS</span><span><b>A/W/D + Q/E</b> OTROS TRUCOS</span><span><b>S</b> FRENAR</span><span><b>S+W</b> MANUAL</span><span><b>L</b> REPETICIÓN</span><span><b>O</b> REINICIAR PIEZA</span><span><b>TAB</b> MAPA</span><span><b>P</b> REINICIAR</span><span><b>M</b> SONIDO (OFF)</span><span><b>G</b> TALLER</span><span><b>H</b> OCULTAR TECLAS</span></div>
+<div class="hud" id="keys"><span><b>W</b> ACELERAR</span><span><b>A D</b> GIRAR</span><span><b>ESPACIO</b> FRENO DE MANO</span><span><b>Q E</b> SALTO Y TRUCOS</span><span><b>A/W/D + Q/E</b> OTROS TRUCOS</span><span><b>S</b> FRENAR</span><span><b>S+W</b> MANUAL</span><span><b>L</b> REPETICIÓN</span><span><b>O</b> REINICIAR PIEZA</span><span><b>TAB</b> MAPA</span><span><b>P</b> REINICIAR</span><span><b>M</b> SONIDO (OFF)</span><span><b>G</b> TALLER</span><span><b>C</b> AJUSTES</span><span><b>H</b> OCULTAR TECLAS</span></div>
 <div class="hud" id="mm"><canvas id="mmc" width="160" height="160"></canvas><div id="mmt"></div></div>
 <div id="map" hidden><div><h2>MAPA</h2><div class="mg"><canvas id="mapc" width="420" height="480"></canvas><div><div id="mapl"></div><p class="mh">1-4 O CLIC: IR A LA ENTRADA DE LA ZONA<br>TAB · CERRAR</p></div></div></div></div>
-<div id="rp" hidden><div class="bar bt"></div><div class="bar bb"></div><span class="lbl">● REPETICIÓN</span><span class="ex">L · SALIR</span></div>
+<div id="set" hidden><div><h2>AJUSTES</h2>
+  <h3>VOLUMEN</h3>
+  <label>GENERAL<input type="range" data-k="gen" min="0" max="100" step="5"><output></output></label>
+  <label>MOTOR<input type="range" data-k="eng" min="0" max="150" step="5"><output></output></label>
+  <label>EFECTOS<input type="range" data-k="sfx" min="0" max="150" step="5"><output></output></label>
+  <label>AMBIENTE<input type="range" data-k="amb" min="0" max="150" step="5"><output></output></label>
+  <label>MÚSICA<input type="range" data-k="mus" min="0" max="150" step="5"><output></output></label>
+  <h3>CONTROL Y CÁMARA</h3>
+  <label>SENSIBILIDAD GIRO<input type="range" data-k="sens" min="50" max="150" step="5"><output></output></label>
+  <label>DISTANCIA CÁMARA<input type="range" data-k="camD" min="70" max="150" step="5"><output></output></label>
+  <label>ALTURA CÁMARA<input type="range" data-k="camH" min="50" max="180" step="5"><output></output></label>
+  <label>CAMPO DE VISIÓN<input type="range" data-k="fov" min="-15" max="20" step="1"><output></output></label>
+  <label>VIBRACIÓN CÁMARA<input type="range" data-k="shake" min="0" max="100" step="10"><output></output></label>
+  <div class="sb"><button id="setR">RESTABLECER</button><span>M · SONIDO ON/OFF &nbsp; C · CERRAR</span><button id="setX">CERRAR</button></div>
+</div></div>
+<div id="rp" hidden><div class="bar bt"></div><div class="bar bb"></div><span class="lbl" id="rpl">● REPETICIÓN</span><span class="ex" id="rpx">V · GUARDAR VÍDEO &nbsp; L · SALIR</span></div>
 <div id="start"><div>
   <h1>DRIFT FLIP</h1>
   <p class="tag">LA CIUDAD ES UN SKATEPARK · CAE EN LAS BARRAS AMARILLAS · TOCAR SUELO COBRA EL COMBO</p>
@@ -151,6 +176,7 @@ body.replay #tflash,body.replay #tlines{display:none}
       <h2><i>3</i>EXTRA</h2>
       <div class="ext">
         <div><span class="k p">L</span>REPETICIÓN 10 S</div>
+        <div><span class="k p">V</span>GUARDAR VÍDEO (EN REPETICIÓN)</div>
         <div><span class="k p">G</span>TALLER</div>
         <div><span class="k c">TAB</span>MAPA · IR A ZONA</div>
         <div><span class="k y">O</span>REINICIAR PIEZA</div>
@@ -158,6 +184,7 @@ body.replay #tflash,body.replay #tlines{display:none}
         <div><span class="k">M</span>SONIDO</div>
         <div><span class="k">K</span>RESOLUCIÓN</div>
         <div><span class="k">H</span>VER TECLAS</div>
+        <div data-set><span class="k c">C</span>AJUSTES</div>
       </div>
     </section>
   </div>

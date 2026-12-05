@@ -1,7 +1,7 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=13';
-import { makeAudio } from './audio.js?v=2';
+import { makeAudio } from './audio.js?v=3';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=20';
 THREE.ColorManagement.enabled = false;
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
@@ -506,6 +506,11 @@ const toWorld = (lx, ly, lz) => { const c = Math.cos(S.yaw), s = Math.sin(S.yaw)
 const FOOT = [[.9, 2.1], [-.9, 2.1], [.9, -2.1], [-.9, -2.1], [0, 2.25], [0, -2.25], [.9, 0], [-.9, 0]];
 const fmt = n => Math.round(n).toLocaleString('es-ES');
 // récords guardados en el navegador: mejor puntuación de sesión y mejor combo
+// ---------- ajustes (C): volumen por canal, sensibilidad y cámara; guardados en localStorage ----------
+const SET_DEF = { gen: 100, eng: 100, sfx: 100, amb: 100, mus: 100, sens: 100, camD: 100, camH: 100, fov: 0, shake: 100 };
+const SET = (() => { try { return Object.assign({}, SET_DEF, JSON.parse(localStorage.getItem('driftflip.ajustes'))); } catch (e) { return Object.assign({}, SET_DEF); } })();
+function applySet() { AU.setVol({ gen: SET.gen / 100, eng: SET.eng / 100, sfx: SET.sfx / 100, amb: SET.amb / 100, mus: SET.mus / 100 }); try { localStorage.setItem('driftflip.ajustes', JSON.stringify(SET)); } catch (e) {} }
+applySet();
 const BEST = (() => { try { return Object.assign({ score: 0, combo: 0 }, JSON.parse(localStorage.getItem('driftflip.best'))); } catch (e) { return { score: 0, combo: 0 }; } })();
 const elBest = $('best');
 function saveBest() { try { localStorage.setItem('driftflip.best', JSON.stringify(BEST)); } catch (e) {} elBest.textContent = 'RÉCORD ' + fmt(BEST.score) + ' · COMBO ' + fmt(BEST.combo); }
@@ -753,7 +758,7 @@ function step(dt) {
       vf -= vf * .1 * dt;
       if (S.boost > 0) vf += (S.boostL === 2 ? 58 : S.boostL === 1 ? 42 : 26) * dt;
       const spdK = clamp(Math.abs(vf) / 7, 0, 1), hiK = 1 - .38 * clamp(Math.abs(vf) / VMAX, 0, 1);
-      let tw = S.sSm * 2.4 * spdK * hiK * (vf < -.5 ? -1 : 1) * (S.manual ? .5 : 1);
+      let tw = S.sSm * 2.4 * (SET.sens / 100) * spdK * hiK * (vf < -.5 ? -1 : 1) * (S.manual ? .5 : 1);
       if (hb) tw *= 1.8; else if (S.drifting) tw *= 1.4;
       if (S.drifting && S.slip > .85) tw *= clamp((1.25 - S.slip) / .4, -.6, 1);   // contravolante automático: el derrape no se convierte en trompo
       S.w += (tw - S.w) * Math.min(1, dt * (S.drifting || hb ? 5 : 12));
@@ -764,7 +769,7 @@ function step(dt) {
       if (hb || S.drifting) { const m = spd0 * (1 - (hb ? .12 : .05) * dt); if (vf > 2) vf = Math.sqrt(Math.max(0, m * m - vl * vl)); }
     } else {
       S.spinK = sIn ? Math.min(1, S.spinK + dt * 2.5) : 0;
-      if (!S.vflip) S.w += (S.sSm * (1.6 + S.spinK * 4) - S.w) * Math.min(1, dt * 5);
+      if (!S.vflip) S.w += (S.sSm * (1.6 + S.spinK * 4) * (SET.sens / 100) - S.w) * Math.min(1, dt * 5);
       if (!S.cat) vf -= vf * .05 * dt;   // la catapulta no pierde velocidad: cae justo en el destino
     }
     S.vx = fx * vf + rx * vl; S.vz = fz * vf + rz * vl;
@@ -920,8 +925,8 @@ function step(dt) {
   // altura de referencia: la del último apoyo (suelo, barra, pared). En el aire no sube del todo para que el salto se note, pero nunca se queda más de 6 m por debajo
   const sup = S.grounded || S.grind || S.wall, refT = sup ? S.y : clamp(S.camRef, S.y - 6, S.y);
   S.camRef += (refT - S.camRef) * Math.min(1, dt * (sup || refT < S.camRef ? 5 : 8));
-  const dist = 7 + spd * .06 + (S.vflip ? 4 : 0), look = V(S.x, S.y + 1.1, S.z);
-  let camY = (S.vflip ? S.camRef + 6 + (S.y - S.camRef) * .45 : S.camRef + 3 + (S.y - S.camRef) * .6) + spd * .015;
+  const dist = (7 + spd * .06 + (S.vflip ? 4 : 0)) * SET.camD / 100, look = V(S.x, S.y + 1.1, S.z);
+  let camY = (S.vflip ? S.camRef + 6 + (S.y - S.camRef) * .45 : S.camRef + 3 * SET.camH / 100 + (S.y - S.camRef) * .6) + spd * .015;
   let camAt = a => V(S.x - Math.sin(camYaw.v + a) * dist, camY, S.z - Math.cos(camYaw.v + a) * dist);
   if (S.grind) {   // en barra: detrás según la barra; en curvas cerradas (espiral de la torre) se abre hacia fuera de la curva
     const g = S.grind, at = k => railAt(g.r, g.r.closed ? g.t - g.dir * dist * k : clamp(g.t - g.dir * dist * k, 0, g.r.len));
@@ -947,10 +952,10 @@ function step(dt) {
   camPos.lerp(camAt(S.camOcc), Math.min(1, dt * 7)); camPos.y = Math.max(camPos.y, groundH(camPos.x, camPos.z) + 1.2);
   pullIn(look, camPos);
   camLook.lerp(V(S.x + fx * 3, S.y + 1.1, S.z + fz * 3), Math.min(1, dt * 10));
-  const tr = S.trauma * S.trauma;
+  const tr = S.trauma * S.trauma * SET.shake / 100;
   camera.position.copy(camPos).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(tr * .6));
   camera.lookAt(camLook); camera.rotateZ(rnd(-1, 1) * tr * .05 + (S.trick && S.trick.T.roll && !S.trick.done ? -S.trick.T.roll * Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) * .08 : 0));
-  const fov = 60 + spd * .32 + (S.boost > 0 ? (S.boostL === 2 ? 22 : S.boostL === 1 ? 16 : 10) : 0); camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
+  const fov = 60 + SET.fov + spd * .32 + (S.boost > 0 ? (S.boostL === 2 ? 22 : S.boostL === 1 ? 16 : 10) : 0); camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
   post.uniforms.uVig.value = .28 + (S.boost > 0 ? (S.boostL ? .4 : .25) : 0) + clamp((spd - 30) / 40, 0, .15);
   sky.position.copy(camera.position);
 
@@ -1231,8 +1236,18 @@ mpC.addEventListener('click', e => { const r = mpC.getBoundingClientRect(), X = 
 // ---------- bucle ----------
 let last = performance.now(), running = false, keysT = 0;
 const start = $('start');
+// ---------- menú de ajustes ----------
+const setEl = $('set'), fmtSet = (k, v) => k === 'fov' ? (v > 0 ? '+' : '') + v + '°' : v + '%';
+function syncSet() { for (const i of setEl.querySelectorAll('input')) { i.value = SET[i.dataset.k]; i.nextElementSibling.textContent = fmtSet(i.dataset.k, SET[i.dataset.k]); } }
+function toggleSet(on = setEl.hidden) { setEl.hidden = !on; if (on) syncSet(); for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }
+setEl.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; SET[k] = +e.target.value; e.target.nextElementSibling.textContent = fmtSet(k, SET[k]); applySet(); });
+setEl.addEventListener('click', e => { e.stopPropagation(); if (e.target.id === 'setR') { Object.assign(SET, SET_DEF); syncSet(); applySet(); AU.sfx('ui', 'click'); } else if (e.target.id === 'setX' || e.target === setEl) toggleSet(false); });
+start.querySelector('[data-set]').addEventListener('click', e => { e.stopPropagation(); toggleSet(true); });
 start.addEventListener('click', () => { start.hidden = true; running = true; AU.init(); });
 addEventListener('keydown', e => {
+  if (e.code === 'KeyC' && e.target.tagName !== 'INPUT' && garageEl.hidden && !GR.on && mapEl.hidden) { toggleSet(); return; }
+  if (!setEl.hidden) { if (e.code === 'Escape') toggleSet(false); return; }
+  if (e.code === 'KeyV' && RP) { recVideo(); return; }
   if (e.code === 'KeyG' && !running) start.click();   // abrir el taller también arranca el juego
   if (e.code === 'KeyM') { AU.init(); const muted = AU.toggle(); if (!muted && !AU.started) { AU.started = true; AU.sfx('start'); } const k = [...document.querySelectorAll('#keys span')].find(s => s.textContent.startsWith('M ')); if (k) k.lastChild.nodeValue = muted ? ' SONIDO (OFF)' : ' SONIDO (ON)'; }
   if (e.code === 'KeyH') { keysT = $('keys').classList.contains('fade') ? 0 : 99; }
@@ -1345,6 +1360,7 @@ function newShot() {
 }
 function replayStep(dt) {
   RP.t += dt; RP.st += dt; RP.dt = dt;
+  if (VREC) { if (RP.t > VREC.end) stopVideo(false); else rpLabel(); }
   if (RP.t > REC[REC.length - 1][0]) { RP.t = REC[0][0]; RP.i = 0; fxRewind(); newShot(); }
   fxTo(RP.t);
   while (RP.i < REC.length - 1 && REC[RP.i + 1][0] <= RP.t) RP.i++;
@@ -1356,10 +1372,33 @@ function replayStep(dt) {
   camNear(p.x, p.z, camera.position.distanceTo(p) + 2); pullIn(p, camera.position);   // nunca dentro de un edificio ni detrás de una pared
   camera.lookAt(p); camera.fov = fov; camera.updateProjectionMatrix(); sky.position.copy(camera.position); post.uniforms.uVig.value = .35;
 }
+// ---------- exportar la repetición a vídeo (V): lienzo + mezcla de audio → mp4/webm descargable ----------
+let VREC = null;
+function rpLabel() { $('rpl').textContent = VREC ? '● GRABANDO ' + Math.round(clamp((RP.t - REC[0][0]) / (VREC.end - REC[0][0]), 0, 1) * 100) + '%' : '● REPETICIÓN'; $('rpx').innerHTML = VREC ? 'L · CANCELAR' : 'V · GUARDAR VÍDEO &nbsp; L · SALIR'; }
+function recVideo() {
+  if (!RP || VREC) return;
+  if (!window.MediaRecorder || !canvas.captureStream) { $('rpl').textContent = '● TU NAVEGADOR NO PUEDE GRABAR'; return; }
+  AU.init();
+  const vs = canvas.captureStream(30), as = AU.recStream(), st = new MediaStream([...vs.getVideoTracks(), ...(as ? as.getAudioTracks() : [])]);
+  const mt = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+  let mr; try { mr = new MediaRecorder(st, mt ? { mimeType: mt, videoBitsPerSecond: 8e6 } : {}); } catch (e) { $('rpl').textContent = '● NO SE PUDO GRABAR'; return; }
+  const ch = [], rec = VREC = { mr, end: REC[REC.length - 1][0], cancel: false };
+  mr.ondataavailable = e => { if (e.data.size) ch.push(e.data); };
+  mr.onstop = () => {
+    vs.getTracks().forEach(t => t.stop());
+    if (rec.cancel || !ch.length) return;
+    const type = (mr.mimeType || mt || 'video/webm').split(';')[0], ext = type.includes('mp4') ? 'mp4' : 'webm', d = new Date(), p2 = n => String(n).padStart(2, '0');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(ch, { type })); a.download = `drift-flip-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.${ext}`;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  };
+  RP.t = REC[0][0]; RP.i = 0; RP.shot = -1; fxRewind(); newShot();   // graba la repetición entera desde el principio
+  mr.start(250); AU.sfx('ui', 'save'); rpLabel();
+}
+function stopVideo(cancel) { if (!VREC) return; VREC.cancel = cancel; if (VREC.mr.state !== 'inactive') VREC.mr.stop(); VREC = null; if (RP) rpLabel(); }
 function toggleReplay() {
-  if (RP) { clearParts(); for (let i = RP.fi; i < FXL.length; i++) if (FXL[i][1] !== 'p') fxPlay(FXL[i]); RP = null; AU.sfx('replayOut'); document.body.classList.remove('replay'); $('rp').hidden = true; for (const k in pressed) pressed[k] = false; if (REC.length) applyRec(REC[REC.length - 1]); return; }
+  if (RP) { stopVideo(true); clearParts(); for (let i = RP.fi; i < FXL.length; i++) if (FXL[i][1] !== 'p') fxPlay(FXL[i]); RP = null; AU.sfx('replayOut'); document.body.classList.remove('replay'); $('rp').hidden = true; for (const k in pressed) pressed[k] = false; if (REC.length) applyRec(REC[REC.length - 1]); return; }
   if (REC.length < 30) return;
-  RP = { t: REC[0][0], i: 0, shot: -1, st: 0, dt: 0, fi: 0 }; fxRewind(); newShot(); document.body.classList.add('replay'); $('rp').hidden = false;
+  RP = { t: REC[0][0], i: 0, shot: -1, st: 0, dt: 0, fi: 0 }; fxRewind(); newShot(); document.body.classList.add('replay'); $('rp').hidden = false; rpLabel();
   AU.sfx('replayIn');
 }
 // estado para el sonido: coche (o la repetición) + oyente (cámara) + barrio y emisores del mundo
@@ -1388,7 +1427,7 @@ function frame(now) {
     keysT += dt; $('keys').classList.toggle('fade', keysT > 8);
     if (RP) replayStep(dt);
     else if (hitstop > 0 && garageEl.hidden && !GR.on) hitstop -= dt;   // hitstop: todo congelado un instante
-    else if (!mapEl.hidden) { /* mapa abierto: pausa */ }
+    else if (!mapEl.hidden || !setEl.hidden) { /* mapa o ajustes abiertos: pausa */ }
     else if (!((!garageEl.hidden || GR.on) && garageStep(dt))) { step(dt); record(dt); nav(dt); }
     if (!RP) drawMini();
   }
