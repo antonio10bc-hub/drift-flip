@@ -62,7 +62,7 @@ export function makeAudio() {
   const L = { x: 0, y: 0, z: 0, fx: 0, fz: 1 }, CAR = { x: 0, y: 0, z: 0, d: 8, pd: 8, dop: 1 };
   const st = { rpm: 900, gear: 0, cut: 0, load: 0, thrP: false, tp: 0, pops: 0, lim: 0, drift: 0, ring: 0 };
   const LOOP = {};   // capas continuas
-  const AREC = [], AEV = []; let replay = false, rpT = -1, rpI = 0;
+  const AREC = [], AEV = []; let replay = false, rpT = -1, rpI = 0, rpJ = 0, splashUntil = 0;
   const A = { get muted() { return muted; }, get ctx() { return ac; } };
 
   // ---- utilidades ----
@@ -92,7 +92,7 @@ export function makeAudio() {
   const G = (v = 1) => { const g = ac.createGain(); g.gain.value = v; return g; };
   const F = (type, f, Q = .7) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = Q; return b; };
   const chain = (...n) => { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n[n.length - 1]; };
-  const ramp = (p, v, tc = .05) => p.setTargetAtTime(v, now(), tc);
+  const ramp = (p, v, tc = .05) => { const t = now(); if (p._v !== undefined && Math.abs(p._v - v) < 1e-4 && t - p._vt < .5) return; p._v = v; p._vt = t; p.setTargetAtTime(v, t, tc); };   // no reprograma si el valor no cambia
   function src(buf, loop = true, rate = 1) { const s = ac.createBufferSource(); s.buffer = buf; s.loop = loop; s.playbackRate.value = rate; s.start(0, Math.random() * buf.duration); return s; }
 
   // posición de una fuente respecto al oyente (cámara): ganancia por distancia y panorama
@@ -119,21 +119,21 @@ export function makeAudio() {
     const f = F(o.type || 'bandpass', o.f || 1000, o.Q || .8), g = G(0);
     if (o.f2) f.frequency.setValueAtTime(o.f, t), f.frequency.exponentialRampToValueAtTime(o.f2, t + (o.sweep || o.d));
     const a = o.a || .002; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(o.v, t + a); g.gain.setTargetAtTime(0, t + a + (o.h || 0), o.d / 4);
-    chain(s, f, g, dst); s.start(t, Math.random() * 2); s.stop(t + a + (o.h || 0) + o.d * 1.6 + .05); return g;
+    chain(s, f, g, dst); s.loop = true; s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); }; s.start(t, Math.random() * 2); s.stop(t + a + (o.h || 0) + o.d * 1.6 + .05); return g;
   }
   function tone(dst, t, o) {   // oscilador con barrido y envolvente
     const s = ac.createOscillator(); s.type = o.type || 'sine'; s.frequency.setValueAtTime(o.f, t); if (o.f2) s.frequency.exponentialRampToValueAtTime(o.f2, t + (o.sweep || o.d));
     if (o.det) s.detune.value = o.det;
     const g = G(0), a = o.a || .003; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(o.v, t + a); g.gain.setTargetAtTime(0, t + a + (o.h || 0), o.d / 4);
     let n = s; if (o.lp) { n = F('lowpass', o.lp, .7); s.connect(n); }
-    chain(n, g, dst); s.start(t); s.stop(t + a + (o.h || 0) + o.d * 1.6 + .05); return s;
+    chain(n, g, dst); s.onended = () => { s.disconnect(); if (n !== s) n.disconnect(); g.disconnect(); }; s.start(t); s.stop(t + a + (o.h || 0) + o.d * 1.6 + .05); return s;
   }
   function modal(dst, t, modes, v, damp = 1) {   // golpe metálico: suma de modos inarmónicos que decaen a su ritmo
     for (const [f, d, a] of modes) tone(dst, t, { f: f * rnd(.985, 1.015), d: d * damp, v: v * a, a: .001 });
     nz(dst, t, { type: 'highpass', f: 2500, d: .03, v: v * .5 });   // transitorio del impacto
   }
   function thump(dst, t, f0, f1, d, v) { tone(dst, t, { f: f0, f2: f1, d, v, a: .002 }); }
-  const sat = (k = 2) => { const w = ac.createWaveShaper(), n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(x * k) / Math.tanh(k); } w.curve = c; return w; };
+  const CURVES = {}, sat = (k = 2) => { const w = ac.createWaveShaper(); w.curve = CURVES[k] || (CURVES[k] = (() => { const n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(x * k) / Math.tanh(k); } return c; })()); return w; };   // curva calculada una vez por dureza
 
   // ---- grafo ----
   function build() {
@@ -261,8 +261,8 @@ export function makeAudio() {
     // ---- barra ----
     grindOn(mat, axle) {   // enganche: golpe metálico (o de cable) + chispa
       const t = now();
-      if (mat === 'cable') { modal(carIn, t, [[96, .9, .6], [192.5, .7, .4], [289, .5, .3], [1210, .2, .15]], .55); thump(carIn, t, 70, 40, .15, .5); }
-      else if (mat === 'truck') { modal(carIn, t, [[180, .25, .7], [430, .2, .5], [960, .12, .3]], .6); thump(carIn, t, 80, 40, .15, .6); }
+      if (mat === 1) { modal(carIn, t, [[96, .9, .6], [192.5, .7, .4], [289, .5, .3], [1210, .2, .15]], .55); thump(carIn, t, 70, 40, .15, .5); }
+      else if (mat === 3) { modal(carIn, t, [[180, .25, .7], [430, .2, .5], [960, .12, .3]], .6); thump(carIn, t, 80, 40, .15, .6); }
       else modal(carIn, t, [[523 * (axle ? 1.2 : 1), .5, .5], [1187, .35, .45], [2210, .25, .35], [3517, .15, .25], [5600, .08, .15]], .6);
       nz(carIn, t, { type: 'highpass', f: 4000, d: .25, v: .35 }); thump(carIn, t, 120, 45, .12, .45);
     },
@@ -313,10 +313,10 @@ export function makeAudio() {
     catapult(x, y, z) { const o = out([x, y, z, 25], 1, .5), t = now(); tone(o, t, { type: 'sawtooth', f: 60, f2: 25, d: .5, v: .5, lp: 400 }); modal(o, t, [[98, 1.4, .8], [196.5, 1, .5], [393, .6, .3]], .6); nz(carIn, t, { buf: PINK, f: 300, f2: 3500, Q: .8, d: 1.2, v: .7, a: .05 }); },   // cable que se suelta + muelle
     bossStep(x, y, z, k) { const o = out([x, y, z, 30], 1, .6), t = now(); thump(o, t, 55, 22, .7, 1.2); nz(o, t, { buf: BROWN, type: 'lowpass', f: 300, d: .6, v: 1 }); nz(o, t + .03, { f: 700, Q: 1, d: .25, v: .2 }); },   // pisada del gigante
     roar(x, y, z) { const o = out([x, y, z, 40], 1, .7), t = now(), d = G(1); chain(d, sat(4), o); const s = ac.createOscillator(); s.type = 'sawtooth'; s.frequency.setValueAtTime(55, t); s.frequency.linearRampToValueAtTime(85, t + .5); s.frequency.linearRampToValueAtTime(40, t + 2); const vib = ac.createOscillator(), vg = G(7); vib.frequency.value = 13; chain(vib, vg, s.frequency); vib.start(t); vib.stop(t + 2.4);
-      const g = G(0); g.gain.linearRampToValueAtTime(.9, t + .25); g.gain.setTargetAtTime(0, t + 1.5, .25); const f1 = F('bandpass', 500, 5), f2 = F('bandpass', 1100, 6); s.connect(f1); s.connect(f2); f1.connect(g); f2.connect(g); g.connect(d); s.start(t); s.stop(t + 2.4);
+      const g = G(0); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.9, t + .25); g.gain.setTargetAtTime(0, t + 1.5, .25); const f1 = F('bandpass', 500, 5), f2 = F('bandpass', 1100, 6); s.connect(f1); s.connect(f2); f1.connect(g); f2.connect(g); g.connect(d); s.start(t); s.stop(t + 2.4);
       nz(d, t, { buf: PINK, f: 800, Q: 1.5, d: 1.6, v: .5, a: .3 }); },   // rugido
     shove(x, y, z) { this.crash(1); this.roar(x, y, z); },
-    splash() { const t = now(); world.frequency.cancelScheduledValues(t); world.frequency.setValueAtTime(500, t); world.frequency.setTargetAtTime(20000, t + .6, .3); const o = out(null, 1, .5);
+    splash() { const t = now(); splashUntil = t + 1.4; world.frequency.cancelScheduledValues(t); world.frequency.setValueAtTime(500, t); world.frequency.setTargetAtTime(20000, t + .6, .3); const o = out(null, 1, .5);
       nz(o, t, { buf: BROWN, type: 'lowpass', f: 1500, f2: 300, d: .6, v: 1.3 }); nz(o, t, { buf: WHITE, type: 'highpass', f: 1500, d: .9, v: .5, a: .01 }); thump(o, t, 90, 35, .3, .8);
       for (let i = 0; i < 16; i++) { const tt = t + rnd(.1, 1.1), f0 = rnd(300, 900); tone(o, tt, { f: f0, f2: f0 * rnd(1.6, 2.6), d: rnd(.03, .07), v: .15 }); } },   // zambullida + burbujas, bajo el agua
     holoZap(x, y, z) { const o = out([x, y, z], 1, .3), t = now(), d = G(1); chain(d, sat(6), o); tone(d, t, { type: 'sawtooth', f: 1400, f2: 90, d: .35, v: .4 }); nz(d, t, { type: 'highpass', f: 3000, d: .3, v: .5 }); for (let i = 0; i < 6; i++) nz(d, t + rnd(0, .3), { f: rnd(2000, 6000), Q: 8, d: .02, v: .5 }); },   // descarga eléctrica
@@ -339,6 +339,7 @@ export function makeAudio() {
   A.sfx = (name, ...args) => {
     if (!ac || !SFX[name]) return;   // suena aunque esté en mute (master a 0): así la repetición y el vídeo exportado tienen audio
     if (!replay && !['ui', 'garageIn', 'replayIn', 'replayOut', 'start'].includes(name)) AEV.push([clock(), name, args]);
+    if (ac.state !== 'running' && (muted || document.hidden)) return;   // reloj parado (iOS, segundo plano, mute): se graba pero no se programa (si no, todo sonaría de golpe al volver)
     try { SFX[name](...args); } catch (e) { /* un sonido nunca debe parar el juego */ }
   };
   A.setClock = f => { clock = f; };
@@ -375,7 +376,7 @@ export function makeAudio() {
     if (st.thrP && !c.thr && !c.garage) { if (st.tp > .45 && P.turbo) A.sfx('bov'); if (st.rpm > P.red * .55) st.pops = .5 + P.crackle * .6; }
     if (st.thrP && !c.thr && c.garage && st.rpm > P.red * .6) st.pops = .5 + P.crackle * .5;
     st.thrP = c.thr; st.pops -= dt;
-    if (st.pops > 0 && Math.random() < dt * 14 * P.crackle) A.sfx('pop', now(), rnd(.3, .9));
+    if (st.pops > 0 && Math.random() < dt * 14 * P.crackle) A.sfx('pop', undefined, rnd(.3, .9));
     const slip = c.skid, roll = c.grounded && !c.grind ? clamp(spd / 40, 0, 1.4) : 0;
     return [st.rpm, st.load, st.tp, roll, slip, c.grind ? 1 : 0, c.gMat, c.gSpd || 0, c.gSlide ? 1 : 0, c.wallSpd || 0, c.rot || 0, c.boost > 0 ? 1 : 0, spd, c.air ? 1 : 0, c.balT || 0];
   }
@@ -409,13 +410,13 @@ export function makeAudio() {
     if (!ac) return;
     L.x = env.lx; L.y = env.ly; L.z = env.lz; const fl = Math.hypot(env.lfx, env.lfz) || 1; L.fx = env.lfx / fl; L.fz = env.lfz / fl;
     // el coche, como fuente: panorama + distancia + Doppler (en la repetición la cámara no le sigue)
-    const q = place(env.cx, env.cy, env.cz, 10); CAR.pd = CAR.d; CAR.d = q.d; const vr = dt > 0 ? (CAR.d - CAR.pd) / dt : 0; CAR.dop = clamp(343 / (343 + clamp(vr, -60, 60)), .85, 1.2);
+    const q = place(env.cx, env.cy, env.cz, 10); CAR.pd = CAR.d; CAR.d = q.d; const cut = env.replay !== replay || env.garage || dt > .1, vr = dt > 0 && !cut ? (CAR.d - CAR.pd) / dt : 0; CAR.dop = clamp(343 / (343 + clamp(vr, -60, 60)), .85, 1.2);
     ramp(carG.gain, q.g, .03); ramp(carPan.pan, q.pan, .03);
     let v;
     if (env.replay) {
       if (!replay || t < rpT) { if (!replay) ramp(revG.gain, .9, .3); replay = true; rpI = 0; while (rpI < AEV.length && AEV[rpI][0] < t) rpI++; }   // entra o vuelve a empezar: salta lo anterior
       while (rpI < AEV.length && AEV[rpI][0] <= t) { const e = AEV[rpI++]; try { SFX[e[1]](...e[2]); } catch (er) {} }
-      rpT = t; let j = 0; while (j < AREC.length - 1 && AREC[j + 1][0] <= t) j++; v = AREC[j] ? AREC[j].slice(1) : null;
+      if (t < rpT || rpJ >= AREC.length) rpJ = 0; rpT = t; let j = rpJ; while (j < AREC.length - 1 && AREC[j + 1][0] <= t) j++; rpJ = j; v = AREC[j] ? AREC[j].slice(1) : null;
       if (!v) return;
     } else {
       if (replay) { replay = false; ramp(revG.gain, .55, .3); }
@@ -430,8 +431,9 @@ export function makeAudio() {
     ramp(LOOP.sea.gain, clamp(env.sea, 0, 1) * (.45 + .3 * Math.sin(now() * .9) * Math.sin(now() * .37)) * low, .3);
     ramp(LOOP.alt.gain, up * .35 + (env.ring ? .1 : 0), .5); ramp(LOOP.altF.frequency, 250 + up * 300, .5);
     ramp(ambB.gain, env.garage ? .25 : .8, .3);
-    world.frequency.setTargetAtTime(env.garage ? 6000 : env.replay ? 14000 : 20000, now(), .3);
-    ambEvents(dt, d, up);
+    if (now() > splashUntil) ramp(world.frequency, env.garage ? 6000 : env.replay ? 14000 : 20000, .3);
+    const live = ac.state === 'running' || (!muted && !document.hidden);
+    if (live) ambEvents(dt, d, up);
     // muro del límite
     if (env.holo) { const h = env.holo, k = clamp(1 - h.d / 34, 0, 1), q2 = place(h.x, h.y, h.z, 10); ramp(LOOP.holo.gain, k * k * .22, .1); ramp(LOOP.holoP.pan, q2.pan, .1); }
     // emisores del mundo
@@ -442,7 +444,7 @@ export function makeAudio() {
     if (env.boss) { const b = env.boss, bt = now(); EM.set(EM.boss, b.x, 14, b.z, .9, 20); ramp(EM.boss.breath.gain, .6 * Math.max(0, Math.sin(bt * 1.4)) ** 2, .1); ramp(EM.boss.growl.frequency, 38 + Math.sin(bt * .7) * 6, .3); }
     if (env.ringPos) { const r = env.ringPos; EM.set(EM.ring, r.x, r.y, r.z, .25 + (env.ring ? .25 : 0), 20); }
     for (const e of EM.v) if (!e.used) ramp(e.g.gain, 0, .15);
-    if (env.music) MUS.tick(env.mult || 0);
+    if (env.music && live) MUS.tick(env.mult || 0);
   };
   // ---- sucesos de ambiente al azar (lejanos, con mucha reverb) ----
   const AMB = { t: 2 };
@@ -454,20 +456,25 @@ export function makeAudio() {
       else { const o = out(far, 1.4, 1.2), lp = F('lowpass', 380, 1); lp.connect(o); for (const f of [69, 69 * 1.26]) tone(lp, t, { type: 'sawtooth', f, d: 1.2, v: .5, a: .3, h: 1.8 }); } }   // sirena de barco
     else if (d === 'poligono') { const o = out(far, .9, .8); if (Math.random() < .6) modal(o, t, pick([[[233, 1.2, .6], [587, .8, .4], [1043, .5, .3]], [[180, 1.5, .7], [452, 1, .4], [990, .6, .25]]]), .7); else nz(o, t, { type: 'highpass', f: 2500, d: 1, v: .5, a: .05, h: .4 }); }   // golpes de chapa / aire comprimido
     else if (up < .5) { const o = out(far, .8, .9); if (Math.random() < .7) { const b = F('bandpass', 480, 1.5); b.connect(o); for (const f of [pick([400, 440]), pick([500, 550])]) tone(b, t, { type: 'sawtooth', f, d: .25, v: .25, a: .01, h: rnd(.1, .5) }); }   // claxon lejano
-      else { const s = ac.createOscillator(); s.type = 'triangle'; const g = G(0), lp = F('lowpass', 1800); chain(s, lp, g, o); for (let k = 0; k < 8; k++) s.frequency.setValueAtTime(k % 2 ? 870 : 650, t + k * .5); g.gain.linearRampToValueAtTime(.12, t + 1.5); g.gain.linearRampToValueAtTime(0, t + 4); s.start(t); s.stop(t + 4.1); } }   // sirena a lo lejos
+      else { const s = ac.createOscillator(); s.type = 'triangle'; const g = G(0), lp = F('lowpass', 1800); chain(s, lp, g, o); for (let k = 0; k < 8; k++) s.frequency.setValueAtTime(k % 2 ? 870 : 650, t + k * .5); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + 1.5); g.gain.linearRampToValueAtTime(0, t + 4); s.start(t); s.stop(t + 4.1); } }   // sirena a lo lejos
   }
 
+  const wake = () => { if (ac && (!muted || recDst) && ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {}); };
+  const sleep = () => { if (ac && muted && !recDst && ac.state === 'running') ac.suspend().catch(() => {}); };
   A.init = () => {
-    if (ac) { ac.resume(); return; }
+    if (ac) { wake(); return; }
     try { ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); } catch (e) { return; }
-    build(); applyVol();
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // iOS: que el interruptor de silencio no apague el juego
+    build(); applyVol(); if (muted) sleep(); else wake();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });   // vuelta de segundo plano / llamada
+    for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, wake, { passive: true });   // iOS solo reanuda dentro de un gesto
   };
-  A.toggle = () => { muted = !muted; if (ac) { if (!muted) ac.resume(); master.gain.setTargetAtTime(muted ? 0 : .9 * VOL.gen, ac.currentTime, .05); if (!muted) SFX.ui('mute'); } return muted; };
+  A.toggle = () => { muted = !muted; if (ac) { master.gain.setTargetAtTime(muted ? 0 : .9 * VOL.gen, ac.currentTime, .05); if (!muted) { wake(); SFX.ui('mute'); } else setTimeout(sleep, 150); } return muted; };
   A.setMuted = m => { muted = m; if (master) master.gain.value = muted ? 0 : .9 * VOL.gen; };
   function applyVol() { if (!ac) return; const t = ac.currentTime; master.gain.setTargetAtTime(muted ? 0 : .9 * VOL.gen, t, .05); engV.gain.setTargetAtTime(VOL.eng, t, .05); A._cfx.gain.setTargetAtTime(VOL.sfx, t, .05); fxV.gain.setTargetAtTime(VOL.sfx, t, .05); uiB.gain.setTargetAtTime(.7 * VOL.sfx, t, .05); ambV.gain.setTargetAtTime(VOL.amb, t, .05); musB.gain.setTargetAtTime(.2 * VOL.mus, t, .05); if (recDst) recDst.g.gain.setTargetAtTime(.9 * VOL.gen, t, .05); }
   A.setVol = v => { Object.assign(VOL, v); applyVol(); };
   // grabación: toma la mezcla antes del volumen/silencio (se graba con sonido aunque esté en mute)
-  A.recStream = () => { if (!ac) return null; ac.resume(); if (!recDst) { const g = G(.9 * VOL.gen), d = ac.createMediaStreamDestination(); lim.connect(g); g.connect(d); recDst = { g, d }; } return recDst.d.stream; };
+  A.recStream = () => { if (!ac) return null; ac.resume().catch(() => {}); if (!recDst) { const g = G(.9 * VOL.gen), d = ac.createMediaStreamDestination(); lim.connect(g); g.connect(d); recDst = { g, d }; } return recDst.d.stream; };
   A.SFX = SFX; A.ENGINES = ENGINES; A._st = st; A._tap = () => master; A._dbg = () => ({ LOOP, EM, engLP, revG, carPan, world, ambB, sfxB, musB, uiB });
   return A;
 }
