@@ -562,7 +562,11 @@ function blocked(nx, nz) {
   for (const [lx, lz] of FOOT) {
     const px = nx + lx * c + lz * s, pz = nz - lx * s + lz * c, ox = S.x + lx * c + lz * s, oz = S.z - lx * s + lz * c;
     // solo bloquea al entrar: si el coche ya está solapado (p. ej. cayó encima), puede salir
-    for (const b of boxes) if (b.h - S.y > (b.floor ? 1.3 : .6) && Math.abs(px - b.x) <= b.hw && Math.abs(pz - b.z) <= b.hd && !(Math.abs(ox - b.x) <= b.hw && Math.abs(oz - b.z) <= b.hd)) return true;
+    let fh = null;   // altura del suelo bajo este punto del coche (en una rampa el morro va más alto que el centro)
+    for (const b of boxes) if (b.h - S.y > (b.floor ? 1.3 : .6) && Math.abs(px - b.x) <= b.hw && Math.abs(pz - b.z) <= b.hd && !(Math.abs(ox - b.x) <= b.hw && Math.abs(oz - b.z) <= b.hd)) {
+      if (b.floor && S.grounded) { if (fh === null) fh = groundH(ox, oz); if (b.h - fh <= 1.3) continue; }   // final de rampa que sube a una plataforma: se continúa
+      return true;
+    }
     if (!S.grind) for (const r of rails) { const n = railNear(r, px, pz); if (n && n.d < .45 && n.h - S.y > .25 && n.h - S.y < 1.6) { const o = railNear(r, ox, oz); if (!(o && o.d < .45)) return true; } }
     for (const sf of surfs) {
       const [u, v] = surfLocal(sf, px, pz); if (!surfIn(sf, u, v)) continue;
