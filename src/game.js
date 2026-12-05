@@ -348,7 +348,8 @@ const BOSS = (() => {
   const rl = [spine, [[-5.9, -10, 17.2], [-5.9, 10, 17.2]], [[5.9, -10, 17.2], [5.9, 10, 17.2]]].map((pts, i) => {
     railPath(pts, false, true); const r = rails.at(-1); r.own = r.boss = r.moving = true; if (!i) r.lift = 22; drawPoly(g, pts, Mt); return { r, pts };
   });
-  const box = { x: 0, z: 0, hw: 1, hd: 1, h: 17, floor: true }; boxes.push(box);
+  const box = { x: 0, z: 0, hw: 1, hd: 1, h: 17, floor: true };   // el lomo: solo existe cuando estás por encima (por debajo se pasa entre las patas)
+  for (const L of legs) { L.box = { x: 0, z: 0, hw: 1.8, hd: 1.8, h: 10.5, floor: false }; boxes.push(L.box); }
   return { P, g, legs, rl, box, s: 30, yaw: 0, ph: 0, seen: false, x: 0, z: 0 };
 })();
 function bossStep(dt, live) {
@@ -364,6 +365,8 @@ function bossStep(dt, live) {
     r.minx = mnx - 3.5; r.maxx = mxx + 3.5; r.minz = mnz - 3.5; r.maxz = mxz + 3.5;
   }
   [B.box.x, B.box.z] = toW(0, 4); B.box.hw = Math.abs(c) * 5.5 + Math.abs(s) * 17; B.box.hd = Math.abs(s) * 5.5 + Math.abs(c) * 17;
+  const top = live && S.y > 11.5, at = boxes.indexOf(B.box); if (top && at < 0) boxes.push(B.box); else if (!top && at >= 0) boxes.splice(at, 1);
+  for (const L of B.legs) [L.box.x, L.box.z] = toW(L.x, L.z);
   // patas: paso pesado que hace temblar el suelo y patea los conos
   const ph0 = B.ph; B.ph += dt * 2.4;
   for (const L of B.legs) {
@@ -379,9 +382,11 @@ function bossStep(dt, live) {
   const d = Math.hypot(wx, wz); if (d < 75 && !B.seen) { B.seen = true; pop('¡EL GRAN BICHO!', '#d83a4a'); AU.sfx('roar', q.x, 16, q.z); } else if (d > 130) B.seen = false;
   if (S.grind || S.mag) return;
   if (inside && S.grounded && Math.abs(S.y - 17) < .5) { S.x += dx; S.z += dz; }   // de pie en su lomo: te lleva
-  else if (inside && S.y < 15) {   // se te echa encima: te aparta de un manotazo
-    const sd = Math.sign(lx) || 1; [S.x, S.z] = toW(sd * 8.2, lz); S.vx += c * sd * 14; S.vz -= s * sd * 14; S.vy = 9; S.grounded = false;
-    S.trauma = Math.min(1, S.trauma + .7); pop('¡EL JEFE TE APARTA!', '#d83a4a'); AU.sfx('shove', q.x, 14, q.z); if (S.drifting) endDrift(true);
+  else if (S.y < 11) for (const L of B.legs) {   // por debajo se pasa entre las patas; si una pata te pisa, te aparta de un manotazo
+    const ox = lx - L.x, oz = lz - L.z, dd = Math.hypot(ox, oz); if (dd > 2.6) continue;
+    const ux = dd > .01 ? ox / dd : Math.sign(L.x) || 1, uz = dd > .01 ? oz / dd : 0, [nx, nz] = toW(L.x + ux * 3.4, L.z + uz * 3.4);
+    S.x = nx; S.z = nz; const wx2 = ux * c + uz * s, wz2 = -ux * s + uz * c; S.vx += wx2 * 14; S.vz += wz2 * 14; S.vy = 9; S.grounded = false;
+    S.trauma = Math.min(1, S.trauma + .7); pop('¡EL JEFE TE APARTA!', '#d83a4a'); AU.sfx('shove', q.x, 14, q.z); if (S.drifting) endDrift(true); break;
   }
 }
 function loco(dt, live) { DT += (dt - DT) * .1; bendStep(dt, live); craneStep(dt, live); bossStep(dt, live); }
