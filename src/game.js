@@ -805,6 +805,9 @@ function step(dt) {
     if (gx * gx + gz * gz > .1) endDrift(true);   // en rampas/tubos la gravedad empuja de lado: no es un derrape
   }
   if (S.drifting) {
+    if (!thr && S.driftT > 1.1) { endDrift(true); }   // soltar W con turbo cargado: se dispara ya
+  }
+  if (S.drifting) {
     S.driftT += dt; S.driftScore += slip * spd * dt * 14; if (S.combo) S.combo.pts += slip * spd * dt * 6;
     if (slip < .1 || spd < 5 || vf < 1 || (slip > 1.35 && !hb)) { S.noDrift += dt; if (S.noDrift > .25) endDrift(true); } else S.noDrift = 0;
   }
