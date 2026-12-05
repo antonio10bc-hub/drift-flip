@@ -381,8 +381,8 @@ export function makeAudio() {
   function carRender(v) {
     const [rpm, load, tp, roll, slip, grind, gMat, gSpd, gSlide, wallSpd, rot, boost, spd, air, balT] = v, P = engProf, r = rpm / P.red;
     if (engNode) { const pr = engNode.parameters.get('rpm'), pl = engNode.parameters.get('load'); pr.setTargetAtTime(rpm * CAR.dop, now(), .02); pl.setTargetAtTime(load, now(), .02); }
-    ramp(engG.gain, (1.2 - Math.min(1, load) * .5) * P.vol, .04); ramp(engLP.frequency, 900 + r * 2200 + load * 1800, .05);
-    ramp(LOOP.intake.gain, .05 + load * r * .35, .05); ramp(LOOP.intakeF.frequency, 300 + r * 1400, .05);
+    ramp(engG.gain, (.9 - Math.min(1, load) * .38) * P.vol, .04); ramp(engLP.frequency, 900 + r * 2200 + load * 1800, .05);
+    ramp(LOOP.intake.gain, .04 + load * r * .26, .05); ramp(LOOP.intakeF.frequency, 300 + r * 1400, .05);
     ramp(LOOP.turbo.gain, P.turbo * tp * load * .012, .08); ramp(LOOP.turboO.frequency, 1800 + tp * 4200 + r * 800, .08);
     ramp(LOOP.whist.gain, P.turbo * tp * Math.min(1, load) * .15, .08); ramp(LOOP.whistF.frequency, 2500 + tp * 4000, .08);
     const kn = A.knobby ? 1.6 : 1;
