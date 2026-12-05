@@ -559,17 +559,24 @@ function blocked(nx, nz) {
 function startTrick(id) {
   const T = TR[id], fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), rx = -fz, rz = fx;
   if (S.grounded || S.grind) {
-    const fromRail = !!S.grind;
-    S.vy = Math.max(11.5, G * T.dur * .56); S.grounded = false; S.compV -= 3.5; S.trauma = Math.min(1, S.trauma + .2);
-    if (fromRail) { S.grind = null; S.railCd = .2; S.railTrick = true; }
+    const g = S.grind, fromRail = !!g;
+    // desde la barra conserva la inercia de la barra (también la vertical: en una cuesta arriba sigue subiendo con ella)
+    S.vy = Math.max(11.5, G * T.dur * .56) + (fromRail ? S.vy : 0); S.grounded = false; S.compV -= 3.5; S.trauma = Math.min(1, S.trauma + .2);
+    if (fromRail) {
+      S.grind = null; S.railCd = .2; S.railTrick = true;
+      if (T.lat) {   // Q/E solos en barra: salto lateral fuera de la barra (Q izq., E der., según el sentido de la marcha) para saltar a otra barra o a una pared
+        const q = railAt(g.r, g.t), tx = q.dx * g.dir, tz = q.dz * g.dir; S.vx += -tz * T.lat * 8.5; S.vz += tx * T.lat * 8.5; S.skipRail = g.r;
+      }
+    }
     else { S.railTrick = false; if (S.drifting && S.driftT > 1.1 && !S.combo) addCombo('DRIFT', Math.round(S.driftScore)); if (T.lat) { S.vx += rx * T.lat * 7.5; S.vz += rz * T.lat * 7.5; } dustRing(S.x, S.y, S.z, 16, 7); if (S.drifting) endDrift(true); }
     blip(220, 520, .25, 'triangle', .35);
   } else blip(300, 600, .2, 'triangle', .3);
   S.trick = { T, t: 0, done: false };
 }
 function snapRail(dt) {
-  if (S.vy > 1 || S.railCd > 0) return false;
+  if (S.railCd > 0) return false;
   for (const r of rails) {
+    if (r === S.skipRail) continue;
     const n = railNear(r, S.x, S.z); if (!n) continue;
     let t = r.closed ? n.s : clamp(n.s, .3, r.len - .3), q = railAt(r, t);
     const Fx = Math.sin(S.yaw), Fz = Math.cos(S.yaw), Rx = -Fz, Rz = Fx, wx = S.x - q.x, wz = S.z - q.z;
@@ -583,8 +590,8 @@ function snapRail(dt) {
       if (Math.abs(tc) > 3) continue; t = r.closed ? t + tc : clamp(t + tc, .3, r.len - .3); q = railAt(r, t);
     }
     if (Math.abs(lat) > 2.8 || Math.abs(off) > 2.4) continue;
-    const yb = q.h - .25;
-    if (!(S.prevY >= yb - .6 && S.y <= yb + .7)) continue;
+    const yb = q.h - .25, vR = (S.vx * q.dx + S.vz * q.dz) * q.dh;   // la barra sube/baja bajo el coche: se compara en relativo
+    if (S.vy - vR > 1 || !(S.prevY - vR * dt >= yb - .6 && S.y <= yb + .7)) continue;
     // eje de apoyo: delantero, centro o trasero según dónde cae la barra (en paralelo: cayendo en picado = morro, a medio truco = cola)
     let axle = Math.abs(cr) < .35 ? (S.trick && !S.trick.done ? -1.4 : S.vy < -8 ? 1.4 : 0) : off > .7 ? 1.4 : off < -.7 ? -1.4 : 0;
     if (S.trick && !S.trick.done) { if (S.trick.t / S.trick.T.dur < .5) continue; finishTrick(); }
@@ -595,7 +602,7 @@ function snapRail(dt) {
     if (S.trick) {   // truco cayendo en barra = acelerón (más fuerte si saltaste desde la propia barra)
       spd = Math.min(75, spd + (S.railTrick ? 11 : 6)); S.boost = .7; pop('¡ACELERÓN!', '#ff8a30'); blip(200, 900, .3, 'sawtooth', .25);
     }
-    S.railTrick = false; awardSpin();
+    S.railTrick = false; S.skipRail = null; awardSpin();
     S.grind = { r, dir, t, spd, slide, side: Math.sign(a) || 1, back: Math.abs(a) >= 2.4, axle, bal: rnd(-.2, .2), balV: rnd(-.6, .6), time: 0 };
     S.trick = null; S.vflip = null; S.grounded = false; S.vy = 0; S.x = q.x - Fx * axle; S.z = q.z - Fz * axle; S.y = yb; S.drifting = false;
     const GN = axle > 0 ? (slide ? 'NOSESLIDE' : 'NOSEGRIND') : axle < 0 ? (slide ? 'TAILSLIDE' : '5-0 GRIND') : (slide ? 'BOARDSLIDE' : 'GRIND');
@@ -669,6 +676,7 @@ function step(dt) {
   const sIn = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0);
   S.sSm += (sIn - S.sSm) * Math.min(1, dt * (sIn ? 7 : 10));
   if (pressed.KeyP) { pressed.KeyP = false; reset(); return; }
+  if (S.grounded || S.wall) S.skipRail = null;
   S.prevY = S.y; S.railCd = Math.max(0, S.railCd - dt); S.sinceDone += dt;
   // trucos (suelo, barra o aire)
   for (const [code, q] of [['KeyQ', true], ['KeyE', false]]) if (pressed[code] && !S.lip && !S.mag && (!S.trick || S.trick.done)) { if (S.wall) exitWall(true); startTrick(pickTrick(q)); }
