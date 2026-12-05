@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=13';
 import { makeAudio } from './audio.js?v=3';
+import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=1';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=20';
 THREE.ColorManagement.enabled = false;
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
@@ -74,7 +75,8 @@ const gtex = new THREE.DataTexture(td, TN, TN); gtex.wrapS = gtex.wrapT = THREE.
 gtex.magFilter = THREE.NearestFilter; gtex.minFilter = THREE.NearestMipmapNearestFilter; gtex.generateMipmaps = true; gtex.repeat.set(70, 70); gtex.needsUpdate = true;
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(2240, 2240), new THREE.MeshToonMaterial({ map: gtex, gradientMap: grad }));
 ground.rotation.x = -Math.PI / 2; scene.add(ground);
-const world = new THREE.Group(); scene.add(world);
+let world = new THREE.Group(); scene.add(world);
+const cityWorld = world;
 
 // ---------- piezas del parque: todo se reduce a altura del suelo + muros + barras ----------
 const boxes = [], surfs = [], rails = [];
@@ -159,7 +161,7 @@ function buildRails() {   // se construyen al final para que los postes bajen ha
     }
     for (let s = .3; s < r.len; s += 4) {
       const p = railAt(r, s), gh = groundH(p.x, p.z), ph = p.h - gh;
-      if (ph > .15 && !r.np && !onRoad(p.x, p.z)) part(world, .16, ph, .16, 0x4a4a56, p.x, gh + ph / 2, p.z);
+      if (ph > .15 && !r.np && !(world === cityWorld && onRoad(p.x, p.z))) part(world, .16, ph, .16, 0x4a4a56, p.x, gh + ph / 2, p.z);
       const st = new THREE.Group(); st.position.set(p.x, p.h + .01, p.z); st.rotation.order = 'YXZ'; st.rotation.set(-Math.atan(p.dh), Math.atan2(p.dx, p.dz), 0); world.add(st);
       part(st, .28, .27, .5, 0x2a2a36, 0, 0, 2, false);   // franjas negras de aviso
     }
@@ -705,6 +707,7 @@ function step(dt) {
   const thr = K.KeyW || K.ArrowUp, brk = K.KeyS || K.ArrowDown, hb = K.Space;
   const sIn = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0);
   S.sSm += (sIn - S.sSm) * Math.min(1, dt * (sIn ? 7 : 10));
+  if (RACE.on && (pressed.KeyP || pressed.KeyO)) { const p = pressed.KeyP; pressed.KeyP = pressed.KeyO = false; raceRespawn(p); return; }
   if (pressed.KeyP) { pressed.KeyP = false; reset(); N.cur = N.run = N.guide = N.last = null; return; }
   if (pressed.KeyO) { pressed.KeyO = false; restartPiece(); return; }
   if (S.grounded || S.wall) S.skipRail = null;
@@ -888,7 +891,7 @@ function step(dt) {
   const dN = districtOf(S.x, S.z); if (S.dist !== dN) { if (S.dist && !S.combo) pop(DISTRICT_NAME[dN], '#8ad8f0'); S.dist = dN; }
 
   // decorado pequeño rompible (árboles, farolas, bidones, palés, bolardos): estalla en voxels sin frenar en seco
-  if (spd > 3) for (const o of CITY.brk.list) {
+  if (spd > 3 && !RACE.on) for (const o of CITY.brk.list) {
     if (o.broken) continue; const dx = o.x - S.x, dz = o.z - S.z, rr = o.r + 1.5;
     if (dx * dx + dz * dz > rr * rr || S.y > o.h) continue;
     CITY.brk.smash(o); FXL.push([simT, 'b', o]); score += 25; S.vx *= .94; S.vz *= .94; S.trauma = Math.min(1, S.trauma + .12); AU.sfx('smash', brkKind(o), o.x, o.h / 2, o.z, 1 + o.h / 6);
@@ -897,7 +900,7 @@ function step(dt) {
   }
 
   // conos
-  for (const c of cones) {
+  if (!RACE.on) for (const c of cones) {
     if (!c.fly) { const dx = c.g.position.x - S.x, dz = c.g.position.z - S.z; if (dx * dx + dz * dz < 4.4 && Math.abs(c.g.position.y - S.y) < 1.5 && spd > 2) {
       c.fly = true; c.v.set(S.vx * 1.15 + dx * 2, 5 + spd * .25, S.vz * 1.15 + dz * 2); c.w.set(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12));
       score += 50; AU.sfx('smash', 'cone', c.g.position.x, .5, c.g.position.z, .5); for (let i = 0; i < 6; i++) spawn(0xf07a1c, c.g.position, V(rnd(-4, 4), rnd(2, 6), rnd(-4, 4)), .5, .2, { g: 20 }); } }
@@ -1225,13 +1228,115 @@ function drawMap() {
 function goZone(z) { placeAt(ZFIRST[z].entry); S.combo = null; N.cur = N.run = N.guide = null; toggleMap(false); pop(DISTRICT_NAME[z], ZCOL[z]); }
 function toggleMap(on = mapEl.hidden) { mapEl.hidden = !on; if (on) drawMap(); for (const k in pressed) pressed[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }
 addEventListener('keydown', e => {
-  if (e.code === 'Tab') { e.preventDefault(); if (running && garageEl.hidden && !GR.on && !RP) toggleMap(); return; }
+  if (e.code === 'Tab') { e.preventDefault(); if (running && garageEl.hidden && !GR.on && !RP && !RACE.on) toggleMap(); return; }
   if (mapEl.hidden) return;
   if (e.code === 'Escape') toggleMap(false);
   const d = /^Digit([1-4])$/.exec(e.code); if (d) goZone(ZONES[d[1] - 1]);
 });
 $('mapl').addEventListener('click', e => { const z = e.target.closest('[data-z]'); if (z) goZone(z.dataset.z); });
 mpC.addEventListener('click', e => { const r = mpC.getBoundingClientRect(), X = (3.5 - (e.clientX - r.left) / r.width * 7) * CELL, Z = (3.5 - (e.clientY - r.top) / r.height * 8) * CELL, p = pieceAt(X, Z); if (p) goZone(p.idx < 0 ? 'centro' : p.zone); });
+
+// ---------- CIRCUITOS: circuito urbano con 4 rivales (escena aparte: se intercambian cajas, rampas y barras) ----------
+const RACE = { on: false, R: null, riv: null, set: null, city: null, slow: 0, idx: -1, lap: null, last: null, best: null, cps: 0, back: null };
+try { RACE.best = JSON.parse(localStorage.getItem('driftflip.circuitos') || '{}').urbano ?? null; } catch (e) {}
+const raceGroup = new THREE.Group(); raceGroup.visible = false; scene.add(raceGroup);
+const WATER = scene.children.find(o => o.isMesh && o.position.z < -600);
+const elRace = $('race');
+function swapSets(to) { const cur = { b: boxes.splice(0), s: surfs.splice(0), r: rails.splice(0) }; boxes.push(...to.b); surfs.push(...to.s); rails.push(...to.r); return cur; }
+function buildRaceOnce() {
+  if (RACE.R) return;
+  const city = swapSets({ b: [], s: [], r: [] }); world = raceGroup;
+  const R = buildRace({ group: raceGroup, part, platform, kicker, slope, railPath, rails, M: CITY.M, grad });
+  boxes.push(...R.solid); buildRails();
+  RACE.R = R;
+  RACE.riv = makeRivals(R, { group: raceGroup, makeCar, part, groundH, railAt, spawn, dust: (x, y, z) => dustRing(x, y, z, 12, 6, .5), sfx: () => {} });
+  RACE.set = swapSets(city); world = cityWorld;
+}
+function clearSkids() { for (let i = 0; i < SKN; i++) skid.setMatrixAt(i, ZERO); skid.instanceMatrix.needsUpdate = true; skLast[0] = skLast[1] = null; }
+function enterRace() {
+  buildRaceOnce();
+  if (RACE.on) { raceRespawn(true); return; }
+  RACE.back = { x: S.x, z: S.z, yaw: S.yaw };
+  RACE.city = swapSets(RACE.set); RACE.on = true;
+  cityWorld.visible = false; if (WATER) WATER.visible = false; raceGroup.visible = true; guide.visible = false; N.cur = N.run = N.guide = null;
+  clearSkids(); clearParts(); REC.length = 0; FXL.length = 0; elRace.hidden = false;
+  raceRespawn(true); pop('CIRCUITO URBANO', '#e8c870');
+}
+function exitRace() {
+  if (!RACE.on) return;
+  RACE.set = swapSets(RACE.city); RACE.on = false; RACE.slow = 0;
+  cityWorld.visible = true; if (WATER) WATER.visible = true; raceGroup.visible = false; elRace.hidden = true;
+  clearSkids(); clearParts(); REC.length = 0; FXL.length = 0;
+  const b = RACE.back || CITY.spawn; placeAt({ x: b.x, z: b.z, yaw: b.yaw }); S.combo = null; elCombo.hidden = true;
+}
+function raceRespawn(start) {   // P: a la parrilla · O: a la pista, donde estabas
+  S.combo = null; elCombo.hidden = true;
+  if (start) { placeAt(RACE.R.spawn); RACE.lap = null; RACE.cps = 0; }
+  else { const p = RCL[nearestS(S.x, S.z, RACE.idx)]; placeAt({ x: p.x, z: p.z, yaw: p.h }); }
+  RACE.idx = -1; AU.sfx('ui', 'part');
+}
+function raceSlow(dt) { if (!RACE.on || RACE.slow <= 0) return dt; RACE.slow -= dt; return dt * (RACE.slow > .12 ? .25 : .6); }   // cámara lenta del choque
+function raceStep(dt) {
+  const hit = RACE.riv.collide(S, !!(S.grind || S.wall || S.lip || S.mag));
+  if (hit) {
+    RACE.slow = .55; S.trauma = Math.min(1, S.trauma + hit.J / 20); S.w += rnd(-1, 1) * hit.J * .05; S.compV += hit.J * .06;
+    const p = V(hit.x, hit.y, hit.z); for (let i = 0; i < 26; i++) spawn(i % 3 ? 0xffe070 : 0xffffff, p, V(rnd(-8, 8), rnd(2, 9), rnd(-8, 8)), .55, .16, { g: 25, basic: true });
+    AU.sfx('crash', clamp(hit.J / 16, .35, 1)); pop('¡CHOQUE CON ' + hit.r.def.name + '!', hit.r.def.col); score += Math.round(hit.J * 10);
+  }
+  // vueltas: cruzar la meta tras pasar por los 3 puntos de control
+  const n = RCL.length, prev = RACE.idx, i = nearestS(S.x, S.z, prev); RACE.idx = i;
+  if (prev >= 0) {
+    const d = ((i - prev) % n + n) % n, st = RACE.R.startS, crossed = c => { const k = ((c - prev) % n + n) % n; return k > 0 && k <= d; };
+    if (d > 0 && d < 150) {
+      [.25, .5, .75].forEach((q, b) => { if (crossed((st + Math.round(n * q)) % n)) RACE.cps |= 1 << b; });
+      if (crossed(st)) {
+        if (RACE.lap !== null && RACE.cps === 7) {
+          const t = simT - RACE.lap, rec = RACE.best === null || t < RACE.best; RACE.last = t;
+          if (rec) { RACE.best = t; try { const o = JSON.parse(localStorage.getItem('driftflip.circuitos') || '{}'); o.urbano = t; localStorage.setItem('driftflip.circuitos', JSON.stringify(o)); } catch (e) {} }
+          pop((rec ? '¡MEJOR VUELTA! ' : 'VUELTA ') + fmtT(t), rec ? '#ff8a30' : '#8ad8f0'); AU.sfx('bank', 1000, rec);
+        }
+        RACE.lap = simT; RACE.cps = 0;
+      }
+    }
+  }
+  const txt = (RACE.lap === null ? 'CRUZA LA META' : 'VUELTA ' + fmtT(simT - RACE.lap)) + ' · MEJOR ' + fmtT(RACE.best) + (RACE.last !== null ? ' · ÚLTIMA ' + fmtT(RACE.last) : '');
+  if (elRace.textContent !== txt) elRace.textContent = txt;
+}
+function drawRaceMini() {
+  const RR = 170, sc = MMS / (2 * RR), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), o = MMS / 2, x = mmX;
+  const P = (X, Z) => { const dx = X - S.x, dz = Z - S.z; return [o + (-dx * fz + dz * fx) * sc, o - (dx * fx + dz * fz) * sc]; };
+  x.clearRect(0, 0, MMS, MMS); x.fillStyle = 'rgba(15,15,27,.78)'; x.fillRect(0, 0, MMS, MMS);
+  x.lineJoin = x.lineCap = 'round'; x.beginPath(); for (let i = 0; i <= RCL.length; i += 4) { const p = RCL[i % RCL.length], [a, b] = P(p.x, p.z); i ? x.lineTo(a, b) : x.moveTo(a, b); }
+  x.closePath(); x.strokeStyle = '#5a5a6a'; x.lineWidth = RHW * 2 * sc + 2; x.stroke();
+  x.strokeStyle = 'rgba(242,194,48,.85)'; x.lineWidth = 1.4;
+  for (const r of rails) { x.beginPath(); r.segs.forEach((g, k) => { const [a, b] = P(g.ax, g.az); k ? x.lineTo(a, b) : x.moveTo(a, b); const [c, d] = P(g.ax + g.dx * g.len, g.az + g.dz * g.len); x.lineTo(c, d); }); x.stroke(); }
+  { const p = RCL[RACE.R.startS], [a, b] = P(p.x, p.z); x.fillStyle = '#f4f4e8'; x.fillRect(a - 3, b - 3, 6, 6); }
+  for (const r of RACE.riv.list) { const [a, b] = P(r.x, r.z); x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = r.def.col; x.fill(); x.strokeStyle = '#0f0f1b'; x.lineWidth = 2; x.stroke(); }
+  x.beginPath(); x.moveTo(o, o - 7); x.lineTo(o + 5, o + 5); x.lineTo(o - 5, o + 5); x.closePath(); x.fillStyle = '#f4f4e8'; x.fill(); x.strokeStyle = '#0f0f1b'; x.lineWidth = 2; x.stroke();
+  const txt = 'CIRCUITO URBANO'; if (mmT.textContent !== txt) mmT.textContent = txt;
+}
+// menú CIRCUITOS: a la derecha del Taller (se oculta si abres MIS COCHES)
+const circEl = document.createElement('div'); circEl.id = 'circ'; circEl.className = 'hud box'; circEl.hidden = true; document.body.append(circEl);
+const circThumb = (() => {
+  const cv = document.createElement('canvas'); cv.width = 220; cv.height = 150; const x = cv.getContext('2d'), k = 140 / 440, P = p => [110 - p.x * k, 75 - p.z * k * .95];
+  x.fillStyle = '#1c1c2c'; x.fillRect(0, 0, 220, 150); x.lineJoin = 'round'; x.beginPath(); RCL.forEach((p, i) => { const [a, b] = P(p); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath();
+  x.strokeStyle = '#0f0f1b'; x.lineWidth = 9; x.stroke(); x.strokeStyle = '#e8c870'; x.lineWidth = 4; x.stroke();
+  const [a, b] = P(RCL[20]); x.fillStyle = '#d83a4a'; x.fillRect(a - 4, b - 6, 8, 12); return cv.toDataURL();
+})();
+let circWas = true;
+function renderCirc() {
+  circEl.innerHTML = '<h2>CIRCUITOS</h2>'
+    + `<div class="cc${RACE.on ? ' on' : ''}"><img alt="" src="${circThumb}"><b>URBANO</b><small>${(RCL.L / 1000).toFixed(1).replace('.', ',')} KM · 4 RIVALES · VUELTAS SIN FIN</small><small>MEJOR VUELTA ${fmtT(RACE.best)}</small>`
+    + `<button data-go="1">${RACE.on ? 'VOLVER A LA PARRILLA' : 'CORRER'}</button></div>`
+    + (RACE.on ? '<button class="ex" data-exit="1">VOLVER A LA CIUDAD</button>' : '')
+    + '<p>ENTRAS CON LA CARRERA EN MARCHA<br>P PARRILLA · O VOLVER A LA PISTA</p>';
+}
+function closeGarage() { garageEl.hidden = true; $('mycars').hidden = true; circEl.hidden = true; for (const k in pressed) pressed[k] = false; }
+circEl.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.go) { closeGarage(); enterRace(); } else if (b.dataset.exit) { closeGarage(); exitRace(); }
+});
+new MutationObserver(() => { const show = !garageEl.hidden && $('mycars').hidden; if (show && circWas) renderCirc(); circWas = !show; if (circEl.hidden === show) circEl.hidden = !show; }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
 
 // ---------- bucle ----------
 let last = performance.now(), running = false, keysT = 0;
@@ -1259,16 +1364,16 @@ addEventListener('resize', resize); resize();
 // sonidos del Taller (botones y teclas 1-0) y el escape montado decide la voz del motor
 AU.setCar(CAR.cfg); AU.setClock(() => simT);
 addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('#garage button, #mycars button, #mycars [data-pick], #start'); if (!b || b.id === 'start') return;
+  const b = e.target.closest && e.target.closest('#garage button, #mycars button, #mycars [data-pick], #circ button, #start'); if (!b || b.id === 'start') return;
   const d = b.dataset; AU.sfx('ui', d.k || d.pick ? 'part' : d.r ? 'rnd' : d.save ? 'save' : d.del ? 'del' : 'click'); AU.setCar(CAR.cfg);
 });
 addEventListener('keydown', e => { if (!garageEl.hidden && /^Digit\d$/.test(e.code) && e.target.tagName !== 'INPUT') setTimeout(() => { AU.sfx('ui', 'part'); AU.setCar(CAR.cfg); }); });
 // ---------- taller: el coche flota quieto en el sitio, cámara orbital con el ratón y los controles siguen animándolo ----------
 const GR = { lift: 0, yaw: 0, pitch: .12, dist: 10, spin: 0, trick: null, drag: null, on: false };
-addEventListener('pointerdown', e => { if (!garageEl.hidden && !e.target.closest?.('#garage,#mycars')) GR.drag = [e.clientX, e.clientY]; });
+addEventListener('pointerdown', e => { if (!garageEl.hidden && !e.target.closest?.('#garage,#mycars,#circ')) GR.drag = [e.clientX, e.clientY]; });
 addEventListener('pointermove', e => { if (!GR.drag) return; GR.yaw -= (e.clientX - GR.drag[0]) * .008; GR.pitch = clamp(GR.pitch + (e.clientY - GR.drag[1]) * .006, -.35, 1.3); GR.drag = [e.clientX, e.clientY]; });
 addEventListener('pointerup', () => { GR.drag = null; });
-addEventListener('wheel', e => { if (!garageEl.hidden && !e.target.closest?.('#garage,#mycars')) { GR.dist = clamp(GR.dist * (1 + Math.sign(e.deltaY) * .1), 4, 16); e.preventDefault(); } }, { passive: false });
+addEventListener('wheel', e => { if (!garageEl.hidden && !e.target.closest?.('#garage,#mycars,#circ')) { GR.dist = clamp(GR.dist * (1 + Math.sign(e.deltaY) * .1), 4, 16); e.preventDefault(); } }, { passive: false });
 function garageStep(dt) {
   const open = !garageEl.hidden;
   if (!GR.on) {   // entrar: parar el coche en el suelo y olvidar estados de movimiento
@@ -1412,13 +1517,13 @@ function audioFrame(dt) {
     rot: Math.min(1, tk + (S.grounded || S.grind || S.wall || garage ? 0 : Math.abs(S.w) / 6) + (S.vflip ? .3 : 0)), air: !S.grounded && !S.grind && !S.wall && !garage, balT: bm ? clamp((Math.abs(bm.bal) - .55) / .45, 0, 1) : 0 };
   camera.getWorldDirection(_cd); const P = car.position, L = camera.position;
   const holo = [[WORLD - P.x, WORLD, P.z], [WORLD + P.x, -WORLD, P.z], [WORLD - P.z, P.x, WORLD], [P.z + 470, P.x, -470]].sort((p, q) => p[0] - q[0])[0];   // muro del límite más cercano
-  let ringPos = null; const rn = railNear(RING, L.x, L.z); if (rn && rn.d < 140) ringPos = { x: rn.x, y: rn.h, z: rn.z };
+  let ringPos = null; const rn = !RACE.on && railNear(RING, L.x, L.z); if (rn && rn.d < 140) ringPos = { x: rn.x, y: rn.h, z: rn.z };
   const env = { lx: L.x, ly: L.y, lz: L.z, lfx: _cd.x, lfz: _cd.z, cx: P.x, cy: P.y + .6, cz: P.z, replay: !!RP, frozen: garage || hitstop > 0, garage,
-    dist: districtOf(L.x, L.z), sea: clamp((-SOUTH_LIMIT + 60 - L.z) / 60, 0, 1), ring: !!(S.grind && S.grind.r.sky), ringPos,
-    holo: { x: holo[1], y: P.y + 2, z: holo[2], d: holo[0] },
-    traffic: TRAFFIC.cars.map(t => ({ x: t.g.position.x, z: t.g.position.z, v: t.v, tow: !!t.surf })),
-    crane: CRANE && (() => { const [x, y, z] = magPos(CRANE.th); return { x, y, z, ready: CRANE.cd <= 0, swing: S.mag ? 1 : 0 }; })(),
-    boss: { x: BOSS.x, z: BOSS.z }, music: true, mult: S.combo ? S.combo.mult : 0 };
+    dist: RACE.on ? 'centro' : districtOf(L.x, L.z), sea: RACE.on ? 0 : clamp((-SOUTH_LIMIT + 60 - L.z) / 60, 0, 1), ring: !!(S.grind && S.grind.r.sky), ringPos,
+    holo: RACE.on ? null : { x: holo[1], y: P.y + 2, z: holo[2], d: holo[0] },
+    traffic: RACE.on ? RACE.riv.list.map(r => ({ x: r.x, z: r.z, v: r.v, tow: false })) : TRAFFIC.cars.map(t => ({ x: t.g.position.x, z: t.g.position.z, v: t.v, tow: !!t.surf })),
+    crane: !RACE.on && CRANE && (() => { const [x, y, z] = magPos(CRANE.th); return { x, y, z, ready: CRANE.cd <= 0, swing: S.mag ? 1 : 0 }; })(),
+    boss: RACE.on ? { x: 1e4, z: 1e4 } : { x: BOSS.x, z: BOSS.z }, music: true, mult: S.combo ? S.combo.mult : 0 };
   AU.update(dt, c, env, RP ? RP.t : simT);
 }
 function frame(now) {
@@ -1428,16 +1533,17 @@ function frame(now) {
     if (RP) replayStep(dt);
     else if (hitstop > 0 && garageEl.hidden && !GR.on) hitstop -= dt;   // hitstop: todo congelado un instante
     else if (!mapEl.hidden || !setEl.hidden) { /* mapa o ajustes abiertos: pausa */ }
-    else if (!((!garageEl.hidden || GR.on) && garageStep(dt))) { step(dt); record(dt); nav(dt); }
-    if (!RP) drawMini();
+    else if (!((!garageEl.hidden || GR.on) && garageStep(dt))) { const sd = raceSlow(dt); step(sd); record(sd); if (RACE.on) raceStep(sd); else nav(sd); }
+    if (!RP) RACE.on ? drawRaceMini() : drawMini();
   }
   else { camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, .8, S.z); car.position.set(S.x, 0, S.z); sky.position.copy(camera.position); }
-  if (!RP && !(hitstop > 0)) { TRAFFIC.update(dt, running ? S : null); loco(dt, running && garageEl.hidden && !GR.on); }
-  updParts(hitstop > 0 && !RP ? 0 : dt);
+  if (!RP && !(hitstop > 0) && !RACE.on) { TRAFFIC.update(dt, running ? S : null); loco(dt, running && garageEl.hidden && !GR.on); }
+  if (RACE.on && !RP && !(hitstop > 0) && mapEl.hidden && setEl.hidden) RACE.riv.update(RACE.slow > 0 ? dt * .3 : dt);
+  updParts(hitstop > 0 && !RP ? 0 : RACE.slow > 0 ? dt * .3 : dt);
   if (running) audioFrame(dt);
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
   gl.setRenderTarget(target); gl.render(scene, camera); gl.setRenderTarget(null); gl.render(postScene, postCam);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__dbg = { PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return RP; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU };
+window.__dbg = { RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return RP; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU };

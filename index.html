@@ -111,6 +111,16 @@ body:has(#start:not([hidden])) #keys{display:none}
 #tflash{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:5}
 #tlines{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:repeating-conic-gradient(from 0deg at 50% 50%,#fff0 0 2.2deg,#ffffff55 2.4deg 2.7deg,#fff0 2.9deg 7deg);-webkit-mask:radial-gradient(circle,#0000 38%,#000 75%);mask:radial-gradient(circle,#0000 38%,#000 75%);z-index:4}
 body.replay #tflash,body.replay #tlines{display:none}
+#race{left:50%;top:max(16px,env(safe-area-inset-top,0px));transform:translateX(-50%);font-size:13px;white-space:nowrap;color:var(--yellow)}
+#circ{right:max(16px,env(safe-area-inset-right,0px));top:50%;transform:translateY(-50%);pointer-events:auto;font-size:11px;padding:10px 12px;width:250px}
+#circ h2{font:400 16px var(--font);color:var(--pink);margin:0 0 8px}
+#circ .cc{border:3px solid #3a3a52;background:#1c1c2c;padding:0 0 8px;display:flex;flex-direction:column;gap:4px}
+#circ .cc.on{border-color:var(--yellow)}
+#circ .cc img{display:block;width:100%;image-rendering:pixelated}
+#circ .cc b{font-weight:400;color:var(--yellow);padding:2px 8px 0;font-size:14px}#circ .cc small{font-size:9px;color:var(--cyan);padding:0 8px}
+#circ button{font:400 11px var(--font);background:var(--ink);color:var(--txt);border:2px solid #3a3a52;cursor:pointer;padding:5px 8px;margin:4px 8px 0}
+#circ button:hover{border-color:var(--yellow)}#circ button.ex{width:100%;margin:8px 0 0;color:var(--pink)}
+#circ p{margin:8px 0 0;font-size:9px;color:#a8acb8;line-height:1.5}
 </style>
 </head>
 <body>
@@ -119,6 +129,7 @@ body.replay #tflash,body.replay #tlines{display:none}
 <div class="hud box" id="pts"><small>PUNTOS</small><span id="ptsv">0</span><small id="best" style="margin:6px 0 0;color:var(--cyan)"></small></div>
 <div class="hud" id="drift"></div>
 <div class="hud" id="tb"><div id="tbl">TURBO</div><div id="tbf"></div></div><div id="tlines"></div><div id="tflash"></div>
+<div class="hud box" id="race" hidden></div>
 <div class="hud" id="pop"></div>
 <div class="hud" id="trick"></div>
 <div class="hud" id="bal" hidden><i id="balN"></i></div>
@@ -191,6 +202,6 @@ body.replay #tflash,body.replay #tlines{display:none}
   <p class="go">HAZ CLIC PARA CONDUCIR</p>
 </div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
-<script type="module" src="src/game.js?v=34"></script>
+<script type="module" src="src/game.js?v=35"></script>
 </body>
 </html>
