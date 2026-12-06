@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=16';
 import { makeAudio } from './audio.js?v=6';
 import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=2';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=24';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=25';
 import { bake } from './bake.js?v=1';
-import { makeLocuras2 } from './locuras2.js?v=1';
+import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
 THREE.ColorManagement.enabled = false;
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
@@ -1557,7 +1557,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') { AU.init(); const muted = AU.toggle(); if (!muted && !AU.started) { AU.started = true; AU.sfx('start'); } const k = [...document.querySelectorAll('#keys span')].find(s => s.textContent.startsWith('M ')); if (k) k.lastChild.nodeValue = muted ? ' SONIDO (OFF)' : ' SONIDO (ON)'; }
   if (e.code === 'KeyH') { keysT = $('keys').classList.contains('fade') ? 0 : 99; }
   if (e.code === 'KeyK') { LINES = LINES === 360 ? 720 : 360; resize(); }
-  if ((e.code === 'KeyL' || (e.code === 'Escape' && RP)) && running && garageEl.hidden && !GR.on) toggleReplay();
+  if ((e.code === 'KeyL' || (e.code === 'Escape' && RP)) && running && !FLY && garageEl.hidden && !GR.on) toggleReplay();
   if (!running && (e.code === 'KeyW' || e.code === 'Space')) start.click();
 });
 addEventListener('resize', resize); resize();
@@ -1861,7 +1861,7 @@ function extrasStep(dt, spd) {
 const phEl = $('ph');
 function togglePhoto(on = !PH) {
   if (on) {
-    if (!running || RP || !garageEl.hidden || GR.on || !mapEl.hidden || !setEl.hidden) return;
+    if (!running || RP || FLY || !garageEl.hidden || GR.on || !mapEl.hidden || !setEl.hidden) return;
     const dx = camera.position.x - car.position.x, dz = camera.position.z - car.position.z;
     PH = { yaw: Math.atan2(dx, dz), pitch: .22, dist: clamp(Math.hypot(dx, dz), 4, 30), ptr: new Map(), pd: 0, snap: false };
   } else PH = null;
@@ -1905,12 +1905,51 @@ function savePhoto() {   // se llama justo después de pintar el fotograma: copi
   }, 'image/png');
 }
 
+// ---------- modo volar (debug, N): cámara libre para ver el escenario; el coche se queda congelado ----------
+// WASD mover · E/Espacio subir · Q/Ctrl bajar · Mayús turbo · flechas o ratón (clic = capturar) mirar · rueda = velocidad · N/Esc salir
+let FLY = null;
+function toggleFly(on = !FLY) {
+  if (on) {
+    if (!running || RP || PH || !garageEl.hidden || GR.on || !mapEl.hidden || !setEl.hidden) return;
+    const d = camera.getWorldDirection(V(0, 0, 0));
+    FLY = { yaw: Math.atan2(-d.x, -d.z), pitch: Math.asin(clamp(d.y, -1, 1)), speed: 40 };
+    scene.fog.far = 4000; scene.fog.near = 1500; camera.far = 6000; camera.updateProjectionMatrix();
+  } else {
+    FLY = null; if (document.pointerLockElement) document.exitPointerLock();
+    camera.far = 2000; camera.updateProjectionMatrix(); setLook(BASE); camPos.copy(camera.position);
+  }
+  for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
+  pop(on ? 'MODO VOLAR · N para salir' : 'MODO VOLAR OFF', '#fff');
+}
+function flyCam(dt) {
+  const r = dt * 1.8;
+  if (K.ArrowLeft) FLY.yaw += r; if (K.ArrowRight) FLY.yaw -= r;
+  if (K.ArrowUp) FLY.pitch += r * .7; if (K.ArrowDown) FLY.pitch -= r * .7;
+  FLY.pitch = clamp(FLY.pitch, -1.55, 1.55);
+  const v = FLY.speed * (K.ShiftLeft || K.ShiftRight ? 4 : 1) * dt, sy = Math.sin(FLY.yaw), cy = Math.cos(FLY.yaw);
+  const f = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), s = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0), u = (K.KeyE || K.Space ? 1 : 0) - (K.KeyQ || K.ControlLeft ? 1 : 0);
+  const cp = Math.cos(FLY.pitch), P = camera.position;
+  P.x += (-sy * cp * f + cy * s) * v; P.z += (-cy * cp * f - sy * s) * v; P.y += (Math.sin(FLY.pitch) * f + u) * v;
+  P.y = Math.max(P.y, groundH(P.x, P.z) + .5);
+  camera.rotation.set(FLY.pitch, FLY.yaw, 0, 'YXZ');
+  if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); }
+  sky.position.copy(P);
+}
+canvas.addEventListener('click', () => { if (FLY && !document.pointerLockElement) canvas.requestPointerLock?.(); });
+addEventListener('mousemove', e => { if (!FLY || document.pointerLockElement !== canvas) return; FLY.yaw -= e.movementX * .0025; FLY.pitch = clamp(FLY.pitch - e.movementY * .0025, -1.55, 1.55); });
+canvas.addEventListener('wheel', e => { if (FLY) FLY.speed = clamp(FLY.speed * (e.deltaY < 0 ? 1.2 : 1 / 1.2), 2, 600); }, { passive: true });
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'KeyN') toggleFly(); else if (FLY && e.code === 'Escape' && !document.pointerLockElement) toggleFly(false);
+});
+
 function frame(now) {
   const dt = Math.min(.033, (now - last) / 1000); last = now;
   if (running) {
     keysT += dt; const kf = keysT > 8; if (elKeys._f !== kf) { elKeys._f = kf; elKeys.classList.toggle('fade', kf); }
     if (RP) replayStep(dt);
     else if (PH) photoCam(dt);   // modo foto: todo congelado
+    else if (FLY) flyCam(dt);   // modo volar (debug): coche congelado, cámara libre
     else if (hitstop > 0 && garageEl.hidden && !GR.on) hitstop -= dt;   // hitstop: todo congelado un instante
     else if (!mapEl.hidden || !setEl.hidden) { /* mapa o ajustes abiertos: pausa */ }
     else if (!((!garageEl.hidden || GR.on) && garageStep(dt))) { const sd = raceSlow(dt); step(sd); record(sd); if (RACE.on) raceStep(sd); else nav(sd); }

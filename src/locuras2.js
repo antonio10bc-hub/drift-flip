@@ -202,6 +202,11 @@ export function makeLocuras2(H) {
       T.s = (T.s + T.v * dt) % P.len; T.place(dt); T.horn -= dt;
       const f = cars[0].g.position;
       if (live && T.horn <= 0 && Math.hypot(s.x - f.x, s.z - f.z) < 55) { T.horn = 9; sfx('horn', f.x, h0 + 2, f.z); }
+      // grindando la vía: si un vagón te alcanza (o vas de frente contra él) te lanza por encima, hacia su techo
+      if (live && s.grind && s.grind.r === TA.rail) for (const c of cars) { const q = c.g.position;
+        if (Math.hypot(s.x - q.x, s.z - q.z) > 5.4) continue;
+        s.grind = null; s.grounded = false; s.vy = 14; s.railCd = .35; s.vx += Math.sin(c.g.rotation.y) * T.v * .6; s.vz += Math.cos(c.g.rotation.y) * T.v * .6;
+        s.trauma = Math.min(1, s.trauma + .45); T.horn = 4; sfx('horn', q.x, h0 + 2, q.z); showTrick('¡SALTA-TREN!', addCombo('SALTA-TREN', 300)); break; }
     };
     T.place(); for (const c of cars) c.cr.dx = c.cr.dz = 0;
     return T;

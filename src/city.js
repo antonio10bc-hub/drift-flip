@@ -448,11 +448,13 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   for (let j = -3; j <= 2; j++) lines.push({ vert: false, C: j * CELL + 40, segs: [-3, -2, -1, 0, 1, 2, 3].map(i => ({ a: [i, j], b: [i, j + 1], S: i * CELL })) });
   // monorraíl: viga a 5,5 m sobre las calles de ±127 (fuera del carril del tráfico), pilares que no tapan los pasos y dos estaciones elevadas
   const TRACK = ringPath(127, 1, 12), TRK_H = 5.5;
-  anchors.push({ type: 'train', h: TRK_H });
+  const TRK_A = { type: 'train', h: TRK_H }; anchors.push(TRK_A);
   {
     setT(0, 0, 0, 1, 1, 0);
     const nearLink = (x, z) => [...links.values()].some(({ from, to }) => { const mx = (from[0] + to[0]) / 2 * CELL, mz = (from[1] + to[1]) / 2 * CELL, dx = to[0] - from[0], dz = to[1] - from[1], a = (x - mx) * dx + (z - mz) * dz, l = Math.abs((x - mx) * dz - (z - mz) * dx); return Math.abs(a) < 30 && l < 8; });
     for (const g of TRACK.segs) B.box(1.6, .7, g.len + .3, 0x3a3a46, g.ax + g.dx * g.len / 2, TRK_H - .35, g.az + g.dz * g.len / 2, Math.atan2(g.dx, g.dz));
+    // la propia vía es una barra cerrada (sin postes: ya la sostienen los pilares); si el tren te alcanza en ella, te lanza por encima
+    railPath(TRACK.segs.map(g => [g.ax, g.az, TRK_H + .1]), true, true); TRK_A.rail = rails[rails.length - 1]; TRK_A.rail.metal = true;
     for (let s0 = 6; s0 < TRACK.len; s0 += 16) {
       const p = pathAt(TRACK, s0); if (nearLink(p.x, p.z)) continue;
       boxes.push({ x: p.x, z: p.z, hw: .45, hd: .45, h: TRK_H - .7, floor: false }); B.box(.9, TRK_H - .7, .9, 0x5a5e66, p.x, (TRK_H - .7) / 2, p.z);
@@ -460,7 +462,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     for (const sx of [1, -1]) {   // estaciones: andén a 7,5 m junto a la vía (desde ahí se salta al techo del tren) y rampa de subida
       const x = sx * 123, hP = 7.5;
       if (footBusy(x, -5, 0, 2.5, 22)) continue;
-      setT(x, 0, 0, 1, 1, 0); platform(0, 6, 4, 20, hP); ramp(0, -26, 0, 4, 16, hP, 0, GR, false);
+      setT(x, 0, 0, 1, 1, 0); platform(0, 6, 4, 20, hP); ramp(0, -26, 0, 4, 22, hP, 0, GR, false);   // la rampa acaba justo en el borde del andén (z = -4)
       decoR(.3, 2.6, 20, 0xd83a4a, -sx * 1.8, hP + 1.3, 6, 0, false); decoR(4.2, .3, 20.2, 0xf2c230, 0, hP + 2.7, 6, 0, false);   // marquesina
     }
   }
