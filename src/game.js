@@ -8,6 +8,9 @@ import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
 THREE.ColorManagement.enabled = false;
+// el mundo se genera siempre igual: mientras se construye (ciudad, enlaces, relleno, carteles, letras, circuito) Math.random usa una semilla fija
+const RAND = Math.random, seeded = seed => { let a = seed | 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+Math.random = seeded(20261206);
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;   // a - b en (-π, π]
 const INK = 0x0f0f1b, RAIL = 0xf2c230;
@@ -1475,7 +1478,7 @@ function swapSets(to, index = true) { const cur = { b: boxes.splice(0), s: surfs
 function buildRaceOnce() {
   if (RACE.R) return;
   const city = swapSets({ b: [], s: [], r: [] }, false); world = raceGroup;
-  const R = buildRace({ group: raceGroup, part, platform, kicker, slope, railPath, rails, M: CITY.M, grad });
+  Math.random = seeded(7331); const R = buildRace({ group: raceGroup, part, platform, kicker, slope, railPath, rails, M: CITY.M, grad }); Math.random = RAND;   // circuito siempre igual
   boxes.push(...R.solid); buildRails();
   RACE.R = R;
   RACE.riv = makeRivals(R, { group: raceGroup, makeCar, part, groundH, railAt, spawn, dust: (x, y, z) => dustRing(x, y, z, 12, 6, .5), sfx: () => {} });
@@ -1861,6 +1864,7 @@ EX = (() => {
 reindex();
 bake(cityWorld, { geo: BOX, chunk: 160 });
 // lo que se mueve de una pieza (conos, carteles, rampas hidráulicas, jefe y sus patas, grúa) también se fusiona, pero dentro de su grupo
+Math.random = RAND;   // mundo terminado: a partir de aquí (chispas, sonidos, tráfico...) vuelve el azar normal
 for (const g of [...cones.map(c => c.g), ...EX.signs.map(s => s.g), ...EX.pops.map(p => p.g), BOSS.g, ...BOSS.legs.map(L => L.lg), ...(CRANE ? [CRANE.head] : [])]) bake(g, { geo: BOX });
 
 function extrasStep(dt, spd) {
