@@ -67,7 +67,8 @@ export const CIRCUITS = {
 const LANES = [{ h: 199, dir: 1, n: 8 }, { h: 207, dir: -1, n: 8 }, { h: 113, dir: 1, n: 5 }];
 export const onRoad = (x, z) => LANES.some(({ h }) => (Math.abs(Math.abs(x) - h) < 2 && Math.abs(z) <= h + 2) || (Math.abs(Math.abs(z) - h) < 2 && Math.abs(x) <= h + 2));
 
-export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, arcPts, ring, railNear }) {
+// seedAt(clave): cada pieza, enlace y tramo de calle arranca su propio azar fijo, así tocar una zona no mueve nada de las demás
+export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, arcPts, ring, railNear, seedAt = () => {} }) {
   const M = {
     toon: new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: grad }),
     hull: new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }),
@@ -383,6 +384,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   }
   let spawn = null, PF = {}; const pieces = [];   // PF: datos que una pieza deja para las calles (exitAt: punto al que alinear el enlace de salida; noLinkOut: sin enlace)
   const place = (zone, c, yin, yout, idx = -1, n = 0) => {
+    seedAt('p' + c);
     const d = ((yout - yin + Math.PI * 3) % (Math.PI * 2)) - Math.PI, turn = Math.abs(d) > .5, sea = c[1] === -4, port = zone === 'puerto';
     if (sea) setT(c[0] * CELL, c[1] * CELL, 0, 1, 1, 0); else setT(c[0] * CELL, c[1] * CELL, yin, d < 0 ? -1 : 1, port ? 1 : K0, port ? 0 : JIT);
     const cx = c[0] * CELL, cz = c[1] * CELL; let entry;
@@ -416,6 +418,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   function lk0(a, b) { return (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])) ? a + '|' + b : b + '|' + a; }
   const pieceOf = c => pieces.find(p => p.cell[0] === c[0] && p.cell[1] === c[1]);
   // canal del puerto con puente levadizo (calle x = -40, del muelle hacia el norte); el paso del circuito que lo cruza no lleva enlace: lo cruza el puente
+  seedAt('canal');
   const CANAL = { x0: -48, x1: -32, z0: -283, z1: -214, bz: -240, bw: 10, skip: lk0([-1, -3], [0, -3]) };
   anchors.push({ type: 'canal', ...CANAL });
   const RES = [[CANAL.x0 - 4, CANAL.z0, CANAL.x1 + 4, CANAL.z1 + 2]];   // rectángulos reservados (las calles no ponen nada ahí)
@@ -455,6 +458,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     salto: { hw: 4, hl: 12, f() { ramp(0, -12, 0, 7, 6, 2.2); ramp(0, 12, Math.PI, 8, 7, 2.2, 0, GR, false); } },
   };
   function linkConn({ from, to }) {
+    seedAt('l' + lk(from, to));
     const mx = (from[0] + to[0]) / 2 * CELL, mz = (from[1] + to[1]) / 2 * CELL, rho = Math.atan2(to[0] - from[0], to[1] - from[1]), c = Math.cos(rho), s = Math.sin(rho);
     if (pieceOf(from).noLinkOut) return;
     const hint = pieceOf(from).exitAt, e = pieceOf(to).entry, [px, pz] = hint || [e.x, e.z], lat = clamp((px - mx) * c - (pz - mz) * s, hint ? -9 : -5, hint ? 9 : 5);   // alineado con la entrada siguiente (o con la barra de salida de la pieza)
@@ -494,6 +498,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const TRACK = ringPath(127, 1, 12), TRK_H = 5.5;
   const TRK_A = { type: 'train', h: TRK_H }; anchors.push(TRK_A);
   {
+    seedAt('trk');
     setT(0, 0, 0, 1, 1, 0);
     const nearLink = (x, z) => [...links.values()].some(({ from, to }) => { const mx = (from[0] + to[0]) / 2 * CELL, mz = (from[1] + to[1]) / 2 * CELL, dx = to[0] - from[0], dz = to[1] - from[1], a = (x - mx) * dx + (z - mz) * dz, l = Math.abs((x - mx) * dz - (z - mz) * dx); return Math.abs(a) < 30 && l < 8; });
     for (const g of TRACK.segs) B.box(1.6, .7, g.len + .3, 0x3a3a46, g.ax + g.dx * g.len / 2, TRK_H - .35, g.az + g.dz * g.len / 2, Math.atan2(g.dx, g.dz));
@@ -540,6 +545,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     const crossFree = (k, pr) => pr.every(o => { const [x, z] = P(o, ln.segs[k].S + 40); return !footBusy(x, z, rho, .6, 17); });
     for (let k = 0; k < ln.segs.length;) {
       if (!free[k]) { k++; continue; }
+      seedAt('c' + (ln.vert ? 'v' : 'h') + ln.C + ':' + k);
       let best = { pr: null, e: k };
       for (const pr of free[k]) { let e = k; while (e + 1 < ln.segs.length && e - k < 3 && free[e + 1] && free[e + 1].includes(pr) && crossFree(e, pr)) e++; if (!best.pr || e > best.e) best = { pr, e }; }
       if (best.e > k) longRails(ln, P, k, best.e, best.pr); else single(ln, P, rho, ln.segs[k], free[k]);
@@ -547,6 +553,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     }
   }
   // cables entre barcos y con tierra (excepción a la regla del margen: cruzan el agua). Mundo: barcos a lo largo de x, cubierta a 10,5 m.
+  seedAt('cables');
   setT(0, 0, 0, 1, 1, 0);
   const cable = pts => rail(pts, true, true), kick = (x, z, yaw) => ramp(x, z, yaw, 5, 5, 1.2, 10.5, [0xe8ecf0, 0xc8ccd0]);
   cable([[162.5, -240, 11.8], [170, -240, 19], [176, -246, 20], [178, -258, 20.4], [178, -290, 18], [178, -304, 13], [178, -312, 12]]);   // embarque → barco A

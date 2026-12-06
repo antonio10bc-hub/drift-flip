@@ -3,14 +3,18 @@ import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=16';
 import { makeAudio } from './audio.js?v=7';
 import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=2';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=31';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=32';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
+import { SEEDS, FIX } from './fixed.js?v=1';
 THREE.ColorManagement.enabled = false;
 // el mundo se genera siempre igual: mientras se construye (ciudad, enlaces, relleno, carteles, letras, circuito) Math.random usa una semilla fija
-const RAND = Math.random, seeded = seed => { let a = seed | 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+const RAND = Math.random, seeded = seed => { let a = seed | 0; const f = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.st = () => a; return f; };
 Math.random = seeded(20261206);
+// cada trozo del mundo (pieza, enlace, tramo de calle, bloque de decorado) arranca con su semilla guardada en src/fixed.js: así cambiar uno no mueve los demás
+// (una clave nueva que aún no está en la tabla saca su semilla de su propio nombre)
+const seedAt = key => { let h = SEEDS[key]; if (h === undefined) { h = 2166136261; for (const ch of key) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); } Math.random = seeded(h); };
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;   // a - b en (-π, π]
 const INK = 0x0f0f1b, RAIL = 0xf2c230;
@@ -310,7 +314,7 @@ const BWALL = (() => {
     const o = new THREE.Mesh(new THREE.PlaneGeometry(w, H), m); o.position.set(x, H / 2 - 2, z); o.rotation.y = ry; o.renderOrder = 10; o.frustumCulled = false; g.add(o); }
   scene.add(g); return u;
 })();
-const CITY = buildCity({ world, scene, boxes, surfs, rails, grad, railPath, arcPts, ring: RING, railNear }); WIN = CITY.win;
+const CITY = buildCity({ world, scene, boxes, surfs, rails, grad, railPath, arcPts, ring: RING, railNear, seedAt }); seedAt('g:city'); WIN = CITY.win;
 // rayas de calle discontinuas (pintura en el suelo de las calles)
 const dashes = []; for (const c of [-200, -120, -40, 40, 120, 200]) for (let t = -268; t < 268; t += 7) { dashes.push([c, t, 0]); dashes.push([t, c, 1]); }
 const dashM = new THREE.InstancedMesh(BOX, mat(0xe8dca0), dashes.length);
@@ -332,7 +336,7 @@ function cone(x, z) {
 }
 for (const [x, z] of CITY.cones) cone(x, z);
 
-const TRAFFIC = makeTraffic({ world, boxes, surfs, rails, M: CITY.M, blip: (x, z) => AU.sfx('honk', x, 1.2, z) }); TRAFFIC.update(0, null);   // coches lentos: obstáculo, y la grúa hace de rampa
+seedAt('g:traffic'); const TRAFFIC = makeTraffic({ world, boxes, surfs, rails, M: CITY.M, blip: (x, z) => AU.sfx('honk', x, 1.2, z) }); TRAFFIC.update(0, null);   // coches lentos: obstáculo, y la grúa hace de rampa
 
 // ================= LOCURAS: barra infinita, edificio que se dobla, grúa imán y el jefe =================
 const smooth = t => t * t * (3 - 2 * t);
@@ -389,7 +393,7 @@ function bendStep(dt, live) {
 }
 
 // ---- grúa imán (polígono): te atrapa en el aire, gira y te lanza como catapulta a otro barrio ----
-const CRANE = (() => {
+seedAt('g:crane'); const CRANE = (() => {
   const a = CITY.anchors.find(a => a.type === 'crane'); if (!a) return null;
   const top = 34, magY = 11, arm = Math.hypot(a.gx - a.mx, a.gz - a.mz), idle = Math.atan2(a.gx - a.mx, a.gz - a.mz);
   const head = new THREE.Group(); head.position.set(a.mx, top, a.mz); head.rotation.y = idle; head.userData.dyn = true; world.add(head);
@@ -441,7 +445,7 @@ function craneStep(dt, live) {
 }
 
 // ---- el jefe: EL GRAN BICHO, criatura gigante que da vueltas por las calles del parque; no se le derrota, se le grinda ----
-const BOSS = (() => {
+seedAt('g:boss'); const BOSS = (() => {
   const P = ringPath(40, 1, 14), g = new THREE.Group(); g.userData.dyn = true; world.add(g);
   const PU = 0x7a3aa8, DP = 0x4a2a6a, BE = 0xe8c870, eye = glow(0xff3030);
   part(g, 11, 7, 26, PU, 0, 13.5, 0); for (const z of [-9, -3, 3, 9]) part(g, 11.2, 1, 1.2, DP, 0, 13.5, z, false);
@@ -1787,11 +1791,11 @@ function audioFrame(dt) {
 // (var: reset() los consulta antes de que exista este bloque)
 var EX = null, PH = null;
 // ================= LOCURAS 2 (src/locuras2.js): puente levadizo, ballena, dirigible, monorraíl, torre giratoria y barrio pinball =================
-const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors: CITY.anchors, addCombo, showTrick, pop,
+seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors: CITY.anchors, addCombo, showTrick, pop,
   sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S });
 const inWater = (x, z) => !RACE.on && LOC.water(x, z);   // mar y canal del puerto
 function extrasReset() { if (!EX) return; for (const s of EX.signs) if (s.broken) { s.broken = false; s.g.visible = true; } }
-EX = (() => {
+seedAt('g:ex'); EX = (() => {
   const busy = (x, z, r) => boxes.some(b => Math.abs(b.x - x) < b.hw + r && Math.abs(b.z - z) < b.hd + r)
     || surfs.some(s => Math.hypot(s.x - x, s.z - z) < r + 10) || rails.some(q => { const n = railNear(q, x, z); return n && n.d < r; }) || onRoad(x, z);
   const spread = (cands, n, seed = []) => {   // muestreo del punto más lejano: reparte por toda la ciudad
@@ -1812,7 +1816,7 @@ EX = (() => {
     if (!busy(t, c, 7)) cand.push({ x: t, z: c, yaw: dir > 0 ? Math.PI / 2 : -Math.PI / 2 });
   }
   const L = 8, H = 2.8;
-  const pops = spread(cand, 6).map(p => {
+  const pops = (FIX.pops?.map(([x, z, yaw]) => ({ x, z, yaw })) || spread(cand, 6)).map(p => {   // sitios congelados en src/fixed.js
     const sx = Math.sin(p.yaw), cz = Math.cos(p.yaw);
     kicker(p.x - sx * L / 2, p.z - cz * L / 2, p.yaw, 6, L, H);
     const s = surfs.at(-1), g = world.children.at(-1); s.pop = true; g.userData.dyn = true;
@@ -1833,18 +1837,19 @@ EX = (() => {
   // carteles gigantes que pide una pieza (sitio fijo); los normales no se ponen cerca
   const big = CITY.anchors.filter(a => a.type === 'bigsign').map(a => ({ x: a.x, z: a.z, y: a.y, yaw: a.yaw, sc: 2.6, col: a.col }));
   const magA = CITY.anchors.find(a => a.type === 'crane'), clear = c => !big.some(b => Math.hypot(b.x - c.x, b.z - c.z) < 20) && !(magA && Math.hypot(magA.gx - c.x, magA.gz - c.z) < 16);   // ni junto al gigante ni bajo el imán
-  const signs = [...big, ...spread(sc.filter(clear), 22)].map((p, i) => {
-    const k = p.sc || 1, g = new THREE.Group(), [c1, c2] = SC[p.col ?? i % SC.length], gh = groundH(p.x, p.z), ph = p.y - gh - 1.2 * k;
+  const free = FIX.signs?.map(([x, y, z, yaw, ci]) => ({ x, y, z, yaw, ci })) || spread(sc.filter(clear), 22).map((p, i) => ({ ...p, ci: (i + big.length) % SC.length }));   // congelados en src/fixed.js
+  const signs = [...big, ...free].map((p, i) => {
+    const k = p.sc || 1, ci = p.col ?? p.ci ?? i % SC.length, g = new THREE.Group(), [c1, c2] = SC[ci], gh = groundH(p.x, p.z), ph = p.y - gh - 1.2 * k;
     part(g, 4.6 * k, 2.4 * k, .25 * k, c1, 0, 0, 0); part(g, 4.0 * k, .45 * k, .28 * k, c2, 0, .35 * k, 0, false); part(g, 2.6 * k, .3 * k, .28 * k, c2, 0, -.4 * k, 0, false);
     for (const x of [-1.9 * k, 1.9 * k]) part(g, .16 * k, ph, .16 * k, 0x6a6a78, x, -1.2 * k - ph / 2, 0);
     g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw; g.userData.dyn = true; world.add(g);
-    return { ...p, sc: k, g, cols: [c1, c2], broken: false, t: 0 };
+    return { ...p, sc: k, ci, g, cols: [c1, c2], broken: false, t: 0 };
   });
   // ---- letras: D R I F T F L I P sobre barras repartidas por la ciudad (la primera, en la barra infinita) ----
   const WORD = 'DRIFTFLIP';
   let got = new Set(); try { got = new Set(JSON.parse(localStorage.getItem('driftflip.letras')) || []); } catch (e) {}
   const rc = rails.filter(r => !r.own && !r.moving && !r.boss && r.len > 6).map(r => { const m = railAt(r, r.len / 2); return { x: m.x, z: m.z, h: m.h }; });
-  const sk = railAt(RING, RING.len * .37), spots = spread(rc, WORD.length, [{ x: sk.x, z: sk.z, h: sk.h }]);
+  const sk = railAt(RING, RING.len * .37), spots = FIX.letters?.map(([x, z, h]) => ({ x, z, h })) || spread(rc, WORD.length, [{ x: sk.x, z: sk.z, h: sk.h }]);   // congeladas en src/fixed.js
   // una I va en el aire, en el vuelo de la catapulta de la grúa imán (la del polígono, si cayó allí; si no, la segunda)
   const catI = CRANE ? ([2, 7].find(i => districtOf(spots[i].x, spots[i].z) === 'poligono') ?? 7) : -1;
   const letters = spots.map((p, i) => {
