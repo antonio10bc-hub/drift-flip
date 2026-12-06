@@ -269,20 +269,19 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   };
   // ---- POLÍGONO: tejados unidos por saltos, torre con espiral y la grúa imán ----
   const Q = {
-    tejados: { t: 'T', f() {   // tejado con pared de giro: el trampolín te lanza contra la pared, que te gira 90° hacia el trampolín del cartel gigante
+    tejados: { t: 'T', f() {   // tejado con pared de giro: subes, la pared te gira 90° y caes del tejado a la calle atravesando el cartel gigante
       K = 1;
       ramp(-3, -25, 0, 10, 10, 6, 0, [0x9a9a94, 0xe8c870], false); roof(0, -1, 32, 28, 6, 0xb8a070);   // subida y tejado (x ±16, z -15..13)
-      ramp(-3, -11, 0, 8, 5, 2.2, 6, DK);                                                          // trampolín hacia la pared
       solid(20, 14, 4, 0xd83a4a, 0, 11, 6); const [ax, az] = Wr(0, 0), [bx, bz] = Wr(1, 0); boxes.at(-1).turn = [Math.round(bx - ax), Math.round(bz - az)];   // pared de giro (cara en z = 9)
       for (const y of [9, 15]) decoR(20.1, .8, 4.1, 0xf4f4e8, 0, y, 11, 0, false);
       for (const cx of [-7, -1, 5]) for (let k = -3; k <= 3; k++) decoR(.7, .7, .2, 0xf2c230, cx - Math.abs(k) * .5, 12 + k * .5, 8.88, 0, false, true);   // flechas: hacia el trampolín
-      ramp(11, 5, Math.PI / 2, 8, 5, 2.6, 6, DK);                                                  // trampolín hacia el cartel
-      const [sx, sz] = W(16 + 8, 5); anchors.push({ type: 'bigsign', x: sx, z: sz, y: 6 + 2.6 + 1.8, yaw: WY(Math.PI / 2) });   // cartel gigante (lo monta game.js)
+      const [sx, sz] = W(33, 5); anchors.push({ type: 'bigsign', x: sx, z: sz, y: 3.3, yaw: WY(Math.PI / 2) });   // cartel gigante en medio de la calle: se cae del tejado y se atraviesa (lo monta game.js)
+      PF.noLinkOut = true;   // la calle de salida queda libre para el cartel
       chimney(-21, 20, 30); drums(-22, -22);
     } },
     torre: { t: 'T', f() {
       solid(8, 22, 8, 0xd8d8d0, -12, 12); deco(8.2, 1.2, 8.2, 0xc83a2e, -12, 18, 12, 0, false); deco(8.6, .6, 8.6, 0x3a3a46, -12, 22.2, 12, 0, false);
-      { const r = rail([...arc(-12, 12, 8, 0, Math.PI * 5.5, 1.3, 20, 90), [8, 4, 11], [29, 4, 1.3]]), [hx, hz] = W(-12, 12); r.hub = { x: hx, z: hz, hw: 4 * K, r: 8 * K + 1 }; }   // espiral sujeta a la torre con ménsulas ramp(-4, -8, 0, 5, 5, 1.2); chimney(22, 24, 34); crates(20, -22);
+      { const r = rail([...arc(-12, 12, 8, 0, Math.PI * 5.5, 1.3, 20, 90), [8, 4, 11], [29, 4, 1.3]]), [hx, hz] = W(-12, 12); r.hub = { x: hx, z: hz, hw: 4 * K, r: 8 * K + 1 }; PF.exitAt = W(29, 4); }   // espiral sujeta a la torre con ménsulas ramp(-4, -8, 0, 5, 5, 1.2); chimney(22, 24, 34); crates(20, -22);
     } },
     grua: { t: 'T', f() {   // la grúa (mástil, pluma y electroimán) la monta game.js en este ancla
       ramp(0, -24, 0, 8, 9, 3.2, 0, [0x9a9a94, 0xe8c870]);
@@ -382,7 +381,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       pick(kinds)(x, z); n++;
     }
   }
-  let spawn = null; const pieces = [];
+  let spawn = null, PF = {}; const pieces = [];   // PF: datos que una pieza deja para las calles (exitAt: punto al que alinear el enlace de salida; noLinkOut: sin enlace)
   const place = (zone, c, yin, yout, idx = -1, n = 0) => {
     const d = ((yout - yin + Math.PI * 3) % (Math.PI * 2)) - Math.PI, turn = Math.abs(d) > .5, sea = c[1] === -4, port = zone === 'puerto';
     if (sea) setT(c[0] * CELL, c[1] * CELL, 0, 1, 1, 0); else setT(c[0] * CELL, c[1] * CELL, yin, d < 0 ? -1 : 1, port ? 1 : K0, port ? 0 : JIT);
@@ -391,10 +390,10 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     let pc = (ASSIGN[zone] || {})[c.join(',')]; const t = turn ? 'T' : 'S';
     if (!pc || pc.t !== t) pc = zone === 'centro' ? ROT[t][rot[t]++ % ROT[t].length] : turn ? P.piramide : P.hueco;
     if (!sea) { floorBlob(FLOOR[zone]); K = .82; arrow(0, -30, 0); if (turn) arrow(30, 0, Math.PI / 2); else arrow(0, 30, 0); K = port ? 1 : K0; }
-    const b0 = boxes.length, s0 = surfs.length, r0 = rails.length;
+    const b0 = boxes.length, s0 = surfs.length, r0 = rails.length; PF = {};
     pc.f();
     if (!sea && !pc.noScatter) scatter(zone, turn, b0, s0, r0);
-    pieces.push({ zone, idx, n, cell: c, cx, cz, yin, yout, din: [Math.sin(yin), Math.cos(yin)], dout: [Math.sin(yout), Math.cos(yout)], entry, sea, r0, r1: rails.length });
+    pieces.push({ ...PF, zone, idx, n, cell: c, cx, cz, yin, yout, din: [Math.sin(yin), Math.cos(yin)], dout: [Math.sin(yout), Math.cos(yout)], entry, sea, r0, r1: rails.length });
     if (!spawn) { const [x, z] = W(0, -30); spawn = { x, z, yaw: yin }; }
   };
   for (const [zone, cir] of Object.entries(CIRCUITS)) {
@@ -457,12 +456,13 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   };
   function linkConn({ from, to }) {
     const mx = (from[0] + to[0]) / 2 * CELL, mz = (from[1] + to[1]) / 2 * CELL, rho = Math.atan2(to[0] - from[0], to[1] - from[1]), c = Math.cos(rho), s = Math.sin(rho);
-    const e = pieceOf(to).entry, lat = clamp((e.x - mx) * c - (e.z - mz) * s, -5, 5);
+    if (pieceOf(from).noLinkOut) return;
+    const hint = pieceOf(from).exitAt, e = pieceOf(to).entry, [px, pz] = hint || [e.x, e.z], lat = clamp((px - mx) * c - (pz - mz) * s, hint ? -9 : -5, hint ? 9 : 5);   // alineado con la entrada siguiente (o con la barra de salida de la pieza)
     const at = (u, v) => [mx + u * c + v * s, mz - u * s + v * c];   // (lateral, a lo largo) → mundo
     let l0 = null, l1 = null; for (let v = -24; v <= 24; v += .5) { const [x, z] = at(lat, v); if (laneNear(x, z)) { if (l0 === null) l0 = v; l1 = v; } }
     if (l0 !== null) {   // cruza el carril: trampolín antes y rampa de caída después, a un lado de la línea de la marcha
       const H = l1 - l0 > 10 ? 3.2 : 2.4, L1 = 7, L2 = 8;
-      for (const o of [5, -5, 9, -9]) {
+      for (const o of hint ? [0, 1.5, -1.5, 5, -5] : [5, -5, 9, -9]) {
         const [ax, az] = at(lat + o, l0 - .5 - L1 / 2), [bx, bz] = at(lat + o, l1 + .5 + L2 / 2);
         if (footBusy(ax, az, rho, 4, L1 / 2) || footBusy(bx, bz, rho, 4, L2 / 2)) continue;
         const [ox, oz] = at(lat + o, 0); setT(ox, oz, rho, 1, 1, 0); ramp(0, l0 - .5 - L1, 0, 7, L1, H); ramp(0, l1 + .5 + L2, Math.PI, 7, L2, H, 0, GR, false); return;
@@ -470,7 +470,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       return;
     }
     const start = pieceOf(to).idx === 0;   // el paso que llega a la salida de una zona siempre es una barra-puente (sitio fijo, no al azar)
-    const opts = start ? [['puente', 2.6], ['puente', -2.6], ['puente', 0], ['funbox', 0], ['salto', 5], ['salto', -5]] : [['funbox', 0], ['puente', 2.6], ['salto', 5], ['puente', -2.6], ['salto', -5]], k0 = start ? 0 : Math.random() * opts.length | 0;
+    const opts = hint ? [['salto', 0], ['funbox', 0], ['salto', 4], ['salto', -4]] : start ? [['puente', 0], ['puente', 2.6], ['puente', -2.6], ['funbox', 0], ['salto', 5], ['salto', -5]] : [['funbox', 0], ['puente', 2.6], ['salto', 5], ['puente', -2.6], ['salto', -5]], k0 = hint || start ? 0 : Math.random() * opts.length | 0;
     for (let k = 0; k < opts.length; k++) {
       const [name, off] = opts[(k0 + k) % opts.length], E = LINK[name], [ox, oz] = at(lat + off, 0);
       if (footBusy(ox, oz, rho, E.hw, E.hl)) continue;

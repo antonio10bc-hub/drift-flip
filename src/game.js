@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=16';
 import { makeAudio } from './audio.js?v=7';
 import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=2';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=28';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=29';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
@@ -264,7 +264,7 @@ function buildRails() {   // se construyen al final para que los postes bajen ha
       if (hd < r.hub?.r) {   // barra pegada a una torre: ménsula horizontal hasta la fachada (los postes al suelo harían una jaula que tapa la barra)
         const L = hd - r.hub.hw, br = new THREE.Group(); br.position.set(p.x, p.h - .25, p.z); br.rotation.y = Math.atan2(r.hub.x - p.x, r.hub.z - p.z); world.add(br);
         part(br, .2, .2, L, 0x4a4a56, 0, 0, L / 2);
-      } else if (ph > .15 && !r.np && !(r.hub && Math.round((s - .3) / 4) % 3) && !(world === cityWorld && onRoad(p.x, p.z))) part(world, .16, ph, .16, 0x4a4a56, p.x, gh + ph / 2, p.z);
+      } else if (ph > .15 && !r.np && !(r.hub && (Math.round((s - .3) / 4) % 3 || hd < r.hub.r + 6)) && !(world === cityWorld && onRoad(p.x, p.z))) part(world, .16, ph, .16, 0x4a4a56, p.x, gh + ph / 2, p.z);
       const st = new THREE.Group(); st.position.set(p.x, p.h + .01, p.z); st.rotation.order = 'YXZ'; st.rotation.set(-Math.atan(p.dh), Math.atan2(p.dx, p.dz), 0); world.add(st);
       part(st, .28, .27, .5, 0x2a2a36, 0, 0, 2, false);   // franjas negras de aviso
     }
@@ -1832,7 +1832,8 @@ EX = (() => {
   }
   // carteles gigantes que pide una pieza (sitio fijo); los normales no se ponen cerca
   const big = CITY.anchors.filter(a => a.type === 'bigsign').map(a => ({ x: a.x, z: a.z, y: a.y, yaw: a.yaw, sc: 2.6 }));
-  const signs = [...big, ...spread(sc.filter(c => !big.some(b => Math.hypot(b.x - c.x, b.z - c.z) < 20)), 22)].map((p, i) => {
+  const magA = CITY.anchors.find(a => a.type === 'crane'), clear = c => !big.some(b => Math.hypot(b.x - c.x, b.z - c.z) < 20) && !(magA && Math.hypot(magA.gx - c.x, magA.gz - c.z) < 16);   // ni junto al gigante ni bajo el imán
+  const signs = [...big, ...spread(sc.filter(clear), 22)].map((p, i) => {
     const k = p.sc || 1, g = new THREE.Group(), [c1, c2] = SC[i % SC.length], gh = groundH(p.x, p.z), ph = p.y - gh - 1.2 * k;
     part(g, 4.6 * k, 2.4 * k, .25 * k, c1, 0, 0, 0); part(g, 4.0 * k, .45 * k, .28 * k, c2, 0, .35 * k, 0, false); part(g, 2.6 * k, .3 * k, .28 * k, c2, 0, -.4 * k, 0, false);
     for (const x of [-1.9 * k, 1.9 * k]) part(g, .16 * k, ph, .16 * k, 0x6a6a78, x, -1.2 * k - ph / 2, 0);
