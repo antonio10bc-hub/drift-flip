@@ -1,7 +1,10 @@
 // Drift Flip · AEROPUERTO: segundo mapa (escena aparte, como CIRCUITOS). Mismas reglas que la ciudad (DISENO.md):
 // cuadrícula de 7×7 celdas de 80 m, una pieza por celda dentro de ±26 m, calles de 28 m (aquí, calles de rodaje),
 // cinco zonas con su circuito entrada → salida, enlaces alineados en cada paso y barras dobles en las calles sin paso.
-// Al sur, fuera de la cuadrícula, la pista de despegue con su locura: el avión de carga que despega cada ~40 s.
+// Al sur, fuera de la cuadrícula, la pista de despegue con su locura: el avión de carga que despega cada ~55 s.
+// Tres alturas: el suelo; lo de media altura (alas a 3 m, lomos a 5,6 m, plataformas y aparcamiento); y la CUBIERTA de la terminal a 15 m,
+// a la que se sube por dos rampas largas desde llegadas y de la que se salta a la PLATAFORMA (las pistas: explanada casi vacía para correr).
+// Lo que está en alto es una losa (.y0): por debajo se pasa, así que no hay muros invisibles bajo alas, fuselajes ni la cubierta.
 // Cada trozo arranca su azar desde su propia semilla (claves 'a:…'), así que tocar una pieza no mueve las demás.
 import * as THREE from 'three';
 import { Batch, CELL, IN } from './city.js?v=35';
@@ -12,10 +15,14 @@ const ci = v => Math.max(-3, Math.min(3, v));
 
 // ---------- zonas y circuitos ----------
 export const AIR_ZONES = ['terminal', 'llegadas', 'hangares', 'pistas', 'carga'];
-export const AIR_NAME = { terminal: 'TERMINAL', llegadas: 'LLEGADAS', hangares: 'HANGARES', pistas: 'PISTAS', carga: 'CARGA', runway: 'PISTA DE DESPEGUE' };
+export const AIR_NAME = { terminal: 'TERMINAL', llegadas: 'LLEGADAS', hangares: 'HANGARES', pistas: 'PLATAFORMA', carga: 'CARGA', runway: 'PISTA DE DESPEGUE' };
 export const AIR_COL = { terminal: '#8ad8f0', llegadas: '#f2c230', hangares: '#5ad06a', pistas: '#e86a8a', carga: '#ff8a30' };
 export const airZoneOf = (i, j) => Math.abs(i) <= 1 ? (j >= 2 ? 'llegadas' : j <= -2 ? 'pistas' : 'terminal') : i <= -2 ? 'hangares' : 'carga';
 export const RUNWAY = { x0: -262, x1: 262, z0: -348, z1: -312, zc: -330 };
+// CUBIERTA de la terminal (losa a 15 m sobre las 3×3 celdas del centro y sus calles, con el atrio del carrusel abierto) y PLATAFORMA (explanada de las pistas)
+export const ROOF = { x: 126, z0: -112, z1: 114, hole: 26, top: 15.4, y0: 14.8 };
+export const APRON = { x: 120, z0: -312, z1: -120 };
+export const JUMBO_X = 190;   // donde espera el avión de carga antes de despegar (junto a su camión escalera y su rampa de embarque)
 export const airDistrictOf = (x, z) => z < -290 ? 'runway' : airZoneOf(ci(Math.round(x / CELL)), ci(Math.round(z / CELL)));
 // terminal (centro) → llegadas (norte) → hangares; pistas y carga son circuitos cerrados. La salida de cada pieza apunta a la siguiente.
 export const AIR_CIRCUITS = {
@@ -40,13 +47,15 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   const W = (x, z) => { x *= T.m; return [T.cx + x * T.c + z * T.s, T.cz - x * T.s + z * T.c]; };
   const WY = y => T.rho + T.m * y;
   // ---- kit (coordenadas locales: se entra por z = -32 hacia +z; las rectas salen por z = +32 y los giros por x = +32) ----
-  const solid = (w, h, d, c, x, z, y0 = 0, hull = true, floor = false) => { const [X, Z] = W(x, z); boxes.push({ x: X, z: Z, hw: (T.odd ? d : w) / 2, hd: (T.odd ? w : d) / 2, h: y0 + h, floor }); B.box(w, h, d, c, X, y0 + h / 2, Z, T.rho, hull); return boxes[boxes.length - 1]; };
+  // caja sólida; si empieza en el aire (y0 > 0,3) es una losa: solo choca a su altura y por debajo se pasa (game.js: groundH y blocked miran .y0)
+  const solid = (w, h, d, c, x, z, y0 = 0, hull = true, floor = false) => { const [X, Z] = W(x, z), b = { x: X, z: Z, hw: (T.odd ? d : w) / 2, hd: (T.odd ? w : d) / 2, h: y0 + h, floor }; if (y0 > .3) b.y0 = y0; boxes.push(b); B.box(w, h, d, c, X, y0 + h / 2, Z, T.rho, hull); return b; };
   const deco = (w, h, d, c, x, y, z, ry = 0, hull = true, glow = false) => { const [X, Z] = W(x, z); B.box(w, h, d, c, X, y, Z, WY(ry), hull, glow); };
   const paint = (w, d, c, x, z, y = .04, ry = 0) => deco(w, .02, d, c, x, y, z, ry, false);
-  function ramp(x, z, yaw, w, L, H, b = 0, cols = [0xa8a8b2, 0xb4b4be], lip = true) {
-    const [X, Z] = W(x, z), Y = WY(yaw); const s = { k: 'k', x: X, z: Z, yaw: Y, w, L, H, b, end: L, s: Math.sin(Y), c: Math.cos(Y) }; surfs.push(s);
+  // rampa: se dibuja desde su base b; con hang > 0 es una rampa colgada (solo una losa de ese grosor: por debajo se pasa)
+  function ramp(x, z, yaw, w, L, H, b = 0, cols = [0xa8a8b2, 0xb4b4be], lip = true, hang = 0) {
+    const [X, Z] = W(x, z), Y = WY(yaw); const s = { k: 'k', x: X, z: Z, yaw: Y, w, L, H, b, end: L, s: Math.sin(Y), c: Math.cos(Y) }; if (hang) s.hang = true; surfs.push(s);
     const n = Math.max(8, Math.round(L / 1.3));
-    for (let i = 0; i < n; i++) { const h = b + (i + .6) / n * H, u = (i + .5) * L / n; B.box(w, h, L / n, cols[i % cols.length], X + s.s * u, h / 2, Z + s.c * u, Y); }
+    for (let i = 0; i < n; i++) { const h = b + (i + .6) / n * H, u = (i + .5) * L / n, y0 = hang ? Math.max(0, h - hang) : b; B.box(w, h - y0, L / n, cols[i % cols.length], X + s.s * u, y0 + (h - y0) / 2, Z + s.c * u, Y); }
     if (lip) B.box(w + .2, .22, .3, YEL, X + s.s * (L - .15), b + H, Z + s.c * (L - .15), Y, false, true);
     return s;
   }
@@ -64,6 +73,7 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   const corner = (r, h = 1.2, h2 = h) => { const a = Math.asin(Math.min(1, 7 / r)) + .02; return arc(32, -32, r, Math.PI - a, Math.PI / 2 + a, h, h2, Math.max(10, r * .6 | 0)); };
   const onArc = (r, th) => [32 + r * Math.cos(th), -32 + r * Math.sin(th)];   // punto de la curva de un giro (th de π a π/2)
   const arcYaw = th => Math.atan2(Math.sin(th), -Math.cos(th));                 // rumbo de la marcha en ese punto
+  const roofBox = (x, z, w, d, h, c) => { const y = ROOF.top; solid(w, h, d, c, x, z, y, true, true); deco(w + .1, .3, d + .1, YEL, x, y + h - .15, z, 0, false, true); };   // bloque sobre la cubierta (losa)
   const platform = (x, z, w, d, h, c = 0x9c9ca8) => { solid(w, h, d, c, x, z, 0, true, true); deco(w - .4, .06, d - .4, 0xbcbcc6, x, h + .03, z, 0, false); deco(w + .1, .3, d + .1, YEL, x, h - .15, z, 0, false, true); };
   // rompibles: van en su propio lote; romper uno = colapsar sus vértices (sin colisión dura)
   const brk = (x, z, r, h, cols, fn, y0 = 0) => { const [X, Z] = W(x, z), st = [BR.b.length, BR.h.length, BR.g.length]; fn(BR, X, Z, y0); list.push({ x: X, z: Z, r, h: y0 + h, cols, st, en: [BR.b.length, BR.h.length, BR.g.length], broken: false }); };
@@ -111,22 +121,26 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
     const w = alongX ? 12 : 3, d = alongX ? 3 : 12; solid(w, 3.4, d, c, x, z, 0, true, true);
     deco(alongX ? 12.1 : 3.1, .9, alongX ? 3.1 : 12.1, 0x2a3a5a, x, 2.3, z, 0, false); deco(alongX ? 12.1 : 3.1, .25, alongX ? 3.1 : 12.1, WHITE, x, 1.2, z, 0, false);
   };
-  // avión de pasajeros aparcado, morro hacia +z: fuselaje (techo transitable a 5,6 m con barra), alas que son plataformas a 3,1 m, motores y cola
+  // avión de pasajeros aparcado, morro hacia +z. Todo lo que está en alto es losa (por debajo de las alas se pasa) y la cola es doble,
+  // así el lomo queda libre: opt.tail = rampa por detrás de la cola que llega a ras del techo (5,6 m) y te mete en la barra del lomo;
+  // opt.wings = [-1, 1] = rampa pegada al borde de salida de cada ala (3,1 m). Se baja por el morro o saltando del ala.
   const jetliner = (x, z, L = 30, span = 28, liv = 0x3a8ae8, opt = {}) => {
-    const fw = 4.2, fy = 1.4, fh = 4.2, top = fy + fh;
-    solid(fw, fh, L - 6, WHITE, x, z - 1, fy, true, true);
-    deco(fw * .86, fh * .86, 3, WHITE, x, fy + fh * .45, z + L / 2 - 2.5); deco(fw * .58, fh * .6, 2, WHITE, x, fy + fh * .38, z + L / 2 - .2);
-    deco(fw * .6, .5, .25, 0x2a3a5a, x, fy + fh * .72, z + L / 2 - 1, 0, false);
-    for (const sd of [-1, 1]) deco(.1, .45, L - 10, 0x2a3a5a, x + sd * (fw / 2 + .03), fy + fh * .64, z - 1, 0, false);
-    deco(fw + .08, .55, L - 7, liv, x, fy + fh * .3, z - 1, 0, false);
-    deco(fw * .72, fh * .7, 3.2, WHITE, x, fy + fh * .55, z - L / 2 + 1.6); deco(.6, 6.5, 4.5, liv, x, top + 3, z - L / 2 + 3);
-    solid(12, .4, 2.8, WHITE, x, z - L / 2 + 2.6, top - .9, true, true);
-    const half = span / 2 - fw / 2, sw = half / 3;
-    for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) solid(sw + .05, .5, 6 - k * 1.5, WHITE, x + sd * (fw / 2 + sw * (k + .5)), z - 1 - k * 1.8, 2.6, true, true);
-    for (const sd of [-1, 1]) { deco(2.2, 2.2, 4, 0xd8dce4, x + sd * (fw / 2 + 3.4), 1.6, z + .8); deco(1.6, 1.6, .2, INK, x + sd * (fw / 2 + 3.4), 1.6, z + 2.85, 0, false); deco(.4, 1.6, .4, WHITE, x + sd * (fw / 2 + 4.6), 2.2, z - 3.2, 0, false); }
-    deco(.4, 1.4, .4, INK, x, .7, z + L / 2 - 4, 0, false); for (const sd of [-1, 1]) deco(.9, 1.4, 1.4, INK, x + sd * 1.6, .7, z - 2, 0, false);
-    if (opt.spine !== false) rail([[x, z - L / 2 + 6, top + .5], [x, z + L / 2 - 6, top + .5]]);
-    return { top, wingTop: 3.1, half, fw };
+    const fw = 4.2, fy = 1.4, fh = 4.2, top = fy + fh, t0 = z - L / 2, nose = z + L / 2;
+    solid(fw, fh, L - 4, WHITE, x, z - 2, fy, true, true);   // fuselaje de la cola hasta el morro (techo transitable)
+    deco(fw * .86, fh * .86, 3, WHITE, x, fy + fh * .45, nose - 2.5); deco(fw * .58, fh * .6, 2, WHITE, x, fy + fh * .38, nose - .2);
+    deco(fw * .6, .5, .25, 0x2a3a5a, x, fy + fh * .72, nose - 1, 0, false);
+    for (const sd of [-1, 1]) deco(.1, .45, L - 8, 0x2a3a5a, x + sd * (fw / 2 + .03), fy + fh * .64, z - 2, 0, false);
+    deco(fw + .08, .55, L - 5, liv, x, fy + fh * .3, z - 2, 0, false);
+    solid(13, .4, 2.8, WHITE, x, t0 + 2.6, top - .9, true, true);   // estabilizador
+    for (const sd of [-1, 1]) solid(.6, 4.4, 3.4, liv, x + sd * 6.2, t0 + 2.4, top - .5);   // cola doble, en las puntas del estabilizador
+    const half = span / 2 - fw / 2, sw = half / 3, te = [];
+    for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) { const d = 6 - k * 1.5, zc = z - 1 - k * 1.8; solid(sw + .05, .5, d, WHITE, x + sd * (fw / 2 + sw * (k + .5)), zc, 2.6, true, true); te[k] = zc - d / 2; }
+    for (const sd of [-1, 1]) { solid(2.2, 2.2, 4, 0xd8dce4, x + sd * (fw / 2 + 3.4), z + .8, .5); deco(1.6, 1.6, .2, INK, x + sd * (fw / 2 + 3.4), 1.6, z + 2.85, 0, false); }   // motores (sólidos: se ven, chocan)
+    deco(.4, 1.4, .4, INK, x, .7, nose - 4, 0, false); for (const sd of [-1, 1]) deco(.9, 1.4, 1.4, INK, x + sd * 1.6, .7, z - 2, 0, false);
+    if (opt.spine !== false) rail([[x, t0 + 2.5, top + .5], [x, nose - 5, top + .5]]);
+    if (opt.tail) ramp(x, t0 - 13, 0, 3.4, 13, top, 0, [0xd8dce4, 0xb8bcc4], false);
+    for (const sd of opt.wings || []) ramp(x + sd * (fw / 2 + sw * 1.5), te[1] - 8, 0, Math.min(3.6, sw * .9), 8, 3.1, 0, [0xd8dce4, 0xb8bcc4], false);
+    return { top, wingTop: 3.1, half, fw, t0, nose };
   };
   // avioneta de ala alta, fuselaje a lo largo de x y ala a lo largo de z: el ala lleva una barra a 2,7 m
   const lightPlane = (x, z, c = 0xd83a4a) => {
@@ -148,14 +162,14 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   const tank = (x, z, r = 4, h = 8) => { solid(r * 2, h, r * 2, 0xe8e8e0, x, z); deco(r * 2.06, h * .2, r * 1.2, 0xe8e8e0, x, h / 2, z); deco(r * 1.2, h, r * 2.06, 0xe8e8e0, x, h / 2, z); deco(r * 2.1, .5, r * 2.1, 0xd83a4a, x, h * .7, z, 0, false); deco(r * 1.6, .4, r * 1.6, 0x8a8e96, x, h + .2, z, 0, false); };
   const heli = (x, z, c = 0xd83a4a, y0 = 0) => { solid(2.4, 2.2, 5, c, x, z, y0 + .4); deco(2.2, 1, 2, 0x2a3a5a, x, y0 + 1.9, z + 1.6, 0, false); deco(.6, .6, 5, c, x, y0 + 1.6, z - 4.8, 0); deco(.3, 1.6, .9, c, x, y0 + 2.2, z - 7, 0);
     deco(11, .12, .5, INK, x, y0 + 3.2, z, .5, false); deco(11, .12, .5, INK, x, y0 + 3.2, z, -1.07, false); deco(.4, .5, .4, INK, x, y0 + 2.9, z, 0, false); for (const sd of [-1, 1]) deco(.2, .2, 4.6, 0x5a5e66, x + sd * 1.1, y0 + .2, z, 0, false); };
-  const stairTruck = (x, z, H = 4, L = 9, c = 0xf2c230) => { ramp(x, z, 0, 3.2, L, H, 0, [0xd8dce4, 0xb8bcc4]); solid(3, 2.2, 3.4, c, x, z - 2, 0, true, true); deco(2.6, .9, .2, 0x2a3a5a, x, 1.7, z - 3.72, 0, false); };
+  const stairTruck = (x, z, H = 4, L = 9, c = 0xf2c230, lip = true) => { ramp(x, z, 0, 3.2, L, H, 0, [0xd8dce4, 0xb8bcc4], lip); solid(2.6, 2.2, 3.4, c, x + 3.1, z + 1.9, 0, true, true); deco(.2, .9, 2.4, 0x2a3a5a, x + 4.42, 1.7, z + 1.9, 0, false); };   // cabina al lado: la entrada de la rampa queda libre
 
   // ===================== PIEZAS =====================
   // ---- TERMINAL: vestíbulo de cristal; la estrella son las cintas (barras con tracción que te llevan solas) ----
   const TE = {
     controles: { t: 'S', f() {   // control de seguridad: dos cintas de rayos X (elige carril) con arcos detectores y salto final
       for (const sx of [-1, 1]) { belt(sx * 6, -22, 10, 1.1, 16); for (const z of [-14, -4, 6]) arch(sx * 6, z); deco(2.6, 2.2, 3.4, 0x8a8e96, sx * 6, 1.1, -18, 0); deco(2.62, .5, .4, INK, sx * 6, 1.5, -16.3, 0, false); }
-      for (let k = 0; k < 3; k++) stanchions(0, -16 + k * 8);
+      stanchions(0, -16);
       ramp(0, 14, 0, 8, 6, 2.2);
       for (const sx of [-1, 1]) screen(sx * 15, 4, -6, 4, sx * Math.PI / 2);
     } },
@@ -165,7 +179,7 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
         rail([[sx * 8.2, -15, 1.45], [sx * 8.2, 15, 1.45]]); ramp(sx * 8.2, -26, 0, 4, 6, 1.6);
         for (const z of [-10, 0, 10]) screen(sx * 10.6, 3.4, z, 2.2, sx * Math.PI / 2);
       }
-      for (let k = 0; k < 3; k++) stanchions(0, -12 + k * 9);
+      stanchions(0, -12);
       ramp(0, 18, 0, 7, 6, 2.4);
     } },
     carrusel: { t: 'S', f() {   // CARRUSEL GIGANTE (centro de la terminal): óvalo de barra con tracción a 4,6 m que no para de girar
@@ -282,7 +296,6 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
       for (const z of [-16, 0, 16]) lightPlane(-7.8, z, pick([0xd83a4a, 0x3a8ae8, 0xf2c230]));
       for (const z of [-8, 8]) lightPlane(6.2, z, pick([0x5ad06a, 0xe86a8a, 0xff8a30]));
       ramp(-7, -27.5, 0, 4, 5, 1.8); ramp(7, -20, 0, 4, 5, 1.8);
-      for (const [x, z] of [[-18, -22], [18, 20]]) drums(x, z);
     } },
     combustible: { t: 'S', f() {   // depósitos de combustible (wallride) y tuberías-barra cortadas a tramos (TRANSFER)
       tank(-15, -12, 4.2, 9); tank(-15, 10, 4.2, 9);
@@ -297,11 +310,9 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
       deco(4, 4, 7, 0xd8dce4, 0, 3, -20, 0); deco(3, 3, .2, INK, 0, 3, -16.4, 0, false); deco(1.2, 1.2, 4, 0x5a5e66, 0, .6, -20, 0, false);
       for (const [x, z] of [[18, -18], [-18, 14]]) drums(x, z);
     } },
-    jet: { t: 'T', f() {   // avión de pasajeros aparcado: rampa al ala derecha, barra del borde del ala hacia la salida y barra del lomo
-      jetliner(-6, -2, 32, 28, 0x3a8ae8);
-      ramp(1, -21, 0, 6, 7, 3.1, 0, [0x8a8e96, 0x9a9ea6], false);
-      rail([[-3.4, .9, 3.6], [8, .9, 3.6], [14, .9, 1.2]]);
-      for (const z of [12, 16]) cone(8, z);
+    jet: { t: 'T', f() {   // avión de pasajeros aparcado: rampa de cola al lomo o rampa al ala derecha; del ala o del morro, giro hacia la salida por la barra curva
+      jetliner(-8, 0, 32, 28, 0x3a8ae8, { tail: true, wings: [1] });
+      rail(corner(22));
     } },
     taller: { t: 'T', f() {   // taller de mantenimiento: andamio con barandilla que baja hacia la salida, morro de avión al fondo
       ramp(-6, -26, 0, 6, 10, 4, 0, [0x8a8e96, 0x9a9ea6], false); platform(-6, -8.5, 10, 14, 4, 0x6a7a6a);
@@ -368,27 +379,25 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
       for (const [x, z] of [[18, -22], [22, -18]]) suitcases(x, z);
     } },
   };
-  // ---- PISTAS: plataforma junto a la pista; pasarelas, escalerillas y deshielo ----
+  // ---- PLATAFORMA (las pistas): explanada abierta para correr. Una cosa grande por celda, sin relleno, sin enlaces ni calles por dentro ----
   const PI = {
-    pasarela: { t: 'T', f() {   // pasarela telescópica en L: subes al tubo, giras sobre la rotonda y saltas hacia la salida
+    pasarela: { t: 'T', f() {   // pasarela telescópica en L (losa: por debajo se pasa): subes al tubo, giras sobre la rotonda y saltas hacia la salida
       ramp(-6, -28, 0, 3.6, 10, 6, 0, [0x8a8e96, 0x9a9ea6], false); solid(3.6, 2.6, 18, 0xc8ccd4, -6, -9, 3.4, true, true);
       solid(6, 2.6, 6, 0xc8ccd4, -6, 2, 3.4, true, true); solid(18, 2.6, 3.6, 0xc8ccd4, 6, 2, 3.4, true, true);
-      for (const [x, z] of [[-6, -14], [-6, 2], [6, 2]]) deco(.8, 3.4, .8, 0x5a5e66, x, 1.7, z, 0, false);
+      for (const [x, z] of [[-6, -14], [-6, 2], [6, 2]]) solid(.8, 3.4, .8, 0x5a5e66, x, z);
       deco(3.7, .3, 18.1, 0x3a8ae8, -6, 5, -9, 0, false); deco(18.1, .3, 3.7, 0x3a8ae8, 6, 5, 2, 0, false);
       rail([[-4.3, -17, 6.6], [-4.3, -1.2, 6.6]]); rail([[-2.6, 3.8, 6.6], [12, 3.8, 6.6]]);
       ramp(11, 2, Math.PI / 2, 3.6, 4, 1, 6);
       solid(12, 4.4, 4.6, WHITE, -20, 2, 1.4, true, true); deco(4, 3.6, 4, WHITE, -13.2, 3.6, 2); deco(.3, .5, 3.4, 0x2a3a5a, -11.3, 4.8, 2, 0, false);
     } },
-    escalerilla: { t: 'T', f() {   // camiones escalera en la curva (trampolines) y avión regional aparcado con barra en el ala
+    escalerilla: { t: 'T', f() {   // camiones escalera en la curva (trampolines) sobre la barra curva
       for (const deg of [150, 118]) { const th = deg * Math.PI / 180, y = arcYaw(th), [ex, ez] = onArc(32, th); const L = 7; ramp(ex - Math.sin(y) * L, ez - Math.cos(y) * L, y, 3.6, L, 3.4, 0, [0xd8dce4, 0xb8bcc4]); }
-      lightPlane(-12, 8, 0x3a8ae8); lightPlane(-12, -10, 0xe86a8a);
-      rail(corner(20)); for (const [x, z] of [[-20, 20], [-4, 22]]) cart(x, z);
+      rail(corner(20));
     } },
     deshielo: { t: 'T', f() {   // deshielo: el brazo del camión es una barra en curva que sube de 1,2 a 7 m y te suelta en el aire
       rail(arc(32, -32, 32, Math.PI - .24, Math.PI * .63, 1.2, 7, 18));
       for (const deg of [160, 140]) { const [x, z] = onArc(32, deg * Math.PI / 180); deco(3, 3, 6, 0xff8a30, x - 6, 1.5, z + 3, 0); }
       rail(corner(21)); paint(30, 30, 0x5ad06a, -6, 6, .03);
-      for (const [x, z] of [[-18, 18], [-10, 20]]) drums(x, z);
     } },
     balizas: { t: 'T', f() {   // luces de aproximación: barras bajas cortadas a tramos en dos curvas paralelas (salta de una a otra)
       for (let k = 0; k < 4; k++) { const a0 = Math.PI * (.93 - k * .1); rail(arc(32, -32, 28, a0, a0 - .2, 1, 1, 6)); }
@@ -396,18 +405,14 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
       for (let k = 0; k < 10; k++) { const [x, z] = onArc(30.8, Math.PI * (.95 - k * .04)); deco(.5, .3, .5, 0xffe070, x, 1.25, z, 0, false, true); }
       deco(.3, 6, .3, 0x5a5e66, -16, 3, 14, 0); deco(1, .9, 3, 0xff8a30, -16, 5.6, 15.6, 0); deco(.9, .7, 1.4, 0xf4f4f0, -16, 5.6, 17.6, 0);   // manga de viento
     } },
-    rodaje: { t: 'S', f() {   // calle de rodaje: luces de eje (barra cortada), barras de borde y carteles de espera
-      for (const [a, b] of [[-22, -8], [-3, 11], [16, 24]]) rail([[0, a, .9], [0, b, .9]]);
-      for (const sx of [-1, 1]) rail([[sx * 7, -20, 1.3], [sx * 7, 20, 1.3]]);
-      for (const [x, z] of [[-12, -8], [12, 8]]) { solid(4, 1.6, .8, 0xd83a4a, x, z, .4, true); deco(3.6, .8, .85, 0xf4f4f0, x, 1.2, z, 0, false); }
-      paint(.5, 46, YEL, -2.5, 0); paint(.5, 46, YEL, 2.5, 0);
-      ramp(0, 13, 0, 5, 5, 1.6);
+    avion: { t: 'S', f() {   // EL AVIÓN DE LA PLATAFORMA: tres subidas (rampa de cola al lomo o una rampa a cada ala); se baja por el morro
+      jetliner(0, 2, 34, 30, 0xd83a4a, { tail: true, wings: [-1, 1] });
     } },
-    remolque: { t: 'S', f() {   // avión remolcado: tractor delante del morro (trampolín al ala), y carril libre a la derecha
-      jetliner(-9, -1, 26, 22, 0xd83a4a);
-      ramp(-9, -27.5, 0, 3, 7, 4, 0, [0x8a8e96, 0x9a9ea6], false);
-      solid(3, 1.4, 4, 0xf2c230, -9, 17, 0, true, true); ramp(-9, 10, Math.PI, 3, 3, 1.2, 0, [0x8a8e96, 0x9a9ea6], false);
-      rail([[9, -20, 1.3], [9, 20, 1.3]]); ramp(9, 22, 0, 4, 4, 1.6);
+    rotonda: { t: 'S', f() {   // rotonda de derrape: círculo pintado y dos medias barras a su alrededor (izquierda o derecha); el centro, libre para dar vueltas
+      const R = 15;
+      rail(arc(0, 0, R, -Math.PI / 2 + .32, Math.PI / 2 - .32, 1.1, 1.1, 20)); rail(arc(0, 0, R, Math.PI / 2 + .32, Math.PI * 1.5 - .32, 1.1, 1.1, 20));
+      for (let k = 0; k < 28; k++) { const a = k / 28 * TAU; paint(1.6, .7, k % 2 ? YEL : WHITE, Math.cos(a) * (R - 3), Math.sin(a) * (R - 3), .05, -a); }
+      paint(4, 4, YEL, 0, 0, .05, Math.PI / 4);
     } },
   };
   const ASSIGN = {
@@ -415,13 +420,13 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
     llegadas: { '1,2': LL.bordillo, '1,3': LL.parking, '0,3': LL.taxis, '0,2': LL.alquiler, '-1,2': LL.autobuses, '-1,3': LL.helipuerto },
     hangares: { '-3,0': HA.hangar },
     carga: { '3,0': CA.carguero },
-    pistas: { '-1,-2': PI.pasarela, '0,-2': PI.rodaje, '1,-2': PI.escalerilla, '1,-3': PI.deshielo, '0,-3': PI.remolque, '-1,-3': PI.balizas },
+    pistas: { '-1,-2': PI.escalerilla, '0,-2': PI.avion, '1,-2': PI.pasarela, '1,-3': PI.deshielo, '0,-3': PI.rotonda, '-1,-3': PI.balizas },
   };
   const ROT = {
     terminal: { S: [TE.pasarelas], T: [TE.puertas] }, llegadas: { S: [LL.bordillo], T: [LL.taxis, LL.alquiler] },
     hangares: { S: [HA.avionetas, HA.combustible, HA.motores], T: [HA.jet, HA.taller, HA.helis] },
     carga: { S: [CA.uld, CA.cinta, CA.pales], T: [CA.almacen, CA.muelles, CA.carros] },
-    pistas: { S: [PI.rodaje, PI.remolque], T: [PI.escalerilla, PI.deshielo, PI.balizas, PI.pasarela] },
+    pistas: { S: [PI.avion, PI.rotonda], T: [PI.escalerilla, PI.deshielo, PI.balizas, PI.pasarela] },
   };
   const rot = Object.fromEntries(AIR_ZONES.map(z => [z, { S: 0, T: 0 }]));
   const FLOOR = { terminal: [0xd4d8e0, 0xccd0d8, 0xdcdfe6], llegadas: [0xb8bcc4, 0xc0c4cc, 0xb0b4bc], hangares: [0x9aa49a, 0xa2aba0, 0x949e94], pistas: [0x8c9096, 0x94989e, 0x868a90], carga: [0xa8a090, 0xb0a898, 0xa09888] };
@@ -430,15 +435,11 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
     B.box(IN * 2 + 2, .03, IN * 2 + 2, cols[0], T.cx, .016, T.cz, 0, false);
     for (let k = 0; k < 6; k++) { const a = rnd(0, TAU), r = rnd(4, 10), s = rnd(10, 18); B.box(s, .04 + k * .002, s * rnd(.5, 1), cols[k % cols.length], T.cx + Math.cos(a) * r, .02, T.cz + Math.sin(a) * r, Math.round(rnd(0, 3)) * Math.PI / 2, false); }
   }
-  function hall() {   // vestíbulo de la terminal: columnas en las esquinas y vigas del techo en lo alto (se ve el cielo entre ellas)
-    for (const x of [-24, 24]) for (const z of [-24, 24]) column(x, z);
-    for (const k of [-24, 24]) { deco(49, .8, .8, 0xd8dce4, 0, 15.2, k, 0); deco(.8, .8, 49, 0xd8dce4, k, 15.2, 0, 0); }
-    for (const k of [-8, 8]) deco(.5, .5, 49, 0xc8ccd4, k, 15.4, 0, 0, false);
-  }
+  function hall() { for (const x of [-24, 24]) for (const z of [-24, 24]) column(x, z, ROOF.y0); }   // vestíbulo de la terminal: columnas que sujetan la cubierta
   // relleno: rompibles donde no estorban (nunca en la línea de marcha ni encima de nada)
   function scatter(zone, turn, b0, s0, r0) {
     const kinds = { terminal: [suitcases, palm, (x, z) => stanchions(x, z)], llegadas: [suitcases, palm, cone], hangares: [drums, cone, (x, z) => pallets(x, z, 2)], pistas: [cart, cone, suitcases], carga: [cart, (x, z) => pallets(x, z), drums] }[zone];
-    for (let n = 0, tries = 0; n < 6 && tries < 60; tries++) {
+    for (let n = 0, tries = 0; n < 3 && tries < 40; tries++) {   // poco relleno: el aeropuerto respira
       const x = rnd(-24, 24), z = rnd(-24, 24);
       if (turn ? Math.abs(Math.hypot(x - 32, z + 32) - 32) < 8 : Math.abs(x) < 7) continue;
       const [X, Z] = W(x, z);
@@ -456,11 +457,12 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
     const cx = c[0] * CELL, cz = c[1] * CELL, [ex, ez] = W(0, -30); let entry = { x: ex, z: ez, yaw: yin };
     let pc = (ASSIGN[zone] || {})[c.join(',')]; const t = turn ? 'T' : 'S';
     if (!pc || pc.t !== t) { const L = ROT[zone][t]; pc = L[rot[zone][t]++ % L.length]; }
-    floorBlob(FLOOR[zone]); arrow(0, -24, 0); if (turn) arrow(24, 0, Math.PI / 2); else arrow(0, 24, 0);
+    const apron = zone === 'pistas';
+    if (!apron) floorBlob(FLOOR[zone]); arrow(0, -24, 0); if (turn) arrow(24, 0, Math.PI / 2); else arrow(0, 24, 0);
     if (zone === 'terminal') hall();
     const b0 = boxes.length, s0 = surfs.length, r0 = rails.length; PF = {};
     pc.f(); if (PF.entry) entry = PF.entry;
-    if (!pc.noScatter) scatter(zone, turn, b0, s0, r0);
+    if (apron) PF.noLinkOut = true; else if (!pc.noScatter) scatter(zone, turn, b0, s0, r0);
     pieces.push({ ...PF, zone, idx, n, cell: c, cx, cz, yin, yout, din: [Math.sin(yin), Math.cos(yin)], dout: [Math.sin(yout), Math.cos(yout)], entry, sea: false, r0, r1: rails.length });
     if (!spawn) spawn = { ...entry };
   };
@@ -473,23 +475,64 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
     });
   }
 
+  // ===================== CUBIERTA DE LA TERMINAL (tercera altura, 15 m) =====================
+  // Una losa sobre las 3×3 celdas del centro (se pasa por debajo: dentro sigue el vestíbulo) con el atrio del carrusel abierto.
+  // Se sube por dos rampas colgadas largas desde llegadas (por las calles x = ±120) y se baja saltando: al sur, tres trampolines
+  // lanzan a la plataforma (el central, con cartel gigante); a los lados, barras de borde. Arriba casi no hay nada: es para correr.
+  seedAt('a:cubierta'); setT(0, 0, 0, 1);
+  {
+    const { x: RX, z0, z1, hole: Hh, top, y0 } = ROOF, th = top - y0;
+    const slab = (xa, xb, za, zb) => { solid(xb - xa, th, zb - za, 0xe4e8ee, (xa + xb) / 2, (za + zb) / 2, y0, true, true); };
+    slab(-RX, RX, Hh, z1); slab(-RX, RX, z0, -Hh); slab(-RX, -Hh, -Hh, Hh); slab(Hh, RX, -Hh, Hh);
+    // lucernarios pintados (sin hueco) y bordes amarillos
+    for (let x = -112; x <= 112; x += 16) if (Math.abs(x) > Hh + 4) for (const [za, zb] of [[Hh + 6, z1 - 10], [z0 + 14, -Hh - 6]]) deco(6, .04, zb - za, 0x8ec8dc, x, top + .02, (za + zb) / 2, 0, false);
+    for (const [w, d, x, z] of [[RX * 2, .5, 0, z1], [RX * 2, .5, 0, z0], [.5, z1 - z0, -RX, (z0 + z1) / 2], [.5, z1 - z0, RX, (z0 + z1) / 2],
+      [Hh * 2, .5, 0, Hh], [Hh * 2, .5, 0, -Hh], [.5, Hh * 2, -Hh, 0], [.5, Hh * 2, Hh, 0]]) deco(w + .1, .3, d + .1, YEL, x, top - .1, z, 0, false, true);
+    // barras: borde del atrio (cuatro tramos, se salta en las esquinas) y bordes largos este y oeste (no te caes sin querer)
+    for (const sd of [-1, 1]) { rail([[-Hh + 4, sd * (Hh + 1.2), top + .5], [Hh - 4, sd * (Hh + 1.2), top + .5]]); rail([[sd * (Hh + 1.2), -Hh + 4, top + .5], [sd * (Hh + 1.2), Hh - 4, top + .5]]); }
+    for (const sd of [-1, 1]) rail([[sd * (RX - 1.4), z0 + 10, top + .5], [sd * (RX - 1.4), z1 - 22, top + .5]]);
+    // la torre del carrusel asoma por el atrio: su tejado es un islote a la altura de la cubierta
+    platform(0, 0, 4, 4, top - .4, 0x2a2a36);
+    // RAMPAS DE SALIDAS: de llegadas a la cubierta, colgadas sobre las calles x = ±120 (pilares a los lados; por debajo se pasa)
+    const RL = 86, rz = z1 + RL;
+    for (const sd of [-1, 1]) {
+      ramp(sd * 120, rz, Math.PI, 11, RL, top, 0, [0xc8ccd4, 0xd4d8de], false, .8);
+      for (let u = 16; u < RL; u += 14) { const h = top * u / RL - .8; for (const e of [-6, 6]) solid(.8, h, .8, 0x8a8e96, sd * 120 + e, rz - u); }
+      arrow(sd * 120, rz + 10, Math.PI);
+      // en la línea de la rampa: funbox-lucernario y, al final, trampolín al sur (a la plataforma)
+      const fx = sd * 119; ramp(fx, 74, Math.PI, 7, 6, 1.8, top, [0xc8ccd4, 0xb8bcc4], false); roofBox(fx, 61, 7, 14, 1.8, 0x8ec8dc); ramp(fx, 48, 0, 7, 6, 1.8, top, [0xc8ccd4, 0xb8bcc4], false);
+    }
+    // SALTO DE LA TERMINAL: trampolines en el borde sur, a la plataforma (el central con cartel gigante en el vuelo)
+    for (const x of [-119, 0, 119]) ramp(x, z0 + 10, Math.PI, 8, 8, 2.2, top);
+    anchors.push({ type: 'bigsign', x: 0, z: z0 - 14, y: top + 3.5, yaw: Math.PI, col: 1 });
+  }
+
   // ===================== CALLES DE RODAJE =====================
   // Asfalto con línea amarilla y luces azules en los bordes. Igual que en la ciudad: cada paso del circuito lleva un enlace
   // (funbox, barra-puente o salto) alineado con la entrada siguiente; las calles sin paso llevan barras dobles cortadas a tramos (TRANSFER)
   // o mobiliario: camión escalera, bancos, carros o tractor con trampolín.
   setT(0, 0, 0, 1);
   B.box(1500, .01, 1500, 0x86b86a, 0, .006, -100, 0, false);   // césped de fondo (también fuera del muro: el aeropuerto está en el campo)
+  // la plataforma (explanada de las pistas) no tiene calles por dentro: es un solo asfalto claro con líneas de guiado
+  const inApron = (x, z) => Math.abs(x) < APRON.x - 8 && z < APRON.z1 - 8;
   for (const c of [-200, -120, -40, 40, 120, 200]) for (const vert of [true, false]) {
-    const [w, d, x, z] = vert ? [18, 540, c, 0] : [540, 18, 0, c];
-    B.box(w, .02, d, 0x3c3e46, x, .022, z, 0, false); B.box(vert ? .35 : 540, .02, vert ? 540 : .35, YEL, x, .034, z, 0, false);
-    for (let t = -262; t <= 262; t += 16) for (const e of [-9.3, 9.3]) B.box(.4, .35, .4, 0x3a8ae8, vert ? c + e : t, .18, vert ? t : c + e, 0, false, true);
+    const cut = vert ? Math.abs(c) < APRON.x : c < APRON.z1;   // línea que cruza la plataforma: se corta en ella
+    const parts = !cut ? [[-270, 270]] : vert ? [[APRON.z1, 270]] : [[-270, -APRON.x], [APRON.x, 270]];
+    for (const [a, b] of parts) {
+      const L = b - a, m = (a + b) / 2, [w, d, x, z] = vert ? [18, L, c, m] : [L, 18, m, c];
+      B.box(w, .02, d, 0x3c3e46, x, .022, z, 0, false); B.box(vert ? .35 : L, .02, vert ? L : .35, YEL, x, .034, z, 0, false);
+    }
+    for (let t = -262; t <= 262; t += 16) for (const e of [-9.3, 9.3]) { const [X, Z] = vert ? [c + e, t] : [t, c + e]; if (!inApron(X, Z)) B.box(.4, .35, .4, 0x3a8ae8, X, .18, Z, 0, false, true); }
   }
+  B.box(APRON.x * 2, .02, APRON.z1 - APRON.z0, 0x9ea2a8, 0, .018, (APRON.z0 + APRON.z1) / 2, 0, false);
+  for (const x of [-80, 0, 80]) { B.box(.4, .02, APRON.z1 - APRON.z0 - 16, YEL, x, .03, (APRON.z0 + APRON.z1) / 2 - 8, 0, false); }   // líneas de guiado hacia la pista
+  B.box(APRON.x * 2 - 16, .02, .4, YEL, 0, .03, -200, 0, false);
   function lk(a, b) { return (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])) ? a + '|' + b : b + '|' + a; }
   const pieceOf = c => pieces.find(p => p.cell[0] === c[0] && p.cell[1] === c[1]);
   function footBusy(cx, cz, rho, hw, hl, pad = .8) {   // ¿choca un rectángulo con algo ya construido o con el borde?
     const c = Math.cos(rho), s = Math.sin(rho), ex = Math.abs(c) * hw + Math.abs(s) * hl + 3, ez = Math.abs(s) * hw + Math.abs(c) * hl + 3;
     const x0 = cx - ex, x1 = cx + ex, z0 = cz - ez, z1 = cz + ez;
-    const Bx = boxes.filter(b => b.x + b.hw > x0 && b.x - b.hw < x1 && b.z + b.hd > z0 && b.z - b.hd < z1);
+    const Bx = boxes.filter(b => !(b.y0 > 4) && b.x + b.hw > x0 && b.x - b.hw < x1 && b.z + b.hd > z0 && b.z - b.hd < z1);   // las losas altas (cubierta) no estorban: se pasa por debajo
     const Sx = surfs.filter(q => { const qx = q.x + q.s * q.end, qz = q.z + q.c * q.end, r = q.w / 2 + 1; return Math.max(q.x, qx) + r > x0 && Math.min(q.x, qx) - r < x1 && Math.max(q.z, qz) + r > z0 && Math.min(q.z, qz) - r < z1; });
     const Rx = rails.filter(r => r.maxx > x0 && r.minx < x1 && r.maxz > z0 && r.minz < z1);
     const Ox = list.filter(o => o.x > x0 - 2 && o.x < x1 + 2 && o.z > z0 - 2 && o.z < z1 + 2), Cx = cones.filter(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1);
@@ -553,7 +596,8 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
     });
   }
   function single(ln, P, rho, g, pairs) {
-    if (pairs.length && Math.random() < .5) {
+    const r = Math.random(); if (r < .35) return;   // tramo libre: calle de rodaje para correr
+    if (pairs.length && r < .7) {
       setT(0, 0, 0, 1); const [o1, o2] = Math.random() < .5 ? pairs[0] : [...pairs[0]].reverse(), h = s => 1.3 + .3 * Math.sin(s / 6);
       railPath(railPts(P, o1, g.S - 22, g.S + 6, h), false, true); railPath(railPts(P, o2, g.S - 6, g.S + 22, h), false, true); return;
     }
@@ -565,7 +609,7 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   }
   for (const ln of lines) {
     const rho = ln.vert ? 0 : Math.PI / 2, P = (o, s) => ln.vert ? [ln.C + o, s] : [s, ln.C + o];
-    const free = ln.segs.map(g => links.has(lk(g.a, g.b)) ? null : PAIRS.filter(pr => pr.every(o => { const [x, z] = P(o, g.S); return !footBusy(x, z, rho, .6, 23); })));
+    const free = ln.segs.map(g => links.has(lk(g.a, g.b)) || (airZoneOf(...g.a) === 'pistas' && airZoneOf(...g.b) === 'pistas') ? null : PAIRS.filter(pr => pr.every(o => { const [x, z] = P(o, g.S); return !footBusy(x, z, rho, .6, 23); })));
     const crossFree = (k, pr) => pr.every(o => { const [x, z] = P(o, ln.segs[k].S + 40); return !footBusy(x, z, rho, .6, 17); });
     for (let k = 0; k < ln.segs.length;) {
       if (!free[k]) { k++; continue; }
@@ -592,9 +636,10 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   }
   for (let x = R.x0; x <= R.x1; x += 20) for (const z of [R.z0 - 1.5, R.z1 + 1.5]) B.box(.5, .5, .5, 0xf4f4f0, x, .25, z, 0, false, true);
   for (const x of [-120, 0, 120]) { const L = -282 - R.z1 + 2; B.box(18, .02, L, 0x3c3e46, x, .022, (R.z1 - 282) / 2, 0, false); B.box(.35, .02, L, YEL, x, .034, (R.z1 - 282) / 2, 0, false); }
-  // camiones escalera junto a la pista, mirando al avión: para subirse a él mientras espera o rueda
-  setT(232, R.z1 + 20, Math.PI, 1); stairTruck(-3, -4, 3.6, 10); stairTruck(5, -6, 6.8, 13, 0xd83a4a);
-  for (const x of [120, 0, -100]) { setT(x, R.z1 + 18, Math.PI, 1); stairTruck(0, -4, 6.8, 13, pick([0xf2c230, 0xd83a4a, 0x3a8ae8])); }
+  // camión escalera pegado al ala del avión aparcado (sube rodando al ala) y tres camiones de intercepción en el borde de la plataforma:
+  // trampolines hacia la pista para caer en el avión cuando pasa rodando
+  setT(JUMBO_X + 1, R.z1 + 18, Math.PI, 1); stairTruck(0, 4.6, 3.75, 10, 0xd83a4a, false);
+  for (const x of [-80, 0, 80]) { setT(x, R.z1 + 18, Math.PI, 1); stairTruck(0, -6, 3.6, 11, pick([0xf2c230, 0xd83a4a, 0x3a8ae8])); }
   // antenas del localizador al final de la pista (barra baja a lo largo) y manga de viento
   setT(0, 0, 0, 1); railPath([[R.x0 - 4, R.zc - 14, 1.6], [R.x0 - 4, R.zc + 14, 1.6]], false, false);
   for (let z = R.zc - 14; z <= R.zc + 14; z += 2) B.box(.25, 1.4, .25, z % 4 ? 0xd83a4a : 0xf4f4f0, R.x0 - 4, .7, z);
@@ -621,11 +666,12 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
 }
 
 // ===================== LOCURA DE LAS PISTAS: EL AVIÓN DE CARGA QUE DESPEGA =====================
-// Entra rodando por el este, espera en la cabecera junto a los camiones escalera, acelera por la pista y despega hacia el oeste.
+// Entra rodando por el este y espera 20 s en la cabecera: un camión escalera pegado al ala y, detrás de la cola, una rampa de embarque
+// hidráulica que sale del suelo cuando el avión para y llega a ras del techo (se sube rodando y el lomo te engancha solo). Luego acelera por la pista y despega hacia el oeste.
 // Su lomo es una barra, el techo y las alas son suelo que te lleva. Si sigues encima al despegar: ¡DESPEGUE!; al salir del mapa te suelta
 // en el aire (con el paracaídas). Barras móviles como las de src/locuras2.js: se definen en el marco del avión y se recolocan cada frame.
 export function makeJumbo(H) {
-  const { world, part, glow, BOX, bake, railPath, rails, boxes, drawPoly, mat, RAIL, HULL, addCombo, showTrick, pop, sfx, spawn, V, zc } = H;
+  const { world, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, addCombo, showTrick, pop, sfx, spawn, V, zc } = H;
   const S = H.S;
   const MT = { r: mat(RAIL), i: HULL, s: mat(0x2a2a36) };
   const g = new THREE.Group(); g.userData.dyn = true; g.rotation.order = 'YXZ'; world.add(g);
@@ -639,7 +685,8 @@ export function makeJumbo(H) {
     for (const x of [8, 14]) { part(g, 2.6, 2.6, 5, 0xd8dce4, sd * x, 1.9, 3.6 - (x - 8) * .4); part(g, 2, 2, .2, INK, sd * x, 1.9, 6.15 - (x - 8) * .4, false); }
     part(g, 1.6, 1.8, 2.4, INK, sd * 3, .9, -1, false);
   }
-  part(g, .8, 9, 6, RED, 0, 11.4, -18); part(g, 16, .5, 4, WHITE, 0, 6.4, -18.5); part(g, .8, 1.8, .8, INK, 0, .9, 15, false);
+  for (const sd of [-1, 1]) part(g, .7, 6.5, 4.4, RED, sd * 7.4, 9.6, -18.8);   // cola doble: el lomo queda libre hasta la punta
+  part(g, 16, .5, 4, WHITE, 0, 6.4, -18.5); part(g, .8, 1.8, .8, INK, 0, .9, 15, false);
   // rótulo en los dos costados
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 64; const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.NoColorSpace;
   const drawLogo = () => { const x = cv.getContext('2d'); x.clearRect(0, 0, 512, 64); x.font = "44px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#d83a4a'; x.fillText('DRIFT FLIP CARGO', 256, 36); tex.needsUpdate = true; };
@@ -670,18 +717,27 @@ export function makeJumbo(H) {
   // suelos que se mueven con el avión (techo y alas): quien está encima viaja con él. Rumbo fijo: oeste (-x), así que las cajas no giran
   const YAW = -Math.PI / 2;
   const mk = (ox, oz, hw, hd, top) => { const b = { x: 0, z: 0, hw, hd, h: top, floor: true, dyn: true, off: false, ox, oz, top }; boxes.push(b); return b; };
-  const parts = [mk(0, 0, 17, 2.7, 7.4), mk(1, 12, 4.5, 9, 3.75), mk(1, -12, 4.5, 9, 3.75)];   // ox/oz: desplazamiento en el mundo con rumbo oeste
+  const parts = [mk(3.4, 0, 20.4, 2.7, 7.4), mk(1, 12, 4.5, 9, 3.75), mk(1, -12, 4.5, 9, 3.75)];   // ox/oz: desplazamiento en el mundo con rumbo oeste (el techo llega hasta la cola)
   const J = { t: 0, x: 430, y: 0, v: 0, pitch: 0, dx: 0, dz: 0, aboard: false, lifted: false, roll: false };
-  const A = 3.4, VR = 38, TR = VR / A, X0 = 232 - .5 * A * TR * TR;
+  const A = 3.4, VR = 38, TR = VR / A, WX = JUMBO_X, ROLL = 32, X0 = WX - .5 * A * TR * TR;
   const pose = t => {
-    if (t < 12) { const k = t / 12; return [430 - 198 * (1 - (1 - k) * (1 - k)), 0, 33 * (1 - k), 0]; }
-    if (t < 20) return [232, 0, 0, 0];
-    const u = t - 20; if (u < TR) return [232 - .5 * A * u * u, 0, A * u, u > TR - 1.2 ? (u - TR + 1.2) / 1.2 * .08 : 0];
+    if (t < 12) { const k = t / 12; return [430 - (430 - WX) * (1 - (1 - k) * (1 - k)), 0, 2 * (430 - WX) / 12 * (1 - k), 0]; }
+    if (t < ROLL) return [WX, 0, 0, 0];
+    const u = t - ROLL; if (u < TR) return [WX - .5 * A * u * u, 0, A * u, u > TR - 1.2 ? (u - TR + 1.2) / 1.2 * .08 : 0];
     const w = u - TR; return [X0 - (VR * w + .75 * w * w), 4 * w + .3 * w * w, VR + 1.5 * w, .08];
   };
-  const END = 20 + TR + 11.5;
+  const END = ROLL + TR + 11.5;
+  // rampa de embarque hidráulica detrás de la cola: plana mientras el avión llega rodando por encima; sube cuando para y baja 6 s después de que empiece a rodar
+  const RLEN = 20, RTOP = 7.4, rx0 = WX + 24 + RLEN, rg = new THREE.Group(); rg.userData.dyn = true; rg.position.set(rx0, 0, zc); rg.rotation.y = -Math.PI / 2; world.add(rg);
+  for (let i = 0; i < 16; i++) { const h = (i + .6) / 16 * RTOP, u = (i + .5) * RLEN / 16; part(rg, 4.4, h, RLEN / 16, i % 2 ? 0xd8dce4 : 0xb8bcc4, 0, h / 2, u); }
+  part(rg, 4.6, .3, .4, 0xf2c230, 0, RTOP - .15, RLEN - .2, false, glow(0xf2c230));   // labio amarillo
+  bake(rg, { geo: BOX });
+  const rs = { k: 'k', x: rx0, z: zc, yaw: -Math.PI / 2, w: 4.4, L: RLEN, H: RTOP, b: 0, end: RLEN, s: -1, c: 0 }; surfs.push(rs);
+  for (let i = -2; i <= 2; i++) part(world, .5, .04, 1, i % 2 ? INK : 0xf2c230, rx0 + .6, .02, zc + i * 1.1, false);   // franjas de aviso en el suelo
+  const rampK = t => clamp(Math.min(t - 12.5, ROLL + 6 - t) / 1.5, .04, 1);
   J.place = (dt = 0) => {
     const [x, y, v, p] = pose(J.t); J.dx = x - J.x; J.dz = 0; J.x = x; J.y = y; J.v = v; J.pitch = p;
+    const k = rampK(J.t); rs.H = RTOP * k; rg.scale.y = k;
     g.position.set(x, y, zc); g.rotation.set(-p, YAW, 0);
     for (const r of movers) placeRail(r, x, y, zc, YAW, dt);
     for (const b of parts) { b.x = x + b.ox; b.z = zc + b.oz; b.h = y + b.top; }
@@ -696,7 +752,7 @@ export function makeJumbo(H) {
     for (const b of parts) b.off = J.free > 0 || (J.y > .4 && !(Math.abs(s.x - b.x) <= b.hw + 1 && Math.abs(s.z - b.z) <= b.hd + 1 && s.y > b.h - 2.5));
     if (live && s.grounded && !s.grind) for (const b of parts) { if (b.off || Math.abs(s.y - b.h) > .45 || Math.abs(s.x - b.x) > b.hw || Math.abs(s.z - b.z) > b.hd) continue; s.x += J.dx; s.z += J.dz; break; }
     const aboard = live && onIt(s);
-    if (J.t > 20 && !J.roll) { J.roll = true; sfx('horn', J.x, 4, zc); }
+    if (J.t > ROLL && !J.roll) { J.roll = true; sfx('horn', J.x, 4, zc); }
     if (J.y > 2.5 && !J.lifted) { J.lifted = true; sfx('catapult', J.x, 4, zc); if (aboard) showTrick('¡DESPEGUE!', addCombo('DESPEGUE', 800)); }
     if (aboard && J.y > 26) {   // ya muy alto: te suelta en el aire y caes con el paracaídas dentro del mapa
       s.grind = null; s.grounded = false; s.vy = 9; s.vx = -J.v * .3; s.vz = 0; s.railCd = .5; s.trauma = Math.min(1, s.trauma + .4); J.free = 2.5;
@@ -704,7 +760,6 @@ export function makeJumbo(H) {
     }
     if (J.v > 4 && Math.random() < .7) for (const sd of [-1, 1]) spawn(0xe8e8f0, V(J.x + 6, J.y + 1.9, zc + sd * 11), V(rnd(2, 6) + J.v * .1, rnd(0, 1.5), rnd(-1, 1)), 1.4, .9, { drag: 1.2, grow: true });
   };
-  const rnd = (a, b) => a + Math.random() * (b - a);
   J.place();
   return {
     J, update: J.update,

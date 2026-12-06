@@ -119,12 +119,39 @@ Gran parte de los cambios de la v=54 a la v=63 fueron **quitar**: postes que for
 
 1. **Cada mapa es una escena aparte** (como CIRCUITOS): su propio módulo (`src/city.js`, `src/airport.js`), sus listas de cajas, rampas y barras, sus piezas, zonas y circuitos. Al cambiar de mapa se intercambia todo eso con `swapSets` y la navegación con `useNav`; nada de un mapa existe en el otro.
 2. **Todas las reglas de este documento valen para cada mapa:** cuadrícula de 7×7 con margen de calle, zonas con su mecánica estrella, circuitos de entrada a salida, enlaces alineados, barras dobles en las calles sin paso y una locura.
-3. **Las calles cambian de piel, no de función:** en la ciudad son calles con tráfico; en el aeropuerto, calles de rodaje con su línea amarilla y luces azules. Las barras y enlaces siguen las mismas reglas.
-4. **Lo que está fuera de la cuadrícula se declara:** el mar del puerto, la pista de despegue del aeropuerto.
+3. **Las calles cambian de piel, no de función:** en la ciudad son calles con tráfico; en el aeropuerto, calles de rodaje con su línea amarilla y luces azules. Las barras y enlaces siguen las mismas reglas, salvo que en el aeropuerto un tercio de los tramos sueltos se deja vacío: son pistas para correr y derrapar.
+4. **Lo que está fuera de la cuadrícula se declara:** el mar del puerto, la pista de despegue del aeropuerto, la cubierta de la terminal y sus rampas (van por encima de las calles) y la plataforma (explanada sin calles por dentro).
 5. **Semillas con prefijo propio por mapa** (`a:` en el aeropuerto): así un mapa nuevo no comparte ni mueve las semillas de otro.
 6. **Cada mapa nuevo tiene su diorama en el globo del mapa del mundo** (`src/selector.js`): una maqueta reconocible sobre su peana de tierra (falda de césped y arbustos y roca que se hunde en la esfera: parte del planeta, no una tarta de madera encima), en su propio punto del globo (latitud y longitud en `ISLANDS`). El elegido se pone a 38° de latitud, mirando a cámara, y algo más grande que los demás.
 
-## 13. Estilo visual
+## 13. Alturas y espacio: tres niveles y una zona para correr
+
+Aprendido del aeropuerto v=64, que se sentía plano y lleno.
+
+1. **Cada mapa tiene al menos tres alturas jugables** unidas por subidas que se leen de lejos:
+   - el suelo;
+   - la media altura (3 a 8 m): alas, lomos de avión, plataformas, aparcamiento;
+   - lo alto (unos 15 m): la cubierta de la terminal.
+
+   La locura (el avión que despega) es el cuarto nivel. Lo alto se recorre deprisa y se baja saltando a otra zona.
+2. **Una zona de velocidad casi vacía por mapa:** explanada abierta con una sola cosa grande por celda, sin relleno, sin enlaces ni calles por dentro. En el aeropuerto es la plataforma (las pistas), y a ella se cae desde la cubierta.
+3. **Lo alto conecta zonas:** sube desde una (las rampas de salidas en llegadas) y aterriza en otra (los trampolines del borde sur de la cubierta acaban en la plataforma; los camiones de intercepción del borde de la plataforma, en el avión que rueda).
+4. **Menos es más:** como mucho tres rompibles de relleno por celda en el aeropuerto. Si una celda ya tiene su cosa grande, no lleva más.
+
+## 14. Colisiones honestas: lo que ves es lo que choca
+
+1. **Nada choca si no se ve, y todo lo que se ve choca** (salvo detalles finos como ruedas o cables). Una caja de colisión que llega al suelo debajo de algo que está en el aire es un muro invisible.
+2. **Lo que está en alto es una losa** (`y0` en la caja): solo es suelo o pared a su altura, y por debajo se pasa. Ejemplos: alas, fuselajes, estabilizadores, pasarelas telescópicas, la cubierta. `groundH(x, z, y)` y `blocked` lo tienen en cuenta.
+3. **Las rampas que pasan por encima de una calle son colgadas** (`hang`): se dibujan como una losa con pilares a los lados y por debajo se pasa.
+4. **Un vehículo con rampa no tapa su propia entrada:** la cabina de los camiones escalera va al lado, nunca delante.
+
+## 15. Aviones: subida clara
+
+1. **Cada avión aparcado tiene tres subidas:** una rampa detrás de la cola que llega a ras del lomo (y su barra te engancha sola) y una rampa pegada al borde de salida de cada ala. Las rampas llegan a la superficie sin hueco: subir no debe exigir un salto preciso.
+2. **Cola doble:** las derivas van en las puntas del estabilizador para dejar libre la línea del lomo.
+3. **El avión que se mueve se espera:** el avión de carga para 20 s en la cabecera, con un camión escalera pegado al ala y una rampa de embarque hidráulica detrás de la cola. La rampa está plana mientras el avión pasa por encima y sube cuando para.
+
+## 16. Estilo visual
 
 1. **Voxel toon con contorno de tinta**, render pixelado a baja resolución y paleta pastel de mañana por defecto.
 2. **Los estilos solo son horas del día y tiempo atmosférico** (los estilos artísticos se quitaron).
@@ -142,6 +169,7 @@ Gran parte de los cambios de la v=54 a la v=63 fueron **quitar**: postes que for
 - [ ] ¿Las entradas, las zonas de caída y la línea de marcha están despejadas?
 - [ ] ¿Hay al menos una elección (dos barras, dos carriles, entrada por arriba)?
 - [ ] ¿El gran momento lleva su cartel (normal o gigante) y nada más?
+- [ ] ¿Lo que está en el aire es losa (`y0`) y no hay cajas sin dibujo? ¿Las rampas llegan sin hueco a lo que suben?
 - [ ] ¿Se ha comprobado desde arriba con el modo volar (N) y en marcha, y la consola no da avisos de `FIX`?
 - [ ] ¿No se ha movido nada de otras zonas?
 
@@ -152,4 +180,5 @@ Gran parte de los cambios de la v=54 a la v=63 fueron **quitar**: postes que for
 - [ ] Cada zona con un circuito (mejor cerrado y enlazado), pórtico en su primera pieza y barra-puente fija al llegar a ella.
 - [ ] Calles: enlaces en cada paso, barras dobles en las calles sin paso, mobiliario en los tramos sueltos, tráfico en su asfalto.
 - [ ] Elementos únicos que no se repiten.
+- [ ] Tres alturas unidas (suelo, media, alta) y una zona de velocidad casi vacía.
 - [ ] Semillas propias por trozo (claves nuevas) y nada repartido al azar sin congelar.

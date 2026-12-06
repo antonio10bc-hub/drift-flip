@@ -4,7 +4,7 @@ import { makeCar, makeGarage } from './car.js?v=16';
 import { makeAudio } from './audio.js?v=7';
 import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=2';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=35';
-import { buildAirport, makeJumbo, AIR_ZONES, AIR_NAME, AIR_COL, AIR_CIRCUITS, airDistrictOf, RUNWAY } from './airport.js?v=1';
+import { buildAirport, makeJumbo, AIR_ZONES, AIR_NAME, AIR_COL, AIR_CIRCUITS, airDistrictOf, RUNWAY } from './airport.js?v=2';
 import { makeSelector, ISLANDS } from './selector.js?v=4';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
@@ -230,7 +230,7 @@ function taperRail(r) {
   const pts = r.segs.map(g => [g.ax, g.az, g.ah]), e = r.segs.at(-1); pts.push([e.ax + e.dx * e.len, e.az + e.dz * e.len, e.ah + e.dh * e.len]);
   let changed = false;
   for (const end of [0, 1]) {
-    const P = end ? pts : pts.slice().reverse(), [x, z, h] = P[P.length - 1], gh = groundH(x, z);
+    const P = end ? pts : pts.slice().reverse(), [x, z, h] = P[P.length - 1], gh = groundH(x, z, h);
     if (h - gh <= .2 || h - gh > 2.2) continue;
     const [px, pz] = P[P.length - 2], d = Math.hypot(x - px, z - pz);
     if (d > 4.5) { const k = 3.5 / d; P.splice(P.length - 1, 0, [x + (px - x) * k, z + (pz - z) * k, h]); }
@@ -265,7 +265,7 @@ function buildRails() {   // se construyen al final para que los postes bajen ha
       part(o, .26, .26, g.len * Math.sqrt(1 + g.dh * g.dh) + .12, RAIL, 0, 0, 0, true, RAILM);
     }
     for (let s = .3; s < r.len; s += 4) {
-      const p = railAt(r, s), gh = groundH(p.x, p.z), ph = p.h - gh;
+      const p = railAt(r, s), gh = groundH(p.x, p.z, p.h), ph = p.h - gh;
       const hd = r.hub ? Math.hypot(p.x - r.hub.x, p.z - r.hub.z) : 1e9;
       if (hd < r.hub?.r) {   // barra pegada a una torre: ménsula horizontal hasta la fachada (los postes al suelo harían una jaula que tapa la barra)
         const L = hd - r.hub.hw, br = new THREE.Group(); br.position.set(p.x, p.h - .25, p.z); br.rotation.y = Math.atan2(r.hub.x - p.x, r.hub.z - p.z); world.add(br);
@@ -279,13 +279,14 @@ function buildRails() {   // se construyen al final para que los postes bajen ha
 function surfLocal(s, x, z) { const dx = x - s.x, dz = z - s.z; return [dx * s.s + dz * s.c, dx * s.c - dz * s.s]; }
 const surfIn = (s, u, v) => u >= 0 && u <= s.end && Math.abs(v) <= s.w / 2;
 const surfH = (s, u) => s.k === 'k' ? s.b + s.H * u / s.L : u <= s.dm ? qpH(s.R, u) : s.Hc;
-function groundH(x, z) {
+// y: altura de quien pregunta. Las losas (cajas con .y0: alas, fuselajes, calzada elevada, tejados) solo son suelo si estás a su altura o encima; por debajo se pasa
+function groundH(x, z, y = Infinity) {
   let h = 0;
-  for (const b of GB.near(x, z, qB)) if ((b.floor || b.top || b.h < 3) && Math.abs(x - b.x) <= b.hw && Math.abs(z - b.z) <= b.hd && b.h > h) h = b.h;
-  for (const s of GS.near(x, z, qS)) { const dx = x - s.x, dz = z - s.z, u = dx * s.s + dz * s.c, v = dx * s.c - dz * s.s; if (surfIn(s, u, v)) { const k = surfH(s, u); if (k > h) h = k; } }
+  for (const b of GB.near(x, z, qB)) if ((b.floor || b.top || b.h < 3) && Math.abs(x - b.x) <= b.hw && Math.abs(z - b.z) <= b.hd && b.h > h && !(b.y0 && y < b.h - 1.2)) h = b.h;
+  for (const s of GS.near(x, z, qS)) { const dx = x - s.x, dz = z - s.z, u = dx * s.s + dz * s.c, v = dx * s.c - dz * s.s; if (surfIn(s, u, v)) { const k = surfH(s, u); if (k > h && !(s.hang && y < k - 1.2)) h = k; } }
   return h;
 }
-function gradH(x, z) { const e = .35; return [(groundH(x + e, z) - groundH(x - e, z)) / (2 * e), (groundH(x, z + e) - groundH(x, z - e)) / (2 * e)]; }
+function gradH(x, z, y) { const e = .35; return [(groundH(x + e, z, y) - groundH(x - e, z, y)) / (2 * e), (groundH(x, z + e, y) - groundH(x, z - e, y)) / (2 * e)]; }
 
 // ---------- el mapa: cuadrícula de 7×7 celdas de 80 m (piezas y circuitos en src/city.js) ----------
 const WORLD = 272;
@@ -342,7 +343,7 @@ for (let i = 0; i < 90; i++) {
 const cones = [];
 function cone(x, z) {
   const g = new THREE.Group(); part(g, .7, .12, .7, 0xe86a20, 0, .06, 0); part(g, .44, .3, .44, 0xf07a1c, 0, .27, 0); part(g, .34, .14, .34, 0xf4f4e8, 0, .49, 0); part(g, .24, .22, .24, 0xf07a1c, 0, .67, 0);
-  g.position.set(x, groundH(x, z), z); g.userData.dyn = true; world.add(g); cones.push({ g, home: g.position.clone(), v: new THREE.Vector3(), w: new THREE.Vector3(), fly: false });
+  g.position.set(x, groundH(x, z, 1), z); g.userData.dyn = true; world.add(g); cones.push({ g, home: g.position.clone(), v: new THREE.Vector3(), w: new THREE.Vector3(), fly: false });
 }
 for (const [x, z] of CITY.cones) cone(x, z);
 
@@ -748,8 +749,8 @@ function blocked(nx, nz) {
     const px = nx + lx * c + lz * s, pz = nz - lx * s + lz * c, ox = S.x + lx * c + lz * s, oz = S.z - lx * s + lz * c;
     // solo bloquea al entrar: si el coche ya está solapado (p. ej. cayó encima), puede salir
     let fh = null;   // altura del suelo bajo este punto del coche (en una rampa el morro va más alto que el centro)
-    for (const b of GB.near(px, pz, qB2)) if (b.h - S.y > (b.floor ? 1.3 : .6) && Math.abs(px - b.x) <= b.hw && Math.abs(pz - b.z) <= b.hd && !(Math.abs(ox - b.x) <= b.hw && Math.abs(oz - b.z) <= b.hd)) {
-      if (b.floor && S.grounded) { if (fh === null) fh = groundH(ox, oz); if (b.h - fh <= 1.3) continue; }   // final de rampa que sube a una plataforma: se continúa
+    for (const b of GB.near(px, pz, qB2)) if (b.h - S.y > (b.floor ? 1.3 : .6) && !(b.y0 && S.y + 1.5 < b.y0) && Math.abs(px - b.x) <= b.hw && Math.abs(pz - b.z) <= b.hd && !(Math.abs(ox - b.x) <= b.hw && Math.abs(oz - b.z) <= b.hd)) {
+      if (b.floor && S.grounded) { if (fh === null) fh = groundH(ox, oz, S.y + .6); if (b.h - fh <= 1.3) continue; }   // final de rampa que sube a una plataforma: se continúa
       return true;
     }
     if (!S.grind) for (const r of GR_.near(px, pz, qR2)) { const n = railNear(r, px, pz); if (n && n.d < .45 && n.h - S.y > .25 && n.h - S.y < 1.6) { const o = railNear(r, ox, oz); if (!(o && o.d < .45)) return true; } }
@@ -757,7 +758,7 @@ function blocked(nx, nz) {
       const [u, v] = surfLocal(sf, px, pz); if (!surfIn(sf, u, v)) continue;
       const [uo, vo] = surfLocal(sf, ox, oz); if (surfIn(sf, uo, vo)) continue;
       if (uo < 0 && Math.abs(vo) <= sf.w / 2 + .5) continue;   // entra por delante
-      if (surfH(sf, u) - S.y > .6) return true;
+      if (surfH(sf, u) - S.y > .6 && !(sf.hang && S.y + 1.5 < surfH(sf, u) - .7)) return true;   // rampa colgada (.hang): por debajo se pasa
     }
   }
   return false;
@@ -868,7 +869,7 @@ const turnWallNear = (x, z) => GB.near(x, z, qB3).some(b => b.turn);
 function tryWall(nx, nz) {
   if (S.railCd > 0 || S.y < .3) return false;
   for (const b of GB.near(nx, nz, qB3)) {
-    if (b.floor || b.h < 6 || b.hw < 2 || b.hd < 2 || S.y > b.h - 1.5 || (S.grounded && !b.turn)) continue;
+    if (b.floor || b.h < 6 || b.hw < 2 || b.hd < 2 || S.y > b.h - 1.5 || (b.y0 && S.y + 1 < b.y0) || (S.grounded && !b.turn)) continue;
     const ex = Math.abs(nx - b.x) - b.hw, ez = Math.abs(nz - b.z) - b.hd;
     if (Math.max(ex, ez) > 3.5 || Math.max(ex, ez) < -.5 || Math.min(ex, ez) > -1) continue;
     const alongX = ez > ex, n = alongX ? [0, Math.sign(nz - b.z)] : [Math.sign(nx - b.x), 0];
@@ -908,7 +909,7 @@ function wallStep(dt) {
   for (let i = 0; i < 2; i++) spawn(i ? 0xffe070 : 0xffffff, wp, V(-S.vx * .2 + w.n[0] * 3 + rnd(-2, 2), rnd(-2, 3), -S.vz * .2 + w.n[1] * 3 + rnd(-2, 2)), .3, .13, { g: 18, basic: true });
   const along = w.alongX ? Math.abs(S.x - w.b.x) - w.b.hw : Math.abs(S.z - w.b.z) - w.b.hd;
   if (pressed.Space) exitWall(true);
-  else if (along > -.5 || w.t > 2 || S.y > w.b.h - .8 || (w.t > .3 && S.y < groundH(S.x, S.z) + .4)) exitWall(false);
+  else if (along > -.5 || w.t > 2 || S.y > w.b.h - .8 || (w.t > .3 && S.y < groundH(S.x, S.z, S.y + .6) + .4)) exitWall(false);
 }
 function exitWall(jump) {
   const w = S.wall; S.wall = null; S.railCd = .25;
@@ -1000,7 +1001,7 @@ function step(dt) {
     }
     S.vx = fx * vf + rx * vl; S.vz = fz * vf + rz * vl;
     if (S.grounded) {   // la gravedad tira cuesta abajo en rampas y tubos
-      const [hx, hz] = gradH(S.x, S.z), g2 = hx * hx + hz * hz;
+      const [hx, hz] = gradH(S.x, S.z, S.y + .6), g2 = hx * hx + hz * hz;
       if (g2 > .001 && g2 < 40) { S.vx -= G * hx / (1 + g2) * dt; S.vz -= G * hz / (1 + g2) * dt; }
     }
     if (S.vflip) { const v = S.vflip; v.t += dt; const p = clamp(v.t / v.dur, 0, 1); S.yaw = v.from + v.dir * Math.PI * (p * p * (3 - 2 * p)); }
@@ -1032,7 +1033,7 @@ function step(dt) {
       AU.sfx('qp'); break;
     }
     // vertical
-    const h = groundH(S.x, S.z);
+    const h = groundH(S.x, S.z, S.y + .6);
     if (S.grounded) {
       if (h < S.y - .15 - Math.max(0, -S.gvy) * dt * 1.5) { S.grounded = false; S.vy = clamp(S.gvy, 0, 24); if (S.drifting) endDrift(true); }
       else { S.gvy = (h - S.y) / dt; S.y = h; }
@@ -1067,7 +1068,7 @@ function step(dt) {
   if (!S.drifting && S.grounded && spd > 9 && vf > 4 && (slip > .22 || (hb && Math.abs(S.sSm) > .3 && slip > .1))) { S.drifting = true; S.driftT = 0; S.turboT = 0; S.driftScore = 0; S.noDrift = 0; AU.sfx('driftOn'); }
   if (S.drifting && !S.grounded) endDrift(true);   // en el aire, en barra o en un tubo no se acumula derrape
   if (S.drifting) {
-    const [gx, gz] = gradH(S.x, S.z);
+    const [gx, gz] = gradH(S.x, S.z, S.y + .6);
     if (gx * gx + gz * gz > .1) endDrift(true);   // en rampas/tubos la gravedad empuja de lado: no es un derrape
   }
   if (S.drifting) {
@@ -1080,7 +1081,7 @@ function step(dt) {
   }
   S.slip = S.drifting ? slip : 0;
   // tocar suelo plano cobra el combo, pero con un margen: da tiempo a enlazar con la barra, el salto o el manual siguiente
-  if (S.combo && S.grounded && !S.drifting && !S.manual && !S.lip && !S.grind) { const [gx, gz] = gradH(S.x, S.z); if (gx * gx + gz * gz < .1) { S.bankT = (S.bankT || 0) + dt; if (S.bankT > BANK_GRACE) bankCombo(); } } else S.bankT = 0;
+  if (S.combo && S.grounded && !S.drifting && !S.manual && !S.lip && !S.grind) { const [gx, gz] = gradH(S.x, S.z, S.y + .6); if (gx * gx + gz * gz < .1) { S.bankT = (S.bankT || 0) + dt; if (S.bankT > BANK_GRACE) bankCombo(); } } else S.bankT = 0;
   const tT = S.turboT || 0, lvl = !S.drifting ? 0 : tT > TB_HI ? 2 : tT > TB_LO ? 1 : 0;
 
   // suspensión, inclinación con la superficie y squash
@@ -1096,7 +1097,7 @@ function step(dt) {
   S.launch = thr && vf < 9 && S.grounded ? Math.min(1, S.launch + dt) : 0;
   {
     let tp = 0, tr = 0;
-    if (S.grounded) { const [hx, hz] = gradH(S.x, S.z); tp = Math.atan(hx * fx + hz * fz); tr = Math.atan(hx * fz - hz * fx); }
+    if (S.grounded) { const [hx, hz] = gradH(S.x, S.z, S.y + .6); tp = Math.atan(hx * fx + hz * fz); tr = Math.atan(hx * fz - hz * fx); }
     const k = Math.min(1, dt * (S.grounded ? 16 : 4)); S.surfP += (tp - S.surfP) * k; S.surfR += (tr - S.surfR) * k;
   }
 
@@ -1146,7 +1147,7 @@ function step(dt) {
       c.fly = true; c.v.set(S.vx * 1.15 + dx * 2, 5 + spd * .25, S.vz * 1.15 + dz * 2); c.w.set(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12));
       score += 50; AU.sfx('smash', 'cone', c.g.position.x, .5, c.g.position.z, .5); for (let i = 0; i < 6; i++) spawn(0xf07a1c, c.g.position, V(rnd(-4, 4), rnd(2, 6), rnd(-4, 4)), .5, .2, { g: 20 }); } }
     else { c.v.y -= G * dt; c.g.position.addScaledVector(c.v, dt); c.g.rotation.x += c.w.x * dt; c.g.rotation.y += c.w.y * dt; c.g.rotation.z += c.w.z * dt;
-      const h = groundH(c.g.position.x, c.g.position.z); if (c.g.position.y < h) { c.g.position.y = h; c.v.y *= -.35; c.v.x *= .6; c.v.z *= .6; c.w.multiplyScalar(.6); } }
+      const h = groundH(c.g.position.x, c.g.position.z, c.g.position.y + .5); if (c.g.position.y < h) { c.g.position.y = h; c.v.y *= -.35; c.v.x *= .6; c.v.z *= .6; c.w.multiplyScalar(.6); } }
   }
 
   extrasStep(dt, spd);
@@ -1163,7 +1164,7 @@ function step(dt) {
   for (const w of wheels) { w.sp.rotation.x += (S.grind ? 0 : vf) * dt / .36; if (w.front) w.piv.rotation.y = S.sSm * .45; }
   tailSet(brk || hb);
   S.chV += (((S.chute ? 1 : 0) - S.chK) * (S.chute ? 160 : 90) - (S.chute ? 9 : 16) * S.chV) * dt; S.chK = Math.max(0, S.chK + S.chV * dt); chuteVis(S.chK, S.chute ? S.chute.t : 0);
-  const sh = groundH(S.x, S.z); shadow.position.set(S.x, sh + .05, S.z); shadow.rotation.z = S.yaw; const hk = clamp(1 - (S.y - sh) / 12, .3, 1); shadow.scale.setScalar(.7 + hk * .3); shadow.material.opacity = .32 * hk;
+  const sh = groundH(S.x, S.z, S.y + .6); shadow.position.set(S.x, sh + .05, S.z); shadow.rotation.z = S.yaw; const hk = clamp(1 - (S.y - sh) / 12, .3, 1); shadow.scale.setScalar(.7 + hk * .3); shadow.material.opacity = .32 * hk;
 
   // ---- cámara ----
   const velYaw = spd > 3 ? Math.atan2(S.vx, S.vz) : S.yaw;
@@ -1196,7 +1197,7 @@ function step(dt) {
   S.camOcc += (occT - S.camOcc) * Math.min(1, dt * 4); if (Math.abs(S.camOcc) < .005) S.camOcc = 0;
   if (S.grind && S.camLast) camPos.add(V(S.x, S.y, S.z).sub(S.camLast));   // en barra suaviza el desfase respecto al coche (si no, en la espiral corta por dentro de la torre)
   S.camLast = V(S.x, S.y, S.z);
-  camPos.lerp(camAt(S.camOcc), Math.min(1, dt * 7)); camPos.y = Math.max(camPos.y, groundH(camPos.x, camPos.z) + 1.2);
+  camPos.lerp(camAt(S.camOcc), Math.min(1, dt * 7)); camPos.y = Math.max(camPos.y, groundH(camPos.x, camPos.z, camPos.y) + 1.2);
   pullIn(look, camPos);
   camLook.lerp(V(S.x + fx * 3, S.y + 1.1, S.z + fz * 3), Math.min(1, dt * 10));
   const tr = S.trauma * S.trauma * SET.shake / 100;
@@ -1228,7 +1229,7 @@ function openChute() {
 function land(h) {
   // la velocidad se proyecta sobre la superficie: caer en la curva de un tubo te devuelve hacia abajo con inercia
   if (S.cat) { S.cat = false; S.vx *= .45; S.vz *= .45; }
-  const [hx, hz] = gradH(S.x, S.z); let imp = -S.vy; S.gvy = 0;
+  const [hx, hz] = gradH(S.x, S.z, S.y + .6); let imp = -S.vy; S.gvy = 0;
   if (hx * hx + hz * hz > .09) {
     const n = V(-hx, 1, -hz).normalize(), v3 = V(S.vx, S.vy, S.vz), d = v3.dot(n);
     if (d < 0) { v3.addScaledVector(n, -d); S.vx = v3.x; S.vz = v3.z; S.gvy = Math.min(0, v3.y); imp = -d; }
@@ -1294,8 +1295,8 @@ function camNear(x, z, r) { camBoxes = GB.range(x - r, z - r, x + r, z + r, qB3)
 function segHit(a, b, pad = .4) {   // fracción del recorrido a→b libre hasta la primera caja (1 = sin choque)
   let best = 1; const D = [b.x - a.x, b.y - a.y, b.z - a.z], A = [a.x, a.y, a.z];
   for (const o of camBoxes) {
-    const lo = [o.x - o.hw - pad, -1, o.z - o.hd - pad], hi = [o.x + o.hw + pad, o.h + pad, o.z + o.hd + pad];
-    if (A[0] > lo[0] && A[0] < hi[0] && A[2] > lo[2] && A[2] < hi[2] && A[1] < hi[1]) continue;   // el coche ya está dentro del margen
+    const lo = [o.x - o.hw - pad, o.y0 ? o.y0 - pad : -1, o.z - o.hd - pad], hi = [o.x + o.hw + pad, o.h + pad, o.z + o.hd + pad];
+    if (A[0] > lo[0] && A[0] < hi[0] && A[2] > lo[2] && A[2] < hi[2] && A[1] < hi[1] && A[1] > lo[1]) continue;   // el coche ya está dentro del margen
     if (hi[1] < A[1] + .3 && D[1] >= 0) continue;   // caja más baja que el coche y la cámara por encima: no puede taparlo
     let t0 = 0, t1 = best, ok = true;
     for (let k = 0; k < 3 && ok; k++) {
@@ -1375,7 +1376,7 @@ function drawSign(z) {
 }
 function buildPorticos(zones, first, grp) { for (const z of zones) {
   const e = first[z].entry, g = new THREE.Group(), c = parseInt(ZCOL[z].slice(1), 16);
-  const px = e.x + Math.sin(e.yaw) * 6, pz = e.z + Math.cos(e.yaw) * 6; g.position.set(px, groundH(px, pz), pz); g.rotation.y = e.yaw; grp.add(g);   // 6 m por delante de la entrada: se cruza al salir
+  const px = e.x + Math.sin(e.yaw) * 6, pz = e.z + Math.cos(e.yaw) * 6; g.position.set(px, groundH(px, pz, 1), pz); g.rotation.y = e.yaw; grp.add(g);   // 6 m por delante de la entrada: se cruza al salir
   for (const k of [-1, 1]) { part(g, .5, 5.6, .5, 0x2a2a36, k * 7, 2.8, 0); part(g, .56, .4, .56, c, k * 7, 1, 0, false); }
   part(g, 14.6, .6, .6, c, 0, 5.8, 0);
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.NoColorSpace;
@@ -1390,7 +1391,7 @@ const guideM = new THREE.MeshBasicMaterial({ color: 0xf2c230, transparent: true,
 const guide = new THREE.Group(); for (const k of [-1, 1]) { const b = new THREE.Mesh(BOX, guideM); b.scale.set(.36, .06, 2.4); b.position.set(k * .75, 0, -.65); b.rotation.y = -k * .62; guide.add(b); }
 guide.visible = false; scene.add(guide);
 function placeAt(e) {   // teletransporte limpio a una entrada (parado, mirando hacia la pieza)
-  S.x = e.x; S.z = e.z; S.yaw = e.yaw; S.y = groundH(e.x, e.z); S.vx = S.vz = S.vy = S.w = 0;
+  S.x = e.x; S.z = e.z; S.yaw = e.yaw; S.y = groundH(e.x, e.z, e.y ?? 1); S.vx = S.vz = S.vy = S.w = 0;
   S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = S.mag = S.skipRail = null; S.cat = S.slam = false; S.chute = S.apex = null; S.chK = S.chV = 0;
   S.airYaw = S.airT = S.wallRoll = S.pitch = S.lean = 0; S.drifting = false; S.driftT = S.driftScore = 0; S.trauma = .3; S.camRef = S.y; S.camOcc = 0; S.railCd = .3;
   elBal.hidden = true; setTxt(elDrift, ''); skLast[0] = skLast[1] = null;
@@ -1429,7 +1430,7 @@ function nav(dt) {
     if (G.off > .7 || d < 12 || N.cur === G.to || G.t > 15) G.dead = true;
     G.a += ((G.dead ? 0 : .6) - G.a) * Math.min(1, dt * (G.dead ? 5 : 2.5));
     if (G.dead && G.a < .02) N.guide = null;
-    else { const k = 6.5 + Math.sin(simT * 5) * .4; guide.visible = true; guideM.opacity = G.a; const gx = S.x + dx / d * k, gz = S.z + dz / d * k; guide.position.set(gx, (S.grounded ? S.y : groundH(gx, gz)) + .15, gz); guide.rotation.y = ang; }
+    else { const k = 6.5 + Math.sin(simT * 5) * .4; guide.visible = true; guideM.opacity = G.a; const gx = S.x + dx / d * k, gz = S.z + dz / d * k; guide.position.set(gx, (S.grounded ? S.y : groundH(gx, gz, S.y)) + .15, gz); guide.rotation.y = ang; }
   }
 }
 // minimapa: arriba a la derecha, gira con el coche. Pieza actual, siguiente (contorno amarillo) y barras cercanas
@@ -1645,7 +1646,7 @@ function garageStep(dt) {
   if (!GR.on) {   // entrar: parar el coche en el suelo y olvidar estados de movimiento
     AU.sfx('garageIn'); GR.on = true; GR.yaw = camYaw.v + Math.PI * .8; GR.pitch = .12; GR.trick = null; GR.spin = 0;
     S.grind = null; S.trick = null; S.vflip = null; S.drifting = false; S.combo = null; S.manual = null; S.wall = null; S.lip = null; S.airYaw = 0; S.wallRoll = 0; elBal.hidden = true; S.vx = S.vz = S.vy = S.w = 0; S.chute = S.apex = null; S.chK = S.chV = 0; chuteVis(0);
-    S.y = groundH(S.x, S.z); S.grounded = true; S.pitch = S.lean = 0; setTxt(elDrift, ''); elCombo.hidden = true;
+    S.y = groundH(S.x, S.z, S.y + .6); S.grounded = true; S.pitch = S.lean = 0; setTxt(elDrift, ''); elCombo.hidden = true;
   }
   const thr = K.KeyW || K.ArrowUp, brk = K.KeyS || K.ArrowDown, hb = K.Space;
   const sIn = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0);
@@ -1655,7 +1656,7 @@ function garageStep(dt) {
   GR.spin = hb ? GR.spin * Math.exp(-6 * dt) : clamp(GR.spin + ((thr ? 40 : 0) - (brk ? 30 : 0)) * dt - GR.spin * .6 * dt, -12, 60);   // velocidad virtual de las ruedas
   GR.lift += ((open ? 3.2 : 0) - GR.lift) * Math.min(1, dt * 4);
   if (!open) {   // salir: caída en picado desde donde flota y aterrizaje con golpe (lo resuelve la física normal)
-    const h = groundH(S.x, S.z); S.y = h + GR.lift; S.grounded = false; S.vy = -30; S.airT = 0; S.slam = true;
+    const h = groundH(S.x, S.z, S.y + .6); S.y = h + GR.lift; S.grounded = false; S.vy = -30; S.airT = 0; S.slam = true;
     GR.on = false; GR.lift = 0; GR.trick = null; camPos.copy(camera.position); return false;
   }
   let tR = 0, tP = 0, tY = 0;
@@ -1672,11 +1673,11 @@ function garageStep(dt) {
   if (thr && GR.spin > 25) for (const ex of [exL, exR]) spawn([0xffffff, 0xffe070, 0xff8a20][Math.random() * 3 | 0], ex.getWorldPosition(V()), V(-fx * 8 + rnd(-1, 1), rnd(0, 1.5), -fz * 8 + rnd(-1, 1)), .15, rnd(.2, .4), { basic: true });
   if (hb && GR.spin > 4) for (const k of [1, -1]) if (Math.random() < .5) spawn(smokeCols[Math.random() * 3 | 0], toWorld(k * .88, -GR.lift - bob, -1.4).setY(S.y + GR.lift + bob + .1), V(rnd(-1, 1) - fx * 2, rnd(.5, 1.5), rnd(-1, 1) - fz * 2), rnd(.5, .8), rnd(.3, .55), { drag: 1.5, grow: true });
   if (GR.trick) for (const tp of [tipL, tipR]) spawn(0xf4f4ff, tp.getWorldPosition(V()), V(), .35, .22, { basic: true });
-  const sh = groundH(S.x, S.z); shadow.position.set(S.x, sh + .05, S.z); shadow.rotation.z = car.rotation.y; shadow.scale.setScalar(.9 + bob); shadow.material.opacity = .45;
+  const sh = groundH(S.x, S.z, S.y + .6); shadow.position.set(S.x, sh + .05, S.z); shadow.rotation.z = car.rotation.y; shadow.scale.setScalar(.9 + bob); shadow.material.opacity = .45;
   if (!GR.drag && open && garageEl.auto) GR.yaw += dt * .12;   // giro lento si no se toca
   const c = V(S.x, S.y + GR.lift * .55 + .6, S.z), d = GR.dist * Math.cos(GR.pitch);
   const cp = c.clone().add(V(Math.sin(GR.yaw) * d, Math.sin(GR.pitch) * GR.dist, Math.cos(GR.yaw) * d));
-  cp.y = Math.max(cp.y, groundH(cp.x, cp.z) + .5);
+  cp.y = Math.max(cp.y, groundH(cp.x, cp.z, cp.y) + .5);
   camNear(c.x, c.z, GR.dist + 3);
   for (let k = 1; k <= 4 && segHit(c, cp) < 1; k++) { const pa = Math.min(1.3, GR.pitch + k * .3), dd = GR.dist * Math.cos(pa); cp.set(c.x + Math.sin(GR.yaw) * dd, c.y + Math.sin(pa) * GR.dist, c.z + Math.cos(GR.yaw) * dd); }   // pared detrás: mira desde más arriba
   camera.position.lerp(cp, Math.min(1, dt * (open ? 8 : 3))); pullIn(c, camera.position); camera.lookAt(c);
@@ -1727,7 +1728,7 @@ function applyRec(f) {
   applyWorld(f[15]);
   car.position.set(f[1], f[2], f[3]); car.rotation.y = f[4]; tilt.rotation.set(f[5], f[6], f[7]); body.scale.set(f[8], f[9], f[10]); body.position.y = f[11];
   for (const w of wheels) { w.sp.rotation.x = f[12]; if (w.front) w.piv.rotation.y = f[13]; } tailSet(f[14] === TAIL_BRK); chuteVis(f[16] || 0, f[17] || 0);
-  const sh = groundH(f[1], f[3]); shadow.position.set(f[1], sh + .05, f[3]); shadow.rotation.z = f[4]; const hk = clamp(1 - (f[2] - sh) / 12, .3, 1); shadow.scale.setScalar(.7 + hk * .3); shadow.material.opacity = .32 * hk;
+  const sh = groundH(f[1], f[3], f[2] + .6); shadow.position.set(f[1], sh + .05, f[3]); shadow.rotation.z = f[4]; const hk = clamp(1 - (f[2] - sh) / 12, .3, 1); shadow.scale.setScalar(.7 + hk * .3); shadow.material.opacity = .32 * hk;
 }
 function anchorAt() {   // trípode: donde estará el coche dentro de 1,3 s, a un lado de la trayectoria
   let j = RP.i; while (j < REC.length - 1 && REC[j][0] < RP.t + 1.3) j++;
@@ -1738,7 +1739,7 @@ function shotCam(f) {
   const p = V(f[1], f[2] + .8, f[3]), fx = Math.sin(f[4]), fz = Math.cos(f[4]);
   let cp, fov = 55, k = 1;
   if (RP.shot === 0) { cp = RP.anchor.clone(); fov = 45; }   // trípode fijo junto a la trayectoria
-  else if (RP.shot === 1) { const up = f[2] - groundH(f[1], f[3]) > .6 ? 1 : 0; cp = p.clone().add(V(-fx * 5 - fz * 1.4 * RP.side, -.3 + up, -fz * 5 + fx * 1.4 * RP.side)); fov = 78; k = RP.dt * 6; }   // persecución a ras de suelo (en barra, a un lado para no meterse en ella)
+  else if (RP.shot === 1) { const up = f[2] - groundH(f[1], f[3], f[2] + .6) > .6 ? 1 : 0; cp = p.clone().add(V(-fx * 5 - fz * 1.4 * RP.side, -.3 + up, -fz * 5 + fx * 1.4 * RP.side)); fov = 78; k = RP.dt * 6; }   // persecución a ras de suelo (en barra, a un lado para no meterse en ella)
   else if (RP.shot === 2) { const a = RP.a + RP.st * .7; cp = p.clone().add(V(Math.sin(a) * 8, 2.2, Math.cos(a) * 8)); }   // órbita
   else if (RP.shot === 3) { cp = p.clone().add(V(-fz * 3 * RP.side, 16, -fx * 3 - fz * 4)); fov = 50; k = RP.dt * 4; }   // cenital
   else { cp = p.clone().add(V(-fz * 6 * RP.side + fx * 2, .2, fx * 6 * RP.side + fz * 2)); fov = 60; k = RP.dt * 5; }   // travelling lateral
@@ -1764,7 +1765,7 @@ function replayStep(dt) {
   const f = REC[RP.i]; applyRec(f);
   let { p, cp, fov, k } = shotCam(f);
   if (RP.cut) { k = 1; RP.cut = false; }
-  camera.position.lerp(cp, Math.min(1, k)); camera.position.y = Math.max(camera.position.y, groundH(camera.position.x, camera.position.z) + .4);
+  camera.position.lerp(cp, Math.min(1, k)); camera.position.y = Math.max(camera.position.y, groundH(camera.position.x, camera.position.z, camera.position.y) + .4);
   camNear(p.x, p.z, camera.position.distanceTo(p) + 2); pullIn(p, camera.position);   // nunca dentro de un edificio ni detrás de una pared
   camera.lookAt(p); camera.fov = fov; camera.updateProjectionMatrix(); sky.position.copy(camera.position); post.uniforms.uVig.value = .35;
 }
@@ -1823,7 +1824,7 @@ var EX = null, PH = null;
 // cartel rompible en el aire (los de la ciudad y los del aeropuerto): p = { x, y, z, yaw, sc?, col?, ci? }
 const SIGN_SC = [[0xd83a4a, 0xf4f4e8], [0x3a8ae8, 0xf2c230], [0x5ad06a, 0x0f0f1b], [0xe86a8a, 0xf4f4e8], [0xf2c230, 0x0f0f1b]];
 function makeSign(p, i, grp) {
-  const k = p.sc || 1, ci = p.col ?? p.ci ?? i % SIGN_SC.length, g = new THREE.Group(), [c1, c2] = SIGN_SC[ci], gh = groundH(p.x, p.z), ph = p.y - gh - 1.2 * k;
+  const k = p.sc || 1, ci = p.col ?? p.ci ?? i % SIGN_SC.length, g = new THREE.Group(), [c1, c2] = SIGN_SC[ci], gh = groundH(p.x, p.z, p.y), ph = p.y - gh - 1.2 * k;
   part(g, 4.6 * k, 2.4 * k, .25 * k, c1, 0, 0, 0); part(g, 4.0 * k, .45 * k, .28 * k, c2, 0, .35 * k, 0, false); part(g, 2.6 * k, .3 * k, .28 * k, c2, 0, -.4 * k, 0, false);
   for (const x of [-1.9 * k, 1.9 * k]) part(g, .16 * k, ph, .16 * k, 0x6a6a78, x, -1.2 * k - ph / 2, 0);
   g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw; g.userData.dyn = true; grp.add(g);
@@ -1960,7 +1961,7 @@ function photoCam(dt) {
   if (K.ArrowUp || K.KeyW) PH.dist = Math.max(2.5, PH.dist - dt * 8); if (K.ArrowDown || K.KeyS) PH.dist = Math.min(40, PH.dist + dt * 8);
   if (K.KeyQ) PH.pitch = Math.min(1.45, PH.pitch + r * .6); if (K.KeyE) PH.pitch = Math.max(-.3, PH.pitch - r * .6);
   const t = car.position, cp = Math.cos(PH.pitch), cx = t.x + Math.sin(PH.yaw) * cp * PH.dist, cz = t.z + Math.cos(PH.yaw) * cp * PH.dist;
-  camera.position.set(cx, Math.max(groundH(cx, cz) + .3, t.y + .8 + Math.sin(PH.pitch) * PH.dist), cz); camera.lookAt(t.x, t.y + .8, t.z); sky.position.copy(camera.position);
+  camera.position.set(cx, Math.max(groundH(cx, cz, t.y + 1) + .3, t.y + .8 + Math.sin(PH.pitch) * PH.dist), cz); camera.lookAt(t.x, t.y + .8, t.z); sky.position.copy(camera.position);
 }
 canvas.style.touchAction = 'none';
 canvas.addEventListener('pointerdown', e => { if (!PH) return; PH.ptr.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); PH.pd = 0; });
@@ -2014,7 +2015,7 @@ function flyCam(dt) {
   const f = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), s = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0), u = (K.KeyE || K.Space ? 1 : 0) - (K.KeyQ || K.ControlLeft ? 1 : 0);
   const cp = Math.cos(FLY.pitch), P = camera.position;
   P.x += (-sy * cp * f + cy * s) * v; P.z += (-cy * cp * f - sy * s) * v; P.y += (Math.sin(FLY.pitch) * f + u) * v;
-  P.y = Math.max(P.y, groundH(P.x, P.z) + .5);
+  P.y = Math.max(P.y, groundH(P.x, P.z, P.y) + .5);
   camera.rotation.set(FLY.pitch, FLY.yaw, 0, 'YXZ');
   if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); }
   sky.position.copy(P);
@@ -2035,9 +2036,9 @@ function airSigns(A) {
   const cand = [];
   for (const s of surfs) {
     if (s.k !== 'k' || s.dyn) continue; const top = s.b + s.H; if (top - s.b < 1.8) continue;
-    const ex = s.x + s.s * s.L, ez = s.z + s.c * s.L; if (groundH(ex + s.s * 2.5, ez + s.c * 2.5) > top - 1) continue;
+    const ex = s.x + s.s * s.L, ez = s.z + s.c * s.L; if (groundH(ex + s.s * 2.5, ez + s.c * 2.5, top) > top - 1) continue;
     const d = 7 + (top - s.b) * .3, x = ex + s.s * d, z = ez + s.c * d, y = top + 1.3;
-    if (groundH(x, z) > y - 3.2 || boxes.some(b => b.h > y - 3 && Math.abs(b.x - x) < b.hw + 4 && Math.abs(b.z - z) < b.hd + 4)) continue;
+    if (groundH(x, z, y) > y - 3.2 || boxes.some(b => b.h > y - 3 && !(b.y0 > y + 2) && Math.abs(b.x - x) < b.hw + 4 && Math.abs(b.z - z) < b.hd + 4)) continue;
     cand.push({ x, z, y, yaw: s.yaw });
   }
   const big = A.anchors.filter(a => a.type === 'bigsign').map(a => ({ x: a.x, z: a.z, y: a.y, yaw: a.yaw, sc: 2.6, col: a.col })), free = [];
@@ -2053,7 +2054,7 @@ function buildAirOnce() {
   NAV_AIR = { pieces: A.pieces, zones: AIR_ZONES }; linkPieces(A.pieces, AIR_CIRCUITS); NAV_AIR.first = firstOf(A.pieces, AIR_ZONES);
   buildPorticos(AIR_ZONES, NAV_AIR.first, airGroup);
   AIR.signs = airSigns(A);
-  seedAt('a:jumbo'); AIR.J = makeJumbo({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, drawPoly, mat, RAIL, HULL, addCombo, showTrick, pop, sfx: (...a) => AU.sfx(...a), spawn, V, zc: RUNWAY.zc, S: () => S });
+  seedAt('a:jumbo'); AIR.J = makeJumbo({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, addCombo, showTrick, pop, sfx: (...a) => AU.sfx(...a), spawn, V, zc: RUNWAY.zc, S: () => S });
   bake(airGroup, { geo: BOX, chunk: 160 });
   for (const g of [...cones.filter(c => c.g.parent === airGroup).map(c => c.g), ...AIR.signs.map(s => s.g)]) bake(g, { geo: BOX });
   Math.random = RAND;
