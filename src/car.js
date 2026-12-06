@@ -654,7 +654,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const el = document.createElement('div');
   el.id = 'garage'; el.className = 'hud box'; el.hidden = true;
   const css = document.createElement('style');
-  css.textContent = `#garage{left:max(16px,env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);pointer-events:auto;font-size:11px;line-height:1.4;padding:10px 12px;width:370px;max-height:86vh;overflow:auto;box-sizing:border-box}
+  css.textContent = `#garage{left:max(16px,env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);pointer-events:auto;font-size:11px;line-height:1.4;padding:10px 12px;width:370px;height:min(600px,88vh);overflow:hidden;box-sizing:border-box}#garage:not([hidden]){display:flex;flex-direction:column}#garage .bd{flex:1;min-height:0;overflow:auto}
 #garage .hd{display:flex;gap:6px;align-items:center;margin:0 0 8px}#garage h2{font:400 16px var(--font);color:var(--pink);margin:0;flex:1}#garage .hd button{padding:2px 8px}
 #garage .tb{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px}#garage .tb button{font-size:9px;padding:3px 2px}#garage .tb button.on{background:var(--red);border-color:var(--red)}
 #garage .r{display:grid;grid-template-columns:100px 22px 1fr 22px 34px;align-items:center;gap:4px;margin:2px 0;padding:1px 2px}#garage .r.s{outline:2px solid var(--red)}
@@ -665,7 +665,7 @@ body #garage .sw{display:flex;flex-wrap:wrap;gap:3px}body #garage .sw button{wid
 #garage input{width:100%;box-sizing:border-box;font:400 11px var(--font);padding:3px 6px}
 #garage .tu{display:grid;grid-template-columns:96px 22px 1fr 22px;gap:4px;align-items:center;margin:2px 0;padding:1px 2px}#garage .tu.s{outline:2px solid var(--red)}#garage .bar{letter-spacing:2px;text-align:center;color:var(--red)}
 #garage .ft{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:8px}#garage .ft button{padding:5px}#garage p{margin:8px 0 0;font-size:9px;color:#a8acb8}#garage .lk{color:var(--red)!important}
-body.touch #garage{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;max-height:52vh;padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}body.touch #garage .r,body.touch #garage .tu{grid-template-columns:110px 34px 1fr 34px 34px}body.touch #garage .r button,body.touch #garage .tu button{min-height:30px}body.touch #garage .tb{grid-template-columns:repeat(8,1fr)}body.touch #garage .tb button{font-size:8px;padding:4px 1px}
+body.touch #garage>p:last-child{display:none}body.touch #garage .hd{margin-bottom:4px}body.touch #garage .tb{margin-bottom:4px}body.touch #garage{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;height:58vh;padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}body.touch #garage .r,body.touch #garage .tu{grid-template-columns:110px 34px 1fr 34px 34px}body.touch #garage .r button,body.touch #garage .tu button{min-height:30px}body.touch #garage .tb{grid-template-columns:repeat(8,1fr)}body.touch #garage .tb button{font-size:8px;padding:4px 1px}
 body #garage .tb button,body #garage .hd button,body #garage .tu button,body #garage .ft button{min-height:0}`;
   document.head.append(css); document.body.append(el);
   // combinaciones guardadas (en este navegador)
@@ -682,7 +682,7 @@ body #garage .tb button,body #garage .hd button,body #garage .tu button,body #ga
     const keys = TABS[tab][1], pr = progress(), used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0), locks = [];
     for (const k of keys) if (MODULES[k].v) for (const v of Object.keys(MODULES[k].v)) { const l = lockOf(k, v, pr); if (l) locks.push(nameOf(k, v) + ' · ' + l); }
     el.innerHTML = `<div class="hd"><h2>TALLER</h2><button data-sub="1">MIS COCHES (${presets.length})</button><button data-x="1">✕</button></div>`
-      + '<div class="tb">' + TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab ? 'on' : ''}">${i + 1} ${t[0]}</button>`).join('') + '</div>'
+      + '<div class="tb">' + TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab ? 'on' : ''}">${i + 1} ${t[0]}</button>`).join('') + '</div><div class="bd">'
       + keys.map((k, i) => {
         const M = MODULES[k], s = i === row ? ' s' : '';
         if (M.text) return `<div class="rc${s}"><span class="nm">${M.label}</span><input data-t="${k}" maxlength="${M.text}" value="${esc(C.cfg[k])}" placeholder="SIN TEXTO" autocomplete="off"></div>`;
@@ -696,6 +696,7 @@ body #garage .tb button,body #garage .hd button,body #garage .tu button,body #ga
       + (keys.includes('tDer') ? `<p>PUESTA A PUNTO: ${TUNE_PTS - used} PUNTOS LIBRES · SUBIR UNO OBLIGA A BAJAR OTRO</p>` : '')
       + (keys.includes('cabina') && C.cfg.lunas !== 'claras' && C.cfg.techo !== 'descapotable' && !['serie'].includes(C.cfg.cabina) ? '<p>EL INTERIOR SE VE CON LUNAS CLARAS O DESCAPOTABLE</p>' : '')
       + (locks.length ? '<p class="lk">SE DESBLOQUEA: ' + locks.join(' · ') + '</p>' : '')
+      + '</div>'
       + `<div class="ft"><button data-r="1">ALEATORIO</button><button data-u="1"${hist.length ? '' : ' disabled'}>DESHACER (Z)</button></div>`
       + '<p>G CERRAR · 1-8 PESTAÑA · ↑↓ PIEZA · ←→ CAMBIAR<br>ARRASTRA PARA GIRAR · RUEDA ZOOM · WASD/ESPACIO/Q/E PROBAR · B CLAXON</p>';
   };

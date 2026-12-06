@@ -1,6 +1,6 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
-import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal } from './car.js?v=17';
+import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal } from './car.js?v=18';
 import { makeAudio } from './audio.js?v=8';
 import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=2';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=35';
