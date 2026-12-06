@@ -201,6 +201,20 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       lamp(10, -10); lamp(10, 10);
     } },
     dobla: { t: 'S', f() { anchors.push({ type: 'bend', ...T }); } },
+    giratoria: { t: 'S', f() {   // torre giratoria (la monta src/locuras2.js): rascacielos que gira con una barra en espiral por fuera
+      const [x, z] = W(-18, 2); anchors.push({ type: 'spin', x, z });
+      boxes.push({ x, z, hw: 5.2, hd: 5.2, h: 46, floor: true }, { x, z, hw: 11.5, hd: 11.5, h: 0, floor: false });   // núcleo + reserva del barrido de la espiral
+      ramp(4, -24, 0, 6, 6, 1.4); lamp(16, 12); lamp(16, -12);
+    } },
+    pinball: { t: 'T', noScatter: true, f() {   // barrio pinball (lo anima src/locuras2.js): setas que rebotan y flippers a la salida
+      const Pt = (d, r = 32) => { const a = d * Math.PI / 180; return [32 - r * Math.cos(a), -32 + r * Math.sin(a)]; };
+      ramp(0, -26, 0, 7, 6, 1.8);                                   // lanzador
+      rail(corner(19)); rail(corner(45));                           // guías del pasillo (se grindan)
+      for (const [d, r] of [[22, 38], [33, 26], [47, 37], [60, 27], [72, 38]]) { const [X, Z] = W(...Pt(d, r)); anchors.push({ type: 'bumper', x: X, z: Z }); boxes.push({ x: X, z: Z, hw: 3.2, hd: 3.2, h: 0, floor: false }); }
+      { const [X, Z] = W(25, 0); anchors.push({ type: 'flippers', x: X, z: Z, yaw: WY(Math.PI / 2) }); boxes.push({ x: X, z: Z, hw: 7, hd: 7, h: 0, floor: false }); }
+      for (let d = 4; d < 90; d += 10) { const [x, z] = Pt(d); decoR(.8, .05, .8, d % 20 < 10 ? 0xff4fd8 : 0x40e0ff, x, .05, z, 0, false, true); }   // luces del pasillo
+      building(-22, 22, 18, 18, rnd(30, 60));
+    } },
     obras: { t: 'S', f() {   // obra: andamio con viga-barra que baja a la calle, segundo andamio, conos y palés
       ramp(-12, -24, 0, 7, 9, 4, 0, GR, false); platform(-12, -6, 10, 18, 4);
       for (const x of [-16.6, -7.4]) { deco(.3, .3, 18.4, 0xe8b02e, x, 7, -6, 0, false); for (const z of [-14.6, 2.6]) deco(.4, 7, .4, 0xe8b02e, x, 3.5, z, 0, false); }   // tubos del andamio
@@ -299,7 +313,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   };
   const ASSIGN = {
     parque: { '-1,-1': P.barras, '0,-1': P.hueco, '1,-1': P.terrazas, '1,0': P.piramide, '0,0': P.halfpipe, '-1,0': P.arco, '-1,1': P.escalera, '0,1': P.mega, '1,1': P.aro },
-    centro: { '1,2': C.subida, '2,-2': C.subida, '-1,-2': C.dobla },
+    centro: { '1,2': C.subida, '2,-2': C.subida, '-1,-2': C.dobla, '1,-2': C.giratoria, '-2,-1': C.pinball },
     poligono: { '2,2': Q.tejados, '3,2': Q.torre, '3,3': Q.grua, '2,3': Q.tejadoC },
     puerto: { '-2,-3': H.llegada, '-1,-3': H.muro, '0,-3': H.nave, '1,-3': H.cajas, '2,-3': H.embarque, '2,-4': H.barcoA, '1,-4': H.barcoB, '0,-4': H.barcoC, '-1,-4': H.barcoD, '-2,-4': H.barcoE },
   };
@@ -337,7 +351,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     if (!sea) { floorBlob(FLOOR[zone]); K = .82; arrow(0, -30, 0); if (turn) arrow(30, 0, Math.PI / 2); else arrow(0, 30, 0); K = port ? 1 : K0; }
     const b0 = boxes.length, s0 = surfs.length, r0 = rails.length;
     pc.f();
-    if (!sea) scatter(zone, turn, b0, s0, r0);
+    if (!sea && !pc.noScatter) scatter(zone, turn, b0, s0, r0);
     pieces.push({ zone, idx, n, cell: c, cx, cz, yin, yout, din: [Math.sin(yin), Math.cos(yin)], dout: [Math.sin(yout), Math.cos(yout)], entry, sea, r0, r1: rails.length });
     if (!spawn) { const [x, z] = W(0, -30); spawn = { x, z, yaw: yin }; }
   };
@@ -358,7 +372,16 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   //  - las calles sin paso llevan barras largas DOBLES a lo largo (pasan por encima de los cruces y siguen varias manzanas). Cada una se corta en
   //    tramos alternos: para no perder el grind hay que saltar a la paralela (TRANSFER). O, en tramos sueltos, mobiliario: escalera con
   //    barandillas, banco-bordillo, quiosco o coche aparcado con trampolín
+  function lk0(a, b) { return (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])) ? a + '|' + b : b + '|' + a; }
   const pieceOf = c => pieces.find(p => p.cell[0] === c[0] && p.cell[1] === c[1]);
+  // canal del puerto con puente levadizo (calle x = -40, del muelle hacia el norte); el paso del circuito que lo cruza no lleva enlace: lo cruza el puente
+  const CANAL = { x0: -48, x1: -32, z0: -283, z1: -214, bz: -240, bw: 10, skip: lk0([-1, -3], [0, -3]) };
+  anchors.push({ type: 'canal', ...CANAL });
+  const RES = [[CANAL.x0 - 4, CANAL.z0, CANAL.x1 + 4, CANAL.z1 + 2]];   // rectángulos reservados (las calles no ponen nada ahí)
+  setT(0, 0, 0, 1, 1, 0);
+  for (const x of [CANAL.x0 - .8, CANAL.x1 + .8]) for (const [a, b] of [[-279, CANAL.bz - CANAL.bw / 2 - 3], [CANAL.bz + CANAL.bw / 2 + 3, -217]]) rail([[x, a, 1], [x, b, 1]], false, true);   // barras en las orillas (cortadas en el puente)
+  for (const x of [CANAL.x0 - .3, CANAL.x1 + .3]) B.box(.6, .25, CANAL.z1 - CANAL.z0, 0x6a6e76, x, .12, (CANAL.z0 + CANAL.z1) / 2, 0, false);   // bordillo del canal
+  B.box(CANAL.x1 - CANAL.x0 + 1.2, .25, .6, 0x6a6e76, (CANAL.x0 + CANAL.x1) / 2, .12, CANAL.z1 + .3, 0, false);
   const laneNear = (x, z, m = 3.6) => LANES.some(({ h }) => (Math.abs(Math.abs(x) - h) < m && Math.abs(z) <= h + m) || (Math.abs(Math.abs(z) - h) < m && Math.abs(x) <= h + m));
   // ¿choca un rectángulo (centro, giro, medias medidas lateral/longitudinal) con algo ya construido, con el carril del tráfico o con el borde?
   function footBusy(cx, cz, rho, hw, hl, pad = .8) {
@@ -370,7 +393,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     const Ox = list.filter(o => o.x > x0 - 2 && o.x < x1 + 2 && o.z > z0 - 2 && o.z < z1 + 2), Cx = cones.filter(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1);
     for (let u = -hw; u <= hw + 1e-6; u += Math.min(1.5, hw || 1.5)) for (let v = -hl; v <= hl + 1e-6; v += 1.5) {
       const X = cx + u * c + v * s, Z = cz - u * s + v * c;
-      if (laneNear(X, Z) || Math.abs(X) > 266 || Math.abs(Z) > 266) return true;
+      if (laneNear(X, Z) || Math.abs(X) > 266 || Math.abs(Z) > 266 || RES.some(([a, b, c2, d]) => X > a && X < c2 && Z > b && Z < d)) return true;
       for (const b of Bx) if (Math.abs(X - b.x) < b.hw + pad && Math.abs(Z - b.z) < b.hd + pad) return true;
       for (const q of Sx) { const dx = X - q.x, dz = Z - q.z, uu = dx * q.s + dz * q.c, vv = dx * q.c - dz * q.s; if (uu > -pad && uu < q.end + pad && Math.abs(vv) < q.w / 2 + pad) return true; }
       for (const r of Rx) for (const g of r.segs) { const t = clamp((X - g.ax) * g.dx + (Z - g.az) * g.dz, 0, g.len); if (Math.hypot(X - g.ax - g.dx * t, Z - g.az - g.dz * t) < 1.2 + pad) return true; }
@@ -380,7 +403,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     return false;
   }
   // pasos del circuito entre celdas vecinas de tierra (los barcos van por cable)
-  const links = new Map(), lk = (a, b) => (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])) ? a + '|' + b : b + '|' + a;
+  const links = new Map(), lk = lk0;
   const addLink = (a, b) => { if (!a || !b || a[1] < -3 || b[1] < -3 || Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return; links.set(lk(a, b), { from: a, to: b }); };
   for (const [zone, cir] of Object.entries(CIRCUITS)) { if (zone === 'spurs') continue; const cs = cir.cells; cs.forEach((c, k) => addLink(c, k < cs.length - 1 ? cs[k + 1] : cir.closed ? cs[0] : cir.next)); }
   CIRCUITS.spurs.cells.forEach((c, k) => addLink(c, CIRCUITS.spurs.to[k]));
@@ -422,7 +445,25 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const lines = [];
   for (let i = -3; i <= 2; i++) lines.push({ vert: true, C: i * CELL + 40, segs: [-3, -2, -1, 0, 1, 2, 3].map(j => ({ a: [i, j], b: [i + 1, j], S: j * CELL })) });
   for (let j = -3; j <= 2; j++) lines.push({ vert: false, C: j * CELL + 40, segs: [-3, -2, -1, 0, 1, 2, 3].map(i => ({ a: [i, j], b: [i, j + 1], S: i * CELL })) });
-  for (const g of links.values()) linkConn(g);
+  // monorraíl: viga a 5,5 m sobre las calles de ±127 (fuera del carril del tráfico), pilares que no tapan los pasos y dos estaciones elevadas
+  const TRACK = ringPath(127, 1, 12), TRK_H = 5.5;
+  anchors.push({ type: 'train', h: TRK_H });
+  {
+    setT(0, 0, 0, 1, 1, 0);
+    const nearLink = (x, z) => [...links.values()].some(({ from, to }) => { const mx = (from[0] + to[0]) / 2 * CELL, mz = (from[1] + to[1]) / 2 * CELL, dx = to[0] - from[0], dz = to[1] - from[1], a = (x - mx) * dx + (z - mz) * dz, l = Math.abs((x - mx) * dz - (z - mz) * dx); return Math.abs(a) < 30 && l < 8; });
+    for (const g of TRACK.segs) B.box(1.6, .7, g.len + .3, 0x3a3a46, g.ax + g.dx * g.len / 2, TRK_H - .35, g.az + g.dz * g.len / 2, Math.atan2(g.dx, g.dz));
+    for (let s0 = 6; s0 < TRACK.len; s0 += 16) {
+      const p = pathAt(TRACK, s0); if (nearLink(p.x, p.z)) continue;
+      boxes.push({ x: p.x, z: p.z, hw: .45, hd: .45, h: TRK_H - .7, floor: false }); B.box(.9, TRK_H - .7, .9, 0x5a5e66, p.x, (TRK_H - .7) / 2, p.z);
+    }
+    for (const sx of [1, -1]) {   // estaciones: andén a 7,5 m junto a la vía (desde ahí se salta al techo del tren) y rampa de subida
+      const x = sx * 123, hP = 7.5;
+      if (footBusy(x, -5, 0, 2.5, 22)) continue;
+      setT(x, 0, 0, 1, 1, 0); platform(0, 6, 4, 20, hP); ramp(0, -26, 0, 4, 16, hP, 0, GR, false);
+      decoR(.3, 2.6, 20, 0xd83a4a, -sx * 1.8, hP + 1.3, 6, 0, false); decoR(4.2, .3, 20.2, 0xf2c230, 0, hP + 2.7, 6, 0, false);   // marquesina
+    }
+  }
+  for (const g of links.values()) if (lk(g.from, g.to) !== CANAL.skip) linkConn(g);
   const railPts = (P, o, a, b, h) => { const pts = []; for (let s = a; s < b; s += 3) pts.push([...P(o, s), h(s)]); pts.push([...P(o, b), h(b)]); return pts; };
   function longRails(ln, P, k0, k1, pr) {   // barras dobles de varias manzanas: suben a 3,7 m sobre cada cruce (se pasa por debajo)
     setT(0, 0, 0, 1, 1, 0);
