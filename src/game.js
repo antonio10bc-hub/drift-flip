@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=16';
 import { makeAudio } from './audio.js?v=7';
 import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=2';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=33';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=34';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
@@ -952,7 +952,8 @@ function step(dt) {
     g.time += dt;
     const cp = V(q.x, q.h + .1, q.z);
     for (let i = 0; i < 3; i++) spawn(i ? 0xffe070 : 0xffffff, cp, V(-S.vx * .25 + rnd(-3, 3), rnd(1, 5), -S.vz * .25 + rnd(-3, 3)), .35, .13, { g: 22, basic: true });
-    if (balStep(g, dt, sIn, 1 + g.time * .1 + g.spd / 60)) {   // perdió el equilibrio: cae hacia ese lado
+    const ck = r.np && !r.metal && !r.boss && !r.moving ? .5 : 1;   // cables (largos, sin postes): el equilibrio se va al rojo la mitad de rápido
+    if (balStep(g, dt, sIn, ck * (1 + g.time * .1 * ck + g.spd / 60))) {   // perdió el equilibrio: cae hacia ese lado
       const k = Math.sign(g.bal) * 6; S.vx += r.vx || 0; S.vz += r.vz || 0; S.grind = null; S.vy = 4; S.railCd = .5; S.vx += rx * k; S.vz += rz * k;
       S.trauma = .8; loseCombo(); pop('¡TE CAÍSTE!', '#ff1f3d'); AU.sfx('grindFall');
     } else if (pressed.Space) {   // bajarse de la barra
@@ -1869,6 +1870,9 @@ seedAt('g:ex'); EX = (() => {
     m.position.set(p.x, p.h + 1.9, p.z); m.visible = !got.has(i); world.add(m);
     return { ...p, i, m, y: p.h + 1.9, cat: i === catI, key: -1 };
   });
+  // aviso para quien edita el mapa: carteles congelados sin su rampa debajo y letras sin su barra (pasa si se cambia una pieza)
+  for (const s of free) if (!sc.some(c => Math.hypot(c.x - s.x, c.z - s.z) < 3)) console.warn('Drift Flip: cartel congelado sin su rampa en', s.x.toFixed(1), s.z.toFixed(1), '(src/fixed.js)');
+  letters.forEach(L => { if (!L.cat && L.i && !rails.some(r => { const n = railNear(r, L.x, L.z); return n && n.d < 1.5 && Math.abs(n.h - L.h) < 1.5; })) console.warn('Drift Flip: letra', WORD[L.i], 'congelada sin su barra en', L.x.toFixed(1), L.z.toFixed(1), '(src/fixed.js)'); });
   const elL = document.createElement('small'); elL.id = 'lets'; $('pts').append(elL);
   const hudL = () => { elL.innerHTML = [...WORD].map((c, i) => `<i${got.has(i) ? ' class="g"' : ''}>${c}</i>`).join(''); };
   hudL();

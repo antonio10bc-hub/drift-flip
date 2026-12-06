@@ -276,7 +276,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       solid(20, 14, 4, 0xd83a4a, 0, 11, 6); const [ax, az] = Wr(0, 0), [bx, bz] = Wr(1, 0); boxes.at(-1).turn = [Math.round(bx - ax), Math.round(bz - az)];   // pared de giro (cara en z = 9)
       for (const y of [9, 15]) decoR(20.1, .8, 4.1, 0xf4f4e8, 0, y, 11, 0, false);
       for (const cx of [-7, -1, 5]) for (let k = -3; k <= 3; k++) decoR(.7, .7, .2, 0xf2c230, cx - Math.abs(k) * .5, 12 + k * .5, 8.88, 0, false, true);   // flechas: hacia el trampolín
-      const [sx, sz] = W(33, 5); anchors.push({ type: 'bigsign', x: sx, z: sz, y: 3.3, yaw: WY(Math.PI / 2) });   // cartel gigante en medio de la calle: se cae del tejado y se atraviesa (lo monta game.js)
+      const [sx, sz] = W(30, 5); anchors.push({ type: 'bigsign', x: sx, z: sz, y: 3.3, yaw: WY(Math.PI / 2) });   // cartel gigante en medio de la calle: se cae del tejado y se atraviesa (lo monta game.js)
       PF.noLinkOut = true;   // la calle de salida queda libre para el cartel
       chimney(-21, 20, 30); drums(-22, -22);
     } },
@@ -320,7 +320,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       ramp(18.2, 0, Math.PI / 2, 6, 4, 1.4, 5.2, CR); rail([[6, -7.5, 6.2], [18, -7.5, 6.2], [25, -7.5, 1.4]]);
       { const [x, z] = W(-14, 0); PF.entry = { x, z, yaw: WY(Math.PI / 2) }; } arrow(-11, 0, Math.PI / 2);   // la salida del puerto, delante de la rampa
       PF.exitAt = W(25, 0); PF.linkKind = 'puente';   // barra-puente de la calle alineada con el funbox y el hueco del muro
-      cblock(-16, 16, 1, 2, 1, true); crates(4, 18); drums(-20, -20);
+      cblock(-16, 16, 1, 2, 1, true); crates(4, 18);   // (sin bidones: ahí caen los cables del último barco)
     } },
     muro: { t: 'S', f() {   // dos paredes de 21 m a 6 m: salta de una a otra; arriba hay una barra
       cblock(-5.5, 0, 2, 6, 8, false, false); boxes.at(-1).top = true; cblock(5.5, 0, 2, 6, 8, false, false); boxes.at(-1).top = true; ramp(0, -26, 0, 5, 5, 1.6);   // top: se puede caer encima (y siguen siendo pared de wallride)
@@ -559,15 +559,15 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   seedAt('cables');
   setT(0, 0, 0, 1, 1, 0);
   const cable = pts => rail(pts, true, true), kick = (x, z, yaw) => ramp(x, z, yaw, 5, 5, 1.2, 10.5, [0xe8ecf0, 0xc8ccd0]);
-  cable([[162.5, -238, 11.8], [170, -238, 19], [176, -246, 20], [178, -258, 20.4], [178, -290, 18], [178, -304, 13], [178, -312, 12]]);   // embarque → barco A
+  cable([[162.5, -238, 11.8], [170, -238, 19], [176, -246, 20], [178, -258, 20.4], [178, -290, 18], [178, -300, 15], [177, -306, 13.4], [174, -310.5, 12.5], [170, -312, 12.1], [165, -312, 12]]);   // acaba mirando al oeste, hacia el salto   // embarque → barco A
   for (const x of [160, 80, 0, -80]) { kick(x - 14, -312, -Math.PI / 2); cable([[x - 21, -312, 12.4], [x - 40, -312, 16.5], [x - 58, -312, 12.2]]); }   // barco → barco (hacia el oeste)
-  kick(-158, -312, -Math.PI / 2); cable([[-165, -312, 12.4], [-172, -311, 13.5], [-177, -307, 14.5], [-179, -300, 15], [-179, -284, 14], [-179, -268, 6], [-179, -258, 1.3]]);   // último barco → tierra
+  kick(-158, -312, -Math.PI / 2); cable([[-165, -312, 12.4], [-172, -311, 13.5], [-177, -307, 14.5], [-179, -300, 15], [-180, -284, 13], [-181, -268, 8], [-181, -262, 5.5], [-180, -254, 3.5], [-177, -248, 2.2], [-172, -244.5, 1.5], [-168, -243, 1.3]]);   // último barco → tierra: acaba mirando al este, hacia el funbox de la salida
   // carril sur de los barcos (z = -330, lado contrario al de siempre): cada salto tiene dos cables y eliges izquierda o derecha
   const kickS = (x, z) => ramp(x, z, -Math.PI / 2, 3.4, 5, 1.2, 10.5, [0xe8ecf0, 0xc8ccd0]);
   cable([[162.5, -242, 11.8], [170, -242, 19], [182, -250, 20], [186, -262, 20.4], [186, -300, 20], [184, -318, 15], [180, -326, 12.6], [176, -330, 12]]);   // embarque → barco A (sur)
   for (const x of [160, 80, 0]) { kickS(x - 14, -330); cable([[x - 21, -330, 12.4], [x - 40, -330, 16.5], [x - 58, -330, 12.2]]); }
   cable([[-104, -326, 16.2], [-120, -327, 17.5], [-138, -330, 12.2]]);   // ferry: desde el salto de su cubierta alta
-  kickS(-158, -330); cable([[-165, -330, 12.4], [-172, -330, 13.5], [-180, -326, 14.5], [-185, -318, 15], [-185, -284, 14], [-185, -268, 6], [-185, -258, 1.3]]);   // último barco → tierra (sur)
+  kickS(-158, -330); cable([[-165, -330, 12.4], [-172, -330, 13.5], [-180, -326, 14.5], [-186, -318, 15], [-187, -300, 15], [-188, -284, 13], [-188, -268, 8], [-188, -256, 5], [-186, -246, 3], [-181, -239, 1.8], [-174, -237, 1.3]]);   // último barco → tierra (sur), también hacia el funbox
   // muelle y mar
   B.box(560, .05, 18, 0x9aa0a4, 0, .02, -273, 0, false);
   for (let k = -270; k < 270; k += 4) B.box(2, .4, .5, (k / 4) % 2 ? 0x1a1a24 : 0xe8c870, k, .2, -282.8, 0, false);
