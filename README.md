@@ -60,4 +60,6 @@ Caer sobre una barra amarilla la grinda. El apoyo depende de cómo caes: si la b
 - `index.html`: HUD y pantalla de inicio.
 - `src/game.js`: render, ciudad/skatepark, física, trucos, grind, VFX y sonido. Los parámetros de conducción están al principio de `step()` (VMAX, ACC, agarre).
 
+Reglas de diseño de mapas: [DISENO.md](DISENO.md).
+
 Local: `python3 -m http.server 8000`
