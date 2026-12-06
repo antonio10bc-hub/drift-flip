@@ -16,6 +16,10 @@ export const ISLANDS = [
 ];
 
 export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }) {
+  // encuadre: el diorama elegido a 38° (mirando a cámara), elegido algo más grande que el resto, y el globo desplazado en pantalla
+  // hacia el hueco que deja el póster rojo de la izquierda (en vertical, hacia arriba, encima del póster de abajo)
+  const V = { tlat: 38, cam: [0, 30, 108], look: [0, -3, 0], fov: 46, ds: .42, others: .8, selS: 1.12, sink: -1 };
+  const tall = () => innerWidth < innerHeight, offNow = () => tall() ? [0, -.17] : [.2, 0], camK = () => tall() ? 2.5 : 1;   // en vertical, cámara más lejos para que quepa el globo
   const O = new THREE.Vector3(0, 0, 7000);   // lejos de todo: debajo solo hay cielo
   const root = new THREE.Group(); root.position.copy(O); root.visible = false; scene.add(root);
   let seed = 7; const R = () => { seed = seed * 16807 % 2147483647; return (seed - 1) / 2147483646; }, rr = (a, b) => a + R() * (b - a), pk = a => a[R() * a.length | 0];
@@ -25,8 +29,10 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
 
   // ---------- peana del diorama: el suelo del mapa, un canto de color y una base de madera oscura ----------
   function rock(g, w, d, top, edge) {
-    bx(g, w, 1.4, d, top, 0, -.7, 0); bx(g, w + .4, 1.2, d + .4, edge, 0, -2, 0);
-    bx(g, w + 2, 2.4, d + 2, 0x5a3e2e, 0, -3.8, 0); bx(g, w + 2.3, .5, d + 2.3, 0xc89a4a, 0, -2.75, 0, 0, false);
+    // peana de tierra: falda de césped y arbustos que se funde con el globo y un cuerpo de roca que se mete en la esfera
+    void edge; bx(g, w, 1.4, d, top, 0, -.7, 0);
+    bx(g, w + 3, 1.2, d + 3, 0x6ab85a, 0, -1.2, 0); bx(g, w + 7, 1.2, d + 7, 0x5aa84a, 0, -2.4, 0); bx(g, w + 2, 14, d + 2, 0x8a7a5a, 0, -9, 0);
+    for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, rx = (w / 2 + 4.5) * Math.cos(a), rz = (d / 2 + 4.5) * Math.sin(a); bx(g, 2.2, 2.6, 2.2, k % 3 ? 0x3f8f3a : 0x4f9a4a, clamp(rx, -w / 2 - 2.5, w / 2 + 2.5), -.6, clamp(rz, -d / 2 - 2.5, d / 2 + 2.5)); }
   }
   // ---------- CIUDAD ----------
   function city(g) {
@@ -140,7 +146,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     anim.push((t, dt) => { for (const d of drops) { d.t += dt; if (d.t > 3) { d.t = 0; d.x = x + rr(-w / 2, w / 2); } d.o.position.set(d.x, -d.t * d.t * 3.4, z + .6 + d.t * .4); d.o.visible = d.t < 2.8; } });
   }
   // ---------- el globo: esfera de vóxeles con océanos, playas, continentes con relieve, montañas nevadas y polos ----------
-  const D2R = Math.PI / 180, GR = 34, VS = 1.7, DS = .42;
+  const D2R = Math.PI / 180, GR = 34, VS = 1.7, DS = V.ds;
   const dirOf = (lat, lon) => new THREE.Vector3(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon));
   const spots = ISLANDS.map(I => dirOf(I.lat * D2R, I.lon * D2R));
   const noise = v => .5 * Math.sin(2.1 * v.x + 1.3 * v.z + .5) + .38 * Math.sin(3.7 * v.y - 2.2 * v.x + 1.1) + .27 * Math.sin(5.3 * v.z + 4.1 * v.y - .7) + .16 * Math.sin(9.1 * v.x - 7.3 * v.z + 2.3) + .1 * Math.sin(13 * v.y + 11 * v.x);
@@ -151,12 +157,12 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
       const d = Math.hypot(x, y, z); if (d > GR || d <= GR - VS * 1.05) continue;
       v.set(x, y, z).divideScalar(d);
       const near = Math.max(...spots.map(q => q.dot(v)));
-      let n = noise(v); if (near > .965) n = Math.max(n, .14);   // bajo cada diorama, tierra llana
+      let n = noise(v); if (near > .93) n = Math.max(n, .14);   // bajo cada diorama, tierra llana
       let c, up = 0, top = null;
       if (Math.abs(v.y) > .9) { c = 0xf4f8fc; up = n > 0 ? 1 : 0; top = 0xffffff; }
       else if (n < -.05) c = n < -.38 ? 0x2a62a0 : 0x3a86c4;
       else if (n < .06) c = 0xe8d8a0;
-      else if (n < .3 || near > .965) { c = 0x6ab85a; up = 1; top = n < .18 ? 0x6ab85a : 0x5aa84a; }
+      else if (n < .3 || near > .93) { c = 0x6ab85a; up = 1; top = n < .18 ? 0x6ab85a : 0x5aa84a; }
       else if (n < .58) { c = 0x5aa84a; up = 2; top = 0x3f8f3a; }   // bosque
       else if (n < .9) { c = 0x5aa84a; up = 2; top = 0x9a8460; }    // colinas
       else { c = 0x5aa84a; up = 3; top = 0xf4f4f8; }                // picos nevados (pocos)
@@ -193,7 +199,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   const isl = ISLANDS.map((I, i) => {
     const p = spots[i], la = I.lat * D2R, lo = I.lon * D2R, g = new THREE.Group(); globe.add(g);
     const Z = new THREE.Vector3(Math.sin(la) * Math.sin(lo), -Math.cos(la), Math.sin(la) * Math.cos(lo)).normalize(), X = new THREE.Vector3().crossVectors(p, Z);   // +z del diorama: hacia el sur (abajo en pantalla)
-    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, p, Z)); g.position.copy(p).multiplyScalar(GR + VS * 1.2);
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, p, Z)); g.position.copy(p).multiplyScalar(GR + VS * 1.2 + V.sink);
     const body = new THREE.Group(); body.scale.setScalar(DS); g.add(body); BUILD[I.id](body, I); bake(body, { geo: BOX });
     const hit = new THREE.Mesh(new THREE.BoxGeometry(I.w * DS + 2, 12, I.d * DS + 2), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 3; hit.userData.i = i; g.add(hit);
     const sel = dyn(g, 0, -.4, 0); const r = Math.max(I.w, I.d) * DS * .68;
@@ -227,9 +233,9 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   function select(i) { st.i = i; st.card?.(isl[i].I, i); }
   function confirm() { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } st.go = { t: 0, id: I.id }; }
   // giro del globo que pone el punto (lat, lon) delante y un poco arriba (encima de la tarjeta)
-  const TLAT = 56 * D2R, qx = new THREE.Quaternion(), qy = new THREE.Quaternion(), qs = new THREE.Quaternion(), qT = new THREE.Quaternion(), XA = new THREE.Vector3(1, 0, 0), YA = new THREE.Vector3(0, 1, 0);
+  const TLAT = V.tlat * D2R, qx = new THREE.Quaternion(), qy = new THREE.Quaternion(), qs = new THREE.Quaternion(), qT = new THREE.Quaternion(), XA = new THREE.Vector3(1, 0, 0), YA = new THREE.Vector3(0, 1, 0);
   const faceQ = (I, sway) => { qy.setFromAxisAngle(YA, -I.lon * D2R + sway); qx.setFromAxisAngle(XA, I.lat * D2R - TLAT); return qT.copy(qx).multiply(qy); };
-  const tmp = new THREE.Vector3(), wp = new THREE.Vector3(), nrm = new THREE.Vector3(), CAM = new THREE.Vector3(0, 46, 164), LOOK = new THREE.Vector3(0, -3, 0);
+  const tmp = new THREE.Vector3(), wp = new THREE.Vector3(), nrm = new THREE.Vector3(), CAM = new THREE.Vector3(...V.cam), LOOK = new THREE.Vector3(...V.look);
   function step(dt) {
     st.t += dt; const t = st.t;
     for (const a of anim) a(t, dt);
@@ -238,20 +244,22 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     globe.quaternion.slerp(faceQ(cur.I, st.go ? 0 : Math.sin(t * .22) * .14), Math.min(1, dt * (st.go ? 6 : 2.6)));
     isl.forEach((s, k) => {
       const on = k === st.i, hv = k === st.hov && !on;
-      s.lift += ((on ? 1.6 : hv ? .7 : 0) - s.lift) * Math.min(1, dt * 5); s.body.position.y = s.lift + Math.sin(t * 1.4 + k) * .12;
+      s.lift += ((on ? 1.6 : hv ? .7 : 0) - s.lift) * Math.min(1, dt * 5); s.body.position.y = s.lift + Math.sin(t * 1.4 + k) * .12; const sc = DS * (on ? V.selS : V.others); s.body.scale.setScalar(s.body.scale.x + (sc - s.body.scale.x) * Math.min(1, dt * 6));
       s.sel.visible = on; if (on) s.sel.rotation.y = t * .5;
     });
     cur.g.getWorldPosition(wp); nrm.copy(wp).sub(O).normalize();
     pin.position.copy(wp).sub(O).addScaledVector(nrm, 13 + Math.sin(t * 2.2) * .6); pin.rotation.y = t * 1.6;
-    let camT = tmp.copy(CAM), lookT = LOOK, k = Math.min(1, dt * 2.4), fov = 46;
+    let camT = tmp.copy(CAM).multiplyScalar(camK()), lookT = LOOK, k = Math.min(1, dt * 2.4), fov = V.fov;
     if (st.go) {   // confirmado: la cámara se lanza hacia el diorama y destello
       st.go.t += dt; const g = ease(Math.min(1, st.go.t / .9)), dp = wp.clone().sub(O);
-      camT = CAM.clone().lerp(dp.clone().addScaledVector(nrm, 16).add(new THREE.Vector3(0, 4, 0)), g); lookT = LOOK.clone().lerp(dp, g); k = Math.min(1, dt * 7); fov = 46 - 10 * g;
+      camT = CAM.clone().multiplyScalar(camK()).lerp(dp.clone().addScaledVector(nrm, 16).add(new THREE.Vector3(0, 4, 0)), g); lookT = LOOK.clone().lerp(dp, g); k = Math.min(1, dt * 7); fov = V.fov - 10 * g;
       if (st.go.t > .9 && !st.go.done) { st.go.done = true; const id = st.go.id; setTimeout(() => { st.go = null; st.onPick?.(id); }, 30); }
     }
     st.cam.lerp(camT, k); st.look.lerp(lookT, k);
     camera.position.copy(st.cam).add(O); camera.lookAt(st.look.x + O.x, st.look.y + O.y, st.look.z + O.z);
-    if (Math.abs(camera.fov - fov) > .01) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
+    if (Math.abs(camera.fov - fov) > .01) camera.fov += (fov - camera.fov) * Math.min(1, dt * 6);
+    // desplazamiento en pantalla (sin mover la cámara ni cambiar la perspectiva); al confirmar vuelve al centro para el zoom
+    camera.updateProjectionMatrix(); { const off = offNow(), gk = st.go ? 1 - ease(Math.min(1, st.go.t / .9)) : 1, E = camera.projectionMatrix.elements; E[8] = -off[0] * 2 * gk; E[9] = off[1] * 2 * gk; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
     sky.position.copy(camera.position);
     return st.go ? clamp(st.go.t / .9, 0, 1) : 0;
   }

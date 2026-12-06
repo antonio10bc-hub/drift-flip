@@ -246,29 +246,33 @@ button:focus-visible,input:focus-visible,[data-z]:focus-visible{outline:3px soli
 #sel .top h1{margin:0;font:400 clamp(30px,5.4vw,58px)/1 var(--font);color:var(--ink);transform:skewX(-10deg);text-shadow:5px 5px 0 var(--red)}
 #sel .top h1::after{content:'ドリフト・フリップ';display:block;font-size:12px;color:var(--red);text-shadow:none;letter-spacing:.25em;margin-top:4px}
 #sel .top p{margin:10px 0 0;display:inline-block;background:var(--ink);color:#fff;font-size:12px;padding:6px 12px;letter-spacing:.2em;transform:skewX(-10deg)}
-#sel .card{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(580px,94vw);background:var(--paper);border:4px solid var(--ink);box-shadow:8px 8px 0 var(--red);padding:12px 16px 12px;pointer-events:auto;box-sizing:border-box;background-image:radial-gradient(circle,rgba(0,0,0,.06) 1px,transparent 1.5px);background-size:6px 6px}
-#sel .kana{display:block;color:var(--red);font-size:12px;letter-spacing:.3em}
-#sel h2{margin:3px 0 6px;font:400 clamp(22px,3.6vw,34px)/1 var(--font);transform:skewX(-8deg)}
-#sel .desc{margin:0;font-size:11px;line-height:1.5;color:#333}
-#sel .stats{margin:6px 0 10px;font-size:11px;color:var(--red)}
+/* la ficha es un póster rojo cortado en diagonal a la izquierda (kana gigante, nombre enorme, JUGAR en tinta); el globo, a la derecha */
+#sel .top{z-index:1}#sel .top h1{text-shadow:5px 5px 0 #fff}#sel .top h1::after{color:#fff}
+#sel .card{position:absolute;left:0;top:0;bottom:0;width:min(560px,42vw);background:var(--red);color:#fff;border-right:6px solid var(--ink);clip-path:polygon(0 0,100% 0,78% 100%,0 100%);padding:200px 120px max(40px,env(safe-area-inset-bottom,0px)) max(28px,env(safe-area-inset-left,0px));pointer-events:auto;box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-end;background-image:radial-gradient(circle,rgba(0,0,0,.08) 1px,transparent 1.5px);background-size:6px 6px}
+#sel .kana{display:block;color:#fff;font-size:clamp(40px,6vw,90px);line-height:1;opacity:.35}
+#sel h2{margin:3px 0 8px;font:400 clamp(30px,3.8vw,58px)/1 var(--font);color:#fff;transform:skewX(-8deg);text-shadow:5px 5px 0 var(--ink)}
+#sel .desc{margin:0;font-size:12px;line-height:1.5;color:#fff}
+#sel .stats{margin:8px 0 12px;font-size:11px;color:var(--ink)}#sel .card.lock .stats{display:none}
 #sel .row{display:flex;gap:8px}
 #sel button{font:400 14px/1 var(--font);border:3px solid var(--ink);background:#fff;color:var(--ink);box-shadow:3px 3px 0 var(--ink);padding:10px 14px;cursor:pointer;min-height:42px;transition:transform .1s ease-out,box-shadow .1s ease-out}
-#sel button.go{flex:1;background:var(--red);color:#fff;font-size:18px}
+#sel button.go{flex:1;background:var(--ink);color:#fff;font-size:18px}
 #sel button:active{transform:translate(3px,3px);box-shadow:none}
-#sel button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-#sel .card.lock button.go{background:#9a9a9a;cursor:not-allowed}
-#sel .card.lock::after{content:'PRÓXIMAMENTE';position:absolute;right:14px;top:-18px;border:3px solid var(--red);color:var(--red);padding:5px 9px;font-size:13px;transform:rotate(8deg);background:rgba(255,255,255,.9)}
-#sel .card.nope{animation:nope .35s}
-@keyframes nope{20%,60%{transform:translateX(calc(-50% - 8px))}40%,80%{transform:translateX(calc(-50% + 8px))}}
-#sel .dots{display:flex;gap:6px;justify-content:center;margin-top:10px}#sel .dots i{width:9px;height:9px;background:#ddd;border:2px solid var(--ink)}#sel .dots i.on{background:var(--red)}
-#sel .hint{position:absolute;right:max(18px,env(safe-area-inset-right,0px));top:max(18px,env(safe-area-inset-top,0px));margin:0;background:rgba(255,255,255,.9);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--red);padding:7px 10px;font-size:11px;line-height:1.6;text-align:right}
+#sel button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#sel .card.lock button.go{background:#555;cursor:not-allowed}
+#sel .card.lock::after{content:'PRÓXIMAMENTE';order:-1;align-self:flex-start;margin-bottom:14px;border:3px solid #fff;color:#fff;padding:5px 9px;font-size:13px;transform:rotate(-6deg)}
+#sel .card.nope .row{animation:nope .35s}
+@keyframes nope{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+#sel .dots{display:flex;gap:6px;margin-top:10px}#sel .dots i{width:9px;height:9px;background:rgba(255,255,255,.35);border:2px solid var(--ink)}#sel .dots i.on{background:#fff}
+#sel .hint{position:absolute;right:max(18px,env(safe-area-inset-right,0px));bottom:max(14px,env(safe-area-inset-bottom,0px));margin:0;background:rgba(255,255,255,.7);border:2px solid var(--ink);padding:5px 8px;font-size:10px;line-height:1.6;text-align:right}
 #sel [data-s=back]{display:none}#sel.back [data-s=back]{display:block}
 #selfl{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:8}
 #selfl.go{animation:selfl .7s ease-out forwards}
 @keyframes selfl{from{opacity:1}to{opacity:0}}
 body.sel .hud,body.sel #tc,body.sel #keys{display:none!important}
+/* en vertical el póster pasa abajo, cortado en diagonal por arriba (el globo sube: selector.js) */
+@media (max-aspect-ratio:1/1){#sel .card{top:auto;width:100%;height:auto;border-right:0;border-top:6px solid var(--ink);clip-path:polygon(0 28px,100% 0,100% 100%,0 100%);padding:50px 18px max(18px,env(safe-area-inset-bottom,0px))}#sel .kana{font-size:44px}#sel h2{font-size:34px}#sel .card.lock::after{position:absolute;top:44px;right:18px;margin:0}#sel .hint{display:none}}
 @media (max-width:640px){#sel .hint{display:none}#sel .top h1{font-size:30px}}
-@media (max-height:520px){#sel .hint,#sel .desc,#sel .top p{display:none}#sel .top h1{font-size:26px}#sel .top h1::after{font-size:9px}#sel .card{padding:8px 12px;width:min(460px,70vw)}#sel h2{font-size:20px;margin:2px 0 2px}#sel .stats{margin:2px 0 6px}#sel button{min-height:34px;padding:6px 10px}#sel button.go{font-size:15px}#sel .dots{margin-top:6px}}
+@media (max-height:520px) and (min-aspect-ratio:1/1){#sel .hint,#sel .desc,#sel .top p{display:none}#sel .top h1{font-size:26px}#sel .top h1::after{font-size:9px}#sel .card{width:min(420px,46vw);padding:90px 70px 12px 18px}#sel .kana{font-size:30px}#sel h2{font-size:26px;margin:2px 0 2px}#sel .stats{margin:2px 0 6px}#sel button{min-height:34px;padding:6px 10px}#sel button.go{font-size:15px}#sel .dots{margin-top:6px}#sel .card.lock::after{font-size:11px;margin-bottom:6px}}
 /* ventana de instrucciones compacta: tres columnas y, si aun así no cabe, se escala (fitStart en game.js) */
 #start{overflow:auto}#start>div{width:min(1120px,96vw);max-height:none;overflow:visible;padding:14px 18px;margin:auto}
 #start>div::before{margin:-14px -18px 10px;padding:5px 10px;font-size:10px}
@@ -380,8 +384,8 @@ body.sel .hud,body.sel #tc,body.sel #keys{display:none!important}
 </div>
 <div id="selfl"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
-<script type="module" src="src/game.js?v=65"></script>
-<script type="module" src="src/touch.js?v=65"></script>
+<script type="module" src="src/game.js?v=66"></script>
+<script type="module" src="src/touch.js?v=66"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>

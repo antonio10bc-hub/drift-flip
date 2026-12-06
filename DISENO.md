@@ -122,7 +122,7 @@ Gran parte de los cambios de la v=54 a la v=63 fueron **quitar**: postes que for
 3. **Las calles cambian de piel, no de función:** en la ciudad son calles con tráfico; en el aeropuerto, calles de rodaje con su línea amarilla y luces azules. Las barras y enlaces siguen las mismas reglas.
 4. **Lo que está fuera de la cuadrícula se declara:** el mar del puerto, la pista de despegue del aeropuerto.
 5. **Semillas con prefijo propio por mapa** (`a:` en el aeropuerto): así un mapa nuevo no comparte ni mueve las semillas de otro.
-6. **Cada mapa nuevo tiene su diorama en el globo del mapa del mundo** (`src/selector.js`): una maqueta reconocible sobre su peana, en su propio punto del globo (latitud y longitud en `ISLANDS`).
+6. **Cada mapa nuevo tiene su diorama en el globo del mapa del mundo** (`src/selector.js`): una maqueta reconocible sobre su peana de tierra (falda de césped y arbustos y roca que se hunde en la esfera: parte del planeta, no una tarta de madera encima), en su propio punto del globo (latitud y longitud en `ISLANDS`). El elegido se pone a 38° de latitud, mirando a cámara, y algo más grande que los demás.
 
 ## 13. Estilo visual
 
