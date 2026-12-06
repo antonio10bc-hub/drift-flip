@@ -56,7 +56,7 @@ export const SOUTH_LIMIT = 282;   // borde del muelle: más al sur es mar (los b
 export const CIRCUITS = {
   parque: { cells: [[-1, -1], [0, -1], [1, -1], [1, 0], [0, 0], [-1, 0], [-1, 1], [0, 1], [1, 1]], next: [1, 2] },
   centro: { cells: [[1, 2], [1, 3], [0, 3], [0, 2], [-1, 2], [-1, 3], [-2, 3], [-3, 3], [-3, 2], [-2, 2], [-2, 1], [-3, 1], [-3, 0], [-2, 0], [-2, -1], [-3, -1], [-3, -2], [-2, -2], [-1, -2], [0, -2], [1, -2], [2, -2], [3, -2], [3, -1], [2, -1], [2, 0], [3, 0], [3, 1], [2, 1]], prev: [1, 1] },
-  poligono: { cells: [[2, 2], [3, 2], [3, 3], [2, 3]], closed: true },
+  poligono: { cells: [[2, 3], [2, 2], [3, 2], [3, 3]], closed: true },   // empieza en la fábrica de jarrones y acaba en la grúa imán
   // puerto: 5 celdas en tierra (oeste → este) y 5 barcos en el mar (este → oeste). Los barcos del medio solo se alcanzan desde el primero o el último.
   puerto: { cells: [[-2, -3], [-1, -3], [0, -3], [1, -3], [2, -3], [2, -4], [1, -4], [0, -4], [-1, -4], [-2, -4]], closed: true },
   // celdas sueltas (fuera de un circuito): su pieza apunta hacia la celda vecina del circuito
@@ -112,6 +112,17 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const crate = (x, y, z, c = pick([0xb08a5a, 0xc49a62, 0xa07a4a])) => brk(x, z, .9, y + 1.6, [c, 0x6a4a2a, 0xe8c870], (B, x, z) => { B.box(1.6, 1.6, 1.6, c, x, y + .8, z); B.box(1.66, .2, 1.66, 0x6a4a2a, x, y + 1.3, z, 0, false); B.box(1.66, .2, 1.66, 0x6a4a2a, x, y + .3, z, 0, false); });
   const crates = (x, z, n = 3) => { for (let r = 0; r < n; r++) for (let k = 0; k < n - r; k++) crate(x + (k - (n - r - 1) / 2) * 1.75 / K, r * 1.6, z); };
   const drums = (x, z) => { for (let k = 0; k < 4; k++) { const c = pick([0x2e6ac8, 0xc83a2e, 0x3a8a4a, 0xe8c870]); brk(x + (k % 2) * 1.2 / K, z + (k >> 1) * 1.2 / K, .55, 1.2, [c, 0x2a2a36], (B, x, z) => { B.box(1, 1.2, 1, c, x, .6, z); B.box(1.04, .12, 1.04, 0x2a2a36, x, .8, z, 0, false); }); } };
+  // jarrones de cristal sobre una mesa: un rompible por mesa (glass: casi no frena, suena a cristal y se repone)
+  const GLASS = [0x8ad8f0, 0x9ae8d8, 0xb8d0ff, 0xf0a8d8, 0xa8f0b8, 0xf2c27a, 0xe0f0ff, 0x6ac8e8, 0xc8a8f0];
+  const vaseTable = (x, z) => { const cs = [pick(GLASS), pick(GLASS), pick(GLASS)]; brk(x, z, 1.9, 2.6, [...cs, 0xffffff], (B, X, Z) => {
+    B.box(3.4, .12, 2.4, 0x8a6a4a, X, .74, Z); for (const a of [-1.5, 1.5]) for (const b of [-1, 1]) B.box(.16, .7, .16, 0x5a4a3a, X + a, .35, Z + b, 0, false);
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 2; b++) {
+      const vx = X + (a - 1) * 1.05 + rnd(-.1, .1), vz = Z + (b - .5) * 1.1 + rnd(-.1, .1), c = cs[(a + b) % 3], y0 = .8, tall = Math.random() < .5, bh = tall ? 1.1 : .7, bw = tall ? .62 : .82;
+      B.box(.42, .1, .42, c, vx, y0 + .05, vz, 0, false); B.box(bw, bh, bw, c, vx, y0 + .1 + bh / 2, vz, 0);
+      B.box(.34, .4, .34, c, vx, y0 + .3 + bh, vz, 0, false); B.box(.5, .1, .5, c, vx, y0 + .5 + bh, vz, 0, false);
+      B.box(.08, bh * .6, .08, 0xffffff, vx - bw / 2 + .12, y0 + .1 + bh * .55, vz - bw / 2 - .01, 0, false, true);   // brillo
+    }
+  }); list[list.length - 1].glass = true; };
   const cone = (x, z) => cones.push(W(x, z));
   // ciudad: edificios grises escalonados (la base es la pared de wallride)
   const BCOL = [0x9aa0ac, 0xa8a49c, 0x8e96a4, 0xb0aca6, 0x98a4a8, 0xa0a0a8];
@@ -258,7 +269,17 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   };
   // ---- POLÍGONO: tejados unidos por saltos, torre con espiral y la grúa imán ----
   const Q = {
-    tejados: { t: 'T', f() { ramp(0, -30, 0, 10, 14, 6, 0, [0x9a9a94, 0xe8c870], false); roof(0, -6, 24, 20, 6, 0xb8a070); ramp(6, -6, Math.PI / 2, 8, 6, 2.4, 6, DK); roof(19, -2, 6, 12, 6, 0xa86a4a); ramp(32, -2, -Math.PI / 2, 12, 10, 6, 0, DK, false); chimney(-22, 22, 30); drums(-24, -20); } },
+    tejados: { t: 'T', f() {   // tejado con pared de giro: el trampolín te lanza contra la pared, que te gira 90° hacia el trampolín del cartel gigante
+      K = 1;
+      ramp(-3, -25, 0, 10, 10, 6, 0, [0x9a9a94, 0xe8c870], false); roof(0, -1, 32, 28, 6, 0xb8a070);   // subida y tejado (x ±16, z -15..13)
+      ramp(-3, -11, 0, 8, 5, 2.2, 6, DK);                                                          // trampolín hacia la pared
+      solid(20, 14, 4, 0xd83a4a, 0, 11, 6); const [ax, az] = Wr(0, 0), [bx, bz] = Wr(1, 0); boxes.at(-1).turn = [Math.round(bx - ax), Math.round(bz - az)];   // pared de giro (cara en z = 9)
+      for (const y of [9, 15]) decoR(20.1, .8, 4.1, 0xf4f4e8, 0, y, 11, 0, false);
+      for (const cx of [-7, -1, 5]) for (let k = -3; k <= 3; k++) decoR(.7, .7, .2, 0xf2c230, cx - Math.abs(k) * .5, 12 + k * .5, 8.88, 0, false, true);   // flechas: hacia el trampolín
+      ramp(11, 5, Math.PI / 2, 8, 5, 2.6, 6, DK);                                                  // trampolín hacia el cartel
+      const [sx, sz] = W(16 + 8, 5); anchors.push({ type: 'bigsign', x: sx, z: sz, y: 6 + 2.6 + 1.8, yaw: WY(Math.PI / 2) });   // cartel gigante (lo monta game.js)
+      chimney(-21, 20, 30); drums(-22, -22);
+    } },
     torre: { t: 'T', f() {
       solid(8, 22, 8, 0xd8d8d0, -12, 12); deco(8.2, 1.2, 8.2, 0xc83a2e, -12, 18, 12, 0, false); deco(8.6, .6, 8.6, 0x3a3a46, -12, 22.2, 12, 0, false);
       rail([...arc(-12, 12, 8, 0, Math.PI * 5.5, 1.3, 20, 90), [8, 4, 11], [29, 4, 1.3]]); ramp(-4, -8, 0, 5, 5, 1.2); chimney(22, 24, 34); crates(20, -22);
@@ -269,7 +290,27 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; decoR(.5, .05, 2.2, 0xf2c230, Math.cos(a) * 7 / K, .04, -3 + Math.sin(a) * 7 / K, -a, false); }
       anchors.push({ type: 'crane', mx, mz, gx, gz }); drums(18, -8); drums(22, 6);
     } },
-    tejadoC: { t: 'T', f() { ramp(0, -30, 0, 10, 14, 6, 0, [0x9a9a94, 0xe8c870], false); roof(-2, -3, 26, 26, 6, 0x7a8a6a); roof(14.5, -3, 7, 12, 6, 0x7a8a6a); ramp(30, -3, -Math.PI / 2, 10, 12, 6, 0, DK, false); rail([[-10, -12, 7.2], [-10, 6, 7.2]]); rail([[-8, 7, 7.2], [8, 7, 7.2]]); chimney(-24, 24, 28); drums(-24, -22); } },
+    fabrica: { t: 'T', noScatter: true, f() {   // fábrica de jarrones de cristal: dos portones abiertos (entrada y salida) y todo lleno de jarrones que se rompen al pasar
+      K = 1; const WC = 0x7a8a9a, D = 22, DW = 7, DH = 9;
+      decoR(2 * D, .06, 2 * D, 0x9a968c, 0, .05, 0, 0, false);                                    // solera
+      const wall = (x, z, w, d) => { solid(w, 11, d, WC, x, z); };
+      wall(0, D, 2 * D + 2, 2); wall(-D, 0, 2, 2 * D);                                             // fondo y lateral cerrados
+      for (const k of [-1, 1]) { wall(k * (D + DW) / 2, -D, D - DW, 2); wall(D, k * (D + DW) / 2, 2, D - DW); }   // muros con hueco de portón
+      for (let a = -D + 3; a < D; a += 4) { decoR(.3, 10.6, .3, 0x5a6878, a, 5.3, D - 1.05, 0, false); decoR(.3, 10.6, .3, 0x5a6878, -D + 1.05, 5.3, a, 0, false); }   // nervios de chapa
+      for (const [x, z, w, d] of [[0, -D, 2 * DW + .4, 2], [D, 0, 2, 2 * DW + .4]]) decoR(w, 11 - DH, d, WC, x, (11 + DH) / 2, z, 0);   // dinteles
+      for (const k of [-1, 1]) {
+        for (const [x, z, w, d] of [[k * DW, -D, .5, 2.3], [D, k * DW, 2.3, .5]]) decoR(w, DH, d, 0xf2c230, x, DH / 2, z, 0, false, true);   // marcos
+        decoR(DW, DH - .4, .4, 0xe8902e, k * (DW * 1.5), DH / 2, -D - 1.3, 0); decoR(.4, DH - .4, DW, 0xe8902e, D + 1.3, DH / 2, k * (DW * 1.5), 0);   // portones abiertos (corridos a los lados)
+        for (let y = 1; y < DH; y += 2.5) { decoR(DW + .1, .3, .5, 0xb86a1e, k * (DW * 1.5), y, -D - 1.3, 0, false); decoR(.5, .3, DW + .1, 0xb86a1e, D + 1.3, y, k * (DW * 1.5), 0, false); }
+      }
+      for (let a = -D + 4; a < D; a += 6) { decoR(.5, .8, 2 * D + 2, 0x3a3a46, a, 11.3, 0, 0, false); decoR(3, .3, 2 * D + 2, 0x6a7280, a + 3, 11.75, 0, 0); }   // cerchas y tejado en dientes (deja ver dentro)
+      for (const [x, z, w, d] of [[0, -D - 1.05, 2 * D, .2], [D + 1.05, 0, .2, 2 * D], [0, D + 1.05, 2 * D, .2], [-D - 1.05, 0, .2, 2 * D]]) decoR(w, .9, d, 0x8ad8f0, x, 10.2, z, 0, false, true);   // ventanal corrido
+      // horno de vidrio en el rincón (fuera de la marcha), con chimenea
+      solid(8, 5, 8, 0x5a4a44, -16, 16); decoR(4, 2.2, .3, 0xff8a30, -16, 1.6, 11.9, 0, false, true); decoR(.3, 2.2, 4, 0xff8a30, -11.9, 1.6, 16, 0, false, true);
+      solid(3, 22, 3, 0xe8e4dc, -18, 18, 5); for (let y = 23; y > 13; y -= 4) decoR(3.14, 1.6, 3.14, 0xc83a2e, -18, y, 18, 0, false);
+      // jarrones: mesas llenas por toda la nave (rompibles; se reponen al rato)
+      for (let x = -18; x <= 18; x += 4.5) for (let z = -15; z <= 19; z += 4.25) if (!(x < -9 && z > 9)) vaseTable(x + rnd(-.4, .4), z + rnd(-.3, .3));
+    } },
   };
   // ---- PUERTO (escala 1, ya medido para ±26 m): tierra de oeste a este y barcos de este a oeste ----
   const H = {
@@ -315,7 +356,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const ASSIGN = {
     parque: { '-1,-1': P.barras, '0,-1': P.hueco, '1,-1': P.terrazas, '1,0': P.piramide, '0,0': P.halfpipe, '-1,0': P.arco, '-1,1': P.escalera, '0,1': P.mega, '1,1': P.aro },
     centro: { '1,2': C.subida, '2,-2': C.subida, '-1,-2': C.dobla, '1,-2': C.giratoria, '-2,-1': C.pinball },
-    poligono: { '2,2': Q.tejados, '3,2': Q.torre, '3,3': Q.grua, '2,3': Q.tejadoC },
+    poligono: { '2,2': Q.tejados, '3,2': Q.torre, '3,3': Q.grua, '2,3': Q.fabrica },
     puerto: { '-2,-3': H.llegada, '-1,-3': H.muro, '0,-3': H.nave, '1,-3': H.cajas, '2,-3': H.embarque, '2,-4': H.barcoA, '1,-4': H.barcoB, '0,-4': H.barcoC, '-1,-4': H.barcoD, '-2,-4': H.barcoE },
   };
   const FLOOR = { parque: [0xbcbcc6, 0xc4c4cc, 0xb4b4c0], centro: [0xc4c4cc, 0xbcbcc4, 0xcacad0], poligono: [0x8c8880, 0x96928a, 0x84807a], puerto: [0x8f9aa0, 0x98a2a8, 0x88929a] };

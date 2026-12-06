@@ -1,9 +1,9 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=16';
-import { makeAudio } from './audio.js?v=6';
+import { makeAudio } from './audio.js?v=7';
 import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=2';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=25';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=26';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
@@ -413,6 +413,13 @@ function magStep(dt) {
   S.yaw = Math.atan2(S.vx, S.vz); S.mag = null; S.cat = true; S.railCd = .5; S.trauma = Math.min(1, S.trauma + .6); C.cd = 3.5;
   showTrick('CATAPULTA', addCombo('IMÁN', 300)); pop('→ ' + tg.n, '#fff'); AU.sfx('catapult', S.x, S.y, S.z);
 }
+// punto del vuelo de la catapulta hacia tg a 0,55 s de soltarte (mismo cálculo que magStep): ahí flota la letra
+function catSpot(tg, tq = .55) {
+  const C = CRANE, [x0, y0, z0] = magPos(Math.atan2(tg.x - C.a.mx, tg.z - C.a.mz)); let ty = tg.h, apex = tg.apex;
+  if (tg.ring) { ty = railNear(RING, tg.x, tg.z).h - .25; apex = ty + 14; }
+  const vy0 = Math.sqrt(2 * G * Math.max(1, apex - y0)), T = (vy0 + Math.sqrt(Math.max(0, vy0 * vy0 - 2 * G * (ty - y0)))) / G;
+  return { x: x0 + (tg.x - x0) * tq / T, y: y0 + vy0 * tq - G * tq * tq / 2 + .6, z: z0 + (tg.z - z0) * tq / T };
+}
 function craneStep(dt, live) {
   const C = CRANE; if (!C) return;
   C.cd -= dt; if (!(live && S.mag)) { C.th += angDiff(C.idle, C.th) * Math.min(1, dt * 1.2); C.head.rotation.y = C.th; }
@@ -625,7 +632,8 @@ addEventListener('blur', () => { for (const k in K) K[k] = false; });
 const AU = makeAudio();
 const railMat = r => r.sky ? 2 : r.np && !r.boss && !r.metal ? 1 : r.moving && !r.boss ? 3 : 0;   // 0 metal · 1 cable · 2 barra infinita · 3 camión
 const trickAxis = T => T.roll && T.yaw ? 'cork' : T.roll ? 'roll' : T.pitch ? 'pitch' : 'yaw';
-const brkKind = o => o.cols[1] === 0xfff2c0 ? 'lamp' : o.cols[2] === 0xe8c870 ? 'crate' : o.cols[1] === 0x2a2a36 ? 'drum' : o.h > 3 ? 'tree' : 'bush';
+const glassT = { s: -9, t: -9, n: 0, r: 0 };   // jarrones: último sonido, racha y última reposición
+const brkKind = o => o.glass ? 'glass' : o.cols[1] === 0xfff2c0 ? 'lamp' : o.cols[2] === 0xe8c870 ? 'crate' : o.cols[1] === 0x2a2a36 ? 'drum' : o.h > 3 ? 'tree' : 'bush';
 
 // ---------- trucos ----------
 // giros en vueltas completas sobre cada eje del coche: roll (eje largo), pitch (morro abajo +) y yaw (plano)
@@ -832,15 +840,26 @@ function endManual(ok) {
   if (ok) bankCombo(); else { S.trauma = 1; S.compV += 3; loseCombo(); pop('¡TE CAÍSTE DEL MANUAL!', '#ff1f3d'); AU.sfx('manualFall'); }
 }
 // ---- wallride: tocar la pared de un edificio en el aire con velocidad la recorre unos metros ----
+const turnWallNear = (x, z) => GB.near(x, z, qB3).some(b => b.turn);
 function tryWall(nx, nz) {
   if (S.railCd > 0 || S.y < .3) return false;
   for (const b of GB.near(nx, nz, qB3)) {
-    if (b.floor || b.h < 6 || b.hw < 2 || b.hd < 2 || S.y > b.h - 1.5) continue;
+    if (b.floor || b.h < 6 || b.hw < 2 || b.hd < 2 || S.y > b.h - 1.5 || (S.grounded && !b.turn)) continue;
     const ex = Math.abs(nx - b.x) - b.hw, ez = Math.abs(nz - b.z) - b.hd;
     if (Math.max(ex, ez) > 3.5 || Math.max(ex, ez) < -.5 || Math.min(ex, ez) > -1) continue;
     const alongX = ez > ex, n = alongX ? [0, Math.sign(nz - b.z)] : [Math.sign(nx - b.x), 0];
     // dirección a lo largo de la pared: la de la velocidad, o la del morro si vas casi de frente
     const sp = Math.hypot(S.vx, S.vz); let vt = alongX ? S.vx : S.vz;
+    if (b.turn) {   // pared de giro: siempre te lleva hacia su lado (aunque llegues de frente o rodando), con un saltito
+      const td = alongX ? b.turn[0] : b.turn[1]; if (!td || sp < 5) return false;
+      if (S.trick && !S.trick.done) finishTrick();
+      const spd = Math.max(14, sp * .95);
+      S.grounded = false; S.drifting && endDrift(true); S.manual = null;
+      S.airYaw = 0; S.wall = { b, n, alongX, tx: alongX ? td : 0, tz: alongX ? 0 : td, spd, t: 0, face: alongX ? b.z + n[1] * b.hd : b.x + n[0] * b.hw };
+      S.vy = clamp(Math.max(S.vy, 0) * .4 + 3.5, 3.5, 6); S.trick = null; S.vflip = null; S.trauma = Math.min(1, S.trauma + .2);
+      showTrick('GIRO EN PARED', addCombo('WALLRIDE', 250)); AU.sfx('wallOn');
+      return true;
+    }
     if (Math.abs(vt) < 6) { const ft = alongX ? Math.sin(S.yaw) : Math.cos(S.yaw); if (sp < 8 || Math.abs(ft) < .2) return false; vt = Math.sign(ft) * sp; }
     // un barrel roll hacia la pared siempre engancha (cuenta como hecho); otros trucos, a partir de la mitad
     if (S.trick && !S.trick.done) { if (!S.trick.T.lat && S.trick.t / S.trick.T.dur < .5) return false; finishTrick(); }
@@ -965,7 +984,7 @@ function step(dt) {
     // movimiento con colisiones por ejes
     const ox = S.x, oz = S.z, nx = S.x + S.vx * dt, nz = S.z + S.vz * dt;
     if (autoRail()) { /* se sube a la barra */ }
-    else if (!S.grounded && blocked(nx, nz) && tryWall(nx, nz)) { /* entra en wallride */ }
+    else if ((!S.grounded || turnWallNear(nx, nz)) && blocked(nx, nz) && tryWall(nx, nz)) { /* entra en wallride (en las paredes de giro, también rodando) */ }
     else if (!blocked(nx, nz)) { S.x = nx; S.z = nz; }
     else if (!blocked(nx, S.z)) { S.x = nx; hitImp = Math.abs(S.vz); S.vz *= -.3; }
     else if (!blocked(S.x, nz)) { S.z = nz; hitImp = Math.abs(S.vx); S.vx *= -.3; }
@@ -1080,10 +1099,19 @@ function step(dt) {
   if (spd > 3 && !RACE.on) for (const o of CITY.brk.list) {
     if (o.broken) continue; const dx = o.x - S.x, dz = o.z - S.z, rr = o.r + 1.5;
     if (dx * dx + dz * dz > rr * rr || S.y > o.h) continue;
-    CITY.brk.smash(o); FXL.push([simT, 'b', o]); score += 25; S.vx *= .94; S.vz *= .94; S.trauma = Math.min(1, S.trauma + .12); AU.sfx('smash', brkKind(o), o.x, o.h / 2, o.z, 1 + o.h / 6);
+    CITY.brk.smash(o); o.t = simT; FXL.push([simT, 'b', o]);
+    if (o.glass) {   // jarrones: casi no frenan (se arrasa la nave entera) y cuentan aparte
+      score += 40; S.vx *= .99; S.vz *= .99; S.trauma = Math.min(1, S.trauma + .06);
+      if (simT - glassT.s > .06) { glassT.s = simT; AU.sfx('smash', 'glass', o.x, 1.5, o.z, 1.2); }
+      if (simT - glassT.t > 2.5) glassT.n = 0; glassT.t = simT; glassT.n++;
+      if (glassT.n % 10 === 0) { score += glassT.n * 20; pop('¡CRISTALERÍA ×' + glassT.n + '! +' + fmt(glassT.n * 20), '#8ad8f0'); }
+    } else { score += 25; S.vx *= .94; S.vz *= .94; S.trauma = Math.min(1, S.trauma + .12); AU.sfx('smash', brkKind(o), o.x, o.h / 2, o.z, 1 + o.h / 6); }
     const n = 10 + Math.min(14, o.h * 2 | 0);
     for (let i = 0; i < n; i++) spawn(o.cols[i % o.cols.length], V(o.x + rnd(-o.r, o.r), rnd(.3, Math.max(.5, o.h)), o.z + rnd(-o.r, o.r)), V(S.vx * rnd(.3, .9) + rnd(-4, 4), rnd(3, 9), S.vz * rnd(.3, .9) + rnd(-4, 4)), rnd(.8, 1.4), rnd(.25, .5), { g: 26 });
   }
+
+  // los jarrones rotos se reponen al rato, cuando ya no estás cerca
+  if (!RACE.on && simT - glassT.r > .5) { glassT.r = simT; for (const o of CITY.brk.list) if (o.glass && o.broken && simT - o.t > 25 && Math.hypot(S.x - o.x, S.z - o.z) > 70) { CITY.brk.fix(o); FXL.push([simT, 'B', o]); } }
 
   // conos
   if (!RACE.on) for (const c of cones) {
@@ -1624,6 +1652,7 @@ function fxPlay(e, on = true) {
   if (e[1] === 'p') { if (on) spawn(e[2], e[3], e[4].clone(), e[5], e[6], e[7]); }
   else if (e[1] === 's') skSet(e[2], on ? e[3] : ZERO);
   else if (e[1] === 'c' || e[1] === 'C') { const b = (e[1] === 'c') === on; e[2].broken = b; e[2].g.visible = !b; }   // cartel roto (c) o repuesto (C)
+  else if (e[1] === 'B') { if (on) CITY.brk.fix(e[2]); else CITY.brk.smash(e[2]); }   // jarrón repuesto
   else if (on) CITY.brk.smash(e[2]); else CITY.brk.fix(e[2]);
 }
 function fxRewind() { clearParts(); for (let i = FXL.length - 1; i >= 0; i--) fxPlay(FXL[i], false); RP.fi = 0; }   // deja el mundo como al principio de la repetición
@@ -1794,18 +1823,22 @@ EX = (() => {
     if (groundH(x, z) > y - 3.2 || boxes.some(b => b.h > y - 3 && Math.abs(b.x - x) < b.hw + 4 && Math.abs(b.z - z) < b.hd + 4)) continue;
     sc.push({ x, z, y, yaw: s.yaw });
   }
-  const signs = spread(sc, 22).map((p, i) => {
-    const g = new THREE.Group(), [c1, c2] = SC[i % SC.length], gh = groundH(p.x, p.z), ph = p.y - gh - 1.2;
-    part(g, 4.6, 2.4, .25, c1, 0, 0, 0); part(g, 4.0, .45, .28, c2, 0, .35, 0, false); part(g, 2.6, .3, .28, c2, 0, -.4, 0, false);
-    for (const k of [-1.9, 1.9]) part(g, .16, ph, .16, 0x6a6a78, k, -1.2 - ph / 2, 0);
+  // carteles gigantes que pide una pieza (sitio fijo); los normales no se ponen cerca
+  const big = CITY.anchors.filter(a => a.type === 'bigsign').map(a => ({ x: a.x, z: a.z, y: a.y, yaw: a.yaw, sc: 2.6 }));
+  const signs = [...big, ...spread(sc.filter(c => !big.some(b => Math.hypot(b.x - c.x, b.z - c.z) < 20)), 22)].map((p, i) => {
+    const k = p.sc || 1, g = new THREE.Group(), [c1, c2] = SC[i % SC.length], gh = groundH(p.x, p.z), ph = p.y - gh - 1.2 * k;
+    part(g, 4.6 * k, 2.4 * k, .25 * k, c1, 0, 0, 0); part(g, 4.0 * k, .45 * k, .28 * k, c2, 0, .35 * k, 0, false); part(g, 2.6 * k, .3 * k, .28 * k, c2, 0, -.4 * k, 0, false);
+    for (const x of [-1.9 * k, 1.9 * k]) part(g, .16 * k, ph, .16 * k, 0x6a6a78, x, -1.2 * k - ph / 2, 0);
     g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw; g.userData.dyn = true; world.add(g);
-    return { ...p, g, cols: [c1, c2], broken: false, t: 0 };
+    return { ...p, sc: k, g, cols: [c1, c2], broken: false, t: 0 };
   });
   // ---- letras: D R I F T F L I P sobre barras repartidas por la ciudad (la primera, en la barra infinita) ----
   const WORD = 'DRIFTFLIP';
   let got = new Set(); try { got = new Set(JSON.parse(localStorage.getItem('driftflip.letras')) || []); } catch (e) {}
   const rc = rails.filter(r => !r.own && !r.moving && !r.boss && r.len > 6).map(r => { const m = railAt(r, r.len / 2); return { x: m.x, z: m.z, h: m.h }; });
   const sk = railAt(RING, RING.len * .37), spots = spread(rc, WORD.length, [{ x: sk.x, z: sk.z, h: sk.h }]);
+  // una I va en el aire, en el vuelo de la catapulta de la grúa imán (la del polígono, si cayó allí; si no, la segunda)
+  const catI = CRANE ? ([2, 7].find(i => districtOf(spots[i].x, spots[i].z) === 'poligono') ?? 7) : -1;
   const letters = spots.map((p, i) => {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.NoColorSpace;
     const draw = () => { const x = cv.getContext('2d'); x.clearRect(0, 0, 64, 64); x.fillStyle = '#0f0f1b'; x.fillRect(4, 4, 56, 56); x.fillStyle = '#d83a4a'; x.fillRect(8, 8, 48, 48);
@@ -1813,7 +1846,7 @@ EX = (() => {
     draw(); document.fonts?.ready.then(draw);
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, fog: false, depthWrite: false })); m.scale.set(2.2, 2.2, 1);
     m.position.set(p.x, p.h + 1.9, p.z); m.visible = !got.has(i); world.add(m);
-    return { ...p, i, m, y: p.h + 1.9 };
+    return { ...p, i, m, y: p.h + 1.9, cat: i === catI, key: -1 };
   });
   const elL = document.createElement('small'); elL.id = 'lets'; $('pts').append(elL);
   const hudL = () => { elL.innerHTML = [...WORD].map((c, i) => `<i${got.has(i) ? ' class="g"' : ''}>${c}</i>`).join(''); };
@@ -1839,15 +1872,16 @@ function extrasStep(dt, spd) {
   for (const s of EX.signs) {
     if (s.broken) { if (simT - s.t > 30 && Math.hypot(S.x - s.x, S.z - s.z) > 80) { s.broken = false; s.g.visible = true; FXL.push([simT, 'C', s]); } continue; }
     const dx = S.x - s.x, dz = S.z - s.z, a = dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw), l = dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw);
-    if (Math.abs(a) > 1.6 || Math.abs(l) > 3.2 || Math.abs(S.y + .7 - s.y) > 2.2 || spd < 4) continue;
+    if (Math.abs(a) > 1.6 || Math.abs(l) > 3.2 * s.sc || Math.abs(S.y + .7 - s.y) > 2.2 * s.sc || spd < 4) continue;
     s.broken = true; s.t = simT; s.g.visible = false; FXL.push([simT, 'c', s]);
-    const p = addCombo('CARTEL', 250); showTrick('¡CARTEL ROTO!', p); S.trauma = Math.min(1, S.trauma + .3); hitstop = Math.max(hitstop, .05);
-    AU.sfx('smash', 'crate', s.x, s.y, s.z, 1.6);
-    for (let i = 0; i < 26; i++) spawn(s.cols[i % 2], V(s.x + rnd(-2.2, 2.2), s.y + rnd(-1.1, 1.1), s.z), V(S.vx * rnd(.3, .8) + rnd(-5, 5), rnd(2, 8), S.vz * rnd(.3, .8) + rnd(-5, 5)), rnd(.9, 1.5), rnd(.25, .55), { g: 26 });
+    const p = addCombo('CARTEL', s.sc > 1 ? 600 : 250); showTrick(s.sc > 1 ? '¡CARTELAZO!' : '¡CARTEL ROTO!', p); S.trauma = Math.min(1, S.trauma + .3 * s.sc); hitstop = Math.max(hitstop, .05 * s.sc);
+    AU.sfx('smash', 'crate', s.x, s.y, s.z, 1.6 * s.sc);
+    for (let i = 0; i < 26 * s.sc; i++) spawn(s.cols[i % 2], V(s.x + rnd(-2.2, 2.2) * s.sc, s.y + rnd(-1.1, 1.1) * s.sc, s.z), V(S.vx * rnd(.3, .8) + rnd(-5, 5), rnd(2, 8), S.vz * rnd(.3, .8) + rnd(-5, 5)), rnd(.9, 1.5), rnd(.25, .55), { g: 26 });
   }
   // letras
   for (const L of EX.letters) {
     if (EX.got.has(L.i)) continue;
+    if (L.cat && !S.mag && !S.cat && L.key !== CRANE.n) { L.key = CRANE.n; const q = catSpot(CRANE.cat[CRANE.n % CRANE.cat.length]); L.x = q.x; L.y = q.y; L.z = q.z; L.m.position.set(q.x, q.y, q.z); }   // sigue al próximo destino de la grúa
     L.m.position.y = L.y + Math.sin(simT * 3 + L.i) * .25;
     if (Math.hypot(S.x - L.x, S.y + .6 - L.m.position.y, S.z - L.z) > 3) continue;
     EX.got.add(L.i); L.m.visible = false; EX.hudL(); try { localStorage.setItem('driftflip.letras', JSON.stringify([...EX.got])); } catch (e) {}

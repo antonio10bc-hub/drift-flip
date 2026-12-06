@@ -307,6 +307,7 @@ export function makeAudio() {
       else if (kind === 'lamp') { modal(o, t, [[311, 1.2, .6], [847, .9, .45], [1623, .6, .3], [2690, .4, .2]], .7); for (let i = 0; i < 14; i++) tone(o, t + .02 + Math.random() * .3, { f: rnd(3000, 8000), d: rnd(.04, .12), v: .18 }); nz(o, t, { type: 'highpass', f: 4000, d: .35, v: .5 }); }   // poste que resuena + bombilla
       else if (kind === 'crate') { thump(o, t, 160, 70, .12, .7); for (let i = 0; i < 5; i++) nz(o, t + i * rnd(.015, .04), { f: rnd(600, 1600), Q: 2.5, d: .06, v: .7 }); nz(o, t, { buf: BROWN, type: 'lowpass', f: 700, d: .2, v: .5 }); }   // tablones que se astillan
       else if (kind === 'drum') { modal(o, t, [[146, .7, .8], [239, .5, .5], [417, .35, .35], [693, .2, .25]], .8); thump(o, t, 110, 50, .2, .6); nz(o, t + .25, { f: 900, Q: 3, d: .2, v: .2 }); }   // bidón hueco
+      else if (kind === 'glass') { nz(o, t, { type: 'highpass', f: 3500, d: .3, v: .8 }); modal(o, t, [[1870, .5, .45], [3130, .4, .3], [4720, .3, .2]], .45); for (let i = 0; i < 10; i++) tone(o, t + .01 + Math.random() * .35, { f: rnd(2600, 9000), d: rnd(.03, .1), v: .15 }); }   // cristal que estalla + esquirlas
       else if (kind === 'cone') { thump(o, t, 260, 120, .07, .6); nz(o, t, { f: 1100, Q: 2.5, d: .08, v: .6 }); tone(o, t, { type: 'triangle', f: 410, f2: 300, d: .12, v: .2 }); }   // plástico
       // lluvia de vóxeles: piezas que repiquetean al caer
       for (let i = 0; i < 6 * k; i++) { const dt = rnd(.35, .9); nz(o, t + dt, { f: rnd(1500, 4000), Q: 4, d: .025, v: rnd(.1, .25) }); }
