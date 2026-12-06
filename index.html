@@ -60,6 +60,10 @@ body.replay .hud{display:none!important}
 #tc .tq{right:calc(max(16px,env(safe-area-inset-right,0px)) + 96px);bottom:calc(max(24px,env(safe-area-inset-bottom,0px)) + 168px);background:rgba(138,216,240,.35)}
 #tc .te{right:calc(max(16px,env(safe-area-inset-right,0px)) + 20px);bottom:calc(max(24px,env(safe-area-inset-bottom,0px)) + 176px);background:rgba(138,216,240,.35)}
 #tc .tf{left:calc(50% + 30px);top:max(12px,env(safe-area-inset-top,0px));width:44px;height:44px;font-size:18px}
+#tc .tw{left:calc(50% - 126px);top:max(12px,env(safe-area-inset-top,0px));width:44px;height:44px;font-size:18px}#tc .tm{left:calc(50% + 82px);top:max(12px,env(safe-area-inset-top,0px));width:44px;height:44px;font-size:18px}#tc .tw .ic,#tc .tm .ic{width:20px;height:20px}
+body.garage #tc button:not(.tw){display:none}
+body:has(#map:not([hidden])) #tc button:not(.tm){display:none}
+body.touch #map>div{max-height:94vh;overflow:auto;box-sizing:border-box}
 #tc .tp{left:calc(50% - 74px);top:max(12px,env(safe-area-inset-top,0px));width:44px;height:44px;font-size:20px}
 body.touch #keys,body.replay #tc,body:has(#start:not([hidden])) #tc{display:none!important}
 #lets{display:block;margin-top:6px;font-size:11px;letter-spacing:1px}
@@ -148,6 +152,8 @@ body.replay #tflash,body.replay #tlines{display:none}
 #circ .cc img{display:block;width:100%;image-rendering:pixelated}
 #circ .cc b{font-weight:400;color:var(--yellow);padding:2px 8px 0;font-size:14px}#circ .cc small{font-size:9px;color:var(--cyan);padding:0 8px}
 #circ button{font:400 11px var(--font);background:var(--ink);color:var(--txt);border:2px solid #3a3a52;cursor:pointer;padding:5px 8px;margin:4px 8px 0}
+#map #circ{position:static;transform:none;width:230px;text-shadow:none}#map #circ h2{color:var(--ink);background:none;padding:0;display:block}
+#set .lk{display:grid;grid-template-columns:150px 36px 1fr 36px;gap:8px;align-items:center;font-size:10px;margin:5px 0}#set .lk output{text-align:center}#set .lk button{padding:0}
 #circ button:hover{border-color:var(--yellow)}#circ button.ex{width:100%;margin:8px 0 0;color:var(--pink)}
 #circ p{margin:8px 0 0;font-size:9px;color:#a8acb8;line-height:1.5}
 /* ===== estilo MANGA TUNER: blanco y negro + rojo, contorno tinta, katakana, trama ===== */
@@ -305,7 +311,7 @@ body.sel .hud,body.sel #tc,body.sel #keys{display:none!important}
 <div class="hud" id="trick"></div>
 <div class="hud" id="bal" hidden><i id="balN"></i></div>
 <div class="hud" id="combo" hidden><div class="l" id="comboL"></div><div class="n"><span id="comboN"></span><b id="mult"></b></div></div>
-<div class="hud" id="keys"><span><b>W</b> ACELERAR</span><span><b>A D</b> GIRAR</span><span><b>ESPACIO</b> FRENO DE MANO</span><span><b>Q E</b> SALTO Y TRUCOS</span><span><b>A/W/D + Q/E</b> OTROS TRUCOS</span><span><b>S</b> FRENAR</span><span><b>S+W</b> MANUAL</span><span><b>L</b> REPETICIÓN</span><span><b>F</b> FOTO</span><span><b>O</b> REINICIAR PIEZA</span><span><b>TAB</b> MAPA</span><span><b>Z</b> MUNDO</span><span><b>P</b> REINICIAR</span><span><b>M</b> SONIDO (OFF)</span><span><b>G</b> TALLER</span><span><b>C</b> AJUSTES</span><span><b>H</b> OCULTAR TECLAS</span></div>
+<div class="hud" id="keys"><span><b>W</b> ACELERAR</span><span><b>A D</b> GIRAR</span><span><b>ESPACIO</b> FRENO DE MANO</span><span><b>Q E</b> SALTO Y TRUCOS</span><span><b>A/W/D + Q/E</b> OTROS TRUCOS</span><span><b>S</b> FRENAR</span><span><b>S+W</b> MANUAL</span><span><b>L</b> REPETICIÓN</span><span><b>F</b> FOTO</span><span><b>O</b> REINICIAR PIEZA</span><span><b>TAB</b> MAPA</span><span><b>Z</b> MUNDO</span><span><b>P</b> REINICIAR</span><span><b>M</b> SONIDO (OFF)</span><span><b>G</b> TALLER</span><span><b>B</b> CLAXON</span><span><b>C</b> AJUSTES</span><span><b>H</b> OCULTAR TECLAS</span></div>
 <div id="ph" hidden><div class="ht">MODO FOTO · ARRASTRA PARA GIRAR · RUEDA O PELLIZCO: ZOOM · Q/E ALTURA</div><div class="pb"><button data-a="filt" data-filt>FILTRO · PASTEL DE MAÑANA</button><button data-a="snap"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h3l1.5-2h3L11 5h3v8H2z"/><circle cx="8" cy="9" r="2.5"/></svg>GUARDAR</button><button data-a="x"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>SALIR</button></div></div>
 <div class="hud" id="mm"><canvas id="mmc" width="160" height="160"></canvas><div id="mmt"></div><div id="zn"></div></div>
 <div id="map" hidden><div><h2>MAPA</h2><div class="mg"><canvas id="mapc" width="420" height="480"></canvas><div><div id="mapl"></div><p class="mh">1-5 O CLIC: IR A LA ENTRADA DE LA ZONA<br>Z · MAPA DEL MUNDO · TAB · CERRAR</p></div></div></div></div>
@@ -316,6 +322,8 @@ body.sel .hud,body.sel #tc,body.sel #keys{display:none!important}
   <label>EFECTOS<input type="range" data-k="sfx" min="0" max="150" step="5"><output></output></label>
   <label>AMBIENTE<input type="range" data-k="amb" min="0" max="150" step="5"><output></output></label>
   <label>MÚSICA<input type="range" data-k="mus" min="0" max="150" step="5"><output></output></label>
+  <h3>IMAGEN</h3>
+  <div class="lk"><span>ESTILO</span><button data-look="-1">◀</button><output id="setLook"></output><button data-look="1">▶</button></div>
   <h3>CONTROL Y CÁMARA</h3>
   <label>SENSIBILIDAD GIRO<input type="range" data-k="sens" min="50" max="150" step="5"><output></output></label>
   <label>DISTANCIA CÁMARA<input type="range" data-k="camD" min="70" max="150" step="5"><output></output></label>
@@ -362,6 +370,7 @@ body.sel .hud,body.sel #tc,body.sel #keys{display:none!important}
         <div><span class="k p">L</span>REPETICIÓN 10 S</div>
         <div><span class="k p">V</span>GUARDAR VÍDEO (EN REPETICIÓN)</div>
         <div><span class="k p">G</span>TALLER</div>
+        <div><span class="k p">B</span>CLAXON</div>
         <div><span class="k c">TAB</span>MAPA · IR A ZONA</div>
         <div><span class="k c">Z</span>MAPA DEL MUNDO</div>
         <div><span class="k y">O</span>REINICIAR PIEZA</div>
@@ -384,8 +393,8 @@ body.sel .hud,body.sel #tc,body.sel #keys{display:none!important}
 </div>
 <div id="selfl"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
-<script type="module" src="src/game.js?v=68"></script>
-<script type="module" src="src/touch.js?v=68"></script>
+<script type="module" src="src/game.js?v=69"></script>
+<script type="module" src="src/touch.js?v=69"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>

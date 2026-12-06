@@ -29,9 +29,24 @@ Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
 | L | Repetición de los últimos 10 s con cámaras de cine (L o Esc para salir) |
 | P · M · K | Reiniciar · sonido · resolución |
 | T | En modo foto o repetición: cambiar filtro entre los 9 estilos de hora del día y tiempo (Actual, Pastel de mañana, Mediodía duro, Calima, Niebla espesa, Golden hour, Hora azul, Noche neón, Nocturno lluvia) |
-| G → ESTILO | En el taller: estilo visual del juego (los mismos 9; se guarda) |
+| C → ESTILO | En ajustes: estilo visual del juego (los mismos 9; se guarda) |
+| G | Taller (ver abajo) · en el móvil, botón de la llave |
+| B | Claxon (el tipo se elige en el taller) |
+| TAB | Mapa de zonas con el panel CIRCUITOS al lado; en carrera, TAB abre solo CIRCUITOS para volver |
 | Z | Mapa del mundo: cambiar de mapa (Esc vuelve a donde estabas) |
 | F | Modo foto: todo se congela, cámara libre (arrastrar, rueda/pellizco, Q/E) y GUARDAR descarga un PNG |
+
+**Taller** (`src/car.js`, tecla **G**): el coche flota sobre su sitio y se prueba con WASD/espacio/Q/E; se gira arrastrando y se acerca con la rueda. Ocho pestañas (1-8), ↑↓ eligen pieza, ←→ la cambian, **Z** deshace y ALEATORIO monta algo con criterio (casi todo de serie, una sola serigrafía).
+- **Carrocería:** 9 cuerpos (con ensanche de remaches, furgoneta y pickup), 9 capós (cierres, toma shaker, V8 a la vista), techos, accesorio de techo (aleta, toma NACA, monopatín, tabla de surf, antena), retrovisores (también en las aletas) y ventanas (red, lamas, visera, deflectores).
+- **Aero:** alerones (GT neón incluido), parachoques (canards, morro kaido, anilla colgante, faldillas), faldones y escapes (titanio, takeyari bosozoku).
+- **Ruedas:** 15 llantas, neumáticos (perfil bajo, estirados, slick, letras blancas), color de llanta, pinzas de color, discos que se ponen al rojo al frenar, altura (a ras, rally, monstruo), caída de rueda y ancho de vía.
+- **Pintura:** 24 colores, acabados (mate, metalizado, perlado, cromado, óxido, carbono), techo bicolor, color de acento y lunas (claras dejan ver el interior).
+- **Serigrafía:** dibujos de píxeles convertidos en cajas (se fusionan con el coche): lateral (ドリフト, tribal, estrellas, ajedrez, degradado, grafiti, galones de pista, boca de tiburón), capó (sol naciente, llamas, calavera, ojos, hoja de novato, estrella), techo, dorsal 1-99, y texto propio en la banda del parabrisas y la matrícula.
+- **Luces:** faros (redondos, tira LED, anillos, cuádruples, enfado y escamoteables que se levantan de noche), color de faros, pilotos, luces extra (barra LED, focos, antiniebla, cejas de neón) y **neón**: bajos que iluminan el suelo (se apaga con la altura), faldones, pasos de rueda, ventanas, rejilla o todo; color y modo (fijo, respira, late con el motor, según el combo, destello en trucos, arcoíris). Estelas de luz al derrapar o volar.
+- **Cabina y efectos:** interior (baquets, jaula, piloto con casco), dados, muñeco o ambientador, color del humo de ruedas, de las chispas y de la llama del turbo.
+- **Motor:** voz del motor (o la del escape), silbido de turbo, petardeo, claxon y **puesta a punto**: 6 puntos entre derrape, giro en el aire y carga del turbo (subir uno obliga a bajar otro).
+- **Desbloqueos:** el modo arcoíris del neón, el humo arcoíris y el escape takeyari piden letras D-R-I-F-T-F-L-I-P; el acabado cromado, la calavera y las llantas turbina, zonas con récord.
+- **MIS COCHES:** guarda combinaciones con miniatura; los coches guardados con versiones anteriores se completan con las piezas de serie.
 
 **Letras:** D-R-I-F-T-F-L-I-P flotan sobre barras repartidas por la ciudad (una en la barra infinita y una I en el aire, en el vuelo de la catapulta de la grúa imán); salen en el minimapa y se guardan entre partidas. +500 cada una, +10.000 al completar.
 **Rampas hidráulicas:** en las calles interiores hay plataformas planas que se levantan al acercarte.

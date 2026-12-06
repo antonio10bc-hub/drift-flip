@@ -296,6 +296,11 @@ export function makeAudio() {
       const d = G(1); chain(d, sat(5), carIn); nz(d, t, { buf: BROWN, type: 'lowpass', f: rnd(900, 2200), d: rnd(.03, .07), v: k * rnd(.6, 1.1) }); thump(d, t, rnd(90, 140), 40, .05, k * .5);
       const s = G(.25 * k); nz(s, t, { buf: PINK, type: 'lowpass', f: 1600, d: .3, v: .4 }); s.connect(revIn);
     },
+    claxon(kind) {   // claxon del coche (B): el tipo se elige en el taller
+      const t = now(), f = F('bandpass', kind === 'bocinita' ? 1100 : 620, 1.1); f.connect(carIn);
+      const N = { doble: [[415, 0, .32], [525, 0, .32]], triple: [[311, 0, .5], [392, 0, .5], [466, 0, .5]], bocinita: [[740, 0, .08], [740, .16, .08]], melodia: [[392, 0, .08], [392, .14, .08], [392, .28, .08], [523, .42, .22], [659, .74, .26]] }[kind] || [[415, 0, .32], [525, 0, .32]];
+      for (const [fr, dt, d] of N) tone(f, t + dt, { type: 'sawtooth', f: fr, d: .12, v: .32, a: .01, h: d });
+    },
     bov() { const t = now(); nz(carIn, t, { type: 'bandpass', f: 4200, f2: 1400, Q: 1.5, d: .35, v: .7, a: .01, h: .05 }); },   // válvula de descarga: psssh
     shift(up) { const t = now(); modal(carIn, t, [[210, .06, .5], [530, .05, .3]], .22); if (up) nz(carIn, t, { type: 'bandpass', f: 3000, f2: 1600, Q: 1.5, d: .12, v: .08 }); },   // clonc de la caja
     hand() { const t = now(); for (let i = 0; i < 3; i++) nz(carIn, t + i * .022, { f: 2600, Q: 3, d: .025, v: .9 }); modal(carIn, t + .07, [[480, .06, .5], [1210, .04, .3]], .25); },   // trinquete del freno de mano
@@ -357,8 +362,15 @@ export function makeAudio() {
   A.setClock = f => { clock = f; };
 
   // ---- coche: modelo de marchas, rpm y capas continuas ----
-  function setEngine(key) { engKey = ENGINES[key] ? key : 'doble'; engProf = ENGINES[engKey]; if (engNode && engNode.port) engNode.port.postMessage(engProf); }
-  A.setCar = cfg => { setEngine(cfg && cfg.escape); A.knobby = cfg && cfg.ruedas === 'tacos'; };
+  // voz del motor: la elegida en el taller o la que pide el escape; silbido de turbo y petardeo se pueden forzar
+  const ESC_VOICE = { takeyari: 'zoomies', titanio: 'doble' };
+  let carCfg = null;
+  function setEngine(key) {
+    engKey = ENGINES[key] ? key : 'doble'; engProf = { ...ENGINES[engKey] };
+    const c = carCfg; if (c) { if (c.turbo === 'si') engProf.turbo = Math.max(1, engProf.turbo); else if (c.turbo === 'no') engProf.turbo = 0; const pk = { suave: .3, fuerte: 1.6, no: 0 }[c.petardeo]; if (pk !== undefined) engProf.crackle = pk; }
+    if (engNode && engNode.port) engNode.port.postMessage(engProf);
+  }
+  A.setCar = cfg => { carCfg = cfg || null; setEngine(cfg && (cfg.motor && cfg.motor !== 'auto' ? cfg.motor : ESC_VOICE[cfg.escape] || cfg.escape)); A.knobby = cfg && cfg.ruedas === 'tacos'; };
   function carState(c, dt) {   // de los datos del juego a parámetros de sonido (se graba para la repetición)
     const P = engProf, red = P.red, idle = P.idle, spd = c.spd;
     let target;

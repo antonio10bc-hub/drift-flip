@@ -1,7 +1,7 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
-import { makeCar, makeGarage } from './car.js?v=16';
-import { makeAudio } from './audio.js?v=7';
+import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal } from './car.js?v=17';
+import { makeAudio } from './audio.js?v=8';
 import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=2';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=35';
 import { buildAirport, makeJumbo, AIR_ZONES, AIR_NAME, AIR_COL, AIR_CIRCUITS, airDistrictOf, RUNWAY } from './airport.js?v=2';
@@ -520,6 +520,7 @@ function bossStep(dt, live) {
 function loco(dt, live) { DT += (dt - DT) * .1; bendStep(dt, live); craneStep(dt, live); bossStep(dt, live); LOC.update(dt, live); }
 
 // ---------- coche deportivo voxel modular (tipo Supra; piezas en src/car.js, taller con G) ----------
+carSetup({ grad });   // lunas transparentes con el mismo sombreado toon
 const CAR = makeCar(part), { car, tilt, inner, body, wheels, tailM, headM, tipL, tipR, exL, exR } = CAR; scene.add(car);
 // ---- luces según la hora del día: haz de los faros, pilotos y farolas con charco de luz en el suelo ----
 // el foco existe siempre (intensidad 0 de día): así no cambia el número de luces y no se recompilan los shaders al cambiar de estilo
@@ -537,15 +538,43 @@ pools.userData.dyn = true; pools.frustumCulled = false; pools.visible = false; c
 const poolSync = () => { const m = new THREE.Matrix4(); LAMPS.forEach((o, i) => { m.makeTranslation(o.x, .08, o.z); if (o.broken) m.makeScale(0, 0, 0); pools.setMatrixAt(i, m); o._pb = o.broken; }); pools.instanceMatrix.needsUpdate = true; };
 poolSync();
 const poolStep = () => { if (pools.visible && LAMPS.some(o => o._pb !== o.broken)) poolSync(); };   // farola rota = sin charco
+let LIGHT_C = null, POP_ON = false; const _tint = new THREE.Color();   // último estilo de luces (para repintar al cambiar los faros en el taller)
 LIGHTS = c => {
-  const h = c.head[1];
-  headL.color.setHex(c.head[0]); headL.intensity = h;
-  headM.color.setHex(h >= 1.5 ? 0xffeca0 : h > 0 ? 0xfff2b8 : 0xd4d0c2);   // de día los faros se ven apagados (crema mate); de noche lucen y brillan
+  const h = c.head[1]; LIGHT_C = c; POP_ON = h > 0; _tint.setHex(CAR.headTint);   // faros escamoteables: arriba cuando lucen
+  headL.color.setHex(c.head[0]).multiply(_tint); headL.intensity = h;
+  headM.color.setHex(h >= 1.5 ? 0xffeca0 : h > 0 ? 0xfff2b8 : 0xd4d0c2).multiply(_tint);   // de día los faros se ven apagados (crema mate); de noche lucen y brillan
   TAIL_REST = h >= 1.5 ? 0xc81e30 : h > 0 ? 0xb01c2c : 0x9a1a28; if (tailM.color.getHex() !== TAIL_BRK) tailM.color.setHex(TAIL_REST);
   CITY.M.lamp.color.setScalar(.72 + .28 * c.lamp);   // bombilla apagada = amarillo mate
   poolM.opacity = .42 * c.lamp; pools.visible = c.lamp > 0; if (pools.visible) poolSync();
 };
 setLook(LOOK);
+// ---- neón de bajos (charco de luz bajo el coche), color del neón según su modo, discos al rojo y faros escamoteables ----
+const ugTex = (() => { const N = 32, d = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot(x + .5 - N / 2, y + .5 - N / 2) / (N / 2), i = (y * N + x) * 4;
+    d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = r < .45 ? 230 : r < .72 ? 130 : r < .95 ? 50 : 0; }
+  const t = new THREE.DataTexture(d, N, N); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+const ugM = new THREE.MeshBasicMaterial({ map: ugTex, color: 0x40e0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+const UG = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 6).rotateX(-Math.PI / 2), ugM); UG.visible = false; UG.renderOrder = 2; scene.add(UG);
+const FXC = { heat: 0, pop: 0 }, _nc = new THREE.Color(), _hot = new THREE.Color(0xff5a10), _cold = new THREE.Color(0x3a3a44);
+function carFx(dt) {
+  const c = CAR.cfg, t = performance.now() / 1000, gar = !garageEl.hidden || GR.on;
+  _nc.setHex(CAR.neonHex); let k = 1;
+  if (c.neonModo === 'respira') k = .4 + .6 * (.5 + .5 * Math.sin(t * 2.6));
+  else if (c.neonModo === 'motor') k = .35 + .65 * clamp(gar ? GR.spin / 60 : Math.hypot(S.vx, S.vz) / VMAX * .7 + (K.KeyW ? .3 : 0), 0, 1);
+  else if (c.neonModo === 'arcoiris') _nc.setHSL((t * .15) % 1, 1, .6);
+  else if (c.neonModo === 'combo') { const m = S.combo ? S.combo.mult : 0; if (m) _nc.setHSL((.55 + m * .08) % 1, 1, .6); else k = .55; }   // cada multiplicador, otro color
+  else if (c.neonModo === 'trucos') { if ((S.trick && !S.trick.done) || GR.trick || S.grind) _nc.setHex(0xffffff); else k = .7; }
+  CAR.neonM.color.copy(_nc).multiplyScalar(k);
+  const on = c.neon !== 'ninguno' && running && !SEL.on && car.visible; UG.visible = on;
+  if (on) {   // el charco se apaga con la altura: en el taller (flotando) luce poco y al aterrizar se enciende
+    const gh = groundH(car.position.x, car.position.z, car.position.y + 1), h = car.position.y - gh;
+    UG.position.set(car.position.x, gh + .06, car.position.z); UG.rotation.y = car.rotation.y; ugM.color.copy(CAR.neonM.color); ugM.opacity = .9 * clamp(1 - h / 6, 0, 1);
+  }
+  const brake = gar ? (K.KeyS || K.Space) && Math.abs(GR.spin) > 4 : (K.KeyS || K.Space) && S.grounded && Math.hypot(S.vx, S.vz) > 6;
+  FXC.heat = clamp(FXC.heat + (brake ? dt * 1.6 : -dt * .5), 0, 1); CAR.discM.color.copy(_cold).lerp(_hot, FXC.heat);
+  FXC.pop += ((POP_ON ? 1 : 0) - FXC.pop) * Math.min(1, dt * 5); CAR.setPop(FXC.pop);
+}
+function carChanged() { AU.setCar(CAR.cfg); if (LIGHT_C) LIGHTS(LIGHT_C); }   // voz del motor y color de faros del coche recién montado
 // paracaídas: cuelga del coche (solo gira con el rumbo, no con los trucos); se abre a media caída en los saltos muy altos
 const CHUTE_MIN = 24, CHUTE_VY = -5.5;   // caída mínima (m) desde el punto más alto para que se abra; velocidad de bajada con él abierto
 const CHUTE = new THREE.Group(), canopy = new THREE.Group(); CHUTE.add(canopy); car.add(CHUTE); CHUTE.visible = false;
@@ -582,7 +611,7 @@ function snapCar(cfg) {
   for (let y = 0; y < TH; y++) img.data.set(px.subarray((TH - 1 - y) * TW * 4, (TH - y) * TW * 4), y * TW * 4);   // WebGL lee de abajo arriba
   cx.putImageData(img, 0, 0); return thumbCv.toDataURL();
 }
-const garageEl = makeGarage(CAR, snapCar, lookCtl);
+const garageEl = makeGarage(CAR, snapCar, { sfx: n => AU.sfx('ui', n), change: carChanged });
 const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.7), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: .32, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 
@@ -906,7 +935,7 @@ function wallStep(dt) {
   S.yaw += angDiff(Math.atan2(w.tx, w.tz), S.yaw) * Math.min(1, dt * 12);
   if (S.combo) S.combo.pts += (100 + w.spd * 2) * dt;
   const wp = V(w.alongX ? S.x : w.face, S.y + .7, w.alongX ? w.face : S.z);
-  for (let i = 0; i < 2; i++) spawn(i ? 0xffe070 : 0xffffff, wp, V(-S.vx * .2 + w.n[0] * 3 + rnd(-2, 2), rnd(-2, 3), -S.vz * .2 + w.n[1] * 3 + rnd(-2, 2)), .3, .13, { g: 18, basic: true });
+  for (let i = 0; i < 2; i++) spawn(sparkColor(CAR.cfg, i, CAR.neonHex), wp, V(-S.vx * .2 + w.n[0] * 3 + rnd(-2, 2), rnd(-2, 3), -S.vz * .2 + w.n[1] * 3 + rnd(-2, 2)), .3, .13, { g: 18, basic: true });
   const along = w.alongX ? Math.abs(S.x - w.b.x) - w.b.hw : Math.abs(S.z - w.b.z) - w.b.hd;
   if (pressed.Space) exitWall(true);
   else if (along > -.5 || w.t > 2 || S.y > w.b.h - .8 || (w.t > .3 && S.y < groundH(S.x, S.z, S.y + .6) + .4)) exitWall(false);
@@ -957,7 +986,7 @@ function step(dt) {
     S.combo.pts += (120 + g.spd * 3) * dt;
     g.time += dt;
     const cp = V(q.x, q.h + .1, q.z);
-    for (let i = 0; i < 3; i++) spawn(i ? 0xffe070 : 0xffffff, cp, V(-S.vx * .25 + rnd(-3, 3), rnd(1, 5), -S.vz * .25 + rnd(-3, 3)), .35, .13, { g: 22, basic: true });
+    for (let i = 0; i < 3; i++) spawn(sparkColor(CAR.cfg, i, CAR.neonHex), cp, V(-S.vx * .25 + rnd(-3, 3), rnd(1, 5), -S.vz * .25 + rnd(-3, 3)), .35, .13, { g: 22, basic: true });
     const ck = r.np && !r.metal && !r.boss && !r.moving ? .5 : 1;   // cables (largos, sin postes): el equilibrio se va al rojo la mitad de rápido
     if (balStep(g, dt, sIn, ck * (1 + g.time * .1 * ck + g.spd / 60))) {   // perdió el equilibrio: cae hacia ese lado
       const k = Math.sign(g.bal) * 6; S.vx += r.vx || 0; S.vz += r.vz || 0; S.grind = null; S.vy = 4; S.railCd = .5; S.vx += rx * k; S.vz += rz * k;
@@ -988,7 +1017,7 @@ function step(dt) {
       if (hb) tw *= 1.8; else if (S.drifting) tw *= 1.4;
       if (S.drifting && S.slip > .85) tw *= clamp((1.25 - S.slip) / .4, -.6, 1);   // contravolante automático: el derrape no se convierte en trompo
       S.w += (tw - S.w) * Math.min(1, dt * (S.drifting || hb ? 5 : 12));
-      const gt = hb ? .8 : S.drifting ? 2.3 : 13;
+      const gt = hb ? .8 : S.drifting ? 2.3 * CAR.tune.drift : 13;   // puesta a punto: más derrape = menos agarre al cruzar
       S.grip = gt < S.grip ? gt : S.grip + (gt - S.grip) * Math.min(1, dt * 2.5);
       const vl0 = vl; vl *= Math.exp(-S.grip * dt);
       if (vf > 2 && vf < VMAX * 1.05 && S.grip < 12.5) vf += Math.abs(vl0 - vl) * .6;   // al recuperar agarre, la velocidad lateral pasa a la marcha
@@ -1045,7 +1074,7 @@ function step(dt) {
       if (S.chute) { S.chute.t += dt; S.vy += (CHUTE_VY - S.vy) * Math.min(1, dt * 3.2 * Math.min(1, S.chute.t / .25)); }   // tirón progresivo hasta la velocidad de bajada
       else S.vy -= G * dt;
       S.y += S.vy * dt;
-      if (S.trick && !S.trick.done) { S.trick.t += dt; if (S.trick.t >= S.trick.T.dur) finishTrick(); }
+      if (S.trick && !S.trick.done) { S.trick.t += dt * CAR.tune.spin; if (S.trick.t >= S.trick.T.dur) finishTrick(); }
       if (!snapRail(dt) && S.y <= h) { if (h < .5 && inWater(S.x, S.z)) { splash(); return; } land(h); }
     } else { S.airT = 0; S.apex = null; S.chute = null; S.chuteCut = false; }
     if (S.grounded && S.y < .5 && inWater(S.x, S.z)) { splash(); return; }
@@ -1076,7 +1105,7 @@ function step(dt) {
   }
   if (S.drifting) {
     if ((S.driftT < 1.1 && S.driftT + dt >= 1.1) || (S.driftT < 2.6 && S.driftT + dt >= 2.6)) AU.sfx('turboReady', S.driftT < 1.1 ? 1 : 2);
-    S.driftT += dt; if (!(S.turboCd > 0)) S.turboT = Math.min(TB_MAX, (S.turboT || 0) + dt); S.driftScore += slip * spd * dt * 14; if (S.combo) S.combo.pts += slip * spd * dt * 6;
+    S.driftT += dt; if (!(S.turboCd > 0)) S.turboT = Math.min(TB_MAX, (S.turboT || 0) + dt * CAR.tune.turbo); S.driftScore += slip * spd * dt * 14; if (S.combo) S.combo.pts += slip * spd * dt * 6;
     if (slip < .1 || spd < 5 || vf < 1 || (slip > 1.35 && !hb)) { S.noDrift += dt; if (S.noDrift > .25) endDrift(true); } else S.noDrift = 0;
   }
   S.slip = S.drifting ? slip : 0;
@@ -1108,11 +1137,12 @@ function step(dt) {
     const wp = toWorld(k ? -.88 : .88, 0, -1.4);
     if (slide) {
       skidSeg(k, wp);
-      if (Math.random() < .62 * (burn ? .9 : clamp(slip * 2.5 + (hb ? .4 : 0), .25, 1))) spawn(smokeCols[Math.random() * 3 | 0], wp.clone().setY(wp.y + .3), V(S.vx * .15 + rnd(-1.5, 1.5), rnd(1, 2.4), S.vz * .15 + rnd(-1.5, 1.5)), rnd(.5, .85), rnd(.38, .7), { drag: 1.5, grow: true });
+      if (Math.random() < .62 * (burn ? .9 : clamp(slip * 2.5 + (hb ? .4 : 0), .25, 1))) spawn(smokeColor(CAR.cfg, smokeCols), wp.clone().setY(wp.y + .3), V(S.vx * .15 + rnd(-1.5, 1.5), rnd(1, 2.4), S.vz * .15 + rnd(-1.5, 1.5)), rnd(.5, .85), rnd(.38, .7), { drag: 1.5, grow: true });
       if (lvl) for (let i = 0; i < 2; i++) spawn(lvl === 2 ? (i ? 0xffb030 : 0xff6a20) : (i ? 0x8ad8f0 : 0x3a8af0), wp.clone().setY(wp.y + .15), V(-fx * 6 + rnd(-3, 3), rnd(2, 6), -fz * 6 + rnd(-3, 3)), .3, .14, { g: 20, basic: true });
     } else skLast[k] = null;
   }
-  if (S.boost > 0) for (const ex of [exL, exR]) { const p = ex.getWorldPosition(V()), pal = S.boostL === 1 ? [0xffffff, 0x8ad8f0, 0x3a8af0] : [0xffffff, 0xffe070, 0xff8a20]; for (let i = 0; i < (S.boostL ? 5 : 2); i++) spawn(pal[Math.random() * 3 | 0], p, V(-fx * 10 + rnd(-1, 1), rnd(0, 1.5), -fz * 10 + rnd(-1, 1)), .18, rnd(.25, .45), { basic: true }); }
+  if (S.boost > 0) for (const ex of [exL, exR]) { const p = ex.getWorldPosition(V()), pal = flamePal(CAR.cfg, S.boostL === 1 ? [0xffffff, 0x8ad8f0, 0x3a8af0] : [0xffffff, 0xffe070, 0xff8a20]); for (let i = 0; i < (S.boostL ? 5 : 2); i++) spawn(pal[Math.random() * 3 | 0], p, V(-fx * 10 + rnd(-1, 1), rnd(0, 1.5), -fz * 10 + rnd(-1, 1)), .18, rnd(.25, .45), { basic: true }); }
+  if (CAR.cfg.estela !== 'no' && spd > 18 && (S.drifting || S.grind || !S.grounded)) for (const k of [1, -1]) spawn(CAR.cfg.estela === 'neon' ? CAR.neonM.color.getHex() : 0xff3040, toWorld(k * .62, .8, -2.25), V(), .28, .15, { basic: true });   // estelas de luz desde los pilotos
   if (!S.grounded && !S.grind && (S.trick || S.vflip)) for (const tp of [tipL, tipR]) spawn(S.trick ? 0xf4f4ff : 0x8ad8f0, tp.getWorldPosition(V()), V(), .35, .22, { basic: true });
   if (spd > 26) { const n = (spd - 26) * .12; for (let i = 0; i < n; i++) { const a = rnd(0, TAU), r = rnd(2.5, 6);
     const p = camera.position.clone().add(V(fx * rnd(6, 22) + Math.cos(a) * r * fz, Math.sin(a) * r * .6 + 1.5, fz * rnd(6, 22) - Math.cos(a) * r * fx));
@@ -1488,9 +1518,10 @@ function drawMap() {
   $('mapl').innerHTML = ZONES.map((z, i) => `<div data-z="${z}"><span class="k sm" style="background:${ZCOL[z]}">${i + 1}</span><b style="color:${ZCOL[z]}">${ZNAME[z]}</b><small>${ZFIRST[z].n} PIEZAS · RÉCORD ${fmtT(ZREC[z])}</small></div>`).join('');
 }
 function goZone(z) { placeAt(ZFIRST[z].entry); S.combo = null; N.cur = N.run = N.guide = null; toggleMap(false); zoneMsg(ZNAME[z]); }
-function toggleMap(on = mapEl.hidden) { mapEl.hidden = !on; if (on) drawMap(); for (const k in pressed) pressed[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }
+function toggleMap(on = mapEl.hidden) { mapEl.hidden = !on; showCirc(on); if (on) drawMap(); for (const k in pressed) pressed[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }
 addEventListener('keydown', e => {
-  if (e.code === 'Tab') { e.preventDefault(); if (running && !PH && garageEl.hidden && !GR.on && !RP && !RACE.on) toggleMap(); return; }
+  if (e.code === 'Tab') { e.preventDefault(); if (running && !PH && garageEl.hidden && !GR.on && !RP) { if (RACE.on) { showCirc(circEl.hidden); AU.sfx('ui', circEl.hidden ? 'close' : 'open'); } else toggleMap(); } return; }
+  if (e.code === 'Escape' && RACE.on && !circEl.hidden) { showCirc(false); return; }
   if (mapEl.hidden) return;
   if (e.code === 'Escape') toggleMap(false);
   if (e.code === 'KeyZ') { toggleMap(false); openSel(true); return; }
@@ -1587,30 +1618,29 @@ const circThumb = (() => {
   x.strokeStyle = '#0f0f1b'; x.lineWidth = 9; x.stroke(); x.strokeStyle = '#e8c870'; x.lineWidth = 4; x.stroke();
   const [a, b] = P(RCL[20]); x.fillStyle = '#d83a4a'; x.fillRect(a - 4, b - 6, 8, 12); return cv.toDataURL();
 })();
-let circWas = true;
 function renderCirc() {
   circEl.innerHTML = '<h2>CIRCUITOS</h2>'
     + `<div class="cc${RACE.on ? ' on' : ''}"><img alt="" src="${circThumb}"><b>URBANO</b><small>${(RCL.L / 1000).toFixed(1).replace('.', ',')} KM · 4 RIVALES · VUELTAS SIN FIN</small><small>MEJOR VUELTA ${fmtT(RACE.best)}</small>`
     + `<button data-go="1">${RACE.on ? 'VOLVER A LA PARRILLA' : 'CORRER'}</button></div>`
     + (RACE.on ? `<button class="ex" data-exit="1">${AIR.on ? 'VOLVER AL AEROPUERTO' : 'VOLVER A LA CIUDAD'}</button>` : '')
-    + '<p>ENTRAS CON LA CARRERA EN MARCHA<br>P PARRILLA · O VOLVER A LA PISTA</p>';
+    + `<p>ENTRAS CON LA CARRERA EN MARCHA<br>P PARRILLA · O VOLVER A LA PISTA${RACE.on ? ' · TAB CERRAR' : ''}</p>`;
 }
-function closeGarage() { garageEl.hidden = true; $('mycars').hidden = true; circEl.hidden = true; for (const k in pressed) pressed[k] = false; }
+function closeGarage() { garageEl.close(); mapEl.hidden = true; circEl.hidden = true; for (const k in pressed) pressed[k] = false; }
+function showCirc(on) { if (on) { (RACE.on ? document.body : mapEl.querySelector('.mg')).append(circEl); renderCirc(); } circEl.hidden = !on; }
 circEl.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.go) { closeGarage(); enterRace(); } else if (b.dataset.exit) { closeGarage(); exitRace(); }
 });
-new MutationObserver(() => { const show = !garageEl.hidden && $('mycars').hidden; if (show && circWas) renderCirc(); circWas = !show; if (circEl.hidden === show) circEl.hidden = !show; }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
 
 // ---------- bucle ----------
 let last = performance.now(), running = false, keysT = 0;
 const start = $('start'), elKeys = $('keys');
 // ---------- menú de ajustes ----------
 const setEl = $('set'), fmtSet = (k, v) => k === 'fov' ? (v > 0 ? '+' : '') + v + '°' : v + '%';
-function syncSet() { for (const i of setEl.querySelectorAll('input')) { i.value = SET[i.dataset.k]; i.nextElementSibling.textContent = fmtSet(i.dataset.k, SET[i.dataset.k]); } }
+function syncSet() { $('setLook').textContent = lookCtl.name; for (const i of setEl.querySelectorAll('input')) { i.value = SET[i.dataset.k]; i.nextElementSibling.textContent = fmtSet(i.dataset.k, SET[i.dataset.k]); } }
 function toggleSet(on = setEl.hidden) { setEl.hidden = !on; if (on) syncSet(); for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }
 setEl.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; SET[k] = +e.target.value; e.target.nextElementSibling.textContent = fmtSet(k, SET[k]); applySet(); });
-setEl.addEventListener('click', e => { e.stopPropagation(); if (e.target.id === 'setR') { Object.assign(SET, SET_DEF); syncSet(); applySet(); AU.sfx('ui', 'click'); } else if (e.target.id === 'setX' || e.target === setEl) toggleSet(false); });
+setEl.addEventListener('click', e => { e.stopPropagation(); const lb = e.target.closest('[data-look]'); if (lb) { lookCtl.step(+lb.dataset.look); $('setLook').textContent = lookCtl.name; AU.sfx('ui', 'click'); return; } if (e.target.id === 'setR') { Object.assign(SET, SET_DEF); syncSet(); applySet(); AU.sfx('ui', 'click'); } else if (e.target.id === 'setX' || e.target === setEl) toggleSet(false); });
 start.querySelector('[data-set]').addEventListener('click', e => { e.stopPropagation(); toggleSet(true); });
 start.addEventListener('click', () => { start.hidden = true; running = true; AU.init(); });
 addEventListener('keydown', e => {
@@ -1620,6 +1650,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV' && RP) { recVideo(); return; }
   if (e.code === 'KeyT' && RP) { nextFilt(); return; }
   if (e.code === 'KeyG' && !running && !SEL.on) start.click();   // abrir el taller también arranca el juego
+  if (e.code === 'KeyB' && running && !RP && e.target.tagName !== 'INPUT') AU.sfx('claxon', CAR.cfg.claxon);   // claxon elegido en el taller
   if (e.code === 'KeyM') { AU.init(); const muted = AU.toggle(); if (!muted && !AU.started) { AU.started = true; AU.sfx('start'); } const k = [...document.querySelectorAll('#keys span')].find(s => s.textContent.startsWith('M ')); if (k) k.lastChild.nodeValue = muted ? ' SONIDO (OFF)' : ' SONIDO (ON)'; }
   if (e.code === 'KeyH') { keysT = $('keys').classList.contains('fade') ? 0 : 99; }
   if (e.code === 'KeyK') { LINES = LINES === 360 ? 720 : 360; resize(); }
@@ -1628,16 +1659,12 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyZ' && running && !PH && !FLY && !RP && garageEl.hidden && !GR.on && mapEl.hidden) openSel(true);
 });
 addEventListener('resize', resize); resize();
-// sonidos del Taller (botones y teclas 1-0) y el escape montado decide la voz del motor
+// voz del motor del coche montado (el taller la cambia con carChanged)
 AU.setCar(CAR.cfg); AU.setClock(() => simT);
-addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('#garage button, #mycars button, #mycars [data-pick], #circ button, #start'); if (!b || b.id === 'start') return;
-  const d = b.dataset; AU.sfx('ui', d.k || d.pick ? 'part' : d.r ? 'rnd' : d.save ? 'save' : d.del ? 'del' : 'click'); AU.setCar(CAR.cfg);
-});
-addEventListener('keydown', e => { if (!garageEl.hidden && /^Digit\d$/.test(e.code) && e.target.tagName !== 'INPUT') setTimeout(() => { AU.sfx('ui', 'part'); AU.setCar(CAR.cfg); }); });
+addEventListener('click', e => { if (e.target.closest && e.target.closest('#circ button')) AU.sfx('ui', 'click'); });   // el taller suena por su cuenta (hooks de makeGarage)
 // ---------- taller: el coche flota quieto en el sitio, cámara orbital con el ratón y los controles siguen animándolo ----------
 const GR = { lift: 0, yaw: 0, pitch: .12, dist: 10, spin: 0, trick: null, drag: null, on: false };
-addEventListener('pointerdown', e => { if (!garageEl.hidden && !e.target.closest?.('#garage,#mycars,#circ')) GR.drag = [e.clientX, e.clientY]; });
+addEventListener('pointerdown', e => { if (!garageEl.hidden && !e.target.closest?.('#garage,#mycars,#circ,#tc')) { GR.drag = [e.clientX, e.clientY]; GR.dragT = performance.now(); } });
 addEventListener('pointermove', e => { if (!GR.drag) return; GR.yaw -= (e.clientX - GR.drag[0]) * .008; GR.pitch = clamp(GR.pitch + (e.clientY - GR.drag[1]) * .006, -.35, 1.3); GR.drag = [e.clientX, e.clientY]; });
 addEventListener('pointerup', () => { GR.drag = null; });
 addEventListener('wheel', e => { if (!garageEl.hidden && !e.target.closest?.('#garage,#mycars,#circ')) { GR.dist = clamp(GR.dist * (1 + Math.sign(e.deltaY) * .1), 4, 16); e.preventDefault(); } }, { passive: false });
@@ -1648,8 +1675,8 @@ function garageStep(dt) {
     S.grind = null; S.trick = null; S.vflip = null; S.drifting = false; S.combo = null; S.manual = null; S.wall = null; S.lip = null; S.airYaw = 0; S.wallRoll = 0; elBal.hidden = true; S.vx = S.vz = S.vy = S.w = 0; S.chute = S.apex = null; S.chK = S.chV = 0; chuteVis(0);
     S.y = groundH(S.x, S.z, S.y + .6); S.grounded = true; S.pitch = S.lean = 0; setTxt(elDrift, ''); elCombo.hidden = true;
   }
-  const thr = K.KeyW || K.ArrowUp, brk = K.KeyS || K.ArrowDown, hb = K.Space;
-  const sIn = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0);
+  const thr = K.KeyW, brk = K.KeyS, hb = K.Space;   // en el taller las flechas eligen pieza: se prueba con WASD
+  const sIn = (K.KeyA ? 1 : 0) - (K.KeyD ? 1 : 0);
   S.sSm += (sIn - S.sSm) * Math.min(1, dt * (sIn ? 7 : 10));
   for (const [code, q] of [['KeyQ', true], ['KeyE', false]]) if (pressed[code] && open && !GR.trick) { GR.trick = { T: TR[pickTrick(q)], t: 0 }; AU.sfx('trick', trickAxis(GR.trick.T)); }
   pressed.KeyQ = pressed.KeyE = pressed.Space = pressed.KeyP = pressed.KeyO = false;
@@ -1670,11 +1697,11 @@ function garageStep(dt) {
   for (const w of wheels) { w.sp.rotation.x += GR.spin * dt / .36; if (w.front) w.piv.rotation.y = S.sSm * .45; }
   tailSet(brk || hb);
   const fx = Math.sin(car.rotation.y), fz = Math.cos(car.rotation.y);
-  if (thr && GR.spin > 25) for (const ex of [exL, exR]) spawn([0xffffff, 0xffe070, 0xff8a20][Math.random() * 3 | 0], ex.getWorldPosition(V()), V(-fx * 8 + rnd(-1, 1), rnd(0, 1.5), -fz * 8 + rnd(-1, 1)), .15, rnd(.2, .4), { basic: true });
-  if (hb && GR.spin > 4) for (const k of [1, -1]) if (Math.random() < .5) spawn(smokeCols[Math.random() * 3 | 0], toWorld(k * .88, -GR.lift - bob, -1.4).setY(S.y + GR.lift + bob + .1), V(rnd(-1, 1) - fx * 2, rnd(.5, 1.5), rnd(-1, 1) - fz * 2), rnd(.5, .8), rnd(.3, .55), { drag: 1.5, grow: true });
+  if (thr && GR.spin > 25) for (const ex of [exL, exR]) spawn(flamePal(CAR.cfg, [0xffffff, 0xffe070, 0xff8a20])[Math.random() * 3 | 0], ex.getWorldPosition(V()), V(-fx * 8 + rnd(-1, 1), rnd(0, 1.5), -fz * 8 + rnd(-1, 1)), .15, rnd(.2, .4), { basic: true });
+  if (hb && GR.spin > 4) for (const k of [1, -1]) if (Math.random() < .5) spawn(smokeColor(CAR.cfg, smokeCols), toWorld(k * .88, -GR.lift - bob, -1.4).setY(S.y + GR.lift + bob + .1), V(rnd(-1, 1) - fx * 2, rnd(.5, 1.5), rnd(-1, 1) - fz * 2), rnd(.5, .8), rnd(.3, .55), { drag: 1.5, grow: true });
   if (GR.trick) for (const tp of [tipL, tipR]) spawn(0xf4f4ff, tp.getWorldPosition(V()), V(), .35, .22, { basic: true });
   const sh = groundH(S.x, S.z, S.y + .6); shadow.position.set(S.x, sh + .05, S.z); shadow.rotation.z = car.rotation.y; shadow.scale.setScalar(.9 + bob); shadow.material.opacity = .45;
-  if (!GR.drag && open && garageEl.auto) GR.yaw += dt * .12;   // giro lento si no se toca
+  if (!GR.drag && open && performance.now() - (GR.dragT || -1e9) > 4000) GR.yaw += dt * .12;   // giro lento si no se toca (vuelve a los 4 s de soltarlo)
   const c = V(S.x, S.y + GR.lift * .55 + .6, S.z), d = GR.dist * Math.cos(GR.pitch);
   const cp = c.clone().add(V(Math.sin(GR.yaw) * d, Math.sin(GR.pitch) * GR.dist, Math.cos(GR.yaw) * d));
   cp.y = Math.max(cp.y, groundH(cp.x, cp.z, cp.y) + .5);
@@ -2140,6 +2167,7 @@ function frame(now) {
   if (!RP && !PH && !(hitstop > 0) && !RACE.on && !SEL.on) { if (AIR.on) AIR.J.update(dt, running && garageEl.hidden && !GR.on); else { TRAFFIC.update(dt, running ? S : null); loco(dt, running && garageEl.hidden && !GR.on); } }
   if (RACE.on && !RP && !PH && !(hitstop > 0) && mapEl.hidden && setEl.hidden) RACE.riv.update(RACE.slow > 0 ? dt * .3 : dt);
   updParts(PH || (hitstop > 0 && !RP) ? 0 : RACE.slow > 0 ? dt * .3 : dt);
+  carFx(dt);
   if (running) audioFrame(dt);
   poolStep();
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
