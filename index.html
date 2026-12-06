@@ -249,7 +249,7 @@ button:focus-visible,input:focus-visible,[data-z]:focus-visible{outline:3px soli
 /* la ficha es un póster rojo cortado en diagonal a la izquierda (kana gigante, nombre enorme, JUGAR en tinta); el globo, a la derecha */
 #sel .top{z-index:1}#sel .top h1{text-shadow:5px 5px 0 #fff}#sel .top h1::after{color:#fff}
 #sel .card{position:absolute;left:0;top:0;bottom:0;width:min(560px,42vw);background:var(--red);color:#fff;border-right:6px solid var(--ink);clip-path:polygon(0 0,100% 0,78% 100%,0 100%);padding:200px 120px max(40px,env(safe-area-inset-bottom,0px)) max(28px,env(safe-area-inset-left,0px));pointer-events:auto;box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-end;background-image:radial-gradient(circle,rgba(0,0,0,.08) 1px,transparent 1.5px);background-size:6px 6px}
-#sel .kana{display:block;color:#fff;font-size:clamp(40px,6vw,90px);line-height:1;opacity:.35}
+#sel .kana,#sel h2{white-space:nowrap;overflow:hidden}#sel h2{padding:0 10px 8px 0;margin-bottom:0!important}#sel .kana{display:block;color:#fff;font-size:clamp(40px,6vw,90px);line-height:1;opacity:.35}
 #sel h2{margin:3px 0 8px;font:400 clamp(30px,3.8vw,58px)/1 var(--font);color:#fff;transform:skewX(-8deg);text-shadow:5px 5px 0 var(--ink)}
 #sel .desc{margin:0;font-size:12px;line-height:1.5;color:#fff}
 #sel .stats{margin:8px 0 12px;font-size:11px;color:var(--ink)}#sel .card.lock .stats{display:none}
@@ -384,8 +384,8 @@ body.sel .hud,body.sel #tc,body.sel #keys{display:none!important}
 </div>
 <div id="selfl"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
-<script type="module" src="src/game.js?v=66"></script>
-<script type="module" src="src/touch.js?v=66"></script>
+<script type="module" src="src/game.js?v=67"></script>
+<script type="module" src="src/touch.js?v=67"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>

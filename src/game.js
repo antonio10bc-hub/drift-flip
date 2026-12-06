@@ -5,7 +5,7 @@ import { makeAudio } from './audio.js?v=7';
 import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=2';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=35';
 import { buildAirport, makeJumbo, AIR_ZONES, AIR_NAME, AIR_COL, AIR_CIRCUITS, airDistrictOf, RUNWAY } from './airport.js?v=1';
-import { makeSelector } from './selector.js?v=3';
+import { makeSelector, ISLANDS } from './selector.js?v=4';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
@@ -2083,15 +2083,25 @@ SEL.card = (I, i, nope) => {
   const c = selEl.querySelector('.card'); c.classList.toggle('lock', !I.play);
   c.querySelector('.kana').textContent = I.kana; c.querySelector('h2').textContent = I.name; c.querySelector('.desc').textContent = I.desc; c.querySelector('.stats').textContent = I.stats;
   c.querySelector('[data-s=go]').textContent = I.play ? (!selFirst && I.id === MAP_ID ? 'SEGUIR AQUÍ' : 'JUGAR') : 'PRÓXIMAMENTE';
+  fitSel();
   selEl.querySelector('.dots').innerHTML = SELI.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('');
   if (nope) { c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); AU.sfx('lose'); } else AU.sfx('ui', 'click');
 };
-const SELI = [0, 1, 2, 3, 4, 5];
+const SELI = ISLANDS.map((_, k) => k);
+// el nombre y la kana del póster se encogen hasta caber en una línea (el póster se estrecha con la ventana y los nombres largos no caben)
+function fitSel() {
+  if (selEl.hidden) return;
+  for (const el of selEl.querySelectorAll('.card .kana, .card h2')) {
+    el.style.fontSize = ''; let f = parseFloat(getComputedStyle(el).fontSize);
+    while (f > 14 && el.scrollWidth > el.clientWidth + 1) { f -= 2; el.style.fontSize = f + 'px'; }
+  }
+}
+addEventListener('resize', fitSel);
 selEl.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
-  if (a === 'prev') SEL.select((SEL.index + 5) % 6); else if (a === 'next') SEL.select((SEL.index + 1) % 6); else if (a === 'go') SEL.confirm(); else if (a === 'back') SEL_BACK(); });
+  const n = SELI.length; if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') SEL.confirm(); else if (a === 'back') SEL_BACK(); });
 function openSel(back = false) {
   running = false; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
-  selEl.hidden = false; selEl.classList.toggle('back', back); selFl.classList.remove('go'); document.body.classList.add('sel'); start.hidden = true;
+  selEl.hidden = false; requestAnimationFrame(fitSel); selEl.classList.toggle('back', back); selFl.classList.remove('go'); document.body.classList.add('sel'); start.hidden = true;
   scene.fog.near = 420; scene.fog.far = 1500; SEL.open(MAP_ID, { back }); AU.sfx('ui', 'open');
 }
 function closeSel() { for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; SEL.close(); selEl.hidden = true; document.body.classList.remove('sel'); setLook(LOOK); camera.fov = 62; camera.updateProjectionMatrix(); }

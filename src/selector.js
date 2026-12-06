@@ -1,5 +1,6 @@
 // Drift Flip · MUNDO: pantalla para elegir mapa. Un globo terráqueo voxel estilizado (en la propia escena del juego, muy lejos de la ciudad)
-// con un diorama de cada mapa sobre su peana en un punto del globo: CIUDAD y AEROPUERTO se juegan; los demás, PRÓXIMAMENTE.
+// con un diorama de cada mapa sobre su peana en un punto del globo. Solo salen los mapas que se juegan (CIUDAD y AEROPUERTO); los demás
+// (feria, puerto de montaña, cantera, isla volcánica) tienen ya su diorama y sus datos, pero no aparecen hasta que existan.
 // Al elegir, el globo gira hasta poner delante el diorama. Todo tiene vida: tráfico, ballena, avión, noria, volcán, nubes que orbitan.
 import * as THREE from 'three';
 
@@ -13,13 +14,13 @@ export const ISLANDS = [
   { id: 'touge', lat: 48, lon: -96, name: 'PUERTO DE MONTAÑA', kana: '峠', play: false, pos: [-36, 22, -112], w: 34, d: 32, desc: 'CURVAS DE HERRADURA, QUITAMIEDOS-BARRA Y UN TEMPLO EN LA CIMA.', stats: 'PRÓXIMAMENTE' },
   { id: 'cantera', lat: -26, lon: 150, name: 'CANTERA', kana: '採石場', play: false, pos: [44, 18, -116], w: 32, d: 30, desc: 'TERRAZAS QUE BAJAN, TREN MINERO Y LA EXCAVADORA GIGANTE.', stats: 'PRÓXIMAMENTE' },
   { id: 'volcan', lat: -30, lon: -150, name: 'ISLA VOLCÁNICA', kana: '火山島', play: false, pos: [116, 10, -60], w: 32, d: 30, desc: 'PLAYA, PUEBLO SOBRE EL AGUA, FARO Y UN VOLCÁN QUE TE LANZA AL CIELO.', stats: 'PRÓXIMAMENTE' },
-];
+].filter(I => I.play);
 
 export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }) {
   // encuadre: el diorama elegido a 38° (mirando a cámara), elegido algo más grande que el resto, y el globo desplazado en pantalla
   // hacia el hueco que deja el póster rojo de la izquierda (en vertical, hacia arriba, encima del póster de abajo)
   const V = { tlat: 38, cam: [0, 30, 108], look: [0, -3, 0], fov: 46, ds: .42, others: .8, selS: 1.12, sink: -1 };
-  const tall = () => innerWidth < innerHeight, offNow = () => tall() ? [0, -.17] : [.2, 0], camK = () => tall() ? 2.5 : 1;   // en vertical, cámara más lejos para que quepa el globo
+  const tall = () => innerWidth < innerHeight, offNow = () => tall() ? [0, -.17] : [.2, 0], camK = () => tall() ? 2.5 : clamp(2.1 / (innerWidth / innerHeight), 1.08, 1.8);   // cuanto más estrecha la ventana, más lejos la cámara para que quepan globo y anillo
   const O = new THREE.Vector3(0, 0, 7000);   // lejos de todo: debajo solo hay cielo
   const root = new THREE.Group(); root.position.copy(O); root.visible = false; scene.add(root);
   let seed = 7; const R = () => { seed = seed * 16807 % 2147483647; return (seed - 1) / 2147483646; }, rr = (a, b) => a + R() * (b - a), pk = a => a[R() * a.length | 0];
