@@ -1,9 +1,9 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
-import { makeCar, makeGarage } from './car.js?v=15';
-import { makeAudio } from './audio.js?v=5';
+import { makeCar, makeGarage } from './car.js?v=16';
+import { makeAudio } from './audio.js?v=6';
 import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=2';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=23';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=24';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=1';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
@@ -108,31 +108,33 @@ scene.add(sky);
 // ---------- estilo: horas del día y tiempo atmosférico; pastel de mañana por defecto. Se elige en el taller (fila ESTILO) y como filtro en foto/repetición (T o botón) ----------
 const LOOK0 = { sat: 1.06, vig2: 0, con: .18, lift: 0, bloom: .07, inkA: .85, inkW: 1, sh: [.9, .92, 1.06], hi: [1.03, 1.01, .98], wet: 0, rain: 0, inkFar: 1, win: 0,
   sun: [0xfff6e8, 2.2, -60, 120, 80], rim: [0x9ab8ff, .45], hemi: [0xe6eeff, 0x5a4aa8, 1.25], fog: [0xbfe6f4, 150, 700], grad: [120, 195, 255],
-  sky: [[.75, .9, .96], [.35, .72, .94], [.11, .31, .77], [1, .96, .8], [1, .85, .5]], sunDir: [-.45, .38, .8] };
+  sky: [[.75, .9, .96], [.35, .72, .94], [.11, .31, .77], [1, .96, .8], [1, .85, .5]], sunDir: [-.45, .38, .8],
+  head: [0xfff0d0, 0], lamp: 0 };   // head: faros del coche [color, intensidad del haz] (0 = apagados, de día) · lamp: farolas 0 apagadas … 1 encendidas con charco de luz
 const skyOf = (h, m, t, s) => [h, m, t, s, s];
 const LOOKS = [
   ['ACTUAL', {}],   // referencia: día despejado
   ['PASTEL DE MAÑANA', { grad: [160, 210, 255], hemi: [0xfff0f6, 0x9a8ad0, 1.6], sun: [0xfff0e0, 1.8, -60, 120, 80], lift: .08, sat: .85, con: 0, sh: [.98, .96, 1.06], hi: [1.04, 1, 1], inkA: .55,
     fog: [0xf4e2ec, 90, 520], sky: skyOf([.96, .88, .92], [.72, .8, .96], [.5, .62, .92], [1, .95, .85]) }],
-  ['MEDIODÍA DURO', { grad: [95, 95, 255], sun: [0xfffaf0, 2.6, 10, 220, 25], sunDir: [-.1, .95, .25], sh: [.68, .8, 1.32], hi: [1.04, 1.02, .97], hemi: [0xdde8ff, 0x2a3a90, .9], rim: [0x9ab8ff, .2],
+  ['MEDIODÍA DURO', { grad: [95, 95, 255], sun: [0xfffaf0, 2.6, 10, 220, 25], sunDir: [-.1, .95, .25], sh: [.74, .84, 1.26], hi: [1.04, 1.02, .97], hemi: [0xdde8ff, 0x2a3a90, .9], rim: [0x9ab8ff, .2],
     inkW: 2, inkA: 1, con: .28, sat: 1.1, sky: skyOf([.8, .92, 1], [.4, .7, 1], [.12, .35, .9], [1, 1, .95]) }],
   ['CALIMA', { sun: [0xfffaf0, 3.0, -20, 200, 30], sunDir: [-.15, .85, .3], hemi: [0xfff0dc, 0xc08a50, 1.1], rim: [0xffd8a0, .3], fog: [0xd8b888, 110, 560], sat: .95, con: .15, lift: .04,
     sh: [1.02, .95, .88], hi: [1.06, 1.02, .94], bloom: .08, grad: [150, 215, 255], sky: skyOf([.9, .8, .62], [.86, .84, .76], [.6, .68, .78], [1, 1, .96]) }],
-  ['NIEBLA ESPESA', { fog: [0xb8bcc0, 8, 140], sat: .55, con: .05, lift: .06, bloom: 0, inkA: .4, inkFar: .3, rim: [0xffffff, .1], sun: [0xf0f0f0, 1.0, -60, 120, 80], hemi: [0xdde0e4, 0x8a8c90, 1.6],
+  ['NIEBLA ESPESA', { fog: [0xb8bcc0, 14, 175], head: [0xfff2c0, 1.4], lamp: .55, sat: .55, con: .05, lift: .06, bloom: 0, inkA: .4, inkFar: .3, rim: [0xffffff, .1], sun: [0xf0f0f0, 1.0, -60, 120, 80], hemi: [0xdde0e4, 0x8a8c90, 1.6],
     sh: [1, 1, 1.02], hi: [1, 1, 1], sky: skyOf([.72, .74, .75], [.72, .74, .75], [.66, .68, .7], [.78, .79, .8]) }],
-  ['GOLDEN HOUR', { sun: [0xffb070, 2.6, -140, 35, 40], rim: [0x8a70ff, .9], hemi: [0xffd8b0, 0x6a3a90, 1.0], fog: [0xf0b890, 120, 600], sh: [.88, .84, 1.08], hi: [1.08, 1.0, .9], sat: 1.12, bloom: .12,
+  ['GOLDEN HOUR', { sun: [0xffb070, 2.6, -140, 35, 40], rim: [0x8a70ff, .9], hemi: [0xffd8b0, 0x7a4a98, 1.15], fog: [0xf0b890, 120, 600], head: [0xffeccc, .7], lamp: .45, sh: [.88, .84, 1.08], hi: [1.08, 1.0, .9], sat: 1.12, bloom: .12,
     sky: skyOf([.98, .72, .52], [.82, .62, .72], [.32, .3, .62], [1, .78, .45]), sunDir: [-.85, .12, .5] }],
-  ['HORA AZUL', { sun: [0x7080e0, 1.0, -140, 30, 40], rim: [0xff7050, .6], hemi: [0x6a78d0, 0x1a1050, 1.1], fog: [0x2a3270, 90, 520], sat: 1.15, con: .35, bloom: .35, win: 1, sh: [.75, .82, 1.25], hi: [1.08, 1, .95],
+  ['HORA AZUL', { sun: [0x7080e0, 1.1, -140, 30, 40], rim: [0xff7050, .65], hemi: [0x7080d8, 0x2a2468, 1.55], fog: [0x2a3270, 100, 560], sat: 1.12, con: .28, lift: .03, bloom: .35, win: 1, sh: [.82, .88, 1.2], hi: [1.08, 1, .95],
+    head: [0xf4f2ff, 2.6], lamp: 1,
     sky: skyOf([.38, .36, .7], [.16, .18, .5], [.04, .05, .22], [.9, .8, .9]), sunDir: [-.85, .04, .5] }],
-  ['NOCHE NEÓN', { sun: [0x8a80d0, .6, 60, 120, -40], rim: [0xff40c0, .7], hemi: [0x5a5a90, 0x201838, 1.15], fog: [0x1c1a34, 70, 460], sat: 1.25, bloom: .45, con: .2, sh: [.86, .85, 1.1], hi: [1.08, 1, .96], vig2: .17, win: 1,
+  ['NOCHE NEÓN', { sun: [0x8a80d0, .8, 60, 120, -40], rim: [0xff40c0, .8], hemi: [0x6a6aa8, 0x2c2448, 1.6], fog: [0x1c1a34, 80, 520], head: [0xe8eeff, 3.2], lamp: 1, lift: .02, sat: 1.25, bloom: .45, con: .2, sh: [.86, .85, 1.1], hi: [1.08, 1, .96], vig2: .17, win: 1,
     sky: skyOf([.16, .13, .26], [.06, .05, .15], [.01, .01, .05], [.9, .92, 1]), sunDir: [.3, .5, -.8] }],   // menos azul: ventanas encendidas y luces cálidas
-  ['NOCTURNO LLUVIA', { sun: [0x8090c0, .5, 60, 120, -40], rim: [0xffb060, .6], hemi: [0x506080, 0x1a1a28, 1.1], fog: [0x384a5e, 40, 330], sat: .9, con: .22, bloom: .35, wet: 1, rain: 1, win: 1,
+  ['NOCTURNO LLUVIA', { sun: [0x8090c0, .7, 60, 120, -40], rim: [0xffb060, .7], hemi: [0x5a6c90, 0x242838, 1.55], fog: [0x384a5e, 55, 380], head: [0xffe8c0, 3.2], lamp: 1, lift: .02, sat: .9, con: .22, bloom: .35, wet: 1, rain: 1, win: 1,
     sh: [.8, .88, 1.12], hi: [1.1, 1, .88], vig2: .12, sky: skyOf([.22, .28, .36], [.12, .16, .22], [.04, .05, .08], [.5, .55, .6]), sunDir: [.3, .5, -.8] }],
 ].map(([n, o]) => [n, { ...LOOK0, ...o }]);
 const DEF_LOOK = LOOKS.findIndex(l => l[0] === 'PASTEL DE MAÑANA');   // estilo de juego por defecto
 // estilo de juego elegido en el taller (se guarda por nombre; un estilo que ya no existe vuelve al de por defecto); FILT: filtro de foto/repetición
 const OLD_NAMES = { PASTEL: 'PASTEL DE MAÑANA', 'CLÁSICO': 'ACTUAL' }, OLD_IDX = ['PASTEL', 'CLÁSICO', 'GOUACHE', 'GOLDEN HOUR', 'SYNTHWAVE', 'NOCHE NEÓN', 'MANGA', 'RISO'];
-let LOOK = DEF_LOOK, BASE = DEF_LOOK, WIN = null;   // WIN: ventanas encendidas de la ciudad (se asigna al construirla)
+let LOOK = DEF_LOOK, BASE = DEF_LOOK, WIN = null, LIGHTS = null;   // LIGHTS: aplica faros/pilotos/farolas del estilo (se asigna al crear el coche)   // WIN: ventanas encendidas de la ciudad (se asigna al construirla)
 try { let n = localStorage.getItem('driftflip.lookName'); if (!n && localStorage.getItem('driftflip.look') !== null) n = OLD_IDX[+localStorage.getItem('driftflip.look')];
   n = OLD_NAMES[n] || n; const i = LOOKS.findIndex(l => l[0] === n); if (i >= 0) BASE = i; } catch {}
 let FILT = BASE;
@@ -147,6 +149,7 @@ function setLook(i) {
   grad.image.data.set(c.grad); grad.needsUpdate = true;
   ['uHor', 'uMid', 'uTop', 'uDisc', 'uGlow'].forEach((n, j) => k[n].value.set(...c.sky[j])); k.uSun.value.set(...c.sunDir).normalize();
   if (WIN) WIN.visible = !!c.win;
+  if (LIGHTS) LIGHTS(c);
   for (const el of document.querySelectorAll('[data-filt]')) el.textContent = 'FILTRO · ' + LOOKS[i][0];
 }
 const nextFilt = () => { FILT = (FILT + 1) % LOOKS.length; setLook(FILT); AU.sfx('ui', 'click'); };   // el último elegido se recuerda para la próxima foto/repetición
@@ -488,7 +491,54 @@ function bossStep(dt, live) {
 function loco(dt, live) { DT += (dt - DT) * .1; bendStep(dt, live); craneStep(dt, live); bossStep(dt, live); LOC.update(dt, live); }
 
 // ---------- coche deportivo voxel modular (tipo Supra; piezas en src/car.js, taller con G) ----------
-const CAR = makeCar(part), { car, tilt, inner, body, wheels, tailM, tipL, tipR, exL, exR } = CAR; scene.add(car);
+const CAR = makeCar(part), { car, tilt, inner, body, wheels, tailM, headM, tipL, tipR, exL, exR } = CAR; scene.add(car);
+// ---- luces según la hora del día: haz de los faros, pilotos y farolas con charco de luz en el suelo ----
+// el foco existe siempre (intensidad 0 de día): así no cambia el número de luces y no se recompilan los shaders al cambiar de estilo
+const headL = new THREE.SpotLight(0xfff0d0, 0, 48, .5, .6, 0); headL.position.set(0, 1.05, 2.1); headL.target.position.set(0, -.4, 16); body.add(headL, headL.target);   // va con la carrocería: alumbra hacia donde mira el coche, también en el aire
+let TAIL_REST = 0x9a1a28; const TAIL_BRK = 0xff3040;   // piloto trasero en reposo (más vivo de noche) y al frenar
+const tailSet = brk => tailM.color.setHex(brk ? TAIL_BRK : TAIL_REST);
+const LAMPS = CITY.brk.list.filter(o => o.lamp);
+const poolTex = (() => { const N = 32, d = new Uint8Array(N * N * 4);   // charco por anillos (como el sombreado toon): centro, medio y borde
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot(x + .5 - N / 2, y + .5 - N / 2) / (N / 2), i = (y * N + x) * 4;
+    d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = r < .42 ? 255 : r < .7 ? 150 : r < .95 ? 70 : 0; }
+  const t = new THREE.DataTexture(d, N, N); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+const poolM = new THREE.MeshBasicMaterial({ map: poolTex, color: 0xffd890, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), poolM, Math.max(1, LAMPS.length)); pools.count = LAMPS.length;
+pools.userData.dyn = true; pools.frustumCulled = false; pools.visible = false; cityWorld.add(pools);
+const poolSync = () => { const m = new THREE.Matrix4(); LAMPS.forEach((o, i) => { m.makeTranslation(o.x, .08, o.z); if (o.broken) m.makeScale(0, 0, 0); pools.setMatrixAt(i, m); o._pb = o.broken; }); pools.instanceMatrix.needsUpdate = true; };
+poolSync();
+const poolStep = () => { if (pools.visible && LAMPS.some(o => o._pb !== o.broken)) poolSync(); };   // farola rota = sin charco
+LIGHTS = c => {
+  const h = c.head[1];
+  headL.color.setHex(c.head[0]); headL.intensity = h;
+  headM.color.setHex(h >= 1.5 ? 0xffeca0 : h > 0 ? 0xfff2b8 : 0xd4d0c2);   // de día los faros se ven apagados (crema mate); de noche lucen y brillan
+  TAIL_REST = h >= 1.5 ? 0xc81e30 : h > 0 ? 0xb01c2c : 0x9a1a28; if (tailM.color.getHex() !== TAIL_BRK) tailM.color.setHex(TAIL_REST);
+  CITY.M.lamp.color.setScalar(.72 + .28 * c.lamp);   // bombilla apagada = amarillo mate
+  poolM.opacity = .42 * c.lamp; pools.visible = c.lamp > 0; if (pools.visible) poolSync();
+};
+setLook(LOOK);
+// paracaídas: cuelga del coche (solo gira con el rumbo, no con los trucos); se abre a media caída en los saltos muy altos
+const CHUTE_MIN = 24, CHUTE_VY = -5.5;   // caída mínima (m) desde el punto más alto para que se abra; velocidad de bajada con él abierto
+const CHUTE = new THREE.Group(), canopy = new THREE.Group(); CHUTE.add(canopy); car.add(CHUTE); CHUTE.visible = false;
+{
+  const R = 4.6, TOP = 7.6, cols = [0xd83a4a, 0xf4f4ec, 0xf2c230, 0xf4f4ec, 0xf2c230, 0xf4f4ec, 0xd83a4a], ends = [];
+  for (let i = -3; i <= 3; i++) {
+    const a = i * .28, p = new THREE.Group(); p.position.set(Math.sin(a) * R, TOP + (Math.cos(a) - 1) * R, 0); p.rotation.z = -a; canopy.add(p);
+    part(p, 1.34, .18, 3.9, cols[i + 3], 0, 0, 0); part(p, 1.36, .06, .2, 0x34343e, 0, -.1, 0, false);   // tela + costura central
+    if (Math.abs(i) === 3 || Math.abs(i) === 1) for (const z of [-1.8, 1.8]) ends.push([new THREE.Vector3(Math.sign(i) * (Math.abs(i) === 3 ? .64 : 0), -.1, z).applyEuler(p.rotation).add(p.position), Math.sign(i), Math.sign(z)]);
+  }
+  const Z = new THREE.Vector3(0, 0, 1);
+  for (const [e, sx, sz] of ends) {   // cuerdas hasta las cuatro esquinas del techo
+    const s = new THREE.Vector3(sx * .7, 1.25, sz * 1.0), d = e.clone().sub(s), m = new THREE.Mesh(BOX, mat(0x34343e));
+    m.scale.set(.07, .07, d.length()); m.position.copy(s).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(Z, d.normalize()); CHUTE.add(m);
+  }
+}
+function chuteVis(k, t = 0) {   // k: 0 plegado … 1 abierto (el muelle lo pasa un poco al abrirse)
+  CHUTE.visible = k > .02; if (!CHUTE.visible) return;
+  const kk = Math.max(.02, k); CHUTE.scale.set(kk, Math.min(1.1, kk), kk);
+  canopy.scale.set(1, clamp(1.6 - kk * .6, .9, 1.6), 1);   // al abrirse la tela llega alargada y se infla
+  CHUTE.rotation.set(Math.sin(t * 1.7) * .05, 0, Math.sin(t * 2.3) * .07);   // balanceo suave
+}
 // miniaturas de MIS COCHES: se monta un coche aparte y se renderiza a una textura pequeña
 const TW = 240, TH = 150, thumbRT = new THREE.WebGLRenderTarget(TW, TH), thumbScene = new THREE.Scene(), thumbCam = new THREE.PerspectiveCamera(23, TW / TH, .1, 60);
 thumbScene.background = new THREE.Color(0x2a2a40); { const l = new THREE.DirectionalLight(0xfff6e8, 2.2); l.position.set(-60, 120, 80); thumbScene.add(l, new THREE.HemisphereLight(0xe6eeff, 0x5a4aa8, 1.25)); }
@@ -603,7 +653,7 @@ let S;
 function reset() {
   S = { x: CITY.spawn.x, z: CITY.spawn.z, y: 0, yaw: CITY.spawn.yaw, vx: 0, vz: 0, vy: 0, w: 0, grounded: true, grip: 13, sSm: 0, drifting: false, driftT: 0, driftScore: 0, noDrift: 0,
     boost: 0, trick: null, gvy: 0, trauma: 0, comp: 0, compV: 0, pitch: 0, pitchV: 0, lean: 0, leanV: 0, prevVf: 0, launch: 0, airT: 0,
-    surfP: 0, surfR: 0, camRef: 0, camOcc: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, multBump: 0, lip: null, airYaw: 0, spinK: 0, sinceDone: 9, slip: 0 };
+    surfP: 0, surfR: 0, camRef: 0, camOcc: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, multBump: 0, lip: null, airYaw: 0, spinK: 0, sinceDone: 9, slip: 0, chute: null, chK: 0, chV: 0, apex: null };
   skLast[0] = skLast[1] = null;
   for (const c of cones) { c.fly = false; c.g.position.copy(c.home); c.g.rotation.set(0, 0, 0); }
   extrasReset();
@@ -837,11 +887,18 @@ function step(dt) {
   // trucos (suelo, barra o aire)
   for (const [code, q] of [['KeyQ', true], ['KeyE', false]]) if (pressed[code] && !S.lip && !S.mag && (!S.trick || S.trick.done)) { if (S.wall) exitWall(true); startTrick(pickTrick(q)); }
   pressed.KeyQ = pressed.KeyE = false;
+  // 1 en el aire: abre el paracaídas a mano (u otra vez para soltarlo; entonces no se vuelve a abrir solo hasta tocar algo)
+  // pulsado en una barra o pared (justo antes de saltar) se guarda medio segundo y se abre al despegar
+  if (pressed.Digit1 || pressed.Numpad1) { pressed.Digit1 = pressed.Numpad1 = false;
+    if (S.chute) { S.chute = null; S.chuteCut = true; S.chuteReq = 0; AU.sfx('grindOff'); }
+    else S.chuteReq = S.grounded ? 0 : .6; }
+  if (S.chuteReq > 0) { S.chuteReq -= dt; if (!S.chute && !S.grounded && !S.grind && !S.wall && !S.lip && !S.mag && !S.vflip && !S.cat && !S.slam) { S.chuteReq = 0; S.chuteCut = false; openChute(); } }
   let fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), rx = -fz, rz = fx;
   let vf = S.vx * fx + S.vz * fz, vl = S.vx * rx + S.vz * rz;
   const spd0 = Math.hypot(vf, vl);
   let hitImp = 0;
 
+  if (S.grind || S.wall || S.lip || S.mag) { S.chute = null; S.apex = null; S.chuteCut = false; }   // barra, pared, tubo o imán: se pliega y la caída se mide de nuevo desde ahí
   if (S.grind) {
     // ---- grind: avanza por la barra, sin perder la dirección ----
     const g = S.grind, r = g.r;
@@ -893,8 +950,9 @@ function step(dt) {
       if (hb || S.drifting) { const m = spd0 * (1 - (hb ? .12 : .05) * dt); if (vf > 2) vf = Math.sqrt(Math.max(0, m * m - vl * vl)); }
     } else {
       S.spinK = sIn ? Math.min(1, S.spinK + dt * 2.5) : 0;
-      if (!S.vflip) S.w += (S.sSm * (1.6 + S.spinK * 4) * (SET.sens / 100) - S.w) * Math.min(1, dt * 5);
-      if (!S.cat) vf -= vf * .05 * dt;   // la catapulta no pierde velocidad: cae justo en el destino
+      if (!S.vflip) S.w += (S.sSm * (1.6 + S.spinK * 4) * (SET.sens / 100) * (S.chute ? .3 : 1) - S.w) * Math.min(1, dt * 5);   // con paracaídas solo se gira despacio
+      if (!S.cat) vf -= vf * .05 * dt;
+      if (S.chute) { const k = Math.exp(-.8 * dt); vf *= k; vl *= k; }   // el paracaídas frena también en horizontal   // la catapulta no pierde velocidad: cae justo en el destino
     }
     S.vx = fx * vf + rx * vl; S.vz = fz * vf + rz * vl;
     if (S.grounded) {   // la gravedad tira cuesta abajo en rampas y tubos
@@ -936,10 +994,15 @@ function step(dt) {
       else { S.gvy = (h - S.y) / dt; S.y = h; }
     }
     if (!S.grounded) {
-      S.airT += dt; S.vy -= G * dt; S.y += S.vy * dt;
+      S.airT += dt; if (S.apex == null || S.y > S.apex) S.apex = S.y;
+      // salto muy alto: a mitad de la caída se abre el paracaídas (no en tubos, catapulta, caída del taller ni con un truco a medias)
+      if (!S.chute && !S.chuteCut && S.vy < 0 && !S.vflip && !S.cat && !S.slam && (!S.trick || S.trick.done) && S.apex - h > CHUTE_MIN && S.y < h + (S.apex - h) * .5) openChute();
+      if (S.chute) { S.chute.t += dt; S.vy += (CHUTE_VY - S.vy) * Math.min(1, dt * 3.2 * Math.min(1, S.chute.t / .25)); }   // tirón progresivo hasta la velocidad de bajada
+      else S.vy -= G * dt;
+      S.y += S.vy * dt;
       if (S.trick && !S.trick.done) { S.trick.t += dt; if (S.trick.t >= S.trick.T.dur) finishTrick(); }
       if (!snapRail(dt) && S.y <= h) { if (h < .5 && inWater(S.x, S.z)) { splash(); return; } land(h); }
-    } else S.airT = 0;
+    } else { S.airT = 0; S.apex = null; S.chute = null; S.chuteCut = false; }
     if (S.grounded && S.y < .5 && inWater(S.x, S.z)) { splash(); return; }
   }
   if (S.grind && S.trick) S.trick = null;
@@ -980,8 +1043,8 @@ function step(dt) {
   const aF = (vf - S.prevVf) / Math.max(dt, 1e-3); S.prevVf = vf;
   let pT;
   if (S.vflip) { const p = clamp(S.vflip.t / S.vflip.dur, 0, 1); pT = -(1 - 2 * p) * 1.25; }
-  else pT = S.lip ? .45 : S.manual ? -.3 : S.grounded ? clamp(-aF * .006, -.1, .1) : S.grind ? S.grind.axle * .09 : clamp(-Math.atan2(S.vy, Math.max(spd, 5)) * .5, -.4, .4);
-  const lT = S.grind ? S.grind.bal * .45 + Math.sin(performance.now() / 120) * .03 : S.manual ? S.manual.bal * .3 : S.lip ? S.lip.bal * .35 : S.grounded ? clamp(S.w * vf * .005 + (S.drifting ? -Math.sign(vl) * .06 : 0), -.14, .14) : 0;
+  else pT = S.lip ? .45 : S.manual ? -.3 : S.grounded ? clamp(-aF * .006, -.1, .1) : S.grind ? S.grind.axle * .09 : S.chute ? Math.sin(S.chute.t * 1.7 + 1) * .06 : clamp(-Math.atan2(S.vy, Math.max(spd, 5)) * .5, -.4, .4);
+  const lT = S.grind ? S.grind.bal * .45 + Math.sin(performance.now() / 120) * .03 : S.manual ? S.manual.bal * .3 : S.lip ? S.lip.bal * .35 : S.grounded ? clamp(S.w * vf * .005 + (S.drifting ? -Math.sign(vl) * .06 : 0), -.14, .14) : S.chute ? Math.sin(S.chute.t * 2.3 + 1) * -.08 : 0;
   S.pitchV += (140 * (pT - S.pitch) - 11 * S.pitchV) * dt; S.pitch += S.pitchV * dt;
   S.leanV += (140 * (lT - S.lean) - 11 * S.leanV) * dt; S.lean += S.leanV * dt;
   S.compV += (-200 * S.comp - 12 * S.compV) * dt; S.comp += S.compV * dt; S.comp = clamp(S.comp, -.35, .4);
@@ -1043,7 +1106,8 @@ function step(dt) {
   tilt.rotation.set(S.pitch - S.surfP + tP, tY, S.lean + S.surfR + tR + S.wallRoll);
   body.scale.set(1 + S.comp * .5, 1 - S.comp, 1 + S.comp * .25); body.position.y = -S.comp * .2;
   for (const w of wheels) { w.sp.rotation.x += (S.grind ? 0 : vf) * dt / .36; if (w.front) w.piv.rotation.y = S.sSm * .45; }
-  tailM.color.setHex(brk || hb ? 0xff3040 : 0x9a1a28);
+  tailSet(brk || hb);
+  S.chV += (((S.chute ? 1 : 0) - S.chK) * (S.chute ? 160 : 90) - (S.chute ? 9 : 16) * S.chV) * dt; S.chK = Math.max(0, S.chK + S.chV * dt); chuteVis(S.chK, S.chute ? S.chute.t : 0);
   const sh = groundH(S.x, S.z); shadow.position.set(S.x, sh + .05, S.z); shadow.rotation.z = S.yaw; const hk = clamp(1 - (S.y - sh) / 12, .3, 1); shadow.scale.setScalar(.7 + hk * .3); shadow.material.opacity = .32 * hk;
 
   // ---- cámara ----
@@ -1053,7 +1117,7 @@ function step(dt) {
   // altura de referencia: la del último apoyo (suelo, barra, pared). En el aire no sube del todo para que el salto se note, pero nunca se queda más de 6 m por debajo
   const sup = S.grounded || S.grind || S.wall, refT = sup ? S.y : clamp(S.camRef, S.y - 6, S.y);
   S.camRef += (refT - S.camRef) * Math.min(1, dt * (sup || refT < S.camRef ? 5 : 8));
-  const dist = (7 + spd * .06 + (S.vflip ? 4 : 0)) * SET.camD / 100, look = V(S.x, S.y + 1.1, S.z);
+  const dist = (7 + spd * .06 + (S.vflip ? 4 : 0) + S.chK * 5) * SET.camD / 100, look = V(S.x, S.y + 1.1 + S.chK * 2.5, S.z);
   let camY = (S.vflip ? S.camRef + 6 + (S.y - S.camRef) * .45 : S.camRef + 3 * SET.camH / 100 + (S.y - S.camRef) * .6) + spd * .015;
   let camAt = a => V(S.x - Math.sin(camYaw.v + a) * dist, camY, S.z - Math.cos(camYaw.v + a) * dist);
   if (S.grind) {   // en barra: detrás según la barra; en curvas cerradas (espiral de la torre) se abre hacia fuera de la curva
@@ -1101,6 +1165,10 @@ function step(dt) {
   const bm = S.grind || S.manual || S.lip; if (elBal.hidden !== !bm) elBal.hidden = !bm; if (bm) { setSty(elBalN, 'left', (50 + clamp(bm.bal, -1, 1) * 50).toFixed(1) + '%'); setSty(elBalN, 'background', Math.abs(bm.bal) > .7 ? '#d83a4a' : '#f4f4e8'); }
 
   S.skid = slide ? (S.drifting ? clamp(slip * 1.2 + .15, 0, 1) * clamp(spd / 20, .3, 1) : burn ? .8 : hb ? .6 * clamp(spd / 20, .3, 1) : .45) : 0; S.slipping = burn || (S.grounded && (S.drifting || (hb && spd > 4)));
+}
+function openChute() {
+  S.chute = { t: 0 }; S.chV = 7; S.w *= .3; S.trauma = Math.min(1, S.trauma + .25); AU.sfx('chute');
+  pop('¡PARACAÍDAS!', '#f2c230');
 }
 function land(h) {
   // la velocidad se proyecta sobre la superficie: caer en la curva de un tubo te devuelve hacia abajo con inercia
@@ -1195,7 +1263,7 @@ function splash() {   // caer al mar: chapuzón y vuelta al muelle (o a la orill
   if (cr) { placeAt(cr); S.trauma = .6; return; }
   const nx = N.last && N.last.next; if (nx && Math.hypot(nx.entry.x - S.x, nx.entry.z - S.z) < 260) { placeAt(nx.entry); S.trauma = .6; N.cur = null; N.guide = null; return; }
   S.x = clamp(S.x, -WORLD + 6, WORLD - 6); S.z = -SOUTH_LIMIT + 9; S.y = groundH(S.x, S.z); S.vx = S.vz = S.vy = S.w = 0; S.yaw = 0;
-  S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = null; S.airYaw = 0; S.drifting = false; S.trauma = .6; S.camRef = S.y; S.camOcc = 0;
+  S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = null; S.airYaw = 0; S.drifting = false; S.trauma = .6; S.camRef = S.y; S.camOcc = 0; S.chute = S.apex = null; S.chK = S.chV = 0;
   camYaw.v = 0; camPos.set(S.x, S.y + 4, S.z - 8);
 }
 const elTb = $('tb'), elTbf = $('tbf'), elTbl = $('tbl'), elFlash = $('tflash'), elLines = $('tlines');
@@ -1261,7 +1329,7 @@ const guide = new THREE.Group(); for (const k of [-1, 1]) { const b = new THREE.
 guide.visible = false; scene.add(guide);
 function placeAt(e) {   // teletransporte limpio a una entrada (parado, mirando hacia la pieza)
   S.x = e.x; S.z = e.z; S.yaw = e.yaw; S.y = groundH(e.x, e.z); S.vx = S.vz = S.vy = S.w = 0;
-  S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = S.mag = S.skipRail = null; S.cat = S.slam = false;
+  S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = S.mag = S.skipRail = null; S.cat = S.slam = false; S.chute = S.apex = null; S.chK = S.chV = 0;
   S.airYaw = S.airT = S.wallRoll = S.pitch = S.lean = 0; S.drifting = false; S.driftT = S.driftScore = 0; S.trauma = .3; S.camRef = S.y; S.camOcc = 0; S.railCd = .3;
   elBal.hidden = true; setTxt(elDrift, ''); skLast[0] = skLast[1] = null;
   camYaw.v = e.yaw; camPos.set(S.x - Math.sin(e.yaw) * 8, S.y + 4, S.z - Math.cos(e.yaw) * 8);
@@ -1510,7 +1578,7 @@ function garageStep(dt) {
   const open = !garageEl.hidden;
   if (!GR.on) {   // entrar: parar el coche en el suelo y olvidar estados de movimiento
     AU.sfx('garageIn'); GR.on = true; GR.yaw = camYaw.v + Math.PI * .8; GR.pitch = .12; GR.trick = null; GR.spin = 0;
-    S.grind = null; S.trick = null; S.vflip = null; S.drifting = false; S.combo = null; S.manual = null; S.wall = null; S.lip = null; S.airYaw = 0; S.wallRoll = 0; elBal.hidden = true; S.vx = S.vz = S.vy = S.w = 0;
+    S.grind = null; S.trick = null; S.vflip = null; S.drifting = false; S.combo = null; S.manual = null; S.wall = null; S.lip = null; S.airYaw = 0; S.wallRoll = 0; elBal.hidden = true; S.vx = S.vz = S.vy = S.w = 0; S.chute = S.apex = null; S.chK = S.chV = 0; chuteVis(0);
     S.y = groundH(S.x, S.z); S.grounded = true; S.pitch = S.lean = 0; setTxt(elDrift, ''); elCombo.hidden = true;
   }
   const thr = K.KeyW || K.ArrowUp, brk = K.KeyS || K.ArrowDown, hb = K.Space;
@@ -1533,7 +1601,7 @@ function garageStep(dt) {
   car.position.set(S.x, S.y + GR.lift + bob, S.z); car.rotation.y = S.yaw + (hb ? S.sSm * .35 : 0);
   tilt.rotation.set(S.pitch + tP, tY, S.lean + tR); body.scale.set(1, 1, 1); body.position.y = 0;
   for (const w of wheels) { w.sp.rotation.x += GR.spin * dt / .36; if (w.front) w.piv.rotation.y = S.sSm * .45; }
-  tailM.color.setHex(brk || hb ? 0xff3040 : 0x9a1a28);
+  tailSet(brk || hb);
   const fx = Math.sin(car.rotation.y), fz = Math.cos(car.rotation.y);
   if (thr && GR.spin > 25) for (const ex of [exL, exR]) spawn([0xffffff, 0xffe070, 0xff8a20][Math.random() * 3 | 0], ex.getWorldPosition(V()), V(-fx * 8 + rnd(-1, 1), rnd(0, 1.5), -fz * 8 + rnd(-1, 1)), .15, rnd(.2, .4), { basic: true });
   if (hb && GR.spin > 4) for (const k of [1, -1]) if (Math.random() < .5) spawn(smokeCols[Math.random() * 3 | 0], toWorld(k * .88, -GR.lift - bob, -1.4).setY(S.y + GR.lift + bob + .1), V(rnd(-1, 1) - fx * 2, rnd(.5, 1.5), rnd(-1, 1) - fz * 2), rnd(.5, .8), rnd(.3, .55), { drag: 1.5, grow: true });
@@ -1562,7 +1630,7 @@ function fxRewind() { clearParts(); for (let i = FXL.length - 1; i >= 0; i--) fx
 function fxTo(t) { while (RP.fi < FXL.length && FXL[RP.fi][0] <= t) fxPlay(FXL[RP.fi++]); }
 function record(dt) {
   simT += dt; const fw = wheels.find(w => w.front);
-  REC.push([simT, car.position.x, car.position.y, car.position.z, car.rotation.y, tilt.rotation.x, tilt.rotation.y, tilt.rotation.z, body.scale.x, body.scale.y, body.scale.z, body.position.y, wheels[0].sp.rotation.x, fw ? fw.piv.rotation.y : 0, tailM.color.getHex(), worldSnap()]);
+  REC.push([simT, car.position.x, car.position.y, car.position.z, car.rotation.y, tilt.rotation.x, tilt.rotation.y, tilt.rotation.z, body.scale.x, body.scale.y, body.scale.z, body.position.y, wheels[0].sp.rotation.x, fw ? fw.piv.rotation.y : 0, tailM.color.getHex(), worldSnap(), S.chK, S.chute ? S.chute.t : 0]);
   while (REC[0][0] < simT - 10) REC.shift();
   let k = 0; while (k < FXL.length && FXL[k][0] < REC[0][0]) k++; if (k) FXL.splice(0, k);   // un solo corte (FXL tiene miles de entradas: shift() en bucle era O(n²))
 }
@@ -1588,7 +1656,7 @@ function applyWorld(w) {
 function applyRec(f) {
   applyWorld(f[15]);
   car.position.set(f[1], f[2], f[3]); car.rotation.y = f[4]; tilt.rotation.set(f[5], f[6], f[7]); body.scale.set(f[8], f[9], f[10]); body.position.y = f[11];
-  for (const w of wheels) { w.sp.rotation.x = f[12]; if (w.front) w.piv.rotation.y = f[13]; } tailM.color.setHex(f[14]);
+  for (const w of wheels) { w.sp.rotation.x = f[12]; if (w.front) w.piv.rotation.y = f[13]; } tailSet(f[14] === TAIL_BRK); chuteVis(f[16] || 0, f[17] || 0);
   const sh = groundH(f[1], f[3]); shadow.position.set(f[1], sh + .05, f[3]); shadow.rotation.z = f[4]; const hk = clamp(1 - (f[2] - sh) / 12, .3, 1); shadow.scale.setScalar(.7 + hk * .3); shadow.material.opacity = .32 * hk;
 }
 function anchorAt() {   // trípode: donde estará el coche dentro de 1,3 s, a un lado de la trayectoria
@@ -1853,6 +1921,7 @@ function frame(now) {
   if (RACE.on && !RP && !PH && !(hitstop > 0) && mapEl.hidden && setEl.hidden) RACE.riv.update(RACE.slow > 0 ? dt * .3 : dt);
   updParts(PH || (hitstop > 0 && !RP) ? 0 : RACE.slow > 0 ? dt * .3 : dt);
   if (running) audioFrame(dt);
+  poolStep();
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
   present();
   if (PH && PH.snap) { PH.snap = false; savePhoto(); }

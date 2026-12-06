@@ -20,6 +20,7 @@ Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
 | A / D mantenidas en el aire | Giros libres: 180 / 360 / 540 puntúan al caer |
 | Espacio al caer con combo | Derrape enlazado: el combo sigue vivo mientras derrapas |
 | Espacio arriba de un cuarto de tubo | Lip stall en el borde (equilibrio con A/D; suéltalo para caer dentro) |
+| 1 (en el aire) | Abrir el paracaídas a mano; otra vez lo suelta |
 | H | Mostrar/ocultar la barra de teclas (se oculta sola a los 8 s) |
 | L | Repetición de los últimos 10 s con cámaras de cine (L o Esc para salir) |
 | P · M · K | Reiniciar · sonido · resolución |
@@ -32,6 +33,7 @@ Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
 **Carteles:** al final de los saltos hay carteles en el aire; atravesarlos los rompe y suma CARTEL al combo.
 **Móvil:** botones táctiles (src/touch.js) y funciona sin conexión tras la primera visita (sw.js).
 
+**Paracaídas:** si caes desde muy alto (más de 24 m desde el punto más alto del salto), a mitad de la caída se abre un paracaídas y bajas despacio; A/D giran suave. También se abre a mano con **1** en el aire (otra vez 1 lo suelta y caes libre). Se pliega al tocar suelo, barra o pared (no sale en los tubos ni en la catapulta).
 **Wallride:** en el aire y con velocidad, roza la pared de un edificio para rodar por ella; Q/E (con truco) o espacio para saltar.
 **Equilibrio:** en barras y en manual un medidor se va hacia un lado; A/D lo corrigen. Si llega al rojo te caes y pierdes el combo.
 **Combo:** los trucos repetidos dentro del mismo combo valen menos (100/50/25/10 %) y desde la 3.ª vez no suben el multiplicador. Saltar desde un derrape largo lo mete en el combo. Caer alineado y con el truco acabado justo antes de tocar el suelo da **¡LIMPIO!** (+200 y mini turbo). Récord de puntuación y de combo guardados en el navegador.

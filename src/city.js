@@ -73,6 +73,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     hull: new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }),
     glow: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, fog: false }),   // sin niebla: labios de rampa y bordes usables se ven de lejos
     win: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }),   // ventanas encendidas: solo se ven en los estilos nocturnos
+    lamp: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, fog: false }),   // bombillas de farola: el estilo las apaga (de día) o las enciende
   };
   const B = new Batch(), BR = new Batch(), WB = new Batch(), list = [], anchors = [], cones = [];
   // ---- transformación local → mundo de la celda actual (escala K, desplazamiento j, giro en múltiplos de 90° y espejo en x) ----
@@ -107,7 +108,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const brk = (x, z, r, h, cols, fn) => { const [X, Z] = W(x, z), st = [BR.b.length, BR.h.length, BR.g.length]; fn(BR, X, Z); list.push({ x: X, z: Z, r, h, cols, st, en: [BR.b.length, BR.h.length, BR.g.length], broken: false }); };
   const tree = (x, z, s = rnd(.85, 1.25)) => brk(x, z, 1.2, 7 * s, [0x4f9a4a, 0x67b85a, 0x6a4a32, 0x9a8a78], (B, x, z) => { B.box(1.6, .8, 1.6, 0x9a8a78, x, .4, z); B.box(.5, 3 * s, .5, 0x6a4a32, x, 1.5 * s + .8, z); B.box(3.2 * s, 2.4 * s, 3.2 * s, pick([0x4f9a4a, 0x5a9a3a, 0x3f8a4a]), x + rnd(-.3, .3), 3.4 * s + 1, z + rnd(-.3, .3), rnd(0, 1)); B.box(2 * s, 1.4 * s, 2 * s, 0x67b85a, x, 5 * s + 1.2, z, rnd(0, 1)); });
   const bush = (x, z) => brk(x, z, 1, 1.4, [0x4f9a4a, 0x67b85a], (B, x, z) => { B.box(rnd(1.6, 2.6), rnd(.9, 1.4), rnd(1.6, 2.6), pick([0x4f9a4a, 0x67b85a, 0x5a9a3a]), x, .6, z, rnd(0, 1)); });
-  const lamp = (x, z) => brk(x, z, .5, 7.2, [0x2a2a36, 0xfff2c0, 0x2a2a36], (B, x, z) => { B.box(.4, 7, .4, 0x2a2a36, x, 3.5, z); B.box(1.6, .3, .6, 0x2a2a36, x, 7, z); B.box(1, .3, .5, 0xfff2c0, x, 6.75, z, 0, false, true); });
+  const lamp = (x, z) => { brk(x, z, .5, 7.2, [0x2a2a36, 0xffe8a0, 0x2a2a36], (B, x, z) => { B.box(.4, 7, .4, 0x2a2a36, x, 3.5, z); B.box(1.6, .3, .6, 0x2a2a36, x, 7, z); B.box(1, .3, .5, 0xffe8a0, x, 6.75, z, 0, false, true); }); list[list.length - 1].lamp = true; };   // lamp: lleva charco de luz de noche
   const crate = (x, y, z, c = pick([0xb08a5a, 0xc49a62, 0xa07a4a])) => brk(x, z, .9, y + 1.6, [c, 0x6a4a2a, 0xe8c870], (B, x, z) => { B.box(1.6, 1.6, 1.6, c, x, y + .8, z); B.box(1.66, .2, 1.66, 0x6a4a2a, x, y + 1.3, z, 0, false); B.box(1.66, .2, 1.66, 0x6a4a2a, x, y + .3, z, 0, false); });
   const crates = (x, z, n = 3) => { for (let r = 0; r < n; r++) for (let k = 0; k < n - r; k++) crate(x + (k - (n - r - 1) / 2) * 1.75 / K, r * 1.6, z); };
   const drums = (x, z) => { for (let k = 0; k < 4; k++) { const c = pick([0x2e6ac8, 0xc83a2e, 0x3a8a4a, 0xe8c870]); brk(x + (k % 2) * 1.2 / K, z + (k >> 1) * 1.2 / K, .55, 1.2, [c, 0x2a2a36], (B, x, z) => { B.box(1, 1.2, 1, c, x, .6, z); B.box(1.04, .12, 1.04, 0x2a2a36, x, .8, z, 0, false); }); } };
@@ -514,7 +515,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   for (const m of B.meshes(M)) world.add(m);
   const win = new THREE.Mesh(Batch.geo(WB.g), M.win); win.visible = false; world.add(win);
   const geos = [Batch.geo(BR.b), Batch.geo(BR.h, false), Batch.geo(BR.g)];
-  [M.toon, M.hull, M.glow].forEach((m, i) => { const o = new THREE.Mesh(geos[i], m); o.frustumCulled = false; world.add(o); });
+  [M.toon, M.hull, M.lamp].forEach((m, i) => { const o = new THREE.Mesh(geos[i], m); o.frustumCulled = false; world.add(o); });
   const orig = geos.map(g => g.attributes.position.array.slice());
   // romper/reponer: solo se sube a la GPU el tramo de vértices de ese objeto (no el lote entero)
   const setRange = (o, on, part = true) => { geos.forEach((g, i) => { const P = g.attributes.position, a = P.array, s0 = o.st[i] * 72, s1 = o.en[i] * 72; if (s1 <= s0) return;

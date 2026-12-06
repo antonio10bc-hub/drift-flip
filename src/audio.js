@@ -273,6 +273,12 @@ export function makeAudio() {
     // ---- pared y tubo ----
     wallOn() { const t = now(); thump(carIn, t, 75, 38, .25, .8); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 1000, d: .25, v: .7 }); nz(carIn, t, { f: 1300, Q: 6, d: .25, v: .25 }); },   // rueda contra hormigón
     wallJump() { this.jump(); nz(carIn, now(), { f: 900, Q: 5, d: .12, v: .25 }); },
+    chute() {   // paracaídas: tela que sale con un siseo, aleteo y ¡FLOP! al inflarse
+      const t = now(); nz(carIn, t, { buf: PINK, f: 600, f2: 2400, Q: 1, d: .3, v: .3, a: .05 });
+      for (let i = 0; i < 6; i++) nz(carIn, t + .08 + i * .045, { buf: PINK, type: 'bandpass', f: rnd(250, 500), Q: 2, d: .05, v: .35 });
+      thump(carIn, t + .36, 95, 45, .25, .7); nz(carIn, t + .36, { buf: BROWN, type: 'lowpass', f: 700, d: .35, v: .6 });
+      const s = G(.4); nz(s, t + .36, { buf: PINK, type: 'lowpass', f: 900, d: .8, v: .4 }); s.connect(revIn);
+    },
     qp() { const t = now(); nz(carIn, t, { buf: PINK, f: 400, f2: 2000, Q: .8, d: .5, v: .35, a: .05 }); thump(carIn, t, 90, 60, .12, .25); },   // sale del tubo hacia arriba
     lip() { const t = now(); modal(carIn, t, [[740, .25, .5], [1810, .15, .3], [3100, .08, .2]], .5); thump(carIn, t, 90, 40, .2, .6); },   // coping metálico
     lipFall() { this.crash(.6); },

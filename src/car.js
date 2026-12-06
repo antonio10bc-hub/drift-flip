@@ -208,6 +208,7 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
   const body = new THREE.Group(); inner.add(body);
   const mods = new THREE.Group(); body.add(mods);
   const tailM = new THREE.MeshBasicMaterial({ color: 0x9a1a28 });
+  const headM = new THREE.MeshBasicMaterial({ color: 0xfff2b0 });   // faros: el estilo (hora del día) los apaga o los enciende
   const marker = () => { const o = new THREE.Object3D(); body.add(o); return o; };
   const tipL = marker(), tipR = marker(), exL = marker(), exR = marker();
   const wheels = [];
@@ -234,7 +235,7 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
       Object.assign(pts, f(mods, P, put, cfg) || {});
     }
     // luces fijas del chasis
-    put(.5, .14, .1, 0, .58, .74, 2.2, false, glowM(0xfff2b0)); put(.5, .14, .1, 0, -.58, .74, 2.2, false, glowM(0xfff2b0));
+    put(.5, .14, .1, 0, .58, .74, 2.2, false, headM).userData.dyn = true; put(.5, .14, .1, 0, -.58, .74, 2.2, false, headM).userData.dyn = true;
     put(1.7, .14, .08, 0, 0, .8, -2.21, false, tailM).userData.dyn = true;   // luz de freno: cambia de color, no se fusiona
     tipL.position.set(...pts.tips[0]); tipR.position.set(...pts.tips[1]);
     exL.position.set(...pts.ex[0]); exR.position.set(...pts.ex[1]);
@@ -244,7 +245,7 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
   }
   function cycle(k, dir) { const ks = Object.keys(MODULES[k].v); cfg[k] = ks[(ks.indexOf(cfg[k]) + dir + ks.length) % ks.length]; build(); }
   build();
-  return { car, tilt, inner, body, wheels, tailM, tipL, tipR, exL, exR, dispose() { disposeBaked(baked); baked = []; tailM.dispose(); }, get cfg() { return cfg; }, cycle, set(k, v) { cfg[k] = v; build(); }, load(o) { for (const k of ORDER) if (o && o[k] in MODULES[k].v) cfg[k] = o[k]; build(); }, random() { for (const k of ORDER) { const ks = Object.keys(MODULES[k].v); cfg[k] = ks[Math.random() * ks.length | 0]; } build(); }, build };
+  return { car, tilt, inner, body, wheels, tailM, headM, tipL, tipR, exL, exR, dispose() { disposeBaked(baked); baked = []; tailM.dispose(); headM.dispose(); }, get cfg() { return cfg; }, cycle, set(k, v) { cfg[k] = v; build(); }, load(o) { for (const k of ORDER) if (o && o[k] in MODULES[k].v) cfg[k] = o[k]; build(); }, random() { for (const k of ORDER) { const ks = Object.keys(MODULES[k].v); cfg[k] = ks[Math.random() * ks.length | 0]; } build(); }, build };
 }
 
 // ---------- taller: panel con ◀ ▶ por módulo (tecla G lo abre/cierra) ----------
