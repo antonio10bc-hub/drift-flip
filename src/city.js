@@ -469,7 +469,8 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       }
       return;
     }
-    const opts = [['funbox', 0], ['puente', 2.6], ['salto', 5], ['puente', -2.6], ['salto', -5]], k0 = Math.random() * opts.length | 0;
+    const start = pieceOf(to).idx === 0;   // el paso que llega a la salida de una zona siempre es una barra-puente (sitio fijo, no al azar)
+    const opts = start ? [['puente', 2.6], ['puente', -2.6], ['puente', 0], ['funbox', 0], ['salto', 5], ['salto', -5]] : [['funbox', 0], ['puente', 2.6], ['salto', 5], ['puente', -2.6], ['salto', -5]], k0 = start ? 0 : Math.random() * opts.length | 0;
     for (let k = 0; k < opts.length; k++) {
       const [name, off] = opts[(k0 + k) % opts.length], E = LINK[name], [ox, oz] = at(lat + off, 0);
       if (footBusy(ox, oz, rho, E.hw, E.hl)) continue;
