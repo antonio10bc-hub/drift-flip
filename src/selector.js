@@ -1,21 +1,21 @@
-// Drift Flip · MUNDO: pantalla para elegir zona. Un archipiélago voxel que flota en el cielo (en la propia escena del juego, muy lejos
-// de la ciudad), una isla por mapa: CIUDAD y AEROPUERTO se juegan; las demás asoman como PRÓXIMAMENTE.
-// Todo es decorado con vida: tráfico, ballena, avión que despega y da la vuelta al archipiélago, noria, volcán, nubes que pasan.
+// Drift Flip · MUNDO: pantalla para elegir mapa. Un globo terráqueo voxel estilizado (en la propia escena del juego, muy lejos de la ciudad)
+// con un diorama de cada mapa sobre su peana en un punto del globo: CIUDAD y AEROPUERTO se juegan; los demás, PRÓXIMAMENTE.
+// Al elegir, el globo gira hasta poner delante el diorama. Todo tiene vida: tráfico, ballena, avión, noria, volcán, nubes que orbitan.
 import * as THREE from 'three';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
 export const ISLANDS = [
-  { id: 'ciudad', name: 'CIUDAD', kana: 'シティ', play: true, pos: [-40, 0, 0], w: 50, d: 44,
+  { id: 'ciudad', lat: 14, lon: -24, name: 'CIUDAD', kana: 'シティ', play: true, pos: [-40, 0, 0], w: 50, d: 44,
     desc: 'LA CIUDAD-SKATEPARK: PARQUE, CIUDAD, POLÍGONO Y PUERTO. BARRA INFINITA, GRÚA IMÁN, BALLENA Y EL GRAN BICHO.', stats: '49 PIEZAS · 4 ZONAS' },
-  { id: 'aeropuerto', name: 'AEROPUERTO', kana: 'エアポート', play: true, pos: [40, 3, 6], w: 50, d: 44,
+  { id: 'aeropuerto', lat: 10, lon: 26, name: 'AEROPUERTO', kana: 'エアポート', play: true, pos: [40, 3, 6], w: 50, d: 44,
     desc: 'TERMINAL, LLEGADAS, HANGARES, PISTAS Y CARGA. CINTAS QUE TE LLEVAN, UN CARGUERO QUE SE CRUZA POR DENTRO Y UN AVIÓN QUE DESPEGA CONTIGO ENCIMA.', stats: '49 PIEZAS · 5 ZONAS' },
-  { id: 'feria', name: 'FERIA NOCTURNA', kana: 'ナイトフェア', play: false, pos: [-112, 12, -58], w: 32, d: 30, desc: 'MONTAÑA RUSA, NORIA Y AUTOS DE CHOQUE.', stats: 'PRÓXIMAMENTE' },
-  { id: 'touge', name: 'PUERTO DE MONTAÑA', kana: '峠', play: false, pos: [-36, 22, -112], w: 34, d: 32, desc: 'CURVAS DE HERRADURA, QUITAMIEDOS-BARRA Y UN TEMPLO EN LA CIMA.', stats: 'PRÓXIMAMENTE' },
-  { id: 'cantera', name: 'CANTERA', kana: '採石場', play: false, pos: [44, 18, -116], w: 32, d: 30, desc: 'TERRAZAS QUE BAJAN, TREN MINERO Y LA EXCAVADORA GIGANTE.', stats: 'PRÓXIMAMENTE' },
-  { id: 'volcan', name: 'ISLA VOLCÁNICA', kana: '火山島', play: false, pos: [116, 10, -60], w: 32, d: 30, desc: 'PLAYA, PUEBLO SOBRE EL AGUA, FARO Y UN VOLCÁN QUE TE LANZA AL CIELO.', stats: 'PRÓXIMAMENTE' },
+  { id: 'feria', lat: 42, lon: 92, name: 'FERIA NOCTURNA', kana: 'ナイトフェア', play: false, pos: [-112, 12, -58], w: 32, d: 30, desc: 'MONTAÑA RUSA, NORIA Y AUTOS DE CHOQUE.', stats: 'PRÓXIMAMENTE' },
+  { id: 'touge', lat: 48, lon: -96, name: 'PUERTO DE MONTAÑA', kana: '峠', play: false, pos: [-36, 22, -112], w: 34, d: 32, desc: 'CURVAS DE HERRADURA, QUITAMIEDOS-BARRA Y UN TEMPLO EN LA CIMA.', stats: 'PRÓXIMAMENTE' },
+  { id: 'cantera', lat: -26, lon: 150, name: 'CANTERA', kana: '採石場', play: false, pos: [44, 18, -116], w: 32, d: 30, desc: 'TERRAZAS QUE BAJAN, TREN MINERO Y LA EXCAVADORA GIGANTE.', stats: 'PRÓXIMAMENTE' },
+  { id: 'volcan', lat: -30, lon: -150, name: 'ISLA VOLCÁNICA', kana: '火山島', play: false, pos: [116, 10, -60], w: 32, d: 30, desc: 'PLAYA, PUEBLO SOBRE EL AGUA, FARO Y UN VOLCÁN QUE TE LANZA AL CIELO.', stats: 'PRÓXIMAMENTE' },
 ];
 
-export function makeSelector({ scene, camera, part, bake, BOX, glow, sky }) {
+export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }) {
   const O = new THREE.Vector3(0, 0, 7000);   // lejos de todo: debajo solo hay cielo
   const root = new THREE.Group(); root.position.copy(O); root.visible = false; scene.add(root);
   let seed = 7; const R = () => { seed = seed * 16807 % 2147483647; return (seed - 1) / 2147483646; }, rr = (a, b) => a + R() * (b - a), pk = a => a[R() * a.length | 0];
@@ -23,15 +23,10 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky }) {
   const dyn = (p, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); g.userData.dyn = true; p.add(g); return g; };
   const anim = [];   // funciones (t, dt) que animan cada isla
 
-  // ---------- roca flotante: capas que se estrechan hacia abajo, con salientes ----------
+  // ---------- peana del diorama: el suelo del mapa, un canto de color y una base de madera oscura ----------
   function rock(g, w, d, top, edge) {
-    bx(g, w, 1.4, d, top, 0, -.7, 0); bx(g, w + .3, .5, d + .3, edge, 0, -1.6, 0, 0, false);
-    const L = 6; for (let k = 0; k < L; k++) {
-      const s = 1 - (k + 1) / (L + 1.4), h = 2.4, y = -1.9 - h / 2 - k * h, c = k % 2 ? 0x7a5a3e : 0x8a6a4a;
-      bx(g, w * s + rr(-1, 1), h, d * s + rr(-1, 1), c, rr(-1, 1) * k * .3, y, rr(-1, 1) * k * .3);
-      for (let n = 0; n < 4; n++) { const a = R() * TAU; bx(g, rr(1.5, 3.5), rr(1, 2.4), rr(1.5, 3.5), k % 2 ? 0x6a4a32 : 0x9a7a5a, Math.cos(a) * w * s * .45, y + rr(-.6, .6), Math.sin(a) * d * s * .45); }
-    }
-    for (let n = 0; n < 5; n++) { const x = rr(-w * .2, w * .2), z = rr(-d * .2, d * .2); for (let k = 0; k < 3; k++) bx(g, 2.6 - k * .8, 1.6, 2.6 - k * .8, 0x6a4a32, x, -1.9 - L * 2.4 - k * 1.6, z); }
+    bx(g, w, 1.4, d, top, 0, -.7, 0); bx(g, w + .4, 1.2, d + .4, edge, 0, -2, 0);
+    bx(g, w + 2, 2.4, d + 2, 0x5a3e2e, 0, -3.8, 0); bx(g, w + 2.3, .5, d + 2.3, 0xc89a4a, 0, -2.75, 0, 0, false);
   }
   // ---------- CIUDAD ----------
   function city(g) {
@@ -52,7 +47,6 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky }) {
     const ships = [-14, 6].map((x, k) => { const s = dyn(g, x, .3, 18); bx(s, 9, 1.6, 3, 0x1f2f4a, 0, .8, 0); bx(s, 9.1, .5, 3.1, 0xb8342a, 0, .5, 0, 0, false); for (let n = 0; n < 3; n++) bx(s, 1.6, 1, 2.2, pk([0xc8402e, 0x2e6ac8, 0x2ea88a, 0xe8902e]), -2.5 + n * 1.8, 2.1, 0); bx(s, 1.4, 2.4, 2, 0xf0f0e8, 3.4, 2.6, 0); bake(s, { geo: BOX }); return { s, k }; });
     const whale = dyn(g, 0, 0, 19); bx(whale, 6, 1.4, 2.4, 0x3a5a8a, 0, 0, 0); bx(whale, 2, .8, 3.4, 0x3a5a8a, -3.6, .2, 0); bake(whale, { geo: BOX });
     anim.push(t => { for (const { s, k } of ships) { s.position.y = .3 + Math.sin(t * 1.6 + k) * .12; s.rotation.z = Math.sin(t * 1.2 + k) * .03; } const p = (t * .08) % 1; whale.position.x = -20 + p * 40; whale.position.y = Math.sin(p * Math.PI) * 1.2 - .6; whale.rotation.z = Math.cos(p * Math.PI) * .25; });
-    waterfall(g, 0, 22.1, 46);
     // barra infinita: anillo amarillo alrededor de la isla
     const ring = dyn(g, 0, 15, -2); const RR = 21, n = 64;
     for (let k = 0; k < n; k++) { const a = k / n * TAU, a2 = (k + 1) / n * TAU, x = Math.cos(a) * RR, z = Math.sin(a) * RR * .85, x2 = Math.cos(a2) * RR, z2 = Math.sin(a2) * RR * .85; bx(ring, .5, .5, Math.hypot(x2 - x, z2 - z) + .1, 0xf2c230, (x + x2) / 2, Math.sin(a * 6) * .8, (z + z2) / 2, Math.atan2(x2 - x, z2 - z), false, glow(0xf2c230)); }
@@ -90,7 +84,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky }) {
     const pl = dyn(g); const pq = jet(pl, 0, 0, 0, 1.1, 0xd83a4a); pq.rotation.y = 0; bake(pl, { geo: BOX });
     const trail = [];
     // ruta cerrada: carrera por la pista, despegue, vuelta por detrás de las dos islas, pasada por delante y aterrizaje
-    const curve = new THREE.CatmullRomCurve3([[-22, .9, 14], [14, .9, 14], [34, 8, 10], [52, 18, -30], [0, 26, -72], [-82, 24, -62], [-124, 18, 0], [-92, 12, 42], [-52, 6, 24], [-32, 1.6, 15]].map(p => new THREE.Vector3(...p)), true, 'centripetal');
+    const curve = new THREE.CatmullRomCurve3([[-22, .9, 14], [14, .9, 14], [30, 7, 8], [34, 15, -14], [10, 19, -32], [-26, 17, -26], [-40, 10, 2], [-32, 3, 15]].map(p => new THREE.Vector3(...p)), true, 'centripetal');
     const path = u => { const p = curve.getPointAt(((u % 1) + 1) % 1); return [p.x, p.y, p.z, 0]; };
     anim.push((t, dt) => {
       const u = t * .03, [x, y, z] = path(u), [x2, y2, z2] = path(u + .003), yaw = Math.atan2(x2 - x, z2 - z), [x3, , z3] = path(u + .01), turn = Math.atan2(x3 - x2, z3 - z2) - yaw;
@@ -145,32 +139,78 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky }) {
     const dg = dyn(g), drops = []; for (let k = 0; k < 40; k++) { const o = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: k % 3 ? 0xd8f0ff : 0xffffff })); o.scale.setScalar(rr(.4, 1)); dg.add(o); drops.push({ o, t: R() * 3, x: x + rr(-w / 2, w / 2) }); }
     anim.push((t, dt) => { for (const d of drops) { d.t += dt; if (d.t > 3) { d.t = 0; d.x = x + rr(-w / 2, w / 2); } d.o.position.set(d.x, -d.t * d.t * 3.4, z + .6 + d.t * .4); d.o.visible = d.t < 2.8; } });
   }
-  // ---------- nubes ----------
-  const clouds = [];
-  for (let k = 0; k < 16; k++) {
-    const c = dyn(root, rr(-220, 220), rr(-30, 40), rr(-200, 80)); const n = 3 + (R() * 4 | 0);
-    for (let i = 0; i < n; i++) bx(c, rr(6, 14), rr(3, 6), rr(5, 10), i % 2 ? 0xffffff : 0xf4f0f8, rr(-8, 8), rr(-1, 2), rr(-4, 4), 0, false);
-    bake(c, {}); clouds.push({ c, v: rr(1.5, 4) });
+  // ---------- el globo: esfera de vóxeles con océanos, playas, continentes con relieve, montañas nevadas y polos ----------
+  const D2R = Math.PI / 180, GR = 34, VS = 1.7, DS = .42;
+  const dirOf = (lat, lon) => new THREE.Vector3(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon));
+  const spots = ISLANDS.map(I => dirOf(I.lat * D2R, I.lon * D2R));
+  const noise = v => .5 * Math.sin(2.1 * v.x + 1.3 * v.z + .5) + .38 * Math.sin(3.7 * v.y - 2.2 * v.x + 1.1) + .27 * Math.sin(5.3 * v.z + 4.1 * v.y - .7) + .16 * Math.sin(9.1 * v.x - 7.3 * v.z + 2.3) + .1 * Math.sin(13 * v.y + 11 * v.x);
+  const globe = new THREE.Group(); root.add(globe);
+  {
+    const cells = [], v = new THREE.Vector3();
+    for (let x = -GR; x <= GR; x += VS) for (let y = -GR; y <= GR; y += VS) for (let z = -GR; z <= GR; z += VS) {
+      const d = Math.hypot(x, y, z); if (d > GR || d <= GR - VS * 1.05) continue;
+      v.set(x, y, z).divideScalar(d);
+      const near = Math.max(...spots.map(q => q.dot(v)));
+      let n = noise(v); if (near > .965) n = Math.max(n, .14);   // bajo cada diorama, tierra llana
+      let c, up = 0, top = null;
+      if (Math.abs(v.y) > .9) { c = 0xf4f8fc; up = n > 0 ? 1 : 0; top = 0xffffff; }
+      else if (n < -.05) c = n < -.38 ? 0x2a62a0 : 0x3a86c4;
+      else if (n < .06) c = 0xe8d8a0;
+      else if (n < .3 || near > .965) { c = 0x6ab85a; up = 1; top = n < .18 ? 0x6ab85a : 0x5aa84a; }
+      else if (n < .58) { c = 0x5aa84a; up = 2; top = 0x3f8f3a; }   // bosque
+      else if (n < .9) { c = 0x5aa84a; up = 2; top = 0x9a8460; }    // colinas
+      else { c = 0x5aa84a; up = 3; top = 0xf4f4f8; }                // picos nevados (pocos)
+      cells.push([x, y, z, c]);
+      for (let k = 1; k <= up; k++) cells.push([x + v.x * VS * k, y + v.y * VS * k, z + v.z * VS * k, k === up ? top : 0x8a7a5a]);
+    }
+    const gm = new THREE.InstancedMesh(BOX, new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }), cells.length), M4 = new THREE.Matrix4(), C = new THREE.Color();
+    cells.forEach(([x, y, z, c], i) => { gm.setMatrixAt(i, M4.makeScale(VS * 1.02, VS * 1.02, VS * 1.02).setPosition(x, y, z)); gm.setColorAt(i, C.setHex(c)); });
+    gm.frustumCulled = false; globe.add(gm); globe.userData.mesh = gm;
   }
-  // ---------- islas ----------
+  // ---------- nubes que orbitan (van por encima de los dioramas) ----------
+  const cloudG = dyn(root);
+  for (let k = 0; k < 18; k++) {
+    const d = dirOf(rr(-1.1, 1.1), rr(0, TAU)), c = dyn(cloudG); c.position.copy(d).multiplyScalar(GR + rr(14, 19)); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+    const n = 3 + (R() * 3 | 0); for (let i = 0; i < n; i++) bx(c, rr(1.8, 3.6), rr(.9, 1.6), rr(1.5, 3), i % 2 ? 0xffffff : 0xf4f0f8, rr(-2.2, 2.2), rr(-.3, .6), rr(-1.5, 1.5), 0, false);
+    bake(c, {});
+  }
+  // ---------- órbita amarilla con un coche grindando (guiño a la barra infinita) y avión que da la vuelta al globo ----------
+  const orbit = dyn(root); orbit.rotation.set(.38, 0, .22); const OR = GR + 17;
+  for (let k = 0; k < 90; k++) { if (k % 4 === 3) continue; const a = k / 90 * TAU, a2 = (k + 1) / 90 * TAU; bx(orbit, .7, .7, OR * (a2 - a) + .05, 0xf2c230, Math.cos(a) * OR, 0, Math.sin(a) * OR, -a, false, glow(0xf2c230)); }
+  bake(orbit, {});
+  const rider = dyn(orbit); bx(rider, 1.6, 1, 3, 0xff8a30, 0, .9, 0); bx(rider, 1.2, .5, 1.4, 0x2a3a5a, 0, 1.6, -.2, 0, false); bake(rider, { geo: BOX });
+  const flyer = dyn(root); { const q = dyn(flyer); bx(q, 1.4, 1.4, 7, 0xf0f2f4, 0, 0, 0); bx(q, 7.5, .3, 2, 0xf0f2f4, 0, -.1, .3); bx(q, .25, 1.8, 1.4, 0xd83a4a, 0, 1.4, -3); bx(q, 3, .25, 1, 0xf0f2f4, 0, .2, -3.2); bake(q, { geo: BOX }); flyer.userData.q = q; }
+  const flyAx = new THREE.Vector3(.35, 1, -.2).normalize(), flyU = new THREE.Vector3(1, -.35, 0).normalize(), flyV = new THREE.Vector3().crossVectors(flyAx, flyU);
+  anim.push((t, dt) => {
+    const a = t * .45; rider.position.set(Math.cos(a) * OR, 0, Math.sin(a) * OR); rider.rotation.y = -a;
+    const b = t * .28, FR = GR + 13, P = flyU.clone().multiplyScalar(Math.cos(b) * FR).addScaledVector(flyV, Math.sin(b) * FR), T = flyU.clone().multiplyScalar(-Math.sin(b)).addScaledVector(flyV, Math.cos(b));
+    flyer.position.copy(P); flyer.up.copy(P).normalize(); flyer.lookAt(P.clone().add(T).add(O));
+    if (R() < .5) puff(root, P.x - T.x * 4, P.y - T.y * 4, P.z - T.z * 4, 0xffffff, .9, .02);
+    cloudG.rotation.y = t * .03;
+  });
+  // ---------- dioramas: cada mapa en miniatura sobre su peana, de pie sobre la superficie del globo ----------
   const BUILD = { ciudad: city, aeropuerto: airport, feria, touge, cantera, volcan };
   const isl = ISLANDS.map((I, i) => {
-    const g = new THREE.Group(); g.position.set(...I.pos); root.add(g);
-    const body = new THREE.Group(); g.add(body); BUILD[I.id](body, I); bake(body, { geo: BOX });
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(I.w, 26, I.d), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = -2; hit.userData.i = i; g.add(hit);
-    // anillo amarillo de selección (gira bajo la isla elegida)
-    const sel = dyn(g, 0, .6, 0); const r = Math.max(I.w, I.d) * .62;
-    for (let k = 0; k < 36; k++) { if (k % 3 === 2) continue; const a = k / 36 * TAU; bx(sel, 1.8, .4, .7, 0xf2c230, Math.cos(a) * r, 0, Math.sin(a) * r, -a, false, glow(0xf2c230)); }
+    const p = spots[i], la = I.lat * D2R, lo = I.lon * D2R, g = new THREE.Group(); globe.add(g);
+    const Z = new THREE.Vector3(Math.sin(la) * Math.sin(lo), -Math.cos(la), Math.sin(la) * Math.cos(lo)).normalize(), X = new THREE.Vector3().crossVectors(p, Z);   // +z del diorama: hacia el sur (abajo en pantalla)
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, p, Z)); g.position.copy(p).multiplyScalar(GR + VS * 1.2);
+    const body = new THREE.Group(); body.scale.setScalar(DS); g.add(body); BUILD[I.id](body, I); bake(body, { geo: BOX });
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(I.w * DS + 2, 12, I.d * DS + 2), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 3; hit.userData.i = i; g.add(hit);
+    const sel = dyn(g, 0, -.4, 0); const r = Math.max(I.w, I.d) * DS * .68;
+    for (let k = 0; k < 32; k++) { if (k % 3 === 2) continue; const a = k / 32 * TAU; bx(sel, .9, .3, .45, 0xf2c230, Math.cos(a) * r, 0, Math.sin(a) * r, -a, false, glow(0xf2c230)); }
     sel.visible = false;
-    return { I, g, body, hit, sel, ph: i * 1.7, lift: 0, hov: 0 };
+    return { I, g, body, hit, sel, lift: 0 };
   });
-  // marcador sobre la isla elegida: rombo rojo que flota y gira
-  const pin = dyn(root); bx(pin, 3, 3, 3, 0xd83a4a, 0, 0, 0, 0, false, glow(0xff3a5a)).rotation.set(Math.PI / 4, 0, Math.PI / 4); bx(pin, 1.4, 1.4, 1.4, 0xf4f4e8, 0, 3.6, 0, 0, false, glow(0xffffff)).rotation.set(Math.PI / 4, 0, Math.PI / 4);
+  // marcador sobre el diorama elegido: rombo rojo que flota y gira
+  const pin = dyn(root); bx(pin, 2.2, 2.2, 2.2, 0xd83a4a, 0, 0, 0, 0, false, glow(0xff3a5a)).rotation.set(Math.PI / 4, 0, Math.PI / 4); bx(pin, 1, 1, 1, 0xf4f4e8, 0, 2.6, 0, 0, false, glow(0xffffff)).rotation.set(Math.PI / 4, 0, Math.PI / 4);
 
   // ---------- estado, cámara y controles ----------
-  const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 80, 160), look: new THREE.Vector3(), fov: 52, onPick: null, onBack: null, card: null, back: false };
+  const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 30, 200), look: new THREE.Vector3(), onPick: null, onBack: null, card: null, back: false };
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  function hitAt(cx, cy) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); const h = ray.intersectObjects(isl.map(s => s.hit), false)[0]; return h ? h.object.userData.i : -1; }
+  function hitAt(cx, cy) {   // el globo tapa los dioramas de detrás
+    ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+    const h = ray.intersectObjects([...isl.map(s => s.hit), globe.userData.mesh], false)[0]; return h && h.object.userData.i !== undefined ? h.object.userData.i : -1;
+  }
   addEventListener('pointermove', e => { if (st.on && !st.go) st.hov = hitAt(e.clientX, e.clientY); });
   addEventListener('pointerdown', e => {
     if (!st.on || st.go || e.target.closest?.('#sel .card, #sel button')) return;
@@ -186,37 +226,38 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky }) {
   });
   function select(i) { st.i = i; st.card?.(isl[i].I, i); }
   function confirm() { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } st.go = { t: 0, id: I.id }; }
-  const tmp = new THREE.Vector3();
+  // giro del globo que pone el punto (lat, lon) delante y un poco arriba (encima de la tarjeta)
+  const TLAT = 56 * D2R, qx = new THREE.Quaternion(), qy = new THREE.Quaternion(), qs = new THREE.Quaternion(), qT = new THREE.Quaternion(), XA = new THREE.Vector3(1, 0, 0), YA = new THREE.Vector3(0, 1, 0);
+  const faceQ = (I, sway) => { qy.setFromAxisAngle(YA, -I.lon * D2R + sway); qx.setFromAxisAngle(XA, I.lat * D2R - TLAT); return qT.copy(qx).multiply(qy); };
+  const tmp = new THREE.Vector3(), wp = new THREE.Vector3(), nrm = new THREE.Vector3(), CAM = new THREE.Vector3(0, 46, 164), LOOK = new THREE.Vector3(0, -3, 0);
   function step(dt) {
     st.t += dt; const t = st.t;
     for (const a of anim) a(t, dt);
     for (let k = parts.length - 1; k >= 0; k--) { const q = parts[k]; q.life -= dt; q.o.position.y += q.vy * dt * 4; q.o.scale.setScalar(q.s * (.5 + (2.4 - q.life) * .5)); q.o.material.opacity = clamp(q.life / 2.4, 0, 1) * .9; if (q.life <= 0) { q.o.removeFromParent(); parts.splice(k, 1); } }
-    for (const c of clouds) { c.c.position.x += c.v * dt; if (c.c.position.x > 240) c.c.position.x = -240; }
+    const cur = isl[st.i];
+    globe.quaternion.slerp(faceQ(cur.I, st.go ? 0 : Math.sin(t * .22) * .14), Math.min(1, dt * (st.go ? 6 : 2.6)));
     isl.forEach((s, k) => {
       const on = k === st.i, hv = k === st.hov && !on;
-      s.lift += ((on ? 3 : hv ? 1.2 : 0) - s.lift) * Math.min(1, dt * 5);
-      s.g.position.y = s.I.pos[1] + Math.sin(t * .6 + s.ph) * .8 + s.lift;
-      s.sel.visible = on; if (on) s.sel.rotation.y = t * .4;
+      s.lift += ((on ? 1.6 : hv ? .7 : 0) - s.lift) * Math.min(1, dt * 5); s.body.position.y = s.lift + Math.sin(t * 1.4 + k) * .12;
+      s.sel.visible = on; if (on) s.sel.rotation.y = t * .5;
     });
-    const cur = isl[st.i]; pin.position.set(cur.g.position.x, cur.g.position.y + 22 + Math.sin(t * 2.2) * 1.2, cur.g.position.z - 4); pin.rotation.y = t * 1.6;
-    // cámara: encuadra la isla elegida desde delante y arriba, con un vaivén lento
-    const P = cur.g.position, far = !cur.I.play;
-    tmp.set(P.x + Math.sin(t * .15) * 12, P.y + (far ? 40 : 50), P.z + (far ? 92 : 112));
-    let lookY = P.y - (far ? 8 : 11), k = Math.min(1, dt * 2.2);
-    if (st.go) {   // confirmado: picado hacia la isla y destello
-      st.go.t += dt; const g = ease(Math.min(1, st.go.t / .9));
-      tmp.set(P.x, P.y + 50 - 40 * g, P.z + 112 - 88 * g); lookY = P.y - 11 + 7 * g; k = Math.min(1, dt * 6);
+    cur.g.getWorldPosition(wp); nrm.copy(wp).sub(O).normalize();
+    pin.position.copy(wp).sub(O).addScaledVector(nrm, 13 + Math.sin(t * 2.2) * .6); pin.rotation.y = t * 1.6;
+    let camT = tmp.copy(CAM), lookT = LOOK, k = Math.min(1, dt * 2.4), fov = 46;
+    if (st.go) {   // confirmado: la cámara se lanza hacia el diorama y destello
+      st.go.t += dt; const g = ease(Math.min(1, st.go.t / .9)), dp = wp.clone().sub(O);
+      camT = CAM.clone().lerp(dp.clone().addScaledVector(nrm, 16).add(new THREE.Vector3(0, 4, 0)), g); lookT = LOOK.clone().lerp(dp, g); k = Math.min(1, dt * 7); fov = 46 - 10 * g;
       if (st.go.t > .9 && !st.go.done) { st.go.done = true; const id = st.go.id; setTimeout(() => { st.go = null; st.onPick?.(id); }, 30); }
     }
-    st.cam.lerp(tmp, k); st.look.lerp(tmp.set(P.x, lookY, P.z - 4), k);
+    st.cam.lerp(camT, k); st.look.lerp(lookT, k);
     camera.position.copy(st.cam).add(O); camera.lookAt(st.look.x + O.x, st.look.y + O.y, st.look.z + O.z);
-    const f = st.go ? 52 - 14 * ease(Math.min(1, st.go.t / .9)) : 52; if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); }
+    if (Math.abs(camera.fov - fov) > .01) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
     sky.position.copy(camera.position);
     return st.go ? clamp(st.go.t / .9, 0, 1) : 0;
   }
   return {
     get on() { return st.on; },
-    open(id, { back = false } = {}) { st.on = true; st.back = back; root.visible = true; st.go = null; const i = ISLANDS.findIndex(I => I.id === id); select(i >= 0 ? i : 0); const c = isl[st.i].g.position; st.cam.set(c.x, c.y + 60, c.z + 140); st.look.set(c.x, c.y, c.z); },
+    open(id, { back = false } = {}) { st.on = true; st.back = back; root.visible = true; st.go = null; const i = ISLANDS.findIndex(I => I.id === id); select(i >= 0 ? i : 0); st.cam.set(0, 40, 210); st.look.copy(LOOK); globe.quaternion.copy(faceQ(isl[st.i].I, 1.2)); },
     close() { st.on = false; root.visible = false; st.hov = -1; },
     step, select, confirm,
     set onPick(f) { st.onPick = f; }, set onBack(f) { st.onBack = f; }, set card(f) { st.card = f; },

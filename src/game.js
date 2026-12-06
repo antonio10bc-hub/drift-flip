@@ -5,7 +5,7 @@ import { makeAudio } from './audio.js?v=7';
 import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=2';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=35';
 import { buildAirport, makeJumbo, AIR_ZONES, AIR_NAME, AIR_COL, AIR_CIRCUITS, airDistrictOf, RUNWAY } from './airport.js?v=1';
-import { makeSelector } from './selector.js?v=1';
+import { makeSelector } from './selector.js?v=2';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
@@ -2074,9 +2074,9 @@ function enterMap(id) {   // cambia de mapa: intercambia cajas, rampas y barras,
   const lets = $('lets'); if (lets) lets.hidden = air;
   MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {}
 }
-// ================= MAPA DEL MUNDO (src/selector.js): al empezar y con Z, archipiélago voxel para elegir dónde conducir =================
+// ================= MAPA DEL MUNDO (src/selector.js): al empezar y con Z, globo voxel con un diorama de cada mapa para elegir dónde conducir =================
 const selEl = $('sel'), selFl = $('selfl');
-const SEL = makeSelector({ scene, camera, part, bake, BOX, glow, sky });
+const SEL = makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad });
 try { const m = localStorage.getItem('driftflip.mundo'); if (m === 'aeropuerto' || m === 'ciudad') MAP_ID = m; } catch (e) {}
 let selFirst = true;
 SEL.card = (I, i, nope) => {
