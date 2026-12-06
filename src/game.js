@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=16';
 import { makeAudio } from './audio.js?v=7';
 import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=2';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=32';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=33';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
-import { SEEDS, FIX } from './fixed.js?v=1';
+import { SEEDS, FIX } from './fixed.js?v=2';
 THREE.ColorManagement.enabled = false;
 // el mundo se genera siempre igual: mientras se construye (ciudad, enlaces, relleno, carteles, letras, circuito) Math.random usa una semilla fija
 const RAND = Math.random, seeded = seed => { let a = seed | 0; const f = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.st = () => a; return f; };
@@ -279,7 +279,7 @@ const surfIn = (s, u, v) => u >= 0 && u <= s.end && Math.abs(v) <= s.w / 2;
 const surfH = (s, u) => s.k === 'k' ? s.b + s.H * u / s.L : u <= s.dm ? qpH(s.R, u) : s.Hc;
 function groundH(x, z) {
   let h = 0;
-  for (const b of GB.near(x, z, qB)) if ((b.floor || b.h < 3) && Math.abs(x - b.x) <= b.hw && Math.abs(z - b.z) <= b.hd && b.h > h) h = b.h;
+  for (const b of GB.near(x, z, qB)) if ((b.floor || b.top || b.h < 3) && Math.abs(x - b.x) <= b.hw && Math.abs(z - b.z) <= b.hd && b.h > h) h = b.h;
   for (const s of GS.near(x, z, qS)) { const dx = x - s.x, dz = z - s.z, u = dx * s.s + dz * s.c, v = dx * s.c - dz * s.s; if (surfIn(s, u, v)) { const k = surfH(s, u); if (k > h) h = k; } }
   return h;
 }
@@ -321,6 +321,14 @@ const dashM = new THREE.InstancedMesh(BOX, mat(0xe8dca0), dashes.length);
 { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
   dashes.forEach(([a, b, k], i) => { p.set(a, .02, b); q.setFromEuler(new THREE.Euler(0, k ? Math.PI / 2 : 0, 0)); s.set(.35, .04, 3); dashM.setMatrixAt(i, m.compose(p, q, s)); }); }
 world.add(dashM);
+// carreteras asfaltadas por donde va el tráfico (negras, con líneas blancas): anillo exterior de doble sentido y anillo interior de un sentido
+for (const [hc, R, W, two] of [[203, 13, 14, true], [113, 9, 8, false]]) {
+  const strip = (h, r, w, y, c, dash) => { const P = ringPath(h, 1, r); if (!dash) for (const g of P.segs) part(world, w, .02, g.len + .3, c, g.ax + g.dx * g.len / 2, y, g.az + g.dz * g.len / 2, false).rotation.y = Math.atan2(g.dx, g.dz);
+    else for (let s0 = 0; s0 < P.len; s0 += 6) { const q = pathAt(P, s0); part(world, w, .02, 3, c, q.x, y, q.z, false).rotation.y = q.yaw; } };
+  strip(hc, R, W, .05, 0x2a2c33);                                                            // asfalto (tapa las rayas amarillas de la calle)
+  for (const k of [-1, 1]) strip(hc + k * (W / 2 - .5), R + k * (W / 2 - .5), .25, .065, 0xf4f4f0);   // bordes
+  if (two) strip(hc, R, .25, .065, 0xf4f4f0, true);                                            // línea central discontinua
+}
 buildRails();
 // silueta lejana
 for (let i = 0; i < 90; i++) {
