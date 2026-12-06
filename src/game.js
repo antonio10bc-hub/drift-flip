@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=16';
 import { makeAudio } from './audio.js?v=7';
 import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=2';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=34';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=35';
+import { buildAirport, makeJumbo, AIR_ZONES, AIR_NAME, AIR_COL, AIR_CIRCUITS, airDistrictOf, RUNWAY } from './airport.js?v=1';
+import { makeSelector } from './selector.js?v=1';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
@@ -677,13 +679,16 @@ function pickTrick(q) {   // A/D se leen mantenidas; W solo si se tocó junto a 
 const VMAX = 44, ACC = 24, G = 34;
 const TB_LO = 1.1, TB_HI = 2.6, TB_MAX = 3.2, TB_CD = 3.5;   // turbo de derrape: azul desde TB_LO, naranja desde TB_HI; cooldown tras lanzarlo
 let S;
+var AIR = { on: false, A: null, J: null, signs: [] };   // aeropuerto (src/airport.js): escena aparte que se monta la primera vez que se elige en el mapa del mundo
 function reset() {
-  S = { x: CITY.spawn.x, z: CITY.spawn.z, y: 0, yaw: CITY.spawn.yaw, vx: 0, vz: 0, vy: 0, w: 0, grounded: true, grip: 13, sSm: 0, drifting: false, driftT: 0, driftScore: 0, noDrift: 0,
+  const sp0 = AIR.on ? AIR.A.spawn : CITY.spawn;
+  S = { x: sp0.x, z: sp0.z, y: 0, yaw: sp0.yaw, vx: 0, vz: 0, vy: 0, w: 0, grounded: true, grip: 13, sSm: 0, drifting: false, driftT: 0, driftScore: 0, noDrift: 0,
     boost: 0, trick: null, gvy: 0, trauma: 0, comp: 0, compV: 0, pitch: 0, pitchV: 0, lean: 0, leanV: 0, prevVf: 0, launch: 0, airT: 0,
     surfP: 0, surfR: 0, camRef: 0, camOcc: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, multBump: 0, lip: null, airYaw: 0, spinK: 0, sinceDone: 9, slip: 0, chute: null, chK: 0, chV: 0, apex: null };
   skLast[0] = skLast[1] = null;
   for (const c of cones) { c.fly = false; c.g.position.copy(c.home); c.g.rotation.set(0, 0, 0); }
   extrasReset();
+  if (AIR.A) AIR.A.brk.restore();
   if (typeof CITY !== 'undefined') { CITY.brk.restore(); for (let i = FXL.length - 1; i >= 0; i--) if ('bcC'.includes(FXL[i][1])) FXL.splice(i, 1); }
 }
 reset();
@@ -1011,7 +1016,7 @@ function step(dt) {
     else { hitImp = Math.hypot(S.vx, S.vz); S.vx *= -.3; S.vz *= -.3; }
     if (Math.abs(S.x) > WORLD) { S.x = clamp(S.x, -WORLD, WORLD); if (Math.abs(S.vx) > 3) BWALL.uHit.value = 1; hitImp = Math.max(hitImp, Math.abs(S.vx)); S.vx *= -.4; }
     // el borde del muelle es un muro a ras de suelo; por el aire (saltos, barra del barco, cable de la grúa) se puede pasar sobre el agua
-    const zMin = S.grounded && S.y < .5 ? -SOUTH_LIMIT : -470;
+    const zMin = AIR.on ? -466 : S.grounded && S.y < .5 ? -SOUTH_LIMIT : -470;
     if (S.z > WORLD || S.z < zMin) { S.z = clamp(S.z, zMin, WORLD); if ((S.z >= WORLD || S.z <= -470) && Math.abs(S.vz) > 3) BWALL.uHit.value = 1; hitImp = Math.max(hitImp, Math.abs(S.vz)); S.vz *= -.4; }
 
     // cuarto de tubo: al cruzar la zona casi vertical sale hacia arriba y vuelve a caer en la curva
@@ -1113,13 +1118,14 @@ function step(dt) {
     if (p.y > .3) spawn(0xffffff, p, V(), .2, .05, { basic: true, yaw: Math.atan2(S.vx, S.vz), stretch: 3 + spd * .06 }); } }
 
   // cartel al cambiar de distrito
-  const dN = districtOf(S.x, S.z); if (S.dist !== dN) { if (S.dist) zoneMsg(DISTRICT_NAME[dN]); S.dist = dN; }
+  const dN = AIR.on ? airDistrictOf(S.x, S.z) : districtOf(S.x, S.z); if (S.dist !== dN) { if (S.dist) zoneMsg(ZNAME[dN]); S.dist = dN; }
 
   // decorado pequeño rompible (árboles, farolas, bidones, palés, bolardos): estalla en voxels sin frenar en seco
-  if (spd > 3 && !RACE.on) for (const o of CITY.brk.list) {
+  const BK = AIR.on ? AIR.A.brk : CITY.brk;   // rompibles del mapa en el que estás
+  if (spd > 3 && !RACE.on) for (const o of BK.list) {
     if (o.broken) continue; const dx = o.x - S.x, dz = o.z - S.z, rr = o.r + 1.5;
     if (dx * dx + dz * dz > rr * rr || S.y > o.h) continue;
-    CITY.brk.smash(o); o.t = simT; FXL.push([simT, 'b', o]);
+    BK.smash(o); o.t = simT; FXL.push([simT, 'b', o]);
     if (o.glass) {   // jarrones: casi no frenan (se arrasa la nave entera) y cuentan aparte
       score += 40; S.vx *= .99; S.vz *= .99; S.trauma = Math.min(1, S.trauma + .06);
       if (simT - glassT.s > .06) { glassT.s = simT; AU.sfx('smash', 'glass', o.x, 1.5, o.z, 1.2); }
@@ -1131,10 +1137,11 @@ function step(dt) {
   }
 
   // los jarrones rotos se reponen al rato, cuando ya no estás cerca
-  if (!RACE.on && simT - glassT.r > .5) { glassT.r = simT; for (const o of CITY.brk.list) if (o.glass && o.broken && simT - o.t > 25 && Math.hypot(S.x - o.x, S.z - o.z) > 70) { CITY.brk.fix(o); FXL.push([simT, 'B', o]); } }
+  if (!RACE.on && simT - glassT.r > .5) { glassT.r = simT; for (const o of BK.list) if (o.glass && o.broken && simT - o.t > 25 && Math.hypot(S.x - o.x, S.z - o.z) > 70) { BK.fix(o); FXL.push([simT, 'B', o]); } }
 
   // conos
   if (!RACE.on) for (const c of cones) {
+    if (!c.g.parent || !c.g.parent.visible) continue;   // conos del otro mapa
     if (!c.fly) { const dx = c.g.position.x - S.x, dz = c.g.position.z - S.z; if (dx * dx + dz * dz < 4.4 && Math.abs(c.g.position.y - S.y) < 1.5 && spd > 2) {
       c.fly = true; c.v.set(S.vx * 1.15 + dx * 2, 5 + spd * .25, S.vz * 1.15 + dz * 2); c.w.set(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12));
       score += 50; AU.sfx('smash', 'cone', c.g.position.x, .5, c.g.position.z, .5); for (let i = 0; i < 6; i++) spawn(0xf07a1c, c.g.position, V(rnd(-4, 4), rnd(2, 6), rnd(-4, 4)), .5, .2, { g: 20 }); } }
@@ -1339,16 +1346,22 @@ function endDrift(ok) {
 }
 
 // ---------- navegación: piezas del circuito, minimapa, mapa (Tab), pórticos con récord, guía y reinicios (O / al agua) ----------
-const PIECES = CITY.pieces, ZONES = ['parque', 'centro', 'poligono', 'puerto'];
-const ZCOL = { parque: '#5ad06a', centro: '#8ad8f0', poligono: '#ff8a30', puerto: '#e86a8a' };
-const ZFIRST = Object.fromEntries(ZONES.map(z => [z, PIECES.find(p => p.zone === z && p.idx === 0)]));
+// cada mapa (ciudad, aeropuerto) tiene sus piezas, zonas y circuitos: la navegación usa los del mapa en el que estás (useNav)
+let PIECES, ZONES, ZFIRST, PIECE_AT;
+const ZCOL = { parque: '#5ad06a', centro: '#8ad8f0', poligono: '#ff8a30', puerto: '#e86a8a', ...AIR_COL }, ZNAME = { ...DISTRICT_NAME, ...AIR_NAME };
 const sameCell = (a, b) => a[0] === b[0] && a[1] === b[1];
-const PIECE_AT = new Map(PIECES.map(p => [p.cell.join(','), p])), pieceAt = (x, z) => PIECE_AT.get(Math.round(x / CELL) + ',' + Math.round(z / CELL)) || null;
-for (const p of PIECES) {   // pieza siguiente del circuito (las sueltas apuntan a su vecina)
-  let c; if (p.idx >= 0) { const C = CIRCUITS[p.zone]; c = p.idx < p.n - 1 ? C.cells[p.idx + 1] : C.closed ? C.cells[0] : C.next; }
-  else c = CIRCUITS.spurs.to[CIRCUITS.spurs.cells.findIndex(q => sameCell(q, p.cell))];
-  p.next = c ? PIECES.find(q => sameCell(q.cell, c)) : null;
+const pieceAt = (x, z) => PIECE_AT.get(Math.round(x / CELL) + ',' + Math.round(z / CELL)) || null;
+function linkPieces(pieces, circ) {   // pieza siguiente del circuito (las sueltas apuntan a su vecina)
+  for (const p of pieces) {
+    let c; if (p.idx >= 0) { const C = circ[p.zone]; c = p.idx < p.n - 1 ? C.cells[p.idx + 1] : C.closed ? C.cells[0] : C.next; }
+    else c = circ.spurs.to[circ.spurs.cells.findIndex(q => sameCell(q, p.cell))];
+    p.next = c ? pieces.find(q => sameCell(q.cell, c)) : null;
+  }
 }
+const firstOf = (pieces, zones) => Object.fromEntries(zones.map(z => [z, pieces.find(p => p.zone === z && p.idx === 0)]));
+function useNav(n) { PIECES = n.pieces; ZONES = n.zones; ZFIRST = n.first; PIECE_AT = new Map(PIECES.map(p => [p.cell.join(','), p])); }
+const NAV_CITY = { pieces: CITY.pieces, zones: ['parque', 'centro', 'poligono', 'puerto'] };
+linkPieces(NAV_CITY.pieces, CIRCUITS); NAV_CITY.first = firstOf(NAV_CITY.pieces, NAV_CITY.zones); useNav(NAV_CITY);
 const ZREC = (() => { try { return JSON.parse(localStorage.getItem('driftflip.zonas')) || {}; } catch (e) { return {}; } })();
 const fmtT = t => t == null ? '—' : Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
 const N = { cur: null, vis: false, last: null, run: null, guide: null };
@@ -1357,20 +1370,21 @@ const PORT = {};
 function drawSign(z) {
   const { cv, tex } = PORT[z], x = cv.getContext('2d');
   x.fillStyle = '#0f0f1b'; x.fillRect(0, 0, 256, 96); x.strokeStyle = ZCOL[z]; x.lineWidth = 6; x.strokeRect(3, 3, 250, 90);
-  x.textAlign = 'center'; x.fillStyle = ZCOL[z]; x.font = "30px 'Dela Gothic One', sans-serif"; x.fillText(DISTRICT_NAME[z], 128, 40);
+  x.textAlign = 'center'; x.fillStyle = ZCOL[z]; x.font = "30px 'Dela Gothic One', sans-serif"; x.fillText(ZNAME[z], 128, 40);
   x.fillStyle = '#e8c870'; x.font = "18px 'Dela Gothic One', sans-serif"; x.fillText('RÉCORD ' + fmtT(ZREC[z]), 128, 74); tex.needsUpdate = true;
 }
-for (const z of ZONES) {
-  const e = ZFIRST[z].entry, g = new THREE.Group(), c = parseInt(ZCOL[z].slice(1), 16);
-  const px = e.x + Math.sin(e.yaw) * 6, pz = e.z + Math.cos(e.yaw) * 6; g.position.set(px, groundH(px, pz), pz); g.rotation.y = e.yaw; world.add(g);   // 6 m por delante de la entrada: se cruza al salir
+function buildPorticos(zones, first, grp) { for (const z of zones) {
+  const e = first[z].entry, g = new THREE.Group(), c = parseInt(ZCOL[z].slice(1), 16);
+  const px = e.x + Math.sin(e.yaw) * 6, pz = e.z + Math.cos(e.yaw) * 6; g.position.set(px, groundH(px, pz), pz); g.rotation.y = e.yaw; grp.add(g);   // 6 m por delante de la entrada: se cruza al salir
   for (const k of [-1, 1]) { part(g, .5, 5.6, .5, 0x2a2a36, k * 7, 2.8, 0); part(g, .56, .4, .56, c, k * 7, 1, 0, false); }
   part(g, 14.6, .6, .6, c, 0, 5.8, 0);
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.NoColorSpace;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 3), new THREE.MeshBasicMaterial({ map: tex })); sign.position.set(0, 7.6, 0); sign.rotation.y = Math.PI; g.add(sign);
   part(g, 8.3, 3.3, .15, INK, 0, 7.6, .12, false);
   PORT[z] = { cv, tex, g }; drawSign(z);
-}
-document.fonts?.ready.then(() => ZONES.forEach(drawSign));
+} }
+buildPorticos(ZONES, ZFIRST, world);
+document.fonts?.ready.then(() => Object.keys(PORT).forEach(drawSign));
 // flecha guía (sutil): al completar una pieza apunta a la entrada de la siguiente; se apaga si te desvías
 const guideM = new THREE.MeshBasicMaterial({ color: 0xf2c230, transparent: true, opacity: 0, depthWrite: false, fog: false });
 const guide = new THREE.Group(); for (const k of [-1, 1]) { const b = new THREE.Mesh(BOX, guideM); b.scale.set(.36, .06, 2.4); b.position.set(k * .75, 0, -.65); b.rotation.y = -k * .62; guide.add(b); }
@@ -1383,7 +1397,7 @@ function placeAt(e) {   // teletransporte limpio a una entrada (parado, mirando 
   camYaw.v = e.yaw; camPos.set(S.x - Math.sin(e.yaw) * 8, S.y + 4, S.z - Math.cos(e.yaw) * 8);
 }
 function restartPiece() {   // O: vuelve a la entrada de la pieza en la que estás
-  const p = pieceAt(S.x, S.z) || N.cur; loseCombo(); placeAt(p ? p.entry : CITY.spawn); N.cur = null; N.guide = null;
+  const p = pieceAt(S.x, S.z) || N.cur; loseCombo(); placeAt(p ? p.entry : AIR.on ? AIR.A.spawn : CITY.spawn); N.cur = null; N.guide = null;
   if (p) pop('PIEZA ' + (p.idx >= 0 ? (p.idx + 1) + '/' + p.n : ''), '#fff'); AU.sfx('ui', 'part');
 }
 function pieceDone(c) {
@@ -1393,7 +1407,7 @@ function pieceDone(c) {
     if (R.k === c.n - 1) {   // circuito completo
       const t = simT - R.t0, rec = ZREC[c.zone] == null || t < ZREC[c.zone];
       if (rec) { ZREC[c.zone] = t; try { localStorage.setItem('driftflip.zonas', JSON.stringify(ZREC)); } catch (e) {} drawSign(c.zone); }
-      pop((rec ? '¡RÉCORD ' : 'CIRCUITO ') + DISTRICT_NAME[c.zone] + (rec ? '! ' : ' ') + fmtT(t), rec ? '#ff1f3d' : ZCOL[c.zone]); AU.sfx('bank', 1000, rec); N.run = null;
+      pop((rec ? '¡RÉCORD ' : 'CIRCUITO ') + ZNAME[c.zone] + (rec ? '! ' : ' ') + fmtT(t), rec ? '#ff1f3d' : ZCOL[c.zone]); AU.sfx('bank', 1000, rec); N.run = null;
     }
   } else if (c.idx >= 0) N.run = null;
   if (c.next) N.guide = { to: c.next, a: 0, off: 0, t: 0, dead: false };
@@ -1425,7 +1439,8 @@ function drawMini() {
   const P = (X, Z) => { const dx = X - S.x, dz = Z - S.z; return [o + (-dx * fz + dz * fx) * s, o - (dx * fx + dz * fz) * s]; };
   const poly = pts => { x.beginPath(); pts.forEach(([X, Z], i) => { const [a, b] = P(X, Z); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath(); };
   x.clearRect(0, 0, MMS, MMS); x.fillStyle = 'rgba(15,15,27,.78)'; x.fillRect(0, 0, MMS, MMS);
-  if (S.z < -SOUTH_LIMIT + 160) { poly([[S.x - 300, -SOUTH_LIMIT], [S.x + 300, -SOUTH_LIMIT], [S.x + 300, -700], [S.x - 300, -700]]); x.fillStyle = 'rgba(47,120,168,.55)'; x.fill(); }
+  if (AIR.on && S.z < RUNWAY.z1 + 160) { poly([[RUNWAY.x0, RUNWAY.z1], [RUNWAY.x1, RUNWAY.z1], [RUNWAY.x1, RUNWAY.z0], [RUNWAY.x0, RUNWAY.z0]]); x.fillStyle = 'rgba(70,72,82,.85)'; x.fill(); }
+  if (!AIR.on && S.z < -SOUTH_LIMIT + 160) { poly([[S.x - 300, -SOUTH_LIMIT], [S.x + 300, -SOUTH_LIMIT], [S.x + 300, -700], [S.x - 300, -700]]); x.fillStyle = 'rgba(47,120,168,.55)'; x.fill(); }
   const cur = pieceAt(S.x, S.z) || N.cur, nxt = N.guide && !N.guide.dead ? N.guide.to : cur && cur.next;
   for (const p of PIECES) {
     if (Math.abs(p.cx - S.x) > MMR + 40 || Math.abs(p.cz - S.z) > MMR + 40) continue;
@@ -1434,8 +1449,8 @@ function drawMini() {
     if (p === nxt) { x.setLineDash([4, 3]); x.strokeStyle = '#f2c230'; x.lineWidth = 2; x.stroke(); x.setLineDash([]); }
     if (ZFIRST[p.zone] === p) { const [a, b] = P(p.entry.x, p.entry.z); x.fillStyle = ZCOL[p.zone]; x.fillRect(a - 4, b - 4, 8, 8); x.strokeStyle = '#0f0f1b'; x.lineWidth = 2; x.strokeRect(a - 4, b - 4, 8, 8); }
   }
-  for (const L of EX.letters) if (!EX.got.has(L.i)) { const [a, b] = P(L.x, L.z); if (a > -4 && a < MMS + 4 && b > -4 && b < MMS + 4) { x.fillStyle = '#d83a4a'; x.fillRect(a - 3, b - 3, 6, 6); x.strokeStyle = '#f2c230'; x.lineWidth = 1.5; x.strokeRect(a - 3, b - 3, 6, 6); } }
-  for (const [X, Z, c] of LOC.markers()) { const [a, b] = P(X, Z); if (a > -6 && a < MMS + 6 && b > -6 && b < MMS + 6) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = '#0f0f1b'; x.lineWidth = 2; x.stroke(); } }
+  if (!AIR.on) for (const L of EX.letters) if (!EX.got.has(L.i)) { const [a, b] = P(L.x, L.z); if (a > -4 && a < MMS + 4 && b > -4 && b < MMS + 4) { x.fillStyle = '#d83a4a'; x.fillRect(a - 3, b - 3, 6, 6); x.strokeStyle = '#f2c230'; x.lineWidth = 1.5; x.strokeRect(a - 3, b - 3, 6, 6); } }
+  for (const [X, Z, c] of (AIR.on ? [AIR.J.marker()] : LOC.markers())) { const [a, b] = P(X, Z); if (a > -6 && a < MMS + 6 && b > -6 && b < MMS + 6) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = '#0f0f1b'; x.lineWidth = 2; x.stroke(); } }
   x.lineCap = 'round';
   rails.forEach((r, i) => {
     if (r.own && !r.sky) return; if (r.maxx < S.x - MMR * 1.5 || r.minx > S.x + MMR * 1.5 || r.maxz < S.z - MMR * 1.5 || r.minz > S.z + MMR * 1.5) return;
@@ -1445,8 +1460,8 @@ function drawMini() {
     x.stroke();
   });
   x.beginPath(); x.moveTo(o, o - 7); x.lineTo(o + 5, o + 5); x.lineTo(o - 5, o + 5); x.closePath(); x.fillStyle = '#f4f4e8'; x.fill(); x.strokeStyle = '#0f0f1b'; x.lineWidth = 2; x.stroke();
-  const z = cur ? cur.zone : districtOf(S.x, S.z), R = N.run;
-  const txt = R ? DISTRICT_NAME[R.zone] + ' ' + (R.k + 1) + '/' + ZFIRST[R.zone].n + ' · ' + fmtT(simT - R.t0) : DISTRICT_NAME[z] + ' · RÉCORD ' + fmtT(ZREC[z]);
+  const z = cur ? cur.zone : AIR.on ? airDistrictOf(S.x, S.z) : districtOf(S.x, S.z), R = N.run;
+  const txt = R ? ZNAME[R.zone] + ' ' + (R.k + 1) + '/' + ZFIRST[R.zone].n + ' · ' + fmtT(simT - R.t0) : ZNAME[z] + ' · RÉCORD ' + fmtT(ZREC[z]);
   if (mmT.textContent !== txt) mmT.textContent = txt;
 }
 // mapa completo (Tab): zonas, circuitos, pórticos y tu posición; 1-4 o clic para ir a la entrada de una zona
@@ -1454,7 +1469,8 @@ const mapEl = $('map'), mpC = $('mapc'), mpX = mpC.getContext('2d'), CS = mpC.wi
 const mpx = (X, Z) => [(3.5 - X / CELL) * CS, (3.5 - Z / CELL) * CS];
 function drawMap() {
   const x = mpX; x.fillStyle = '#2a2a3a'; x.fillRect(0, 0, mpC.width, mpC.height);
-  const sy = mpx(0, -SOUTH_LIMIT)[1]; x.fillStyle = '#2f78a8'; x.fillRect(0, sy, mpC.width, mpC.height - sy);
+  const sy = mpx(0, -SOUTH_LIMIT)[1]; x.fillStyle = AIR.on ? '#4a7a44' : '#2f78a8'; x.fillRect(0, sy, mpC.width, mpC.height - sy);
+  if (AIR.on) { const [a, b] = mpx(RUNWAY.x1, RUNWAY.z1), [c, d] = mpx(RUNWAY.x0, RUNWAY.z0); x.fillStyle = '#34363e'; x.fillRect(a, b, c - a, d - b); x.fillStyle = '#f4f4f0'; x.fillRect(a + 6, (b + d) / 2 - 1, c - a - 12, 2); }
   x.strokeStyle = 'rgba(232,220,160,.18)'; x.lineWidth = 1; for (let k = 0; k <= 8; k++) { x.beginPath(); x.moveTo(k * CS, 0); x.lineTo(k * CS, sy); x.stroke(); x.beginPath(); x.moveTo(0, k * CS); x.lineTo(mpC.width, k * CS); x.stroke(); }
   const R = N.run;
   for (const p of PIECES) {
@@ -1468,15 +1484,16 @@ function drawMap() {
   }
   ZONES.forEach((z, i) => { const [a, b] = mpx(ZFIRST[z].entry.x, ZFIRST[z].entry.z); x.fillStyle = '#f4f4e8'; x.strokeStyle = '#0f0f1b'; x.lineWidth = 3; x.beginPath(); x.arc(a, b, 10, 0, TAU); x.fill(); x.stroke(); x.fillStyle = '#0f0f1b'; x.font = "13px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.fillText(i + 1, a, b + 5); });
   const [a, b] = mpx(S.x, S.z), an = S.yaw; x.save(); x.translate(a, b); x.rotate(-an + Math.PI); x.beginPath(); x.moveTo(0, -9); x.lineTo(7, 7); x.lineTo(-7, 7); x.closePath(); x.fillStyle = '#d83a4a'; x.fill(); x.strokeStyle = '#f4f4e8'; x.lineWidth = 2; x.stroke(); x.restore();
-  $('mapl').innerHTML = ZONES.map((z, i) => `<div data-z="${z}"><span class="k sm" style="background:${ZCOL[z]}">${i + 1}</span><b style="color:${ZCOL[z]}">${DISTRICT_NAME[z]}</b><small>${ZFIRST[z].n} PIEZAS · RÉCORD ${fmtT(ZREC[z])}</small></div>`).join('');
+  $('mapl').innerHTML = ZONES.map((z, i) => `<div data-z="${z}"><span class="k sm" style="background:${ZCOL[z]}">${i + 1}</span><b style="color:${ZCOL[z]}">${ZNAME[z]}</b><small>${ZFIRST[z].n} PIEZAS · RÉCORD ${fmtT(ZREC[z])}</small></div>`).join('');
 }
-function goZone(z) { placeAt(ZFIRST[z].entry); S.combo = null; N.cur = N.run = N.guide = null; toggleMap(false); zoneMsg(DISTRICT_NAME[z]); }
+function goZone(z) { placeAt(ZFIRST[z].entry); S.combo = null; N.cur = N.run = N.guide = null; toggleMap(false); zoneMsg(ZNAME[z]); }
 function toggleMap(on = mapEl.hidden) { mapEl.hidden = !on; if (on) drawMap(); for (const k in pressed) pressed[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }
 addEventListener('keydown', e => {
   if (e.code === 'Tab') { e.preventDefault(); if (running && !PH && garageEl.hidden && !GR.on && !RP && !RACE.on) toggleMap(); return; }
   if (mapEl.hidden) return;
   if (e.code === 'Escape') toggleMap(false);
-  const d = /^Digit([1-4])$/.exec(e.code); if (d) goZone(ZONES[d[1] - 1]);
+  if (e.code === 'KeyZ') { toggleMap(false); openSel(true); return; }
+  const d = /^Digit([1-5])$/.exec(e.code); if (d && ZONES[d[1] - 1]) goZone(ZONES[d[1] - 1]);
 });
 $('mapl').addEventListener('click', e => { const z = e.target.closest('[data-z]'); if (z) goZone(z.dataset.z); });
 mpC.addEventListener('click', e => { const r = mpC.getBoundingClientRect(), X = (3.5 - (e.clientX - r.left) / r.width * 7) * CELL, Z = (3.5 - (e.clientY - r.top) / r.height * 8) * CELL, p = pieceAt(X, Z); if (p) goZone(p.idx < 0 ? 'centro' : p.zone); });
@@ -1504,16 +1521,16 @@ function enterRace() {
   if (RACE.on) { raceRespawn(true); return; }
   RACE.back = { x: S.x, z: S.z, yaw: S.yaw };
   RACE.city = swapSets(RACE.set); RACE.on = true;
-  cityWorld.visible = false; if (WATER) WATER.visible = false; raceGroup.visible = true; guide.visible = false; N.cur = N.run = N.guide = null;
+  cityWorld.visible = false; airGroup.visible = false; if (WATER) WATER.visible = false; raceGroup.visible = true; guide.visible = false; N.cur = N.run = N.guide = null;
   clearSkids(); clearParts(); REC.length = 0; FXL.length = 0; elRace.hidden = false;
   raceRespawn(true); pop('CIRCUITO URBANO', '#fff');
 }
 function exitRace() {
   if (!RACE.on) return;
   RACE.set = swapSets(RACE.city); RACE.on = false; RACE.slow = 0;
-  cityWorld.visible = true; if (WATER) WATER.visible = true; raceGroup.visible = false; elRace.hidden = true;
+  cityWorld.visible = !AIR.on; airGroup.visible = AIR.on; if (WATER) WATER.visible = !AIR.on; raceGroup.visible = false; elRace.hidden = true;
   clearSkids(); clearParts(); REC.length = 0; FXL.length = 0;
-  const b = RACE.back || CITY.spawn; placeAt({ x: b.x, z: b.z, yaw: b.yaw }); S.combo = null; elCombo.hidden = true;
+  const b = RACE.back || (AIR.on ? AIR.A.spawn : CITY.spawn); placeAt({ x: b.x, z: b.z, yaw: b.yaw }); S.combo = null; elCombo.hidden = true;
 }
 function raceRespawn(start) {   // P: a la parrilla · O: a la pista, donde estabas
   S.combo = null; elCombo.hidden = true;
@@ -1574,7 +1591,7 @@ function renderCirc() {
   circEl.innerHTML = '<h2>CIRCUITOS</h2>'
     + `<div class="cc${RACE.on ? ' on' : ''}"><img alt="" src="${circThumb}"><b>URBANO</b><small>${(RCL.L / 1000).toFixed(1).replace('.', ',')} KM · 4 RIVALES · VUELTAS SIN FIN</small><small>MEJOR VUELTA ${fmtT(RACE.best)}</small>`
     + `<button data-go="1">${RACE.on ? 'VOLVER A LA PARRILLA' : 'CORRER'}</button></div>`
-    + (RACE.on ? '<button class="ex" data-exit="1">VOLVER A LA CIUDAD</button>' : '')
+    + (RACE.on ? `<button class="ex" data-exit="1">${AIR.on ? 'VOLVER AL AEROPUERTO' : 'VOLVER A LA CIUDAD'}</button>` : '')
     + '<p>ENTRAS CON LA CARRERA EN MARCHA<br>P PARRILLA · O VOLVER A LA PISTA</p>';
 }
 function closeGarage() { garageEl.hidden = true; $('mycars').hidden = true; circEl.hidden = true; for (const k in pressed) pressed[k] = false; }
@@ -1601,12 +1618,13 @@ addEventListener('keydown', e => {
   if (!setEl.hidden) { if (e.code === 'Escape') toggleSet(false); return; }
   if (e.code === 'KeyV' && RP) { recVideo(); return; }
   if (e.code === 'KeyT' && RP) { nextFilt(); return; }
-  if (e.code === 'KeyG' && !running) start.click();   // abrir el taller también arranca el juego
+  if (e.code === 'KeyG' && !running && !SEL.on) start.click();   // abrir el taller también arranca el juego
   if (e.code === 'KeyM') { AU.init(); const muted = AU.toggle(); if (!muted && !AU.started) { AU.started = true; AU.sfx('start'); } const k = [...document.querySelectorAll('#keys span')].find(s => s.textContent.startsWith('M ')); if (k) k.lastChild.nodeValue = muted ? ' SONIDO (OFF)' : ' SONIDO (ON)'; }
   if (e.code === 'KeyH') { keysT = $('keys').classList.contains('fade') ? 0 : 99; }
   if (e.code === 'KeyK') { LINES = LINES === 360 ? 720 : 360; resize(); }
   if ((e.code === 'KeyL' || (e.code === 'Escape' && RP)) && running && !FLY && garageEl.hidden && !GR.on) toggleReplay();
-  if (!running && (e.code === 'KeyW' || e.code === 'Space')) start.click();
+  if (!running && !SEL.on && !start.hidden && (e.code === 'KeyW' || e.code === 'Space')) start.click();
+  if (e.code === 'KeyZ' && running && !PH && !FLY && !RP && garageEl.hidden && !GR.on && mapEl.hidden) openSel(true);
 });
 addEventListener('resize', resize); resize();
 // sonidos del Taller (botones y teclas 1-0) y el escape montado decide la voz del motor
@@ -1672,8 +1690,9 @@ function fxPlay(e, on = true) {
   if (e[1] === 'p') { if (on) spawn(e[2], e[3], e[4].clone(), e[5], e[6], e[7]); }
   else if (e[1] === 's') skSet(e[2], on ? e[3] : ZERO);
   else if (e[1] === 'c' || e[1] === 'C') { const b = (e[1] === 'c') === on; e[2].broken = b; e[2].g.visible = !b; }   // cartel roto (c) o repuesto (C)
-  else if (e[1] === 'B') { if (on) CITY.brk.fix(e[2]); else CITY.brk.smash(e[2]); }   // jarrón repuesto
-  else if (on) CITY.brk.smash(e[2]); else CITY.brk.fix(e[2]);
+  else { const BK = AIR.on ? AIR.A.brk : CITY.brk;   // rompibles del mapa en el que estás
+    if (e[1] === 'B') { if (on) BK.fix(e[2]); else BK.smash(e[2]); }   // jarrón repuesto
+    else if (on) BK.smash(e[2]); else BK.fix(e[2]); }
 }
 function fxRewind() { clearParts(); for (let i = FXL.length - 1; i >= 0; i--) fxPlay(FXL[i], false); RP.fi = 0; }   // deja el mundo como al principio de la repetición
 function fxTo(t) { while (RP.fi < FXL.length && FXL[RP.fi][0] <= t) fxPlay(FXL[RP.fi++]); }
@@ -1686,6 +1705,7 @@ function record(dt) {
 // lo que se mueve en el mundo también se graba (si no, en la repetición el jefe, el tráfico o los rivales se quedan quietos y el coche flota)
 function worldSnap() {
   if (RACE.on) { const a = []; for (const r of RACE.riv.list) { const c = r.C.car, t = r.C.tilt; a.push(c.position.x, c.position.y, c.position.z, c.rotation.y, t.rotation.x, t.rotation.y, t.rotation.z, r.sh.position.x, r.sh.position.y, r.sh.position.z); } a.race = true; return a; }
+  if (AIR.on) { const a = []; AIR.J.snap(a); a.air = true; return a; }
   const a = [BOSS.x, BOSS.z, BOSS.yaw, BOSS.ph, CRANE ? CRANE.th : 0];
   for (const B of BENDS) a.push(B.e); for (const p of EX.pops) a.push(p.k);
   for (const c of TRAFFIC.cars) a.push(c.g.position.x, c.g.position.z, c.g.rotation.y);
@@ -1695,7 +1715,8 @@ function worldSnap() {
 function applyWorld(w) {
   if (!w) return;
   if (w.race) { if (RACE.on) RACE.riv.list.forEach((r, i) => { const o = i * 10; r.C.car.position.set(w[o], w[o + 1], w[o + 2]); r.C.car.rotation.y = w[o + 3]; r.C.tilt.rotation.set(w[o + 4], w[o + 5], w[o + 6]); r.sh.position.set(w[o + 7], w[o + 8], w[o + 9]); }); return; }
-  if (RACE.on) return;
+  if (w.air) { if (AIR.on) AIR.J.show(w, 0); return; }
+  if (RACE.on || AIR.on) return;
   BOSS.g.position.set(w[0], 0, w[1]); BOSS.g.rotation.y = w[2]; for (const L of BOSS.legs) L.lg.rotation.x = Math.sin(w[3] + L.off) * .4;
   if (CRANE) CRANE.head.rotation.y = w[4];
   let i = 5; for (const B of BENDS) B.set(smooth(w[i++])); for (const p of EX.pops) p.g.scale.y = w[i++];
@@ -1787,23 +1808,32 @@ function audioFrame(dt) {
     rot: Math.min(1, tk + (S.grounded || S.grind || S.wall || garage ? 0 : Math.abs(S.w) / 6) + (S.vflip ? .3 : 0)), air: !S.grounded && !S.grind && !S.wall && !garage, balT: bm ? clamp((Math.abs(bm.bal) - .55) / .45, 0, 1) : 0 };
   camera.getWorldDirection(_cd); const P = car.position, L = camera.position;
   const holo = [[WORLD - P.x, WORLD, P.z], [WORLD + P.x, -WORLD, P.z], [WORLD - P.z, P.x, WORLD], [P.z + 470, P.x, -470]].sort((p, q) => p[0] - q[0])[0];   // muro del límite más cercano
-  let ringPos = null; const rn = !RACE.on && railNear(RING, L.x, L.z); if (rn && rn.d < 140) ringPos = { x: rn.x, y: rn.h, z: rn.z };
+  let ringPos = null; const rn = !RACE.on && !AIR.on && railNear(RING, L.x, L.z); if (rn && rn.d < 140) ringPos = { x: rn.x, y: rn.h, z: rn.z };
   const env = { lx: L.x, ly: L.y, lz: L.z, lfx: _cd.x, lfz: _cd.z, cx: P.x, cy: P.y + .6, cz: P.z, replay: !!RP, frozen: garage || hitstop > 0, garage,
-    dist: RACE.on ? 'centro' : districtOf(L.x, L.z), sea: RACE.on ? 0 : clamp((-SOUTH_LIMIT + 60 - L.z) / 60, 0, 1), ring: !!(S.grind && S.grind.r.sky), ringPos,
+    dist: RACE.on || AIR.on ? 'centro' : districtOf(L.x, L.z), sea: RACE.on || AIR.on ? 0 : clamp((-SOUTH_LIMIT + 60 - L.z) / 60, 0, 1), ring: !!(S.grind && S.grind.r.sky), ringPos,
     holo: RACE.on ? null : { x: holo[1], y: P.y + 2, z: holo[2], d: holo[0] },
-    traffic: RACE.on ? RACE.riv.list.map(r => ({ x: r.x, z: r.z, v: r.v, tow: false })) : TRAFFIC.cars.map(t => ({ x: t.g.position.x, z: t.g.position.z, v: t.v, tow: !!t.surf })),
-    crane: !RACE.on && CRANE && (() => { const [x, y, z] = magPos(CRANE.th); return { x, y, z, ready: CRANE.cd <= 0, swing: S.mag ? 1 : 0 }; })(),
-    boss: RACE.on ? { x: 1e4, z: 1e4 } : { x: BOSS.x, z: BOSS.z }, music: true, mult: S.combo ? S.combo.mult : 0 };
+    traffic: RACE.on ? RACE.riv.list.map(r => ({ x: r.x, z: r.z, v: r.v, tow: false })) : AIR.on ? [] : TRAFFIC.cars.map(t => ({ x: t.g.position.x, z: t.g.position.z, v: t.v, tow: !!t.surf })),
+    crane: !RACE.on && !AIR.on && CRANE && (() => { const [x, y, z] = magPos(CRANE.th); return { x, y, z, ready: CRANE.cd <= 0, swing: S.mag ? 1 : 0 }; })(),
+    boss: RACE.on || AIR.on ? { x: 1e4, z: 1e4 } : { x: BOSS.x, z: BOSS.z }, music: true, mult: S.combo ? S.combo.mult : 0 };
   AU.update(dt, c, env, RP ? RP.t : simT);
 }
 // ================= EXTRAS: rampas hidráulicas, carteles rompibles, letras D-R-I-F-T-F-L-I-P y modo foto =================
 // (var: reset() los consulta antes de que exista este bloque)
 var EX = null, PH = null;
+// cartel rompible en el aire (los de la ciudad y los del aeropuerto): p = { x, y, z, yaw, sc?, col?, ci? }
+const SIGN_SC = [[0xd83a4a, 0xf4f4e8], [0x3a8ae8, 0xf2c230], [0x5ad06a, 0x0f0f1b], [0xe86a8a, 0xf4f4e8], [0xf2c230, 0x0f0f1b]];
+function makeSign(p, i, grp) {
+  const k = p.sc || 1, ci = p.col ?? p.ci ?? i % SIGN_SC.length, g = new THREE.Group(), [c1, c2] = SIGN_SC[ci], gh = groundH(p.x, p.z), ph = p.y - gh - 1.2 * k;
+  part(g, 4.6 * k, 2.4 * k, .25 * k, c1, 0, 0, 0); part(g, 4.0 * k, .45 * k, .28 * k, c2, 0, .35 * k, 0, false); part(g, 2.6 * k, .3 * k, .28 * k, c2, 0, -.4 * k, 0, false);
+  for (const x of [-1.9 * k, 1.9 * k]) part(g, .16 * k, ph, .16 * k, 0x6a6a78, x, -1.2 * k - ph / 2, 0);
+  g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw; g.userData.dyn = true; grp.add(g);
+  return { ...p, sc: k, ci, g, cols: [c1, c2], broken: false, t: 0 };
+}
 // ================= LOCURAS 2 (src/locuras2.js): puente levadizo, ballena, dirigible, monorraíl, torre giratoria y barrio pinball =================
 seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors: CITY.anchors, addCombo, showTrick, pop,
   sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S });
-const inWater = (x, z) => !RACE.on && LOC.water(x, z);   // mar y canal del puerto
-function extrasReset() { if (!EX) return; for (const s of EX.signs) if (s.broken) { s.broken = false; s.g.visible = true; } }
+const inWater = (x, z) => !RACE.on && !AIR.on && LOC.water(x, z);   // mar y canal del puerto
+function extrasReset() { if (!EX) return; for (const s of [...EX.signs, ...AIR.signs]) if (s.broken) { s.broken = false; s.g.visible = true; } }
 seedAt('g:ex'); EX = (() => {
   const busy = (x, z, r) => boxes.some(b => Math.abs(b.x - x) < b.hw + r && Math.abs(b.z - z) < b.hd + r)
     || surfs.some(s => Math.hypot(s.x - x, s.z - z) < r + 10) || rails.some(q => { const n = railNear(q, x, z); return n && n.d < r; }) || onRoad(x, z);
@@ -1847,13 +1877,7 @@ seedAt('g:ex'); EX = (() => {
   const big = CITY.anchors.filter(a => a.type === 'bigsign').map(a => ({ x: a.x, z: a.z, y: a.y, yaw: a.yaw, sc: 2.6, col: a.col }));
   const magA = CITY.anchors.find(a => a.type === 'crane'), clear = c => !big.some(b => Math.hypot(b.x - c.x, b.z - c.z) < 20) && !(magA && Math.hypot(magA.gx - c.x, magA.gz - c.z) < 16);   // ni junto al gigante ni bajo el imán
   const free = FIX.signs?.map(([x, y, z, yaw, ci]) => ({ x, y, z, yaw, ci })) || spread(sc.filter(clear), 22).map((p, i) => ({ ...p, ci: (i + big.length) % SC.length }));   // congelados en src/fixed.js
-  const signs = [...big, ...free].map((p, i) => {
-    const k = p.sc || 1, ci = p.col ?? p.ci ?? i % SC.length, g = new THREE.Group(), [c1, c2] = SC[ci], gh = groundH(p.x, p.z), ph = p.y - gh - 1.2 * k;
-    part(g, 4.6 * k, 2.4 * k, .25 * k, c1, 0, 0, 0); part(g, 4.0 * k, .45 * k, .28 * k, c2, 0, .35 * k, 0, false); part(g, 2.6 * k, .3 * k, .28 * k, c2, 0, -.4 * k, 0, false);
-    for (const x of [-1.9 * k, 1.9 * k]) part(g, .16 * k, ph, .16 * k, 0x6a6a78, x, -1.2 * k - ph / 2, 0);
-    g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw; g.userData.dyn = true; world.add(g);
-    return { ...p, sc: k, ci, g, cols: [c1, c2], broken: false, t: 0 };
-  });
+  const signs = [...big, ...free].map((p, i) => makeSign(p, i, world));
   // ---- letras: D R I F T F L I P sobre barras repartidas por la ciudad (la primera, en la barra infinita) ----
   const WORD = 'DRIFTFLIP';
   let got = new Set(); try { got = new Set(JSON.parse(localStorage.getItem('driftflip.letras')) || []); } catch (e) {}
@@ -1888,14 +1912,14 @@ for (const g of [...cones.map(c => c.g), ...EX.signs.map(s => s.g), ...EX.pops.m
 function extrasStep(dt, spd) {
   if (RACE.on) return;
   // rampas hidráulicas
-  for (const p of EX.pops) {
+  if (!AIR.on) for (const p of EX.pops) {
     const d = Math.hypot(S.x - p.x, S.z - p.z), up = d < 48;
     const k = clamp(p.k + (up ? 2.2 : -1.2) * dt, .05, 1);
     if (up && !p.up && k > .1) { AU.sfx('magGrab', p.x, 1, p.z); p.up = true; } else if (!up && k < .1) p.up = false;
     if (k !== p.k) { p.k = k; p.s.H = 2.8 * k; p.g.scale.y = k; }
   }
   // carteles: se rompen al atravesarlos y suman al combo
-  for (const s of EX.signs) {
+  for (const s of (AIR.on ? AIR.signs : EX.signs)) {
     if (s.broken) { if (simT - s.t > 30 && Math.hypot(S.x - s.x, S.z - s.z) > 80) { s.broken = false; s.g.visible = true; FXL.push([simT, 'C', s]); } continue; }
     const dx = S.x - s.x, dz = S.z - s.z, a = dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw), l = dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw);
     if (Math.abs(a) > 1.6 || Math.abs(l) > 3.2 * s.sc || Math.abs(S.y + .7 - s.y) > 2.2 * s.sc || spd < 4) continue;
@@ -1905,7 +1929,7 @@ function extrasStep(dt, spd) {
     for (let i = 0; i < 26 * s.sc; i++) spawn(s.cols[i % 2], V(s.x + rnd(-2.2, 2.2) * s.sc, s.y + rnd(-1.1, 1.1) * s.sc, s.z), V(S.vx * rnd(.3, .8) + rnd(-5, 5), rnd(2, 8), S.vz * rnd(.3, .8) + rnd(-5, 5)), rnd(.9, 1.5), rnd(.25, .55), { g: 26 });
   }
   // letras
-  for (const L of EX.letters) {
+  if (!AIR.on) for (const L of EX.letters) {
     if (EX.got.has(L.i)) continue;
     if (L.cat && !S.mag && !S.cat && L.key !== CRANE.n) { L.key = CRANE.n; const q = catSpot(CRANE.cat[CRANE.n % CRANE.cat.length]); L.x = q.x; L.y = q.y; L.z = q.z; L.m.position.set(q.x, q.y, q.z); }   // sigue al próximo destino de la grúa
     L.m.position.y = L.y + Math.sin(simT * 3 + L.i) * .25;
@@ -2003,9 +2027,95 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyN') toggleFly(); else if (FLY && e.code === 'Escape' && !document.pointerLockElement) toggleFly(false);
 });
 
+// ================= AEROPUERTO (src/airport.js): segundo mapa, escena aparte (como CIRCUITOS) que se monta la primera vez que se elige =================
+const airGroup = new THREE.Group(); airGroup.visible = false; scene.add(airGroup);
+let NAV_AIR = null;
+// carteles del aeropuerto: al final de cada salto (rampa con hueco delante), sin amontonarse; más los gigantes que piden las piezas
+function airSigns(A) {
+  const cand = [];
+  for (const s of surfs) {
+    if (s.k !== 'k' || s.dyn) continue; const top = s.b + s.H; if (top - s.b < 1.8) continue;
+    const ex = s.x + s.s * s.L, ez = s.z + s.c * s.L; if (groundH(ex + s.s * 2.5, ez + s.c * 2.5) > top - 1) continue;
+    const d = 7 + (top - s.b) * .3, x = ex + s.s * d, z = ez + s.c * d, y = top + 1.3;
+    if (groundH(x, z) > y - 3.2 || boxes.some(b => b.h > y - 3 && Math.abs(b.x - x) < b.hw + 4 && Math.abs(b.z - z) < b.hd + 4)) continue;
+    cand.push({ x, z, y, yaw: s.yaw });
+  }
+  const big = A.anchors.filter(a => a.type === 'bigsign').map(a => ({ x: a.x, z: a.z, y: a.y, yaw: a.yaw, sc: 2.6, col: a.col })), free = [];
+  for (const c of cand) if (!big.some(b => Math.hypot(b.x - c.x, b.z - c.z) < 20) && !free.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 34)) free.push({ ...c, ci: (free.length + big.length) % SIGN_SC.length });
+  return [...big, ...free].map((p, i) => makeSign(p, i, airGroup));
+}
+function buildAirOnce() {
+  if (AIR.A) return;
+  const city = swapSets({ b: [], s: [], r: [] }, false), was = world; world = airGroup;
+  const A = buildAirport({ world: airGroup, boxes, surfs, rails, grad, railPath, arcPts, seedAt });
+  for (const [x, z] of A.cones) cone(x, z);
+  buildRails();
+  NAV_AIR = { pieces: A.pieces, zones: AIR_ZONES }; linkPieces(A.pieces, AIR_CIRCUITS); NAV_AIR.first = firstOf(A.pieces, AIR_ZONES);
+  buildPorticos(AIR_ZONES, NAV_AIR.first, airGroup);
+  AIR.signs = airSigns(A);
+  seedAt('a:jumbo'); AIR.J = makeJumbo({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, drawPoly, mat, RAIL, HULL, addCombo, showTrick, pop, sfx: (...a) => AU.sfx(...a), spawn, V, zc: RUNWAY.zc, S: () => S });
+  bake(airGroup, { geo: BOX, chunk: 160 });
+  for (const g of [...cones.filter(c => c.g.parent === airGroup).map(c => c.g), ...AIR.signs.map(s => s.g)]) bake(g, { geo: BOX });
+  Math.random = RAND;
+  AIR.A = A; AIR.set = swapSets(city); world = was;
+}
+let MAP_ID = 'ciudad';
+function enterMap(id) {   // cambia de mapa: intercambia cajas, rampas y barras, navegación y lo que se ve
+  const air = id === 'aeropuerto';
+  if (RACE.on) exitRace();
+  if (air) buildAirOnce();
+  if (air !== AIR.on) {
+    if (air) AIR.city = swapSets(AIR.set); else AIR.set = swapSets(AIR.city);
+    AIR.on = air; cityWorld.visible = !air; airGroup.visible = air; if (WATER) WATER.visible = !air;
+    useNav(air ? NAV_AIR : NAV_CITY);
+  }
+  clearSkids(); clearParts(); REC.length = 0; FXL.length = 0; guide.visible = false; N.cur = N.run = N.guide = N.last = null;
+  placeAt(air ? AIR.A.spawn : CITY.spawn); S.combo = null; elCombo.hidden = true; S.dist = null;
+  const lets = $('lets'); if (lets) lets.hidden = air;
+  MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {}
+}
+// ================= MAPA DEL MUNDO (src/selector.js): al empezar y con Z, archipiélago voxel para elegir dónde conducir =================
+const selEl = $('sel'), selFl = $('selfl');
+const SEL = makeSelector({ scene, camera, part, bake, BOX, glow, sky });
+try { const m = localStorage.getItem('driftflip.mundo'); if (m === 'aeropuerto' || m === 'ciudad') MAP_ID = m; } catch (e) {}
+let selFirst = true;
+SEL.card = (I, i, nope) => {
+  const c = selEl.querySelector('.card'); c.classList.toggle('lock', !I.play);
+  c.querySelector('.kana').textContent = I.kana; c.querySelector('h2').textContent = I.name; c.querySelector('.desc').textContent = I.desc; c.querySelector('.stats').textContent = I.stats;
+  c.querySelector('[data-s=go]').textContent = I.play ? (!selFirst && I.id === MAP_ID ? 'SEGUIR AQUÍ' : 'JUGAR') : 'PRÓXIMAMENTE';
+  selEl.querySelector('.dots').innerHTML = SELI.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('');
+  if (nope) { c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); AU.sfx('lose'); } else AU.sfx('ui', 'click');
+};
+const SELI = [0, 1, 2, 3, 4, 5];
+selEl.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
+  if (a === 'prev') SEL.select((SEL.index + 5) % 6); else if (a === 'next') SEL.select((SEL.index + 1) % 6); else if (a === 'go') SEL.confirm(); else if (a === 'back') SEL_BACK(); });
+function openSel(back = false) {
+  running = false; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
+  selEl.hidden = false; selEl.classList.toggle('back', back); selFl.classList.remove('go'); document.body.classList.add('sel'); start.hidden = true;
+  scene.fog.near = 420; scene.fog.far = 1500; SEL.open(MAP_ID, { back }); AU.sfx('ui', 'open');
+}
+function closeSel() { for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; SEL.close(); selEl.hidden = true; document.body.classList.remove('sel'); setLook(LOOK); camera.fov = 62; camera.updateProjectionMatrix(); }
+function SEL_BACK() { closeSel(); running = true; }
+SEL.onBack = SEL_BACK;
+SEL.onPick = id => {
+  const same = id === MAP_ID && !selFirst; closeSel(); if (!same || selFirst) enterMap(id);
+  selFl.classList.remove('go'); void selFl.offsetWidth; selFl.classList.add('go');
+  AU.init(); zoneMsg(id === 'aeropuerto' ? 'AEROPUERTO' : 'CIUDAD');
+  if (selFirst) { selFirst = false; start.hidden = false; fitStart(); } else running = true;
+};
+function selStep(dt) { const p = SEL.step(dt); selFl.style.opacity = p > .55 ? ((p - .55) / .45).toFixed(3) : ''; }
+// la ventana de instrucciones siempre cabe en pantalla: se escala si hace falta
+function fitStart() {
+  const b = start.firstElementChild; if (!b || start.hidden) return; b.style.zoom = '';
+  const k = Math.min(1, innerHeight * .96 / b.offsetHeight, innerWidth * .97 / b.offsetWidth); b.style.zoom = k < 1 ? Math.max(.6, k).toFixed(3) : '';   // por debajo del 60 % no se lee: entonces se desplaza
+}
+addEventListener('resize', fitStart);
+openSel(false);
+
 function frame(now) {
   const dt = Math.min(.033, (now - last) / 1000); last = now;
-  if (running) {
+  if (SEL.on) selStep(dt);   // mapa del mundo: islas, cámara propia
+  else if (running) {
     keysT += dt; const kf = keysT > 8; if (elKeys._f !== kf) { elKeys._f = kf; elKeys.classList.toggle('fade', kf); }
     if (RP) replayStep(dt);
     else if (PH) photoCam(dt);   // modo foto: todo congelado
@@ -2016,7 +2126,7 @@ function frame(now) {
     if (!RP) RACE.on ? drawRaceMini() : drawMini();
   }
   else { camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, .8, S.z); car.position.set(S.x, 0, S.z); sky.position.copy(camera.position); }
-  if (!RP && !PH && !(hitstop > 0) && !RACE.on) { TRAFFIC.update(dt, running ? S : null); loco(dt, running && garageEl.hidden && !GR.on); }
+  if (!RP && !PH && !(hitstop > 0) && !RACE.on && !SEL.on) { if (AIR.on) AIR.J.update(dt, running && garageEl.hidden && !GR.on); else { TRAFFIC.update(dt, running ? S : null); loco(dt, running && garageEl.hidden && !GR.on); } }
   if (RACE.on && !RP && !PH && !(hitstop > 0) && mapEl.hidden && setEl.hidden) RACE.riv.update(RACE.slow > 0 ? dt * .3 : dt);
   updParts(PH || (hitstop > 0 && !RP) ? 0 : RACE.slow > 0 ? dt * .3 : dt);
   if (running) audioFrame(dt);
@@ -2027,4 +2137,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__dbg = { LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PH; }, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return RP; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU };
+window.__dbg = { AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PH; }, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return RP; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU };

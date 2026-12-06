@@ -4,6 +4,10 @@ Juego de coches voxel que derrapan, grindean y hacen trucos como un skate, en un
 
 Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
 
+**Mapa del mundo** (`src/selector.js`): al empezar (y con **Z** en cualquier momento) aparece un archipiélago voxel flotando en el cielo, una isla por mapa. Se juegan la **CIUDAD** y el **AEROPUERTO**; la feria nocturna, el puerto de montaña, la cantera y la isla volcánica asoman como PRÓXIMAMENTE. Las islas tienen vida: tráfico, la ballena, la cascada del puerto, un avión que despega y da la vuelta al archipiélago, la noria y el volcán humeando. ← → o clic para elegir, Enter para jugar (picado hacia la isla y destello). El último mapa elegido se recuerda.
+
+**Aeropuerto** (`src/airport.js`, escena aparte como CIRCUITOS; se monta la primera vez que lo eliges): la misma cuadrícula de 7×7 con calles de rodaje (asfalto, línea amarilla, luces azules) y cinco zonas con su circuito: **terminal** (vestíbulo de cristal; cintas de rayos X, pasillos rodantes y escaleras mecánicas cuyas barras te llevan solas; en el centro el **carrusel gigante**, un óvalo de barra a 4,6 m que no para), **llegadas** (bordillo, aparcamiento de dos plantas con cartel gigante, taxis, alquiler, autobuses y helipuerto), **hangares** (el único half pipe del mapa dentro del hangar, avionetas cuyas alas son barras cortadas, depósitos de combustible, banco de motores, aviones aparcados), **pistas** (pasarela telescópica, camiones escalera, deshielo con brazo-barra, luces de aproximación) y **carga** (el **carguero gigante**, que se cruza por dentro del morro a la cola con una cinta al ala, funbox de contenedores ULD, cintas, palés, almacén y muelles). Al sur, la **pista de despegue** con la locura del mapa: un **avión de carga** que entra rodando, espera junto a los camiones escalera, acelera y despega cada ~43 s; su lomo es una barra y el techo y las alas te llevan. Si sigues encima al despegar, ¡DESPEGUE! (+800); muy alto te suelta y bajas en paracaídas (¡SALTO DEL AVIÓN! +1.200).
+
 ## Controles
 
 | Tecla | Acción |
@@ -26,6 +30,7 @@ Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
 | P · M · K | Reiniciar · sonido · resolución |
 | T | En modo foto o repetición: cambiar filtro entre los 9 estilos de hora del día y tiempo (Actual, Pastel de mañana, Mediodía duro, Calima, Niebla espesa, Golden hour, Hora azul, Noche neón, Nocturno lluvia) |
 | G → ESTILO | En el taller: estilo visual del juego (los mismos 9; se guarda) |
+| Z | Mapa del mundo: cambiar de mapa (Esc vuelve a donde estabas) |
 | F | Modo foto: todo se congela, cámara libre (arrastrar, rueda/pellizco, Q/E) y GUARDAR descarga un PNG |
 
 **Letras:** D-R-I-F-T-F-L-I-P flotan sobre barras repartidas por la ciudad (una en la barra infinita y una I en el aire, en el vuelo de la catapulta de la grúa imán); salen en el minimapa y se guardan entre partidas. +500 cada una, +10.000 al completar.
@@ -58,6 +63,8 @@ Caer sobre una barra amarilla la grinda. El apoyo depende de cómo caes: si la b
 ## Código
 
 - `index.html`: HUD y pantalla de inicio.
+- `src/airport.js`: el aeropuerto (piezas, circuitos, calles de rodaje, pista) y el avión que despega.
+- `src/selector.js`: el mapa del mundo (islas voxel) para elegir mapa.
 - `src/game.js`: render, ciudad/skatepark, física, trucos, grind, VFX y sonido. Los parámetros de conducción están al principio de `step()` (VMAX, ACC, agarre).
 
 Reglas de diseño de mapas: [DISENO.md](DISENO.md).

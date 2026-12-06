@@ -240,6 +240,54 @@ button:focus-visible,input:focus-visible,[data-z]:focus-visible{outline:3px soli
   #tlines{display:none}
   #ph button,#set button,body #garage button,body #mycars button,body #circ button,#mapl>div,#tc button{transition:none}
 }
+/* ===== MAPA DEL MUNDO (src/selector.js): cabecera, tarjeta de la isla elegida y ayuda ===== */
+#sel{position:fixed;inset:0;z-index:7;font-family:var(--font);pointer-events:none;color:var(--ink)}
+#sel .top{position:absolute;left:max(18px,env(safe-area-inset-left,0px));top:max(16px,env(safe-area-inset-top,0px))}
+#sel .top h1{margin:0;font:400 clamp(30px,5.4vw,58px)/1 var(--font);color:var(--ink);transform:skewX(-10deg);text-shadow:5px 5px 0 var(--red)}
+#sel .top h1::after{content:'ドリフト・フリップ';display:block;font-size:12px;color:var(--red);text-shadow:none;letter-spacing:.25em;margin-top:4px}
+#sel .top p{margin:10px 0 0;display:inline-block;background:var(--ink);color:#fff;font-size:12px;padding:6px 12px;letter-spacing:.2em;transform:skewX(-10deg)}
+#sel .card{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(580px,94vw);background:var(--paper);border:4px solid var(--ink);box-shadow:8px 8px 0 var(--red);padding:12px 16px 12px;pointer-events:auto;box-sizing:border-box;background-image:radial-gradient(circle,rgba(0,0,0,.06) 1px,transparent 1.5px);background-size:6px 6px}
+#sel .kana{display:block;color:var(--red);font-size:12px;letter-spacing:.3em}
+#sel h2{margin:3px 0 6px;font:400 clamp(22px,3.6vw,34px)/1 var(--font);transform:skewX(-8deg)}
+#sel .desc{margin:0;font-size:11px;line-height:1.5;color:#333}
+#sel .stats{margin:6px 0 10px;font-size:11px;color:var(--red)}
+#sel .row{display:flex;gap:8px}
+#sel button{font:400 14px/1 var(--font);border:3px solid var(--ink);background:#fff;color:var(--ink);box-shadow:3px 3px 0 var(--ink);padding:10px 14px;cursor:pointer;min-height:42px;transition:transform .1s ease-out,box-shadow .1s ease-out}
+#sel button.go{flex:1;background:var(--red);color:#fff;font-size:18px}
+#sel button:active{transform:translate(3px,3px);box-shadow:none}
+#sel button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#sel .card.lock button.go{background:#9a9a9a;cursor:not-allowed}
+#sel .card.lock::after{content:'PRÓXIMAMENTE';position:absolute;right:14px;top:-18px;border:3px solid var(--red);color:var(--red);padding:5px 9px;font-size:13px;transform:rotate(8deg);background:rgba(255,255,255,.9)}
+#sel .card.nope{animation:nope .35s}
+@keyframes nope{20%,60%{transform:translateX(calc(-50% - 8px))}40%,80%{transform:translateX(calc(-50% + 8px))}}
+#sel .dots{display:flex;gap:6px;justify-content:center;margin-top:10px}#sel .dots i{width:9px;height:9px;background:#ddd;border:2px solid var(--ink)}#sel .dots i.on{background:var(--red)}
+#sel .hint{position:absolute;right:max(18px,env(safe-area-inset-right,0px));top:max(18px,env(safe-area-inset-top,0px));margin:0;background:rgba(255,255,255,.9);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--red);padding:7px 10px;font-size:11px;line-height:1.6;text-align:right}
+#sel [data-s=back]{display:none}#sel.back [data-s=back]{display:block}
+#selfl{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:8}
+#selfl.go{animation:selfl .7s ease-out forwards}
+@keyframes selfl{from{opacity:1}to{opacity:0}}
+body.sel .hud,body.sel #tc,body.sel #keys{display:none!important}
+@media (max-width:640px){#sel .hint{display:none}#sel .top h1{font-size:30px}}
+@media (max-height:520px){#sel .hint,#sel .desc,#sel .top p{display:none}#sel .top h1{font-size:26px}#sel .top h1::after{font-size:9px}#sel .card{padding:8px 12px;width:min(460px,70vw)}#sel h2{font-size:20px;margin:2px 0 2px}#sel .stats{margin:2px 0 6px}#sel button{min-height:34px;padding:6px 10px}#sel button.go{font-size:15px}#sel .dots{margin-top:6px}}
+/* ventana de instrucciones compacta: tres columnas y, si aun así no cabe, se escala (fitStart en game.js) */
+#start{overflow:auto}#start>div{width:min(1120px,96vw);max-height:none;overflow:visible;padding:14px 18px;margin:auto}
+#start>div::before{margin:-14px -18px 10px;padding:5px 10px;font-size:10px}
+#start>div::after{margin:12px -18px -14px;height:8px}
+#start h1{font-size:clamp(26px,4vw,44px)}
+#start h1::after{font-size:11px;margin-top:2px}
+#start .tag{margin:4px 0 10px}
+#start .grid{grid-template-columns:.85fr 1.35fr 1fr;gap:10px}
+#start .ex{grid-column:auto}
+#start section{padding:8px 10px}
+#start h2{margin-bottom:8px}
+#start .bas{gap:9px}
+#start .k.big{min-width:40px;height:40px;font-size:16px}
+#start .k.sp{min-width:140px}
+#start .tr{gap:5px 8px}
+#start .ext{grid-template-columns:1fr 1fr;gap:6px 8px}
+#start p.go{margin-top:10px}
+@media (max-width:760px){#start .grid{grid-template-columns:1fr 1fr}#start .ex{grid-column:1/-1}#start .ext{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:520px){#start .grid{grid-template-columns:1fr}#start .ext{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -253,10 +301,10 @@ button:focus-visible,input:focus-visible,[data-z]:focus-visible{outline:3px soli
 <div class="hud" id="trick"></div>
 <div class="hud" id="bal" hidden><i id="balN"></i></div>
 <div class="hud" id="combo" hidden><div class="l" id="comboL"></div><div class="n"><span id="comboN"></span><b id="mult"></b></div></div>
-<div class="hud" id="keys"><span><b>W</b> ACELERAR</span><span><b>A D</b> GIRAR</span><span><b>ESPACIO</b> FRENO DE MANO</span><span><b>Q E</b> SALTO Y TRUCOS</span><span><b>A/W/D + Q/E</b> OTROS TRUCOS</span><span><b>S</b> FRENAR</span><span><b>S+W</b> MANUAL</span><span><b>L</b> REPETICIÓN</span><span><b>F</b> FOTO</span><span><b>O</b> REINICIAR PIEZA</span><span><b>TAB</b> MAPA</span><span><b>P</b> REINICIAR</span><span><b>M</b> SONIDO (OFF)</span><span><b>G</b> TALLER</span><span><b>C</b> AJUSTES</span><span><b>H</b> OCULTAR TECLAS</span></div>
+<div class="hud" id="keys"><span><b>W</b> ACELERAR</span><span><b>A D</b> GIRAR</span><span><b>ESPACIO</b> FRENO DE MANO</span><span><b>Q E</b> SALTO Y TRUCOS</span><span><b>A/W/D + Q/E</b> OTROS TRUCOS</span><span><b>S</b> FRENAR</span><span><b>S+W</b> MANUAL</span><span><b>L</b> REPETICIÓN</span><span><b>F</b> FOTO</span><span><b>O</b> REINICIAR PIEZA</span><span><b>TAB</b> MAPA</span><span><b>Z</b> MUNDO</span><span><b>P</b> REINICIAR</span><span><b>M</b> SONIDO (OFF)</span><span><b>G</b> TALLER</span><span><b>C</b> AJUSTES</span><span><b>H</b> OCULTAR TECLAS</span></div>
 <div id="ph" hidden><div class="ht">MODO FOTO · ARRASTRA PARA GIRAR · RUEDA O PELLIZCO: ZOOM · Q/E ALTURA</div><div class="pb"><button data-a="filt" data-filt>FILTRO · PASTEL DE MAÑANA</button><button data-a="snap"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h3l1.5-2h3L11 5h3v8H2z"/><circle cx="8" cy="9" r="2.5"/></svg>GUARDAR</button><button data-a="x"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>SALIR</button></div></div>
 <div class="hud" id="mm"><canvas id="mmc" width="160" height="160"></canvas><div id="mmt"></div><div id="zn"></div></div>
-<div id="map" hidden><div><h2>MAPA</h2><div class="mg"><canvas id="mapc" width="420" height="480"></canvas><div><div id="mapl"></div><p class="mh">1-4 O CLIC: IR A LA ENTRADA DE LA ZONA<br>TAB · CERRAR</p></div></div></div></div>
+<div id="map" hidden><div><h2>MAPA</h2><div class="mg"><canvas id="mapc" width="420" height="480"></canvas><div><div id="mapl"></div><p class="mh">1-5 O CLIC: IR A LA ENTRADA DE LA ZONA<br>Z · MAPA DEL MUNDO · TAB · CERRAR</p></div></div></div></div>
 <div id="set" hidden><div><h2>AJUSTES</h2>
   <h3>VOLUMEN</h3>
   <label>GENERAL<input type="range" data-k="gen" min="0" max="100" step="5"><output></output></label>
@@ -273,9 +321,9 @@ button:focus-visible,input:focus-visible,[data-z]:focus-visible{outline:3px soli
   <div class="sb"><button id="setR">RESTABLECER</button><span>M · SONIDO ON/OFF &nbsp; C · CERRAR</span><button id="setX">CERRAR</button></div>
 </div></div>
 <div id="rp" hidden><div class="bar bt"></div><div class="bar bb"></div><span class="lbl" id="rpl">● REPETICIÓN</span><span class="ex" id="rpx">T · FILTRO &nbsp; V · GUARDAR VÍDEO &nbsp; L · SALIR</span><button id="rpf" data-filt>FILTRO · PASTEL DE MAÑANA</button></div>
-<div id="start"><div>
+<div id="start" hidden><div>
   <h1>DRIFT FLIP</h1>
-  <p class="tag">LA CIUDAD ES UN SKATEPARK · CAE EN LAS BARRAS AMARILLAS · TOCAR SUELO COBRA EL COMBO</p>
+  <p class="tag">CADA MAPA ES UN SKATEPARK · CAE EN LAS BARRAS AMARILLAS · TOCAR SUELO COBRA EL COMBO</p>
   <div class="grid">
     <section class="bas">
       <h2><i>1</i>BÁSICO</h2>
@@ -311,6 +359,7 @@ button:focus-visible,input:focus-visible,[data-z]:focus-visible{outline:3px soli
         <div><span class="k p">V</span>GUARDAR VÍDEO (EN REPETICIÓN)</div>
         <div><span class="k p">G</span>TALLER</div>
         <div><span class="k c">TAB</span>MAPA · IR A ZONA</div>
+        <div><span class="k c">Z</span>MAPA DEL MUNDO</div>
         <div><span class="k y">O</span>REINICIAR PIEZA</div>
         <div><span class="k">P</span>REINICIAR</div>
         <div><span class="k">M</span>SONIDO</div>
@@ -322,9 +371,17 @@ button:focus-visible,input:focus-visible,[data-z]:focus-visible{outline:3px soli
   </div>
   <p class="go">HAZ CLIC PARA CONDUCIR</p>
 </div></div>
+<div id="sel" hidden>
+  <div class="top"><h1>DRIFT FLIP</h1><p>ELIGE DÓNDE CONDUCIR</p></div>
+  <p class="hint">← → · A D &nbsp;ELEGIR ISLA<br>ENTER · CLIC &nbsp;JUGAR</p>
+  <div class="card"><small class="kana"></small><h2></h2><p class="desc"></p><p class="stats"></p>
+    <div class="row"><button data-s="prev" aria-label="Anterior">◀</button><button data-s="go" class="go">JUGAR</button><button data-s="next" aria-label="Siguiente">▶</button><button data-s="back">ESC · VOLVER</button></div>
+    <div class="dots"></div></div>
+</div>
+<div id="selfl"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
-<script type="module" src="src/game.js?v=63"></script>
-<script type="module" src="src/touch.js?v=63"></script>
+<script type="module" src="src/game.js?v=64"></script>
+<script type="module" src="src/touch.js?v=64"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>

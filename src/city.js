@@ -7,7 +7,7 @@ const INK = 0x0f0f1b;
 
 // ---------- fusión de cajas en una sola geometría ----------
 const BASE = new THREE.BoxGeometry(1, 1, 1), BP = BASE.attributes.position.array, BN = BASE.attributes.normal.array, BI = BASE.index.array;
-class Batch {
+export class Batch {
   constructor() { this.b = []; this.h = []; this.g = []; }
   // caja de tamaño w×h×d con centro en (x,y,z), girada ry en Y; hull = contorno de tinta, glow = sin sombreado
   box(w, h, d, c, x, y, z, ry = 0, hull = true, glow = false) {

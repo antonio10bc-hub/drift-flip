@@ -1,0 +1,225 @@
+// Drift Flip · MUNDO: pantalla para elegir zona. Un archipiélago voxel que flota en el cielo (en la propia escena del juego, muy lejos
+// de la ciudad), una isla por mapa: CIUDAD y AEROPUERTO se juegan; las demás asoman como PRÓXIMAMENTE.
+// Todo es decorado con vida: tráfico, ballena, avión que despega y da la vuelta al archipiélago, noria, volcán, nubes que pasan.
+import * as THREE from 'three';
+
+const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
+export const ISLANDS = [
+  { id: 'ciudad', name: 'CIUDAD', kana: 'シティ', play: true, pos: [-40, 0, 0], w: 50, d: 44,
+    desc: 'LA CIUDAD-SKATEPARK: PARQUE, CIUDAD, POLÍGONO Y PUERTO. BARRA INFINITA, GRÚA IMÁN, BALLENA Y EL GRAN BICHO.', stats: '49 PIEZAS · 4 ZONAS' },
+  { id: 'aeropuerto', name: 'AEROPUERTO', kana: 'エアポート', play: true, pos: [40, 3, 6], w: 50, d: 44,
+    desc: 'TERMINAL, LLEGADAS, HANGARES, PISTAS Y CARGA. CINTAS QUE TE LLEVAN, UN CARGUERO QUE SE CRUZA POR DENTRO Y UN AVIÓN QUE DESPEGA CONTIGO ENCIMA.', stats: '49 PIEZAS · 5 ZONAS' },
+  { id: 'feria', name: 'FERIA NOCTURNA', kana: 'ナイトフェア', play: false, pos: [-112, 12, -58], w: 32, d: 30, desc: 'MONTAÑA RUSA, NORIA Y AUTOS DE CHOQUE.', stats: 'PRÓXIMAMENTE' },
+  { id: 'touge', name: 'PUERTO DE MONTAÑA', kana: '峠', play: false, pos: [-36, 22, -112], w: 34, d: 32, desc: 'CURVAS DE HERRADURA, QUITAMIEDOS-BARRA Y UN TEMPLO EN LA CIMA.', stats: 'PRÓXIMAMENTE' },
+  { id: 'cantera', name: 'CANTERA', kana: '採石場', play: false, pos: [44, 18, -116], w: 32, d: 30, desc: 'TERRAZAS QUE BAJAN, TREN MINERO Y LA EXCAVADORA GIGANTE.', stats: 'PRÓXIMAMENTE' },
+  { id: 'volcan', name: 'ISLA VOLCÁNICA', kana: '火山島', play: false, pos: [116, 10, -60], w: 32, d: 30, desc: 'PLAYA, PUEBLO SOBRE EL AGUA, FARO Y UN VOLCÁN QUE TE LANZA AL CIELO.', stats: 'PRÓXIMAMENTE' },
+];
+
+export function makeSelector({ scene, camera, part, bake, BOX, glow, sky }) {
+  const O = new THREE.Vector3(0, 0, 7000);   // lejos de todo: debajo solo hay cielo
+  const root = new THREE.Group(); root.position.copy(O); root.visible = false; scene.add(root);
+  let seed = 7; const R = () => { seed = seed * 16807 % 2147483647; return (seed - 1) / 2147483646; }, rr = (a, b) => a + R() * (b - a), pk = a => a[R() * a.length | 0];
+  const bx = (g, w, h, d, c, x, y, z, ry = 0, hull = true, m) => { const o = part(g, w, h, d, c, x, y, z, hull, m); if (ry) { o.rotation.y = ry; if (hull) g.children[g.children.length - 1].rotation.y = ry; } return o; };
+  const dyn = (p, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); g.userData.dyn = true; p.add(g); return g; };
+  const anim = [];   // funciones (t, dt) que animan cada isla
+
+  // ---------- roca flotante: capas que se estrechan hacia abajo, con salientes ----------
+  function rock(g, w, d, top, edge) {
+    bx(g, w, 1.4, d, top, 0, -.7, 0); bx(g, w + .3, .5, d + .3, edge, 0, -1.6, 0, 0, false);
+    const L = 6; for (let k = 0; k < L; k++) {
+      const s = 1 - (k + 1) / (L + 1.4), h = 2.4, y = -1.9 - h / 2 - k * h, c = k % 2 ? 0x7a5a3e : 0x8a6a4a;
+      bx(g, w * s + rr(-1, 1), h, d * s + rr(-1, 1), c, rr(-1, 1) * k * .3, y, rr(-1, 1) * k * .3);
+      for (let n = 0; n < 4; n++) { const a = R() * TAU; bx(g, rr(1.5, 3.5), rr(1, 2.4), rr(1.5, 3.5), k % 2 ? 0x6a4a32 : 0x9a7a5a, Math.cos(a) * w * s * .45, y + rr(-.6, .6), Math.sin(a) * d * s * .45); }
+    }
+    for (let n = 0; n < 5; n++) { const x = rr(-w * .2, w * .2), z = rr(-d * .2, d * .2); for (let k = 0; k < 3; k++) bx(g, 2.6 - k * .8, 1.6, 2.6 - k * .8, 0x6a4a32, x, -1.9 - L * 2.4 - k * 1.6, z); }
+  }
+  // ---------- CIUDAD ----------
+  function city(g) {
+    rock(g, 50, 44, 0x9aa0a8, 0x5ab85a);
+    bx(g, 13, .3, 13, 0x6ab85a, 0, .15, -2, 0, false);   // parque
+    for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) bx(g, 1, .4 + k * k * .12, 10, 0xb0b0bc, sx * (2.4 + k * .9), .3 + k * k * .06, -2);   // half pipe
+    const BC = [0x9aa0ac, 0xa8a49c, 0x8e96a4, 0xb0aca6, 0x98a4a8, 0xd8a8b8, 0xe8d8b0];
+    for (let i = -3; i <= 3; i++) for (let j = -3; j <= 2; j++) {
+      if (Math.abs(i) <= 1 && j >= -1 && j <= 0) continue; if (j === 2 && i > 0) continue;
+      const x = i * 6.6, z = j * 6.4 - 1, n = 1 + (R() * 3 | 0);
+      for (let k = 0; k < n; k++) { const h = rr(2, i >= 2 && j <= -2 ? 5 : 10), w = rr(1.6, 2.6), dx = rr(-1.4, 1.4), dz = rr(-1.4, 1.4); bx(g, w, h, w, pk(BC), x + dx, h / 2, z + dz); if (h > 4) bx(g, w + .06, .35, w + .06, 0x3a4a6a, x + dx, h * .7, z + dz, 0, false); }
+    }
+    for (let i = 2; i <= 3; i++) bx(g, 5, 2.4, 5, 0xc8a060, i * 6.6, 1.2, -18);   // polígono: naves
+    const crane = dyn(g, 23, 0, -14); bx(crane, .8, 12, .8, 0xe8b02e, 0, 6, 0); const boom = dyn(crane, 0, 12, 0); bx(boom, 9, .6, .6, 0xe8b02e, 3, 0, 0); bx(boom, 1.2, 1, 1.2, 0x3a3a46, 7.2, -1.6, 0); bake(crane, { geo: BOX }); bake(boom, { geo: BOX });
+    anim.push(t => { boom.rotation.y = Math.sin(t * .4) * 1.2; });
+    // puerto: agua delante con cascada por el borde, barcos y la ballena
+    bx(g, 50, .4, 9, 0x2f78a8, 0, .05, 17.5, 0, false); bx(g, 50, .5, 1, 0xe8c870, 0, .25, 12.6, 0, false);
+    const ships = [-14, 6].map((x, k) => { const s = dyn(g, x, .3, 18); bx(s, 9, 1.6, 3, 0x1f2f4a, 0, .8, 0); bx(s, 9.1, .5, 3.1, 0xb8342a, 0, .5, 0, 0, false); for (let n = 0; n < 3; n++) bx(s, 1.6, 1, 2.2, pk([0xc8402e, 0x2e6ac8, 0x2ea88a, 0xe8902e]), -2.5 + n * 1.8, 2.1, 0); bx(s, 1.4, 2.4, 2, 0xf0f0e8, 3.4, 2.6, 0); bake(s, { geo: BOX }); return { s, k }; });
+    const whale = dyn(g, 0, 0, 19); bx(whale, 6, 1.4, 2.4, 0x3a5a8a, 0, 0, 0); bx(whale, 2, .8, 3.4, 0x3a5a8a, -3.6, .2, 0); bake(whale, { geo: BOX });
+    anim.push(t => { for (const { s, k } of ships) { s.position.y = .3 + Math.sin(t * 1.6 + k) * .12; s.rotation.z = Math.sin(t * 1.2 + k) * .03; } const p = (t * .08) % 1; whale.position.x = -20 + p * 40; whale.position.y = Math.sin(p * Math.PI) * 1.2 - .6; whale.rotation.z = Math.cos(p * Math.PI) * .25; });
+    waterfall(g, 0, 22.1, 46);
+    // barra infinita: anillo amarillo alrededor de la isla
+    const ring = dyn(g, 0, 15, -2); const RR = 21, n = 64;
+    for (let k = 0; k < n; k++) { const a = k / n * TAU, a2 = (k + 1) / n * TAU, x = Math.cos(a) * RR, z = Math.sin(a) * RR * .85, x2 = Math.cos(a2) * RR, z2 = Math.sin(a2) * RR * .85; bx(ring, .5, .5, Math.hypot(x2 - x, z2 - z) + .1, 0xf2c230, (x + x2) / 2, Math.sin(a * 6) * .8, (z + z2) / 2, Math.atan2(x2 - x, z2 - z), false, glow(0xf2c230)); }
+    bake(ring, {}); anim.push(t => { ring.rotation.y = t * .05; });
+    // tráfico por la calle exterior y el Gran Bicho
+    const cars = [0, 1, 2, 3, 4].map(k => { const c = dyn(g); bx(c, 1, .6, 1.8, pk([0xd83a4a, 0x3a8ae8, 0xf2c230, 0xf4f4e8]), 0, .5, 0); bake(c, { geo: BOX }); return c; });
+    const CN = [[-22, -19], [22, -19], [22, 10], [-22, 10]], loop = s => { s = ((s % 4) + 4) % 4; const k = s | 0, e = s - k, a = CN[k], b = CN[(k + 1) % 4]; return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]; };
+    anim.push(t => cars.forEach((c, k) => { const s = t * .07 + k * .8, [x, z] = loop(s), [x2, z2] = loop(s + .01); c.position.set(x, 0, z); c.rotation.y = Math.atan2(x2 - x, z2 - z); }));
+    const boss = dyn(g); bx(boss, 3, 2.4, 5, 0x8a3ab0, 0, 3.2, 0); bx(boss, 2, 2, 2, 0x8a3ab0, 0, 4.2, 3.2); for (const sx of [-1, 1]) for (const sz of [-1.6, 1.6]) bx(boss, .7, 2.4, .7, 0x6a2a90, sx * 1.1, 1.2, sz); bx(boss, .5, .5, .3, 0xf2c230, .6, 4.6, 4.2, 0, false, glow(0xf2c230)); bake(boss, { geo: BOX });
+    anim.push(t => { const a = t * .25; boss.position.set(Math.cos(a) * 9, Math.abs(Math.sin(t * 3)) * .3, -2 + Math.sin(a) * 9); boss.rotation.y = -a; });
+    const blimp = dyn(g); bx(blimp, 3, 3, 10, 0xf4f4e8, 0, 0, 0); bx(blimp, 3.1, .8, 6, 0xd83a4a, 0, 0, 0, 0, false); bx(blimp, 1.2, 1, 2, 0x3a3a46, 0, -2, 0); bx(blimp, .3, 2, 2, 0xd83a4a, 0, 1, -5); bake(blimp, { geo: BOX });
+    anim.push(t => { const a = -t * .12; blimp.position.set(Math.cos(a) * 16, 24 + Math.sin(t * .7), -2 + Math.sin(a) * 13); blimp.rotation.y = -a + Math.PI; });
+  }
+  // ---------- AEROPUERTO ----------
+  function airport(g, I) {
+    rock(g, 50, 44, 0x86b86a, 0x5ab85a);
+    bx(g, 46, .3, 6, 0x34363e, 0, .15, 14, 0, false); for (let x = -20; x <= 20; x += 4) bx(g, 2, .05, .4, 0xf4f4f0, x, .32, 14, 0, false);
+    for (const sx of [-1, 1]) for (let k = -2; k <= 2; k++) bx(g, 2, .05, .5, 0xf4f4f0, sx * 21.5, .32, 14 + k * 1.1, 0, false);
+    bx(g, 4, .25, 12, 0x3c3e46, -8, .13, 6, 0, false); bx(g, 4, .25, 12, 0x3c3e46, 12, .13, 6, 0, false); bx(g, 40, .25, 10, 0xb8bcc4, 0, .13, -2, 0, false);
+    // terminal de cristal con tejado en onda
+    bx(g, 30, 4, 7, 0x8ec8dc, 0, 2, -12); for (let x = -14; x <= 14; x += 2) bx(g, .2, 4, 7.1, 0x3a4a6a, x, 2, -12, 0, false);
+    for (let k = 0; k < 8; k++) bx(g, 4, .6, 9, 0xe8e8ee, -14 + k * 4 + 2, 4.4 + Math.sin(k * .9) * .5, -12);
+    for (const x of [-9, 0, 9]) { bx(g, 1.4, 1.4, 5, 0xc8ccd4, x, 2.4, -6.5); }
+    // torre de control con radar que gira
+    bx(g, 2, 10, 2, 0xe8e8ee, 19, 5, -14); bx(g, 4, 1.8, 4, 0x2a3a5a, 19, 10.9, -14); bx(g, 4.4, .4, 4.4, 0xe8e8ee, 19, 12, -14);
+    const radar = dyn(g, 19, 12.8, -14); bx(radar, 3, .8, .3, 0xd83a4a, 0, .4, 0); bake(radar, { geo: BOX }); anim.push(t => { radar.rotation.y = t * 2; });
+    // hangares con tejado en arco
+    for (const [x, z] of [[-19, 2], [-19, -8]]) { for (let k = 0; k <= 6; k++) { const a = k / 6 * Math.PI; bx(g, 1.4, 1.4, 8, 0x6a7a6a, x + Math.cos(a) * 4, Math.sin(a) * 4 + .5, z); } bx(g, 8, 4, .3, 0x5a6878, x, 2, z - 3.9); }
+    // aviones aparcados en la plataforma
+    const jet = (p, x, z, ry, s = 1, liv = 0x3a8ae8) => { const q = new THREE.Group(); q.position.set(x, 0, z); q.rotation.y = ry; q.scale.setScalar(s); p.add(q);
+      bx(q, 1.4, 1.4, 9, 0xf0f2f4, 0, 1.4, 0); bx(q, 9, .3, 2.2, 0xf0f2f4, 0, 1.2, .3); bx(q, 3.6, .25, 1, 0xf0f2f4, 0, 1.9, -4); bx(q, .25, 2, 1.4, liv, 0, 2.6, -4); bx(q, 1.42, .3, 8, liv, 0, 1.1, 0, 0, false); for (const sx of [-1, 1]) bx(q, .7, .7, 1.4, 0xd8dce4, sx * 2.4, .8, .8); return q; };
+    jet(g, -9, -4, Math.PI * .5, 1, 0xd83a4a); jet(g, 0, -4, Math.PI * .5, 1, 0x3a8ae8); jet(g, 9, -4, Math.PI * .5, 1, 0x5ad06a);
+    const cargo = jet(g, -19, 10, 0, 1.4, 0xff8a30);
+    // el avión que despega, da la vuelta al archipiélago y aterriza
+    const pl = dyn(g); const pq = jet(pl, 0, 0, 0, 1.1, 0xd83a4a); pq.rotation.y = 0; bake(pl, { geo: BOX });
+    const trail = [];
+    // ruta cerrada: carrera por la pista, despegue, vuelta por detrás de las dos islas, pasada por delante y aterrizaje
+    const curve = new THREE.CatmullRomCurve3([[-22, .9, 14], [14, .9, 14], [34, 8, 10], [52, 18, -30], [0, 26, -72], [-82, 24, -62], [-124, 18, 0], [-92, 12, 42], [-52, 6, 24], [-32, 1.6, 15]].map(p => new THREE.Vector3(...p)), true, 'centripetal');
+    const path = u => { const p = curve.getPointAt(((u % 1) + 1) % 1); return [p.x, p.y, p.z, 0]; };
+    anim.push((t, dt) => {
+      const u = t * .03, [x, y, z] = path(u), [x2, y2, z2] = path(u + .003), yaw = Math.atan2(x2 - x, z2 - z), [x3, , z3] = path(u + .01), turn = Math.atan2(x3 - x2, z3 - z2) - yaw;
+      pl.position.set(x, y, z); pl.rotation.order = 'YXZ'; pl.rotation.set(-Math.atan2(y2 - y, Math.hypot(x2 - x, z2 - z)), yaw, clamp(-Math.atan2(Math.sin(turn), Math.cos(turn)) * 3, -.5, .5));
+      if (y > 2 && R() < .6) void (puff(g, x - Math.sin(yaw) * 4, y + .9, z - Math.cos(yaw) * 4, 0xffffff, 1.1, .05));
+    });
+    void I; void cargo;
+    const sock = dyn(g, 21, 0, 8); bx(sock, .2, 3, .2, 0x5a5e66, 0, 1.5, 0); const sk = dyn(sock, 0, 2.8, 0); bx(sk, .5, .5, 1.6, 0xff8a30, 0, 0, .8); bake(sock, { geo: BOX }); bake(sk, { geo: BOX }); anim.push(t => { sk.rotation.y = Math.sin(t * .8) * .5 + .4; });
+  }
+  // ---------- islas PRÓXIMAMENTE ----------
+  function feria(g) {
+    rock(g, 32, 30, 0x4a3a7a, 0x8a3ab0);
+    const wheel = dyn(g, -6, 9, -4); for (let k = 0; k < 16; k++) { const a = k / 16 * TAU; bx(wheel, .5, .5, 1.6, 0xff4fd8, Math.cos(a) * 7, Math.sin(a) * 7, 0, 0, false, glow(0xff4fd8)); bx(wheel, 1.2, 1.2, 1.2, pk([0x40e0ff, 0xf2c230, 0xff4fd8]), Math.cos(a) * 7.6, Math.sin(a) * 7.6, 0); }
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; bx(wheel, .25, 7, .25, 0xc8ccd4, Math.cos(a) * 3.5, Math.sin(a) * 3.5, 0, 0, false).rotation.z = a - Math.PI / 2; }
+    bake(wheel, {}); bx(g, .6, 9, .6, 0xc8ccd4, -8, 4.5, -4); bx(g, .6, 9, .6, 0xc8ccd4, -4, 4.5, -4); anim.push(t => { wheel.rotation.z = t * .3; });
+    for (let k = 0; k < 18; k++) { const x = -12 + k * 1.5, y = 1 + Math.abs(Math.sin(k * .5)) * 6; bx(g, 1.6, .4, 1.6, 0xf2c230, x, y, 8, 0, false, glow(0xf2c230)); bx(g, .3, y, .3, 0x5a5e66, x, y / 2, 8, 0, false); }
+    for (const [x, z, c] of [[8, -6, 0xd83a4a], [10, 2, 0x3a8ae8]]) { bx(g, 5, 2.4, 5, 0xf4f4e8, x, 1.2, z); bx(g, 5.4, 1, 5.4, c, x, 2.8, z); bx(g, 3, 1, 3, c, x, 3.6, z); }
+  }
+  function touge(g) {
+    rock(g, 34, 32, 0x6aa84a, 0x4a8a3a);
+    for (let k = 0; k < 6; k++) { const s = 30 - k * 4.6; bx(g, s, 2.4, s * .9, k % 2 ? 0x5a9a3a : 0x6aa84a, 0, 1.2 + k * 2.4, 0); bx(g, s + .1, .2, .6, 0x5a5e66, 0, 2.5 + k * 2.4, s * .45 - .2, 0, false); }
+    bx(g, 3, 2, 3, 0xf4f4f8, 0, 15.6, 0);
+    const tor = (x, z, y) => { bx(g, .5, 3.2, .5, 0xd83a4a, x - 1.4, y + 1.6, z); bx(g, .5, 3.2, .5, 0xd83a4a, x + 1.4, y + 1.6, z); bx(g, 4.4, .5, .6, 0xd83a4a, x, y + 3.3, z); bx(g, 3.6, .3, .5, 0xd83a4a, x, y + 2.6, z); };
+    tor(0, 6, 14.4); for (let k = 0; k < 3; k++) bx(g, 3.4 - k * .8, 1, 3.4 - k * .8, k % 2 ? 0x2a2a36 : 0xd83a4a, -9, 5 + k * 1.2, -9);
+    for (let k = 0; k < 10; k++) bx(g, 1.2, 2.6, 1.2, 0x3a7a3a, rr(-14, 14), 1.3, rr(-13, 13));
+  }
+  function cantera(g) {
+    rock(g, 32, 30, 0xd8b888, 0xc8a070);
+    for (let k = 0; k < 4; k++) { const s = 24 - k * 5; for (const [w, d, x, z] of [[s, 1.6, 0, s / 2], [s, 1.6, 0, -s / 2], [1.6, s, s / 2, 0], [1.6, s, -s / 2, 0]]) bx(g, w, 1.2, d, k % 2 ? 0xc8a070 : 0xe0c898, x, -.2 - k * 1.2 + 1.2, z, 0, false); }
+    bx(g, 6, .4, 6, 0xa08060, 0, -3.4, 0, 0, false);
+    const exc = dyn(g, 8, 1, -9); bx(exc, 4, 2, 6, 0xf2c230, 0, 1, 0); const wheelE = dyn(exc, 0, 6, 4); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; bx(wheelE, 1, 1, 1, 0xd83a4a, 0, Math.cos(a) * 3, Math.sin(a) * 3); } bx(exc, .8, 6, .8, 0xf2c230, 0, 4, 2.4);
+    bake(exc, { geo: BOX }); bake(wheelE, { geo: BOX }); anim.push(t => { wheelE.rotation.x = t * .8; });
+    for (let k = 0; k < 6; k++) bx(g, 1.4, 1.4, 1.4, 0x3a3a46, -12 + k * 1.6, .7, 11);
+  }
+  function volcan(g) {
+    rock(g, 32, 30, 0xe8d8a0, 0xd8c890);
+    for (let k = 0; k < 6; k++) { const s = 22 - k * 3.2; bx(g, s, 2.2, s, k % 2 ? 0x4a3a3a : 0x5a4a44, 0, 1.1 + k * 2.2, -1); }
+    bx(g, 4.6, .4, 4.6, 0xff6a20, 0, 13.4, -1, 0, false, glow(0xff6a20));
+    for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, x = Math.cos(a) * 13, z = Math.sin(a) * 12; bx(g, .5, 3.4, .5, 0x8a6a4a, x, 1.7, z); bx(g, 3, .3, 1, 0x4f9a4a, x, 3.5, z, a); bx(g, 1, .3, 3, 0x67b85a, x, 3.5, z, a); }
+    anim.push(t => { if (R() < .25) puff(g, rr(-1, 1), 14, -1 + rr(-1, 1), pk([0x8a8a90, 0xa0a0a8, 0x6a6a70]), 3, .6); });
+  }
+  // ---------- partículas (cascada, humo, estela) ----------
+  const parts = [], PM = new Map();
+  function puff(p, x, y, z, c, s = 1.5, vy = .3) {
+    let m = PM.get(c); if (!m) PM.set(c, m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .9 }));
+    const o = new THREE.Mesh(BOX, m.clone()); o.position.set(x, y, z); o.scale.setScalar(s * .5); p.add(o); const q = { o, life: 2.4, vy, s }; parts.push(q); if (parts.length > 160) { parts[0].o.removeFromParent(); parts.shift(); } return q;
+  }
+  function waterfall(g, x, z, w) {
+    const wf = new THREE.Group(); wf.userData.dyn = true; g.add(wf);
+    for (let k = 0; k < 8; k++) bx(wf, w - k * 1.2, 2.6, .8, k % 2 ? 0x3a88b8 : 0x4a98c8, x, -1.3 - k * 2.6, z + k * .15, 0, false);
+    bake(wf, {});
+    const dg = dyn(g), drops = []; for (let k = 0; k < 40; k++) { const o = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: k % 3 ? 0xd8f0ff : 0xffffff })); o.scale.setScalar(rr(.4, 1)); dg.add(o); drops.push({ o, t: R() * 3, x: x + rr(-w / 2, w / 2) }); }
+    anim.push((t, dt) => { for (const d of drops) { d.t += dt; if (d.t > 3) { d.t = 0; d.x = x + rr(-w / 2, w / 2); } d.o.position.set(d.x, -d.t * d.t * 3.4, z + .6 + d.t * .4); d.o.visible = d.t < 2.8; } });
+  }
+  // ---------- nubes ----------
+  const clouds = [];
+  for (let k = 0; k < 16; k++) {
+    const c = dyn(root, rr(-220, 220), rr(-30, 40), rr(-200, 80)); const n = 3 + (R() * 4 | 0);
+    for (let i = 0; i < n; i++) bx(c, rr(6, 14), rr(3, 6), rr(5, 10), i % 2 ? 0xffffff : 0xf4f0f8, rr(-8, 8), rr(-1, 2), rr(-4, 4), 0, false);
+    bake(c, {}); clouds.push({ c, v: rr(1.5, 4) });
+  }
+  // ---------- islas ----------
+  const BUILD = { ciudad: city, aeropuerto: airport, feria, touge, cantera, volcan };
+  const isl = ISLANDS.map((I, i) => {
+    const g = new THREE.Group(); g.position.set(...I.pos); root.add(g);
+    const body = new THREE.Group(); g.add(body); BUILD[I.id](body, I); bake(body, { geo: BOX });
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(I.w, 26, I.d), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = -2; hit.userData.i = i; g.add(hit);
+    // anillo amarillo de selección (gira bajo la isla elegida)
+    const sel = dyn(g, 0, .6, 0); const r = Math.max(I.w, I.d) * .62;
+    for (let k = 0; k < 36; k++) { if (k % 3 === 2) continue; const a = k / 36 * TAU; bx(sel, 1.8, .4, .7, 0xf2c230, Math.cos(a) * r, 0, Math.sin(a) * r, -a, false, glow(0xf2c230)); }
+    sel.visible = false;
+    return { I, g, body, hit, sel, ph: i * 1.7, lift: 0, hov: 0 };
+  });
+  // marcador sobre la isla elegida: rombo rojo que flota y gira
+  const pin = dyn(root); bx(pin, 3, 3, 3, 0xd83a4a, 0, 0, 0, 0, false, glow(0xff3a5a)).rotation.set(Math.PI / 4, 0, Math.PI / 4); bx(pin, 1.4, 1.4, 1.4, 0xf4f4e8, 0, 3.6, 0, 0, false, glow(0xffffff)).rotation.set(Math.PI / 4, 0, Math.PI / 4);
+
+  // ---------- estado, cámara y controles ----------
+  const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 80, 160), look: new THREE.Vector3(), fov: 52, onPick: null, onBack: null, card: null, back: false };
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  function hitAt(cx, cy) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); const h = ray.intersectObjects(isl.map(s => s.hit), false)[0]; return h ? h.object.userData.i : -1; }
+  addEventListener('pointermove', e => { if (st.on && !st.go) st.hov = hitAt(e.clientX, e.clientY); });
+  addEventListener('pointerdown', e => {
+    if (!st.on || st.go || e.target.closest?.('#sel .card, #sel button')) return;
+    const i = hitAt(e.clientX, e.clientY); if (i < 0) return;
+    if (i === st.i) confirm(); else select(i);
+  });
+  addEventListener('keydown', e => {
+    if (!st.on || st.go) return;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') { select((st.i + 1) % isl.length); e.preventDefault(); }
+    else if (e.code === 'ArrowLeft' || e.code === 'KeyA') { select((st.i + isl.length - 1) % isl.length); e.preventDefault(); }
+    else if (e.code === 'Enter' || e.code === 'Space') { confirm(); e.preventDefault(); }
+    else if (e.code === 'Escape' && st.back) { st.onBack?.(); }
+  });
+  function select(i) { st.i = i; st.card?.(isl[i].I, i); }
+  function confirm() { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } st.go = { t: 0, id: I.id }; }
+  const tmp = new THREE.Vector3();
+  function step(dt) {
+    st.t += dt; const t = st.t;
+    for (const a of anim) a(t, dt);
+    for (let k = parts.length - 1; k >= 0; k--) { const q = parts[k]; q.life -= dt; q.o.position.y += q.vy * dt * 4; q.o.scale.setScalar(q.s * (.5 + (2.4 - q.life) * .5)); q.o.material.opacity = clamp(q.life / 2.4, 0, 1) * .9; if (q.life <= 0) { q.o.removeFromParent(); parts.splice(k, 1); } }
+    for (const c of clouds) { c.c.position.x += c.v * dt; if (c.c.position.x > 240) c.c.position.x = -240; }
+    isl.forEach((s, k) => {
+      const on = k === st.i, hv = k === st.hov && !on;
+      s.lift += ((on ? 3 : hv ? 1.2 : 0) - s.lift) * Math.min(1, dt * 5);
+      s.g.position.y = s.I.pos[1] + Math.sin(t * .6 + s.ph) * .8 + s.lift;
+      s.sel.visible = on; if (on) s.sel.rotation.y = t * .4;
+    });
+    const cur = isl[st.i]; pin.position.set(cur.g.position.x, cur.g.position.y + 22 + Math.sin(t * 2.2) * 1.2, cur.g.position.z - 4); pin.rotation.y = t * 1.6;
+    // cámara: encuadra la isla elegida desde delante y arriba, con un vaivén lento
+    const P = cur.g.position, far = !cur.I.play;
+    tmp.set(P.x + Math.sin(t * .15) * 12, P.y + (far ? 40 : 50), P.z + (far ? 92 : 112));
+    let lookY = P.y - (far ? 8 : 11), k = Math.min(1, dt * 2.2);
+    if (st.go) {   // confirmado: picado hacia la isla y destello
+      st.go.t += dt; const g = ease(Math.min(1, st.go.t / .9));
+      tmp.set(P.x, P.y + 50 - 40 * g, P.z + 112 - 88 * g); lookY = P.y - 11 + 7 * g; k = Math.min(1, dt * 6);
+      if (st.go.t > .9 && !st.go.done) { st.go.done = true; const id = st.go.id; setTimeout(() => { st.go = null; st.onPick?.(id); }, 30); }
+    }
+    st.cam.lerp(tmp, k); st.look.lerp(tmp.set(P.x, lookY, P.z - 4), k);
+    camera.position.copy(st.cam).add(O); camera.lookAt(st.look.x + O.x, st.look.y + O.y, st.look.z + O.z);
+    const f = st.go ? 52 - 14 * ease(Math.min(1, st.go.t / .9)) : 52; if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); }
+    sky.position.copy(camera.position);
+    return st.go ? clamp(st.go.t / .9, 0, 1) : 0;
+  }
+  return {
+    get on() { return st.on; },
+    open(id, { back = false } = {}) { st.on = true; st.back = back; root.visible = true; st.go = null; const i = ISLANDS.findIndex(I => I.id === id); select(i >= 0 ? i : 0); const c = isl[st.i].g.position; st.cam.set(c.x, c.y + 60, c.z + 140); st.look.set(c.x, c.y, c.z); },
+    close() { st.on = false; root.visible = false; st.hov = -1; },
+    step, select, confirm,
+    set onPick(f) { st.onPick = f; }, set onBack(f) { st.onBack = f; }, set card(f) { st.card = f; },
+    get index() { return st.i; },
+  };
+}

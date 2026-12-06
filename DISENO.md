@@ -115,7 +115,16 @@ Gran parte de los cambios de la v=54 a la v=63 fueron **quitar**: postes que for
 3. **Tocar una zona no mueve nada de las demás.** Si un cartel o una letra congelados se quedan sin su rampa o su barra, la consola lo avisa y se mueven a mano en `FIX`.
 4. **Todo lo nuevo que use azar va dentro de su propio `seedAt`.**
 
-## 12. Estilo visual
+## 12. Varios mapas
+
+1. **Cada mapa es una escena aparte** (como CIRCUITOS): su propio módulo (`src/city.js`, `src/airport.js`), sus listas de cajas, rampas y barras, sus piezas, zonas y circuitos. Al cambiar de mapa se intercambia todo eso con `swapSets` y la navegación con `useNav`; nada de un mapa existe en el otro.
+2. **Todas las reglas de este documento valen para cada mapa:** cuadrícula de 7×7 con margen de calle, zonas con su mecánica estrella, circuitos de entrada a salida, enlaces alineados, barras dobles en las calles sin paso y una locura.
+3. **Las calles cambian de piel, no de función:** en la ciudad son calles con tráfico; en el aeropuerto, calles de rodaje con su línea amarilla y luces azules. Las barras y enlaces siguen las mismas reglas.
+4. **Lo que está fuera de la cuadrícula se declara:** el mar del puerto, la pista de despegue del aeropuerto.
+5. **Semillas con prefijo propio por mapa** (`a:` en el aeropuerto): así un mapa nuevo no comparte ni mueve las semillas de otro.
+6. **Cada mapa nuevo tiene su isla en el mapa del mundo** (`src/selector.js`), con su silueta reconocible en miniatura.
+
+## 13. Estilo visual
 
 1. **Voxel toon con contorno de tinta**, render pixelado a baja resolución y paleta pastel de mañana por defecto.
 2. **Los estilos solo son horas del día y tiempo atmosférico** (los estilos artísticos se quitaron).
