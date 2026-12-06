@@ -474,7 +474,9 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     for (let k = 0; k < opts.length; k++) {
       const [name, off] = opts[(k0 + k) % opts.length], E = LINK[name], [ox, oz] = at(lat + off, 0);
       if (footBusy(ox, oz, rho, E.hw, E.hl)) continue;
-      setT(ox, oz, rho, 1, 1, 0); E.f(); return;
+      setT(ox, oz, rho, 1, 1, 0); E.f();
+      if (hint && name === 'salto') { const [x, z] = W(0, -6 + 7.7); anchors.push({ type: 'bigsign', x, z, y: 2.2 + 1.8, yaw: rho, col: 3 }); }   // salto alineado con una barra de salida: cartel gigante
+      return;
     }
   }
   // mobiliario de un tramo suelto (marco local: +z a lo largo de la calle)

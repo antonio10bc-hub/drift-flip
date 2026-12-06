@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { makeCar, makeGarage } from './car.js?v=16';
 import { makeAudio } from './audio.js?v=7';
 import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=2';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=29';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=31';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
@@ -1831,10 +1831,10 @@ EX = (() => {
     sc.push({ x, z, y, yaw: s.yaw });
   }
   // carteles gigantes que pide una pieza (sitio fijo); los normales no se ponen cerca
-  const big = CITY.anchors.filter(a => a.type === 'bigsign').map(a => ({ x: a.x, z: a.z, y: a.y, yaw: a.yaw, sc: 2.6 }));
+  const big = CITY.anchors.filter(a => a.type === 'bigsign').map(a => ({ x: a.x, z: a.z, y: a.y, yaw: a.yaw, sc: 2.6, col: a.col }));
   const magA = CITY.anchors.find(a => a.type === 'crane'), clear = c => !big.some(b => Math.hypot(b.x - c.x, b.z - c.z) < 20) && !(magA && Math.hypot(magA.gx - c.x, magA.gz - c.z) < 16);   // ni junto al gigante ni bajo el imán
   const signs = [...big, ...spread(sc.filter(clear), 22)].map((p, i) => {
-    const k = p.sc || 1, g = new THREE.Group(), [c1, c2] = SC[i % SC.length], gh = groundH(p.x, p.z), ph = p.y - gh - 1.2 * k;
+    const k = p.sc || 1, g = new THREE.Group(), [c1, c2] = SC[p.col ?? i % SC.length], gh = groundH(p.x, p.z), ph = p.y - gh - 1.2 * k;
     part(g, 4.6 * k, 2.4 * k, .25 * k, c1, 0, 0, 0); part(g, 4.0 * k, .45 * k, .28 * k, c2, 0, .35 * k, 0, false); part(g, 2.6 * k, .3 * k, .28 * k, c2, 0, -.4 * k, 0, false);
     for (const x of [-1.9 * k, 1.9 * k]) part(g, .16 * k, ph, .16 * k, 0x6a6a78, x, -1.2 * k - ph / 2, 0);
     g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw; g.userData.dyn = true; world.add(g);
