@@ -78,7 +78,7 @@ function present() {
   quad.material = post; gl.setRenderTarget(graded); gl.render(postScene, postCam);
   quad.material = blit; gl.setRenderTarget(null); gl.render(postScene, postCam);
 }
-let LINES = 360;
+let LINES = 720;
 const SUN_DIR = new THREE.Vector3(-.45, .38, .8).normalize();
 const HORIZON = new THREE.Color(0xbfe6f4);
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(HORIZON, 150, 700);
