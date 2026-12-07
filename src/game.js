@@ -970,10 +970,10 @@ function exitWall(jump) {
   if (w.alongX) S.z = w.face + w.n[1] * 1.05; else S.x = w.face + w.n[0] * 1.05;
 }
 // ---- paredes de wallride que siguen un trazado (fuera de las curvas de los circuitos y el borde de la ciudad): entras rodando junto a ellas ----
-// src: { cl (puntos a 1 m con x, z, dx, dz, y), closed, off (desplazamiento lateral del coche respecto a cl), ok(i) (hay pared), y(i) (suelo) }
-const raceWallSrc = sd => { const R = RACE.R; return { cl: R.cl, closed: true, off: sd * (R.HWS - .85), ok: i => R.edge[R.si(sd)][i] === 2, y: i => R.cl[i].y }; };
+// src: { cl (puntos a 1 m con x, z, dx, dz, y), closed, off (desplazamiento lateral del coche respecto a cl), wsd (lado de la pared respecto al coche, ±1 en la izquierda (-dz, dx)), ok(i) (hay pared), y(i) (suelo) }
+const raceWallSrc = sd => { const R = RACE.R; return { cl: R.cl, closed: true, off: sd * (R.HWS - .85), wsd: sd, ok: i => R.edge[R.si(sd)][i] === 2, y: i => R.cl[i].y }; };
 function trackWallStart(i, sd, tan, src = raceWallSrc(sd)) {
-  const p = src.cl[i], [lx, lz] = [-p.dz, p.dx], so = Math.sign(src.off), dir = Math.sign(tan) || 1, sp = Math.hypot(S.vx, S.vz);
+  const p = src.cl[i], [lx, lz] = [-p.dz, p.dx], so = src.wsd, dir = Math.sign(tan) || 1, sp = Math.hypot(S.vx, S.vz);
   if (S.trick && !S.trick.done) finishTrick();
   S.grounded = false; if (S.drifting) endDrift(true); S.manual = null; S.airYaw = 0; S.trick = null; S.vflip = null;
   S.wall = { trk: true, src, s: i, dir, n: [-lx * so, -lz * so], spd: Math.max(16, sp * .95), t: 0 };
@@ -984,7 +984,7 @@ function trackWallStep(dt) {
   const w = S.wall, src = w.src, CL = src.cl, N = CL.length; w.t += dt; w.spd = Math.max(10, w.spd - 3 * dt);
   S.vy -= G * .26 * dt; S.y += S.vy * dt;
   w.s += w.dir * w.spd * dt; if (src.closed) w.s = (w.s + N) % N; else if (w.s < 0 || w.s > N - 1) { exitWall(false); return; }
-  const i = Math.round(w.s) % N, p = CL[i], lx = -p.dz, lz = p.dx, o = src.off, so = Math.sign(o), gy = src.y(i);
+  const i = Math.round(w.s) % N, p = CL[i], lx = -p.dz, lz = p.dx, o = src.off, so = src.wsd, gy = src.y(i);
   S.x = p.x + lx * o; S.z = p.z + lz * o; w.n[0] = -lx * so; w.n[1] = -lz * so;
   const tx = p.dx * w.dir, tz = p.dz * w.dir; S.vx = tx * w.spd; S.vz = tz * w.spd; S.w = 0;
   S.yaw += angDiff(Math.atan2(tx, tz), S.yaw) * Math.min(1, dt * 12);
@@ -1008,7 +1008,7 @@ const CWALL = (() => {
     const h = part(world, .89, 5.09, 2.39, 0, x, 2.5, z, false, HULL); h.rotation.y = yaw;
     const g = part(world, .9, .16, 2.3, 0, x, 4.98, z, false, glow(0xf2c230)); g.rotation.y = yaw;
   }
-  const src = { cl, closed: false, off: -1.3, ok: i => i > 1 && i < cl.length - 2, y: () => 0 };
+  const src = { cl, closed: false, off: -1.3, wsd: 1, ok: i => i > 1 && i < cl.length - 2, y: () => 0 };
   return { cl, src, W };
 })();
 // choque y entrada: el coche no pasa la pared; si llega rodando junto a ella con velocidad, sube solo (como en las curvas de los circuitos)
@@ -1022,7 +1022,7 @@ function cityWallEdge() {
   const p = cl[bi], lx = -p.dz, lz = p.dx, off = (S.x - p.x) * lx + (S.z - p.z) * lz;   // off < 0: dentro de la ciudad
   if (off < -1.3 || bi < 2 || bi > cl.length - 3) return;
   const vn = S.vx * lx + S.vz * lz, tan = S.vx * p.dx + S.vz * p.dz;
-  if (Math.abs(tan) > 12 && vn > .5) { trackWallStart(bi, -1, tan, CWALL.src); return; }
+  if (Math.abs(tan) > 12 && vn > .5 && S.railCd <= 0) { trackWallStart(bi, -1, tan, CWALL.src); return; }   // al salir, un respiro antes de volver a engancharse
   S.x += lx * (-1.3 - off); S.z += lz * (-1.3 - off);
   if (vn > 0) { S.vx -= lx * vn * 1.2; S.vz -= lz * vn * 1.2; if (vn > 5) { S.trauma = Math.min(1, S.trauma + vn / 40); AU.sfx('crash', clamp(vn / 25, .2, .7)); } }
 }
