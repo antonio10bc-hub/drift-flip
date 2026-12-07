@@ -138,7 +138,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     const p = CL[TRACK[id].startS]; bx(g, .4, 2.4, .4, 0x2a2a36, p.x * k, 1.4, p.z * k, 0, false); bx(g, 2.4, .5, .4, 0xd83a4a, p.x * k, 2.6, p.z * k, p.h, false);
   }
   const cars = (g, id, n = 3) => { const CL = TRACK[id].CL, k = 30 / 520; const cs = [...Array(n)].map((_, i) => { const c = dyn(g); bx(c, .8, .5, 1.4, [0xff8a30, 0x8ad8f0, 0xd83a4a, 0x5ad06a][i], 0, .5, 0); bake(c, { geo: BOX }); return c; });
-    anim.push(t => cs.forEach((c, i) => { const u = (t * 40 + i * CL.length / n) % CL.length | 0, p = CL[u]; c.position.set(p.x * k, .4 + p.y * k * 1.6, p.z * k); c.rotation.y = p.h; })); };
+    anim.push(t => cs.forEach((c, i) => { const L = CL.length, u = ((t * 40 + i * L / n) % L + L) % L | 0, p = CL[u]; c.position.set(p.x * k, .4 + p.y * k * 1.6, p.z * k); c.rotation.y = p.h; })); };
   function costa(g) {
     rock(g, 34, 34, 0xd8ccb0); bx(g, 34, .4, 9, 0x2a90c8, 0, .05, 13, 0, false); miniTrack(g, 'costa', 0x4a4a56, 0xe8dcc0); cars(g, 'costa');
     for (const x of [-3, -1.4, .2, 1.8]) { bx(g, 1.4, .6, .6, 0xf8f8f4, x, .4, 10.2); }

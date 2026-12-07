@@ -6,7 +6,7 @@ import { buildRace, makeRivals, HW as RHW } from './race.js?v=4';
 import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js?v=2';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=35';
 import { buildAirport, makeJumbo, AIR_ZONES, AIR_NAME, AIR_COL, AIR_CIRCUITS, airDistrictOf, RUNWAY } from './airport.js?v=2';
-import { makeSelector, ISLANDS } from './selector.js?v=6';
+import { makeSelector, ISLANDS } from './selector.js?v=7';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
@@ -2366,7 +2366,7 @@ addEventListener('resize', fitStart);
 openSel(false);
 
 function frame(now) {
-  const dt = Math.min(.033, (now - last) / 1000); last = now;
+  const dt = Math.max(0, Math.min(.033, (now - last) / 1000)); last = now;   // el primer rAF puede llegar con un now anterior a last
   if (SEL.on) selStep(dt);   // mapa del mundo: islas, cámara propia
   else if (running) {
     keysT += dt; const kf = keysT > 8; if (elKeys._f !== kf) { elKeys._f = kf; elKeys.classList.toggle('fade', kf); }
