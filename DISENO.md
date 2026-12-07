@@ -157,7 +157,7 @@ Aprendido del aeropuerto v=64, que se sentía plano y lleno.
 El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js](src/circuits.js), motor común en [src/race.js](src/race.js)). El aeropuerto queda guardado en el código, pero ya no sale en el menú, y el circuito urbano se ha quitado.
 
 1. **Un circuito es un trazado cerrado**, definido por esquinas `[x, z, radio, altura]` en orden de marcha. Una esquina alineada con sus vecinas es un punto de paso y solo sirve para dar altura (la escalinata de la pirámide, el tablero del puente). Todo cabe en ±250 m.
-2. **Carrera de 3 vueltas contra 4 rivales**, con salida en parrilla y semáforo, puesto en directo y récord de tiempo total y de vuelta por circuito. P vuelve a empezar la carrera y O vuelve a la pista.
+2. **Carrera de 3 vueltas contra 4 rivales**, con salida en parrilla y semáforo, puesto en directo, récord de tiempo total y de vuelta y medalla por circuito (§18.12). P vuelve a empezar la carrera y O vuelve a la pista. **El cronómetro cuenta tiempo real**: la cámara lenta de un choque se ve, pero no regala décimas.
 3. **Cada circuito tiene su luz** (§17.4) y **su mecánica estrella, que no se repite en otro circuito**:
 
    | Circuito | Mecánica estrella | Gran momento |
@@ -172,7 +172,7 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
    | Alpes | Nieve: poco agarre (`grip`) | Cables del teleférico y trampolín de esquí |
    | Gran Muralla | Almenas: la barrera del circuito, con su barra | Torres con tejado para atajar y tramos rotos |
 
-4. **Los elementos se colocan a lo largo de la pista** (`K.kick`, `K.rail`, `K.route`, `K.pad`, `K.cut`, `K.funbox` con `s` en metros). Los del circuito son los momentos a mano; las rectas libres se rellenan solas (§18.3). Los rivales toman los saltos sobre huecos (`all`) y nunca los atajos.
+4. **Los elementos se colocan a lo largo de la pista** (`K.kick`, `K.kick2` (rampa doble: pequeña a un lado y grande más adelante en el otro), `K.rail`, `K.route`, `K.pad`, `K.cut`, `K.funbox` con `s` en metros). Las rampas hechas a mano no son todas iguales: hay grandes (10×8×2,8), normales (9×7×2,2) y dobles. Los del circuito son los momentos a mano; las rectas libres se rellenan solas (§18.3). Los rivales toman los saltos sobre huecos (`all`) y nunca los atajos.
 5. **La pista elevada es una cadena de tramos de rampa** de 4 m girados que hacen de suelo, con pared o pilares hasta el suelo. Caerse está casi descartado por la barrera (§18.1); si pasa, te rescata (§18.6).
 6. **Lo que se mueve en un circuito es una caja dinámica** (`dyn`): hipopótamos, cestas de globo y tranvía son losas que suben, bajan o van y vienen. Los ñus y los hipopótamos no frenan, te lanzan por los aires y suman al combo.
 7. **Cada circuito tiene su semilla** (`c:` + id) y su diorama en el globo con el trazado real en miniatura.
@@ -210,14 +210,25 @@ Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta 
    - La barrera **desvía, no frena**: te deja en el borde y te endereza hacia la marcha, con chispas si llegas fuerte.
    - **Solo se abre donde una ruta sale de la pista** (ramal, tejado, pantalán) o donde el circuito lo pide (`K.open`).
 2. **Ningún muro de frente**: nada sólido dentro de la pista sin una rampa o un cajón que lo convierta en truco.
-3. **Relleno automático cada ~35 m**: en las rectas que el circuito deja libres se reparten rampas, barras, cajones (`funbox`), bancos y paredes. No se rellenan la meta, las curvas, los huecos, los momentos del circuito ni los pasillos de los atajos (`K.keep`).
+3. **Relleno automático cada ~35 m** (los cajones tienen rampa también por los lados, y en cuesta la meseta va a la altura del punto más alto para que ninguna rampa empiece por encima de ella y haga de muro): en las rectas que el circuito deja libres se reparten rampas con barra, barras dobles, cajones (`funbox`), saltos con acelerador, barras onduladas, **rampas dobles** (elegir la pequeña o la grande) y **barra alta y baja** (una baja en un carril y una rampa a otra alta en el otro). No se rellenan la meta, las curvas, los huecos, los momentos del circuito ni los pasillos de los atajos (`K.keep`).
+   - Cada circuito reparte a su manera (`auto.pat`: peso de cada tipo; Tokio más barras, Sabana y Alpes más saltos, Río más cajones) y viste el relleno con una pieza suya junto a la barrera, por fuera (`auto.deco`: sombrillas, letreros de neón, termiteros, casitas, chimeneas de hadas, estelas con antorcha, velas, muñecos de nieve, farolillos). Nunca en una abertura ni sobre el vacío.
+   - El relleno tiene su propia semilla (`c:<id>:auto`): cambiarlo no mueve el decorado del circuito.
 4. **El combo es turbo**: al cerrar un combo de 120 o más en carrera, se convierte en empuje (turbo de nivel 1 desde 600 y de nivel 2 desde 2500).
-5. **Atajos para quien sabe** (`K.cut`): una rampa amarilla en el borde lanza a una barra larga en arco (postes amarillos) que corta un trozo de pista. Engancha fácil y se equilibra fácil, y solo la toma el jugador. Cada circuito tiene uno.
-6. **Caer al agua o a un hueco es casi imposible, y si pasa no castiga el tiempo, sino el combo**: se pierde el combo y **un rescate vuela el coche de vuelta a la pista** unos metros más adelante (estela, aterrizaje con anillo de polvo, «¡DE VUELTA!») y sale a buena velocidad. También rescata al salirse de pista por tierra.
+5. **Atajos para quien sabe** (`K.cut`): una rampa amarilla en el borde lanza a una barra larga en arco que corta un trozo de pista. Engancha fácil y se equilibra fácil, y solo la toma el jugador. Cada circuito tiene uno, **con la piel de su sitio** (`sup`: soportes propios, siempre fuera de la pista): mástiles con banderines (Costa Azul), pilones con aros de neón (Tokio), acacias (Sabana), torres de casas de la favela (Río), la barra colgada de globos (Capadocia), arco de acero (Sídney), torres de telesilla (Alpes) y postes lacados con farolillos (Gran Muralla). En Yucatán son **tres lianas seguidas** (`chain`) con un hueco corto entre ellas: se salta de una a otra (TRANSFER).
+   - Mientras vas por el atajo, el puesto se calcula por lo que llevas recorrido de él (no por el punto de la pista más cercano, que saltaría).
+6. **Caer al agua o a un hueco es casi imposible, y si pasa no castiga el tiempo, sino el combo**: se pierde el combo y **un rescate vuela el coche de vuelta a la pista** unos metros más adelante (estela, aterrizaje con anillo de polvo, «¡DE VUELTA!») y sale a buena velocidad. También rescata al salirse de pista por tierra. Si te caes de un atajo, vuelves al punto de la pista que corresponde a lo que llevabas recorrido de él: caerse nunca adelanta.
 7. **Saltos obligados con plataforma de velocidad** (`K.pad`) antes, para que no se quede corto nadie. Los ríos poco hondos se vadean (`fords`).
 8. **Choques con rivales suaves y vistosos**: frenan poco, pero sueltan chispas de los dos colores, trozos de pintura, anillo y destello.
+   - **Rivales con carácter**: CHISPA toma todos los saltos y siempre hace truco, NEÓN grinda todas las barras, BRASA se te echa encima si vas a su lado y MENTA lleva la línea limpia. Como el jugador, un truco aterrizado les da turbo (llama de su color).
+   - **Goma elástica suave**: el rival que va detrás del jugador aprieta (hasta +13 %) y el que va delante afloja (hasta −7 %), para que la escalera de rivales esté siempre a pocos metros.
+   - **Ritmo por circuito** (`rivalK`): donde el coche gana mucho por el trazado (bajadas de los Alpes, rectas largas de Sídney y Costa Azul) los rivales van más rápidos. Se ajusta con el margen del piloto automático: sin trucos no debe ganar con cientos de metros de ventaja.
+   - **Rebufo**: pegado detrás de un rival (3 a 22 m, en su estela) el aire empuja, y al segundo y pico salta ¡REBUFO! (turbo y combo).
 9. **Aterrizar mal sigue la lógica de la ciudad** (no se cambia en circuito).
 10. **El HUD de carrera es del juego**: semáforo de tres luces y número grande, puesto en placa roja inclinada, escalera de rivales con la distancia en metros y tarjeta de meta.
+11. **Las rampas se leen de lejos**: toda rampa de salto lleva el labio grueso y los cantos en amarillo con brillo y sin niebla (§8.5), aunque su cuerpo sea del color del circuito. Las obligatorias (sobre huecos) llevan además flechas amarillas y rojas en el suelo delante y dos balizas amarillas en la barrera; en la Gran Muralla, con la niebla, son lo primero que se ve.
+12. **Medallas**: oro, plata y bronce por tiempo total (`medalTimes`). El oro de cada circuito (`gold`) se mide con el piloto automático (§18.14): hay que ganarle un 7 %, así que pide turbo, trucos o el atajo; conducir limpio sin trucos da plata. Plata y bronce, un 8 % y un 20 % más que el oro. Un circuito nuevo sin `gold` usa una estimación por el trazado hasta que se mida. La mejor medalla se guarda con los récords y sale en la tarjeta de meta, en la lista de circuitos (TAB) y en la ficha del globo.
+13. **Salto de pared**: en una pared de wallride (curvas de los circuitos y borde de la ciudad), Espacio salta hacia la pista con un empujón hacia delante y suma ¡SALTO DE PARED! (+300).
+14. **Piloto automático para probar** (F9 en carrera): sigue la línea de NEÓN con las mismas teclas que un jugador y cuenta rescates, golpes fuertes contra la barrera, wallrides, atascos y rebufos. Con `?autotest` en la dirección recorre los nueve circuitos sin dibujar, prueba que cada atajo engancha desde su rampa y llega al final, y deja el informe en la consola (`[AUTO]`, `[AUTO-ATAJO]`).
 
 ---
 
@@ -249,6 +260,7 @@ Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta 
 
 - [ ] ¿La barrera cubre todo el borde, con pared en las curvas, valla holográfica sobre vacío o agua y aberturas solo para rutas?
 - [ ] ¿Ningún sólido de frente dentro de la pista?
-- [ ] ¿Tiene su atajo (`K.cut`) y engancha desde la rampa?
-- [ ] ¿Cada salto obligado tiene plataforma delante y se pasa sin hacer nada?
-- [ ] ¿El piloto automático da las 3 vueltas casi sin rescates?
+- [ ] ¿Tiene su atajo (`K.cut`) con la piel del sitio, y engancha desde la rampa y llega al final? (`?autotest`, `[AUTO-ATAJO]`)
+- [ ] ¿Cada salto obligado tiene plataforma delante, flechas y balizas, y se pasa sin hacer nada?
+- [ ] ¿El piloto automático da las 3 vueltas casi sin rescates ni atascos? (`?autotest`, `[AUTO]`)
+- [ ] ¿Tiene su reparto y su decorado de relleno (`auto.pat`, `auto.deco`)?

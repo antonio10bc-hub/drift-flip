@@ -331,6 +331,7 @@ body.sel .hud,body.sel #tc,body.sel #keys{display:none!important}
 #rend>small{display:inline-block;background:var(--ink);color:#fff;font-size:12px;padding:4px 10px;transform:skewX(-10deg);letter-spacing:.15em}
 #rend>b{display:block;font-weight:400;font-size:96px;line-height:1.05;color:#fff;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;text-shadow:6px 6px 0 var(--ink)}#rend>b.w{color:var(--red)}#rend>b i{font-style:normal;font-size:40px}
 #rend>p{margin:0 0 8px;font-size:20px;transform:skewX(-10deg)}#rend .tt{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--grey)}#rend .tt b{font-weight:400;font-size:16px;color:var(--ink);margin-left:6px}
+#rend .md{margin:2px 0 10px}#rend .md i{display:inline-block;font-style:normal;color:var(--ink);font-size:18px;padding:3px 14px;border:3px solid var(--ink);transform:skewX(-10deg);box-shadow:4px 4px 0 var(--ink)}#rend .md i.no{background:#e8e8e0;color:var(--grey);font-size:13px}#rend .md small{display:block;margin-top:8px;font-size:10px;color:var(--grey)}
 #rend em{font-style:normal;background:var(--red);color:#fff;font-size:10px;padding:2px 6px;margin-left:6px}#rend p.k{font-size:11px;margin:10px 0 0;color:var(--grey);transform:none}
 #rend.pop{animation:rEnd .5s cubic-bezier(.2,1.5,.4,1)}@keyframes rEnd{from{transform:translate(-50%,-55%) scale(.4) rotate(-8deg);opacity:0}to{transform:translate(-50%,-55%) scale(1);opacity:1}}
 #rfl{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:5}
@@ -432,8 +433,8 @@ body.replay #rcd,body.replay #rlb,body.replay #rend{display:none}
 </div>
 <div id="selfl"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
-<script type="module" src="src/game.js?v=77"></script>
-<script type="module" src="src/touch.js?v=77"></script>
+<script type="module" src="src/game.js?v=78"></script>
+<script type="module" src="src/touch.js?v=78"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>

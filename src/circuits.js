@@ -5,7 +5,7 @@
 // pared de wallride en las curvas, valla holográfica sobre el vacío y el agua) y rellena las rectas libres con un elemento cada ~35 m.
 // Aquí va lo propio de cada circuito: su mecánica estrella, su gran momento, su atajo (K.cut, antes del decorado) y su decorado.
 
-import { makeTrack } from './race.js?v=5';
+import { makeTrack } from './race.js?v=6';
 
 const TAU = Math.PI * 2;
 
@@ -34,18 +34,21 @@ function tower(K, x, z, w, h, c, win, glowWin) {   // edificio con franjas de ve
 function far(K, n, r0, r1, f, skip) { for (let i = 0; i < n; i++) { const a = i / n * TAU + K.rnd(-.03, .03); if (skip && skip(a)) continue; f(Math.cos(a) * K.rnd(r0, r1), Math.sin(a) * K.rnd(r0, r1), a); } }
 function mountain(K, x, z, w, h, c, snow) { for (let k = 0; k < 5; k++) { const s = w * (1 - k * .18); K.box(s, h / 5, s * .8, k > 2 && snow ? snow : c, x, h / 10 + k * h / 5, z, false); } }
 const S = (K, x, z) => K.T.sAt(x, z);
+// lado de la pista más cercana a un punto (para poner los soportes de un atajo junto a la barra y no debajo)
+const away = (K, x, z) => { const [, p] = K.dist(x, z), l = Math.hypot(x - p.x, z - p.z) || 1; return [(x - p.x) / l, (z - p.z) / l]; };
 
 export const CIRCUITS = [
   // ================= 1 · COSTA AZUL =================
-  { id: 'costa', name: 'COSTA AZUL', kana: 'コートダジュール', lat: 34, lon: 12, look: 'MEDIODÍA DURO', gp: 'GP COSTA AZUL', tune: { fog: [0xc8e8f8, 170, 760], hemi: [0xe8f4ff, 0x4a7ab8, 1.15] },
+  { id: 'costa', gold: 107, rivalK: 1.2, name: 'COSTA AZUL', kana: 'コートダジュール', lat: 34, lon: 12, look: 'MEDIODÍA DURO', gp: 'GP COSTA AZUL', tune: { fog: [0xc8e8f8, 170, 760], hemi: [0xe8f4ff, 0x4a7ab8, 1.15] },
     desc: 'CALLEJERO JUNTO AL PUERTO: TÚNEL CON WALLRIDE, HORQUILLA LENTA Y SALTOS DE YATE EN YATE.',
     col: { ground: 0xd8ccb0, road: 0x7a7a88, side: 0xe8dcc0, kerb: [0xd83a4a, 0xf4f4e8], water: 0x2a90c8 },
+    auto: { pat: { kr: 2, rr: 1, fb: 1, bk: 1, wr: 1, dk: 1 }, deco: (K, p, sd, k) => { K.box(.2, 3, .2, 0xf4f4f4, p.x, 1.5, p.z, false); K.box(3, .3, 3, [0xd83a4a, 0xf2c230, 0x3a8ae8][k % 3], p.x, 3, p.z, false); K.box(1.6, .5, .8, 0xf4ecd8, p.x + 1.4, .25, p.z, false); } },   // sombrillas de playa
     corners: [[-210, 150, 28], [180, 150, 28], [180, 0, 18], [110, 0, 18], [110, -170, 12], [80, -170, 12], [80, -60, 18], [-60, -60, 22], [-60, -200, 26], [-210, -200, 26]],
     start: [-210, 0], water: [[-700, 168, 700, 700]],
     build(K) {
       const { box, solid } = K;
       // atajo: barra que se salta la horquilla (de la bajada a la recta de vuelta)
-      K.cut('atajo', [110, -40], [40, -60]);
+      K.cut('atajo', [110, -40], [40, -60], { sup: { every: 13, f: (K, x, z, h, k) => { K.box(.35, h - .3, .35, 0xf4f4ee, x, (h - .3) / 2, z); K.box(.08, 1, 1.8, [0xd83a4a, 0x1f3f8a, 0xf2c230][k % 3], x, h - 1.6, z + .9, false); } } });   // mástiles con banderines
       // túnel: sus muros son la barrera (abierta para poder hacer wallride en ellos)
       for (const sd of [-1, 1]) K.open(S(K, 180, 124), S(K, 180, 36), sd);
       // paseo marítimo: barandilla blanca (muro bajo) con huecos al pantalán y a la salida de los yates; palmeras
@@ -75,7 +78,7 @@ export const CIRCUITS = [
       K.kick('kickB', S(K, 110, -70), 0, 9, 7, 2.2);
       K.rail('railC', S(K, 80, -150), S(K, 80, -92), 4.5, 1.1, { wave: .6, waves: 2 });
       K.rail('railE', S(K, -60, -88), S(K, -60, -165), -4.5, 1, { wave: .7, waves: 1 });
-      K.kick('kickF', S(K, -110, -200), 2, 9, 7, 2.2);
+      K.kick2('kickF', S(K, -110, -200) - 3, 1);
       K.rail('railG', S(K, -210, 64), S(K, -210, 112), 4.5, 1);
       // casas de colores con tejado de teja, plazas con palmeras; el mar al sur
       const PAL = [0xf2d0a0, 0xe8b090, 0xf4e4c0, 0xd89a7a, 0xf0c8c8, 0xc8d8b0, 0xf4ecd8];
@@ -94,16 +97,17 @@ export const CIRCUITS = [
     } },
 
   // ================= 2 · TOKIO BAHÍA =================
-  { id: 'tokio', name: 'TOKIO BAHÍA', kana: '東京ベイ', lat: -4, lon: 50, look: 'NOCHE NEÓN', gp: 'TOKYO BAY GP', tune: { wet: .8, fog: [0x241c40, 90, 560] }, lamps: { col: 0xff6ad8, every: 30, post: 0x4a4a5a }, side: 1.5, pillars: true,
+  { id: 'tokio', gold: 106, rivalK: 1.08, name: 'TOKIO BAHÍA', kana: '東京ベイ', lat: -4, lon: 50, look: 'NOCHE NEÓN', gp: 'TOKYO BAY GP', tune: { wet: .8, fog: [0x241c40, 90, 560] }, lamps: { col: 0xff6ad8, every: 30, post: 0x4a4a5a }, side: 1.5, pillars: true,
     desc: 'AUTOPISTA ELEVADA SOBRE LA BAHÍA, MOJADA Y LLENA DE NEÓN: BARANDILLAS QUE SON BARRAS Y BAJADA POR UN PARKING.',
     col: { ground: 0x3a3a4a, road: 0x5a5a6c, side: 0x6a6a7a, kerb: [0xff4fd8, 0xf4f4f8], skirt: 0x7a7a88, water: 0x1a2a4a, kick: 0x6a6a7a },
+    auto: { pat: { rr: 3, wr: 2, hl: 2, kr: 1, fb: 1 }, deco: (K, p, sd, k) => { K.box(.3, 4, .3, 0x4a4a5a, p.x, p.y + 2, p.z, false); K.glowBox(.3, 1.6, 2.6, [0xff4fd8, 0x40e0ff, 0xf2e040, 0x5aff8a, 0xff7a3a][k % 5], p.x, p.y + 4.4, p.z, p.h); } },   // letreros de neón
     corners: [[-220, 210, 30, 12], [210, 210, 30, 12], [210, 40, 24, 12], [90, -40, 20, 12], [90, -200, 24, 0], [-60, -200, 24, 0], [-60, -80, 20, 12], [-220, -80, 30, 12]],
     start: [-220, 40], water: [[-700, 235, 700, 700]],
     build(K) {
       const { box, glowBox, solid } = K;
       const NEON = [0xff4fd8, 0x40e0ff, 0xf2e040, 0x5aff8a, 0xff7a3a];
       // atajo: monorraíl de neón que sale de la bajada del parking, cruza por encima del mercado y vuelve a la subida
-      K.cut('atajo', [90, -86], [-60, -123], { arch: 12 });
+      K.cut('atajo', [90, -86], [-60, -123], { arch: 12, sup: { every: 22, f: (K, x, z, h, k) => { K.box(1, h - .4, 1, 0x2a2a3a, x, (h - .4) / 2, z); K.glowBox(1.2, .3, 1.2, NEON[k % 5], x, h * .45, z); K.glowBox(1.4, .3, 1.4, NEON[(k + 2) % 5], x, h - .8, z); } } });   // pilones con aros de neón
       // los guardarraíles de la bahía son la barrera de la autopista: barras de 360 m a los dos lados (race.js)
       K.kick('kickA', S(K, 210, 140), 0, 9, 7, 2.2);
       // parking: plantas a los lados de la bajada (losas) con pilares, letreros P y una barra que baja con la pista
@@ -133,15 +137,16 @@ export const CIRCUITS = [
     } },
 
   // ================= 3 · SABANA =================
-  { id: 'sabana', name: 'SABANA', kana: 'サバンナ', lat: 26, lon: 86, look: 'CALIMA', gp: 'GP SABANA', tune: { fog: [0xe0b478, 120, 600], sun: [0xfff0d0, 3.0, -60, 160, 40], sky: [[.94, .78, .55], [.88, .8, .66], [.62, .66, .74], [1, .98, .9], [1, .98, .9]] }, dash: false,
+  { id: 'sabana', gold: 99, name: 'SABANA', kana: 'サバンナ', lat: 26, lon: 86, look: 'CALIMA', gp: 'GP SABANA', tune: { fog: [0xe0b478, 120, 600], sun: [0xfff0d0, 3.0, -60, 160, 40], sky: [[.94, .78, .55], [.88, .8, .66], [.62, .66, .74], [1, .98, .9], [1, .98, .9]] }, dash: false,
     desc: 'PISTA DE TIERRA BAJO LA CALIMA: MANADAS DE ÑUS QUE CRUZAN Y UN RÍO QUE SE SALTA PISANDO HIPOPÓTAMOS.',
     col: { ground: 0xd8b860, road: 0xc08a58, side: 0xd0a468, kerb: [0xe8d8b0, 0x9a5a30], line: 0xe8d0a0, water: 0x4a8aa0, kick: 0xa87a4a },
+    auto: { pat: { kr: 2, bk: 2, dk: 2, fb: 1, rr: 1 }, deco: (K, p, sd, k) => { if (k % 2) { K.box(1.6, 2.4, 1.6, 0xb08050, p.x, 1.2, p.z, false); K.box(.8, 1.2, .8, 0xb08050, p.x, 3, p.z, false); } else { K.box(3, 1.6, 2.4, 0x9a8a78, p.x, .8, p.z, false); K.box(1.8, 1, 1.6, 0xa89a88, p.x + 1.2, 2, p.z, false); } } },   // termiteros y rocas
     corners: [[-210, 160, 34], [40, 215, 30], [200, 120, 30], [195, -60, 26], [60, -120, 24], [80, -210, 22], [-120, -205, 30], [-205, -40, 26]],
     start: [-207, 60], water: [[60, 17, 700, 43], { c: [40, 30, 22] }], fords: [[197, 30, 34]],
     build(K) {
       const { box, solid } = K;
       // atajo: barra por encima de la sabana, de la diagonal a la recta del sur
-      K.cut('atajo', [152, -79], [-67, -206]);
+      K.cut('atajo', [152, -79], [-67, -206], { sup: { every: 16, f: (K, x, z, h) => { K.box(.7, h - .3, .7, 0x6a4a30, x, (h - .3) / 2, z); K.box(2.6, .4, .5, 0x6a4a30, x, h - .7, z, false); K.box(4.5, .5, 3.6, 0x5a7a2a, x, h - 1.3, z, false); } } });   // acacias que sujetan la rama
       // el río: la pista lo cruza por un vado; cuatro hipopótamos asoman en él y te lanzan por los aires; un tronco-barra al lado
       const s50 = S(K, 198, 52); K.slopeAt(s50, 0, 7, 8, 1.2);
       const hip = [];
@@ -174,7 +179,7 @@ export const CIRCUITS = [
         }
       });
       K.hit(S => { for (const a of herd) if (Math.abs(S.x - a.x) < 1.9 && Math.abs(S.z - a.z) < 2.2 && Math.abs(S.y - a.y) < 1.6) { a.vy = 11; return { name: '¡SALTO DE ÑU!', combo: 'ÑU', pts: 200, launch: 12, x: a.x, z: a.z }; } return null; });
-      K.kick('kickA', S(K, -120, 180), 0, 9, 7, 2.2);
+      K.kick('kickA', S(K, -120, 180), 0, 10, 8, 2.8);
       K.rail('railB', S(K, 75, 196), S(K, 150, 152), -4.5, 1.1, { wave: .6, waves: 2 });
       K.rail('railD', S(K, -150, -160), S(K, -190, -84), 4.5, 1.1, { wave: .5, waves: 2 });
       // acacias, baobabs, termiteros y rocas; jirafas paseando y el gran monte nevado al fondo
@@ -195,16 +200,17 @@ export const CIRCUITS = [
     } },
 
   // ================= 4 · RÍO =================
-  { id: 'rio', name: 'RÍO', kana: 'リオ', lat: -14, lon: 122, look: 'HORA AZUL', gp: 'GP RÍO', lamps: { col: 0xffb868, every: 32 },
+  { id: 'rio', gold: 101, rivalK: 1.15, name: 'RÍO', kana: 'リオ', lat: -14, lon: 122, look: 'HORA AZUL', gp: 'GP RÍO', lamps: { col: 0xffb868, every: 32 },
     desc: 'DEL MORRO A LA PLAYA CON LAS FAROLAS ENCENDIDAS: TEJADOS DE LA FAVELA COMO CAJONES Y LOS ARCOS CON SU TRANVÍA AMARILLO.',
     col: { ground: 0x6a9a4a, road: 0x7c7c8e, side: 0xe8e0d0, kerb: [0x2aa84a, 0xf2c230], skirt: 0x7a6a50, water: 0x2a7aa8 },
+    auto: { pat: { fb: 3, hl: 1, kr: 1, rr: 1, dk: 1 }, deco: (K, p, sd, k) => { const c = [0xe86a5a, 0xf2c230, 0x5ab8e8, 0x8ad86a, 0xf4a0c0][k % 5]; K.box(3.4, 3, 3, c, p.x, p.y + 1.5, p.z, false); K.box(3.6, .3, 3.2, 0xa05a3a, p.x, p.y + 3.1, p.z, false); } },   // casitas de colores
     corners: [[-200, -210, 28, 24], [190, -210, 28, 24], [190, 60, 26, 4], [60, 180, 26, 0], [-190, 190, 28, 0], [-210, 20, 26, 10], [-80, -80, 24, 18]],
     start: [-110, -210], water: [[-700, 212, 700, 700]],
     build(K) {
       const { box, solid } = K;
       const FAV = [0xe86a5a, 0xf2c230, 0x5ab8e8, 0x8ad86a, 0xf4a0c0, 0xf4f4ec, 0xe8a050, 0xb88ad8];
       // atajo: barra por el aire desde la bajada del morro a la recta de la cresta (corta la última curva)
-      K.cut('atajo', [-111, -114], [-48, -210]);
+      K.cut('atajo', [-111, -114], [-48, -210], { sup: { every: 15, f: (K, x, z, h, k) => { for (let y = 0, j = 0; y < h - .5; y += 3, j++) { const hh = Math.min(3, h - .5 - y); K.box(2.6, hh, 2.6, FAV[(k + j) % FAV.length], x, y + hh / 2, z); } } } });   // torres de casas de la favela
       // favela: fila de tejados que bajan junto a la cuesta (se sube con un salto desde el carril izquierdo y se baja con otro)
       const yAt = z => K.P(S(K, 190, z)).y;
       K.kick(null, S(K, 190, -150), 5, 5, 5, 1.6, { yaw: -.42 });
@@ -220,7 +226,7 @@ export const CIRCUITS = [
       K.part(tram, 9, 3, 2.6, 0xf2c230, 0, 9.6, 155.4); K.part(tram, 9.1, .8, 2.7, 0x3a8a4a, 0, 8.4, 155.4, false); K.part(tram, 7, 1, 2.65, 0x8ad8f0, 0, 10, 155.4, false);
       K.anim(t => { const x = -45 + Math.sin(t * .09) * 52; tram.position.x = x; tb.x = x; });
       K.route('arcos', [[84, 182], [66, 164, 1], [44, 158, 1], [10, 158, 1], [-60, 158, 1], [-110, 158, 1], [-136, 164, 1], [-152, 182]]);
-      K.kick('kickR', S(K, 40, -210), 0, 9, 7, 2.2);
+      K.kick2('kickR', S(K, 40, -210) - 3, -1);
       K.rail('railR', S(K, 90, -210), S(K, 150, -210), -4.5, 1.1, { wave: .5, waves: 2 });
       K.rail('railS', S(K, -185, -2), S(K, -120, -48), 4.5, 1.1);
       // paseo de la playa: ondas negras sobre la acera, palmeras y sombrillas
@@ -240,15 +246,16 @@ export const CIRCUITS = [
     } },
 
   // ================= 5 · CAPADOCIA =================
-  { id: 'capadocia', name: 'CAPADOCIA', kana: 'カッパドキア', lat: 30, lon: 158, look: 'PASTEL DE MAÑANA', gp: 'GP CAPADOCIA', dash: false,
+  { id: 'capadocia', gold: 118, rivalK: 0.9, name: 'CAPADOCIA', kana: 'カッパドキア', lat: 30, lon: 158, look: 'PASTEL DE MAÑANA', gp: 'GP CAPADOCIA', dash: false,
     desc: 'AMANECER ENTRE CHIMENEAS DE ROCA: SALTOS DE PILAR EN PILAR Y CESTAS DE GLOBO QUE FLOTAN SOBRE LA PISTA.',
     col: { ground: 0xe8c8a0, road: 0xb09c90, side: 0xe0c098, kerb: [0xd86a4a, 0xf4ecd8], skirt: 0xc8a880, kick: 0xc8a07a },
+    auto: { pat: { kr: 2, dk: 2, bk: 1, fb: 1, hl: 1 }, deco: (K, p) => { for (let i = 0; i < 3; i++) K.box(3 - i * .7, 1.6, 3 - i * .7, i % 2 ? 0xe0bc94 : 0xd8b48a, p.x, p.y + .8 + i * 1.6, p.z, false); K.box(2.2, .9, 2.2, 0x8a6a50, p.x, p.y + 5.2, p.z, false); } },   // chimeneas de hadas pequeñas
     corners: [[-210, 180, 30, 0], [100, 210, 30, 4], [210, 90, 28, 8], [150, -40, 24, 6], [210, -200, 26, 2], [-40, -200, 30, 0], [-80, -40, 22, 4], [-210, -20, 26, 2]],
     start: [-210, 80],
     build(K) {
       const { box, solid } = K;
       // atajo: barra por encima de las chimeneas de hadas, de la diagonal a la recta del sur
-      K.cut('atajo', [167, -84], [55, -200]);
+      K.cut('atajo', [167, -84], [55, -200], { sup: { every: 20, f: (K, x, z, h, k) => { const [ax, az] = away(K, x, z), bx = x + ax * 3, bz = z + az * 3; K.box(.08, 6, .08, 0x5a4a3a, bx, h + 3, bz, false); const c = [0xd83a4a, 0x3a8ae8, 0xf2c230, 0x5ad06a][k % 4]; for (let i = 0; i < 4; i++) { const w = [3.5, 5, 5, 3][i]; K.box(w, 1.6, w, i % 2 ? c : 0xf4f4f4, bx, h + 6.8 + i * 1.6, bz, false); } } } });   // la barra cuelga de globos
       const chim = (x, z, h, top, cap) => { for (let k = 0; k < 4; k++) { const s = top + 3 - k; box(s, h / 4 + .02, s, k % 2 ? 0xe0bc94 : 0xd8b48a, x, h / 8 + k * h / 4, z); } if (cap) { box(top * .9, 2, top * .9, 0x8a6a50, x, h + 1, z); box(top * .5, 1.4, top * .5, 0x7a5a40, x, h + 2.6, z); } for (let k = 0; k < 2; k++) box(.9, 1.2, .2, 0x3a2a20, x + K.rnd(-1, 1), K.rnd(1.5, h - 1.5), z + top / 2 + 1.6, false); };
       // las chimeneas: rampa de subida y once pilares de 6 m en fila junto a la recta; al final, salto de vuelta a la pista
       K.kicker(184, -224, -Math.PI / 2, 7, 22, 6, 0, false);
@@ -270,7 +277,7 @@ export const CIRCUITS = [
       void k0;
       K.kick('kickA', S(K, -100, 190), 0, 9, 7, 2.2);
       K.rail('railB', S(K, 128, 186), S(K, 180, 128), 4.5, 1.1, { wave: .6, waves: 2 });
-      K.kick('kickC', S(K, 186, 34), 0, 9, 7, 2.2);
+      K.kick2('kickC', S(K, 186, 34) - 3, -1);
       K.rail('railD', S(K, -102, -37), S(K, -172, -26), -4.5, 1);
       // chimeneas de hadas con sombrero, viñas, mesetas al fondo y globos por el cielo
       K.fill((x0, x1, z0, z1, d) => {
@@ -287,18 +294,19 @@ export const CIRCUITS = [
     } },
 
   // ================= 6 · YUCATÁN =================
-  { id: 'yucatan', name: 'YUCATÁN', kana: 'ユカタン', lat: -10, lon: -166, look: 'NOCTURNO LLUVIA', gp: 'GP YUCATÁN', tune: { fog: [0x203a34, 60, 400], hemi: [0x6a9a88, 0x1e3a2e, 1.7], rim: [0xffa050, .8], sky: [[.16, .3, .28], [.08, .16, .16], [.02, .05, .05], [.5, .6, .55], [.5, .6, .55]] }, lamps: { col: 0xff9a40, every: 30, h: 4.5, post: 0x5a3a24, lantern: true, pool: .26 }, dash: false,
+  { id: 'yucatan', gold: 102, name: 'YUCATÁN', kana: 'ユカタン', lat: -10, lon: -166, look: 'NOCTURNO LLUVIA', gp: 'GP YUCATÁN', tune: { fog: [0x203a34, 60, 400], hemi: [0x6a9a88, 0x1e3a2e, 1.7], rim: [0xffa050, .8], sky: [[.16, .3, .28], [.08, .16, .16], [.02, .05, .05], [.5, .6, .55], [.5, .6, .55]] }, lamps: { col: 0xff9a40, every: 30, h: 4.5, post: 0x5a3a24, lantern: true, pool: .26 }, dash: false,
     desc: 'SELVA DE NOCHE BAJO LA TORMENTA, CON ANTORCHAS: LIANAS QUE SE GRINDAN, UNA PIRÁMIDE QUE SE SUBE POR LA ESCALINATA Y EL SALTO DEL CENOTE.',
     col: { ground: 0x4a8a3a, road: 0xa8a294, side: 0x7a8a6a, kerb: [0xd8d0b8, 0x6a7a5a], line: 0xc8c0a8, skirt: 0x9a9080, water: 0x2a8ab0, kick: 0x9a9488 },
+    auto: { pat: { wr: 2, hl: 2, rr: 1, kr: 1, fb: 1 }, deco: (K, p) => { K.box(1.4, 3.6, .8, 0x9a9080, p.x, p.y + 1.8, p.z, false, p.h); K.box(.3, 2.4, .3, 0x5a3a24, p.x + 1.4, p.y + 1.2, p.z, false); K.glowBox(.6, .8, .6, 0xff9a40, p.x + 1.4, p.y + 2.7, p.z); } },   // estelas mayas con antorcha
     corners: [[-210, 190, 30, 0], [150, 200, 30, 0], [200, 60, 24, 0], [60, -40, 24, 0], [60, -200, 22, 0], [15, -200, 4, 0], [-50, -200, 4, 10], [-80, -200, 4, 10], [-145, -200, 4, 0], [-210, -200, 26, 0]],
     start: [-210, 0], water: [{ c: [-40, 195, 9] }],
     build(K) {
       const { box, solid } = K;
       // atajo: liana larga por encima de la selva que te deja en lo alto de la pirámide
-      K.cut('atajo', [97, -14], [-83, -200], { np: true });
+      K.cut('atajo', [97, -14], [-83, -200], { chain: 3, chainName: '¡LIANA!', chainCombo: 'LIANA', sup: { every: 18, f: (K, x, z, h) => { const [ax, az] = away(K, x, z), bx = x + ax * 4, bz = z + az * 4; K.box(1, h + 4, 1, 0x5a4030, bx, (h + 4) / 2, bz); K.box(6, 3, 6, 0x2a6a2a, bx + ax * 1.5, h + 5, bz + az * 1.5, false); K.box(.3, 3, .3, 0x3a8a3a, x, h + 1.6, z, false); } } });   // tres lianas seguidas: se salta de una a otra
       // cenote: salto obligatorio por encima del pozo de agua, con acelerador delante (no hay forma de quedarse corto)
       K.pad(S(K, -63, 194) - 14, { v: 34 });
-      K.kick('cenote', S(K, -63, 194), 0, 9, 7, 2.2, { all: true });
+      K.kick('cenote', S(K, -63, 194), 0, K.HW * 2 - 1, 7, 2.4, { all: true });
       for (let k = 0; k < 20; k++) { const a = k / 20 * TAU; box(3, 1.4, 3, 0x8a8478, -40 + Math.cos(a) * 10.5, -.3, 195 + Math.sin(a) * 10.5, false); }
       // lianas: salto y cable sin postes que cuelga sobre la pista entre los árboles
       const sl = S(K, 172, 42), kp = K.P(sl);
@@ -313,7 +321,7 @@ export const CIRCUITS = [
         for (const sz of [-1, 1]) { const z0 = -200 + sz * (K.HWS + .3), z1 = -200 + sz * hz, zc = (z0 + z1) / 2, dz = Math.abs(z1 - z0); if (dz < 1) continue; box(hx * 2, h, dz, k % 2 ? 0xb8b0a0 : 0xa8a090, cx, h / 2, zc); solid(cx, zc, hx * 2, dz, h, { floor: true }); }
       }
       box(14, 7, 10, 0xa8a090, -65, 14.5, -225); solid(-65, -225, 14, 10, 18); box(6, 3.4, .4, 0x2a2a20, -65, 13, -219.8, false); box(15, 1.2, 11, 0x8a3a2a, -65, 18.6, -225, false);
-      K.kick('kickB', S(K, 60, -90), 0, 9, 7, 2.2);
+      K.kick2('kickB', S(K, 60, -90) - 3, 1);
       K.rail('railC', S(K, -210, 64), S(K, -210, 120), 4.5, 1);
       K.rail('railD', S(K, 172, 172), S(K, 194, 100), -4.5, 1.1, { wave: .6, waves: 2 });
       // selva espesa con ruinas y estelas
@@ -329,15 +337,16 @@ export const CIRCUITS = [
     } },
 
   // ================= 7 · SÍDNEY =================
-  { id: 'sidney', name: 'SÍDNEY', kana: 'シドニー', lat: 28, lon: -130, look: 'ACTUAL', gp: 'GP SÍDNEY', tune: { fog: [0xc8ecfa, 170, 760], sat: 1.12 }, pillars: true,
+  { id: 'sidney', gold: 77, rivalK: 1.26, name: 'SÍDNEY', kana: 'シドニー', lat: 28, lon: -130, look: 'ACTUAL', gp: 'GP SÍDNEY', tune: { fog: [0xc8ecfa, 170, 760], sat: 1.12 }, pillars: true,
     desc: 'LA BAHÍA AL MEDIODÍA: GRIND POR LOS DOS ARCOS DEL PUENTE Y CONCHAS BLANCAS QUE SON CUARTOS DE TUBO.',
     col: { ground: 0x9ab07a, road: 0x76788a, side: 0xc8c8c0, kerb: [0xd83a4a, 0xf4f4e8], skirt: 0x8a8a90, water: 0x2a7ab8 },
+    auto: { pat: { rr: 2, hl: 1, kr: 1, fb: 1, wr: 1, dk: 1 }, deco: (K, p, sd) => { K.box(.2, 4, .2, 0xd8d8e0, p.x, p.y + 2, p.z, false); K.box(.15, 3.2, 2.6, 0xf8f8f4, p.x, p.y + 2.4, p.z, false, p.h + sd * .3); } },   // velas blancas
     corners: [[-210, 180, 30, 0], [190, 180, 30, 0], [200, -10, 26, 0], [130, -110, 24, 7.5], [100, -110, 4, 10], [-140, -110, 4, 10], [-190, -110, 26, 4], [-210, 40, 26, 0]],
     start: [-210, 110], water: [[-125, -700, 85, -60]],
     build(K) {
       const { box, solid } = K;
       // atajo: barra por encima del parque del oeste que te deja justo delante de las conchas
-      K.cut('atajo', [-203, -10], [-58, 180]);
+      K.cut('atajo', [-203, -10], [-58, 180], { arch: 20, sup: { every: 12, f: (K, x, z, h) => { const [ax, az] = away(K, x, z); for (const s of [-1, 1]) K.box(.3, h - .3, .3, 0x6a6a78, x + az * s * .9, (h - .3) / 2, z - ax * s * .9); K.box(.25, .25, 2, 0x6a6a78, x, h * .5, z, false, Math.atan2(az, -ax)); } } });   // arco de acero como el del puente
       K.open(S(K, -52, 180), S(K, 12, 180), 1);   // las conchas, al borde norte de la recta, sin barrera delante
       // el puente: dos arcos de acero que se grindan (cada uno sube 16 m sobre el tablero) y torres de granito en los extremos
       for (const [id, sz] of [['arcoL', 1], ['arcoR', -1]]) {
@@ -350,7 +359,7 @@ export const CIRCUITS = [
       for (const x of [-40, -18, 4]) K.qp(x, 191.4, 0, 16, 9, 0xf4f4ee);
       for (let k = 0; k < 5; k++) { const x = -50 + k * 15; box(10, 14 - k * 1.5, 3, 0xf8f8f4, x, 7, 215 + k * 2, true, .3); }
       box(90, 3, 30, 0xc8a080, -18, 1.5, 222);
-      K.kick('kickA', S(K, 110, 180), 0, 9, 7, 2.2);
+      K.kick('kickA', S(K, 110, 180), 0, 10, 8, 2.8);
       K.rail('railB', S(K, 195, 140), S(K, 198, 62), 4.5, 1.1, { wave: .6, waves: 2 });
       // ferris en la bahía, la ciudad al norte y parques al oeste
       const fer = [];
@@ -366,15 +375,16 @@ export const CIRCUITS = [
     } },
 
   // ================= 8 · ALPES =================
-  { id: 'alpes', name: 'ALPES', kana: 'アルプス', lat: 46, lon: -94, look: 'GOLDEN HOUR', gp: 'GP ALPES', tune: { sun: [0xffa898, 2.5, -140, 40, 40], fog: [0xe8c0cc, 130, 640], hemi: [0xffe4ec, 0x6a6ab0, 1.3], sky: [[.98, .74, .7], [.8, .66, .82], [.3, .32, .66], [1, .8, .6], [1, .8, .6]] }, lamps: { col: 0xffd890, every: 40 }, grip: .62, dash: false,
+  { id: 'alpes', gold: 139, rivalK: 1.15, name: 'ALPES', kana: 'アルプス', lat: 46, lon: -94, look: 'GOLDEN HOUR', gp: 'GP ALPES', tune: { sun: [0xffa898, 2.5, -140, 40, 40], fog: [0xe8c0cc, 130, 640], hemi: [0xffe4ec, 0x6a6ab0, 1.3], sky: [[.98, .74, .7], [.8, .66, .82], [.3, .32, .66], [1, .8, .6], [1, .8, .6]] }, lamps: { col: 0xffd890, every: 40 }, grip: .62, dash: false,
     desc: 'PUERTO NEVADO AL ATARDECER, CON LA NIEVE ROSA: POCO AGARRE, CABLES DEL TELEFÉRICO SOBRE LA CARRETERA Y UN TRAMPOLÍN DE SALTOS DE ESQUÍ EN LA BAJADA.',
     col: { ground: 0xeef2f8, road: 0x8a90a0, side: 0xe0e6ee, kerb: [0xd83a4a, 0xf4f4f8], skirt: 0x7a7e8a, line: 0xd8dce4, kick: 0xb8c0cc },
+    auto: { pat: { kr: 2, bk: 2, dk: 1, wr: 1, fb: 1 }, deco: (K, p) => { K.box(1.8, 1.6, 1.8, 0xf4f8fc, p.x, p.y + .8, p.z, false); K.box(1.2, 1.1, 1.2, 0xf4f8fc, p.x, p.y + 2.1, p.z, false); K.box(.3, .2, .5, 0xff8a30, p.x, p.y + 2.2, p.z + .7, false); K.box(1, .5, 1, 0x2a2a3a, p.x, p.y + 2.9, p.z, false); } },   // muñecos de nieve
     corners: [[-215, 220, 26, 0], [200, 220, 24, 4], [200, 120, 24, 10], [-120, 120, 24, 16], [-120, 20, 24, 22], [200, 20, 24, 28], [200, -200, 28, 34], [-215, -200, 28, 30]],
     start: [-60, 220],
     build(K) {
       const { box, solid } = K;
       // atajo: barra que corta la última curva de la cima
-      K.cut('atajo', [200, -28], [30, -200]);
+      K.cut('atajo', [200, -28], [30, -200], { sup: { every: 28, f: (K, x, z, h) => { const [ax, az] = away(K, x, z), bx = x + ax * 3.2, bz = z + az * 3.2; K.box(1.2, h + 3.2, 1.2, 0x5a5e6a, bx, (h + 3.2) / 2, bz); K.box(.5, .5, 4, 0x5a5e6a, (x + bx) / 2, h + 3, (z + bz) / 2, false, Math.atan2(ax, az)); K.box(.12, 3, .12, 0x3a3e4a, x, h + 1.6, z, false); } } });   // torres de telesilla
       // cables del teleférico: salto y cable sin postes sobre la carretera, con torres y cabinas que suben
       const cable = (id, x, z, dir) => {
         const sk = S(K, x, z), kp = K.P(sk); K.kick(null, sk, 0, 8, 6, 2);
@@ -393,7 +403,7 @@ export const CIRCUITS = [
       for (let k = 0; k < 6; k++) box(6, 3, 8, 0x8a6a4a, jp.x - 18, jp.y + 2 + k * 3, jp.z - 14 - k * 5);
       box(4, jp.y + 22, 4, 0x6a5a4a, jp.x - 18, (jp.y + 22) / 2, jp.z - 44); solid(jp.x - 18, jp.z - 30, 8, 40, jp.y + 20);
       K.rail('railA', S(K, 10, 220), S(K, 90, 220), -4.5, 1);
-      K.kick('kickS', S(K, 60, -200), 0, 9, 7, 2.2);
+      K.kick2('kickS', S(K, 60, -200) - 3, 1);
       K.rail('railH', S(K, 200, -40), S(K, 200, -150), 4.5, 1.1, { wave: .5, waves: 2 });
       // el monte: roca y nieve bajo la carretera, pinos nevados, chalés con luz y picos al fondo
       K.fill((x0, x1, z0, z1, d, p) => {
@@ -407,9 +417,10 @@ export const CIRCUITS = [
     } },
 
   // ================= 9 · GRAN MURALLA =================
-  { id: 'muralla', name: 'GRAN MURALLA', kana: '万里の長城', lat: -6, lon: -58, look: 'NIEBLA ESPESA', gp: 'GP GRAN MURALLA', tune: { fog: [0xd0c4b4, 22, 230], hemi: [0xf0e4d8, 0x8a7c70, 1.6], sky: [[.84, .78, .72], [.8, .76, .72], [.72, .7, .7], [.9, .84, .76], [.9, .84, .76]] }, lamps: { col: 0xff4a32, every: 30, h: 5, post: 0x5a2a20, lantern: true, pool: .24 }, side: .8, dash: false,
+  { id: 'muralla', gold: 114, name: 'GRAN MURALLA', kana: '万里の長城', lat: -6, lon: -58, look: 'NIEBLA ESPESA', gp: 'GP GRAN MURALLA', tune: { fog: [0xd0c4b4, 22, 230], hemi: [0xf0e4d8, 0x8a7c70, 1.6], sky: [[.84, .78, .72], [.8, .76, .72], [.72, .7, .7], [.9, .84, .76], [.9, .84, .76]] }, lamps: { col: 0xff4a32, every: 30, h: 5, post: 0x5a2a20, lantern: true, pool: .24 }, side: .8, dash: false,
     desc: 'POR ENCIMA DE LA MURALLA ENTRE LA NIEBLA Y LOS FAROLILLOS: ALMENAS CON BARRA, TORRES CON TEJADO PARA ATAJAR Y TRAMOS ROTOS SOBRE EL VACÍO.',
     col: { ground: 0x7aa860, road: 0x9a8a78, side: 0x8a7a68, kerb: [0xb8a890, 0x8a7a68], line: 0xb0a088, skirt: 0xa89880, kick: 0xa89880 },
+    auto: { pat: { fb: 2, rr: 2, hl: 1, kr: 1 }, deco: (K, p) => { K.box(.5, 3, .5, 0x8a2a20, p.x, p.y + 1.5, p.z, false); K.glowBox(.9, 1.2, .9, 0xff4a32, p.x, p.y + 3.4, p.z); } },   // farolillos (solo donde la muralla toca el suelo)
     corners: [[-210, 170, 30, 8], [-40, 215, 30, 14], [150, 170, 28, 20], [205, 30, 26, 26], [110, -80, 24, 20], [180, -210, 26, 14], [-60, -210, 28, 10], [-120, -60, 24, 16], [-210, -70, 26, 10]],
     start: [-210, 10], gaps: [[180, 100, 14], [-92, -130, 12]], barrier: { col: 0xa89880, h: 1.25, merlon: true },
     build(K) {
@@ -417,16 +428,16 @@ export const CIRCUITS = [
       const gapS = [[180, 100, 14], [-92, -130, 12]].map(([x, z, l]) => [S(K, x, z), l]);
       const towers = [[60, -210, 'x'], [-210, 110, 'z']].map(([x, z, ax]) => ({ x, z, ax, s: S(K, x, z) }));
       // atajo: barra por fuera de la muralla, de la diagonal del este a la recta del sur (alta para pasar por encima de la torre)
-      K.cut('atajo', [143, -42], [-7, -210], { arch: 24 });
+      K.cut('atajo', [143, -42], [-7, -210], { arch: 24, sup: { every: 18, f: (K, x, z, h) => { const [ax, az] = away(K, x, z); K.box(.5, h - .3, .5, 0x8a2a20, x, (h - .3) / 2, z); K.box(.12, 1, .12, 0x5a2a20, x + ax * 1.2, h - 1, z + az * 1.2, false); K.glowBox(.9, 1.2, .9, 0xff4a32, x + ax * 1.2, h - 2, z + az * 1.2); K.box(1.1, .2, 1.1, 0x3a1a10, x + ax * 1.2, h - 1.3, z + az * 1.2, false); } } });   // postes lacados con farolillos
       // tramos rotos: salto obligatorio antes de cada hueco, con acelerador delante (no hay forma de quedarse corto)
-      gapS.forEach(([s, l], i) => { K.pad(s - l / 2 - 25, { v: 36 }); K.kick('roto' + i, s - l / 2 - 9, 0, 9, 7, 2.2, { all: true }); });
+      gapS.forEach(([s, l], i) => { K.pad(s - l / 2 - 25, { v: 38 }); K.kick('roto' + i, s - l / 2 - 9, 0, K.HW * 2 - 1, 7, 2.6, { all: true }); });   // de lado a lado: nadie la esquiva sin querer
       // torres: muros a los lados (paso por debajo) y tejado-losa encima con salto en el carril izquierdo para atajar por arriba
       towers.forEach((t, i) => {
         const y = K.P(t.s).y, ax = t.ax === 'x';
         for (const sd of [-1, 1]) { const ox = ax ? 0 : sd * (HWS + 2.5), oz = ax ? sd * (HWS + 2.5) : 0; solid(t.x + ox, t.z + oz, ax ? 14 : 5, ax ? 5 : 14, y + 10); box(ax ? 14 : 5, y + 10, ax ? 5 : 14, 0xa89880, t.x + ox, (y + 10) / 2, t.z + oz); }
         const top = y + 6; solid(t.x, t.z, ax ? 14 : HWS * 2 + 10, ax ? HWS * 2 + 10 : 14, top, { floor: true, y0: top - 1.2 }); box(ax ? 14 : HWS * 2 + 10, 1.2, ax ? HWS * 2 + 10 : 14, 0x9a8a70, t.x, top - .6, t.z);
         box(ax ? 14.4 : HWS * 2 + 10.4, .8, ax ? HWS * 2 + 10.4 : 14.4, 0x6a3a2a, t.x, top + 3, t.z, false);
-        K.kick('torre' + i, t.s - 26, 4, 5, 11, 4.5);
+        K.kick('torre' + i, t.s - 26, 3, 5, 11, 4.5);   // a 3 m del centro: entre la rampa y las almenas quedan más de 3 m de paso
       });
       // almenas: la barrera de la muralla (race.js, def.barrier) es un parapeto de piedra con merlones y barra encima
       // colinas verdes bajo la muralla, árboles y montes en la niebla
