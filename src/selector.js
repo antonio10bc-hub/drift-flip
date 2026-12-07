@@ -1,20 +1,18 @@
 // Drift Flip · MUNDO: pantalla para elegir mapa. Un globo terráqueo voxel estilizado (en la propia escena del juego, muy lejos de la ciudad)
-// con un diorama de cada mapa sobre su peana en un punto del globo. Solo salen los mapas que se juegan (CIUDAD y AEROPUERTO); los demás
-// (feria, puerto de montaña, cantera, isla volcánica) tienen ya su diorama y sus datos, pero no aparecen hasta que existan.
-// Al elegir, el globo gira hasta poner delante el diorama. Todo tiene vida: tráfico, ballena, avión, noria, volcán, nubes que orbitan.
+// con un diorama de cada mapa sobre su peana en un punto del globo: primero la CIUDAD y después los 9 circuitos del mundo (src/circuits.js),
+// cada uno con su trazado en miniatura y lo que lo hace reconocible. El aeropuerto y las islas PRÓXIMAMENTE (feria, puerto de montaña,
+// cantera, isla volcánica) guardan su diorama aquí, pero no salen en el menú.
+// Al elegir, el globo gira hasta poner delante el diorama. Todo tiene vida: tráfico, ballena, globos, ferris, nubes que orbitan.
 import * as THREE from 'three';
+import { CIRCUITS, TRACK } from './circuits.js?v=1';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
 export const ISLANDS = [
   { id: 'ciudad', lat: 14, lon: -24, name: 'CIUDAD', kana: 'シティ', play: true, pos: [-40, 0, 0], w: 50, d: 44,
     desc: 'LA CIUDAD-SKATEPARK: PARQUE, CIUDAD, POLÍGONO Y PUERTO. BARRA INFINITA, GRÚA IMÁN, BALLENA Y EL GRAN BICHO.', stats: '49 PIEZAS · 4 ZONAS' },
-  { id: 'aeropuerto', lat: 10, lon: 26, name: 'AEROPUERTO', kana: 'エアポート', play: true, pos: [40, 3, 6], w: 50, d: 44,
-    desc: 'TERMINAL, LLEGADAS, HANGARES, PISTAS Y CARGA. CINTAS QUE TE LLEVAN, UN CARGUERO QUE SE CRUZA POR DENTRO Y UN AVIÓN QUE DESPEGA CONTIGO ENCIMA.', stats: '49 PIEZAS · 5 ZONAS' },
-  { id: 'feria', lat: 42, lon: 92, name: 'FERIA NOCTURNA', kana: 'ナイトフェア', play: false, pos: [-112, 12, -58], w: 32, d: 30, desc: 'MONTAÑA RUSA, NORIA Y AUTOS DE CHOQUE.', stats: 'PRÓXIMAMENTE' },
-  { id: 'touge', lat: 48, lon: -96, name: 'PUERTO DE MONTAÑA', kana: '峠', play: false, pos: [-36, 22, -112], w: 34, d: 32, desc: 'CURVAS DE HERRADURA, QUITAMIEDOS-BARRA Y UN TEMPLO EN LA CIMA.', stats: 'PRÓXIMAMENTE' },
-  { id: 'cantera', lat: -26, lon: 150, name: 'CANTERA', kana: '採石場', play: false, pos: [44, 18, -116], w: 32, d: 30, desc: 'TERRAZAS QUE BAJAN, TREN MINERO Y LA EXCAVADORA GIGANTE.', stats: 'PRÓXIMAMENTE' },
-  { id: 'volcan', lat: -30, lon: -150, name: 'ISLA VOLCÁNICA', kana: '火山島', play: false, pos: [116, 10, -60], w: 32, d: 30, desc: 'PLAYA, PUEBLO SOBRE EL AGUA, FARO Y UN VOLCÁN QUE TE LANZA AL CIELO.', stats: 'PRÓXIMAMENTE' },
-].filter(I => I.play);
+  ...CIRCUITS.map(c => ({ id: c.id, lat: c.lat, lon: c.lon, name: c.name, kana: c.kana, play: true, w: 34, d: 34, circuit: true,
+    desc: c.desc, stats: (TRACK[c.id].L / 1000).toFixed(1).replace('.', ',') + ' KM · 3 VUELTAS · 4 RIVALES' })),
+];
 
 export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }) {
   // encuadre: el diorama elegido a 38° (mirando a cámara), elegido algo más grande que el resto, y el globo desplazado en pantalla
@@ -133,6 +131,66 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, x = Math.cos(a) * 13, z = Math.sin(a) * 12; bx(g, .5, 3.4, .5, 0x8a6a4a, x, 1.7, z); bx(g, 3, .3, 1, 0x4f9a4a, x, 3.5, z, a); bx(g, 1, .3, 3, 0x67b85a, x, 3.5, z, a); }
     anim.push(t => { if (R() < .25) puff(g, rr(-1, 1), 14, -1 + rr(-1, 1), pk([0x8a8a90, 0xa0a0a8, 0x6a6a70]), 3, .6); });
   }
+  // ---------- CIRCUITOS: peana, el trazado en miniatura (con sus alturas) y lo que hace reconocible cada sitio ----------
+  function miniTrack(g, id, road, edge, k = 30 / 520) {
+    const CL = TRACK[id].CL;
+    for (let i = 0; i < CL.length; i += 7) { const p = CL[i]; if (p.gap) continue; const y = .2 + p.y * k * 1.6; bx(g, 2.2, .35, 2.2, edge, p.x * k, y, p.z * k, 0, false); bx(g, 1.4, .4, 1.4, road, p.x * k, y + .05, p.z * k, 0, false); if (p.y > 1) bx(g, .5, y, .5, 0x6a6a74, p.x * k, y / 2, p.z * k, 0, false); }
+    const p = CL[TRACK[id].startS]; bx(g, .4, 2.4, .4, 0x2a2a36, p.x * k, 1.4, p.z * k, 0, false); bx(g, 2.4, .5, .4, 0xd83a4a, p.x * k, 2.6, p.z * k, p.h, false);
+  }
+  const cars = (g, id, n = 3) => { const CL = TRACK[id].CL, k = 30 / 520; const cs = [...Array(n)].map((_, i) => { const c = dyn(g); bx(c, .8, .5, 1.4, [0xff8a30, 0x8ad8f0, 0xd83a4a, 0x5ad06a][i], 0, .5, 0); bake(c, { geo: BOX }); return c; });
+    anim.push(t => cs.forEach((c, i) => { const u = (t * 40 + i * CL.length / n) % CL.length | 0, p = CL[u]; c.position.set(p.x * k, .4 + p.y * k * 1.6, p.z * k); c.rotation.y = p.h; })); };
+  function costa(g) {
+    rock(g, 34, 34, 0xd8ccb0); bx(g, 34, .4, 9, 0x2a90c8, 0, .05, 13, 0, false); miniTrack(g, 'costa', 0x4a4a56, 0xe8dcc0); cars(g, 'costa');
+    for (const x of [-3, -1.4, .2, 1.8]) { bx(g, 1.4, .6, .6, 0xf8f8f4, x, .4, 10.2); }
+    for (let k = 0; k < 10; k++) { const x = rr(-15, 15), z = rr(-15, 6); if (Math.abs(x) < 9 && Math.abs(z) < 9) continue; const h = rr(1, 2.6); bx(g, 2, h, 2, pk([0xf2d0a0, 0xe8b090, 0xf0c8c8, 0xf4e4c0]), x, h / 2, z); bx(g, 2.2, .3, 2.2, 0xc0603a, x, h + .15, z, 0, false); }
+    bx(g, 1, 4, 1, 0xf4f4f4, 14, 2, 14); bx(g, 1.1, .8, 1.1, 0xd83a4a, 14, 3.6, 14, 0, false);
+  }
+  function tokio(g) {
+    rock(g, 34, 34, 0x3a3a4a); bx(g, 34, .4, 5, 0x1a2a4a, 0, .05, 15, 0, false); miniTrack(g, 'tokio', 0x34343e, 0x7a7a88); cars(g, 'tokio');
+    for (let k = 0; k < 16; k++) { const x = rr(-15, 15), z = rr(-15, 10); if (Math.abs(x) < 10 && Math.abs(z) < 9) continue; const h = rr(3, 9); bx(g, 1.8, h, 1.8, 0x3a3e58, x, h / 2, z); bx(g, .2, h * .6, 1, pk([0xff4fd8, 0x40e0ff, 0xf2e040]), x + 1, h / 2, z, 0, false, glow(pk([0xff4fd8, 0x40e0ff, 0xf2e040]))); }
+    for (let k = 0; k < 5; k++) bx(g, 2 - k * .3, 2.4, 2 - k * .3, k % 2 ? 0xf4f4f4 : 0xe8402e, -14, 1.2 + k * 2.4, -14);
+  }
+  function sabana(g) {
+    rock(g, 34, 34, 0xd8b860); bx(g, 14, .3, 3, 0x4a8aa0, 10, .1, 1, 0, false); miniTrack(g, 'sabana', 0xb07a48, 0xc89a60); cars(g, 'sabana');
+    for (let k = 0; k < 9; k++) { const x = rr(-15, 15), z = rr(-15, 15); bx(g, .3, 2, .3, 0x6a4a30, x, 1, z); bx(g, 2.6, .4, 2, 0x5a7a2a, x, 2.1, z, 0, false); }
+    const herd = dyn(g); for (let k = 0; k < 6; k++) bx(herd, .6, .5, 1, 0x4a4038, rr(-2, 2), .5, rr(-2, 2)); bake(herd, { geo: BOX }); anim.push(t => { herd.position.set(-1, 0, Math.sin(t * .4) * 12); });
+    bx(g, 1.2, .5, 1.6, 0x7a6a8a, 10, .3, 1); bx(g, 6, 5, 6, 0x7a6a5a, -12, 2.5, -13); bx(g, 3, 1.6, 3, 0xf4f4f8, -12, 5.6, -13, 0, false);
+  }
+  function rio(g) {
+    rock(g, 34, 34, 0x6a9a4a); bx(g, 34, .4, 5, 0x2a7aa8, 0, .05, 15, 0, false); bx(g, 34, .3, 2, 0xe8d8a0, 0, .1, 12, 0, false); miniTrack(g, 'rio', 0x4a4a56, 0xe8e0d0); cars(g, 'rio');
+    for (let k = 0; k < 18; k++) { const x = rr(6, 14), z = rr(-12, 0); bx(g, 1, rr(.8, 1.6), 1, pk([0xe86a5a, 0xf2c230, 0x5ab8e8, 0x8ad86a, 0xf4a0c0]), x, 1.2 + (z + 12) * .05, z); }
+    bx(g, 8, 1.6, 1, 0xf4f0e4, -2.5, .8, 8); const tram = dyn(g); bx(tram, 1.4, .6, .6, 0xf2c230, 0, 1.9, 8); bake(tram, { geo: BOX }); anim.push(t => { tram.position.x = -2.5 + Math.sin(t * .5) * 3; });
+    for (const [x, s] of [[8, 1.6], [13, 1]]) bx(g, 2.4 * s, 4 * s, 2.4 * s, 0x6a7a5a, x, 2 * s, 16);
+  }
+  function capadocia(g) {
+    rock(g, 34, 34, 0xe8c8a0); miniTrack(g, 'capadocia', 0x8a7a70, 0xd8b890); cars(g, 'capadocia');
+    for (let k = 0; k < 14; k++) { const x = rr(-15, 15), z = rr(-15, 15); if (Math.abs(x) < 10 && Math.abs(z) < 10) continue; const h = rr(2, 4); bx(g, 1.2, h, 1.2, 0xe0bc94, x, h / 2, z); bx(g, 1.4, .6, 1.4, 0x8a6a50, x, h + .3, z, 0, false); }
+    const bl = [0, 1, 2].map(i => { const b = dyn(g, rr(-10, 10), 9 + i * 2, rr(-10, 10)); const c = [0xd83a4a, 0xf2c230, 0x3a8ae8][i]; bx(b, 2, 1, 2, c, 0, 0, 0); bx(b, 2.6, 1.4, 2.6, 0xf4f4f4, 0, 1.2, 0); bx(b, 1.6, .8, 1.6, c, 0, 2.2, 0); bx(b, .6, .5, .6, 0x8a5a3a, 0, -1.6, 0); bake(b, { geo: BOX }); return b; });
+    anim.push(t => bl.forEach((b, i) => { b.position.y = 9 + i * 2 + Math.sin(t * .6 + i * 2) * .8; }));
+  }
+  function yucatan(g) {
+    rock(g, 34, 34, 0x4a8a3a); miniTrack(g, 'yucatan', 0x9a9488, 0x7a8a6a); cars(g, 'yucatan');
+    for (let k = 1; k <= 5; k++) bx(g, 10 - k * 1.6, 1.2, 4.5 - k * .5, k % 2 ? 0xb8b0a0 : 0xa8a090, -3.8, k * 1.2 - .6, -13.8);
+    bx(g, 1.4, 1, 1.2, 0x8a3a2a, -3.8, 6.6, -13.8);
+    for (let k = 0; k < 14; k++) { const x = rr(-15, 15), z = rr(-15, 15); if (Math.abs(x) < 10 && Math.abs(z) < 10) continue; bx(g, .3, 2, .3, 0x5a4030, x, 1, z); bx(g, 2, 1.6, 2, pk([0x2a6a2a, 0x3a7a2a]), x, 2.4, z, 0, false); }
+    bx(g, 1.6, .2, 1.6, 0x2a8ab0, -2.3, .3, 11.3, 0, false);
+  }
+  function sidney(g) {
+    rock(g, 34, 34, 0x9ab07a); bx(g, 12, .4, 12, 0x2a7ab8, -1.5, .05, -9.5, 0, false); miniTrack(g, 'sidney', 0x4a4a56, 0x8a8a90); cars(g, 'sidney');
+    for (let k = 0; k <= 12; k++) { const t = k / 12, x = 5 - t * 12.5; bx(g, 1, .4, .4, 0x8a8a98, x, 1.4 + Math.sin(t * Math.PI) * 3, -6.6, 0, false); }
+    for (let k = 0; k < 3; k++) bx(g, 1.6, 2 - k * .3, 1, 0xf8f8f4, -2 + k * 1.4, 1, 12.5, .3);
+    for (let k = 0; k < 8; k++) { const x = rr(-14, 14), z = rr(-15, 4); if (Math.abs(x) < 12 && z > -12) continue; const h = rr(2, 6); bx(g, 1.6, h, 1.6, 0x8ab0c8, x, h / 2, z); }
+  }
+  function alpes(g) {
+    rock(g, 34, 34, 0xeef2f8); miniTrack(g, 'alpes', 0x5a5e6a, 0xe0e6ee); cars(g, 'alpes');
+    for (let k = 0; k < 16; k++) { const x = rr(-15, 15), z = rr(-15, 15); bx(g, .9, 1.4, .9, 0x2a5a3a, x, .7 + Math.max(0, -z) * .06, z); bx(g, .7, .3, .7, 0xf4f8fc, x, 1.5 + Math.max(0, -z) * .06, z, 0, false); }
+    for (const [x, z, h] of [[-12, -15, 9], [4, -16, 12], [14, -14, 8]]) { bx(g, 8, h * .6, 6, 0x6a7080, x, h * .3, z); bx(g, 4, h * .4, 3, 0xf4f8fc, x, h * .8, z); }
+  }
+  function muralla(g) {
+    rock(g, 34, 34, 0x7aa860); miniTrack(g, 'muralla', 0x9a8a78, 0xa89880); cars(g, 'muralla');
+    for (let k = 0; k < 6; k++) { const x = rr(-14, 14), z = rr(-14, 14); bx(g, rr(4, 8), rr(1, 3), rr(4, 8), 0x6a9a50, x, .5, z, 0, false); }
+    for (const [x, z] of [[3.5, -12], [-12, 6.3]]) { bx(g, 2, 3, 2, 0xa89880, x, 1.6, z); bx(g, 2.3, .4, 2.3, 0x6a3a2a, x, 3.3, z, 0, false); }
+  }
   // ---------- partículas (cascada, humo, estela) ----------
   const parts = [], PM = new Map();
   function puff(p, x, y, z, c, s = 1.5, vy = .3) {
@@ -196,7 +254,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     cloudG.rotation.y = t * .03;
   });
   // ---------- dioramas: cada mapa en miniatura sobre su peana, de pie sobre la superficie del globo ----------
-  const BUILD = { ciudad: city, aeropuerto: airport, feria, touge, cantera, volcan };
+  const BUILD = { ciudad: city, aeropuerto: airport, feria, touge, cantera, volcan, costa, tokio, sabana, rio, capadocia, yucatan, sidney, alpes, muralla };
   const isl = ISLANDS.map((I, i) => {
     const p = spots[i], la = I.lat * D2R, lo = I.lon * D2R, g = new THREE.Group(); globe.add(g);
     const Z = new THREE.Vector3(Math.sin(la) * Math.sin(lo), -Math.cos(la), Math.sin(la) * Math.cos(lo)).normalize(), X = new THREE.Vector3().crossVectors(p, Z);   // +z del diorama: hacia el sur (abajo en pantalla)

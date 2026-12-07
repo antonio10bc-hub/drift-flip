@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal } from './car.js?v=18';
 import { makeAudio } from './audio.js?v=8';
-import { buildRace, makeRivals, nearestS, CL as RCL, RIVAL_INFO, HW as RHW } from './race.js?v=2';
+import { buildRace, makeRivals, HW as RHW } from './race.js?v=3';
+import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js?v=1';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=35';
 import { buildAirport, makeJumbo, AIR_ZONES, AIR_NAME, AIR_COL, AIR_CIRCUITS, airDistrictOf, RUNWAY } from './airport.js?v=2';
-import { makeSelector, ISLANDS } from './selector.js?v=4';
+import { makeSelector, ISLANDS } from './selector.js?v=5';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
@@ -145,12 +146,21 @@ const LOOKS = [
   ['NOCTURNO LLUVIA', { sun: [0x8090c0, .7, 60, 120, -40], rim: [0xffb060, .7], hemi: [0x5a6c90, 0x242838, 1.55], fog: [0x2a3646, 70, 440], head: [0xffe8c0, 2.5], lamp: 1, lift: .02, sat: .95, con: .22, bloom: .4, wet: 1, rain: 1, win: 1,
     sh: [.8, .88, 1.12], hi: [1.1, 1, .88], vig2: .12, sky: skyOf([.22, .28, .36], [.12, .16, .22], [.04, .05, .08], [.5, .55, .6]), sunDir: [.3, .5, -.8] }],
 ].map(([n, o]) => [n, { ...LOOK0, ...o }]);
+const NLOOK = LOOKS.length;   // los que se eligen en ajustes y como filtro; los de después son solo de algunos circuitos
+LOOKS.push(...[
+  ['LLUVIA TROPICAL', { sun: [0xd8e8d0, 1.2, -60, 120, 80], rim: [0xa8d8a0, .3], hemi: [0xc8e0c0, 0x3a5a3a, 1.5], fog: [0x8aa898, 50, 360], head: [0xfff0d0, 1.4], lamp: .5, sat: .92, con: .14, lift: .03, bloom: .18, wet: 1, rain: 1,
+    sh: [.9, .98, .96], hi: [1, 1.02, .98], inkFar: .6, sky: skyOf([.62, .7, .66], [.5, .58, .56], [.36, .42, .42], [.8, .84, .8]) }],
+  ['NOCHE NEVADA', { sun: [0x9ab0e0, 1.0, 60, 120, -40], rim: [0xb8d0ff, .6], hemi: [0xb8c8f0, 0x4a5a8a, 1.7], fog: [0x8a98c0, 60, 420], head: [0xf4f6ff, 2.2], lamp: 1, win: 1, sat: .9, con: .2, lift: .05, bloom: .3,
+    sh: [.86, .92, 1.16], hi: [1.04, 1.02, 1], vig2: .1, sky: skyOf([.42, .48, .66], [.2, .24, .42], [.06, .07, .18], [.9, .92, 1]), sunDir: [.3, .5, -.8] }],
+  ['NIEBLA DEL ALBA', { sun: [0xffd0b8, 1.5, -140, 30, 40], rim: [0xffb0c0, .5], hemi: [0xffe8e0, 0x8a7aa0, 1.5], fog: [0xf0d8d0, 40, 330], head: [0xfff0e0, .8], lamp: .3, sat: .85, con: .1, lift: .07, bloom: .16, inkA: .6, inkFar: .35,
+    sh: [.96, .94, 1.04], hi: [1.06, 1.01, .98], sky: skyOf([.98, .86, .82], [.86, .8, .86], [.62, .64, .8], [1, .9, .8]), sunDir: [-.85, .1, .5] }],
+].map(([n, o]) => [n, { ...LOOK0, ...o }]));
 const DEF_LOOK = LOOKS.findIndex(l => l[0] === 'PASTEL DE MAÑANA');   // estilo de juego por defecto
 // estilo de juego elegido en el taller (se guarda por nombre; un estilo que ya no existe vuelve al de por defecto); FILT: filtro de foto/repetición
 const OLD_NAMES = { PASTEL: 'PASTEL DE MAÑANA', 'CLÁSICO': 'ACTUAL' }, OLD_IDX = ['PASTEL', 'CLÁSICO', 'GOUACHE', 'GOLDEN HOUR', 'SYNTHWAVE', 'NOCHE NEÓN', 'MANGA', 'RISO'];
 let LOOK = DEF_LOOK, BASE = DEF_LOOK, WIN = null, LIGHTS = null;   // LIGHTS: aplica faros/pilotos/farolas del estilo (se asigna al crear el coche)   // WIN: ventanas encendidas de la ciudad (se asigna al construirla)
 try { let n = localStorage.getItem('driftflip.lookName'); if (!n && localStorage.getItem('driftflip.look') !== null) n = OLD_IDX[+localStorage.getItem('driftflip.look')];
-  n = OLD_NAMES[n] || n; const i = LOOKS.findIndex(l => l[0] === n); if (i >= 0) BASE = i; } catch {}
+  n = OLD_NAMES[n] || n; const i = LOOKS.findIndex(l => l[0] === n); if (i >= 0 && i < NLOOK) BASE = i; } catch {}
 let FILT = BASE;
 function setLook(i) {
   LOOK = i; const c = LOOKS[i][1], u = post.uniforms, k = sky.material.uniforms;
@@ -166,9 +176,9 @@ function setLook(i) {
   if (LIGHTS) LIGHTS(c);
   for (const el of document.querySelectorAll('[data-filt]')) el.textContent = 'FILTRO · ' + LOOKS[i][0];
 }
-const nextFilt = () => { FILT = (FILT + 1) % LOOKS.length; setLook(FILT); AU.sfx('ui', 'click'); };   // el último elegido se recuerda para la próxima foto/repetición
+const nextFilt = () => { FILT = (FILT + 1) % NLOOK; setLook(FILT); AU.sfx('ui', 'click'); };   // el último elegido se recuerda para la próxima foto/repetición
 setLook(BASE);
-const lookCtl = { get name() { return LOOKS[BASE][0]; }, step(d) { BASE = FILT = (BASE + d + LOOKS.length) % LOOKS.length; try { localStorage.setItem('driftflip.lookName', LOOKS[BASE][0]); } catch {} setLook(BASE); } };
+const lookCtl = { get name() { return LOOKS[BASE][0]; }, step(d) { BASE = FILT = (BASE + d + NLOOK) % NLOOK; try { localStorage.setItem('driftflip.lookName', LOOKS[BASE][0]); } catch {} setLook(BASE); } };
 
 // ---------- suelo ----------
 const TN = 32, td = new Uint8Array(TN * TN * 4);
@@ -206,6 +216,8 @@ function kicker(x, z, yaw, w, L, H, b = 0, lip = true) {
   if (lip) part(g, w + .2, .22, .3, RAIL, 0, b + H, L - .15, false, RAILM);
 }
 const slope = (x, z, yaw, w, L, H, b = 0) => kicker(x, z, yaw, w, L, H, b, false);
+// tiñe la última pieza añadida al mundo (rampa, cuarto de tubo) con el color del circuito; los labios amarillos se quedan
+function tint(c) { const g = world.children.at(-1); if (!g) return; const c2 = new THREE.Color(c).multiplyScalar(.92).getHex(); let k = 0; g.traverse(o => { if (o.isMesh && o.material !== RAILM && o.material !== HULL && o.material.isMeshToonMaterial) o.material = mat(k++ % 2 ? c : c2); }); }
 // cuarto de tubo: curva circular de radio R casi hasta la vertical, con plataforma detrás
 const qpH = (R, u) => R - Math.sqrt(R * R - u * u);
 function qp(x, z, yaw, w, R) {
@@ -1022,7 +1034,7 @@ function step(dt) {
       if (hb) tw *= 1.8; else if (S.drifting) tw *= 1.4;
       if (S.drifting && S.slip > .85) tw *= clamp((1.25 - S.slip) / .4, -.6, 1);   // contravolante automático: el derrape no se convierte en trompo
       S.w += (tw - S.w) * Math.min(1, dt * (S.drifting || hb ? 5 : 12));
-      const gt = hb ? .8 : S.drifting ? 2.3 * CAR.tune.drift : 13;   // puesta a punto: más derrape = menos agarre al cruzar
+      const gt = (hb ? .8 : S.drifting ? 2.3 * CAR.tune.drift : 13) * (RACE.on ? RACE.grip : 1);   // puesta a punto: más derrape = menos agarre al cruzar · nieve: menos agarre
       S.grip = gt < S.grip ? gt : S.grip + (gt - S.grip) * Math.min(1, dt * 2.5);
       const vl0 = vl; vl *= Math.exp(-S.grip * dt);
       if (vf > 2 && vf < VMAX * 1.05 && S.grip < 12.5) vf += Math.abs(vl0 - vl) * .6;   // al recuperar agarre, la velocidad lateral pasa a la marcha
@@ -1051,7 +1063,7 @@ function step(dt) {
     else { hitImp = Math.hypot(S.vx, S.vz); S.vx *= -.3; S.vz *= -.3; }
     if (Math.abs(S.x) > WORLD) { S.x = clamp(S.x, -WORLD, WORLD); if (Math.abs(S.vx) > 3) BWALL.uHit.value = 1; hitImp = Math.max(hitImp, Math.abs(S.vx)); S.vx *= -.4; }
     // el borde del muelle es un muro a ras de suelo; por el aire (saltos, barra del barco, cable de la grúa) se puede pasar sobre el agua
-    const zMin = AIR.on ? -466 : S.grounded && S.y < .5 ? -SOUTH_LIMIT : -470;
+    const zMin = AIR.on ? -466 : RACE.on ? -WORLD : S.grounded && S.y < .5 ? -SOUTH_LIMIT : -470;
     if (S.z > WORLD || S.z < zMin) { S.z = clamp(S.z, zMin, WORLD); if ((S.z >= WORLD || S.z <= -470) && Math.abs(S.vz) > 3) BWALL.uHit.value = 1; hitImp = Math.max(hitImp, Math.abs(S.vz)); S.vz *= -.4; }
 
     // cuarto de tubo: al cruzar la zona casi vertical sale hacia arriba y vuelve a caer en la curva
@@ -1351,6 +1363,7 @@ function splash() {   // caer al mar: chapuzón y vuelta al muelle (o a la orill
   const p = V(S.x, .3, S.z), cr = LOC.canalResp(S.x, S.z, S.vx);
   for (let i = 0; i < 34; i++) spawn(i % 3 ? 0x8ad8f0 : 0xffffff, p, V(rnd(-5, 5), rnd(6, 15), rnd(-5, 5)), rnd(.6, 1.1), rnd(.25, .5), { g: 26 });
   AU.sfx('splash'); loseCombo(); pop('¡AL AGUA!', '#fff');
+  if (RACE.on) { raceRespawn(false); S.trauma = .6; return; }
   if (cr) { placeAt(cr); S.trauma = .6; return; }
   const nx = N.last && N.last.next; if (nx && Math.hypot(nx.entry.x - S.x, nx.entry.z - S.z) < 260) { placeAt(nx.entry); S.trauma = .6; N.cur = null; N.guide = null; return; }
   S.x = clamp(S.x, -WORLD + 6, WORLD - 6); S.z = -SOUTH_LIMIT + 9; S.y = groundH(S.x, S.z); S.vx = S.vz = S.vy = S.w = 0; S.yaw = 0;
@@ -1535,106 +1548,160 @@ addEventListener('keydown', e => {
 $('mapl').addEventListener('click', e => { const z = e.target.closest('[data-z]'); if (z) goZone(z.dataset.z); });
 mpC.addEventListener('click', e => { const r = mpC.getBoundingClientRect(), X = (3.5 - (e.clientX - r.left) / r.width * 7) * CELL, Z = (3.5 - (e.clientY - r.top) / r.height * 8) * CELL, p = pieceAt(X, Z); if (p) goZone(p.idx < 0 ? 'centro' : p.zone); });
 
-// ---------- CIRCUITOS: circuito urbano con 4 rivales (escena aparte: se intercambian cajas, rampas y barras) ----------
-const RACE = { on: false, R: null, riv: null, set: null, city: null, slow: 0, idx: -1, lap: null, last: null, best: null, cps: 0, back: null };
-try { RACE.best = JSON.parse(localStorage.getItem('driftflip.circuitos') || '{}').urbano ?? null; } catch (e) {}
+// ---------- CIRCUITOS DEL MUNDO (src/circuits.js + src/race.js): carrera de 3 vueltas contra 4 rivales, cada circuito en su escena ----------
+const LAPS = 3;
+const RACE = { on: false, id: null, def: null, T: null, R: null, riv: null, set: null, city: null, slow: 0, idx: -1, lap: null, lapN: 0, go: null, cd: 0, last: null, cps: 0, back: null, grip: 1, done: null, t: 0, hitCd: 0, rec: {} };
+try { const o = JSON.parse(localStorage.getItem('driftflip.circuitos') || '{}'); for (const k in o) if (o[k] && typeof o[k] === 'object') RACE.rec[k] = o[k]; } catch (e) {}
+const saveRec = () => { try { localStorage.setItem('driftflip.circuitos', JSON.stringify(RACE.rec)); } catch (e) {} };
 const raceGroup = new THREE.Group(); raceGroup.visible = false; scene.add(raceGroup);
 const WATER = scene.children.find(o => o.isMesh && o.position.z < -600);
 const elRace = $('race');
 function swapSets(to, index = true) { const cur = { b: boxes.splice(0), s: surfs.splice(0), r: rails.splice(0) }; boxes.push(...to.b); surfs.push(...to.s); rails.push(...to.r); if (index) reindex(); else unindex(); return cur; }
-function buildRaceOnce() {
-  if (RACE.R) return;
+function buildRaceOnce(id) {
+  if (RACE.R && RACE.id === id) return;
+  if (RACE.R) {   // otro circuito: fuera el anterior (geometrías fusionadas, texturas y rivales)
+    RACE.riv.dispose();
+    raceGroup.traverse(o => { if (o.geometry && o.geometry !== BOX) o.geometry.dispose(); if (o.material?.map) o.material.map.dispose(); });
+    raceGroup.clear(); RACE.R = null;
+  }
+  const def = CIRCUIT_BY_ID[id], T = TRACK[id];
   const city = swapSets({ b: [], s: [], r: [] }, false); world = raceGroup;
-  Math.random = seeded(7331); const R = buildRace({ group: raceGroup, part, platform, kicker, slope, railPath, rails, M: CITY.M, grad }); Math.random = RAND;   // circuito siempre igual
+  seedAt('c:' + id);   // cada circuito con su semilla: siempre igual
+  const R = buildRace(def, T, { group: raceGroup, part, kicker, slope, platform, qp, railPath, rails, surfs, M: CITY.M, grad, glow, tint });
   boxes.push(...R.solid); buildRails();
-  RACE.R = R;
   RACE.riv = makeRivals(R, { group: raceGroup, makeCar, part, groundH, railAt, spawn, dust: (x, y, z) => dustRing(x, y, z, 12, 6, .5), sfx: () => {} });
-  bake(raceGroup, { geo: BOX, chunk: 160 });   // los rivales van marcados como dinámicos
+  Math.random = RAND;
+  bake(raceGroup, { geo: BOX, chunk: 160 });   // los rivales y lo que se mueve van marcados como dinámicos
+  Object.assign(RACE, { R, id, def, T, grip: def.grip ?? 1 });
   RACE.set = swapSets(city); world = cityWorld;
 }
 function clearSkids() { for (let i = 0; i < SKN; i++) skSet(i, ZERO); skLast[0] = skLast[1] = null; }
-function enterRace() {
-  buildRaceOnce();
-  if (RACE.on) { raceRespawn(true); return; }
-  RACE.back = { x: S.x, z: S.z, yaw: S.yaw };
-  RACE.city = swapSets(RACE.set); RACE.on = true;
-  cityWorld.visible = false; airGroup.visible = false; if (WATER) WATER.visible = false; raceGroup.visible = true; guide.visible = false; N.cur = N.run = N.guide = null;
-  clearSkids(); clearParts(); REC.length = 0; FXL.length = 0; elRace.hidden = false;
-  raceRespawn(true); pop('CIRCUITO URBANO', '#fff');
+function enterRace(id) {
+  if (RACE.on && RACE.id !== id) exitRace(true);
+  buildRaceOnce(id);
+  if (!RACE.on) {
+    RACE.back = { x: S.x, z: S.z, yaw: S.yaw };
+    RACE.city = swapSets(RACE.set); RACE.on = true;
+    cityWorld.visible = false; airGroup.visible = false; if (WATER) WATER.visible = false; ground.visible = false; raceGroup.visible = true; guide.visible = false; N.cur = N.run = N.guide = null;
+    elRace.hidden = false; const lets = $('lets'); if (lets) lets.hidden = true;
+  }
+  const li = LOOKS.findIndex(l => l[0] === RACE.def.look); setLook(li >= 0 ? li : BASE);   // cada circuito tiene su luz
+  clearSkids(); clearParts(); REC.length = 0; FXL.length = 0;
+  raceStart(); zoneMsg(RACE.def.name);
 }
-function exitRace() {
+function exitRace(keep = false) {
   if (!RACE.on) return;
   RACE.set = swapSets(RACE.city); RACE.on = false; RACE.slow = 0;
-  cityWorld.visible = !AIR.on; airGroup.visible = AIR.on; if (WATER) WATER.visible = !AIR.on; raceGroup.visible = false; elRace.hidden = true;
-  clearSkids(); clearParts(); REC.length = 0; FXL.length = 0;
+  cityWorld.visible = !AIR.on; airGroup.visible = AIR.on; if (WATER) WATER.visible = !AIR.on; ground.visible = true; raceGroup.visible = false; elRace.hidden = true;
+  const lets = $('lets'); if (lets) lets.hidden = AIR.on;
+  setLook(BASE); clearSkids(); clearParts(); REC.length = 0; FXL.length = 0;
+  if (keep) return;
   const b = RACE.back || (AIR.on ? AIR.A.spawn : CITY.spawn); placeAt({ x: b.x, z: b.z, yaw: b.yaw }); S.combo = null; elCombo.hidden = true;
 }
-function raceRespawn(start) {   // P: a la parrilla · O: a la pista, donde estabas
+function raceStart() {   // a la parrilla: semáforo, rivales en su sitio, vueltas a cero
   S.combo = null; elCombo.hidden = true;
-  if (start) { placeAt(RACE.R.spawn); RACE.lap = null; RACE.cps = 0; }
-  else { const p = RCL[nearestS(S.x, S.z, RACE.idx)]; placeAt({ x: p.x, z: p.z, yaw: p.h }); }
-  RACE.idx = -1; AU.sfx('ui', 'part');
+  placeAt(RACE.R.spawn); RACE.riv.grid();
+  Object.assign(RACE, { cd: 3.6, go: null, lap: null, lapN: 0, cps: 0, idx: -1, last: null, done: null, slow: 0 });
+  AU.sfx('ui', 'part');
+}
+function raceRespawn(start) {   // P: vuelve a empezar la carrera · O: a la pista, donde estabas
+  if (start) { raceStart(); return; }
+  S.combo = null; elCombo.hidden = true;
+  const CL = RACE.T.CL, n = CL.length; let i = RACE.T.near(S.x, S.z, RACE.idx); for (let k = 0; k < n && CL[i].gap; k++) i = (i + 1) % n;
+  const p = CL[(i + 2) % n]; placeAt({ x: p.x, z: p.z, yaw: p.h, y: p.y + 1 }); RACE.idx = i; AU.sfx('ui', 'part');
 }
 function raceSlow(dt) { if (!RACE.on || RACE.slow <= 0) return dt; RACE.slow -= dt; return dt * (RACE.slow > .12 ? .25 : .6); }   // cámara lenta del choque
+const ordinal = n => n + 'º';
+function raceProg() {   // metros de pista recorridos desde la salida (para la clasificación)
+  const n = RACE.T.N, i = RACE.idx < 0 ? RACE.T.near(S.x, S.z) : RACE.idx, f = ((i - RACE.R.startS) % n + n) % n;
+  return RACE.lap === null ? (f > n / 2 ? f - n : f) : RACE.lapN * RACE.R.L + f;
+}
+function racePlace() { const me = raceProg(); return 1 + RACE.riv.list.filter(r => RACE.riv.prog(r) > me).length; }
 function raceStep(dt) {
+  const R = RACE.R, CL = RACE.T.CL;
+  if (RACE.cd > 0) {   // semáforo: 3, 2, 1, ¡YA! (el coche espera en la parrilla)
+    const before = Math.ceil(RACE.cd - .6); RACE.cd -= dt; const now = Math.ceil(RACE.cd - .6);
+    const sp = R.spawn; S.x = sp.x; S.z = sp.z; S.vx = S.vz = 0;
+    if (now !== before && now >= 1) { pop(String(now), '#f2c230'); AU.sfx('ui', 'click'); }
+    if (RACE.cd <= 0) { RACE.go = simT; pop('¡YA!', '#5ad06a'); AU.sfx('turbo', 1); }
+  }
+  RACE.hitCd = Math.max(0, RACE.hitCd - dt);
   const hit = RACE.riv.collide(S, !!(S.grind || S.wall || S.lip || S.mag));
   if (hit) {
     RACE.slow = .55; S.trauma = Math.min(1, S.trauma + hit.J / 20); S.w += rnd(-1, 1) * hit.J * .05; S.compV += hit.J * .06;
     const p = V(hit.x, hit.y, hit.z); for (let i = 0; i < 26; i++) spawn(i % 3 ? 0xffe070 : 0xffffff, p, V(rnd(-8, 8), rnd(2, 9), rnd(-8, 8)), .55, .16, { g: 25, basic: true });
     AU.sfx('crash', clamp(hit.J / 16, .35, 1)); pop('¡CHOQUE CON ' + hit.r.def.name + '!', hit.r.def.col); score += Math.round(hit.J * 10);
   }
+  if (RACE.hitCd <= 0) for (const f of R.hits) {   // obstáculos vivos del circuito (los ñus): empujan y frenan
+    const h = f(S); if (!h) continue;
+    RACE.hitCd = .7; RACE.slow = .35; S.vx *= .55; S.vz *= .55; S.trauma = Math.min(1, S.trauma + .45);
+    const p = V(h.x, S.y + 1, h.z); for (let i = 0; i < 18; i++) spawn(i % 2 ? 0xd8b880 : 0xffffff, p, V(rnd(-6, 6), rnd(2, 8), rnd(-6, 6)), .6, .3, { g: 20, drag: 2 });
+    AU.sfx('crash', .5); pop(h.name, h.col); break;
+  }
   // vueltas: cruzar la meta tras pasar por los 3 puntos de control
-  const n = RCL.length, prev = RACE.idx, i = nearestS(S.x, S.z, prev); RACE.idx = i;
-  if (prev >= 0) {
-    const d = ((i - prev) % n + n) % n, st = RACE.R.startS, crossed = c => { const k = ((c - prev) % n + n) % n; return k > 0 && k <= d; };
+  const n = CL.length, prev = RACE.idx, i = RACE.T.near(S.x, S.z, prev); RACE.idx = i;
+  if (prev >= 0 && RACE.go !== null) {
+    const d = ((i - prev) % n + n) % n, st = R.startS, crossed = c => { const k = ((c - prev) % n + n) % n; return k > 0 && k <= d; };
     if (d > 0 && d < 150) {
       [.25, .5, .75].forEach((q, b) => { if (crossed((st + Math.round(n * q)) % n)) RACE.cps |= 1 << b; });
       if (crossed(st)) {
         if (RACE.lap !== null && RACE.cps === 7) {
-          const t = simT - RACE.lap, rec = RACE.best === null || t < RACE.best; RACE.last = t;
-          if (rec) { RACE.best = t; try { const o = JSON.parse(localStorage.getItem('driftflip.circuitos') || '{}'); o.urbano = t; localStorage.setItem('driftflip.circuitos', JSON.stringify(o)); } catch (e) {} }
-          pop((rec ? '¡MEJOR VUELTA! ' : 'VUELTA ') + fmtT(t), rec ? '#ff1f3d' : '#fff'); AU.sfx('bank', 1000, rec);
+          const t = simT - RACE.lap, rc = RACE.rec[RACE.id] || (RACE.rec[RACE.id] = {}), rec = rc.lap == null || t < rc.lap; RACE.last = t; RACE.lapN++;
+          if (rec) { rc.lap = t; saveRec(); }
+          if (RACE.lapN === LAPS && !RACE.done) {   // meta: puesto y tiempo total
+            const tot = simT - RACE.go, pl = racePlace(), best = rc.total == null || tot < rc.total; RACE.done = { place: pl, total: tot };
+            if (best) rc.total = tot; if (rc.place == null || pl < rc.place) rc.place = pl; saveRec();
+            pop(pl === 1 ? '¡GANAS! ' + fmtT(tot) : ordinal(pl) + ' · ' + fmtT(tot), pl === 1 ? '#f2c230' : '#fff'); zoneMsg(pl === 1 ? '¡VICTORIA!' : 'META · ' + ordinal(pl)); AU.sfx('bank', 1000, pl === 1);
+          } else { pop((rec ? '¡MEJOR VUELTA! ' : 'VUELTA ') + fmtT(t), rec ? '#ff1f3d' : '#fff'); AU.sfx('bank', 1000, rec); if (RACE.lapN === LAPS - 1 && !RACE.done) zoneMsg('ÚLTIMA VUELTA'); }
         }
         RACE.lap = simT; RACE.cps = 0;
       }
     }
   }
-  const txt = (RACE.lap === null ? 'CRUZA LA META' : 'VUELTA ' + fmtT(simT - RACE.lap)) + ' · MEJOR ' + fmtT(RACE.best) + (RACE.last !== null ? ' · ÚLTIMA ' + fmtT(RACE.last) : '');
+  // caer al vacío (de una pista elevada o en un hueco): vuelta a la pista
+  const ty = CL[i].y;
+  if (ty > 2.5 && ((S.grounded && S.y < ty - 3) || S.y < ty - 30)) { pop('¡AL VACÍO!', '#fff'); loseCombo(); raceRespawn(false); }
+  const txt = RACE.cd > 0 ? 'PREPARADOS…' : RACE.done ? 'META · ' + ordinal(RACE.done.place) + ' · ' + fmtT(RACE.done.total) + ' · P REPETIR'
+    : 'VUELTA ' + Math.min(LAPS, RACE.lapN + 1) + '/' + LAPS + ' · ' + ordinal(racePlace()) + ' · ' + fmtT(RACE.go === null ? 0 : simT - RACE.go) + (RACE.last !== null ? ' · ÚLTIMA ' + fmtT(RACE.last) : '');
   if (elRace.textContent !== txt) elRace.textContent = txt;
 }
 function drawRaceMini() {
-  const RR = 170, sc = MMS / (2 * RR), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), o = MMS / 2, x = mmX;
+  const CL = RACE.T.CL, RR = 170, sc = MMS / (2 * RR), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), o = MMS / 2, x = mmX;
   const P = (X, Z) => { const dx = X - S.x, dz = Z - S.z; return [o + (-dx * fz + dz * fx) * sc, o - (dx * fx + dz * fz) * sc]; };
   x.clearRect(0, 0, MMS, MMS); x.fillStyle = 'rgba(15,15,27,.78)'; x.fillRect(0, 0, MMS, MMS);
-  x.lineJoin = x.lineCap = 'round'; x.beginPath(); for (let i = 0; i <= RCL.length; i += 4) { const p = RCL[i % RCL.length], [a, b] = P(p.x, p.z); i ? x.lineTo(a, b) : x.moveTo(a, b); }
+  x.lineJoin = x.lineCap = 'round'; x.beginPath(); for (let i = 0; i <= CL.length; i += 4) { const p = CL[i % CL.length], [a, b] = P(p.x, p.z); i ? x.lineTo(a, b) : x.moveTo(a, b); }
   x.closePath(); x.strokeStyle = '#5a5a6a'; x.lineWidth = RHW * 2 * sc + 2; x.stroke();
   x.strokeStyle = 'rgba(242,194,48,.85)'; x.lineWidth = 1.4;
   for (const r of rails) { x.beginPath(); r.segs.forEach((g, k) => { const [a, b] = P(g.ax, g.az); k ? x.lineTo(a, b) : x.moveTo(a, b); const [c, d] = P(g.ax + g.dx * g.len, g.az + g.dz * g.len); x.lineTo(c, d); }); x.stroke(); }
-  { const p = RCL[RACE.R.startS], [a, b] = P(p.x, p.z); x.fillStyle = '#f4f4e8'; x.fillRect(a - 3, b - 3, 6, 6); }
+  { const p = CL[RACE.R.startS], [a, b] = P(p.x, p.z); x.fillStyle = '#f4f4e8'; x.fillRect(a - 3, b - 3, 6, 6); }
   for (const r of RACE.riv.list) { const [a, b] = P(r.x, r.z); x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = r.def.col; x.fill(); x.strokeStyle = '#0f0f1b'; x.lineWidth = 2; x.stroke(); }
   x.beginPath(); x.moveTo(o, o - 7); x.lineTo(o + 5, o + 5); x.lineTo(o - 5, o + 5); x.closePath(); x.fillStyle = '#f4f4e8'; x.fill(); x.strokeStyle = '#0f0f1b'; x.lineWidth = 2; x.stroke();
-  const txt = 'CIRCUITO URBANO'; if (mmT.textContent !== txt) mmT.textContent = txt;
+  const txt = RACE.def.name; if (mmT.textContent !== txt) mmT.textContent = txt;
 }
-// menú CIRCUITOS: a la derecha del Taller (se oculta si abres MIS COCHES)
+// menú CIRCUITOS (TAB): los 9 circuitos con su trazado y récords; en el mapa de la ciudad va a la derecha del mapa
 const circEl = document.createElement('div'); circEl.id = 'circ'; circEl.className = 'hud box'; circEl.hidden = true; document.body.append(circEl);
-const circThumb = (() => {
-  const cv = document.createElement('canvas'); cv.width = 220; cv.height = 150; const x = cv.getContext('2d'), k = 140 / 440, P = p => [110 - p.x * k, 75 - p.z * k * .95];
-  x.fillStyle = '#1c1c2c'; x.fillRect(0, 0, 220, 150); x.lineJoin = 'round'; x.beginPath(); RCL.forEach((p, i) => { const [a, b] = P(p); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath();
-  x.strokeStyle = '#0f0f1b'; x.lineWidth = 9; x.stroke(); x.strokeStyle = '#e8c870'; x.lineWidth = 4; x.stroke();
-  const [a, b] = P(RCL[20]); x.fillStyle = '#d83a4a'; x.fillRect(a - 4, b - 6, 8, 12); return cv.toDataURL();
-})();
+const circThumb = {};
+function thumbOf(id) {
+  if (circThumb[id]) return circThumb[id];
+  const CL = TRACK[id].CL, cv = document.createElement('canvas'); cv.width = 108; cv.height = 72; const x = cv.getContext('2d'), k = 64 / 500, P = p => [54 - p.x * k, 36 - p.z * k * .95];
+  x.fillStyle = '#1c1c2c'; x.fillRect(0, 0, 108, 72); x.lineJoin = 'round'; x.beginPath(); CL.forEach((p, i) => { const [a, b] = P(p); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath();
+  x.strokeStyle = '#0f0f1b'; x.lineWidth = 6; x.stroke(); x.strokeStyle = '#e8c870'; x.lineWidth = 2.5; x.stroke();
+  const [a, b] = P(CL[TRACK[id].startS]); x.fillStyle = '#d83a4a'; x.fillRect(a - 3, b - 3, 6, 6); return circThumb[id] = cv.toDataURL();
+}
 function renderCirc() {
-  circEl.innerHTML = '<h2>CIRCUITOS</h2>'
-    + `<div class="cc${RACE.on ? ' on' : ''}"><img alt="" src="${circThumb}"><b>URBANO</b><small>${(RCL.L / 1000).toFixed(1).replace('.', ',')} KM · 4 RIVALES · VUELTAS SIN FIN</small><small>MEJOR VUELTA ${fmtT(RACE.best)}</small>`
-    + `<button data-go="1">${RACE.on ? 'VOLVER A LA PARRILLA' : 'CORRER'}</button></div>`
-    + (RACE.on ? `<button class="ex" data-exit="1">${AIR.on ? 'VOLVER AL AEROPUERTO' : 'VOLVER A LA CIUDAD'}</button>` : '')
-    + `<p>ENTRAS CON LA CARRERA EN MARCHA<br>P PARRILLA · O VOLVER A LA PISTA${RACE.on ? ' · TAB CERRAR' : ''}</p>`;
+  circEl.innerHTML = "<h2>CIRCUITOS</h2>" + WORLD_CIRCUITS.map(c => {
+    const r = RACE.rec[c.id] || {};
+    return `<div class="cr${RACE.on && RACE.id === c.id ? ' on' : ''}" data-go="${c.id}"><img alt="" src="${thumbOf(c.id)}"><span><b>${c.name}</b><small>${r.total != null ? 'MEJOR ' + fmtT(r.total) + (r.place ? ' · ' + ordinal(r.place) : '') : (TRACK[c.id].L / 1000).toFixed(1).replace('.', ',') + ' KM · ' + LAPS + ' VUELTAS'}</small></span></div>`;
+  }).join('')
+    + (RACE.on ? `<button class="ex" data-exit="1">VOLVER A LA CIUDAD</button>` : '')
+    + `<p>P REPETIR CARRERA · O VOLVER A LA PISTA${RACE.on ? ' · TAB CERRAR' : ''}</p>`;
 }
 function closeGarage() { garageEl.close(); mapEl.hidden = true; circEl.hidden = true; for (const k in pressed) pressed[k] = false; }
 function showCirc(on) { if (on) { (RACE.on ? document.body : mapEl.querySelector('.mg')).append(circEl); renderCirc(); } circEl.hidden = !on; }
 circEl.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.go) { closeGarage(); enterRace(); } else if (b.dataset.exit) { closeGarage(); exitRace(); }
+  const g = e.target.closest('[data-go]'), b = e.target.closest('button');
+  if (g) { closeGarage(); enterRace(g.dataset.go); MAP_ID = g.dataset.go; try { localStorage.setItem('driftflip.mundo', MAP_ID); } catch (e) {} }
+  else if (b?.dataset.exit) { closeGarage(); exitRace(); MAP_ID = 'ciudad'; try { localStorage.setItem('driftflip.mundo', MAP_ID); } catch (e) {} zoneMsg('CIUDAD'); }
 });
 
 // ---------- bucle ----------
@@ -1864,7 +1931,7 @@ function makeSign(p, i, grp) {
 // ================= LOCURAS 2 (src/locuras2.js): puente levadizo, ballena, dirigible, monorraíl, torre giratoria y barrio pinball =================
 seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors: CITY.anchors, addCombo, showTrick, pop,
   sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S });
-const inWater = (x, z) => !RACE.on && !AIR.on && LOC.water(x, z);   // mar y canal del puerto
+const inWater = (x, z) => RACE.on ? RACE.T.water(x, z) : !AIR.on && LOC.water(x, z);   // mar y canal del puerto · agua de los circuitos
 function extrasReset() { if (!EX) return; for (const s of [...EX.signs, ...AIR.signs]) if (s.broken) { s.broken = false; s.g.visible = true; } }
 seedAt('g:ex'); EX = (() => {
   const busy = (x, z, r) => boxes.some(b => Math.abs(b.x - x) < b.hw + r && Math.abs(b.z - z) < b.hd + r)
@@ -2109,7 +2176,7 @@ function enterMap(id) {   // cambia de mapa: intercambia cajas, rampas y barras,
 // ================= MAPA DEL MUNDO (src/selector.js): al empezar y con Z, globo voxel con un diorama de cada mapa para elegir dónde conducir =================
 const selEl = $('sel'), selFl = $('selfl');
 const SEL = makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad });
-try { const m = localStorage.getItem('driftflip.mundo'); if (m === 'aeropuerto' || m === 'ciudad') MAP_ID = m; } catch (e) {}
+try { const m = localStorage.getItem('driftflip.mundo'); if (CIRCUIT_BY_ID[m]) MAP_ID = m; } catch (e) {}
 let selFirst = true;
 SEL.card = (I, i, nope) => {
   const c = selEl.querySelector('.card'); c.classList.toggle('lock', !I.play);
@@ -2140,9 +2207,11 @@ function closeSel() { for (const k in pressed) pressed[k] = false; for (const k 
 function SEL_BACK() { closeSel(); running = true; }
 SEL.onBack = SEL_BACK;
 SEL.onPick = id => {
-  const same = id === MAP_ID && !selFirst; closeSel(); if (!same || selFirst) enterMap(id);
+  const same = id === MAP_ID && !selFirst, circ = CIRCUIT_BY_ID[id]; closeSel();
+  if (circ) { if (!same || !RACE.on) enterRace(id); MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {} }   // circuito: carrera desde la parrilla
+  else if (!same || selFirst || RACE.on) enterMap(id);
   selFl.classList.remove('go'); void selFl.offsetWidth; selFl.classList.add('go');
-  AU.init(); zoneMsg(id === 'aeropuerto' ? 'AEROPUERTO' : 'CIUDAD');
+  AU.init(); zoneMsg(circ ? circ.name : 'CIUDAD');
   if (selFirst) { selFirst = false; start.hidden = false; fitStart(); } else running = true;
 };
 function selStep(dt) { const p = SEL.step(dt); selFl.style.opacity = p > .55 ? ((p - .55) / .45).toFixed(3) : ''; }
@@ -2169,7 +2238,11 @@ function frame(now) {
   }
   else { camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, .8, S.z); car.position.set(S.x, 0, S.z); sky.position.copy(camera.position); }
   if (!RP && !PH && !(hitstop > 0) && !RACE.on && !SEL.on) { if (AIR.on) AIR.J.update(dt, running && garageEl.hidden && !GR.on); else { TRAFFIC.update(dt, running ? S : null); loco(dt, running && garageEl.hidden && !GR.on); } }
-  if (RACE.on && !RP && !PH && !(hitstop > 0) && mapEl.hidden && setEl.hidden) RACE.riv.update(RACE.slow > 0 ? dt * .3 : dt);
+  if (RACE.on && !RP && !PH && !(hitstop > 0) && mapEl.hidden && setEl.hidden && running && garageEl.hidden && !GR.on) {
+    const rdt = RACE.slow > 0 ? dt * .3 : dt; RACE.t += rdt;
+    if (RACE.cd <= 0) RACE.riv.update(rdt);
+    for (const f of RACE.R.anim) f(RACE.t, rdt, RACE.riv.list);   // lo que se mueve en el circuito (hipopótamos, ñus, globos, tranvía…)
+  }
   updParts(PH || (hitstop > 0 && !RP) ? 0 : RACE.slow > 0 ? dt * .3 : dt);
   carFx(dt);
   if (running) audioFrame(dt);

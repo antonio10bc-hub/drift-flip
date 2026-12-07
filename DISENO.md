@@ -151,7 +151,32 @@ Aprendido del aeropuerto v=64, que se sentía plano y lleno.
 2. **Cola doble:** las derivas van en las puntas del estabilizador para dejar libre la línea del lomo.
 3. **El avión que se mueve se espera:** el avión de carga para 20 s en la cabecera, con un camión escalera pegado al ala y una rampa de embarque hidráulica detrás de la cola. La rampa está plana mientras el avión pasa por encima y sube cuando para.
 
-## 16. Estilo visual
+## 16. Circuitos del mundo
+
+El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js](src/circuits.js), motor común en [src/race.js](src/race.js)). El aeropuerto queda guardado en el código, pero ya no sale en el menú, y el circuito urbano se ha quitado.
+
+1. **Un circuito es un trazado cerrado**, definido por esquinas `[x, z, radio, altura]` en orden de marcha. Una esquina alineada con sus vecinas es un punto de paso y solo sirve para dar altura (la escalinata de la pirámide, el tablero del puente). Todo cabe en ±250 m.
+2. **Carrera de 3 vueltas contra 4 rivales**, con salida en parrilla y semáforo, puesto en directo y récord de tiempo total y de vuelta por circuito. P vuelve a empezar la carrera y O vuelve a la pista.
+3. **Cada circuito tiene su luz** (un estilo de §17.2, que puede ser propio: lluvia tropical, noche nevada, niebla del alba) y **su mecánica estrella, que no se repite en otro circuito**:
+
+   | Circuito | Mecánica estrella | Gran momento |
+   |---|---|---|
+   | Costa Azul | Túnel con muros de wallride | Yates en fila desde el pantalán |
+   | Tokio Bahía | Guardarraíles que son barras de 360 m | Bajada por el parking de neón |
+   | Sabana | Ñus que cruzan la pista (obstáculos vivos) | Río saltado sobre los lomos de los hipopótamos |
+   | Río | Tejados de la favela como cajones | Los arcos con su tranvía |
+   | Capadocia | Chimeneas de roca de pilar en pilar | Cestas de globo flotando sobre la pista |
+   | Yucatán | Lianas: cables sin postes | La pirámide y el salto del cenote |
+   | Sídney | Los dos arcos del puente, que se grindan | Conchas blancas como cuartos de tubo |
+   | Alpes | Nieve: poco agarre (`grip`) | Cables del teleférico y trampolín de esquí |
+   | Gran Muralla | Almenas que son barras-quitamiedos | Torres con tejado para atajar y tramos rotos |
+
+4. **Los elementos se colocan a lo largo de la pista** (`K.kick`, `K.rail` y `K.route` con `s` en metros): en rectas, a más de 60 m de la meta y a más de 70 m entre ellos. Cada rival toma uno sí y otro no; los saltos sobre huecos (`all`) los toman todos.
+5. **La pista elevada es una cadena de tramos de rampa** de 4 m girados que hacen de suelo, con pared o pilares hasta el suelo. Caer de ella o meterse en un hueco te devuelve a la pista; caer al agua, también.
+6. **Lo que se mueve en un circuito es una caja dinámica** (`dyn`): hipopótamos, cestas de globo y tranvía son losas que suben, bajan o van y vienen; los ñus empujan y frenan.
+7. **Cada circuito tiene su semilla** (`c:` + id) y su diorama en el globo con el trazado real en miniatura.
+
+## 17. Estilo visual
 
 1. **Voxel toon con contorno de tinta**, render pixelado a baja resolución y paleta pastel de mañana por defecto.
 2. **Los estilos solo son horas del día y tiempo atmosférico** (los estilos artísticos se quitaron).

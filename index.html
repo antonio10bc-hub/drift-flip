@@ -156,6 +156,12 @@ body.replay #tflash,body.replay #tlines{display:none}
 #set .lk{display:grid;grid-template-columns:150px 36px 1fr 36px;gap:8px;align-items:center;font-size:10px;margin:5px 0}#set .lk output{text-align:center}#set .lk button{padding:0}
 #circ button:hover{border-color:var(--yellow)}#circ button.ex{width:100%;margin:8px 0 0;color:var(--pink)}
 #circ p{margin:8px 0 0;font-size:9px;color:#a8acb8;line-height:1.5}
+#circ{max-height:88vh;overflow:auto}
+#circ .cr{display:flex;gap:7px;align-items:center;border:2px solid #3a3a52;background:#1c1c2c;padding:3px;margin:0 0 4px;cursor:pointer}
+#circ .cr img{width:54px;height:36px;image-rendering:pixelated;flex:none}#circ .cr span{display:flex;flex-direction:column;gap:2px;min-width:0}
+#circ .cr b{font-weight:400;font-size:12px}#circ .cr small{font-size:9px;opacity:.8}
+#circ .cr:hover{border-color:var(--yellow)}#circ .cr.on{border-color:var(--yellow)}
+body #circ .cr{background:#fff;border-color:var(--ink)}body #circ .cr b{color:var(--red)}body #circ .cr small{color:var(--ink)}body #circ .cr.on,body #circ .cr:hover{border-color:var(--red);box-shadow:0 0 0 2px var(--red)}
 /* ===== estilo MANGA TUNER: blanco y negro + rojo, contorno tinta, katakana, trama ===== */
 .hud{color:#fff;text-shadow:none;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;letter-spacing:.02em}
 .box{background:var(--paper);color:var(--ink);border:3px solid var(--ink);-webkit-text-stroke:0;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
@@ -393,8 +399,8 @@ body.sel .hud,body.sel #tc,body.sel #keys{display:none!important}
 </div>
 <div id="selfl"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
-<script type="module" src="src/game.js?v=72"></script>
-<script type="module" src="src/touch.js?v=72"></script>
+<script type="module" src="src/game.js?v=73"></script>
+<script type="module" src="src/touch.js?v=73"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>
