@@ -200,6 +200,39 @@ export function buildRace(def, TR, H) {
     if (must) for (let k = 0; k < 3; k++) for (let c = -1; c <= 1; c++) for (const sd of [-1, 1]) at(-5 - k * 4, c * w / 3 + sd * .75, b + .1, .4, .06, 2.6, k === 1 ? 0xff1f3d : YEL, -sd * .62);
   };
   const beacons = s => { for (const sd of [-1, 1]) { const q = P(s, sd * (HWS + 1)); box(.4, 5, .4, 0x15151f, q.x, q.y + 2.5, q.z); glowBox(1, 1.4, 1, YEL, q.x, q.y + 5.6, q.z); } };
+  // ---- atajos con mecánica propia (DISENO.md §18.5): su propia línea, un punto por metro, de la orilla de la pista en s0 a la orilla en s1 ----
+  const cutLine = (s0, s1, off0, off1, kk) => {
+    const A = P(s0, off0), B = P(s1, off1), ch = Math.hypot(B.x - A.x, B.z - A.z), c = ch * kk;
+    const Q = [[A.x, A.z], [A.x + A.dx * c, A.z + A.dz * c], [B.x - B.dx * c, B.z - B.dz * c], [B.x, B.z]];
+    const bz = t => { const u = 1 - t; return [0, 1].map(j => u * u * u * Q[0][j] + 3 * u * u * t * Q[1][j] + 3 * u * t * t * Q[2][j] + t * t * t * Q[3][j]); };
+    const m = Math.ceil(ch * 3) + 8, dn = [], acc = [0];
+    for (let i = 0; i <= m; i++) { dn.push(bz(i / m)); if (i) acc.push(acc[i - 1] + Math.hypot(dn[i][0] - dn[i - 1][0], dn[i][1] - dn[i - 1][1])); }
+    const Lt = acc[m], n = Math.max(2, Math.round(Lt)), out = [];
+    for (let q = 0, j = 0; q <= n; q++) { const s = q * Lt / n; while (j < m - 1 && acc[j + 1] < s) j++; const f = clamp((s - acc[j]) / ((acc[j + 1] - acc[j]) || 1), 0, 1); out.push({ x: dn[j][0] + (dn[j + 1][0] - dn[j][0]) * f, z: dn[j][1] + (dn[j + 1][1] - dn[j][1]) * f, s }); }
+    for (let i = 0; i < out.length; i++) { const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], d = Math.hypot(b.x - a.x, b.z - a.z) || 1; out[i].dx = (b.x - a.x) / d; out[i].dz = (b.z - a.z) / d; out[i].h = Math.atan2(out[i].dx, out[i].dz); }
+    for (let i = 0; i < out.length; i++) out[i].k = angDiff(out[Math.min(out.length - 1, i + 4)].h, out[Math.max(0, i - 4)].h) / 8;
+    out.L = Lt; return out;
+  };
+  // banda (asfalto del tablero) y cara lateral de una línea abierta, entre los índices i0 e i1
+  const strip = (L, i0, i1, o0, o1, dy) => {
+    const pos = [], idx = [];
+    for (let i = i0; i <= i1; i++) { const p = L[i], lx = -p.dz, lz = p.dx, v = pos.length / 3; pos.push(p.x + lx * o0, p.y + dy, p.z + lz * o0, p.x + lx * o1, p.y + dy, p.z + lz * o1); if (i > i0) idx.push(v - 2, v - 1, v, v - 1, v + 1, v); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    const nr = new Float32Array(pos.length); for (let i = 1; i < nr.length; i += 3) nr[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nr, 3)); return g;
+  };
+  const face = (L, i0, i1, off, bot) => {   // bot(p): altura de abajo (el suelo o un canto fino)
+    const pos = [], idx = [];
+    for (let i = i0; i <= i1; i++) { const p = L[i], x = p.x - p.dz * off, z = p.z + p.dx * off, v = pos.length / 3; pos.push(x, p.y, z, x, bot(p), z); if (i > i0) idx.push(v - 2, v, v - 1, v - 1, v, v + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  };
+  // suelo del tablero: rampas de 3 m solapadas (como la pista elevada); list recoge las superficies (para las cestas que se mueven)
+  const deckSurf = (L, i0, i1, w, list) => {
+    for (let i = i0; i < i1; i += 3) {
+      const a = L[i], b = L[Math.min(i + 3, i1)], ext = .6 + Math.abs(a.k) * w * 2, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, yaw = Math.atan2(dx, dz), sl = (b.y - a.y) / d, Ls = d + ext * 2;
+      const sf = { k: 'k', x: a.x - dx / d * ext, z: a.z - dz / d * ext, yaw, w, L: Ls, H: sl * Ls, b: a.y - sl * ext, end: Ls, s: Math.sin(yaw), c: Math.cos(yaw), track: true, cut: true };
+      surfs.push(sf); if (list) list.push(sf);
+    }
+  };
   const K = {
     box, glowBox, solid, add, toon, part, group, glow, P, HW, HWS, CL, T: TR, R, M,
     kick(id, s, off, w, L, H, o = {}) {   // salto alineado con la pista
@@ -253,6 +286,7 @@ export function buildRace(def, TR, H) {
     // atajo: salto y barra que vuela por fuera de la pista y vuelve a ella más adelante. Solo se coge con truco (los rivales no lo toman).
     // a y b: [x, z] sobre la pista (salida y llegada); la barra sale 14 m después del salto, en el lado hacia el que gira el atajo
     cut(id, a, b, o = {}) {
+      if (o.kind) return K.cutX(id, a, b, o);
       const s0 = TR.sAt(a[0], a[1]), s1 = TR.sAt(b[0], b[1]), A0 = P(s0), B0 = P(s1);
       const side = o.side ?? ((B0.x - A0.x) * -A0.dz + (B0.z - A0.z) * A0.dx >= 0 ? 1 : -1), off0 = side * (o.off ?? 4.5), off1 = (o.off1 ?? 0);
       K.kick(null, s0, off0, 7, 6, 1.6);
@@ -267,9 +301,9 @@ export function buildRace(def, TR, H) {
       // o.chain: el atajo se parte en varias barras con un hueco corto entre ellas (se salta de una a otra: TRANSFER)
       // o.sup: soportes propios del circuito en lugar de los postes ({ every, f(K, x, z, h, k) }), solo fuera de la pista
       const np = !!o.np || !!o.sup, nc = o.chain || 1, parts = [];
-      if (nc > 1) { const m = pts.length - 1, step = Math.floor(m / nc); for (let c = 0; c < nc; c++) { const a = c ? c * step + 1 : 0, b = c === nc - 1 ? m : (c + 1) * step; parts.push(pts.slice(a, b + 1).map(([x, z, h]) => [x, z, h - c * .5])); } }
+      if (nc > 1) { const m = pts.length - 1, step = Math.floor(m / nc), gp = o.chainGap ?? 1; for (let c = 0; c < nc; c++) { const a = c ? c * step + gp : 0, b = c === nc - 1 ? m : (c + 1) * step; parts.push(pts.slice(a, b + 1).map(([x, z, h]) => [x, z, h - c * .5])); } }
       else parts.push(pts);
-      const ct = { id, s0, s1, off0, pts, rails: [], len: 0 };
+      const ct = { id, kind: 'rail', s0, s1, off0, pts, rails: [], len: 0, name: o.chainName };
       for (const pp of parts) {
         K.railPts(null, pp, { np }); const r = lastRail(); r.cut = true; r.grab = 3;
         const L = pp.reduce((a, p, i) => i ? a + Math.hypot(p[0] - pp[i - 1][0], p[1] - pp[i - 1][1]) : 0, 0);
@@ -277,7 +311,7 @@ export function buildRace(def, TR, H) {
         r.cutRef = { c: ct, off: ct.len }; ct.rails.push({ r, pts: pp }); ct.len += L;
       }
       // cadena: al acabar una barra se pasa a la siguiente por encima del hueco (como la barra-ascensor a la barra infinita), con su grito y su combo
-      for (let k = 1; k < ct.rails.length; k++) Object.assign(ct.rails[k - 1].r, { link: ct.rails[k].r, linkName: o.chainName || '¡TRANSFER!', linkCombo: o.chainCombo || 'TRANSFER' });
+      for (let k = 1; k < ct.rails.length; k++) Object.assign(ct.rails[k - 1].r, { link: ct.rails[k].r, linkName: o.chainName || '¡TRANSFER!', linkCombo: o.chainCombo || 'TRANSFER', swing: !!o.swing });
       if (o.sup) { let acc = 0, k = 0; for (let i = 1; i < pts.length; i++) { acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc < o.sup.every) continue; acc = 0; const [x, z, h] = pts[i]; if (K.dist(x, z)[0] > HWS + 2.5) o.sup.f(K, x, z, h, k++); } }
       for (const sd of [-1, 1]) { const q = P(s0 - 3, off0 + sd * 4.4); box(.5, 5, .5, 0x111111, q.x, q.y + 2.5, q.z); glowBox(.9, .9, .9, 0xf2c230, q.x, q.y + 5.4, q.z); }
       K.keep(pts.slice(2), o.keep ?? 16);
@@ -296,6 +330,75 @@ export function buildRace(def, TR, H) {
       // por los lados también se sube: una rampa corta a cada lado de la meseta (si no, el canto de la meseta es un muro)
       for (const sd of [-1, 1]) { const Ls = Math.min(2.5, HWS - .3 - (sd * off + w / 2)); if (Ls < 1) continue; const m = P(s + 5 + top / 2, off + sd * (w / 2 + Ls)), yaw = m.h + sd * Math.PI / 2; slope(m.x, m.z, yaw, top, Ls, yt - m.y, m.y); if (kc) tint(kc); }
       return id ? feat(id, { x: a.x, z: a.z, yaw: a.h, L: top + 10 }) : null;
+    },
+    // atajo con mecánica propia (DISENO.md §18.5): sale por un hueco de la barrera junto a s0 y vuelve en s1 por su propia línea (un punto por metro).
+    // o.kind 'deck': tablero de o.w m con perfil (o.prof(t, len) sobre la rampa de altura entre las dos orillas, o la altura entera con o.yAt(t, y0, y1, len)),
+    //   huecos o.gaps [[t0, t1]] con rampa al final de cada tramo (o.gapKick {H, L}), aceleradores o.pads [t] (o.padV), almenas que son barras (o.merlon {h, c}),
+    //   cestas que suben y bajan (o.bob: amplitud; los tramos entre dos huecos) con su decorado o.bobDeco(K, grupo, p, k)
+    // o.kind 'wall': muro de wallride a la derecha de la línea, sobre el agua: se recorre entero pegado a él (wallride largo)
+    // o.kind 'trail': camino de tierra a ras de suelo con montículos (o.mounds {t0, t1, every, H, L}) y saltos (o.kicks [{t, H, L}])
+    // Todos: decorado o.deco(K, p, k, t) cada o.de m; en R.cuts dejan su línea (path) para el puesto, los rescates y el piloto automático
+    cutX(id, a, b, o = {}) {
+      const s0 = TR.sAt(a[0], a[1]), s1 = TR.sAt(b[0], b[1]), A0 = P(s0), B0 = P(s1);
+      const side = o.side ?? ((B0.x - A0.x) * -A0.dz + (B0.z - A0.z) * A0.dx >= 0 ? 1 : -1), side1 = o.side1 ?? side;
+      const L = cutLine(s0, s1, side * (o.off ?? HW + .5), side1 * (o.off1 ?? HW + .5), o.k ?? .4), n = L.length, len = L.L, w = o.w ?? 9, y0 = A0.y, y1 = B0.y;
+      for (const p of L) { const t = p.s / len; p.y = o.yAt ? o.yAt(t, y0, y1, len) : y0 + (y1 - y0) * smooth(t) + (o.prof ? o.prof(t, len) : 0); }
+      const ti = t => clamp(Math.round(t * (n - 1)), 0, n - 1);
+      const ct = { id, kind: o.kind, s0, s1, off0: side * HW, path: L, len, hw: w / 2, rails: [], pts: L.map(p => [p.x, p.z, p.y]), name: o.name, aim: o.aim || 0 };
+      // la barrera se abre donde la línea sale de la pista y donde vuelve
+      for (let i = 0; i < n; i += 2) { const p = L[i], j = TR.near(p.x, p.z), q = CL[j], off = (p.x - q.x) * -q.dz + (p.z - q.z) * q.dx; if (Math.abs(off) > HW - 2 && Math.abs(off) < HWS + 4) K.open(j - 6, j + 6, Math.sign(off) || side); }
+      const RC = o.col || {}, road = toon(RC.road ?? C.road, 3), skirtM = toon(RC.side ?? C.skirt ?? 0x8a8a94, 0), edge = RC.edge ?? YEL;
+      const gaps = (o.gaps || []).map(([t0, t1]) => [ti(t0), ti(t1)]), pieces = []; { let i = 0; for (const [g0, g1] of gaps) { pieces.push([i, g0]); i = g1; } pieces.push([i, n - 1]); }
+      const padAt = (p, v) => {
+        R.pads.push({ x: p.x, z: p.z, y: p.y, dx: p.dx, dz: p.dz, L: 8, w: w - 1, v });
+        for (let q = 0; q < 3; q++) { const u = -4 + 2 + q * 3; for (let c = -1; c <= 1; c++) for (const sd of [-1, 1]) { const o2 = c * (w - 1) / 3 + sd * .75; glowBox(.36, .06, 2.4, q === 1 ? 0xff1f3d : YEL, p.x + p.dx * (u - .65) - p.dz * o2, p.y + .1, p.z + p.dz * (u - .65) + p.dx * o2, p.h - sd * .62); } }
+      };
+      // rampa sobre el tablero (sin columna hasta el suelo); en una cesta que se mueve va en su grupo
+      const deckKick = (p, kw, Lk, Hk, grp, list) => {
+        const sf = { k: 'k', x: p.x, z: p.z, yaw: p.h, w: kw, L: Lk, H: Hk, b: p.y, end: Lk, s: Math.sin(p.h), c: Math.cos(p.h) }; surfs.push(sf); if (list) list.push(sf);
+        for (let q = 0; q < 6; q++) { const u = (q + .5) * Lk / 6, h = (q + .6) / 6 * Hk, x = p.x + p.dx * u, z = p.z + p.dz * u; if (grp) part(grp, kw, h, Lk / 6 + .02, kc ?? 0xb4b4be, x, p.y + h / 2, z).rotation.y = p.h; else box(kw, h, Lk / 6 + .02, kc ?? 0xb4b4be, x, p.y + h / 2, z, true, p.h); }
+        if (grp) part(grp, kw + .3, .2, .5, 0, p.x + p.dx * (Lk - .25), p.y + Hk + .12, p.z + p.dz * (Lk - .25), false, glow(YEL)).rotation.y = p.h; else mark(p.x, p.z, p.h, kw, Lk, Hk, p.y);
+      };
+      if (o.kind === 'deck') {
+        pieces.forEach(([i0, i1], k) => {
+          const bob = o.bob && k > 0 && k < pieces.length - 1, list = [], grp = bob ? K.dyn() : null;
+          const mk = (g, m) => { const ms = new THREE.Mesh(g, m); (grp || group).add(ms); return ms; };
+          deckSurf(L, i0, i1, w, list);
+          mk(strip(L, i0, i1, -w / 2, w / 2, .04), road);
+          const th = o.thick ?? .9, bot = o.skirt === 'ground' ? () => 0 : p => p.y - th;
+          for (const sd of [-1, 1]) mk(face(L, i0, i1, sd * w / 2, bot), skirtM);
+          if (o.skirt !== 'ground') mk(strip(L, i0, i1, -w / 2, w / 2, -th), skirtM);
+          for (let i = i0; i <= i1; i += 2) for (const sd of [-1, 1]) { const p = L[i], x = p.x - p.dz * sd * (w / 2 - .15), z = p.z + p.dx * sd * (w / 2 - .15); if (grp) part(grp, .24, .14, 2.1, 0, x, p.y + .08, z, false, glow(edge)).rotation.y = p.h; else glowBox(.24, .14, 2.1, edge, x, p.y + .08, z, p.h); }
+          if (!grp && o.skirt !== 'ground' && o.pillar !== false) for (let i = i0 + 6; i <= i1 - 4; i += o.pe ?? 15) { const p = L[i]; if (p.y > 2.5) box(1.3, p.y - th, 1.3, o.pillar ?? C.skirt ?? 0x8a8a94, p.x, (p.y - th) / 2, p.z); }
+          if (o.merlon) for (const sd of [-1, 1]) {   // almenas: piedra cada 2,5 m y por encima una barra de grind (también hacen de pretil)
+            const off = sd * (w / 2 - .35), pts = []; for (let i = i0 + 1; i <= i1 - 1; i += 2) { const p = L[i]; pts.push([p.x - p.dz * off, p.z + p.dx * off, p.y + o.merlon.h]); }
+            if (pts.length > 2) K.railPts(null, pts, { np: true });
+            for (let i = i0 + 2; i <= i1 - 2; i += 3) { const p = L[i]; box(.7, o.merlon.h + .1, 1.6, o.merlon.c, p.x - p.dz * off, p.y + (o.merlon.h + .1) / 2, p.z + p.dx * off, true, p.h); }
+          }
+          if (k < pieces.length - 1 && o.gapKick) { const Lk = o.gapKick.L ?? 4; deckKick(L[Math.max(i0, i1 - Math.ceil(Lk) - 1)], w - 1, Lk, o.gapKick.H ?? 1.2, grp, list); }
+          if (bob) {
+            if (o.bobDeco) o.bobDeco(K, grp, L[(i0 + i1) >> 1], k);
+            for (const sf of list) sf.b0 = sf.b;
+            const ph = k * 2.1; R.anim.push(t => { const dy = o.bob * Math.sin(t * 1.3 + ph); for (const sf of list) sf.b = sf.b0 + dy; grp.position.y = dy; });
+          }
+        });
+      } else if (o.kind === 'wall') {
+        const Wc = o.wall || [0xf4f4ee, 0xd83a4a], wh = o.wallH ?? 5;
+        for (let i = 3; i < n - 3; i++) { const p = L[i], x = p.x + p.dz * 1.75, z = p.z - p.dx * 1.75; box(.9, wh, 1.12, Wc[(i >> 2) % Wc.length], x, wh / 2 - .3, z, true, p.h); if (i % 2 === 0) glowBox(.95, .16, 2.1, edge, x, wh - .3, z, p.h); }
+        ct.wall = { cl: L, closed: false, off: 0, wsd: -1, long: true, ok: i => i > 4 && i < n - 5, y: i => L[i].y };
+      } else {   // 'trail'
+        add(strip(L, 0, n - 1, -w / 2, w / 2, .035), toon(RC.road ?? 0xb08850, 2));
+        for (let i = 2; i < n - 2; i += 3) for (const sd of [-1, 1]) { const p = L[i]; box(.5, .25, .5, RC.stone ?? 0x8a7a60, p.x - p.dz * sd * (w / 2 + .3), .12, p.z + p.dx * sd * (w / 2 + .3), false); }
+        const m = o.mounds; if (m) for (let s = m.t0 * len; s < m.t1 * len; s += m.every) { const i = ti(s / len), p = L[i], q = L[Math.min(n - 1, i + Math.round(m.L * 2))]; slope(p.x, p.z, p.h, w - 1, m.L, m.H, p.y); tint(kc ?? 0xa87a4a); slope(q.x, q.z, q.h + Math.PI, w - 1, m.L, m.H, q.y); tint(kc ?? 0xa87a4a); }
+      }
+      for (const kk of o.kicks || []) { const p = L[ti(kk.t)]; K.kicker(p.x, p.z, p.h, kk.w ?? w - 1, kk.L, kk.H, p.y); }
+      for (const t of o.pads || []) padAt(L[ti(t)], o.padV ?? 38);
+      if (o.deco) { let k = 0; for (let s = o.de0 ?? 10; s < len - 6; s += o.de ?? 20) { const i = ti(s / len); if (gaps.some(([g0, g1]) => i > g0 - 3 && i < g1 + 3)) continue; if (o.bob && pieces.some(([i0, i1], q) => q > 0 && q < pieces.length - 1 && i >= i0 && i <= i1)) continue; o.deco(K, L[i], k++, i / (n - 1)); } }
+      { const p = L[ti(6 / len)]; for (const sd of [-1, 1]) { const x = p.x - p.dz * sd * (w / 2 + 1), z = p.z + p.dx * sd * (w / 2 + 1); box(.5, 5, .5, 0x111111, x, p.y + 2.5, z); glowBox(.9, .9, .9, YEL, x, p.y + 5.4, z); } }   // balizas a la entrada
+      K.keep(L.filter((p, i) => i % 4 === 0).map(p => [p.x, p.z]), o.keep ?? Math.max(16, w + 6));
+      K.busy(s0 - 24, s0 + 22); K.busy(s1 - 30, s1 + 14);
+      R.cuts.push(ct);
+      return ct;
     },
     distRect(x0, x1, z0, z1) { let m = 1e9, bp = null; for (let i = 0; i < N; i += 3) { const p = CL[i], dx = Math.max(x0 - p.x, 0, p.x - x1), dz = Math.max(z0 - p.z, 0, p.z - z1), d = dx * dx + dz * dz; if (d < m) { m = d; bp = p; } } return [Math.sqrt(m), bp]; },
     far(n, r0, r1, f) { for (let i = 0; i < n; i++) { const a = i / n * TAU + rnd(-.03, .03); f(Math.cos(a) * rnd(r0, r1), Math.sin(a) * rnd(r0, r1), a); } },

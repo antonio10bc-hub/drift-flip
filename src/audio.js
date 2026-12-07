@@ -270,6 +270,11 @@ export function makeAudio() {
     grindFall() { const t = now(); this.crash(.7); nz(carIn, t, { f: 3200, f2: 1400, Q: 4, d: .45, v: .35, h: .1 }); },   // raspa y se cae
     railBoost() { const t = now(); this.turbo(1); modal(carIn, t, [[660, .4, .4], [1480, .3, .3]], .4); },
     sky() { const t = now(); const s = G(1); s.connect(revIn); nz(s, t, { buf: PINK, f: 300, f2: 3000, d: 1.6, v: 1.6, a: .4 }); nz(carIn, t, { buf: PINK, f: 300, f2: 2500, d: 1, v: .8, a: .2 }); for (const f of [440, 660, 990]) { tone(s, t + .1, { f, d: 2.2, v: .12, a: .5 }); tone(uiB, t + .1, { f, d: 1.6, v: .05, a: .4 }); } },   // barra infinita: el cielo se abre
+    // ---- carrera: rebufo, lianas, salto de pared, medallas ----
+    draftGo() { const t = now(); nz(carIn, t, { buf: PINK, f: 250, f2: 4200, Q: .7, d: .7, v: 1.1, a: .05 }); thump(carIn, t + .05, 60, 30, .5, .8); const s = G(.6); nz(s, t, { buf: PINK, type: 'highpass', f: 1800, d: 1.2, v: .6, a: .1 }); s.connect(revIn); },   // reventón de aire al salir de la estela
+    liana() { const t = now(); nz(carIn, t, { buf: PINK, f: 500, f2: 2600, Q: 1.4, d: .45, v: .6, a: .03 }); for (let i = 0; i < 7; i++) nz(carIn, t + .05 + i * rnd(.03, .07), { buf: PINK, type: 'highpass', f: rnd(2000, 4500), d: .06, v: .3 }); modal(carIn, t, [[190, .3, .5], [380, .2, .3]], .3); },   // latigazo de la liana y hojas
+    wallKick() { const t = now(); modal(carIn, t, [[520, .2, .5], [1240, .12, .3]], .45); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 1400, d: .3, v: .8 }); nz(carIn, t, { buf: PINK, f: 800, f2: 3500, Q: 1, d: .4, v: .4, a: .02 }); },   // patada contra la pared
+    medal(k) { const t = now(), u = G(1); chain(u, uiB); const s = G(.5); s.connect(revIn); const N = [[523.25, 659.25, 783.99, 1046.5], [493.88, 622.25, 739.99], [392, 493.88, 587.33]][k - 1] || [440]; N.forEach((f, i) => { tone(u, t + i * .09, { type: 'triangle', f, d: .7, v: .1 }); tone(s, t + i * .09, { f: f * 2, d: .9, v: .05 }); }); nz(s, t + .1, { type: 'highpass', f: 5000, d: 1.2, v: .2, a: .2 }); },   // fanfarria (más corta cuanto peor la medalla)
     // ---- pared y tubo ----
     wallOn() { const t = now(); thump(carIn, t, 75, 38, .25, .8); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 1000, d: .25, v: .7 }); nz(carIn, t, { f: 1300, Q: 6, d: .25, v: .25 }); },   // rueda contra hormigón
     wallJump() { this.jump(); nz(carIn, now(), { f: 900, Q: 5, d: .12, v: .25 }); },
@@ -402,10 +407,10 @@ export function makeAudio() {
     st.thrP = c.thr; st.pops -= dt;
     if (st.pops > 0 && Math.random() < dt * 14 * P.crackle) A.sfx('pop', undefined, rnd(.3, .9));
     const slip = c.skid, roll = c.grounded && !c.grind ? clamp(spd / 40, 0, 1.4) : 0;
-    return [st.rpm, st.load, st.tp, roll, slip, c.grind ? 1 : 0, c.gMat, c.gSpd || 0, c.gSlide ? 1 : 0, c.wallSpd || 0, c.rot || 0, c.boost > 0 ? 1 : 0, spd, c.air ? 1 : 0, c.balT || 0];
+    return [st.rpm, st.load, st.tp, roll, slip, c.grind ? 1 : 0, c.gMat, c.gSpd || 0, c.gSlide ? 1 : 0, c.wallSpd || 0, c.rot || 0, c.boost > 0 ? 1 : 0, spd, c.air ? 1 : 0, c.balT || 0, c.draft || 0];
   }
   function carRender(v) {
-    const [rpm, load, tp, roll, slip, grind, gMat, gSpd, gSlide, wallSpd, rot, boost, spd, air, balT] = v, P = engProf, r = rpm / P.red;
+    const [rpm, load, tp, roll, slip, grind, gMat, gSpd, gSlide, wallSpd, rot, boost, spd, air, balT, draft = 0] = v, P = engProf, r = rpm / P.red;
     if (engNode) { const pr = engNode.parameters.get('rpm'), pl = engNode.parameters.get('load'); pr.setTargetAtTime(rpm * CAR.dop, now(), .02); pl.setTargetAtTime(load, now(), .02); }
     ramp(engG.gain, (.9 - Math.min(1, load) * .38) * P.vol, .04); ramp(engLP.frequency, 900 + r * 2200 + load * 1800, .05);
     ramp(LOOP.intake.gain, .04 + load * r * .26, .05); ramp(LOOP.intakeF.frequency, 300 + r * 1400, .05);
@@ -425,7 +430,7 @@ export function makeAudio() {
     ramp(LOOP.cable.gain, cable * .35 * gk, .05); { const f0 = 70 + gSpd * 2.2 + Math.sin(now() * 6) * 2; for (const [b, h] of LOOP.cableBank) b.frequency.setTargetAtTime(f0 * h, now(), .05); }
     ramp(LOOP.wall.gain, wallSpd ? 1 : 0, .04); ramp(LOOP.wallF.frequency, 300 + wallSpd * 8, .05); ramp(LOOP.wall2.gain, wallSpd ? .1 : 0, .04);
     ramp(LOOP.whoosh.gain, rot * .9, .03); ramp(LOOP.whooshF.frequency, 400 + rot * 1800, .04);
-    const wk = clamp((spd - 8) / 50, 0, 1.3); ramp(LOOP.wind.gain, wk * wk * 1.5 + air * .15 + boost * .25, .1); ramp(LOOP.windF.frequency, 350 + wk * 900 + air * 300, .1);
+    const wk = clamp((spd - 8) / 50, 0, 1.3); ramp(LOOP.wind.gain, wk * wk * 1.5 + air * .15 + boost * .25 + draft * 1.6, .1); ramp(LOOP.windF.frequency, 350 + wk * 900 + air * 300 + draft * 1400, .1);   // en la estela de un rival el viento silba más agudo
   }
 
   // ---- por fotograma ----

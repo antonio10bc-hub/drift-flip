@@ -176,6 +176,8 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 5. **La pista elevada es una cadena de tramos de rampa** de 4 m girados que hacen de suelo, con pared o pilares hasta el suelo. Caerse está casi descartado por la barrera (§18.1); si pasa, te rescata (§18.6).
 6. **Lo que se mueve en un circuito es una caja dinámica** (`dyn`): hipopótamos, cestas de globo y tranvía son losas que suben, bajan o van y vienen. Los ñus y los hipopótamos no frenan, te lanzan por los aires y suman al combo.
 7. **Cada circuito tiene su semilla** (`c:` + id) y su diorama en el globo con el trazado real en miniatura.
+8. **El globo del menú es la Tierra de verdad** en vóxeles ([src/earth.js](src/earth.js): tierra de Natural Earth a medio grado, biomas y cordilleras a grandes rasgos). Cada circuito está en su país, más o menos (Costa Azul algo mar adentro y Alpes en Austria para que no se pisen). La ciudad es una isla en mitad del Atlántico. Las flechas van hacia el este, dando la vuelta al mundo desde la ciudad.
+9. **Los dioramas son setas toon**: la peana es un trozo de terreno del sitio, con su borde, tierra, roca y colgajos (lianas, nieve, hierba), medio hundida en un montículo del mismo terreno que se funde con el de alrededor. El sombreador la estrecha a un tercio donde toca el planeta, con barriga, y lo de encima crece hacia arriba y se abomba. Todo es pequeño respecto al planeta. El elegido crece y se ve de lado, en el horizonte. Cada diorama lleva el clima de su circuito (lluvia en Yucatán, nieve en los Alpes, niebla en la Muralla).
 
 ## 17. Estilo visual
 

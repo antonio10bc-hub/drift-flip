@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal } from './car.js?v=18';
 import { makeAudio } from './audio.js?v=8';
 import { buildRace, makeRivals, medalTimes, HW as RHW } from './race.js?v=6';
-import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js?v=4';
+import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js?v=5';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=35';
 import { buildAirport, makeJumbo, AIR_ZONES, AIR_NAME, AIR_COL, AIR_CIRCUITS, airDistrictOf, RUNWAY } from './airport.js?v=2';
-import { makeSelector, ISLANDS } from './selector.js?v=9';
+import { makeSelector, ISLANDS } from './selector.js?v=10';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
@@ -964,6 +964,26 @@ function wallStep(dt) {
   if (pressed.Space) exitWall(true);
   else if (along > -.5 || w.t > 2 || S.y > w.b.h - .8 || (w.t > .3 && S.y < groundH(S.x, S.z, S.y + .6) + .4)) exitWall(false);
 }
+// ---- lianas (atajo de Yucatán): al final de una, salto en arco hasta el principio de la siguiente (se ve el vuelo; antes era un salto instantáneo) ----
+const LEAF = [0x5ad06a, 0x3a9a4a, 0x9dff7a, 0x2a7a3a];
+function leafBurst(x, y, z, n, vx = 0, vz = 0) { for (let i = 0; i < n; i++) spawn(LEAF[i % 4], V(x + rnd(-1, 1), y + rnd(-.5, 1.5), z + rnd(-1, 1)), V(vx * .3 + rnd(-5, 5), rnd(-1, 6), vz * .3 + rnd(-5, 5)), rnd(.7, 1.3), rnd(.18, .34), { g: 5 }); }
+function hopStart(g, L) {
+  const t1 = Math.min(2.5, L.len * .2), q = railAt(L, t1), dx = q.x - S.x, dz = q.z - S.z, d = Math.hypot(dx, dz), sp = Math.max(g.spd, 18);
+  S.hop = { g, L, t1, t: 0, T: clamp(d / sp, .3, 1.1), x0: S.x, y0: S.y, z0: S.z, x1: q.x, y1: q.h - .25, z1: q.z, top: clamp(d * .16, 1.4, 4) };
+  const r = g.r; S.grind = null; S.grounded = false; S.trauma = Math.min(1, S.trauma + .15);
+  leafBurst(S.x, S.y + .6, S.z, 26, S.vx, S.vz); AU.sfx('liana');
+  showTrick(r.linkName || '¡LIANA!', addCombo(r.linkCombo || 'LIANA', 300));
+}
+function hopStep(dt) {
+  const h = S.hop; h.t += dt; const f = Math.min(1, h.t / h.T), px = S.x, py = S.y, pz = S.z;
+  S.x = h.x0 + (h.x1 - h.x0) * f; S.z = h.z0 + (h.z1 - h.z0) * f; S.y = h.y0 + (h.y1 - h.y0) * f + h.top * 4 * f * (1 - f);
+  if (dt > 0) { S.vx = (S.x - px) / dt; S.vy = (S.y - py) / dt; S.vz = (S.z - pz) / dt; }
+  S.yaw += angDiff(Math.atan2(h.x1 - h.x0, h.z1 - h.z0), S.yaw) * Math.min(1, dt * 10); S.w = 0;
+  if (Math.random() < .6) spawn(LEAF[Math.random() * 4 | 0], V(S.x, S.y + .9, S.z), V(rnd(-2, 2), rnd(0, 2), rnd(-2, 2)), .9, .2, { g: 4 });
+  if (f < 1) return;
+  const g = h.g; S.hop = null; S.grind = g; g.r = h.L; g.t = h.t1; g.dir = 1; g.spd = Math.max(g.spd, 18); g.time = 0;
+  leafBurst(S.x, S.y + .6, S.z, 18, S.vx, S.vz); AU.sfx('grindOn', railMat(h.L), g.axle);
+}
 function exitWall(jump) {
   const w = S.wall; S.wall = null; S.railCd = .25;
   const k = jump ? 9 : 4; S.vx += w.n[0] * k; S.vz += w.n[1] * k;
@@ -987,8 +1007,10 @@ function trackWallStart(i, sd, tan, src = raceWallSrc(sd)) {
   if (AUTO.on && RACE.on) AUTO.st.walls++;
 }
 function trackWallStep(dt) {
-  const w = S.wall, src = w.src, CL = src.cl, N = CL.length; w.t += dt; w.spd = Math.max(10, w.spd - 3 * dt);
-  S.vy -= G * .26 * dt; S.y += S.vy * dt;
+  const w = S.wall, src = w.src, CL = src.cl, N = CL.length; w.t += dt; w.spd = src.long ? Math.max(22, w.spd - 1.5 * dt) : Math.max(10, w.spd - 3 * dt);
+  if (src.long) { const gy0 = src.y(clamp(Math.round(w.s), 0, N - 1)); S.vy += ((gy0 + 1.5 - S.y) * 4 - S.vy) * Math.min(1, dt * 5); }   // muro largo de un atajo: se va entero a media altura
+  else S.vy -= G * .26 * dt;
+  S.y += S.vy * dt;
   w.s += w.dir * w.spd * dt; if (src.closed) w.s = (w.s + N) % N; else if (w.s < 0 || w.s > N - 1) { exitWall(false); return; }
   const i = Math.round(w.s) % N, p = CL[i], lx = -p.dz, lz = p.dx, o = src.off, so = src.wsd, gy = src.y(i);
   S.x = p.x + lx * o; S.z = p.z + lz * o; w.n[0] = -lx * so; w.n[1] = -lz * so;
@@ -998,7 +1020,7 @@ function trackWallStep(dt) {
   const wp = V(S.x - w.n[0] * .9, S.y + .7, S.z - w.n[1] * .9);
   for (let k = 0; k < 2; k++) spawn(sparkColor(CAR.cfg, k, CAR.neonHex), wp, V(-S.vx * .2 + w.n[0] * 3 + rnd(-2, 2), rnd(-2, 3), -S.vz * .2 + w.n[1] * 3 + rnd(-2, 2)), .3, .13, { g: 18, basic: true });
   if (pressed.Space) exitWall(true);
-  else if (!src.ok(i) || w.t > 2.2 || S.y > gy + 4.4 || (w.t > .3 && S.y < gy + .35)) exitWall(false);
+  else if (!src.ok(i) || (!src.long && (w.t > 2.2 || S.y > gy + 4.4 || (w.t > .3 && S.y < gy + .35)))) exitWall(false);
 }
 // ---- ciudad: el borde norte, este y oeste es una pared de wallride continua (roja y blanca, esquinas redondeadas); el sur es el muelle ----
 const CWALL = (() => {
@@ -1079,10 +1101,14 @@ function step(dt) {
       S.trauma = .8; loseCombo(); pop('¡TE CAÍSTE!', '#ff1f3d'); AU.sfx('grindFall');
     } else if (pressed.Space) {   // bajarse de la barra
       const sp = Math.hypot(S.vx, S.vz) || 1, k = -sIn * 7; S.lastRail = r; S.grind = null; S.vy = 7; S.railCd = .3; const ux = -S.vz / sp, uz = S.vx / sp; S.vx += ux * k + (r.vx || 0); S.vz += uz * k + (r.vz || 0); AU.sfx('grindOff');
+    } else if (r.link && r.swing && g.t >= r.len) {   // liana: salto en arco hasta la siguiente
+      hopStart(g, r.link);
     } else if (r.link && g.t >= r.len) {   // la barra-ascensor desemboca en la barra infinita
       const L = r.link, n = railNear(L, S.x, S.z), q2 = railAt(L, n.s); g.r = L; g.t = n.s; g.dir = Math.sign(S.vx * q2.dx + S.vz * q2.dz) || 1;
       pop(r.linkName || 'BARRA INFINITA', '#fff'); addCombo(r.linkCombo || 'CIELO', 300); AU.sfx('sky');
     } else if (!r.closed && (g.t <= 0 || g.t >= r.len)) { S.vx += r.vx || 0; S.vz += r.vz || 0; S.lastRail = S.skipRail = r; S.grind = null; S.vy = 3.5 + Math.max(0, S.vy); S.railCd = .05; AU.sfx('grindOff'); }   // al acabarse: otra barra justo delante (otro vagón, otro tramo) se puede coger ya
+  } else if (S.hop) {
+    hopStep(dt);
   } else if (S.mag) {
     magStep(dt);
   } else if (S.wall) {
@@ -1511,7 +1537,7 @@ const guide = new THREE.Group(); for (const k of [-1, 1]) { const b = new THREE.
 guide.visible = false; scene.add(guide);
 function placeAt(e) {   // teletransporte limpio a una entrada (parado, mirando hacia la pieza)
   S.x = e.x; S.z = e.z; S.yaw = e.yaw; S.y = groundH(e.x, e.z, e.y ?? 1); S.vx = S.vz = S.vy = S.w = 0;
-  S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = S.mag = S.skipRail = null; S.cat = S.slam = false; S.chute = S.apex = null; S.chK = S.chV = 0;
+  S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = S.mag = S.skipRail = S.hop = null; S.cat = S.slam = false; S.chute = S.apex = null; S.chK = S.chV = 0;
   S.airYaw = S.airT = S.wallRoll = S.pitch = S.lean = 0; S.drifting = false; S.driftT = S.driftScore = 0; S.trauma = .3; S.camRef = S.y; S.camOcc = 0; S.railCd = .3;
   elBal.hidden = true; setTxt(elDrift, ''); skLast[0] = skLast[1] = null;
   camYaw.v = e.yaw; camPos.set(S.x - Math.sin(e.yaw) * 8, S.y + 4, S.z - Math.cos(e.yaw) * 8);
@@ -1694,7 +1720,7 @@ function raceRescue(msg) {
   for (let k = 0; k < 40; k++) spawn(k % 3 ? c : 0xffffff, V(S.x, S.y + .6, S.z), V(rnd(-7, 7), rnd(3, 12), rnd(-7, 7)), rnd(.5, .9), rnd(.2, .45), { g: 22, basic: k % 2 === 0 });
   S.y = Math.max(S.y, .4);
   const dx = q.x - S.x, dz = q.z - S.z, dy = q.y + .4 - S.y;
-  S.grind = S.wall = S.lip = S.mag = S.manual = S.trick = S.vflip = S.chute = null; S.drifting = false; S.driftT = S.turboT = S.driftScore = 0;
+  S.grind = S.wall = S.lip = S.mag = S.manual = S.trick = S.vflip = S.chute = S.hop = null; S.drifting = false; S.driftT = S.turboT = S.driftScore = 0;
   S.grounded = false; S.cat = true; S.railCd = T + .4; S.apex = null; S.airYaw = 0; S.w = 0;
   S.vx = dx / T; S.vz = dz / T; S.vy = (dy + .5 * G * T * T) / T; S.yaw = q.h;
   RACE.resc = { t: 0, yaw: q.h, i: (i + 8) % n }; RACE.slow = .18; S.trauma = Math.min(1, S.trauma + .5);
@@ -1715,10 +1741,15 @@ function rescueStep(dt) {
 // barrera de la pista: empuja hacia dentro conservando la velocidad a lo largo (desvía, no frena); contra la pared de una curva, wallride
 function raceEdge(dt) {
   const R = RACE.R, CL = R.cl;
-  if (S.grind || S.wall || S.lip || S.mag || RACE.resc) return;
+  if (S.grind || S.wall || S.lip || S.mag || S.hop || RACE.resc) return;
   const i = RACE.T.near(S.x, S.z, RACE.idx), p = CL[i], lx = -p.dz, lz = p.dx, off = (S.x - p.x) * lx + (S.z - p.z) * lz, a = Math.abs(off), sd = Math.sign(off) || 1;
   const e = R.edge[R.si(sd)][i];
   if (a > R.HWS + 2.2) {   // fuera de la pista (solo por una abertura o al soltarse de un atajo): si toca el suelo de fuera, de vuelta a la pista
+    const ch = cutHere();
+    if (ch) {   // dentro del pasillo de un atajo: solo si te caes de su tablero (al suelo de debajo)
+      if (S.grounded && S.y < ch.y - 2.5) { RACE.outT += dt; if (RACE.outT > .5) { RACE.outT = 0; raceRescue('¡FUERA DEL ATAJO!'); } } else RACE.outT = 0;
+      return;
+    }
     const ed = R.edge[R.si(sd)], N = CL.length; let nearOpen = false; for (let d = -45; d <= 45 && !nearOpen; d += 3) nearOpen = !ed[(i + d + N) % N];   // junto a una abertura se vuelve por ella
     if (!nearOpen && S.grounded && S.y < p.y + .8) { RACE.outT += dt; if (RACE.outT > .35) { RACE.outT = 0; raceRescue('¡FUERA DE PISTA!'); } } else RACE.outT = 0;
     return;
@@ -1747,12 +1778,39 @@ function raceIdx(prev) {
   const g = S.grind, ref = g && g.r.cutRef;
   if (ref) { const c = ref.c, f = clamp((ref.off + clamp(g.t, 0, g.r.len)) / c.len, 0, 1), d = ((c.s1 - c.s0) % n + n) % n; RACE.cutI = Math.round(c.s0 + d * f) % n; RACE.cutT = simT; return RACE.cutI; }
   const j = RACE.T.near(S.x, S.z, prev);
+  {   // atajos con mecánica propia (tablero, muro, camino): fuera de la pista, lo recorrido de su línea
+    const ch = cutHere(), p = CL[j];
+    if (ch && Math.hypot(S.x - p.x, S.z - p.z) > RACE.R.HWS + .5) { const c = ch.c, d = ((c.s1 - c.s0) % n + n) % n; RACE.cutI = Math.round(c.s0 + d * ch.f) % n; RACE.cutT = simT; return RACE.cutI; }
+  }
   if (RACE.cutI != null) {
     const p = CL[j], off = Math.hypot(S.x - p.x, S.z - p.z);
     if (off > RACE.R.HWS + 2 && simT - RACE.cutT < 6) return RACE.cutI;
     RACE.cutI = null;
   }
   return j;
+}
+// en qué atajo con mecánica propia estás (DISENO.md §18.5): el punto más cercano de su línea si estás dentro de su pasillo (una vez por paso)
+function cutHere() {
+  if (cutHere.t === simT && cutHere.x === S.x) return cutHere.v; cutHere.t = simT; cutHere.x = S.x;
+  let best = null;
+  for (const c of RACE.R.cuts) {
+    const L = c.path; if (!L) continue; let bi = -1, bd = 1e18;
+    for (let i = 0; i < L.length; i += 4) { const d = (L[i].x - S.x) ** 2 + (L[i].z - S.z) ** 2; if (d < bd) { bd = d; bi = i; } }
+    if (bd > (c.hw + 12) ** 2) continue;
+    for (let i = Math.max(0, bi - 4); i <= Math.min(L.length - 1, bi + 4); i++) { const d = (L[i].x - S.x) ** 2 + (L[i].z - S.z) ** 2; if (d < bd) { bd = d; bi = i; } }
+    const d = Math.sqrt(bd), p = L[bi]; if (d > c.hw + 2.5 || (best && d > best.d)) continue;
+    best = { c, i: bi, d, f: bi / (L.length - 1), y: p.y, off: (S.x - p.x) * -p.dz + (S.z - p.z) * p.dx };
+  }
+  return cutHere.v = best;
+}
+// muro del atajo del puerto (kind 'wall'): pegado a él con velocidad, wallride largo; no se atraviesa
+function cutWallEdge() {
+  if (S.wall || S.grind || S.hop || RACE.resc) return;
+  const ch = cutHere(); if (!ch || !ch.c.wall) return;
+  const src = ch.c.wall, L = src.cl, p = L[ch.i], tan = S.vx * p.dx + S.vz * p.dz;
+  if (!src.ok(ch.i) || S.y > p.y + 3.5) return;
+  if (ch.off < -.35 && tan > 8 && S.railCd <= 0) { trackWallStart(ch.i, -1, tan, src); return; }
+  if (ch.off < -1.05) { const lx = -p.dz, lz = p.dx, vn = S.vx * lx + S.vz * lz; S.x += lx * (-1.05 - ch.off); S.z += lz * (-1.05 - ch.off); if (vn < 0) { S.vx -= lx * vn; S.vz -= lz * vn; } }
 }
 // rebufo: pegado detrás de un rival (3–22 m, en su estela) el aire empuja; al segundo y pico, ¡REBUFO! (turbo y combo)
 function raceDraft(dt) {
@@ -1789,7 +1847,7 @@ function raceStep(dt, real = dt) {
     if (now !== before && now >= 1) { RHUD.count(now); AU.sfx('ui', 'click'); }
     if (RACE.cd <= 0) { RACE.go = RACE.clk; RHUD.count(0); AU.sfx('turbo', 1); }
   }
-  if (RACE.resc) rescueStep(dt); else raceEdge(dt);
+  if (RACE.resc) rescueStep(dt); else { raceEdge(dt); cutWallEdge(); }
   RACE.hitCd = Math.max(0, RACE.hitCd - dt); RACE.padCd = Math.max(0, RACE.padCd - dt);
   const hit = RACE.riv.collide(S, !!(S.grind || S.wall || S.lip || S.mag || RACE.resc));
   if (hit) {   // choque con un rival: más suave (poca cámara lenta, empujón corto) y con mucho más efecto
@@ -1841,7 +1899,7 @@ function raceStep(dt, real = dt) {
   }
   // caer al vacío (por un hueco o una abertura): de vuelta a la pista
   const ty = CL[i].y;
-  if (!RACE.resc && !S.grind && (ty > 2.5 || CL[i].gap) && ((S.grounded && S.y < ty - 3) || S.y < ty - 5)) raceRescue('¡AL VACÍO!');
+  if (!RACE.resc && !S.grind && !S.hop && !cutHere() && (ty > 2.5 || CL[i].gap) && ((S.grounded && S.y < ty - 3) || S.y < ty - 5)) raceRescue('¡AL VACÍO!');
   RHUD.step(dt);
 }
 // ---- interfaz de carrera: puesto, vueltas y tiempo arriba; clasificación a la izquierda; semáforo y meta en el centro ----

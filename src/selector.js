@@ -1,24 +1,28 @@
-// Drift Flip · MUNDO: pantalla para elegir mapa. Un globo terráqueo voxel estilizado (en la propia escena del juego, muy lejos de la ciudad)
-// con un diorama de cada mapa sobre su peana en un punto del globo: primero la CIUDAD y después los 9 circuitos del mundo (src/circuits.js),
+// Drift Flip · MUNDO: pantalla para elegir mapa. La Tierra de verdad en vóxeles (src/earth.js; en la propia escena del juego, muy lejos de la ciudad)
+// con un diorama de cada mapa en su sitio real, sobre una peana de terreno deformada en seta toon: primero la CIUDAD y después los 9 circuitos del mundo (src/circuits.js),
 // cada uno con su trazado en miniatura y lo que lo hace reconocible. El aeropuerto y las islas PRÓXIMAMENTE (feria, puerto de montaña,
 // cantera, isla volcánica) guardan su diorama aquí, pero no salen en el menú.
 // Al elegir, el globo gira hasta poner delante el diorama. Todo tiene vida: tráfico, ballena, globos, ferris, nubes que orbitan.
 import * as THREE from 'three';
-import { CIRCUITS, TRACK } from './circuits.js?v=4';
+import { CIRCUITS, TRACK } from './circuits.js?v=5';
+import { isLand, coast, relief, biome } from './earth.js?v=1';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
+// cada mapa en su sitio de verdad (aprox.): la ciudad en mitad del Atlántico y los circuitos en su país; las flechas van hacia el este
+// dando la vuelta al mundo desde la ciudad
+const east = I => ((I.lon + 40) % 360 + 360) % 360;
 export const ISLANDS = [
-  { id: 'ciudad', lat: 14, lon: -24, name: 'CIUDAD', kana: 'シティ', play: true, pos: [-40, 0, 0], w: 50, d: 44,
+  { id: 'ciudad', lat: 30, lon: -40, name: 'CIUDAD', kana: 'シティ', play: true, pos: [-40, 0, 0], w: 50, d: 44,
     desc: 'LA CIUDAD-SKATEPARK: PARQUE, CIUDAD, POLÍGONO Y PUERTO. BARRA INFINITA, GRÚA IMÁN, BALLENA Y EL GRAN BICHO.', stats: '49 PIEZAS · 4 ZONAS' },
   ...CIRCUITS.map(c => ({ id: c.id, lat: c.lat, lon: c.lon, name: c.name, kana: c.kana, play: true, w: 34, d: 34, circuit: true,
-    desc: c.desc, stats: (TRACK[c.id].L / 1000).toFixed(1).replace('.', ',') + ' KM · 3 VUELTAS · 4 RIVALES' })),
+    desc: c.desc, stats: (TRACK[c.id].L / 1000).toFixed(1).replace('.', ',') + ' KM · 3 VUELTAS · 4 RIVALES' })).sort((a, b) => east(a) - east(b) || b.lat - a.lat),
 ];
 
 export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }) {
   // encuadre: el diorama elegido a 38° (mirando a cámara), elegido algo más grande que el resto, y el globo desplazado en pantalla
   // hacia el hueco que deja el póster rojo de la izquierda (en vertical, hacia arriba, encima del póster de abajo)
-  const V = { tlat: 38, cam: [0, 30, 108], look: [0, -3, 0], fov: 46, ds: .42, others: .8, selS: 1.12, sink: -1 };
-  const tall = () => innerWidth < innerHeight, offNow = () => tall() ? [0, -.17] : [.2, 0], camK = () => tall() ? 2.5 : clamp(2.1 / (innerWidth / innerHeight), 1.08, 1.8);   // cuanto más estrecha la ventana, más lejos la cámara para que quepan globo y anillo
+  const V = { tlat: 52, cam: [0, 36, 108], look: [0, 36, 0], fov: 46, ds: .36, others: .75, selS: 1.6, sink: 0 };
+  const tall = () => innerWidth < innerHeight, offNow = () => tall() ? [0, -.17] : [.2, 0], camK = () => tall() ? 2.05 : clamp(2.1 / (innerWidth / innerHeight), 1.08, 1.8);   // cuanto más estrecha la ventana, más lejos la cámara para que quepan globo y anillo
   const O = new THREE.Vector3(0, 0, 7000);   // lejos de todo: debajo solo hay cielo
   const root = new THREE.Group(); root.position.copy(O); root.visible = false; scene.add(root);
   let seed = 7; const R = () => { seed = seed * 16807 % 2147483647; return (seed - 1) / 2147483646; }, rr = (a, b) => a + R() * (b - a), pk = a => a[R() * a.length | 0];
@@ -26,12 +30,30 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   const dyn = (p, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); g.userData.dyn = true; p.add(g); return g; };
   const anim = [];   // funciones (t, dt) que animan cada isla
 
-  // ---------- peana del diorama: el suelo del mapa, un canto de color y una base de madera oscura ----------
-  function rock(g, w, d, top, edge) {
-    // peana de tierra: falda de césped y arbustos que se funde con el globo y un cuerpo de roca que se mete en la esfera
-    void edge; bx(g, w, 1.4, d, top, 0, -.7, 0);
-    bx(g, w + 3, 1.2, d + 3, 0x6ab85a, 0, -1.2, 0); bx(g, w + 7, 1.2, d + 7, 0x5aa84a, 0, -2.4, 0); bx(g, w + 2, 14, d + 2, 0x8a7a5a, 0, -9, 0);
-    for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, rx = (w / 2 + 4.5) * Math.cos(a), rz = (d / 2 + 4.5) * Math.sin(a); bx(g, 2.2, 2.6, 2.2, k % 3 ? 0x3f8f3a : 0x4f9a4a, clamp(rx, -w / 2 - 2.5, w / 2 + 2.5), -.6, clamp(rz, -d / 2 - 2.5, d / 2 + 2.5)); }
+  // ---------- peana del diorama: un trozo de terreno arrancado del sitio, con sus capas (borde, tierra, roca) ----------
+  // Se dibuja recta y el sombreador la deforma en seta toon: estrecha donde toca el planeta y ancha arriba (ver dfm más abajo).
+  // PED: [borde de arriba, tierra, roca, colgajos] de cada sitio; colgajos: lianas, nieve o hierba que caen por el canto
+  const PED = {
+    ciudad: [0x6ab85a, 0x8a6a4a, 0x7a7470, 0x4f9a4a], costa: [0xe8d8a0, 0xc8a878, 0xb8a890, 0x8ab06a], tokio: [0x5a7a5a, 0x6a5a4a, 0x55555f, 0x4a8a4a],
+    sabana: [0xc8b058, 0xb8643a, 0x9a5a3a, 0xb8a850], rio: [0x5aa84a, 0x9a5a3a, 0x7a7a80, 0x3f8f3a], capadocia: [0xe8c8a0, 0xe0b890, 0xd0a080, 0xc8a878],
+    yucatan: [0x3f8f3a, 0x8a6a4a, 0xd8d0b8, 0x2a7a2a], sidney: [0x8ab06a, 0xc89060, 0xb87a50, 0x6a9a4a], alpes: [0xf4f8fc, 0x7a7a84, 0x6a6a74, 0xf4f8fc],
+    muralla: [0x6a9a50, 0xb89a70, 0x9a8a78, 0x5a8a40],
+  };
+  const PED_H = 22;   // hondo de la peana (unidades del diorama, sin escalar)
+  let PID = 'ciudad';
+  function rock(g, w, d, top) {
+    const [lip, soil, stone, drip] = PED[PID] || PED.ciudad;
+    bx(g, w, 1.4, d, top, 0, -.7, 0);
+    bx(g, w + 1.4, 1, d + 1.4, lip, 0, -1.6, 0);   // borde que sobresale, como la cobertura de una tarta
+    for (let y = -2.1, k = 0; y > -PED_H; k++) {   // capas de tierra y roca, cada una un poco movida: el canto queda irregular
+      const h = rr(1.3, 2.2), c = y > -5 ? soil : k % 2 ? stone : (stone & 0xfefefe) + 0x080808 * (k % 3);
+      bx(g, w + rr(-1, 1), h, d + rr(-1, 1), c, rr(-.5, .5), y - h / 2, rr(-.5, .5)); y -= h;
+    }
+    for (let k = 0; k < 26; k++) {   // colgajos por el canto y rocas que asoman
+      const side = k % 4, t = rr(-.45, .45), x = side < 2 ? (side ? 1 : -1) * (w / 2 + .5) : t * w, z = side < 2 ? t * d : (side === 2 ? 1 : -1) * (d / 2 + .5), L = rr(1.5, 5);
+      if (k % 3) bx(g, side < 2 ? .7 : rr(1, 2.4), L, side < 2 ? rr(1, 2.4) : .7, drip, x, -1.6 - L / 2, z);
+      else bx(g, side < 2 ? 1.4 : 2.6, 1.6, side < 2 ? 2.6 : 1.4, stone, x * 1.02, -rr(5, PED_H - 3), z * 1.02);
+    }
   }
   // ---------- CIUDAD ----------
   function city(g) {
@@ -174,6 +196,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     bx(g, 1.4, 1, 1.2, 0x8a3a2a, -3.8, 6.6, -13.8);
     for (let k = 0; k < 14; k++) { const x = rr(-15, 15), z = rr(-15, 15); if (Math.abs(x) < 10 && Math.abs(z) < 10) continue; bx(g, .3, 2, .3, 0x5a4030, x, 1, z); bx(g, 2, 1.6, 2, pk([0x2a6a2a, 0x3a7a2a]), x, 2.4, z, 0, false); }
     bx(g, 1.6, .2, 1.6, 0x2a8ab0, -2.3, .3, 11.3, 0, false);
+    weather(g, 'rain');
   }
   function sidney(g) {
     rock(g, 34, 34, 0x9ab07a); bx(g, 12, .4, 12, 0x2a7ab8, -1.5, .05, -9.5, 0, false); miniTrack(g, 'sidney', 0x4a4a56, 0x8a8a90); cars(g, 'sidney');
@@ -185,11 +208,25 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     rock(g, 34, 34, 0xeef2f8); miniTrack(g, 'alpes', 0x5a5e6a, 0xe0e6ee); cars(g, 'alpes');
     for (let k = 0; k < 16; k++) { const x = rr(-15, 15), z = rr(-15, 15); bx(g, .9, 1.4, .9, 0x2a5a3a, x, .7 + Math.max(0, -z) * .06, z); bx(g, .7, .3, .7, 0xf4f8fc, x, 1.5 + Math.max(0, -z) * .06, z, 0, false); }
     for (const [x, z, h] of [[-12, -15, 9], [4, -16, 12], [14, -14, 8]]) { bx(g, 8, h * .6, 6, 0x6a7080, x, h * .3, z); bx(g, 4, h * .4, 3, 0xf4f8fc, x, h * .8, z); }
+    weather(g, 'snow');
   }
   function muralla(g) {
     rock(g, 34, 34, 0x7aa860); miniTrack(g, 'muralla', 0x9a8a78, 0xa89880); cars(g, 'muralla');
     for (let k = 0; k < 6; k++) { const x = rr(-14, 14), z = rr(-14, 14); bx(g, rr(4, 8), rr(1, 3), rr(4, 8), 0x6a9a50, x, .5, z, 0, false); }
     for (const [x, z] of [[3.5, -12], [-12, 6.3]]) { bx(g, 2, 3, 2, 0xa89880, x, 1.6, z); bx(g, 2.3, .4, 2.3, 0x6a3a2a, x, 3.3, z, 0, false); }
+    weather(g, 'fog');
+  }
+  // ---------- el clima de cada circuito, también en su diorama: lluvia en la selva, nieve en los Alpes, niebla en la Muralla ----------
+  function weather(g, kind) {
+    const w = dyn(g), CL = { rain: 0x8a94a4, snow: 0xe8ecf4, fog: 0xe4dcd0 }[kind];
+    if (kind !== 'fog') for (let k = 0; k < 6; k++) bx(w, rr(2.5, 4.5), rr(1, 1.8), rr(2.5, 4), CL, rr(-5, 5) + (k < 3 ? -6 : 6), 14 + rr(-.6, .6), rr(-5, 5), 0, false);   // dos nubecitas encima (la deformación las agranda)
+    else for (let k = 0; k < 10; k++) bx(w, rr(8, 14), rr(.8, 1.6), rr(4, 8), CL, rr(-12, 12), rr(2, 5), rr(-12, 12), 0, false, new THREE.MeshBasicMaterial({ color: CL, transparent: true, opacity: .45, depthWrite: false }));   // bancos de niebla
+    bake(w, { geo: BOX });
+    if (kind === 'fog') { anim.push(t => { w.position.x = Math.sin(t * .2) * 2; }); return; }
+    const dm = new THREE.MeshBasicMaterial({ color: kind === 'rain' ? 0xb8d0f0 : 0xffffff }), drops = [...Array(40)].map(() => {
+      const o = new THREE.Mesh(BOX, dm); kind === 'rain' ? o.scale.set(.15, 1.2, .15) : o.scale.setScalar(.4); w.add(o); return { o, x: rr(-6, 6) + (R() < .5 ? -6 : 6), z: rr(-6, 6), t: R() }; });
+    const sp = kind === 'rain' ? 1.4 : .25;
+    anim.push((t, dt) => { for (const d of drops) { d.t = (d.t + dt * sp) % 1; d.o.position.set(d.x + (kind === 'snow' ? Math.sin(t + d.z) * .6 : 0), 13 - d.t * 13, d.z); } });
   }
   // ---------- partículas (cascada, humo, estela) ----------
   const parts = [], PM = new Map();
@@ -204,29 +241,48 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     const dg = dyn(g), drops = []; for (let k = 0; k < 40; k++) { const o = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: k % 3 ? 0xd8f0ff : 0xffffff })); o.scale.setScalar(rr(.4, 1)); dg.add(o); drops.push({ o, t: R() * 3, x: x + rr(-w / 2, w / 2) }); }
     anim.push((t, dt) => { for (const d of drops) { d.t += dt; if (d.t > 3) { d.t = 0; d.x = x + rr(-w / 2, w / 2); } d.o.position.set(d.x, -d.t * d.t * 3.4, z + .6 + d.t * .4); d.o.visible = d.t < 2.8; } });
   }
-  // ---------- el globo: esfera de vóxeles con océanos, playas, continentes con relieve, montañas nevadas y polos ----------
-  const D2R = Math.PI / 180, GR = 34, VS = 1.7, DS = V.ds;
+  // ---------- el globo: la Tierra de verdad en vóxeles (src/earth.js): mares someros junto a la costa, playas, biomas, cordilleras con nieve y polos ----------
+  // Bajo cada diorama el terreno pasa al del sitio (su borde de peana) y se funde con el de alrededor; la ciudad es una isla en el Atlántico.
+  const D2R = Math.PI / 180, GR = 58, VS = 1, DS = V.ds;
   const dirOf = (lat, lon) => new THREE.Vector3(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon));
   const spots = ISLANDS.map(I => dirOf(I.lat * D2R, I.lon * D2R));
   const noise = v => .5 * Math.sin(2.1 * v.x + 1.3 * v.z + .5) + .38 * Math.sin(3.7 * v.y - 2.2 * v.x + 1.1) + .27 * Math.sin(5.3 * v.z + 4.1 * v.y - .7) + .16 * Math.sin(9.1 * v.x - 7.3 * v.z + 2.3) + .1 * Math.sin(13 * v.y + 11 * v.x);
+  const fine = v => Math.sin(31 * v.x + 17 * v.y) * Math.sin(23 * v.z - 29 * v.y) + .5 * Math.sin(57 * v.x - 41 * v.z);
+  const BIO = {   // [suelo, copa], y cuánto se levanta
+    grass: [0x6ab85a, 0x5aa84a, 1], taiga: [0x4a8a4a, 0x2f6f3f, 2], tundra: [0x9aa88a, 0xb0b8a0, 1], desert: [0xe8c87a, 0xd8b068, 1],
+    savanna: [0xb8b85a, 0xa8a848, 1], jungle: [0x3f9a3a, 0x2a7a2a, 2], ice: [0xf4f8fc, 0xffffff, 1],
+  };
   const globe = new THREE.Group(); root.add(globe);
   {
-    const cells = [], v = new THREE.Vector3();
+    const cells = [], v = new THREE.Vector3(), mix = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
+    const BASE_A = .06;   // radio (en el globo, en radianes) donde manda el terreno del sitio
     for (let x = -GR; x <= GR; x += VS) for (let y = -GR; y <= GR; y += VS) for (let z = -GR; z <= GR; z += VS) {
       const d = Math.hypot(x, y, z); if (d > GR || d <= GR - VS * 1.05) continue;
       v.set(x, y, z).divideScalar(d);
-      const near = Math.max(...spots.map(q => q.dot(v)));
-      let n = noise(v); if (near > .93) n = Math.max(n, .14);   // bajo cada diorama, tierra llana
-      let c, up = 0, top = null;
-      if (Math.abs(v.y) > .9) { c = 0xf4f8fc; up = n > 0 ? 1 : 0; top = 0xffffff; }
-      else if (n < -.05) c = n < -.38 ? 0x2a62a0 : 0x3a86c4;
-      else if (n < .06) c = 0xe8d8a0;
-      else if (n < .3 || near > .93) { c = 0x6ab85a; up = 1; top = n < .18 ? 0x6ab85a : 0x5aa84a; }
-      else if (n < .58) { c = 0x5aa84a; up = 2; top = 0x3f8f3a; }   // bosque
-      else if (n < .9) { c = 0x5aa84a; up = 2; top = 0x9a8460; }    // colinas
-      else { c = 0x5aa84a; up = 3; top = 0xf4f4f8; }                // picos nevados (pocos)
+      const lat = Math.asin(v.y) / D2R, lon = Math.atan2(v.x, v.z) / D2R;
+      let near = -1, ni = 0; spots.forEach((q, i) => { const a = q.dot(v); if (a > near) { near = a; ni = i; } });
+      const ang = Math.acos(Math.min(1, near)), inSite = ang < BASE_A, blend = ang < BASE_A * 1.8;
+      let land = isLand(lat, lon), c, up = 0, top = null;
+      const site = ISLANDS[ni].id, ped = PED[site] || PED.ciudad;
+      if (site === 'ciudad' && ang < BASE_A * 1.25) land = true;   // la isla de la ciudad
+      if (!land) {
+        const cd = coast(lat, lon), pole = Math.abs(lat) > 77;
+        c = pole ? 0xe4eef6 : cd <= 1 ? 0x4a9ad0 : cd <= 3 ? 0x3a86c4 : 0x2a62a0;
+        if (site === 'ciudad' && ang < BASE_A * 1.7) c = 0x5ab0d8;   // laguna clara alrededor de la isla
+        if (pole && fine(v) > .3) up = 1, top = 0xffffff;
+      } else {
+        const b = biome(lat, lon), [g0, g1, u] = BIO[b], h = relief(lat, lon), n = fine(v), cd = coast(lat, lon);
+        c = g0; up = u; top = n > .4 ? g1 : g0;
+        if (b === 'desert' && n > .6) up = 2, top = 0xd8a858;   // dunas
+        if (b === 'grass' && noise(v) > .35) up = 2, top = 0x3f8f3a;   // bosques
+        if (h) { up = 1 + h; top = h >= 3 ? 0xf4f6fa : h === 2 ? (n > 0 ? 0x8a8070 : 0x9a8c78) : 0x9a8460; }
+        if (cd === 0 && !h && b !== 'ice' && b !== 'tundra') { c = 0xe8d8a0; up = 0; top = null; }   // playa
+        if (inSite) { c = ped[0]; up = ang < BASE_A * .6 ? 2 : 1; top = ped[0]; }   // un montículo del terreno del sitio bajo el pie
+        else if (blend && !h) { const t = 1 - (ang - BASE_A) / (BASE_A * .8); top = mix(top ?? c, ped[0], t * .8); }
+        if (site === 'ciudad' && ang > BASE_A * .9 && ang < BASE_A * 1.25) { c = 0xf0e0a8; up = 0; top = null; }   // playa de la isla
+      }
       cells.push([x, y, z, c]);
-      for (let k = 1; k <= up; k++) cells.push([x + v.x * VS * k, y + v.y * VS * k, z + v.z * VS * k, k === up ? top : 0x8a7a5a]);
+      for (let k = 1; k <= up; k++) cells.push([x + v.x * VS * k, y + v.y * VS * k, z + v.z * VS * k, k === up ? top : land ? 0x8a7a5a : 0xdde8f0]);
     }
     const gm = new THREE.InstancedMesh(BOX, new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }), cells.length), M4 = new THREE.Matrix4(), C = new THREE.Color();
     cells.forEach(([x, y, z, c], i) => { gm.setMatrixAt(i, M4.makeScale(VS * 1.02, VS * 1.02, VS * 1.02).setPosition(x, y, z)); gm.setColorAt(i, C.setHex(c)); });
@@ -235,12 +291,12 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   // ---------- nubes que orbitan (van por encima de los dioramas) ----------
   const cloudG = dyn(root);
   for (let k = 0; k < 18; k++) {
-    const d = dirOf(rr(-1.1, 1.1), rr(0, TAU)), c = dyn(cloudG); c.position.copy(d).multiplyScalar(GR + rr(14, 19)); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+    const d = dirOf(rr(-1.1, 1.1), rr(0, TAU)), c = dyn(cloudG); c.position.copy(d).multiplyScalar(GR + rr(10, 14)); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
     const n = 3 + (R() * 3 | 0); for (let i = 0; i < n; i++) bx(c, rr(1.8, 3.6), rr(.9, 1.6), rr(1.5, 3), i % 2 ? 0xffffff : 0xf4f0f8, rr(-2.2, 2.2), rr(-.3, .6), rr(-1.5, 1.5), 0, false);
     bake(c, {});
   }
   // ---------- órbita amarilla con un coche grindando (guiño a la barra infinita) y avión que da la vuelta al globo ----------
-  const orbit = dyn(root); orbit.rotation.set(.38, 0, .22); const OR = GR + 17;
+  const orbit = dyn(root); orbit.rotation.set(.38, 0, .22); const OR = GR + 12;
   for (let k = 0; k < 90; k++) { if (k % 4 === 3) continue; const a = k / 90 * TAU, a2 = (k + 1) / 90 * TAU; bx(orbit, .7, .7, OR * (a2 - a) + .05, 0xf2c230, Math.cos(a) * OR, 0, Math.sin(a) * OR, -a, false, glow(0xf2c230)); }
   bake(orbit, {});
   const rider = dyn(orbit); bx(rider, 1.6, 1, 3, 0xff8a30, 0, .9, 0); bx(rider, 1.2, .5, 1.4, 0x2a3a5a, 0, 1.6, -.2, 0, false); bake(rider, { geo: BOX });
@@ -248,23 +304,47 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   const flyAx = new THREE.Vector3(.35, 1, -.2).normalize(), flyU = new THREE.Vector3(1, -.35, 0).normalize(), flyV = new THREE.Vector3().crossVectors(flyAx, flyU);
   anim.push((t, dt) => {
     const a = t * .45; rider.position.set(Math.cos(a) * OR, 0, Math.sin(a) * OR); rider.rotation.y = -a;
-    const b = t * .28, FR = GR + 13, P = flyU.clone().multiplyScalar(Math.cos(b) * FR).addScaledVector(flyV, Math.sin(b) * FR), T = flyU.clone().multiplyScalar(-Math.sin(b)).addScaledVector(flyV, Math.cos(b));
+    const b = t * .28, FR = GR + 10, P = flyU.clone().multiplyScalar(Math.cos(b) * FR).addScaledVector(flyV, Math.sin(b) * FR), T = flyU.clone().multiplyScalar(-Math.sin(b)).addScaledVector(flyV, Math.cos(b));
     flyer.position.copy(P); flyer.up.copy(P).normalize(); flyer.lookAt(P.clone().add(T).add(O));
     if (R() < .5) puff(root, P.x - T.x * 4, P.y - T.y * 4, P.z - T.z * 4, 0xffffff, .9, .02);
     cloudG.rotation.y = t * .03;
   });
   // ---------- dioramas: cada mapa en miniatura sobre su peana, de pie sobre la superficie del globo ----------
   const BUILD = { ciudad: city, aeropuerto: airport, feria, touge, cantera, volcan, costa, tokio, sabana, rio, capadocia, yucatan, sidney, alpes, muralla };
+  // Deformación toon (en el sombreador, en el espacio del diorama sin escalar, así también se deforma lo que se mueve):
+  // la peana se estrecha hasta un tercio donde toca el planeta, con barriga; lo de encima crece hacia arriba y el suelo se abomba un poco
+  const DFM_HEAD = `uniform mat4 uDMat, uDInv; uniform float uDR;
+vec4 dfm(vec4 wp) { vec3 b = (uDInv * wp).xyz; float y = b.y, s = clamp(1. + y / ${PED_H}., 0., 1.);
+  float f = y >= 0. ? 1. + y * .028 : .32 + .68 * pow(s, .55) + .12 * sin(3.14159 * s) * s;
+  b.y += 2. * max(0., 1. - dot(b.xz, b.xz) / (uDR * uDR)) * smoothstep(-6., 0., y);
+  b.xz *= f; return uDMat * vec4(b, 1.); }
+`;
+  const DFM_PROJ = `vec4 mvPosition = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  mvPosition = instanceMatrix * mvPosition;
+#endif
+  mvPosition = viewMatrix * dfm(modelMatrix * mvPosition);
+  gl_Position = projectionMatrix * mvPosition;`;
+  function deform(body, half) {
+    const U = { uDMat: { value: new THREE.Matrix4() }, uDInv: { value: new THREE.Matrix4() }, uDR: { value: half * 1.25 } }, made = new Map();
+    const mk = m => { let o = made.get(m); if (o) return o; o = m.clone(); made.set(m, o);
+      o.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); sh.vertexShader = DFM_HEAD + sh.vertexShader.replace('#include <project_vertex>', DFM_PROJ); };
+      o.customProgramCacheKey = () => 'dfm'; return o; };
+    const visit = o => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map(mk) : mk(o.material); o.frustumCulled = false; } o.children.forEach(visit); };
+    visit(body); return U;
+  }
   const isl = ISLANDS.map((I, i) => {
     const p = spots[i], la = I.lat * D2R, lo = I.lon * D2R, g = new THREE.Group(); globe.add(g);
     const Z = new THREE.Vector3(Math.sin(la) * Math.sin(lo), -Math.cos(la), Math.sin(la) * Math.cos(lo)).normalize(), X = new THREE.Vector3().crossVectors(p, Z);   // +z del diorama: hacia el sur (abajo en pantalla)
-    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, p, Z)); g.position.copy(p).multiplyScalar(GR + VS * 1.2 + V.sink);
-    const body = new THREE.Group(); body.scale.setScalar(DS); g.add(body); BUILD[I.id](body, I); bake(body, { geo: BOX });
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(I.w * DS + 2, 12, I.d * DS + 2), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 3; hit.userData.i = i; g.add(hit);
-    const sel = dyn(g, 0, -.4, 0); const r = Math.max(I.w, I.d) * DS * .68;
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, p, Z)); g.position.copy(p).multiplyScalar(GR + VS * 1.5 + V.sink);
+    const k = 34 / Math.max(34, I.w);   // la ciudad, más grande, a la misma talla que los circuitos
+    const body = new THREE.Group(); body.scale.setScalar(DS * k); g.add(body); PID = I.id; BUILD[I.id](body, I); bake(body, { geo: BOX });
+    const U = deform(body, Math.max(I.w, I.d) / 2);
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(34 * DS + 2, 10, 34 * DS + 2), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 3; hit.userData.i = i; g.add(hit);
+    const sel = dyn(g, 0, -.2, 0); const r = 34 * DS * .62;
     for (let k = 0; k < 32; k++) { if (k % 3 === 2) continue; const a = k / 32 * TAU; bx(sel, .9, .3, .45, 0xf2c230, Math.cos(a) * r, 0, Math.sin(a) * r, -a, false, glow(0xf2c230)); }
     sel.visible = false;
-    return { I, g, body, hit, sel, lift: 0 };
+    return { I, g, body, hit, sel, lift: 0, k, U };
   });
   // marcador sobre el diorama elegido: rombo rojo que flota y gira
   const pin = dyn(root); bx(pin, 2.2, 2.2, 2.2, 0xd83a4a, 0, 0, 0, 0, false, glow(0xff3a5a)).rotation.set(Math.PI / 4, 0, Math.PI / 4); bx(pin, 1, 1, 1, 0xf4f4e8, 0, 2.6, 0, 0, false, glow(0xffffff)).rotation.set(Math.PI / 4, 0, Math.PI / 4);
@@ -303,11 +383,13 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     globe.quaternion.slerp(faceQ(cur.I, st.go ? 0 : Math.sin(t * .22) * .14), Math.min(1, dt * (st.go ? 6 : 2.6)));
     isl.forEach((s, k) => {
       const on = k === st.i, hv = k === st.hov && !on;
-      s.lift += ((on ? 1.6 : hv ? .7 : 0) - s.lift) * Math.min(1, dt * 5); s.body.position.y = s.lift + Math.sin(t * 1.4 + k) * .12; const sc = DS * (on ? V.selS : V.others); s.body.scale.setScalar(s.body.scale.x + (sc - s.body.scale.x) * Math.min(1, dt * 6));
+      s.lift += ((on ? .8 : hv ? .4 : 0) - s.lift) * Math.min(1, dt * 5); const sc = DS * s.k * (on ? V.selS : V.others); s.body.scale.setScalar(s.body.scale.x + (sc - s.body.scale.x) * Math.min(1, dt * 6));
+      s.body.position.y = PED_H * s.body.scale.x * .86 + s.lift + Math.sin(t * 1.4 + k) * .08;   // la peana medio hundida en el planeta
       s.sel.visible = on; if (on) s.sel.rotation.y = t * .5;
     });
+    root.updateMatrixWorld(true); for (const s of isl) { s.U.uDMat.value.copy(s.body.matrixWorld); s.U.uDInv.value.copy(s.body.matrixWorld).invert(); }
     cur.g.getWorldPosition(wp); nrm.copy(wp).sub(O).normalize();
-    pin.position.copy(wp).sub(O).addScaledVector(nrm, 13 + Math.sin(t * 2.2) * .6); pin.rotation.y = t * 1.6;
+    pin.position.copy(wp).sub(O).addScaledVector(nrm, cur.body.position.y + 15 * cur.body.scale.x + 1.5 + Math.sin(t * 2.2) * .6); pin.rotation.y = t * 1.6;
     let camT = tmp.copy(CAM).multiplyScalar(camK()), lookT = LOOK, k = Math.min(1, dt * 2.4), fov = V.fov;
     if (st.go) {   // confirmado: la cámara se lanza hacia el diorama y destello
       st.go.t += dt; const g = ease(Math.min(1, st.go.t / .9)), dp = wp.clone().sub(O);
