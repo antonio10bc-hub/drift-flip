@@ -82,8 +82,9 @@ Gran parte de los cambios de la v=54 a la v=63 fueron **quitar**: postes que for
 
 1. **Barras amarillas y solo con curvas amplias.** Altura normal entre 1 y 1,7 m. Cada barra tiene una forma clara de subir: una rampa alineada o un salto que cae en ella. Ir rápido y alineado hacia una barra te sube sola (auto-enganche).
 2. **Las paredes altas son de wallride:** las bases de los edificios, los muros de contenedores y las chimeneas. Una pared de giro (roja y blanca, con flechas amarillas) te gira 90° hacia donde sigue la pieza.
-3. **Lo que se alcanza se puede pisar:** si se llega a la parte de arriba de un muro, se puede caer encima (`top`) y sigue siendo pared de wallride. Nada de superficies trampa.
-4. **El código de color también es un idioma:**
+3. **El borde de la ciudad es una pared de wallride** (norte, este y oeste; el sur es el muelle): roja y blanca, de 5 m, con esquinas redondeadas que se recorren de un lado a otro. Como en las curvas de los circuitos, se entra rodando junto a ella con velocidad, sin saltar. Va por fuera de la cuadrícula (la franja de 6 m junto al límite), así que no toca piezas ni calles.
+4. **Lo que se alcanza se puede pisar:** si se llega a la parte de arriba de un muro, se puede caer encima (`top`) y sigue siendo pared de wallride. Nada de superficies trampa.
+5. **El código de color también es un idioma:**
    - amarillo con brillo, visible a través de la niebla: se usa (labios de rampa, barras, bordes de plataforma);
    - cian: el límite del mapa;
    - gris: es solo suelo o pared.
@@ -157,7 +158,7 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 
 1. **Un circuito es un trazado cerrado**, definido por esquinas `[x, z, radio, altura]` en orden de marcha. Una esquina alineada con sus vecinas es un punto de paso y solo sirve para dar altura (la escalinata de la pirámide, el tablero del puente). Todo cabe en ±250 m.
 2. **Carrera de 3 vueltas contra 4 rivales**, con salida en parrilla y semáforo, puesto en directo y récord de tiempo total y de vuelta por circuito. P vuelve a empezar la carrera y O vuelve a la pista.
-3. **Cada circuito tiene su luz** (un estilo de §17.2, que puede ser propio: lluvia tropical, noche nevada, niebla del alba) y **su mecánica estrella, que no se repite en otro circuito**:
+3. **Cada circuito tiene su luz** (§17.4) y **su mecánica estrella, que no se repite en otro circuito**:
 
    | Circuito | Mecánica estrella | Gran momento |
    |---|---|---|
@@ -181,6 +182,22 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 1. **Voxel toon con contorno de tinta**, render pixelado a baja resolución y paleta pastel de mañana por defecto.
 2. **Los estilos solo son horas del día y tiempo atmosférico** (los estilos artísticos se quitaron).
 3. **El decorado estático se fusiona en pocas mallas** (`Batch`) y los rompibles van en su propio lote. Todo lo que se mueve también se graba en la repetición.
+4. **Cada circuito usa un estilo de la ciudad, y entre los nueve están los nueve estilos** (ninguno se repite y no hay estilos solo de circuito). El estilo se ajusta al sitio con `tune` (niebla, cielo, sol y luz del cielo del color del lugar) sin cambiar de nombre:
+
+   | Circuito | Estilo | Ajuste |
+   |---|---|---|
+   | Costa Azul | Mediodía duro | Niebla de mar clara |
+   | Tokio Bahía | Noche neón | Asfalto mojado que refleja el neón y farolas rosas |
+   | Sabana | Calima | Polvo dorado y sol alto |
+   | Río | Hora azul | Farolas de sodio |
+   | Capadocia | Pastel de mañana | — |
+   | Yucatán | Nocturno lluvia | Selva verde de noche y antorchas |
+   | Sídney | Actual | Cielo y mar más limpios |
+   | Alpes | Golden hour | Alpenglow: nieve rosa al atardecer y faroles |
+   | Gran Muralla | Niebla espesa | Niebla cálida y farolillos rojos |
+
+5. **El asfalto de los circuitos es claro**, de gris medio para arriba, como el suelo de la ciudad: la pista es lo que más se ve y nunca debe ser una mancha oscura, ni de noche. Las cintas del suelo (`ribbon`) miran hacia arriba (con `DoubleSide`, una cara de espaldas recibe solo la luz del suelo y se ve oscura).
+6. **De noche, farolas** (`lamps`) cada ~30 m, alternando lados, con brazo sobre la pista y charco de luz en el asfalto, del color del sitio (o farolillos colgados: `lantern`).
 
 ## 18. Circuitos: premiar el truco, no castigar el error
 
@@ -189,7 +206,7 @@ Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta 
 1. **Barrera en todo el borde, sin muros de cara** ([src/race.js](src/race.js), `R.edge`):
    - **Parapeto bajo con barra** encima en las rectas (se grinda de punta a punta). Cada circuito puede vestirlo (`barrier: { col, h, merlon }`; en la Gran Muralla son las almenas).
    - **Pared de wallride** (roja y blanca, 5 m) en el lado de fuera de cada curva cerrada. Si llegas abierto, subes a la pared en vez de chocar.
-   - **Valla holográfica** donde abajo hay vacío o agua (tramos elevados, huecos, orilla). Te devuelve a la pista con un destello, no con un golpe.
+   - **Valla holográfica** de 5 m donde abajo hay vacío o agua (tramos elevados, huecos, orilla). Te devuelve a la pista con un destello, no con un golpe, y no tapa el cielo.
    - La barrera **desvía, no frena**: te deja en el borde y te endereza hacia la marcha, con chispas si llegas fuerte.
    - **Solo se abre donde una ruta sale de la pista** (ramal, tejado, pantalán) o donde el circuito lo pide (`K.open`).
 2. **Ningún muro de frente**: nada sólido dentro de la pista sin una rampa o un cajón que lo convierta en truco.

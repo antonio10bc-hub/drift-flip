@@ -106,7 +106,7 @@ function ribbon(CL, o0, o1, dy, step = 1, skipGap = true) {
     const p = CL[(k * step) % CL.length], [lx, lz] = lat(p);
     if (skipGap && p.gap) { prev = -1; continue; }
     const v = pos.length / 3; pos.push(p.x + lx * o0, p.y + dy, p.z + lz * o0, p.x + lx * o1, p.y + dy, p.z + lz * o1);
-    if (prev >= 0) idx.push(prev, v, prev + 1, prev + 1, v, v + 1);
+    if (prev >= 0) idx.push(prev, prev + 1, v, prev + 1, v + 1, v);   // cara hacia arriba: con DoubleSide, una cara de espaldas da la vuelta a la normal y el asfalto solo recibía la luz del suelo (oscuro)
     prev = v;
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
@@ -342,13 +342,33 @@ export function buildRace(def, TR, H) {
       const pos = [], idx = []; let prev = -1;
       for (let k = 0; k <= N; k += 2) {
         const p = CL[k % N], i = k % N; if (!holo[i] || !e[i]) { prev = -1; continue; }
-        const [lx, lz] = lat(p), x = p.x + lx * sd * (HWS + .35), z = p.z + lz * sd * (HWS + .35), v = pos.length / 3; pos.push(x, p.y + BH0, z, x, p.y + 32, z);
+        const [lx, lz] = lat(p), x = p.x + lx * sd * (HWS + .35), z = p.z + lz * sd * (HWS + .35), v = pos.length / 3; pos.push(x, p.y + BH0, z, x, p.y + 5, z);   // 5 m: para el coche sin tapar el cielo
         if (prev >= 0) idx.push(prev, v, prev + 1, prev + 1, v, v + 1); prev = v;
       }
       if (idx.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const m = new THREE.Mesh(g, H.holo); m.renderOrder = 10; m.frustumCulled = false; m.userData.dyn = true; group.add(m); }
     }
   }
   Object.assign(R, { edge: E, holo, si, BH: BH0 });
+
+  // farolas de noche (def.lamps: { col, every, h, post, lantern }): poste por fuera de la barrera, brazo sobre la pista y charco de luz en el asfalto
+  if (def.lamps) {
+    const L = def.lamps, ev = L.every ?? 34, hh = L.h ?? 6.5, pc = L.post ?? 0x3a3a46, pools = [];
+    for (let i = (TR.startS + 10) % ev, j = 0; i < N; i += ev, j++) {
+      const p = CL[i], sd = j % 2 ? 1 : -1; if (p.gap || !E[si(sd)][i]) continue;
+      const [lx, lz] = lat(p), px = p.x + lx * sd * (HWS + .7), pz = p.z + lz * sd * (HWS + .7), y = p.y;
+      box(.35, hh, .35, pc, px, y + hh / 2, pz);
+      const ax = p.x + lx * sd * (HWS - 2.2), az = p.z + lz * sd * (HWS - 2.2);
+      box(.25, .25, 3.2, pc, (px + ax) / 2, y + hh, (pz + az) / 2, true, p.h + Math.PI / 2);
+      if (L.lantern) { box(.08, .9, .08, pc, ax, y + hh - .45, az, false); glowBox(1, 1.3, 1, L.col, ax, y + hh - 1.4, az, p.h); glowBox(1.15, .2, 1.15, 0x3a1a10, ax, y + hh - .7, az, p.h); }
+      else glowBox(1.3, .3, .7, L.col, ax, y + hh - .2, az, p.h + Math.PI / 2);
+      pools.push([ax, y + .09, az]);
+    }
+    if (pools.length) {   // charcos: discos aditivos sin escribir profundidad, por encima del asfalto
+      const g = new THREE.CircleGeometry(5.5, 20).rotateX(-Math.PI / 2), m = new THREE.MeshBasicMaterial({ color: L.col, transparent: true, opacity: L.pool ?? .2, blending: THREE.AdditiveBlending, depthWrite: false });
+      const im = new THREE.InstancedMesh(g, m, pools.length), o = new THREE.Object3D();
+      pools.forEach(([x, y, z], k) => { o.position.set(x, y, z); o.updateMatrix(); im.setMatrixAt(k, o.matrix); }); im.renderOrder = 5; group.add(im);
+    }
+  }
 
   add(batchGeo(B), M.toon); add(batchGeo(BH, false), M.hull);
   if (GL.length) add(batchGeo(GL), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));

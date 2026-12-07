@@ -5,7 +5,7 @@
 // pared de wallride en las curvas, valla holográfica sobre el vacío y el agua) y rellena las rectas libres con un elemento cada ~35 m.
 // Aquí va lo propio de cada circuito: su mecánica estrella, su gran momento, su atajo (K.cut, antes del decorado) y su decorado.
 
-import { makeTrack } from './race.js?v=4';
+import { makeTrack } from './race.js?v=5';
 
 const TAU = Math.PI * 2;
 
@@ -37,9 +37,9 @@ const S = (K, x, z) => K.T.sAt(x, z);
 
 export const CIRCUITS = [
   // ================= 1 · COSTA AZUL =================
-  { id: 'costa', name: 'COSTA AZUL', kana: 'コートダジュール', lat: 34, lon: 12, look: 'MEDIODÍA DURO', gp: 'GP COSTA AZUL',
+  { id: 'costa', name: 'COSTA AZUL', kana: 'コートダジュール', lat: 34, lon: 12, look: 'MEDIODÍA DURO', gp: 'GP COSTA AZUL', tune: { fog: [0xc8e8f8, 170, 760], hemi: [0xe8f4ff, 0x4a7ab8, 1.15] },
     desc: 'CALLEJERO JUNTO AL PUERTO: TÚNEL CON WALLRIDE, HORQUILLA LENTA Y SALTOS DE YATE EN YATE.',
-    col: { ground: 0xd8ccb0, road: 0x4a4a56, side: 0xe8dcc0, kerb: [0xd83a4a, 0xf4f4e8], water: 0x2a90c8 },
+    col: { ground: 0xd8ccb0, road: 0x7a7a88, side: 0xe8dcc0, kerb: [0xd83a4a, 0xf4f4e8], water: 0x2a90c8 },
     corners: [[-210, 150, 28], [180, 150, 28], [180, 0, 18], [110, 0, 18], [110, -170, 12], [80, -170, 12], [80, -60, 18], [-60, -60, 22], [-60, -200, 26], [-210, -200, 26]],
     start: [-210, 0], water: [[-700, 168, 700, 700]],
     build(K) {
@@ -94,9 +94,9 @@ export const CIRCUITS = [
     } },
 
   // ================= 2 · TOKIO BAHÍA =================
-  { id: 'tokio', name: 'TOKIO BAHÍA', kana: '東京ベイ', lat: -4, lon: 50, look: 'NOCHE NEÓN', gp: 'TOKYO BAY GP', side: 1.5, pillars: true,
-    desc: 'AUTOPISTA ELEVADA SOBRE LA BAHÍA: GUARDARRAÍLES QUE SON BARRAS INFINITAS Y BAJADA POR UN PARKING DE NEÓN.',
-    col: { ground: 0x3a3a4a, road: 0x34343e, side: 0x5a5a66, kerb: [0xff4fd8, 0xf4f4f8], skirt: 0x7a7a88, water: 0x1a2a4a, kick: 0x6a6a7a },
+  { id: 'tokio', name: 'TOKIO BAHÍA', kana: '東京ベイ', lat: -4, lon: 50, look: 'NOCHE NEÓN', gp: 'TOKYO BAY GP', tune: { wet: .8, fog: [0x241c40, 90, 560] }, lamps: { col: 0xff6ad8, every: 30, post: 0x4a4a5a }, side: 1.5, pillars: true,
+    desc: 'AUTOPISTA ELEVADA SOBRE LA BAHÍA, MOJADA Y LLENA DE NEÓN: BARANDILLAS QUE SON BARRAS Y BAJADA POR UN PARKING.',
+    col: { ground: 0x3a3a4a, road: 0x5a5a6c, side: 0x6a6a7a, kerb: [0xff4fd8, 0xf4f4f8], skirt: 0x7a7a88, water: 0x1a2a4a, kick: 0x6a6a7a },
     corners: [[-220, 210, 30, 12], [210, 210, 30, 12], [210, 40, 24, 12], [90, -40, 20, 12], [90, -200, 24, 0], [-60, -200, 24, 0], [-60, -80, 20, 12], [-220, -80, 30, 12]],
     start: [-220, 40], water: [[-700, 235, 700, 700]],
     build(K) {
@@ -133,9 +133,9 @@ export const CIRCUITS = [
     } },
 
   // ================= 3 · SABANA =================
-  { id: 'sabana', name: 'SABANA', kana: 'サバンナ', lat: 26, lon: 86, look: 'GOLDEN HOUR', gp: 'GP SABANA', dash: false,
-    desc: 'PISTA DE TIERRA AL ATARDECER: MANADAS DE ÑUS QUE CRUZAN Y UN RÍO QUE SE SALTA PISANDO HIPOPÓTAMOS.',
-    col: { ground: 0xd8b860, road: 0xb07a48, side: 0xc89a60, kerb: [0xe8d8b0, 0x9a5a30], line: 0xe8d0a0, water: 0x4a8aa0, kick: 0xa87a4a },
+  { id: 'sabana', name: 'SABANA', kana: 'サバンナ', lat: 26, lon: 86, look: 'CALIMA', gp: 'GP SABANA', tune: { fog: [0xe0b478, 120, 600], sun: [0xfff0d0, 3.0, -60, 160, 40], sky: [[.94, .78, .55], [.88, .8, .66], [.62, .66, .74], [1, .98, .9], [1, .98, .9]] }, dash: false,
+    desc: 'PISTA DE TIERRA BAJO LA CALIMA: MANADAS DE ÑUS QUE CRUZAN Y UN RÍO QUE SE SALTA PISANDO HIPOPÓTAMOS.',
+    col: { ground: 0xd8b860, road: 0xc08a58, side: 0xd0a468, kerb: [0xe8d8b0, 0x9a5a30], line: 0xe8d0a0, water: 0x4a8aa0, kick: 0xa87a4a },
     corners: [[-210, 160, 34], [40, 215, 30], [200, 120, 30], [195, -60, 26], [60, -120, 24], [80, -210, 22], [-120, -205, 30], [-205, -40, 26]],
     start: [-207, 60], water: [[60, 17, 700, 43], { c: [40, 30, 22] }], fords: [[197, 30, 34]],
     build(K) {
@@ -195,9 +195,9 @@ export const CIRCUITS = [
     } },
 
   // ================= 4 · RÍO =================
-  { id: 'rio', name: 'RÍO', kana: 'リオ', lat: -14, lon: 122, look: 'HORA AZUL', gp: 'GP RÍO',
-    desc: 'DEL MORRO A LA PLAYA: TEJADOS DE LA FAVELA COMO CAJONES Y LOS ARCOS CON SU TRANVÍA AMARILLO.',
-    col: { ground: 0x6a9a4a, road: 0x4a4a56, side: 0xe8e0d0, kerb: [0x2aa84a, 0xf2c230], skirt: 0x7a6a50, water: 0x2a7aa8 },
+  { id: 'rio', name: 'RÍO', kana: 'リオ', lat: -14, lon: 122, look: 'HORA AZUL', gp: 'GP RÍO', lamps: { col: 0xffb868, every: 32 },
+    desc: 'DEL MORRO A LA PLAYA CON LAS FAROLAS ENCENDIDAS: TEJADOS DE LA FAVELA COMO CAJONES Y LOS ARCOS CON SU TRANVÍA AMARILLO.',
+    col: { ground: 0x6a9a4a, road: 0x7c7c8e, side: 0xe8e0d0, kerb: [0x2aa84a, 0xf2c230], skirt: 0x7a6a50, water: 0x2a7aa8 },
     corners: [[-200, -210, 28, 24], [190, -210, 28, 24], [190, 60, 26, 4], [60, 180, 26, 0], [-190, 190, 28, 0], [-210, 20, 26, 10], [-80, -80, 24, 18]],
     start: [-110, -210], water: [[-700, 212, 700, 700]],
     build(K) {
@@ -242,7 +242,7 @@ export const CIRCUITS = [
   // ================= 5 · CAPADOCIA =================
   { id: 'capadocia', name: 'CAPADOCIA', kana: 'カッパドキア', lat: 30, lon: 158, look: 'PASTEL DE MAÑANA', gp: 'GP CAPADOCIA', dash: false,
     desc: 'AMANECER ENTRE CHIMENEAS DE ROCA: SALTOS DE PILAR EN PILAR Y CESTAS DE GLOBO QUE FLOTAN SOBRE LA PISTA.',
-    col: { ground: 0xe8c8a0, road: 0x8a7a70, side: 0xd8b890, kerb: [0xd86a4a, 0xf4ecd8], skirt: 0xc8a880, kick: 0xc8a07a },
+    col: { ground: 0xe8c8a0, road: 0xb09c90, side: 0xe0c098, kerb: [0xd86a4a, 0xf4ecd8], skirt: 0xc8a880, kick: 0xc8a07a },
     corners: [[-210, 180, 30, 0], [100, 210, 30, 4], [210, 90, 28, 8], [150, -40, 24, 6], [210, -200, 26, 2], [-40, -200, 30, 0], [-80, -40, 22, 4], [-210, -20, 26, 2]],
     start: [-210, 80],
     build(K) {
@@ -287,9 +287,9 @@ export const CIRCUITS = [
     } },
 
   // ================= 6 · YUCATÁN =================
-  { id: 'yucatan', name: 'YUCATÁN', kana: 'ユカタン', lat: -10, lon: -166, look: 'LLUVIA TROPICAL', gp: 'GP YUCATÁN', dash: false,
-    desc: 'SELVA BAJO LA LLUVIA: LIANAS QUE SE GRINDAN, UNA PIRÁMIDE QUE SE SUBE POR LA ESCALINATA Y EL SALTO DEL CENOTE.',
-    col: { ground: 0x4a8a3a, road: 0x9a9488, side: 0x7a8a6a, kerb: [0xd8d0b8, 0x6a7a5a], line: 0xc8c0a8, skirt: 0x9a9080, water: 0x2a8ab0, kick: 0x9a9488 },
+  { id: 'yucatan', name: 'YUCATÁN', kana: 'ユカタン', lat: -10, lon: -166, look: 'NOCTURNO LLUVIA', gp: 'GP YUCATÁN', tune: { fog: [0x203a34, 60, 400], hemi: [0x6a9a88, 0x1e3a2e, 1.7], rim: [0xffa050, .8], sky: [[.16, .3, .28], [.08, .16, .16], [.02, .05, .05], [.5, .6, .55], [.5, .6, .55]] }, lamps: { col: 0xff9a40, every: 30, h: 4.5, post: 0x5a3a24, lantern: true, pool: .26 }, dash: false,
+    desc: 'SELVA DE NOCHE BAJO LA TORMENTA, CON ANTORCHAS: LIANAS QUE SE GRINDAN, UNA PIRÁMIDE QUE SE SUBE POR LA ESCALINATA Y EL SALTO DEL CENOTE.',
+    col: { ground: 0x4a8a3a, road: 0xa8a294, side: 0x7a8a6a, kerb: [0xd8d0b8, 0x6a7a5a], line: 0xc8c0a8, skirt: 0x9a9080, water: 0x2a8ab0, kick: 0x9a9488 },
     corners: [[-210, 190, 30, 0], [150, 200, 30, 0], [200, 60, 24, 0], [60, -40, 24, 0], [60, -200, 22, 0], [15, -200, 4, 0], [-50, -200, 4, 10], [-80, -200, 4, 10], [-145, -200, 4, 0], [-210, -200, 26, 0]],
     start: [-210, 0], water: [{ c: [-40, 195, 9] }],
     build(K) {
@@ -329,9 +329,9 @@ export const CIRCUITS = [
     } },
 
   // ================= 7 · SÍDNEY =================
-  { id: 'sidney', name: 'SÍDNEY', kana: 'シドニー', lat: 28, lon: -130, look: 'ACTUAL', gp: 'GP SÍDNEY', pillars: true,
+  { id: 'sidney', name: 'SÍDNEY', kana: 'シドニー', lat: 28, lon: -130, look: 'ACTUAL', gp: 'GP SÍDNEY', tune: { fog: [0xc8ecfa, 170, 760], sat: 1.12 }, pillars: true,
     desc: 'LA BAHÍA AL MEDIODÍA: GRIND POR LOS DOS ARCOS DEL PUENTE Y CONCHAS BLANCAS QUE SON CUARTOS DE TUBO.',
-    col: { ground: 0x9ab07a, road: 0x4a4a56, side: 0xc8c8c0, kerb: [0xd83a4a, 0xf4f4e8], skirt: 0x8a8a90, water: 0x2a7ab8 },
+    col: { ground: 0x9ab07a, road: 0x76788a, side: 0xc8c8c0, kerb: [0xd83a4a, 0xf4f4e8], skirt: 0x8a8a90, water: 0x2a7ab8 },
     corners: [[-210, 180, 30, 0], [190, 180, 30, 0], [200, -10, 26, 0], [130, -110, 24, 7.5], [100, -110, 4, 10], [-140, -110, 4, 10], [-190, -110, 26, 4], [-210, 40, 26, 0]],
     start: [-210, 110], water: [[-125, -700, 85, -60]],
     build(K) {
@@ -366,9 +366,9 @@ export const CIRCUITS = [
     } },
 
   // ================= 8 · ALPES =================
-  { id: 'alpes', name: 'ALPES', kana: 'アルプス', lat: 46, lon: -94, look: 'NOCHE NEVADA', gp: 'GP ALPES', grip: .62, dash: false,
-    desc: 'PUERTO NEVADO DE NOCHE: POCO AGARRE, CABLES DEL TELEFÉRICO SOBRE LA CARRETERA Y UN TRAMPOLÍN DE SALTOS DE ESQUÍ EN LA BAJADA.',
-    col: { ground: 0xeef2f8, road: 0x5a5e6a, side: 0xe0e6ee, kerb: [0xd83a4a, 0xf4f4f8], skirt: 0x7a7e8a, line: 0xd8dce4, kick: 0xb8c0cc },
+  { id: 'alpes', name: 'ALPES', kana: 'アルプス', lat: 46, lon: -94, look: 'GOLDEN HOUR', gp: 'GP ALPES', tune: { sun: [0xffa898, 2.5, -140, 40, 40], fog: [0xe8c0cc, 130, 640], hemi: [0xffe4ec, 0x6a6ab0, 1.3], sky: [[.98, .74, .7], [.8, .66, .82], [.3, .32, .66], [1, .8, .6], [1, .8, .6]] }, lamps: { col: 0xffd890, every: 40 }, grip: .62, dash: false,
+    desc: 'PUERTO NEVADO AL ATARDECER, CON LA NIEVE ROSA: POCO AGARRE, CABLES DEL TELEFÉRICO SOBRE LA CARRETERA Y UN TRAMPOLÍN DE SALTOS DE ESQUÍ EN LA BAJADA.',
+    col: { ground: 0xeef2f8, road: 0x8a90a0, side: 0xe0e6ee, kerb: [0xd83a4a, 0xf4f4f8], skirt: 0x7a7e8a, line: 0xd8dce4, kick: 0xb8c0cc },
     corners: [[-215, 220, 26, 0], [200, 220, 24, 4], [200, 120, 24, 10], [-120, 120, 24, 16], [-120, 20, 24, 22], [200, 20, 24, 28], [200, -200, 28, 34], [-215, -200, 28, 30]],
     start: [-60, 220],
     build(K) {
@@ -407,8 +407,8 @@ export const CIRCUITS = [
     } },
 
   // ================= 9 · GRAN MURALLA =================
-  { id: 'muralla', name: 'GRAN MURALLA', kana: '万里の長城', lat: -6, lon: -58, look: 'NIEBLA DEL ALBA', gp: 'GP GRAN MURALLA', side: .8, dash: false,
-    desc: 'POR ENCIMA DE LA MURALLA AL AMANECER: ALMENAS QUE SON BARRAS, TORRES CON TEJADO PARA ATAJAR Y TRAMOS ROTOS SOBRE EL VACÍO.',
+  { id: 'muralla', name: 'GRAN MURALLA', kana: '万里の長城', lat: -6, lon: -58, look: 'NIEBLA ESPESA', gp: 'GP GRAN MURALLA', tune: { fog: [0xd0c4b4, 22, 230], hemi: [0xf0e4d8, 0x8a7c70, 1.6], sky: [[.84, .78, .72], [.8, .76, .72], [.72, .7, .7], [.9, .84, .76], [.9, .84, .76]] }, lamps: { col: 0xff4a32, every: 30, h: 5, post: 0x5a2a20, lantern: true, pool: .24 }, side: .8, dash: false,
+    desc: 'POR ENCIMA DE LA MURALLA ENTRE LA NIEBLA Y LOS FAROLILLOS: ALMENAS CON BARRA, TORRES CON TEJADO PARA ATAJAR Y TRAMOS ROTOS SOBRE EL VACÍO.',
     col: { ground: 0x7aa860, road: 0x9a8a78, side: 0x8a7a68, kerb: [0xb8a890, 0x8a7a68], line: 0xb0a088, skirt: 0xa89880, kick: 0xa89880 },
     corners: [[-210, 170, 30, 8], [-40, 215, 30, 14], [150, 170, 28, 20], [205, 30, 26, 26], [110, -80, 24, 20], [180, -210, 26, 14], [-60, -210, 28, 10], [-120, -60, 24, 16], [-210, -70, 26, 10]],
     start: [-210, 10], gaps: [[180, 100, 14], [-92, -130, 12]], barrier: { col: 0xa89880, h: 1.25, merlon: true },

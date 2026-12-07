@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal } from './car.js?v=18';
 import { makeAudio } from './audio.js?v=8';
-import { buildRace, makeRivals, HW as RHW } from './race.js?v=4';
-import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js?v=2';
+import { buildRace, makeRivals, HW as RHW } from './race.js?v=5';
+import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js?v=3';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=35';
 import { buildAirport, makeJumbo, AIR_ZONES, AIR_NAME, AIR_COL, AIR_CIRCUITS, airDistrictOf, RUNWAY } from './airport.js?v=2';
-import { makeSelector, ISLANDS } from './selector.js?v=7';
+import { makeSelector, ISLANDS } from './selector.js?v=8';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
@@ -146,15 +146,7 @@ const LOOKS = [
   ['NOCTURNO LLUVIA', { sun: [0x8090c0, .7, 60, 120, -40], rim: [0xffb060, .7], hemi: [0x5a6c90, 0x242838, 1.55], fog: [0x2a3646, 70, 440], head: [0xffe8c0, 2.5], lamp: 1, lift: .02, sat: .95, con: .22, bloom: .4, wet: 1, rain: 1, win: 1,
     sh: [.8, .88, 1.12], hi: [1.1, 1, .88], vig2: .12, sky: skyOf([.22, .28, .36], [.12, .16, .22], [.04, .05, .08], [.5, .55, .6]), sunDir: [.3, .5, -.8] }],
 ].map(([n, o]) => [n, { ...LOOK0, ...o }]);
-const NLOOK = LOOKS.length;   // los que se eligen en ajustes y como filtro; los de después son solo de algunos circuitos
-LOOKS.push(...[
-  ['LLUVIA TROPICAL', { sun: [0xd8e8d0, 1.2, -60, 120, 80], rim: [0xa8d8a0, .3], hemi: [0xc8e0c0, 0x3a5a3a, 1.5], fog: [0x8aa898, 50, 360], head: [0xfff0d0, 1.4], lamp: .5, sat: .92, con: .14, lift: .03, bloom: .18, wet: 1, rain: 1,
-    sh: [.9, .98, .96], hi: [1, 1.02, .98], inkFar: .6, sky: skyOf([.62, .7, .66], [.5, .58, .56], [.36, .42, .42], [.8, .84, .8]) }],
-  ['NOCHE NEVADA', { sun: [0x9ab0e0, 1.0, 60, 120, -40], rim: [0xb8d0ff, .6], hemi: [0xb8c8f0, 0x4a5a8a, 1.7], fog: [0x8a98c0, 60, 420], head: [0xf4f6ff, 2.2], lamp: 1, win: 1, sat: .9, con: .2, lift: .05, bloom: .3,
-    sh: [.86, .92, 1.16], hi: [1.04, 1.02, 1], vig2: .1, sky: skyOf([.42, .48, .66], [.2, .24, .42], [.06, .07, .18], [.9, .92, 1]), sunDir: [.3, .5, -.8] }],
-  ['NIEBLA DEL ALBA', { sun: [0xffd0b8, 1.5, -140, 30, 40], rim: [0xffb0c0, .5], hemi: [0xffe8e0, 0x8a7aa0, 1.5], fog: [0xf0d8d0, 40, 330], head: [0xfff0e0, .8], lamp: .3, sat: .85, con: .1, lift: .07, bloom: .16, inkA: .6, inkFar: .35,
-    sh: [.96, .94, 1.04], hi: [1.06, 1.01, .98], sky: skyOf([.98, .86, .82], [.86, .8, .86], [.62, .64, .8], [1, .9, .8]), sunDir: [-.85, .1, .5] }],
-].map(([n, o]) => [n, { ...LOOK0, ...o }]));
+const NLOOK = LOOKS.length;   // los que se eligen en ajustes y como filtro; los circuitos usan estos mismos con su ajuste (def.tune), añadido al final
 const DEF_LOOK = LOOKS.findIndex(l => l[0] === 'PASTEL DE MAÑANA');   // estilo de juego por defecto
 // estilo de juego elegido en el taller (se guarda por nombre; un estilo que ya no existe vuelve al de por defecto); FILT: filtro de foto/repetición
 const OLD_NAMES = { PASTEL: 'PASTEL DE MAÑANA', 'CLÁSICO': 'ACTUAL' }, OLD_IDX = ['PASTEL', 'CLÁSICO', 'GOUACHE', 'GOLDEN HOUR', 'SYNTHWAVE', 'NOCHE NEÓN', 'MANGA', 'RISO'];
@@ -162,6 +154,9 @@ let LOOK = DEF_LOOK, BASE = DEF_LOOK, WIN = null, LIGHTS = null;   // LIGHTS: ap
 try { let n = localStorage.getItem('driftflip.lookName'); if (!n && localStorage.getItem('driftflip.look') !== null) n = OLD_IDX[+localStorage.getItem('driftflip.look')];
   n = OLD_NAMES[n] || n; const i = LOOKS.findIndex(l => l[0] === n); if (i >= 0 && i < NLOOK) BASE = i; } catch {}
 let FILT = BASE;
+// estilo de un circuito: el de la ciudad que nombra (look) con su ajuste (tune) encima; se añade una vez al final de LOOKS (fuera del ciclo de filtros)
+const raceLook = def => { const b = LOOKS.findIndex(l => l[0] === def.look); if (b < 0) return BASE; if (!def.tune) return b;
+  if (def._li == null) { def._li = LOOKS.length; LOOKS.push([def.look, { ...LOOKS[b][1], ...def.tune }]); } return def._li; };
 function setLook(i) {
   LOOK = i; const c = LOOKS[i][1], u = post.uniforms, k = sky.material.uniforms;
   for (const [n, v] of [['Sat', c.sat], ['Vig2', c.vig2], ['Con', c.con], ['Lift', c.lift], ['Bloom', c.bloom], ['InkA', c.inkA], ['InkW', c.inkW],
@@ -974,28 +969,62 @@ function exitWall(jump) {
   if (w.trk) return;
   if (w.alongX) S.z = w.face + w.n[1] * 1.05; else S.x = w.face + w.n[0] * 1.05;
 }
-// ---- circuitos: pared de wallride por fuera de las curvas (sigue la curva de la pista en vez de una caja) ----
-function trackWallStart(i, sd, tan) {
-  const R = RACE.R, p = R.cl[i], [lx, lz] = [-p.dz, p.dx], dir = Math.sign(tan) || 1, sp = Math.hypot(S.vx, S.vz);
+// ---- paredes de wallride que siguen un trazado (fuera de las curvas de los circuitos y el borde de la ciudad): entras rodando junto a ellas ----
+// src: { cl (puntos a 1 m con x, z, dx, dz, y), closed, off (desplazamiento lateral del coche respecto a cl), ok(i) (hay pared), y(i) (suelo) }
+const raceWallSrc = sd => { const R = RACE.R; return { cl: R.cl, closed: true, off: sd * (R.HWS - .85), ok: i => R.edge[R.si(sd)][i] === 2, y: i => R.cl[i].y }; };
+function trackWallStart(i, sd, tan, src = raceWallSrc(sd)) {
+  const p = src.cl[i], [lx, lz] = [-p.dz, p.dx], so = Math.sign(src.off), dir = Math.sign(tan) || 1, sp = Math.hypot(S.vx, S.vz);
   if (S.trick && !S.trick.done) finishTrick();
   S.grounded = false; if (S.drifting) endDrift(true); S.manual = null; S.airYaw = 0; S.trick = null; S.vflip = null;
-  S.wall = { trk: true, s: i, sd, dir, n: [-lx * sd, -lz * sd], spd: Math.max(16, sp * .95), t: 0 };
+  S.wall = { trk: true, src, s: i, dir, n: [-lx * so, -lz * so], spd: Math.max(16, sp * .95), t: 0 };
   S.vy = clamp(Math.max(S.vy, 0) * .5 + 6, 6, 11); S.trauma = Math.min(1, S.trauma + .2);
   showTrick('WALLRIDE', addCombo('WALLRIDE', 250)); AU.sfx('wallOn');
 }
 function trackWallStep(dt) {
-  const w = S.wall, R = RACE.R, CL = R.cl, N = CL.length; w.t += dt; w.spd = Math.max(10, w.spd - 3 * dt);
+  const w = S.wall, src = w.src, CL = src.cl, N = CL.length; w.t += dt; w.spd = Math.max(10, w.spd - 3 * dt);
   S.vy -= G * .26 * dt; S.y += S.vy * dt;
-  w.s = (w.s + w.dir * w.spd * dt + N) % N;
-  const i = Math.round(w.s) % N, p = CL[i], lx = -p.dz, lz = p.dx, o = w.sd * (R.HWS - .85);
-  S.x = p.x + lx * o; S.z = p.z + lz * o; w.n[0] = -lx * w.sd; w.n[1] = -lz * w.sd;
+  w.s += w.dir * w.spd * dt; if (src.closed) w.s = (w.s + N) % N; else if (w.s < 0 || w.s > N - 1) { exitWall(false); return; }
+  const i = Math.round(w.s) % N, p = CL[i], lx = -p.dz, lz = p.dx, o = src.off, so = Math.sign(o), gy = src.y(i);
+  S.x = p.x + lx * o; S.z = p.z + lz * o; w.n[0] = -lx * so; w.n[1] = -lz * so;
   const tx = p.dx * w.dir, tz = p.dz * w.dir; S.vx = tx * w.spd; S.vz = tz * w.spd; S.w = 0;
   S.yaw += angDiff(Math.atan2(tx, tz), S.yaw) * Math.min(1, dt * 12);
   if (S.combo) S.combo.pts += (100 + w.spd * 2) * dt;
   const wp = V(S.x - w.n[0] * .9, S.y + .7, S.z - w.n[1] * .9);
   for (let k = 0; k < 2; k++) spawn(sparkColor(CAR.cfg, k, CAR.neonHex), wp, V(-S.vx * .2 + w.n[0] * 3 + rnd(-2, 2), rnd(-2, 3), -S.vz * .2 + w.n[1] * 3 + rnd(-2, 2)), .3, .13, { g: 18, basic: true });
   if (pressed.Space) exitWall(true);
-  else if (R.edge[R.si(w.sd)][i] !== 2 || w.t > 2.2 || S.y > p.y + 4.4 || (w.t > .3 && S.y < p.y + .35)) exitWall(false);
+  else if (!src.ok(i) || w.t > 2.2 || S.y > gy + 4.4 || (w.t > .3 && S.y < gy + .35)) exitWall(false);
+}
+// ---- ciudad: el borde norte, este y oeste es una pared de wallride continua (roja y blanca, esquinas redondeadas); el sur es el muelle ----
+const CWALL = (() => {
+  const W = 270.5, Rc = 14, zS = -252, cl = [], c = W - Rc;
+  const seg = (ax, az, bx, bz) => { const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L)); for (let k = 0; k < n; k++) { const t = k / n; cl.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t }); } };
+  const arc = (cx, cz, a0, a1) => { const n = Math.round(Math.abs(a1 - a0) * Rc); for (let k = 0; k < n; k++) { const a = a0 + (a1 - a0) * k / n; cl.push({ x: cx + Math.cos(a) * Rc, z: cz + Math.sin(a) * Rc }); } };
+  seg(-W, zS, -W, c); arc(-c, c, Math.PI, Math.PI / 2); seg(-c, W, c, W); arc(c, c, Math.PI / 2, 0); seg(W, c, W, zS); cl.push({ x: W, z: zS });
+  for (let i = 0; i < cl.length; i++) { const a = cl[Math.max(0, i - 1)], b = cl[Math.min(cl.length - 1, i + 1)], d = Math.hypot(b.x - a.x, b.z - a.z) || 1; cl[i].dx = (b.x - a.x) / d; cl[i].dz = (b.z - a.z) / d; cl[i].y = 0; }
+  // en sentido horario visto desde arriba (oeste → norte → este) la izquierda (-dz, dx) mira hacia fuera: el coche va a la derecha (off < 0)
+  for (let i = 0; i < cl.length; i += 2) {
+    const p = cl[i], yaw = Math.atan2(p.dx, p.dz), x = p.x - p.dz * .1, z = p.z + p.dx * .1;
+    const o = part(world, .8, 5, 2.3, (i >> 2) % 2 ? 0xd83a4a : 0xf4f4e8, x, 2.5, z, false); o.rotation.y = yaw;
+    const h = part(world, .89, 5.09, 2.39, 0, x, 2.5, z, false, HULL); h.rotation.y = yaw;
+    const g = part(world, .9, .16, 2.3, 0, x, 4.98, z, false, glow(0xf2c230)); g.rotation.y = yaw;
+  }
+  const src = { cl, closed: false, off: -1.3, ok: i => i > 1 && i < cl.length - 2, y: () => 0 };
+  return { cl, src, W };
+})();
+// choque y entrada: el coche no pasa la pared; si llega rodando junto a ella con velocidad, sube solo (como en las curvas de los circuitos)
+function cityWallEdge() {
+  if (RACE.on || AIR.on || S.wall || S.grind || S.y > 4.6) return;
+  if (Math.abs(S.x) < 262 && S.z < 262) return;
+  const cl = CWALL.cl; let bi = -1, bd = 1e9;
+  for (let i = 0; i < cl.length; i += 2) { const d = (S.x - cl[i].x) ** 2 + (S.z - cl[i].z) ** 2; if (d < bd) { bd = d; bi = i; } }
+  if (bd > 36) return;
+  for (const j of [bi - 1, bi + 1]) if (cl[j]) { const d = (S.x - cl[j].x) ** 2 + (S.z - cl[j].z) ** 2; if (d < bd) { bd = d; bi = j; } }
+  const p = cl[bi], lx = -p.dz, lz = p.dx, off = (S.x - p.x) * lx + (S.z - p.z) * lz;   // off < 0: dentro de la ciudad
+  if (off < -1.3 || bi < 2 || bi > cl.length - 3) return;
+  const vn = S.vx * lx + S.vz * lz, tan = S.vx * p.dx + S.vz * p.dz;
+  if (Math.abs(tan) > 12 && vn > .5) { trackWallStart(bi, -1, tan, CWALL.src); return; }
+  S.x += lx * (-1.3 - off); S.z += lz * (-1.3 - off);
+  if (vn > 0) { S.vx -= lx * vn * 1.2; S.vz -= lz * vn * 1.2; if (vn > 5) { S.trauma = Math.min(1, S.trauma + vn / 40); AU.sfx('crash', clamp(vn / 25, .2, .7)); } }
 }
 
 function step(dt) {
@@ -1099,6 +1128,7 @@ function step(dt) {
     // el borde del muelle es un muro a ras de suelo; por el aire (saltos, barra del barco, cable de la grúa) se puede pasar sobre el agua
     const zMin = AIR.on ? -466 : RACE.on ? -WORLD : S.grounded && S.y < .5 ? -SOUTH_LIMIT : -470;
     if (S.z > WORLD || S.z < zMin) { S.z = clamp(S.z, zMin, WORLD); if ((S.z >= WORLD || S.z <= -470) && Math.abs(S.vz) > 3) BWALL.uHit.value = 1; hitImp = Math.max(hitImp, Math.abs(S.vz)); S.vz *= -.4; }
+    cityWallEdge();
 
     // cuarto de tubo: al cruzar la zona casi vertical sale hacia arriba y vuelve a caer en la curva
     if (S.grounded) for (const sf of GS.near(S.x, S.z, qS)) {
@@ -1200,7 +1230,7 @@ function step(dt) {
     if (p.y > .3) spawn(0xffffff, p, V(), .2, .05, { basic: true, yaw: Math.atan2(S.vx, S.vz), stretch: 3 + spd * .06 }); } }
 
   // cartel al cambiar de distrito
-  const dN = AIR.on ? airDistrictOf(S.x, S.z) : districtOf(S.x, S.z); if (S.dist !== dN) { if (S.dist) zoneMsg(ZNAME[dN]); S.dist = dN; }
+  if (!RACE.on) { const dN = AIR.on ? airDistrictOf(S.x, S.z) : districtOf(S.x, S.z); if (S.dist !== dN) { if (S.dist) zoneMsg(ZNAME[dN]); S.dist = dN; } }   // en carrera no hay barrios de la ciudad
 
   // decorado pequeño rompible (árboles, farolas, bidones, palés, bolardos): estalla en voxels sin frenar en seco
   const BK = AIR.on ? AIR.A.brk : CITY.brk;   // rompibles del mapa en el que estás
@@ -1620,7 +1650,7 @@ function enterRace(id) {
     cityWorld.visible = false; airGroup.visible = false; if (WATER) WATER.visible = false; ground.visible = false; raceGroup.visible = true; guide.visible = false; N.cur = N.run = N.guide = null;
     elRace.hidden = false; const lets = $('lets'); if (lets) lets.hidden = true;
   }
-  const li = LOOKS.findIndex(l => l[0] === RACE.def.look); setLook(li >= 0 ? li : BASE);   // cada circuito tiene su luz
+  setLook(raceLook(RACE.def));   // cada circuito tiene su luz: un estilo de la ciudad con su ajuste
   clearSkids(); clearParts(); REC.length = 0; FXL.length = 0;
   raceStart(); zoneMsg(RACE.def.name);
 }
