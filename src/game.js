@@ -153,7 +153,7 @@ const OLD_NAMES = { PASTEL: 'PASTEL DE MAÑANA', 'CLÁSICO': 'ACTUAL' }, OLD_IDX
 let LOOK = DEF_LOOK, BASE = DEF_LOOK, WIN = null, LIGHTS = null;   // LIGHTS: aplica faros/pilotos/farolas del estilo (se asigna al crear el coche)   // WIN: ventanas encendidas de la ciudad (se asigna al construirla)
 try { let n = localStorage.getItem('driftflip.lookName'); if (!n && localStorage.getItem('driftflip.look') !== null) n = OLD_IDX[+localStorage.getItem('driftflip.look')];
   n = OLD_NAMES[n] || n; const i = LOOKS.findIndex(l => l[0] === n); if (i >= 0 && i < NLOOK) BASE = i; } catch {}
-let FILT = BASE;
+let FILT = -1;   // -1: la luz de casa (la del circuito en carrera, tu estilo en la ciudad); 0…NLOOK-1: un estilo como filtro
 // estilo de un circuito: el de la ciudad que nombra (look) con su ajuste (tune) encima; se añade una vez al final de LOOKS (fuera del ciclo de filtros)
 const raceLook = def => { const b = LOOKS.findIndex(l => l[0] === def.look); if (b < 0) return BASE; if (!def.tune) return b;
   if (def._li == null) { def._li = LOOKS.length; LOOKS.push([def.look, { ...LOOKS[b][1], ...def.tune }]); } return def._li; };
@@ -169,11 +169,13 @@ function setLook(i) {
   ['uHor', 'uMid', 'uTop', 'uDisc', 'uGlow'].forEach((n, j) => k[n].value.set(...c.sky[j])); k.uSun.value.set(...c.sunDir).normalize();
   if (WIN) WIN.visible = !!c.win;
   if (LIGHTS) LIGHTS(c);
-  for (const el of document.querySelectorAll('[data-filt]')) el.textContent = 'FILTRO · ' + LOOKS[i][0];
+  for (const el of document.querySelectorAll('[data-filt]')) el.textContent = 'FILTRO · ' + (FILT < 0 ? 'NATURAL' : LOOKS[i][0]);
 }
-const nextFilt = () => { FILT = (FILT + 1) % NLOOK; setLook(FILT); AU.sfx('ui', 'click'); };   // el último elegido se recuerda para la próxima foto/repetición
+// luz de casa: en carrera la del circuito (con su clima: lluvia, niebla, neón…), fuera tu estilo. Foto y repetición empiezan siempre con ella; T pasa filtros y vuelve a NATURAL
+const homeLook = () => RACE.on ? raceLook(RACE.def) : BASE, filtLook = () => FILT < 0 ? homeLook() : FILT;
+const nextFilt = () => { FILT = FILT + 1 >= NLOOK ? -1 : FILT + 1; setLook(filtLook()); AU.sfx('ui', 'click'); };
 setLook(BASE);
-const lookCtl = { get name() { return LOOKS[BASE][0]; }, step(d) { BASE = FILT = (BASE + d + NLOOK) % NLOOK; try { localStorage.setItem('driftflip.lookName', LOOKS[BASE][0]); } catch {} setLook(BASE); } };
+const lookCtl = { get name() { return LOOKS[BASE][0]; }, step(d) { BASE = (BASE + d + NLOOK) % NLOOK; try { localStorage.setItem('driftflip.lookName', LOOKS[BASE][0]); } catch {} setLook(homeLook()); } };
 
 // ---------- suelo ----------
 const TN = 32, td = new Uint8Array(TN * TN * 4);
@@ -2189,9 +2191,9 @@ function recVideo() {
 }
 function stopVideo(cancel) { if (!VREC) return; VREC.cancel = cancel; if (VREC.mr.state !== 'inactive') VREC.mr.stop(); VREC = null; if (RP) rpLabel(); }
 function toggleReplay() {
-  if (RP) { stopVideo(true); clearParts(); for (let i = RP.fi; i < FXL.length; i++) if (FXL[i][1] !== 'p') fxPlay(FXL[i]); RP = null; setLook(BASE); AU.sfx('replayOut'); document.body.classList.remove('replay'); $('rp').hidden = true; for (const k in pressed) pressed[k] = false; if (REC.length) applyRec(REC[REC.length - 1]); return; }
+  if (RP) { stopVideo(true); clearParts(); for (let i = RP.fi; i < FXL.length; i++) if (FXL[i][1] !== 'p') fxPlay(FXL[i]); RP = null; FILT = -1; setLook(homeLook()); AU.sfx('replayOut'); document.body.classList.remove('replay'); $('rp').hidden = true; for (const k in pressed) pressed[k] = false; if (REC.length) applyRec(REC[REC.length - 1]); return; }
   if (REC.length < 30) return;
-  RP = { t: REC[0][0], i: 0, shot: -1, st: 0, dt: 0, fi: 0 }; fxRewind(); newShot(); document.body.classList.add('replay'); $('rp').hidden = false; rpLabel(); setLook(FILT);
+  RP = { t: REC[0][0], i: 0, shot: -1, st: 0, dt: 0, fi: 0 }; fxRewind(); newShot(); document.body.classList.add('replay'); $('rp').hidden = false; rpLabel(); FILT = -1; setLook(homeLook());
   AU.sfx('replayIn');
 }
 // estado para el sonido: coche (o la repetición) + oyente (cámara) + barrio y emisores del mundo
@@ -2346,7 +2348,7 @@ function togglePhoto(on = !PH) {
     const dx = camera.position.x - car.position.x, dz = camera.position.z - car.position.z;
     PH = { yaw: Math.atan2(dx, dz), pitch: .22, dist: clamp(Math.hypot(dx, dz), 4, 30), ptr: new Map(), pd: 0, snap: false };
   } else PH = null;
-  setLook(PH || RP ? FILT : BASE);
+  if (!RP) FILT = -1; setLook(PH || RP ? filtLook() : homeLook());
   document.body.classList.toggle('photo', !!PH); phEl.hidden = !PH;
   for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
   AU.sfx('ui', on ? 'open' : 'close');
@@ -2397,7 +2399,7 @@ function toggleFly(on = !FLY) {
     scene.fog.far = 4000; scene.fog.near = 1500; camera.far = 6000; camera.updateProjectionMatrix();
   } else {
     FLY = null; if (document.pointerLockElement) document.exitPointerLock();
-    camera.far = 2000; camera.updateProjectionMatrix(); setLook(BASE); camPos.copy(camera.position);
+    camera.far = 2000; camera.updateProjectionMatrix(); setLook(homeLook()); camPos.copy(camera.position);
   }
   for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
   pop(on ? 'MODO VOLAR · N para salir' : 'MODO VOLAR OFF', '#fff');

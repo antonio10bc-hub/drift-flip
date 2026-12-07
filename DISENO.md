@@ -196,6 +196,8 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
    | Alpes | Golden hour | Alpenglow: nieve rosa al atardecer y faroles |
    | Gran Muralla | Niebla espesa | Niebla cálida y farolillos rojos |
 
+   **La foto y la repetición empiezan siempre con la luz de casa** (en carrera, la del circuito con su clima; en la ciudad, tu estilo). T pasa por los estilos como filtro y vuelve a NATURAL. Al salir se vuelve a la luz de casa, nunca a la de la ciudad.
+
 5. **El asfalto de los circuitos es claro**, de gris medio para arriba, como el suelo de la ciudad: la pista es lo que más se ve y nunca debe ser una mancha oscura, ni de noche. Las cintas del suelo (`ribbon`) miran hacia arriba (con `DoubleSide`, una cara de espaldas recibe solo la luz del suelo y se ve oscura).
 6. **De noche, farolas** (`lamps`) cada ~30 m, alternando lados, con brazo sobre la pista y charco de luz en el asfalto, del color del sitio (o farolillos colgados: `lantern`).
 
