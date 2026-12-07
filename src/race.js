@@ -66,11 +66,15 @@ export function makeTrack(def) {
     CL[i].y = a.y + (b.y - a.y) * smooth(t);
   }
   // agua (rectángulos [x0, z0, x1, z1] o círculos {c: [x, z, r]}) y huecos a mano ([x, z, largo]): sin asfalto
-  const water = (x, z) => (def.water || []).some(w => w.c ? Math.hypot(x - w.c[0], z - w.c[1]) < w.c[2] : x > w[0] && x < w[2] && z > w[1] && z < w[3]);
-  for (const p of CL) p.gap = p.y < 1 && water(p.x, p.z);   // un puente sobre el agua no es hueco
+  const rawWater = (x, z) => (def.water || []).some(w => w.c ? Math.hypot(x - w.c[0], z - w.c[1]) < w.c[2] : x > w[0] && x < w[2] && z > w[1] && z < w[3]);
+  for (const p of CL) p.gap = p.y < 1 && rawWater(p.x, p.z);   // un puente sobre el agua no es hueco
   for (const [x, z, len] of def.gaps || []) { const c = near(x, z); for (let k = -len / 2; k <= len / 2; k++) CL[((c + Math.round(k)) % N + N) % N].gap = true; }
+  for (const [x, z, len] of def.fords || []) { const c = near(x, z); for (let k = -len / 2; k <= len / 2; k++) CL[((c + Math.round(k)) % N + N) % N].gap = false; }   // vado: la pista cruza el agua a ras
+  // la pista nunca es agua: un vado o un puente bajo cuentan como asfalto (salvo los huecos)
+  const HWS = HW + (def.side ?? 3.2); let wh = -1;
+  const water = (x, z) => { if (!rawWater(x, z)) return false; const i = near(x, z, wh); wh = i; const p = CL[i]; return p.gap || Math.hypot(p.x - x, p.z - z) > HWS + .5; };
   const startS = def.start ? near(def.start[0], def.start[1]) : 20;
-  return { CL, L: CL.L, N, near, water, startS, def,
+  return { CL, L: CL.L, N, near, water, rawWater, startS, def, HWS,
     at: s => CL[((Math.round(s) % N) + N) % N],
     pt(s, off = 0) { const p = CL[((Math.round(s) % N) + N) % N], [lx, lz] = lat(p); return { x: p.x + lx * off, z: p.z + lz * off, y: p.y, h: p.h, dx: p.dx, dz: p.dz, k: p.k }; },
     sAt: (x, z) => near(x, z) };
@@ -126,7 +130,7 @@ function skirt(CL, off, depth = null, step = 2) {
 export function buildRace(def, TR, H) {
   const { group, part, kicker, slope, platform, qp, railPath, rails, surfs, M, grad, glow, tint } = H;
   const CL = TR.CL, N = CL.length, SIDE = def.side ?? 3.2, HWS = HW + SIDE;
-  const R = { def, T: TR, cl: CL, L: CL.L, startS: TR.startS, feats: [], solid: [], anim: [], hits: [], water: TR.water };
+  const R = { def, T: TR, cl: CL, L: CL.L, startS: TR.startS, feats: [], solid: [], anim: [], hits: [], water: TR.water, pads: [], cuts: [], keep: [], busy: [], opens: [], HWS, lim: HWS - 1.05 };
   const B = [], BH = [], GL = [];
   const box = (w, h, d, c, x, y, z, hull = true, ry = 0) => { B.push([w, h, d, c, x, y, z, ry]); if (hull) BH.push([w + .09, h + .09, d + .09, 0, x, y, z, ry]); };
   const glowBox = (w, h, d, c, x, y, z, ry = 0) => GL.push([w, h, d, c, x, y, z, ry]);
@@ -168,9 +172,9 @@ export function buildRace(def, TR, H) {
   {   // línea de meta a cuadros + pórtico con cartel
     const p = CL[TR.startS], [lx, lz] = lat(p), y = p.y;
     for (let k = -8; k < 8; k++) for (let r = 0; r < 2; r++) { const o = k + .5, f = r - .5; box(1, .06, 1, (k + r) % 2 ? 0x0f0f1b : 0xf4f4e8, p.x + lx * o + p.dx * f, y + .07, p.z + lz * o + p.dz * f, false, p.h); }
-    for (const s of [-1, 1]) { box(.7, 8, .7, 0x2a2a36, p.x + lx * s * (HW + 1.5), y + 4, p.z + lz * s * (HW + 1.5)); }
+    for (const s of [-1, 1]) { box(.7, 8, .7, 0x2a2a36, p.x + lx * s * (HWS + .6), y + 4, p.z + lz * s * (HWS + .6)); }
     const g = new THREE.Group(); g.position.set(p.x, y + 8.2, p.z); g.rotation.y = p.h; group.add(g);
-    part(g, (HW + 1.5) * 2 + .7, .8, .8, C.gantry ?? 0xd83a4a, 0, 0, 0);
+    part(g, (HWS + .6) * 2 + .7, .8, .8, C.gantry ?? 0xd83a4a, 0, 0, 0);
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const x = cv.getContext('2d');
     const draw = () => { x.fillStyle = '#0f0f1b'; x.fillRect(0, 0, 512, 96); x.strokeStyle = '#e8c870'; x.lineWidth = 6; x.strokeRect(3, 3, 506, 90); x.fillStyle = '#e8c870'; x.font = "40px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.fillText(def.gp, 256, 62); tex.needsUpdate = true; };
     const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.NoColorSpace; draw(); document.fonts?.ready.then(draw);
@@ -207,19 +211,144 @@ export function buildRace(def, TR, H) {
     anim(f) { R.anim.push(f); },
     hit(f) { R.hits.push(f); },
     dyn(x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); g.userData.dyn = true; group.add(g); return g; },
-    // relleno del entorno: manzanas de 16 m (u 8 m pegadas a la pista) hasta ±272; cell(x0, x1, z0, z1, d, p) decide qué va en cada una
+    // relleno del entorno: manzanas de 16 m (u 8 m pegadas a la pista) hasta ±272; cell(x0, x1, z0, z1, d, p) decide qué va en cada una.
+    // Nada en los pasillos de los atajos (K.keep): si te caes de una barra de atajo, debajo hay suelo libre
     fill(cell, clr = HWS + 1, step = 16) {
+      const kept = (x0, x1, z0, z1) => R.keep.some(([x, z, r]) => Math.max(x0 - x, 0, x - x1) ** 2 + Math.max(z0 - z, 0, z - z1) ** 2 < r * r);
       for (let gx = -272; gx < 272; gx += step) for (let gz = -272; gz < 272; gz += step) {
         const [d, p] = K.distRect(gx, gx + step, gz, gz + step);
-        if (d > clr) { cell(gx, gx + step, gz, gz + step, d, p); continue; }
-        const h = step / 2; for (const [ox, oz] of [[0, 0], [h, 0], [0, h], [h, h]]) { const a = gx + ox, b = gz + oz, [d2, p2] = K.distRect(a, a + h, b, b + h); if (d2 > clr) cell(a, a + h, b, b + h, d2, p2); }
+        if (d > clr && !kept(gx, gx + step, gz, gz + step)) { cell(gx, gx + step, gz, gz + step, d, p); continue; }
+        const h = step / 2; for (const [ox, oz] of [[0, 0], [h, 0], [0, h], [h, h]]) { const a = gx + ox, b = gz + oz, [d2, p2] = K.distRect(a, a + h, b, b + h); if (d2 > clr && !kept(a, a + h, b, b + h)) cell(a, a + h, b, b + h, d2, p2); }
       }
+    },
+    keep(pts, r = 14) { for (const [x, z] of pts) R.keep.push([x, z, r]); },
+    // tramo de pista ocupado a mano (el relleno automático de elementos no pone nada ahí)
+    busy(s0, s1) { R.busy.push([s0, s1]); },
+    // barrera abierta en un lado (+1 izquierda, -1 derecha) entre s0 y s1: salidas a rutas fuera de la pista o a paredes propias (túnel)
+    open(s0, s1, side) { R.opens.push([s0, s1, side]); },
+    // acelerador: flechas en el suelo que te ponen al menos a v m/s mirando hacia la pista (antes de cada salto obligatorio)
+    pad(s, o = {}) {
+      const p = P(s), L = o.L ?? 10, w = o.w ?? HW * 2 - 1, v = o.v ?? 36;
+      R.pads.push({ x: p.x, z: p.z, y: p.y, dx: p.dx, dz: p.dz, L, w, v });
+      for (let k = 0; k < 3; k++) {
+        const q = P(s - L / 2 + 2 + k * 3);
+        for (let c = -1; c <= 1; c++) for (const sd of [-1, 1]) { const [lx, lz] = lat(q), o2 = c * w / 3 + sd * .75; glowBox(.36, .06, 2.4, k === 1 ? 0xff1f3d : 0xf2c230, q.x + lx * o2 - q.dx * .65, q.y + .1, q.z + lz * o2 - q.dz * .65, q.h - sd * .62); }
+      }
+      K.busy(s - L / 2 - 4, s + L / 2 + 4);
+    },
+    // atajo: salto y barra que vuela por fuera de la pista y vuelve a ella más adelante. Solo se coge con truco (los rivales no lo toman).
+    // a y b: [x, z] sobre la pista (salida y llegada); la barra sale 14 m después del salto, en el lado hacia el que gira el atajo
+    cut(id, a, b, o = {}) {
+      const s0 = TR.sAt(a[0], a[1]), s1 = TR.sAt(b[0], b[1]), A0 = P(s0), B0 = P(s1);
+      const side = o.side ?? ((B0.x - A0.x) * -A0.dz + (B0.z - A0.z) * A0.dx >= 0 ? 1 : -1), off0 = side * (o.off ?? 4.5), off1 = (o.off1 ?? 0);
+      K.kick(null, s0, off0, 7, 6, 1.6);
+      // la barra nace encima de la rampa (rampa → barra: subir alineado te engancha) y sube hasta volar por encima de todo
+      const L0 = P(s0 + 2.5, off0), A = P(s0 + 16, off0), B = P(s1, off1), ch = Math.hypot(B.x - A.x, B.z - A.z), c = ch * (o.k ?? .4);
+      const P0 = [A.x, A.z], P1 = [A.x + A.dx * c, A.z + A.dz * c], P2 = [B.x - B.dx * c, B.z - B.dz * c], P3 = [B.x, B.z];
+      const hA = A.y + 4.4, hB = B.y + 1.3, arch = o.arch ?? Math.min(14, ch * .05), n = Math.max(8, Math.ceil(ch * 1.2 / 3)), pts = [[L0.x, L0.z, L0.y + 1.35]];
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, u = 1 - t, bz = (k) => u * u * u * P0[k] + 3 * u * u * t * P1[k] + 3 * u * t * t * P2[k] + t * t * t * P3[k];
+        pts.push([bz(0), bz(1), hA + (hB - hA) * smooth(t) + arch * Math.sin(Math.PI * t) * (1 - t * .35)]);
+      }
+      K.railPts(null, pts, { np: !!o.np }); lastRail().cut = true; lastRail().grab = 3;
+      for (const sd of [-1, 1]) { const q = P(s0 - 3, off0 + sd * 4.4); box(.5, 5, .5, 0x111111, q.x, q.y + 2.5, q.z); glowBox(.9, .9, .9, 0xf2c230, q.x, q.y + 5.4, q.z); }
+      K.keep(pts.slice(2), o.keep ?? 16);
+      K.busy(s0 - 24, s0 + 22); K.busy(s1 - 30, s1 + 14);
+      R.cuts.push({ id, s0, s1, pts, len: pts.reduce((a, p, i) => i ? a + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0, 0) });
+      return lastRail();
+    },
+    // cajón: subida, meseta y bajada (todo superficies: por los lados se sube, nunca es un muro)
+    funbox(id, s, off, w = 7, H = 1.2, top = 8) {
+      const a = P(s, off), b = P(s + 5, off), c = P(s + 10 + top, off);
+      slope(a.x, a.z, a.h, w, 5, H, a.y); if (kc) tint(kc);
+      kicker(b.x, b.z, b.h, w, top, 0, b.y + H, false); if (kc) tint(kc);
+      slope(c.x, c.z, c.h + Math.PI, w, 5, H, c.y); if (kc) tint(kc);
+      for (const sd of [-1, 1]) { const q = P(s + 5 + top / 2, off + sd * (w / 2 + .05)); glowBox(.14, .14, top, 0xf2c230, q.x, q.y + H + .02, q.z, q.h); }
+      return id ? feat(id, { x: a.x, z: a.z, yaw: a.h, L: top + 10 }) : null;
     },
     distRect(x0, x1, z0, z1) { let m = 1e9, bp = null; for (let i = 0; i < N; i += 3) { const p = CL[i], dx = Math.max(x0 - p.x, 0, p.x - x1), dz = Math.max(z0 - p.z, 0, p.z - z1), d = dx * dx + dz * dz; if (d < m) { m = d; bp = p; } } return [Math.sqrt(m), bp]; },
     far(n, r0, r1, f) { for (let i = 0; i < n; i++) { const a = i / n * TAU + rnd(-.03, .03); f(Math.cos(a) * rnd(r0, r1), Math.sin(a) * rnd(r0, r1), a); } },
     rnd, pick: a => a[Math.random() * a.length | 0],
   };
+  const nS = surfs.length, nR = rails.length;
   def.build(K);
+  const md = s => ((Math.round(s) % N) + N) % N;
+
+  // ---- relleno automático (DISENO.md §18): en las rectas libres, un elemento cada ~35 m. Libre = ni curva, ni meta, ni huecos, ni nada puesto a mano ----
+  if (def.auto !== false) {
+    const occ = new Uint8Array(N), mark = (a, b) => { for (let s = Math.floor(a); s <= b; s++) occ[md(s)] = 1; };
+    const onTrack = (x, z, m = HWS + 2) => { const i = TR.near(x, z); return Math.hypot(CL[i].x - x, CL[i].z - z) < m ? i : -1; };
+    const span = (ss, pre, post) => { if (!ss.length) return; const r = ss[0]; let lo = 0, hi = 0; for (const s of ss) { const d = ((s - r + N * 1.5) % N) - N / 2; lo = Math.min(lo, d); hi = Math.max(hi, d); } mark(r + lo - pre, r + hi + post); };
+    for (let k = nS; k < surfs.length; k++) { const f = surfs[k], ss = []; for (const u of [0, f.L ?? f.end ?? 0]) { const i = onTrack(f.x + f.s * u, f.z + f.c * u); if (i >= 0) ss.push(i); } span(ss, 22, 26); }
+    for (let k = nR; k < rails.length; k++) { const r = rails[k], ss = []; if (!r.segs.length || r.cut) continue; for (const g of r.segs) { const i = onTrack(g.ax, g.az); if (i >= 0) ss.push(i); } const e = r.segs.at(-1), i = onTrack(e.ax + e.dx * e.len, e.az + e.dz * e.len); if (i >= 0) ss.push(i); span(ss, 18, 18); }
+    for (const b of R.solid) { const i = onTrack(b.x, b.z, HWS - .5); if (i >= 0) mark(i - 20, i + 20); }
+    for (const f of R.feats) if (f.pts) span(f.pts.map(([x, z]) => TR.near(x, z)), 20, 20);
+    for (const [a, b] of R.busy) mark(a, b);
+    mark(TR.startS - 50, TR.startS + 45);
+    for (let i = 0; i < N; i++) { if (CL[i].gap) mark(i - 30, i + 30); if (Math.abs(CL[i].k) > .008) mark(i - 6, i + 6); }
+    R.occ = occ; let n = 0, last = -1;
+    const PAT = ['kr', 'rr', 'fb', 'kr', 'bk', 'wr'];
+    const place = (s, room) => {   // pone un elemento que quepa en `room` metros desde s; devuelve lo que ocupa
+      const opts = PAT.filter(t => ({ kr: 36, rr: 34, fb: 24, bk: 52, wr: 32 })[t] <= room && t !== last);
+      if (!opts.length) return 0;
+      const t = opts[Math.random() * opts.length | 0], o = [-4.5, 0, 4.5][Math.random() * 3 | 0], id = 'auto' + n++; last = t;
+      if (t === 'kr') { const Lr = Math.round(rnd(14, Math.min(26, room - 20))), p = P(s, o); kicker(p.x, p.z, p.h, 7, 6, 1.6, p.y); if (kc) tint(kc); const r = K.rail(null, s + 13, s + 13 + Lr, o, 1.35, { wave: Math.random() < .4 ? .35 : 0, waves: 1 }); feat(id, { x: p.x, z: p.z, yaw: p.h, L: 6, rails: [r] }); return 19 + Lr; }
+      if (t === 'rr') { const Lr = Math.round(rnd(22, Math.min(32, room - 4))), sd = Math.random() < .5 ? 1 : -1; const a = K.rail(null, s, s + Lr * .6, sd * 4.5, 1.1), b = K.rail(null, s + Lr * .45, s + Lr, -sd * 4.5, 1.1, { wave: .4, waves: 1 }); feat(id, { rails: [a, b] }); return Lr + 2; }
+      if (t === 'fb') { const top = Math.round(rnd(6, Math.min(10, room - 14))); K.funbox(id, s, o, 7, 1.2, top); return top + 14; }
+      if (t === 'bk') { K.pad(s + 6, { L: 10, v: 34 }); const p = P(s + 16); kicker(p.x, p.z, p.h, 9, 7, 2.4, p.y); if (kc) tint(kc); feat(id, { x: p.x, z: p.z, yaw: p.h, L: 7 }); return 50; }
+      const Lr = Math.round(rnd(22, Math.min(30, room - 2))); const r = K.rail(null, s, s + Lr, o * .5, 1.15, { wave: .6, waves: 2 }); feat(id, { rails: [r] }); return Lr + 2;
+    };
+    const s00 = md(TR.startS + 46);
+    for (let k = 0; k < N;) {
+      const s = s00 + k; if (occ[md(s)]) { k++; continue; }
+      let room = 0; while (room < 120 && k + room < N && !occ[md(s + room)]) room++;
+      const used = room >= 24 ? place(s, room) : 0;
+      k += used ? used + Math.round(rnd(8, 14)) : room + 1;
+    }
+  }
+
+  // ---- barrera (DISENO.md §18): nadie se sale. Parapeto con barra encima en las rectas, pared de wallride por fuera de las curvas,
+  // valla holográfica sobre el vacío y el agua; abierta solo donde una ruta sale de la pista ----
+  const E = [new Int8Array(N).fill(1), new Int8Array(N).fill(1)], si = sd => sd > 0 ? 0 : 1;   // [izquierda, derecha]: 0 abierta, 1 parapeto, 2 pared
+  for (let i = 0; i < N; i++) if (Math.abs(CL[i].k) > .011) for (let d = -5; d <= 5; d++) E[si(Math.sign(CL[i].k))][md(i + d)] = 2;
+  for (const e of E) for (let i = 0; i < N;) { if (e[i] !== 2) { i++; continue; } let j = i; while (j < N && e[j] === 2) j++; if (j - i < 14) e.fill(1, i, j); i = j; }
+  for (const f of R.feats) if (f.pts) for (let k = 1; k < f.pts.length; k++) {
+    const [ax, az] = f.pts[k - 1], [bx, bz] = f.pts[k], L = Math.hypot(bx - ax, bz - az);
+    for (let u = 0; u <= L; u += 2) { const x = ax + (bx - ax) * u / L, z = az + (bz - az) * u / L, i = TR.near(x, z), p = CL[i], [lx, lz] = lat(p), off = (x - p.x) * lx + (z - p.z) * lz; if (Math.abs(off) > HWS - 1.5 && Math.abs(off) < HWS + 6) for (let d = -7; d <= 7; d++) E[si(Math.sign(off))][md(i + d)] = 0; }
+  }
+  for (const [s0, s1, sd] of R.opens) for (let s = s0; s <= s1; s++) E[si(sd)][md(s)] = 0;
+  const holo = new Uint8Array(N);
+  for (let i = 0; i < N; i++) { const p = CL[i], [lx, lz] = lat(p); holo[i] = p.y > 2.5 || p.gap || TR.rawWater(p.x + lx * (HWS + 5), p.z + lz * (HWS + 5)) || TR.rawWater(p.x - lx * (HWS + 5), p.z - lz * (HWS + 5)) ? 1 : 0; }
+  const bc = def.barrier || {}, BH0 = bc.h ?? 1, bcol = bc.col ?? C.side, wcol = bc.wall ?? [0xd83a4a, 0xf4f4e8];
+  for (const sd of [1, -1]) {
+    const e = E[si(sd)];
+    for (let i = 0; i < N; i += 2) {
+      const p = CL[i]; if (p.gap || !e[i]) continue;
+      const [lx, lz] = lat(p), L = 2.3 + Math.abs(p.k) * 2 * HWS;
+      if (e[i] === 2) { const o = sd * (HWS + .4); box(.8, 5, L, (i >> 2) % 2 ? wcol[0] : wcol[1], p.x + lx * o, p.y + 2.2, p.z + lz * o, true, p.h); glowBox(.9, .16, L, 0xf2c230, p.x + lx * o, p.y + 4.75, p.z + lz * o, p.h); }
+      else { const o = sd * (HWS + .3); box(.6, BH0 + .4, L, bcol, p.x + lx * o, p.y + (BH0 - .4) / 2, p.z + lz * o, true, p.h); if (bc.merlon && i % 6 === 0) { const o2 = sd * (HWS + .5); box(.3, .9, 1.4, bcol, p.x + lx * o2, p.y + BH0 + .45, p.z + lz * o2, true, p.h); } }
+    }
+    // barra encima del parapeto, por tramos (no en las curvas cerradas por dentro, ni en huecos ni aberturas)
+    const ok = i => e[i] === 1 && !CL[i].gap && !(Math.sign(CL[i].k) !== sd && Math.abs(CL[i].k) > 1 / (HWS + 16));
+    let i0 = 0; while (i0 < N && ok(i0)) i0++;   // empieza en un corte para no partir un tramo en el nodo 0
+    for (let k = 1; k <= N;) {
+      const i = md(i0 + k); if (!ok(i)) { k++; continue; }
+      let j = 0; while (j < N && ok(md(i + j))) j++;
+      if (j >= 14) K.rail(null, i0 + k, i0 + k + j - 1, sd * (HWS + .15), BH0 + .12, { np: true });
+      k += j + 1;
+    }
+    // valla holográfica (solo se ve al acercarse): sobre el vacío, los huecos y el agua
+    if (H.holo) {
+      const pos = [], idx = []; let prev = -1;
+      for (let k = 0; k <= N; k += 2) {
+        const p = CL[k % N], i = k % N; if (!holo[i] || !e[i]) { prev = -1; continue; }
+        const [lx, lz] = lat(p), x = p.x + lx * sd * (HWS + .35), z = p.z + lz * sd * (HWS + .35), v = pos.length / 3; pos.push(x, p.y + BH0, z, x, p.y + 32, z);
+        if (prev >= 0) idx.push(prev, v, prev + 1, prev + 1, v, v + 1); prev = v;
+      }
+      if (idx.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const m = new THREE.Mesh(g, H.holo); m.renderOrder = 10; m.frustumCulled = false; m.userData.dyn = true; group.add(m); }
+    }
+  }
+  Object.assign(R, { edge: E, holo, si, BH: BH0 });
 
   add(batchGeo(B), M.toon); add(batchGeo(BH, false), M.hull);
   if (GL.length) add(batchGeo(GL), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));

@@ -99,7 +99,7 @@ Gran parte de los cambios de la v=54 a la v=63 fueron **quitar**: postes que for
 ## 10. Caer sin castigo
 
 1. **Caer de muy alto abre el paracaídas** (más de 24 m), así que las alturas grandes son seguras: se puede diseñar en vertical sin miedo.
-2. **Caer al agua te devuelve donde lo dejaste.** Si te quedas corto en un salto sobre agua, pierdes tiempo, no el progreso.
+2. **Caer al agua te devuelve donde lo dejaste.** Si te quedas corto en un salto sobre agua, pierdes tiempo, no el progreso. En los circuitos, el rescate de §18.6.
 3. **El aterrizaje es tolerante:** en rampa basta con el truco al 45 %. La dificultad está en encadenar, no en sobrevivir.
 
 ## 11. Mapa fijo: nada se mueve sin pedirlo
@@ -162,18 +162,18 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
    | Circuito | Mecánica estrella | Gran momento |
    |---|---|---|
    | Costa Azul | Túnel con muros de wallride | Yates en fila desde el pantalán |
-   | Tokio Bahía | Guardarraíles que son barras de 360 m | Bajada por el parking de neón |
-   | Sabana | Ñus que cruzan la pista (obstáculos vivos) | Río saltado sobre los lomos de los hipopótamos |
+   | Tokio Bahía | Autopista elevada con valla holográfica | Bajada por el parking de neón |
+   | Sabana | Ñus que cruzan la pista y te lanzan | Río saltado sobre los lomos de los hipopótamos |
    | Río | Tejados de la favela como cajones | Los arcos con su tranvía |
    | Capadocia | Chimeneas de roca de pilar en pilar | Cestas de globo flotando sobre la pista |
    | Yucatán | Lianas: cables sin postes | La pirámide y el salto del cenote |
    | Sídney | Los dos arcos del puente, que se grindan | Conchas blancas como cuartos de tubo |
    | Alpes | Nieve: poco agarre (`grip`) | Cables del teleférico y trampolín de esquí |
-   | Gran Muralla | Almenas que son barras-quitamiedos | Torres con tejado para atajar y tramos rotos |
+   | Gran Muralla | Almenas: la barrera del circuito, con su barra | Torres con tejado para atajar y tramos rotos |
 
-4. **Los elementos se colocan a lo largo de la pista** (`K.kick`, `K.rail` y `K.route` con `s` en metros): en rectas, a más de 60 m de la meta y a más de 70 m entre ellos. Cada rival toma uno sí y otro no; los saltos sobre huecos (`all`) los toman todos.
-5. **La pista elevada es una cadena de tramos de rampa** de 4 m girados que hacen de suelo, con pared o pilares hasta el suelo. Caer de ella o meterse en un hueco te devuelve a la pista; caer al agua, también.
-6. **Lo que se mueve en un circuito es una caja dinámica** (`dyn`): hipopótamos, cestas de globo y tranvía son losas que suben, bajan o van y vienen; los ñus empujan y frenan.
+4. **Los elementos se colocan a lo largo de la pista** (`K.kick`, `K.rail`, `K.route`, `K.pad`, `K.cut`, `K.funbox` con `s` en metros). Los del circuito son los momentos a mano; las rectas libres se rellenan solas (§18.3). Los rivales toman los saltos sobre huecos (`all`) y nunca los atajos.
+5. **La pista elevada es una cadena de tramos de rampa** de 4 m girados que hacen de suelo, con pared o pilares hasta el suelo. Caerse está casi descartado por la barrera (§18.1); si pasa, te rescata (§18.6).
+6. **Lo que se mueve en un circuito es una caja dinámica** (`dyn`): hipopótamos, cestas de globo y tranvía son losas que suben, bajan o van y vienen. Los ñus y los hipopótamos no frenan, te lanzan por los aires y suman al combo.
 7. **Cada circuito tiene su semilla** (`c:` + id) y su diorama en el globo con el trazado real en miniatura.
 
 ## 17. Estilo visual
@@ -181,6 +181,26 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 1. **Voxel toon con contorno de tinta**, render pixelado a baja resolución y paleta pastel de mañana por defecto.
 2. **Los estilos solo son horas del día y tiempo atmosférico** (los estilos artísticos se quitaron).
 3. **El decorado estático se fusiona en pocas mallas** (`Batch`) y los rompibles van en su propio lote. Todo lo que se mueve también se graba en la repetición.
+
+## 18. Circuitos: premiar el truco, no castigar el error
+
+Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta es para hacer trucos y combos, y equivocarse casi no cuesta nada.** No hay puntos ni clasificaciones de trucos: el truco da **velocidad** y **acceso a atajos**.
+
+1. **Barrera en todo el borde, sin muros de cara** ([src/race.js](src/race.js), `R.edge`):
+   - **Parapeto bajo con barra** encima en las rectas (se grinda de punta a punta). Cada circuito puede vestirlo (`barrier: { col, h, merlon }`; en la Gran Muralla son las almenas).
+   - **Pared de wallride** (roja y blanca, 5 m) en el lado de fuera de cada curva cerrada. Si llegas abierto, subes a la pared en vez de chocar.
+   - **Valla holográfica** donde abajo hay vacío o agua (tramos elevados, huecos, orilla). Te devuelve a la pista con un destello, no con un golpe.
+   - La barrera **desvía, no frena**: te deja en el borde y te endereza hacia la marcha, con chispas si llegas fuerte.
+   - **Solo se abre donde una ruta sale de la pista** (ramal, tejado, pantalán) o donde el circuito lo pide (`K.open`).
+2. **Ningún muro de frente**: nada sólido dentro de la pista sin una rampa o un cajón que lo convierta en truco.
+3. **Relleno automático cada ~35 m**: en las rectas que el circuito deja libres se reparten rampas, barras, cajones (`funbox`), bancos y paredes. No se rellenan la meta, las curvas, los huecos, los momentos del circuito ni los pasillos de los atajos (`K.keep`).
+4. **El combo es turbo**: al cerrar un combo de 120 o más en carrera, se convierte en empuje (turbo de nivel 1 desde 600 y de nivel 2 desde 2500).
+5. **Atajos para quien sabe** (`K.cut`): una rampa amarilla en el borde lanza a una barra larga en arco (postes amarillos) que corta un trozo de pista. Engancha fácil y se equilibra fácil, y solo la toma el jugador. Cada circuito tiene uno.
+6. **Caer al agua o a un hueco es casi imposible, y si pasa no castiga el tiempo, sino el combo**: se pierde el combo y **un rescate vuela el coche de vuelta a la pista** unos metros más adelante (estela, aterrizaje con anillo de polvo, «¡DE VUELTA!») y sale a buena velocidad. También rescata al salirse de pista por tierra.
+7. **Saltos obligados con plataforma de velocidad** (`K.pad`) antes, para que no se quede corto nadie. Los ríos poco hondos se vadean (`fords`).
+8. **Choques con rivales suaves y vistosos**: frenan poco, pero sueltan chispas de los dos colores, trozos de pintura, anillo y destello.
+9. **Aterrizar mal sigue la lógica de la ciudad** (no se cambia en circuito).
+10. **El HUD de carrera es del juego**: semáforo de tres luces y número grande, puesto en placa roja inclinada, escalera de rivales con la distancia en metros y tarjeta de meta.
 
 ---
 
@@ -207,3 +227,11 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 - [ ] Elementos únicos que no se repiten.
 - [ ] Tres alturas unidas (suelo, media, alta) y una zona de velocidad casi vacía.
 - [ ] Semillas propias por trozo (claves nuevas) y nada repartido al azar sin congelar.
+
+## Lista de comprobación: circuito
+
+- [ ] ¿La barrera cubre todo el borde, con pared en las curvas, valla holográfica sobre vacío o agua y aberturas solo para rutas?
+- [ ] ¿Ningún sólido de frente dentro de la pista?
+- [ ] ¿Tiene su atajo (`K.cut`) y engancha desde la rampa?
+- [ ] ¿Cada salto obligado tiene plataforma delante y se pasa sin hacer nada?
+- [ ] ¿El piloto automático da las 3 vueltas casi sin rescates?

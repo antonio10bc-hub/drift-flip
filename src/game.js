@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal } from './car.js?v=18';
 import { makeAudio } from './audio.js?v=8';
-import { buildRace, makeRivals, HW as RHW } from './race.js?v=3';
-import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js?v=1';
+import { buildRace, makeRivals, HW as RHW } from './race.js?v=4';
+import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js?v=2';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=35';
 import { buildAirport, makeJumbo, AIR_ZONES, AIR_NAME, AIR_COL, AIR_CIRCUITS, airDistrictOf, RUNWAY } from './airport.js?v=2';
-import { makeSelector, ISLANDS } from './selector.js?v=5';
+import { makeSelector, ISLANDS } from './selector.js?v=6';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
@@ -317,6 +317,7 @@ const RING = (() => {
   const r = rails.at(-1); r.own = r.sky = true; return r;
 })();
 // muros del límite: invisibles salvo cerca del coche, donde aparece una rejilla holográfica de vóxeles (cian, rosa al chocar)
+let HOLO_M = null;   // material de la valla holográfica (también la de los circuitos)
 const BWALL = (() => {
   const u = { uCar: { value: new THREE.Vector3() }, uT: { value: 0 }, uHit: { value: 0 } };
   const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
@@ -332,7 +333,7 @@ const BWALL = (() => {
   const g = new THREE.Group(), H = 260, z0 = -470, zL = WORLD - z0;
   for (const [w, x, z, ry] of [[zL, WORLD, (WORLD + z0) / 2, Math.PI / 2], [zL, -WORLD, (WORLD + z0) / 2, Math.PI / 2], [WORLD * 2, 0, WORLD, 0], [WORLD * 2, 0, z0, 0]]) {
     const o = new THREE.Mesh(new THREE.PlaneGeometry(w, H), m); o.position.set(x, H / 2 - 2, z); o.rotation.y = ry; o.renderOrder = 10; o.frustumCulled = false; g.add(o); }
-  scene.add(g); return u;
+  scene.add(g); HOLO_M = m; return u;
 })();
 const CITY = buildCity({ world, scene, boxes, surfs, rails, grad, railPath, arcPts, ring: RING, railNear, seedAt }); seedAt('g:city'); WIN = CITY.win;
 // rayas de calle discontinuas (pintura en el suelo de las calles)
@@ -784,7 +785,15 @@ function bankCombo() {
   const hs = total >= 3000 ? .15 : total >= 1000 ? .1 : total >= 400 ? .06 : 0;   // hitstop: congela un instante al cobrar trucos grandes
   if (hs) { hitstop = hs; camera.fov -= hs * 40; S.trauma = Math.min(1, S.trauma + hs * 3); }
   const rec = total > BEST.combo && total >= 500; if (total > BEST.combo) BEST.combo = total; saveBest();
-  pop((rec ? '¡RÉCORD! ' : '') + (c.mult > 1 ? 'COMBO x' + c.mult + '  ' : '') + '+' + fmt(total), rec ? '#ff1f3d' : '#fff'); AU.sfx('bank', total, rec);
+  pop((rec ? '¡RÉCORD! ' : '') + (c.mult > 1 ? 'COMBO x' + c.mult + '  ' : '') + '+' + fmt(total) + (RACE.on && total >= 120 ? ' · TURBO' : ''), rec ? '#ff1f3d' : '#fff'); AU.sfx('bank', total, rec);
+  if (RACE.on && total >= 120) raceTurbo(total);
+}
+// circuitos: el combo cobrado se convierte en velocidad (más combo, más empujón y más turbo)
+function raceTurbo(total) {
+  const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
+  if (total >= 600) { const lv = total >= 2500 ? 2 : 1; S.boostL = lv; S.boost = Math.max(S.boost, clamp(.6 + total / 2500, .6, 2.2)); turboKick(lv); AU.sfx('turbo', lv); S.trauma = Math.min(1, S.trauma + .3); return; }
+  const k = clamp(total / 120, 1.5, 5); S.vx += fx * k; S.vz += fz * k; S.boost = Math.max(S.boost, .3 + total / 1500);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; spawn(i % 2 ? 0xffffff : 0xffe070, V(S.x, S.y + .5, S.z), V(Math.cos(a) * 9 - fx * 5, rnd(1, 3), Math.sin(a) * 9 - fz * 5), .25, .3, { basic: true }); }
 }
 function loseCombo() { if (S.combo) { pop('¡COMBO PERDIDO!', '#ff1f3d'); AU.sfx('lose'); } S.combo = null; }
 
@@ -862,7 +871,7 @@ function autoRail() {
     const px = S.x + vx * ahead, pz = S.z + vz * ahead;
     for (const r of GR_.near(px, pz, qR)) {
       if (r === S.skipRail || r.sky) continue;
-      const n = railNear(r, px, pz); if (!n || n.d > 1.4) continue;
+      const n = railNear(r, px, pz); if (!n || n.d > (r.grab && n.s < 14 ? r.grab : 1.4)) continue;   // la entrada de un atajo engancha con más margen
       const q = railAt(r, n.s), cr = q.dx * vz - q.dz * vx; if (Math.abs(cr) > .5) continue;
       const vd = S.vx * q.dx + S.vz * q.dz, dir = Math.sign(vd);
       if (!r.closed && (dir > 0 ? r.len - n.s : n.s) < 2) continue;   // queda barra por delante
@@ -944,6 +953,7 @@ function tryWall(nx, nz) {
   return false;
 }
 function wallStep(dt) {
+  if (S.wall.trk) { trackWallStep(dt); return; }
   const w = S.wall; w.t += dt; w.spd = Math.max(8, w.spd - 4 * dt);
   S.vy -= G * .26 * dt; S.y += S.vy * dt;
   S.x += w.tx * w.spd * dt; S.z += w.tz * w.spd * dt;
@@ -961,7 +971,31 @@ function exitWall(jump) {
   const w = S.wall; S.wall = null; S.railCd = .25;
   const k = jump ? 9 : 4; S.vx += w.n[0] * k; S.vz += w.n[1] * k;
   if (jump) { S.vy = Math.max(S.vy, 0) + 10; AU.sfx('wallJump'); }
+  if (w.trk) return;
   if (w.alongX) S.z = w.face + w.n[1] * 1.05; else S.x = w.face + w.n[0] * 1.05;
+}
+// ---- circuitos: pared de wallride por fuera de las curvas (sigue la curva de la pista en vez de una caja) ----
+function trackWallStart(i, sd, tan) {
+  const R = RACE.R, p = R.cl[i], [lx, lz] = [-p.dz, p.dx], dir = Math.sign(tan) || 1, sp = Math.hypot(S.vx, S.vz);
+  if (S.trick && !S.trick.done) finishTrick();
+  S.grounded = false; if (S.drifting) endDrift(true); S.manual = null; S.airYaw = 0; S.trick = null; S.vflip = null;
+  S.wall = { trk: true, s: i, sd, dir, n: [-lx * sd, -lz * sd], spd: Math.max(16, sp * .95), t: 0 };
+  S.vy = clamp(Math.max(S.vy, 0) * .5 + 6, 6, 11); S.trauma = Math.min(1, S.trauma + .2);
+  showTrick('WALLRIDE', addCombo('WALLRIDE', 250)); AU.sfx('wallOn');
+}
+function trackWallStep(dt) {
+  const w = S.wall, R = RACE.R, CL = R.cl, N = CL.length; w.t += dt; w.spd = Math.max(10, w.spd - 3 * dt);
+  S.vy -= G * .26 * dt; S.y += S.vy * dt;
+  w.s = (w.s + w.dir * w.spd * dt + N) % N;
+  const i = Math.round(w.s) % N, p = CL[i], lx = -p.dz, lz = p.dx, o = w.sd * (R.HWS - .85);
+  S.x = p.x + lx * o; S.z = p.z + lz * o; w.n[0] = -lx * w.sd; w.n[1] = -lz * w.sd;
+  const tx = p.dx * w.dir, tz = p.dz * w.dir; S.vx = tx * w.spd; S.vz = tz * w.spd; S.w = 0;
+  S.yaw += angDiff(Math.atan2(tx, tz), S.yaw) * Math.min(1, dt * 12);
+  if (S.combo) S.combo.pts += (100 + w.spd * 2) * dt;
+  const wp = V(S.x - w.n[0] * .9, S.y + .7, S.z - w.n[1] * .9);
+  for (let k = 0; k < 2; k++) spawn(sparkColor(CAR.cfg, k, CAR.neonHex), wp, V(-S.vx * .2 + w.n[0] * 3 + rnd(-2, 2), rnd(-2, 3), -S.vz * .2 + w.n[1] * 3 + rnd(-2, 2)), .3, .13, { g: 18, basic: true });
+  if (pressed.Space) exitWall(true);
+  else if (R.edge[R.si(w.sd)][i] !== 2 || w.t > 2.2 || S.y > p.y + 4.4 || (w.t > .3 && S.y < p.y + .35)) exitWall(false);
 }
 
 function step(dt) {
@@ -1004,7 +1038,7 @@ function step(dt) {
     g.time += dt;
     const cp = V(q.x, q.h + .1, q.z);
     for (let i = 0; i < 3; i++) spawn(sparkColor(CAR.cfg, i, CAR.neonHex), cp, V(-S.vx * .25 + rnd(-3, 3), rnd(1, 5), -S.vz * .25 + rnd(-3, 3)), .35, .13, { g: 22, basic: true });
-    const ck = r.np && !r.metal && !r.boss && !r.moving ? .5 : 1;   // cables (largos, sin postes): el equilibrio se va al rojo la mitad de rápido
+    const ck = (r.np || r.cut) && !r.metal && !r.boss && !r.moving ? .5 : 1;   // los atajos, igual   // cables (largos, sin postes): el equilibrio se va al rojo la mitad de rápido
     if (balStep(g, dt, sIn, ck * (1 + g.time * .1 * ck + g.spd / 60))) {   // perdió el equilibrio: cae hacia ese lado
       const k = Math.sign(g.bal) * 6; S.vx += r.vx || 0; S.vz += r.vz || 0; S.grind = null; S.vy = 4; S.railCd = .5; S.vx += rx * k; S.vz += rz * k;
       S.trauma = .8; loseCombo(); pop('¡TE CAÍSTE!', '#ff1f3d'); AU.sfx('grindFall');
@@ -1362,8 +1396,9 @@ function pullIn(from, cam) {   // acerca la cámara al coche si algo se interpon
 function splash() {   // caer al mar: chapuzón y vuelta al muelle (o a la orilla del canal)
   const p = V(S.x, .3, S.z), cr = LOC.canalResp(S.x, S.z, S.vx);
   for (let i = 0; i < 34; i++) spawn(i % 3 ? 0x8ad8f0 : 0xffffff, p, V(rnd(-5, 5), rnd(6, 15), rnd(-5, 5)), rnd(.6, 1.1), rnd(.25, .5), { g: 26 });
-  AU.sfx('splash'); loseCombo(); pop('¡AL AGUA!', '#fff');
-  if (RACE.on) { raceRespawn(false); S.trauma = .6; return; }
+  AU.sfx('splash');
+  if (RACE.on) { raceRescue('¡AL AGUA!'); return; }
+  loseCombo(); pop('¡AL AGUA!', '#fff');
   if (cr) { placeAt(cr); S.trauma = .6; return; }
   const nx = N.last && N.last.next; if (nx && Math.hypot(nx.entry.x - S.x, nx.entry.z - S.z) < 260) { placeAt(nx.entry); S.trauma = .6; N.cur = null; N.guide = null; return; }
   S.x = clamp(S.x, -WORLD + 6, WORLD - 6); S.z = -SOUTH_LIMIT + 9; S.y = groundH(S.x, S.z); S.vx = S.vz = S.vy = S.w = 0; S.yaw = 0;
@@ -1567,7 +1602,7 @@ function buildRaceOnce(id) {
   const def = CIRCUIT_BY_ID[id], T = TRACK[id];
   const city = swapSets({ b: [], s: [], r: [] }, false); world = raceGroup;
   seedAt('c:' + id);   // cada circuito con su semilla: siempre igual
-  const R = buildRace(def, T, { group: raceGroup, part, kicker, slope, platform, qp, railPath, rails, surfs, M: CITY.M, grad, glow, tint });
+  const R = buildRace(def, T, { group: raceGroup, part, kicker, slope, platform, qp, railPath, rails, surfs, M: CITY.M, grad, glow, tint, holo: HOLO_M });
   boxes.push(...R.solid); buildRails();
   RACE.riv = makeRivals(R, { group: raceGroup, makeCar, part, groundH, railAt, spawn, dust: (x, y, z) => dustRing(x, y, z, 12, 6, .5), sfx: () => {} });
   Math.random = RAND;
@@ -1592,7 +1627,7 @@ function enterRace(id) {
 function exitRace(keep = false) {
   if (!RACE.on) return;
   RACE.set = swapSets(RACE.city); RACE.on = false; RACE.slow = 0;
-  cityWorld.visible = !AIR.on; airGroup.visible = AIR.on; if (WATER) WATER.visible = !AIR.on; ground.visible = true; raceGroup.visible = false; elRace.hidden = true;
+  cityWorld.visible = !AIR.on; airGroup.visible = AIR.on; if (WATER) WATER.visible = !AIR.on; ground.visible = true; raceGroup.visible = false; RHUD.hide();
   const lets = $('lets'); if (lets) lets.hidden = AIR.on;
   setLook(BASE); clearSkids(); clearParts(); REC.length = 0; FXL.length = 0;
   if (keep) return;
@@ -1601,14 +1636,69 @@ function exitRace(keep = false) {
 function raceStart() {   // a la parrilla: semáforo, rivales en su sitio, vueltas a cero
   S.combo = null; elCombo.hidden = true;
   placeAt(RACE.R.spawn); RACE.riv.grid();
-  Object.assign(RACE, { cd: 3.6, go: null, lap: null, lapN: 0, cps: 0, idx: -1, last: null, done: null, slow: 0 });
-  AU.sfx('ui', 'part');
+  Object.assign(RACE, { cd: 3.6, go: null, lap: null, lapN: 0, cps: 0, idx: -1, last: null, done: null, slow: 0, resc: null, best: null, padCd: 0, outT: 0 });
+  RHUD.reset(); RHUD.count(3); AU.sfx('ui', 'part');
 }
 function raceRespawn(start) {   // P: vuelve a empezar la carrera · O: a la pista, donde estabas
   if (start) { raceStart(); return; }
-  S.combo = null; elCombo.hidden = true;
+  S.combo = null; elCombo.hidden = true; RACE.resc = null;
   const CL = RACE.T.CL, n = CL.length; let i = RACE.T.near(S.x, S.z, RACE.idx); for (let k = 0; k < n && CL[i].gap; k++) i = (i + 1) % n;
   const p = CL[(i + 2) % n]; placeAt({ x: p.x, z: p.z, yaw: p.h, y: p.y + 1 }); RACE.idx = i; AU.sfx('ui', 'part');
+}
+// caer al agua, a un hueco o fuera de la pista (casi imposible con la barrera): se pierde el combo y el coche vuela de vuelta a la pista
+function raceRescue(msg) {
+  if (RACE.resc) return;
+  if (S.combo) AU.sfx('lose'); S.combo = null; elCombo.hidden = true;
+  const CL = RACE.T.CL, n = CL.length; let i = RACE.T.near(S.x, S.z, RACE.idx); for (let k = 0; k < n && CL[i].gap; k++) i = (i + 1) % n;
+  for (let k = 0; k < 40 && CL[(i + 8) % n].gap; k++) i = (i + 1) % n;
+  const q = CL[(i + 8) % n], T = 1.05;
+  const c = sparkColor(CAR.cfg, 0, CAR.neonHex);
+  for (let k = 0; k < 40; k++) spawn(k % 3 ? c : 0xffffff, V(S.x, S.y + .6, S.z), V(rnd(-7, 7), rnd(3, 12), rnd(-7, 7)), rnd(.5, .9), rnd(.2, .45), { g: 22, basic: k % 2 === 0 });
+  S.y = Math.max(S.y, .4);
+  const dx = q.x - S.x, dz = q.z - S.z, dy = q.y + .4 - S.y;
+  S.grind = S.wall = S.lip = S.mag = S.manual = S.trick = S.vflip = S.chute = null; S.drifting = false; S.driftT = S.turboT = S.driftScore = 0;
+  S.grounded = false; S.cat = true; S.railCd = T + .4; S.apex = null; S.airYaw = 0; S.w = 0;
+  S.vx = dx / T; S.vz = dz / T; S.vy = (dy + .5 * G * T * T) / T; S.yaw = q.h;
+  RACE.resc = { t: 0, yaw: q.h, i: (i + 8) % n }; RACE.slow = .18; S.trauma = Math.min(1, S.trauma + .5);
+  pop(msg, '#fff'); AU.sfx('ui', 'part'); RHUD.flash('#fff');
+}
+function rescueStep(dt) {
+  const r = RACE.resc; r.t += dt; S.yaw = r.yaw; S.w = 0; S.trick = null; S.vflip = null; S.chute = null;
+  for (let k = 0; k < 3; k++) spawn([0xffffff, 0xffe070, 0x8ad8f0][k], V(S.x + rnd(-.8, .8), S.y + .5 + rnd(-.4, .4), S.z + rnd(-.8, .8)), V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)), .45, rnd(.2, .35), { basic: true });
+  if (S.grounded || S.grind || r.t > 2.4) {
+    const q = RACE.T.CL[r.i], v = 24; RACE.resc = null; S.cat = false;
+    if (!S.grounded && !S.grind) placeAt({ x: q.x, z: q.z, yaw: q.h, y: q.y + 1 });
+    S.vx = q.dx * v; S.vz = q.dz * v; S.boost = Math.max(S.boost, .5);
+    dustRing(S.x, S.y, S.z, 18, 9, .7);
+    for (let k = 0; k < 24; k++) { const a = k / 24 * TAU; spawn(k % 2 ? 0xffe070 : 0xffffff, V(S.x, S.y + .3, S.z), V(Math.cos(a) * 12, rnd(1, 4), Math.sin(a) * 12), .35, .35, { basic: true }); }
+    pop('¡DE VUELTA!', '#fff'); AU.sfx('land');
+  }
+}
+// barrera de la pista: empuja hacia dentro conservando la velocidad a lo largo (desvía, no frena); contra la pared de una curva, wallride
+function raceEdge(dt) {
+  const R = RACE.R, CL = R.cl;
+  if (S.grind || S.wall || S.lip || S.mag || RACE.resc) return;
+  const i = RACE.T.near(S.x, S.z, RACE.idx), p = CL[i], lx = -p.dz, lz = p.dx, off = (S.x - p.x) * lx + (S.z - p.z) * lz, a = Math.abs(off), sd = Math.sign(off) || 1;
+  const e = R.edge[R.si(sd)][i];
+  if (a > R.HWS + 2.2) {   // fuera de la pista (solo por una abertura o al soltarse de un atajo): si toca el suelo de fuera, de vuelta a la pista
+    const ed = R.edge[R.si(sd)], N = CL.length; let nearOpen = false; for (let d = -45; d <= 45 && !nearOpen; d += 3) nearOpen = !ed[(i + d + N) % N];   // junto a una abertura se vuelve por ella
+    if (!nearOpen && S.grounded && S.y < p.y + .8) { RACE.outT += dt; if (RACE.outT > .35) { RACE.outT = 0; raceRescue('¡FUERA DE PISTA!'); } } else RACE.outT = 0;
+    return;
+  }
+  RACE.outT = 0;
+  if (!e || a <= R.lim || S.y < p.y - 1.5 || S.y > p.y + 32) return;
+  const vn = (S.vx * lx + S.vz * lz) * sd, tan = S.vx * p.dx + S.vz * p.dz;
+  if (e === 2 && Math.abs(tan) > 14 && vn > 1.5 && S.y < p.y + 3.2) { trackWallStart(i, sd, tan); return; }
+  S.x -= lx * sd * (a - R.lim); S.z -= lz * sd * (a - R.lim);
+  if (vn <= 0) return;
+  S.vx -= lx * sd * vn * 1.25; S.vz -= lz * sd * vn * 1.25;   // rebote suave: lo que iba hacia fuera se pierde, lo que va a lo largo se queda
+  if (S.grounded) { const dir = Math.sign(tan) || 1; S.yaw += angDiff(Math.atan2(p.dx * dir, p.dz * dir), S.yaw) * clamp(vn * .05, 0, .5); }
+  if (vn > 5) {   // roce fuerte: chispas a lo largo de la barrera, la valla holográfica se enciende
+    const cp = V(S.x + lx * sd * 1.1, S.y + .6, S.z + lz * sd * 1.1);
+    for (let k = 0; k < 16; k++) spawn(k % 3 ? 0xffe070 : 0xffffff, cp, V(p.dx * tan * .3 + rnd(-3, 3), rnd(1, 6), p.dz * tan * .3 + rnd(-3, 3)), .4, .14, { g: 25, basic: true });
+    S.trauma = Math.min(1, S.trauma + vn / 40);
+    if (R.holo[i]) { BWALL.uHit.value = 1; AU.sfx('holoZap', S.x, S.y + 1, S.z); } else AU.sfx('crash', clamp(vn / 25, .2, .7));
+  }
 }
 function raceSlow(dt) { if (!RACE.on || RACE.slow <= 0) return dt; RACE.slow -= dt; return dt * (RACE.slow > .12 ? .25 : .6); }   // cámara lenta del choque
 const ordinal = n => n + 'º';
@@ -1617,54 +1707,105 @@ function raceProg() {   // metros de pista recorridos desde la salida (para la c
   return RACE.lap === null ? (f > n / 2 ? f - n : f) : RACE.lapN * RACE.R.L + f;
 }
 function racePlace() { const me = raceProg(); return 1 + RACE.riv.list.filter(r => RACE.riv.prog(r) > me).length; }
+const hexNum = c => typeof c === 'string' ? parseInt(c.slice(1), 16) : c;
 function raceStep(dt) {
   const R = RACE.R, CL = RACE.T.CL;
   if (RACE.cd > 0) {   // semáforo: 3, 2, 1, ¡YA! (el coche espera en la parrilla)
     const before = Math.ceil(RACE.cd - .6); RACE.cd -= dt; const now = Math.ceil(RACE.cd - .6);
     const sp = R.spawn; S.x = sp.x; S.z = sp.z; S.vx = S.vz = 0;
-    if (now !== before && now >= 1) { pop(String(now), '#f2c230'); AU.sfx('ui', 'click'); }
-    if (RACE.cd <= 0) { RACE.go = simT; pop('¡YA!', '#5ad06a'); AU.sfx('turbo', 1); }
+    if (now !== before && now >= 1) { RHUD.count(now); AU.sfx('ui', 'click'); }
+    if (RACE.cd <= 0) { RACE.go = simT; RHUD.count(0); AU.sfx('turbo', 1); }
   }
-  RACE.hitCd = Math.max(0, RACE.hitCd - dt);
-  const hit = RACE.riv.collide(S, !!(S.grind || S.wall || S.lip || S.mag));
-  if (hit) {
-    RACE.slow = .55; S.trauma = Math.min(1, S.trauma + hit.J / 20); S.w += rnd(-1, 1) * hit.J * .05; S.compV += hit.J * .06;
-    const p = V(hit.x, hit.y, hit.z); for (let i = 0; i < 26; i++) spawn(i % 3 ? 0xffe070 : 0xffffff, p, V(rnd(-8, 8), rnd(2, 9), rnd(-8, 8)), .55, .16, { g: 25, basic: true });
+  if (RACE.resc) rescueStep(dt); else raceEdge(dt);
+  RACE.hitCd = Math.max(0, RACE.hitCd - dt); RACE.padCd = Math.max(0, RACE.padCd - dt);
+  const hit = RACE.riv.collide(S, !!(S.grind || S.wall || S.lip || S.mag || RACE.resc));
+  if (hit) {   // choque con un rival: más suave (poca cámara lenta, empujón corto) y con mucho más efecto
+    RACE.slow = .28; S.trauma = Math.min(1, S.trauma + hit.J / 28); S.w += rnd(-1, 1) * hit.J * .03; S.compV += hit.J * .05;
+    const p = V(hit.x, hit.y, hit.z), rc = hexNum(hit.r.def.col), mine = sparkColor(CAR.cfg, 0, CAR.neonHex);
+    for (let i = 0; i < 36; i++) spawn([0xffffff, 0xffe070, rc, mine][i % 4], p, V(rnd(-10, 10), rnd(2, 11), rnd(-10, 10)), .6, rnd(.12, .22), { g: 25, basic: true });
+    for (let i = 0; i < 10; i++) spawn(i % 2 ? rc : 0xffffff, p, V(rnd(-6, 6), rnd(4, 10), rnd(-6, 6)), rnd(.7, 1.1), rnd(.25, .4), { g: 30 });   // lascas de pintura
+    for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; spawn(i % 2 ? rc : 0xffffff, p, V(Math.cos(a) * 14, .5, Math.sin(a) * 14), .22, .3, { basic: true }); }   // onda del golpe
+    dustRing(hit.x, hit.y - .6, hit.z, 10, 7, .55); RHUD.flash(hit.r.def.col);
     AU.sfx('crash', clamp(hit.J / 16, .35, 1)); pop('¡CHOQUE CON ' + hit.r.def.name + '!', hit.r.def.col); score += Math.round(hit.J * 10);
   }
-  if (RACE.hitCd <= 0) for (const f of R.hits) {   // obstáculos vivos del circuito (los ñus): empujan y frenan
+  if (RACE.hitCd <= 0) for (const f of R.hits) {   // animales del circuito (ñus, hipopótamos): te lanzan por los aires, nunca te frenan
     const h = f(S); if (!h) continue;
-    RACE.hitCd = .7; RACE.slow = .35; S.vx *= .55; S.vz *= .55; S.trauma = Math.min(1, S.trauma + .45);
-    const p = V(h.x, S.y + 1, h.z); for (let i = 0; i < 18; i++) spawn(i % 2 ? 0xd8b880 : 0xffffff, p, V(rnd(-6, 6), rnd(2, 8), rnd(-6, 6)), .6, .3, { g: 20, drag: 2 });
-    AU.sfx('crash', .5); pop(h.name, h.col); break;
+    RACE.hitCd = .5; RACE.slow = .12; S.trauma = Math.min(1, S.trauma + .3);
+    if (S.grounded || S.vy < 4) { S.grounded = false; S.manual = null; if (S.drifting) endDrift(true); S.vy = h.launch || 11; S.y += .15; S.apex = null; }
+    const p = V(h.x, S.y + .6, h.z); for (let i = 0; i < 18; i++) spawn(i % 2 ? 0xd8b880 : 0xffffff, p, V(rnd(-6, 6), rnd(2, 8), rnd(-6, 6)), .6, .3, { g: 20, drag: 2 });
+    AU.sfx('wallJump'); showTrick(h.name, addCombo(h.combo || h.name, h.pts || 200)); break;
   }
-  // vueltas: cruzar la meta tras pasar por los 3 puntos de control
+  if (RACE.padCd <= 0 && S.grounded) for (const pd of R.pads) {   // aceleradores: al menos a su velocidad, mirando hacia la pista
+    const ux = S.x - pd.x, uz = S.z - pd.z, u = ux * pd.dx + uz * pd.dz, v = -ux * pd.dz + uz * pd.dx;
+    if (Math.abs(u) > pd.L / 2 || Math.abs(v) > pd.w / 2 || Math.abs(S.y - pd.y) > 1.5) continue;
+    const vf = S.vx * pd.dx + S.vz * pd.dz, vl = -S.vx * pd.dz + S.vz * pd.dx, nv = Math.max(vf, pd.v);
+    S.vx = pd.dx * nv - pd.dz * vl * .3; S.vz = pd.dz * nv + pd.dx * vl * .3; S.yaw += angDiff(Math.atan2(pd.dx, pd.dz), S.yaw) * .6;
+    S.boost = Math.max(S.boost, .6); RACE.padCd = .6; turboKick(1); AU.sfx('turbo', 1); break;
+  }
+  // vueltas: cruzar la meta tras pasar por los 3 puntos de control (un atajo puede saltarse tramos largos)
   const n = CL.length, prev = RACE.idx, i = RACE.T.near(S.x, S.z, prev); RACE.idx = i;
   if (prev >= 0 && RACE.go !== null) {
     const d = ((i - prev) % n + n) % n, st = R.startS, crossed = c => { const k = ((c - prev) % n + n) % n; return k > 0 && k <= d; };
-    if (d > 0 && d < 150) {
+    if (d > 0 && d < n * .4) {
       [.25, .5, .75].forEach((q, b) => { if (crossed((st + Math.round(n * q)) % n)) RACE.cps |= 1 << b; });
       if (crossed(st)) {
         if (RACE.lap !== null && RACE.cps === 7) {
           const t = simT - RACE.lap, rc = RACE.rec[RACE.id] || (RACE.rec[RACE.id] = {}), rec = rc.lap == null || t < rc.lap; RACE.last = t; RACE.lapN++;
+          if (RACE.best == null || t < RACE.best) RACE.best = t;
           if (rec) { rc.lap = t; saveRec(); }
           if (RACE.lapN === LAPS && !RACE.done) {   // meta: puesto y tiempo total
-            const tot = simT - RACE.go, pl = racePlace(), best = rc.total == null || tot < rc.total; RACE.done = { place: pl, total: tot };
+            const tot = simT - RACE.go, pl = racePlace(), best = rc.total == null || tot < rc.total; RACE.done = { place: pl, total: tot, rec: best, lapRec: rec };
             if (best) rc.total = tot; if (rc.place == null || pl < rc.place) rc.place = pl; saveRec();
-            pop(pl === 1 ? '¡GANAS! ' + fmtT(tot) : ordinal(pl) + ' · ' + fmtT(tot), pl === 1 ? '#f2c230' : '#fff'); zoneMsg(pl === 1 ? '¡VICTORIA!' : 'META · ' + ordinal(pl)); AU.sfx('bank', 1000, pl === 1);
-          } else { pop((rec ? '¡MEJOR VUELTA! ' : 'VUELTA ') + fmtT(t), rec ? '#ff1f3d' : '#fff'); AU.sfx('bank', 1000, rec); if (RACE.lapN === LAPS - 1 && !RACE.done) zoneMsg('ÚLTIMA VUELTA'); }
+            RHUD.end(RACE.done); AU.sfx('bank', 1000, pl === 1);
+          } else { RHUD.lap(t, rec); AU.sfx('bank', 1000, rec); if (RACE.lapN === LAPS - 1 && !RACE.done) zoneMsg('ÚLTIMA VUELTA'); }
         }
         RACE.lap = simT; RACE.cps = 0;
       }
     }
   }
-  // caer al vacío (de una pista elevada o en un hueco): vuelta a la pista
+  // caer al vacío (por un hueco o una abertura): de vuelta a la pista
   const ty = CL[i].y;
-  if (ty > 2.5 && ((S.grounded && S.y < ty - 3) || S.y < ty - 30)) { pop('¡AL VACÍO!', '#fff'); loseCombo(); raceRespawn(false); }
-  const txt = RACE.cd > 0 ? 'PREPARADOS…' : RACE.done ? 'META · ' + ordinal(RACE.done.place) + ' · ' + fmtT(RACE.done.total) + ' · P REPETIR'
-    : 'VUELTA ' + Math.min(LAPS, RACE.lapN + 1) + '/' + LAPS + ' · ' + ordinal(racePlace()) + ' · ' + fmtT(RACE.go === null ? 0 : simT - RACE.go) + (RACE.last !== null ? ' · ÚLTIMA ' + fmtT(RACE.last) : '');
-  if (elRace.textContent !== txt) elRace.textContent = txt;
+  if (!RACE.resc && !S.grind && (ty > 2.5 || CL[i].gap) && ((S.grounded && S.y < ty - 3) || S.y < ty - 5)) raceRescue('¡AL VACÍO!');
+  RHUD.step(dt);
 }
+// ---- interfaz de carrera: puesto, vueltas y tiempo arriba; clasificación a la izquierda; semáforo y meta en el centro ----
+const RHUD = (() => {
+  const box = $('race'), cd = $('rcd'), lb = $('rlb'), end = $('rend'), fl = $('rfl');
+  box.innerHTML = '<div class="rp"><b id="rPos">1</b><span><i id="rSuf">º</i><small>DE 5</small></span></div><div class="rm"><div class="rl">VUELTA <b id="rLap">1</b><small>/' + LAPS + '</small></div><div class="rt" id="rTime">0:00.0</div><div class="rx" id="rLast"></div></div>';
+  cd.innerHTML = '<div class="lights"><i></i><i></i><i></i></div><b id="rcdN"></b>';
+  const ePos = $('rPos'), eLap = $('rLap'), eTime = $('rTime'), eLast = $('rLast'), eN = $('rcdN'), lamps = [...cd.querySelectorAll('i')];
+  let place = 0, tLb = 0, cdT = 0;
+  const kick = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+  return {
+    reset() { place = 0; end.hidden = true; cd.hidden = false; eN.textContent = ''; lamps.forEach(l => l.className = ''); cd.className = 'hud'; eLast.textContent = ''; eLast.className = 'rx'; lb.hidden = false; },
+    count(k) {   // 3, 2, 1: se encienden las luces rojas · 0: ¡YA! (todas blancas)
+      cdT = k ? 0 : 1.1;
+      if (k) { lamps.forEach((l, j) => l.className = j < 4 - k ? 'on' : ''); eN.textContent = k; } else { lamps.forEach(l => l.className = 'go'); eN.textContent = '¡YA!'; }
+      kick(eN, 'pop'); cd.classList.toggle('go', !k);
+    },
+    lap(t, rec) { eLast.textContent = (rec ? 'RÉCORD ' : 'VUELTA ') + fmtT(t); eLast.className = 'rx' + (rec ? ' rec' : ''); kick(eLast, 'pop'); pop((rec ? '¡MEJOR VUELTA! ' : 'VUELTA ') + fmtT(t), rec ? '#ff1f3d' : '#fff'); },
+    end(d) {
+      const win = d.place === 1;
+      end.innerHTML = `<small>META · ゴール</small><b class="${win ? 'w' : ''}">${d.place}<i>º</i></b><p>${win ? '¡VICTORIA!' : d.place <= 3 ? 'PODIO' : 'PUESTO ' + d.place}</p>`
+        + `<div class="tt"><span>TOTAL <b>${fmtT(d.total)}</b>${d.rec ? '<em>RÉCORD</em>' : ''}</span><span>MEJOR VUELTA <b>${fmtT(RACE.best)}</b>${d.lapRec ? '<em>RÉCORD</em>' : ''}</span></div><p class="k">P REPETIR · TAB CIRCUITOS</p>`;
+      end.hidden = false; kick(end, 'pop'); lb.hidden = true;
+    },
+    flash(c) { fl.style.background = `radial-gradient(circle,transparent 35%,${c}88)`; fl.style.transition = 'none'; fl.style.opacity = 1; void fl.offsetWidth; fl.style.transition = 'opacity .45s ease-out'; fl.style.opacity = 0; },
+    step(dt) {
+      if (cdT > 0) { cdT -= dt; if (cdT <= 0) cd.hidden = true; }
+      if (RACE.cd > 0 || RACE.done) { setTxt(eTime, RACE.done ? fmtT(RACE.done.total) : '0:00.0'); }
+      else setTxt(eTime, fmtT(simT - RACE.go));
+      setTxt(eLap, String(Math.min(LAPS, RACE.lapN + 1)));
+      const pl = RACE.done ? RACE.done.place : racePlace();
+      if (pl !== place) { if (place) kick(box, pl < place ? 'up' : 'down'); place = pl; setTxt(ePos, String(pl)); box.classList.toggle('p1', pl === 1); }
+      tLb -= dt; if (tLb <= 0 && !lb.hidden) {   // clasificación en directo: tú y los cuatro rivales, con la distancia al de delante
+        tLb = .25; const me = raceProg(), rows = [{ me: true, p: me, name: 'TÚ', col: '#ff1f3d' }, ...RACE.riv.list.map(r => ({ p: RACE.riv.prog(r), name: r.def.name, col: r.def.col }))].sort((a, b) => b.p - a.p);
+        lb.innerHTML = rows.map((r, j) => `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i>${j + 1} ${r.name}${j ? `<small>+${Math.max(0, Math.round(rows[0].p - r.p))} M</small>` : ''}</li>`).join('');
+      }
+    },
+    hide() { box.hidden = cd.hidden = lb.hidden = end.hidden = true; },
+  };
+})();
 function drawRaceMini() {
   const CL = RACE.T.CL, RR = 170, sc = MMS / (2 * RR), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), o = MMS / 2, x = mmX;
   const P = (X, Z) => { const dx = X - S.x, dz = Z - S.z; return [o + (-dx * fz + dz * fx) * sc, o - (dx * fx + dz * fz) * sc]; };
@@ -2206,7 +2347,7 @@ function openSel(back = false) {
 function closeSel() { for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; SEL.close(); selEl.hidden = true; document.body.classList.remove('sel'); setLook(LOOK); camera.fov = 62; camera.updateProjectionMatrix(); }
 function SEL_BACK() { closeSel(); running = true; }
 SEL.onBack = SEL_BACK;
-SEL.onPick = id => {
+const selPick = id => {
   const same = id === MAP_ID && !selFirst, circ = CIRCUIT_BY_ID[id]; closeSel();
   if (circ) { if (!same || !RACE.on) enterRace(id); MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {} }   // circuito: carrera desde la parrilla
   else if (!same || selFirst || RACE.on) enterMap(id);
@@ -2214,6 +2355,7 @@ SEL.onPick = id => {
   AU.init(); zoneMsg(circ ? circ.name : 'CIUDAD');
   if (selFirst) { selFirst = false; start.hidden = false; fitStart(); } else running = true;
 };
+SEL.onPick = selPick;
 function selStep(dt) { const p = SEL.step(dt); selFl.style.opacity = p > .55 ? ((p - .55) / .45).toFixed(3) : ''; }
 // la ventana de instrucciones siempre cabe en pantalla: se escala si hace falta
 function fitStart() {
@@ -2253,4 +2395,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__dbg = { AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PH; }, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return RP; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU };
+window.__dbg = { AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PH; }, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return RP; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU };

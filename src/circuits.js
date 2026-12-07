@@ -1,10 +1,11 @@
 // Drift Flip · CIRCUITOS DEL MUNDO: los 9 circuitos del globo (el primero del menú es la CIUDAD, que va aparte).
 // Cada circuito: trazado por esquinas [x, z, radio, altura] (src/race.js lo redondea y le pone asfalto, pianos y meta), un estilo de luz,
 // su mecánica estrella (única: no se repite en otro circuito), su gran momento y su decorado. Carrera de 3 vueltas contra 4 rivales.
-// Reglas (DISENO.md §17): todo cabe en ±250 m, los elementos van en rectas y a más de 60 m de la meta, los saltos sobre huecos los toman todos
-// los rivales, caer al agua o al vacío te devuelve a la pista.
+// Reglas (DISENO.md §16 y §18): todo cabe en ±250 m; se premia el truco y no se castiga el error. race.js pone la barrera (parapeto con barra,
+// pared de wallride en las curvas, valla holográfica sobre el vacío y el agua) y rellena las rectas libres con un elemento cada ~35 m.
+// Aquí va lo propio de cada circuito: su mecánica estrella, su gran momento, su atajo (K.cut, antes del decorado) y su decorado.
 
-import { makeTrack } from './race.js?v=3';
+import { makeTrack } from './race.js?v=4';
 
 const TAU = Math.PI * 2;
 
@@ -43,8 +44,12 @@ export const CIRCUITS = [
     start: [-210, 0], water: [[-700, 168, 700, 700]],
     build(K) {
       const { box, solid } = K;
+      // atajo: barra que se salta la horquilla (de la bajada a la recta de vuelta)
+      K.cut('atajo', [110, -40], [40, -60]);
+      // túnel: sus muros son la barrera (abierta para poder hacer wallride en ellos)
+      for (const sd of [-1, 1]) K.open(S(K, 180, 124), S(K, 180, 36), sd);
       // paseo marítimo: barandilla blanca (muro bajo) con huecos al pantalán y a la salida de los yates; palmeras
-      for (const [x0, x1] of [[-240, -112], [-68, 40], [92, 240]]) { box(x1 - x0, .8, .6, 0xf4f4ee, (x0 + x1) / 2, .4, 167.7); solid((x0 + x1) / 2, 167.7, x1 - x0, .6, .8); }
+      for (const [x0, x1] of [[-240, -112], [-68, 240]]) { box(x1 - x0, .8, .6, 0xf4f4ee, (x0 + x1) / 2, .4, 167.7); solid((x0 + x1) / 2, 167.7, x1 - x0, .6, .8); }
       for (let x = -230; x < 240; x += 16) if (x < -125 || (x > -60 && x < 30) || x > 100) palm(K, x, 164.5, 7, true);
       // pantalán y yates en fila: rampa de embarque, cuatro cubiertas con hueco y salto de vuelta a la calle
       solid(-95, 173, 30, 10, .6, { floor: true }); box(30, .6, 10, 0xb08a5a, -95, .3, 173);
@@ -56,6 +61,10 @@ export const CIRCUITS = [
         box(.2, 9, .2, 0xd8d8d0, x - 4, 7, 177.6, false);
       });
       K.kicker(40, 174, Math.PI / 2 + .38, 6, 6, 1.2, 2.6);
+      // pontón bajo los yates: si te quedas corto entre dos yates caes en madera, no al agua; barandilla alrededor
+      solid(-29, 175, 162, 16, .6, { floor: true }); box(162, .6, 16, 0xa07a4a, -29, .3, 175);
+      for (let x = -108; x < 52; x += 4) box(3.6, .12, 15.6, 0xb08a5a, x + 2, .62, 175, false);
+      for (const [x, z, w, d] of [[-29, 183.4, 162, .5], [52.2, 175, .5, 17.3], [-110.2, 175.5, .5, 15]]) { solid(x, z, w, d, 1.6); box(w, 1, d, 0xf4f4ee, x, 1.1, z); }
       K.route('yates', [[-150, 150], [-122, 160], [-104, 174, 1], [-80, 174, 1], [-62, 174, 1], [-30, 174, 1], [0, 174, 1], [30, 174, 1], [44, 172, 1], [64, 160, 1], [92, 151]]);
       K.rail('muelle', S(K, -176, 150), S(K, -150, 150), -4.5, 1);
       // túnel: muros de wallride a los dos lados, techo y luces; saltitos laterales a la entrada para subir a la pared
@@ -65,7 +74,6 @@ export const CIRCUITS = [
       for (const sx of [-1, 1]) K.kicker(180 + sx * 5, 116, Math.PI - sx * .35, 4, 5, 1.4);
       K.kick('kickB', S(K, 110, -70), 0, 9, 7, 2.2);
       K.rail('railC', S(K, 80, -150), S(K, 80, -92), 4.5, 1.1, { wave: .6, waves: 2 });
-      K.kick('kickD', S(K, 30, -60), 0, 9, 7, 2.2);
       K.rail('railE', S(K, -60, -88), S(K, -60, -165), -4.5, 1, { wave: .7, waves: 1 });
       K.kick('kickF', S(K, -110, -200), 2, 9, 7, 2.2);
       K.rail('railG', S(K, -210, 64), S(K, -210, 112), 4.5, 1);
@@ -94,10 +102,9 @@ export const CIRCUITS = [
     build(K) {
       const { box, glowBox, solid } = K;
       const NEON = [0xff4fd8, 0x40e0ff, 0xf2e040, 0x5aff8a, 0xff7a3a];
-      // guardarraíles de la recta de la bahía: dos barras de 360 m (también hacen de quitamiedos)
-      K.rail('guardL', S(K, -185, 210), S(K, 178, 210), 8.6, 1);
-      K.rail('guardR', S(K, -185, 210), S(K, 178, 210), -8.6, 1);
-      K.rail(null, S(K, -220, 108), S(K, -220, 172), 8.6, 1); K.rail(null, S(K, -220, 108), S(K, -220, 172), -8.6, 1);
+      // atajo: monorraíl de neón que sale de la bajada del parking, cruza por encima del mercado y vuelve a la subida
+      K.cut('atajo', [90, -86], [-60, -123], { arch: 12 });
+      // los guardarraíles de la bahía son la barrera de la autopista: barras de 360 m a los dos lados (race.js)
       K.kick('kickA', S(K, 210, 140), 0, 9, 7, 2.2);
       // parking: plantas a los lados de la bajada (losas) con pilares, letreros P y una barra que baja con la pista
       for (const sx of [-1, 1]) {
@@ -130,23 +137,26 @@ export const CIRCUITS = [
     desc: 'PISTA DE TIERRA AL ATARDECER: MANADAS DE ÑUS QUE CRUZAN Y UN RÍO QUE SE SALTA PISANDO HIPOPÓTAMOS.',
     col: { ground: 0xd8b860, road: 0xb07a48, side: 0xc89a60, kerb: [0xe8d8b0, 0x9a5a30], line: 0xe8d0a0, water: 0x4a8aa0, kick: 0xa87a4a },
     corners: [[-210, 160, 34], [40, 215, 30], [200, 120, 30], [195, -60, 26], [60, -120, 24], [80, -210, 22], [-120, -205, 30], [-205, -40, 26]],
-    start: [-207, 60], water: [[60, 17, 700, 43], { c: [40, 30, 22] }],
+    start: [-207, 60], water: [[60, 17, 700, 43], { c: [40, 30, 22] }], fords: [[197, 30, 34]],
     build(K) {
       const { box, solid } = K;
-      // el río: orilla en rampa, cuatro hipopótamos que suben y bajan (sus lomos son el puente) y un tronco-barra al lado
+      // atajo: barra por encima de la sabana, de la diagonal a la recta del sur
+      K.cut('atajo', [152, -79], [-67, -206]);
+      // el río: la pista lo cruza por un vado; cuatro hipopótamos asoman en él y te lanzan por los aires; un tronco-barra al lado
       const s50 = S(K, 198, 52); K.slopeAt(s50, 0, 7, 8, 1.2);
       const hip = [];
       for (let k = 0; k < 4; k++) {
-        const p = K.P(S(K, 197, 38.5 - k * 6)), g = K.dyn(p.x, 0, p.z), b = { x: p.x, z: p.z, hw: 1.7, hd: 2.3, h: 1.3, floor: true, dyn: true };
+        const p = K.P(S(K, 197, 38.5 - k * 6), [-3, 3, -3, 3][k]), g = K.dyn(p.x, 0, p.z), b = { x: p.x, z: p.z, hw: 1.7, hd: 2.3, h: 1.1, floor: true, dyn: true };
         K.R.solid.push(b);
         K.part(g, 3.2, 1.4, 4.4, 0x7a6a8a, 0, 0, 0); K.part(g, 2.4, 1.1, 1.8, 0x8a7a9a, 0, .2, 2.8); K.part(g, .5, .4, .4, 0x6a5a7a, .7, .9, 2.6, false); K.part(g, .5, .4, .4, 0x6a5a7a, -.7, .9, 2.6, false);
         hip.push({ g, b, ph: k * 1.3 });
       }
-      K.anim(t => { for (const h of hip) { const y = 1.25 + Math.sin(t * 1.4 + h.ph) * .2; h.b.h = y; h.g.position.y = y - .7; } });
+      K.anim(t => { for (const h of hip) { const y = 1 + Math.sin(t * 1.4 + h.ph) * .15; h.b.h = y; h.g.position.y = y - .7; } });
+      K.hit(S => { for (const h of hip) if (Math.abs(S.x - h.b.x) < 2.4 && Math.abs(S.z - h.b.z) < 3 && S.y < h.b.h + 1) return { name: '¡HIPOPÓTAMO!', combo: 'HIPOPÓTAMO', pts: 250, launch: 10, x: h.b.x, z: h.b.z }; return null; });
       K.route('hipos', [[198, 66, 1], [198, 50, 1], [197, 38, 1], [197, 26, 1], [196, 14, 1], [196, 2]], true);
       K.rail('tronco', S(K, 198, 52), S(K, 196, 8), 5, 1.3);
       { const a = K.P(S(K, 198, 52), 5), b = K.P(S(K, 196, 8), 5), L = Math.hypot(b.x - a.x, b.z - a.z); box(1.4, 1.2, L, 0x7a5a3a, (a.x + b.x) / 2, .5, (a.z + b.z) / 2, true, Math.atan2(b.x - a.x, b.z - a.z)); }
-      // ñus: la manada cruza la pista cada 15 s (empujan y frenan; saltan por encima de los rivales)
+      // ñus: la manada cruza la pista cada 15 s; chocar con uno te lanza por los aires (saltan por encima de los rivales)
       const herd = [];
       for (let k = 0; k < 10; k++) {
         const g = K.dyn(); K.part(g, 1.2, 1.1, 2.2, 0x4a4038, 0, 1.3, 0); K.part(g, .8, .8, 1, 0x3a302a, 0, 1.6, 1.4); K.part(g, 1.4, .2, .2, 0xd8d0c0, 0, 2.1, 1.5, false);
@@ -163,10 +173,9 @@ export const CIRCUITS = [
           a.g.position.set(a.x, a.y, a.z); a.g.rotation.set(a.y > 0 ? Math.sin(a.spin) * .4 : 0, dir > 0 ? 0 : Math.PI, 0);
         }
       });
-      K.hit(S => { for (const a of herd) if (Math.abs(S.x - a.x) < 1.9 && Math.abs(S.z - a.z) < 2.2 && Math.abs(S.y - a.y) < 1.6) { a.vy = 11; return { name: '¡ÑU!', col: '#f2c230', x: a.x, z: a.z }; } return null; });
+      K.hit(S => { for (const a of herd) if (Math.abs(S.x - a.x) < 1.9 && Math.abs(S.z - a.z) < 2.2 && Math.abs(S.y - a.y) < 1.6) { a.vy = 11; return { name: '¡SALTO DE ÑU!', combo: 'ÑU', pts: 200, launch: 12, x: a.x, z: a.z }; } return null; });
       K.kick('kickA', S(K, -120, 180), 0, 9, 7, 2.2);
       K.rail('railB', S(K, 75, 196), S(K, 150, 152), -4.5, 1.1, { wave: .6, waves: 2 });
-      K.kick('kickC', S(K, 140, -86), 0, 9, 7, 2.2);
       K.rail('railD', S(K, -150, -160), S(K, -190, -84), 4.5, 1.1, { wave: .5, waves: 2 });
       // acacias, baobabs, termiteros y rocas; jirafas paseando y el gran monte nevado al fondo
       K.fill((x0, x1, z0, z1, d) => {
@@ -194,6 +203,8 @@ export const CIRCUITS = [
     build(K) {
       const { box, solid } = K;
       const FAV = [0xe86a5a, 0xf2c230, 0x5ab8e8, 0x8ad86a, 0xf4a0c0, 0xf4f4ec, 0xe8a050, 0xb88ad8];
+      // atajo: barra por el aire desde la bajada del morro a la recta de la cresta (corta la última curva)
+      K.cut('atajo', [-111, -114], [-48, -210]);
       // favela: fila de tejados que bajan junto a la cuesta (se sube con un salto desde el carril izquierdo y se baja con otro)
       const yAt = z => K.P(S(K, 190, z)).y;
       K.kick(null, S(K, 190, -150), 5, 5, 5, 1.6, { yaw: -.42 });
@@ -236,6 +247,8 @@ export const CIRCUITS = [
     start: [-210, 80],
     build(K) {
       const { box, solid } = K;
+      // atajo: barra por encima de las chimeneas de hadas, de la diagonal a la recta del sur
+      K.cut('atajo', [167, -84], [55, -200]);
       const chim = (x, z, h, top, cap) => { for (let k = 0; k < 4; k++) { const s = top + 3 - k; box(s, h / 4 + .02, s, k % 2 ? 0xe0bc94 : 0xd8b48a, x, h / 8 + k * h / 4, z); } if (cap) { box(top * .9, 2, top * .9, 0x8a6a50, x, h + 1, z); box(top * .5, 1.4, top * .5, 0x7a5a40, x, h + 2.6, z); } for (let k = 0; k < 2; k++) box(.9, 1.2, .2, 0x3a2a20, x + K.rnd(-1, 1), K.rnd(1.5, h - 1.5), z + top / 2 + 1.6, false); };
       // las chimeneas: rampa de subida y once pilares de 6 m en fila junto a la recta; al final, salto de vuelta a la pista
       K.kicker(184, -224, -Math.PI / 2, 7, 22, 6, 0, false);
@@ -281,7 +294,10 @@ export const CIRCUITS = [
     start: [-210, 0], water: [{ c: [-40, 195, 9] }],
     build(K) {
       const { box, solid } = K;
-      // cenote: salto obligatorio por encima del pozo de agua
+      // atajo: liana larga por encima de la selva que te deja en lo alto de la pirámide
+      K.cut('atajo', [97, -14], [-83, -200], { np: true });
+      // cenote: salto obligatorio por encima del pozo de agua, con acelerador delante (no hay forma de quedarse corto)
+      K.pad(S(K, -63, 194) - 14, { v: 34 });
       K.kick('cenote', S(K, -63, 194), 0, 9, 7, 2.2, { all: true });
       for (let k = 0; k < 20; k++) { const a = k / 20 * TAU; box(3, 1.4, 3, 0x8a8478, -40 + Math.cos(a) * 10.5, -.3, 195 + Math.sin(a) * 10.5, false); }
       // lianas: salto y cable sin postes que cuelga sobre la pista entre los árboles
@@ -320,6 +336,9 @@ export const CIRCUITS = [
     start: [-210, 110], water: [[-125, -700, 85, -60]],
     build(K) {
       const { box, solid } = K;
+      // atajo: barra por encima del parque del oeste que te deja justo delante de las conchas
+      K.cut('atajo', [-203, -10], [-58, 180]);
+      K.open(S(K, -52, 180), S(K, 12, 180), 1);   // las conchas, al borde norte de la recta, sin barrera delante
       // el puente: dos arcos de acero que se grindan (cada uno sube 16 m sobre el tablero) y torres de granito en los extremos
       for (const [id, sz] of [['arcoL', 1], ['arcoR', -1]]) {
         const pts = []; for (let x = 84; x >= -124; x -= 4) { const t = (84 - x) / 208; pts.push([x, -110 - sz * 5.5, 11 + 16 * Math.sin(t * Math.PI)]); }
@@ -333,7 +352,6 @@ export const CIRCUITS = [
       box(90, 3, 30, 0xc8a080, -18, 1.5, 222);
       K.kick('kickA', S(K, 110, 180), 0, 9, 7, 2.2);
       K.rail('railB', S(K, 195, 140), S(K, 198, 62), 4.5, 1.1, { wave: .6, waves: 2 });
-      K.rail('railC', S(K, -198, -64), S(K, -207, 6), -4.5, 1);
       // ferris en la bahía, la ciudad al norte y parques al oeste
       const fer = [];
       for (let k = 0; k < 3; k++) { const g = K.dyn(); K.part(g, 4, 2, 11, 0x2a8a4a, 0, 1, 0); K.part(g, 3.6, 1.6, 7, 0xf2d040, 0, 2.8, 0); fer.push({ g, ph: k * 2.1 }); }
@@ -355,6 +373,8 @@ export const CIRCUITS = [
     start: [-60, 220],
     build(K) {
       const { box, solid } = K;
+      // atajo: barra que corta la última curva de la cima
+      K.cut('atajo', [200, -28], [30, -200]);
       // cables del teleférico: salto y cable sin postes sobre la carretera, con torres y cabinas que suben
       const cable = (id, x, z, dir) => {
         const sk = S(K, x, z), kp = K.P(sk); K.kick(null, sk, 0, 8, 6, 2);
@@ -391,13 +411,15 @@ export const CIRCUITS = [
     desc: 'POR ENCIMA DE LA MURALLA AL AMANECER: ALMENAS QUE SON BARRAS, TORRES CON TEJADO PARA ATAJAR Y TRAMOS ROTOS SOBRE EL VACÍO.',
     col: { ground: 0x7aa860, road: 0x9a8a78, side: 0x8a7a68, kerb: [0xb8a890, 0x8a7a68], line: 0xb0a088, skirt: 0xa89880, kick: 0xa89880 },
     corners: [[-210, 170, 30, 8], [-40, 215, 30, 14], [150, 170, 28, 20], [205, 30, 26, 26], [110, -80, 24, 20], [180, -210, 26, 14], [-60, -210, 28, 10], [-120, -60, 24, 16], [-210, -70, 26, 10]],
-    start: [-210, 10], gaps: [[180, 100, 14], [-92, -130, 12]],
+    start: [-210, 10], gaps: [[180, 100, 14], [-92, -130, 12]], barrier: { col: 0xa89880, h: 1.25, merlon: true },
     build(K) {
       const { box, solid, CL } = K, N = CL.length, HWS = K.HWS;
       const gapS = [[180, 100, 14], [-92, -130, 12]].map(([x, z, l]) => [S(K, x, z), l]);
       const towers = [[60, -210, 'x'], [-210, 110, 'z']].map(([x, z, ax]) => ({ x, z, ax, s: S(K, x, z) }));
-      // tramos rotos: salto obligatorio antes de cada hueco
-      gapS.forEach(([s, l], i) => K.kick('roto' + i, s - l / 2 - 9, 0, 9, 7, 2.2, { all: true }));
+      // atajo: barra por fuera de la muralla, de la diagonal del este a la recta del sur (alta para pasar por encima de la torre)
+      K.cut('atajo', [143, -42], [-7, -210], { arch: 24 });
+      // tramos rotos: salto obligatorio antes de cada hueco, con acelerador delante (no hay forma de quedarse corto)
+      gapS.forEach(([s, l], i) => { K.pad(s - l / 2 - 25, { v: 36 }); K.kick('roto' + i, s - l / 2 - 9, 0, 9, 7, 2.2, { all: true }); });
       // torres: muros a los lados (paso por debajo) y tejado-losa encima con salto en el carril izquierdo para atajar por arriba
       towers.forEach((t, i) => {
         const y = K.P(t.s).y, ax = t.ax === 'x';
@@ -406,13 +428,7 @@ export const CIRCUITS = [
         box(ax ? 14.4 : HWS * 2 + 10.4, .8, ax ? HWS * 2 + 10.4 : 14.4, 0x6a3a2a, t.x, top + 3, t.z, false);
         K.kick('torre' + i, t.s - 26, 4, 5, 11, 4.5);
       });
-      // almenas: barras-quitamiedos en los dos bordes (salvo en huecos, torres y meta) con sus merlones debajo
-      const cd = (a, b) => { const d = ((a - b) % N + N) % N; return Math.min(d, N - d); };
-      const skip = s => gapS.some(([g, l]) => cd(s, g) < l / 2 + 14) || towers.some(t => cd(s, t.s) < 12);
-      let run = null, k = 0;
-      const flush = (s1) => { if (run !== null && s1 - run > 16) { for (const sd of [-1, 1]) { const id = k < 4 && sd > 0 ? 'almena' + k : null; K.rail(id, run, s1, sd * (HWS - .4), 1.25); } k++; } run = null; };
-      for (let s = 0; s < N; s += 2) { if (skip(s)) flush(s); else if (run === null) run = s; } flush(N - 1);
-      for (let s = 0; s < N; s += 3) { if (skip(s) || CL[s].gap) continue; for (const sd of [-1, 1]) { const p = K.P(s, sd * (HWS - .4)); box(.7, 1, 1.4, 0x9a8a78, p.x, p.y + .5, p.z, false, p.h); } }
+      // almenas: la barrera de la muralla (race.js, def.barrier) es un parapeto de piedra con merlones y barra encima
       // colinas verdes bajo la muralla, árboles y montes en la niebla
       K.fill((x0, x1, z0, z1, d, p) => {
         const x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, dd = z1 - z0, base = Math.max(0, p.y - 6 - d * .05);
