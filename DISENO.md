@@ -169,15 +169,15 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
    | Capadocia | Chimeneas de roca de pilar en pilar | Cestas de globo flotando sobre la pista |
    | Yucatán | Lianas: cables sin postes | La pirámide y el salto del cenote |
    | Sídney | Los dos arcos del puente, que se grindan | Conchas blancas como cuartos de tubo |
-   | Alpes | Nieve: poco agarre (`grip`) | Cables del teleférico y trampolín de esquí |
+   | Everest | Nieve: poco agarre (`grip`) | Cables del teleférico y trampolín de esquí |
    | Gran Muralla | Almenas: la barrera del circuito, con su barra | Torres con tejado para atajar y tramos rotos |
 
 4. **Los elementos se colocan a lo largo de la pista** (`K.kick`, `K.kick2` (rampa doble: pequeña a un lado y grande más adelante en el otro), `K.rail`, `K.route`, `K.pad`, `K.cut`, `K.funbox` con `s` en metros). Las rampas hechas a mano no son todas iguales: hay grandes (10×8×2,8), normales (9×7×2,2) y dobles. Los del circuito son los momentos a mano; las rectas libres se rellenan solas (§18.3). Los rivales toman los saltos sobre huecos (`all`) y nunca los atajos.
 5. **La pista elevada es una cadena de tramos de rampa** de 4 m girados que hacen de suelo, con pared o pilares hasta el suelo. Caerse está casi descartado por la barrera (§18.1); si pasa, te rescata (§18.6).
 6. **Lo que se mueve en un circuito es una caja dinámica** (`dyn`): hipopótamos, cestas de globo y tranvía son losas que suben, bajan o van y vienen. Los ñus y los hipopótamos no frenan, te lanzan por los aires y suman al combo.
 7. **Cada circuito tiene su semilla** (`c:` + id) y su diorama en el globo con el trazado real en miniatura.
-8. **El globo del menú es la Tierra de verdad** en vóxeles ([src/earth.js](src/earth.js): tierra de Natural Earth a medio grado, biomas y cordilleras a grandes rasgos). Cada circuito está en su país, más o menos (Costa Azul algo mar adentro y Alpes en Austria para que no se pisen). La ciudad es una isla en mitad del Atlántico. Las flechas van hacia el este, dando la vuelta al mundo desde la ciudad.
-9. **Los dioramas son setas toon**: la peana es un trozo de terreno del sitio, con su borde, tierra, roca y colgajos (lianas, nieve, hierba), medio hundida en un montículo del mismo terreno que se funde con el de alrededor. El sombreador la estrecha a un tercio donde toca el planeta, con barriga, y lo de encima crece hacia arriba y se abomba. Todo es pequeño respecto al planeta. El elegido crece y se ve de lado, en el horizonte. Cada diorama lleva el clima de su circuito (lluvia en Yucatán, nieve en los Alpes, niebla en la Muralla).
+8. **El globo del menú es la Tierra de verdad** en vóxeles ([src/earth.js](src/earth.js): tierra de Natural Earth a medio grado, biomas y cordilleras a grandes rasgos). Cada circuito está en su país, más o menos (Costa Azul algo mar adentro; el circuito de nieve está en el Everest y no en los Alpes, donde no cabía junto a Costa Azul; por dentro sigue siendo `alpes`). La ciudad es una isla en mitad del Atlántico. Las flechas van hacia el este, dando la vuelta al mundo desde la ciudad.
+9. **Los dioramas son setas toon**: la peana es un trozo de terreno del sitio, con su borde, tierra, roca y colgajos (lianas, nieve, hierba), medio hundida en un montículo del mismo terreno que se funde con el de alrededor. El sombreador la estrecha a un tercio donde toca el planeta, con barriga, y lo de encima crece hacia arriba y se abomba. Todo es pequeño respecto al planeta. El elegido crece y se ve de lado, en el horizonte. Cada diorama lleva el clima de su circuito (lluvia en Yucatán, nieve en el Everest, niebla en la Muralla).
 
 ## 17. Estilo visual
 
@@ -195,7 +195,7 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
    | Capadocia | Pastel de mañana | — |
    | Yucatán | Nocturno lluvia | Selva verde de noche y antorchas |
    | Sídney | Actual | Cielo y mar más limpios |
-   | Alpes | Golden hour | Alpenglow: nieve rosa al atardecer y faroles |
+   | Everest | Golden hour | Alpenglow: nieve rosa al atardecer y faroles |
    | Gran Muralla | Niebla espesa | Niebla cálida y farolillos rojos |
 
    **La foto y la repetición empiezan siempre con la luz de casa** (en carrera, la del circuito con su clima; en la ciudad, tu estilo). T pasa por los estilos como filtro y vuelve a NATURAL. Al salir se vuelve a la luz de casa, nunca a la de la ciudad.
@@ -215,7 +215,7 @@ Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta 
    - **Solo se abre donde una ruta sale de la pista** (ramal, tejado, pantalán) o donde el circuito lo pide (`K.open`).
 2. **Ningún muro de frente**: nada sólido dentro de la pista sin una rampa o un cajón que lo convierta en truco.
 3. **Relleno automático cada ~35 m** (los cajones tienen rampa también por los lados, y en cuesta la meseta va a la altura del punto más alto para que ninguna rampa empiece por encima de ella y haga de muro): en las rectas que el circuito deja libres se reparten rampas con barra, barras dobles, cajones (`funbox`), saltos con acelerador, barras onduladas, **rampas dobles** (elegir la pequeña o la grande) y **barra alta y baja** (una baja en un carril y una rampa a otra alta en el otro). No se rellenan la meta, las curvas, los huecos, los momentos del circuito ni los pasillos de los atajos (`K.keep`).
-   - Cada circuito reparte a su manera (`auto.pat`: peso de cada tipo; Tokio más barras, Sabana y Alpes más saltos, Río más cajones) y viste el relleno con una pieza suya junto a la barrera, por fuera (`auto.deco`: sombrillas, letreros de neón, termiteros, casitas, chimeneas de hadas, estelas con antorcha, velas, muñecos de nieve, farolillos). Nunca en una abertura ni sobre el vacío.
+   - Cada circuito reparte a su manera (`auto.pat`: peso de cada tipo; Tokio más barras, Sabana y Everest más saltos, Río más cajones) y viste el relleno con una pieza suya junto a la barrera, por fuera (`auto.deco`: sombrillas, letreros de neón, termiteros, casitas, chimeneas de hadas, estelas con antorcha, velas, muñecos de nieve, farolillos). Nunca en una abertura ni sobre el vacío.
    - El relleno tiene su propia semilla (`c:<id>:auto`): cambiarlo no mueve el decorado del circuito.
 4. **El combo es turbo**: al cerrar un combo de 120 o más en carrera, se convierte en empuje (turbo de nivel 1 desde 600 y de nivel 2 desde 2500).
 5. **Atajos para quien sabe** (`K.cut`): una rampa amarilla en el borde lanza a una barra larga en arco que corta un trozo de pista. Engancha fácil y se equilibra fácil, y solo la toma el jugador. Cada circuito tiene uno, **con la piel de su sitio** (`sup`: soportes propios, siempre fuera de la pista): mástiles con banderines (Costa Azul), pilones con aros de neón (Tokio), acacias (Sabana), torres de casas de la favela (Río), la barra colgada de globos (Capadocia), arco de acero (Sídney), torres de telesilla (Alpes) y postes lacados con farolillos (Gran Muralla). En Yucatán son **tres lianas seguidas** (`chain`) con un hueco corto entre ellas: se salta de una a otra (TRANSFER).
@@ -225,7 +225,7 @@ Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta 
 8. **Choques con rivales suaves y vistosos**: frenan poco, pero sueltan chispas de los dos colores, trozos de pintura, anillo y destello.
    - **Rivales con carácter**: CHISPA toma todos los saltos y siempre hace truco, NEÓN grinda todas las barras, BRASA se te echa encima si vas a su lado y MENTA lleva la línea limpia. Como el jugador, un truco aterrizado les da turbo (llama de su color).
    - **Goma elástica suave**: el rival que va detrás del jugador aprieta (hasta +13 %) y el que va delante afloja (hasta −7 %), para que la escalera de rivales esté siempre a pocos metros.
-   - **Ritmo por circuito** (`rivalK`): donde el coche gana mucho por el trazado (bajadas de los Alpes, rectas largas de Sídney y Costa Azul) los rivales van más rápidos. Se ajusta con el margen del piloto automático: sin trucos no debe ganar con cientos de metros de ventaja.
+   - **Ritmo por circuito** (`rivalK`): donde el coche gana mucho por el trazado (bajadas del Everest, rectas largas de Sídney y Costa Azul) los rivales van más rápidos. Se ajusta con el margen del piloto automático: sin trucos no debe ganar con cientos de metros de ventaja.
    - **Rebufo**: pegado detrás de un rival (3 a 22 m, en su estela) el aire empuja, y al segundo y pico salta ¡REBUFO! (turbo y combo).
 9. **Aterrizar mal sigue la lógica de la ciudad** (no se cambia en circuito).
 10. **El HUD de carrera es del juego**: semáforo de tres luces y número grande, puesto en placa roja inclinada, escalera de rivales con la distancia en metros y tarjeta de meta.

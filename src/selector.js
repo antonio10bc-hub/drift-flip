@@ -4,7 +4,7 @@
 // cantera, isla volcánica) guardan su diorama aquí, pero no salen en el menú.
 // Al elegir, el globo gira hasta poner delante el diorama. Todo tiene vida: tráfico, ballena, globos, ferris, nubes que orbitan.
 import * as THREE from 'three';
-import { CIRCUITS, TRACK } from './circuits.js?v=5';
+import { CIRCUITS, TRACK } from './circuits.js?v=6';
 import { isLand, coast, relief, biome } from './earth.js?v=1';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);

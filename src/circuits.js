@@ -374,9 +374,9 @@ export const CIRCUITS = [
       far(K, 60, 360, 480, (x, z) => { const h = K.rnd(30, 90), w = K.rnd(18, 34); box(w, h, w, 0x9aaab8, x, h / 2, z, false); }, a => Math.sin(a) < -.4);
     } },
 
-  // ================= 8 · ALPES =================
-  { id: 'alpes', gold: 139, rivalK: 1.15, name: 'ALPES', kana: 'アルプス', lat: 47.2, lon: 13.2, look: 'GOLDEN HOUR', gp: 'GP ALPES', tune: { sun: [0xffa898, 2.5, -140, 40, 40], fog: [0xe8c0cc, 130, 640], hemi: [0xffe4ec, 0x6a6ab0, 1.3], sky: [[.98, .74, .7], [.8, .66, .82], [.3, .32, .66], [1, .8, .6], [1, .8, .6]] }, lamps: { col: 0xffd890, every: 40 }, grip: .62, dash: false,
-    desc: 'PUERTO NEVADO AL ATARDECER, CON LA NIEVE ROSA: POCO AGARRE, CABLES DEL TELEFÉRICO SOBRE LA CARRETERA Y UN TRAMPOLÍN DE SALTOS DE ESQUÍ EN LA BAJADA.',
+  // ================= 8 · EVEREST (id 'alpes': semilla y récords) =================
+  { id: 'alpes', gold: 139, rivalK: 1.15, name: 'EVEREST', kana: 'エベレスト', lat: 28, lon: 86.9, look: 'GOLDEN HOUR', gp: 'GP EVEREST', tune: { sun: [0xffa898, 2.5, -140, 40, 40], fog: [0xe8c0cc, 130, 640], hemi: [0xffe4ec, 0x6a6ab0, 1.3], sky: [[.98, .74, .7], [.8, .66, .82], [.3, .32, .66], [1, .8, .6], [1, .8, .6]] }, lamps: { col: 0xffd890, every: 40 }, grip: .62, dash: false,
+    desc: 'PUERTO NEVADO DEL HIMALAYA AL ATARDECER, CON LA NIEVE ROSA: POCO AGARRE, CABLES DEL TELEFÉRICO SOBRE LA CARRETERA Y UN TRAMPOLÍN DE SALTOS DE ESQUÍ EN LA BAJADA.',
     col: { ground: 0xeef2f8, road: 0x8a90a0, side: 0xe0e6ee, kerb: [0xd83a4a, 0xf4f4f8], skirt: 0x7a7e8a, line: 0xd8dce4, kick: 0xb8c0cc },
     auto: { pat: { kr: 2, bk: 2, dk: 1, wr: 1, fb: 1 }, deco: (K, p) => { K.box(1.8, 1.6, 1.8, 0xf4f8fc, p.x, p.y + .8, p.z, false); K.box(1.2, 1.1, 1.2, 0xf4f8fc, p.x, p.y + 2.1, p.z, false); K.box(.3, .2, .5, 0xff8a30, p.x, p.y + 2.2, p.z + .7, false); K.box(1, .5, 1, 0x2a2a3a, p.x, p.y + 2.9, p.z, false); } },   // muñecos de nieve
     corners: [[-215, 220, 26, 0], [200, 220, 24, 4], [200, 120, 24, 10], [-120, 120, 24, 16], [-120, 20, 24, 22], [200, 20, 24, 28], [200, -200, 28, 34], [-215, -200, 28, 30]],
