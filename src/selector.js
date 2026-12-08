@@ -1,6 +1,6 @@
 // Drift Flip · MUNDO: pantalla para elegir mapa. La Tierra de verdad en vóxeles (src/earth.js; en la propia escena del juego, muy lejos de la ciudad)
 // con cada mapa en su sitio real: primero la CIUDAD y después los 9 circuitos del mundo (src/circuits.js). Cada sitio es un anillo pintado en el
-// terreno con un rombo de luz; al elegirlo, su maqueta (src/marks.js) aparece encima como holograma (src/holo.js, tres variantes) y más arriba el trazado.
+// terreno con un rombo de luz; al elegirlo, su maqueta (src/marks.js) aparece encima como holograma (src/holo.js, tres variantes).
 // Al elegir, el globo gira hasta poner delante el sitio. Todo tiene vida: nubes que orbitan, el avión y el coche de la órbita.
 import * as THREE from 'three';
 import { CIRCUITS, TRACK } from './circuits.js';
@@ -20,7 +20,7 @@ export const ISLANDS = [
 ];
 
 export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }) {
-  // encuadre: el sitio elegido en el horizonte del globo, de lado, con el holograma del trazado encima; el globo desplazado en pantalla
+  // encuadre: el sitio elegido en el horizonte del globo, de lado, con la maqueta en holograma encima; el globo desplazado en pantalla
   // hacia el hueco que deja el póster rojo de la izquierda (en vertical, hacia arriba, encima del póster de abajo)
   const V = { tlat: 52, cam: [0, 40, 70], look: [0, 50, 38], fov: 46 };
   const tall = () => innerWidth < innerHeight, offNow = () => tall() ? [0, -.17] : [.2, 0], camK = () => tall() ? 1.65 : clamp(2.1 / (innerWidth / innerHeight), 1.08, 1.8);   // cuanto más estrecha la ventana, más lejos la cámara para que quepan globo y anillo
@@ -166,9 +166,8 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     const beacon = new THREE.Group(); g.add(beacon); MRK.beacon(beacon, I.id); bake(beacon, { geo: BOX });
     const body = new THREE.Group(); body.visible = false; g.add(body); MRK.site(body, I.id); bake(body, { geo: BOX });
     const holo = makeHolo(body, g, THEME[I.id][1]);
-    const pop = MRK.outline(I.id); pop.visible = false; root.add(pop);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(10, 8, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 2.5; hit.userData.i = i; g.add(hit);
-    return { I, g, beacon, body, holo, hit, pop, popT: 0 };
+    return { I, g, beacon, body, holo, hit, popT: 0 };
   });
 
   // ---------- estado, cámara y controles ----------
@@ -216,11 +215,6 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
       s.popT = on ? s.popT + dt : 0;
     });
     root.updateMatrixWorld(true); cur.g.getWorldPosition(wp); nrm.copy(wp).sub(O).normalize();
-    {   // holograma del trazado: aparece con un rebote y se dibuja tramo a tramo, mirando a cámara, encima de la maqueta elevada
-      for (const s of isl) { const p = s.pop; p.visible = s === cur && s.popT > .25; if (!p.visible) continue; const u = Math.min(1, (s.popT - .25) / .5), segs = p.userData.segs;
-        p.position.copy(wp).sub(O).addScaledVector(nrm, 12.5 + Math.sin(t * 1.6) * .3); p.quaternion.copy(camera.quaternion);
-        p.scale.setScalar((1 + Math.sin(u * Math.PI) * .12) * .78); const n = Math.ceil(clamp((s.popT - .25) / 1.1, 0, 1) * segs.length); segs.forEach((o, j) => { o.visible = j < n; }); }
-    }
     let camT = tmp.copy(CAM).multiplyScalar(camK()), lookT = LOOK, k = Math.min(1, dt * 2.4), fov = V.fov;
     if (st.go) {   // confirmado: la cámara se lanza hacia el sitio y destello
       st.go.t += dt; const g = ease(Math.min(1, st.go.t / .9)), dp = wp.clone().sub(O);

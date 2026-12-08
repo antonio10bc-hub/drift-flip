@@ -176,19 +176,5 @@ export function makeMarks({ bx, dyn, bake, BOX, glow, anim, TRACK }) {
     });
   }
 
-  // ---------- holograma con el trazado (mira a cámara, encima de la maqueta elevada) ----------
-  function outline(id) {
-    const g = new THREE.Group(), P = trace(id, 7.2, 4).map(([x, z]) => [x, -z]);
-    const segs = []; const mat = glow(0xf2f2c0), ink = new THREE.MeshBasicMaterial({ color: 0x15151f, transparent: true, opacity: .5 });
-    for (let i = 0; i < P.length; i++) {
-      const [x, y] = P[i], [x2, y2] = P[(i + 1) % P.length], L = Math.hypot(x2 - x, y2 - y) + .12;
-      const s = new THREE.Mesh(BOX, mat); s.scale.set(L, .16, .05); s.position.set((x + x2) / 2, (y + y2) / 2, 0); s.rotation.z = Math.atan2(y2 - y, x2 - x); g.add(s);
-      const sh = new THREE.Mesh(BOX, ink); sh.scale.set(L + .1, .32, .04); sh.position.copy(s.position).add(new THREE.Vector3(0, 0, -.05)); sh.rotation.z = s.rotation.z; g.add(sh);
-      segs.push(s, sh);
-    }
-    const st = new THREE.Mesh(BOX, glow(0xff3a5a)); st.scale.set(.45, .45, .1); st.position.set(P[0][0], P[0][1], .06); g.add(st);
-    g.userData.segs = segs; return g;
-  }
-
-  return { beacon, site, outline };
+  return { beacon, site };
 }
