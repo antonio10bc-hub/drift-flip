@@ -1393,7 +1393,7 @@ function placeAt(e) {   // teletransporte limpio a una entrada (parado, mirando 
   S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = S.mag = S.skipRail = S.hop = null; S.cat = S.slam = false; S.chute = S.apex = null; S.chK = S.chV = 0;
   S.airYaw = S.airT = S.wallRoll = S.pitch = S.lean = 0; S.drifting = false; S.driftT = S.driftScore = 0; S.trauma = .3; S.camRef = S.y; S.camOcc = 0; S.railCd = .3;
   elBal.hidden = true; setTxt(elDrift, ''); skLast[0] = skLast[1] = null;
-  camYaw.v = e.yaw; camPos.set(S.x - Math.sin(e.yaw) * 8, S.y + 4, S.z - Math.cos(e.yaw) * 8); camLook.set(S.x + Math.sin(e.yaw) * 3, S.y + 1.1, S.z + Math.cos(e.yaw) * 3); teleported = true;
+  camYaw.v = e.yaw; camPos.set(S.x - Math.sin(e.yaw) * 8, S.y + 4, S.z - Math.cos(e.yaw) * 8); camLook.set(S.x + Math.sin(e.yaw) * 3, S.y + 1.1, S.z + Math.cos(e.yaw) * 3); teleported = true; AU.teleport();
 }
 function restartPiece() {   // O: vuelve a la entrada de la pieza en la que estás
   const p = pieceAt(S.x, S.z) || N.cur; loseCombo(); placeAt(p ? p.entry : AIR.on ? AIR.A.spawn : CITY.spawn); N.cur = null; N.guide = null;
@@ -1535,7 +1535,7 @@ function enterRace(id) {
     elRace.hidden = false; const lets = $('lets'); if (lets) lets.hidden = true;
   }
   setLook(raceLook(RACE.def));   // cada circuito tiene su luz: un estilo de la ciudad con su ajuste
-  clearSkids(); clearParts(); REC.clear(); FXL.clear();
+  clearSkids(); clearParts(); REC.clear(); FXL.clear(); AU.reset();
   raceStart(); zoneMsg(RACE.def.name);
 }
 function exitRace(keep = false) {
@@ -1543,7 +1543,7 @@ function exitRace(keep = false) {
   RACE.set = swapSets(RACE.city); RACE.on = false; RACE.slow = 0; if (KP.m) KP.m.visible = false;
   cityWorld.visible = !AIR.on; airGroup.visible = AIR.on; if (WATER) WATER.visible = !AIR.on; ground.visible = true; raceGroup.visible = false; RHUD.hide();
   const lets = $('lets'); if (lets) lets.hidden = AIR.on;
-  setLook(RND.getBase()); clearSkids(); clearParts(); REC.clear(); FXL.clear();
+  setLook(RND.getBase()); clearSkids(); clearParts(); REC.clear(); FXL.clear(); AU.reset();
   if (keep) return;
   const b = RACE.back || (AIR.on ? AIR.A.spawn : CITY.spawn); placeAt({ x: b.x, z: b.z, yaw: b.yaw }); S.combo = null; elCombo.hidden = true;
 }
@@ -1552,7 +1552,7 @@ function raceStart() {   // a la parrilla: semáforo, rivales en su sitio, vuelt
   placeAt(RACE.R.spawn); RACE.riv.grid();
   Object.assign(RACE, { cd: 3.6, go: null, lap: null, lapN: 0, cps: 0, idx: -1, last: null, done: null, slow: 0, resc: null, best: null, padCd: 0, outT: 0, cutI: null, cutT: 0, draft: 0, launch: 0, thrPrev: false, secMask: 0, curSec: [] });
   for (const h of RACE.R.hoops) { h.cd = 0; h.hitT = 0; }
-  RHUD.reset(); RHUD.count(3); AU.sfx('ui', 'part');
+  RHUD.reset(); RHUD.count(3); AU.sfx('count', 3);
 }
 function raceRespawn(start) {   // P: vuelve a empezar la carrera · O: a la pista, donde estabas
   if (start) { raceStart(); return; }
@@ -1726,9 +1726,9 @@ function raceStep(dt, real = dt) {
       spawn(0xf2c230, V(S.x - fx * 2.2 + rnd(-.4, .4), S.y + .45, S.z - fz * 2.2 + rnd(-.4, .4)), V(-fx * rnd(5, 10), rnd(.5, 2), -fz * rnd(5, 10)), .22, .16, { basic: true });
     }
     RHUD.sweet(RACE.launch === 1 ? 2 : (RACE.cd <= 2.1 && RACE.cd > 1.6 ? 1 : 0));
-    if (now !== before && now >= 1) { RHUD.count(now); AU.sfx('ui', 'click'); }
+    if (now !== before && now >= 1) { RHUD.count(now); AU.sfx('count', now); }
     if (RACE.cd <= 0) {
-      RACE.go = RACE.clk; RHUD.count(0);
+      RACE.go = RACE.clk; RHUD.count(0); AU.sfx('count', 0);
       if (RACE.launch === 1 && thr) {
         const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
         S.vx = fx * 18; S.vz = fz * 18; S.boost = 1.25; S.boostL = 1; turboKick(1);
@@ -1829,10 +1829,10 @@ function raceStep(dt, real = dt) {
             }
             if (AUTO.on) AUTO.finish();
             if (best) rc.total = tot; if (rc.place == null || pl < rc.place) rc.place = pl; saveRec();
-            RHUD.end(RACE.done); AU.sfx('bank', 1000, pl === 1);
+            RHUD.end(RACE.done); if (!(md > 0)) AU.sfx('finish', pl);   // con medalla ya suena su fanfarria
           } else {
-            RHUD.lap(t, rec); AU.sfx('bank', 1000, rec);
-            if (RACE.lapN === LAPS - 1 && !RACE.done) { RHUD.finalLap(); RHUD.flash('#ff1f3d'); AU.sfx('sky'); }
+            RHUD.lap(t, rec);
+            if (RACE.lapN === LAPS - 1 && !RACE.done) { RHUD.finalLap(); RHUD.flash('#ff1f3d'); AU.sfx('finalLap'); } else AU.sfx('bank', 1000, rec);   // última vuelta: su propia campana (no se apila con la de vuelta)
           }
         }
         RACE.lap = RACE.clk; RACE.cps = 0; RACE.secMask = 0; RACE.curSec = [];
@@ -1900,7 +1900,11 @@ function toggleSet(on = setEl.hidden) { setEl.hidden = !on; if (on) syncSet(); f
 setEl.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; SET[k] = +e.target.value; e.target.nextElementSibling.textContent = fmtSet(k, SET[k]); applySet(); });
 setEl.addEventListener('click', e => { e.stopPropagation(); const lb = e.target.closest('[data-look]'); if (lb) { lookCtl.step(+lb.dataset.look); $('setLook').textContent = lookCtl.name; AU.sfx('ui', 'click'); return; } if (e.target.id === 'setR') { Object.assign(SET, SET_DEF); syncSet(); applySet(); AU.sfx('ui', 'click'); } else if (e.target.id === 'setX' || e.target === setEl) toggleSet(false); });
 start.querySelector('[data-set]').addEventListener('click', e => { e.stopPropagation(); toggleSet(true); });
-start.addEventListener('click', () => { start.hidden = true; running = true; AU.init(); });
+start.addEventListener('click', () => { start.hidden = true; running = true; AU.init(); engineStart(); });
+// sonido: la preferencia (M) se recuerda entre visitas; el motor arranca (motor de arranque) la primera vez que se oye en marcha
+function sndLabel() { const k = [...document.querySelectorAll('#keys span')].find(s => s.textContent.startsWith('M ')); if (k) k.lastChild.nodeValue = AU.muted ? ' SONIDO (OFF)' : ' SONIDO (ON)'; }
+function engineStart() { if (!AU.muted && !AU.started && AU.ctx) { AU.started = true; AU.sfx('start'); } }
+try { if (localStorage.getItem('driftflip.sonido') === '1') { AU.setMuted(false); sndLabel(); } } catch (e) {}
 addEventListener('keydown', e => {
   if (PHOTO?.ph) return;
   if (e.code === 'KeyC' && e.target.tagName !== 'INPUT' && garageEl.hidden && !GR.on && mapEl.hidden) { toggleSet(); return; }
@@ -1908,8 +1912,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV' && isRP()) { REPLAY.recVideo(); return; }
   if (e.code === 'KeyT' && isRP()) { nextFilt(); return; }
   if (e.code === 'KeyG' && !running && !SEL.on) start.click();   // abrir el taller también arranca el juego
-  if (e.code === 'KeyB' && running && !isRP() && e.target.tagName !== 'INPUT') AU.sfx('claxon', CAR.cfg.claxon);   // claxon elegido en el taller
-  if (e.code === 'KeyM') { AU.init(); const muted = AU.toggle(); if (!muted && !AU.started) { AU.started = true; AU.sfx('start'); } const k = [...document.querySelectorAll('#keys span')].find(s => s.textContent.startsWith('M ')); if (k) k.lastChild.nodeValue = muted ? ' SONIDO (OFF)' : ' SONIDO (ON)'; }
+  if (e.code === 'KeyB' && !e.repeat && running && !isRP() && e.target.tagName !== 'INPUT') AU.sfx('claxon', CAR.cfg.claxon);   // sin autorrepetición: mantener B no apila bocinazos   // claxon elegido en el taller
+  if (e.code === 'KeyM' && !e.repeat) { AU.init(); const muted = AU.toggle(); try { localStorage.setItem('driftflip.sonido', muted ? '0' : '1'); } catch (er) {} sndLabel(); if (!muted && running) engineStart(); }
   if (e.code === 'F9' && RACE.on && running) { e.preventDefault(); if (AUTO.on) AUTO.stop(); else AUTO.start(); pop(AUTO.on ? 'PILOTO AUTOMÁTICO' : 'PILOTO MANUAL', '#fff'); return; }
   if (e.code === 'KeyH') { keysT = $('keys').classList.contains('fade') ? 0 : 99; }
   if (e.code === 'KeyK') toggleLines();
@@ -1984,17 +1988,20 @@ REPLAY = createReplay({
 // estado para el sonido: coche (o la repetición) + oyente (cámara) + modo activo (WorldMode)
 const _cd = new THREE.Vector3();
 function audioFrame(dt) {
-  const garage = !garageEl.hidden || GR.on, spd = Math.hypot(S.vx, S.vz), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
+  const garage = !garageEl.hidden || GR.on, fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
+  const paused = !isRP() && (!mapEl.hidden || !setEl.hidden || !!PHOTO.ph);   // mapa, ajustes o foto: el juego se para y su sonido también
+  const spd = paused ? 0 : Math.hypot(S.vx, S.vz);
   const tk = !S.grounded && !S.grind && S.trick && !S.trick.done ? Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) : GR.trick ? .6 : 0;
   const bm = S.grind || S.manual || S.lip;
-  const c = { spd: garage ? 0 : spd, vf: S.vx * fx + S.vz * fz, thr: !!(K.KeyW || K.ArrowUp), grounded: S.grounded, grind: !!S.grind, wall: !!S.wall, slipping: !!S.slipping, boost: S.boost, garage, spin: GR.spin,
-    skid: S.skid || 0, gMat: S.grind ? railMat(S.grind.r) : 0, gSpd: S.grind ? S.grind.spd : 0, gSlide: S.grind && S.grind.slide, wallSpd: S.wall ? S.wall.spd : 0,
-    rot: Math.min(1, tk + (S.grounded || S.grind || S.wall || garage ? 0 : Math.abs(S.w) / 6) + (S.vflip ? .3 : 0)), air: !S.grounded && !S.grind && !S.wall && !garage, balT: bm ? clamp((Math.abs(bm.bal) - .55) / .45, 0, 1) : 0, draft: RACE.on ? Math.max(RACE.draft > 0 ? clamp(RACE.draft / 1.3, 0, 1) : 0, RACE.gust || 0) : 0 };
+  const c = { spd: garage ? 0 : spd, vf: paused ? 0 : S.vx * fx + S.vz * fz, thr: !paused && !!(K.KeyW || K.ArrowUp), grounded: paused || S.grounded, grind: !paused && !!S.grind, wall: !paused && !!S.wall, slipping: !paused && !!S.slipping, boost: paused ? 0 : S.boost, garage, spin: GR.spin, paused,
+    neutral: RACE.on && RACE.cd > 0,   // semáforo: el coche no se mueve, pero el pedal revoluciona el motor
+    skid: paused ? 0 : S.skid || 0, gMat: S.grind ? railMat(S.grind.r) : 0, gSpd: S.grind ? S.grind.spd : 0, gSlide: S.grind && S.grind.slide, wallSpd: S.wall && !paused ? S.wall.spd : 0,
+    rot: paused ? 0 : Math.min(1, tk + (S.grounded || S.grind || S.wall || garage ? 0 : Math.abs(S.w) / 6) + (S.vflip ? .3 : 0)), air: !paused && !S.grounded && !S.grind && !S.wall && !garage, balT: bm ? clamp((Math.abs(bm.bal) - .55) / .45, 0, 1) : 0, draft: RACE.on ? Math.max(RACE.draft > 0 ? clamp(RACE.draft / 1.3, 0, 1) : 0, RACE.gust || 0) : 0 };
   camera.getWorldDirection(_cd); const P = car.position, L = camera.position, md = MODES.active();
   const holo = [[WORLD - P.x, WORLD, P.z], [WORLD + P.x, -WORLD, P.z], [WORLD - P.z, P.x, WORLD], [P.z + 470, P.x, -470]].sort((p, q) => p[0] - q[0])[0];   // muro del límite más cercano
-  const env = { lx: L.x, ly: L.y, lz: L.z, lfx: _cd.x, lfz: _cd.z, cx: P.x, cy: P.y + .6, cz: P.z, replay: isRP(), frozen: garage || hitstop > 0, garage,
+  const env = { lx: L.x, ly: L.y, lz: L.z, lfx: _cd.x, lfz: _cd.z, cx: P.x, cy: P.y + .6, cz: P.z, replay: isRP(), frozen: garage || hitstop > 0 || paused, garage, paused, race: md.isRace,
     holo: md.isRace ? null : { x: holo[1], y: P.y + 2, z: holo[2], d: holo[0] },
-    ...md.audioEnv(L, S, magPos), music: true, mult: S.combo ? S.combo.mult : 0, finalLap: RACE.on && RACE.lapN === LAPS - 1 && !RACE.done };
+    ...md.audioEnv(L, S, magPos), music: !(RACE.on && RACE.cd > 0), mult: S.combo ? S.combo.mult : 0, finalLap: RACE.on && RACE.lapN === LAPS - 1 && !RACE.done };
   AU.update(dt, c, env, REPLAY.state ? REPLAY.state.t : simT);
 }
 // ================= EXTRAS: rampas hidráulicas, carteles rompibles, letras D-R-I-F-T-F-L-I-P y modo foto =================
@@ -2177,7 +2184,7 @@ function enterMap(id) {   // cambia de mapa: intercambia cajas, rampas y barras,
     AIR.on = air; cityWorld.visible = !air; airGroup.visible = air; if (WATER) WATER.visible = !air;
     useNav(air ? NAV_AIR : NAV_CITY);
   }
-  clearSkids(); clearParts(); REC.clear(); FXL.clear(); guide.visible = false; N.cur = N.run = N.guide = N.last = null;
+  clearSkids(); clearParts(); REC.clear(); FXL.clear(); AU.reset(); guide.visible = false; N.cur = N.run = N.guide = N.last = null;
   placeAt(air ? AIR.A.spawn : CITY.spawn); S.combo = null; elCombo.hidden = true; S.dist = null;
   const lets = $('lets'); if (lets) lets.hidden = air;
   MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {}
@@ -2232,7 +2239,7 @@ const selPick = id => {
   if (circ) { if (!same || !RACE.on) enterRace(id); MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {} }   // circuito: carrera desde la parrilla
   else if (!same || selFirst || RACE.on) enterMap(id);
   selFl.classList.remove('go'); void selFl.offsetWidth; selFl.classList.add('go');
-  AU.init(); zoneMsg(circ ? circ.name : 'CIUDAD');
+  AU.init(); AU.sfx('travel'); zoneMsg(circ ? circ.name : 'CIUDAD');
   if (selFirst) { selFirst = false; start.hidden = false; fitStart(); } else running = true;
 };
 SEL.onPick = selPick;
@@ -2322,7 +2329,7 @@ function frame(now) {
   }
   updParts(ph || (hitstop > 0 && !rp) ? 0 : RACE.slow > 0 ? dt * .3 : dt);
   carFx(dt);
-  if (running) audioFrame(dt);
+  if (running) audioFrame(dt); else AU.idle();   // selector o pantalla de inicio: calla el mundo y suena el menú
   poolStep();
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
   present();
@@ -2331,6 +2338,6 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { MODES, ATS, AUTO, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU };
+  window.__dbg = { MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU };
 }
 if (/[?&]autotest/.test(location.search)) { closeSel(); selFirst = false; running = true; start.hidden = true; ATS.begin(); }

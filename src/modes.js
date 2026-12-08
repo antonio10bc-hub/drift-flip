@@ -75,8 +75,8 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, T
       snapWorld() { const a = []; AIR.J.snap(a); a.air = true; return a; },
       applyWorld(w) { if (w && w.air && AIR.J) AIR.J.show(w, 0); },
       updateWorld(dt, _S, live) { AIR.J.update(dt, live); },
-      audioEnv() {
-        return { dist: 'centro', sea: 0, ring: false, ringPos: null, traffic: [], crane: null, boss: { x: 1e4, z: 1e4 } };
+      audioEnv(L) {   // paisaje sonoro por zona del aeropuerto (audio.js: AMB_MAP 'air:…')
+        return { dist: 'centro', ambId: 'air:' + AIR.mod.airDistrictOf(L.x, L.z), sea: 0, ring: false, ringPos: null, traffic: [], crane: null, boss: null };
       },
     },
     race: {
@@ -117,9 +117,9 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, T
       updateWorld() {},   // los rivales y animaciones del circuito se actualizan en el bloque de carrera con rdt
       audioEnv() {
         return {
-          dist: 'centro', sea: 0, ring: false, ringPos: null,
-          traffic: RACE.riv.list.map(r => ({ x: r.x, z: r.z, v: r.v, tow: false })),
-          crane: null, boss: { x: 1e4, z: 1e4 },
+          dist: 'centro', ambId: 'race:' + RACE.id, sea: 0, ring: false, ringPos: null,   // paisaje sonoro propio de cada circuito (audio.js: AMB_MAP)
+          traffic: RACE.riv.list.map(r => ({ x: r.x, y: r.y, z: r.z, v: r.v, tow: false })),
+          crane: null, boss: null,
         };
       },
     },
