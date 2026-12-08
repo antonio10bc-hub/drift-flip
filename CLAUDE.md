@@ -8,5 +8,6 @@ Antes de crear o cambiar mapas, zonas, piezas o calles, lee [DISENO.md](DISENO.m
   - Three.js se instala como dependencia en `package.json` (`three`) y Vite añade hashes de caché automáticos a `/assets/*` (ya no hace falta añadir ni subir `?v=N` manualmente en imports ni en `index.html`).
   - Los archivos estáticos con ruta fija (`/favicon.ico`, `/icons/*`, `/manifest.webmanifest`, `/sw.js`) viven en `public/`.
   - Los estilos de la interfaz viven unificados en `src/styles.css` (no inyectar `<style>` desde JS ni duplicar estilos en `index.html`).
-  - Nuevos mapas/escenas grandes se cargan bajo demanda con `import()` dinámico (como `src/airport.js`).
+  - Nuevos mapas/escenas grandes se cargan bajo demanda con `import()` dinámico (como `src/airport.js`), comparten utilidades en `src/map-kit.js` (`Batch`, `makeBrkApi`, `makeMoverRail`, `createRng`) y se registran en `src/modes.js` (`WorldMode`).
+  - Módulos del motor: `src/render.js` (WebGL, shader post, cielo y estilos `LOOKS`), `src/particles.js` (partículas y marcas), `src/replay.js` (repetición y vídeo), `src/photo.js` (modo foto y volar), `src/race-hud.js` (HUD y minimapa de carrera), `src/autotest.js` (piloto automático y `?autotest`), `src/grid.js` (`Grid` espacial y cola FIFO `Ring`).
 - Cada cambio: verifica `npm run build`, haz commit en español (estilo de los anteriores) y `git push origin main` directamente.

@@ -1,44 +1,11 @@
 // Drift Flip: el mapa en cuadrícula (piezas por celda, circuitos por zona) y tráfico ligero de coches.
 // Todo el decorado estático se fusiona en pocas mallas (color por vértice) para no disparar las llamadas de dibujo.
 import * as THREE from 'three';
+import { Batch, makeBrkApi } from './map-kit.js';
+export { Batch };
 
 const TAU = Math.PI * 2, rnd = (a = 0, b = 1) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const INK = 0x0f0f1b;
-
-// ---------- fusión de cajas en una sola geometría ----------
-const BASE = new THREE.BoxGeometry(1, 1, 1), BP = BASE.attributes.position.array, BN = BASE.attributes.normal.array, BI = BASE.index.array;
-export class Batch {
-  constructor() { this.b = []; this.h = []; this.g = []; }
-  // caja de tamaño w×h×d con centro en (x,y,z), girada ry en Y; hull = contorno de tinta, glow = sin sombreado
-  box(w, h, d, c, x, y, z, ry = 0, hull = true, glow = false) {
-    (glow ? this.g : this.b).push([w, h, d, c, x, y, z, ry]);
-    if (hull) this.h.push([w + .09, h + .09, d + .09, 0, x, y, z, ry]);
-  }
-  static geo(list, color = true) {
-    const n = list.length, pos = new Float32Array(n * 72), nor = new Float32Array(n * 72), col = color ? new Float32Array(n * 72) : null, idx = new Uint32Array(n * 36), C = new THREE.Color();
-    list.forEach(([w, h, d, c, x, y, z, ry], k) => {
-      const cs = Math.cos(ry), sn = Math.sin(ry); if (color) C.setHex(c);
-      for (let v = 0; v < 24; v++) {
-        const o = k * 72 + v * 3, px = BP[v * 3] * w, py = BP[v * 3 + 1] * h, pz = BP[v * 3 + 2] * d, nx = BN[v * 3], nz = BN[v * 3 + 2];
-        pos[o] = x + px * cs + pz * sn; pos[o + 1] = y + py; pos[o + 2] = z - px * sn + pz * cs;
-        nor[o] = nx * cs + nz * sn; nor[o + 1] = BN[v * 3 + 1]; nor[o + 2] = -nx * sn + nz * cs;
-        if (color) { col[o] = C.r; col[o + 1] = C.g; col[o + 2] = C.b; }
-      }
-      for (let i = 0; i < 36; i++) idx[k * 36 + i] = BI[i] + k * 24;
-    });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    if (color) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); return g;
-  }
-  meshes(M) {   // devuelve [cuerpo, contorno, brillo] (los vacíos se omiten)
-    const out = [];
-    if (this.b.length) out.push(new THREE.Mesh(Batch.geo(this.b), M.toon));
-    if (this.h.length) out.push(new THREE.Mesh(Batch.geo(this.h, false), M.hull));
-    if (this.g.length) out.push(new THREE.Mesh(Batch.geo(this.g), M.glow));
-    return out;
-  }
-}
 
 // ---------- cuadrícula: celdas de 80 m; cada celda tiene UNA pieza dentro de un interior de ±26 m ----------
 // El margen de 14 m junto al borde de cada celda está SIEMPRE vacío (solo suelo): entre dos piezas hay 28 m de calle.
@@ -577,14 +544,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
 
   for (const m of B.meshes(M)) world.add(m);
   const win = new THREE.Mesh(Batch.geo(WB.g), M.win); win.visible = false; world.add(win);
-  const geos = [Batch.geo(BR.b), Batch.geo(BR.h, false), Batch.geo(BR.g)];
-  [M.toon, M.hull, M.lamp].forEach((m, i) => { const o = new THREE.Mesh(geos[i], m); o.frustumCulled = false; world.add(o); });
-  const orig = geos.map(g => g.attributes.position.array.slice());
-  // romper/reponer: solo se sube a la GPU el tramo de vértices de ese objeto (no el lote entero)
-  const setRange = (o, on, part = true) => { geos.forEach((g, i) => { const P = g.attributes.position, a = P.array, s0 = o.st[i] * 72, s1 = o.en[i] * 72; if (s1 <= s0) return;
-    if (on) a.set(orig[i].subarray(s0, s1), s0); else a.fill(0, s0, s1); if (part) P.addUpdateRange(s0, s1 - s0); P.needsUpdate = true; }); };
-  const brkApi = { list, smash(o) { o.broken = true; setRange(o, false); }, fix(o) { if (o.broken) { o.broken = false; setRange(o, true); } },
-    restore() { for (const g of geos) g.attributes.position.clearUpdateRanges(); for (const o of list) if (o.broken) { o.broken = false; setRange(o, true, false); } } };
+  const brkApi = makeBrkApi(BR, list, M, world);
   return { M, brk: brkApi, anchors, cones, spawn, pieces, win, water };
 }
 

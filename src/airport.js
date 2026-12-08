@@ -7,7 +7,8 @@
 // Lo que está en alto es una losa (.y0): por debajo se pasa, así que no hay muros invisibles bajo alas, fuselajes ni la cubierta.
 // Cada trozo arranca su azar desde su propia semilla (claves 'a:…'), así que tocar una pieza no mueve las demás.
 import * as THREE from 'three';
-import { Batch, CELL, IN } from './city.js';
+import { CELL, IN } from './city.js';
+import { Batch, makeBrkApi, makeMoverRail } from './map-kit.js';
 
 const TAU = Math.PI * 2, rnd = (a = 0, b = 1) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const INK = 0x0f0f1b, YEL = 0xf2c230, WHITE = 0xf0f2f4;
@@ -655,13 +656,7 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   }
 
   for (const m of B.meshes(M)) world.add(m);
-  const geos = [Batch.geo(BR.b), Batch.geo(BR.h, false), Batch.geo(BR.g)];
-  [M.toon, M.hull, M.lamp].forEach((m, i) => { const o = new THREE.Mesh(geos[i], m); o.frustumCulled = false; world.add(o); });
-  const orig = geos.map(g => g.attributes.position.array.slice());
-  const setRange = (o, on, part = true) => { geos.forEach((g, i) => { const P = g.attributes.position, a = P.array, s0 = o.st[i] * 72, s1 = o.en[i] * 72; if (s1 <= s0) return;
-    if (on) a.set(orig[i].subarray(s0, s1), s0); else a.fill(0, s0, s1); if (part) P.addUpdateRange(s0, s1 - s0); P.needsUpdate = true; }); };
-  const brkApi = { list, smash(o) { o.broken = true; setRange(o, false); }, fix(o) { if (o.broken) { o.broken = false; setRange(o, true); } },
-    restore() { for (const g of geos) g.attributes.position.clearUpdateRanges(); for (const o of list) if (o.broken) { o.broken = false; setRange(o, true, false); } } };
+  const brkApi = makeBrkApi(BR, list, M, world);
   return { M, brk: brkApi, anchors, cones, spawn, pieces };
 }
 
@@ -694,26 +689,10 @@ export function makeJumbo(H) {
   for (const sd of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(20, 2.5), new THREE.MeshBasicMaterial({ map: tex, transparent: true })); m.position.set(sd * 2.76, 6.6, -2); m.rotation.y = sd * Math.PI / 2; g.add(m); }
   bake(g, { geo: BOX });
   // barras: el lomo (de cola a morro) y el borde de salida de cada ala
-  const movers = [];
-  function moverRail(pts, opt = {}) {
-    railPath(pts.map(([x, y, z]) => [x, z, y]), false, true);
-    const r = rails[rails.length - 1]; Object.assign(r, { own: true, moving: true, dyn: true, local: pts, vx: 0, vz: 0 }, opt);
-    drawPoly(g, pts.map(([x, y, z]) => [x, z, y]), MT, .3); movers.push(r); return r;
-  }
+  const movers = [], { moverRail: mkMover, placeRail } = makeMoverRail(railPath, rails, drawPoly, MT);
+  const moverRail = (pts, opt = {}) => { const r = mkMover(g, pts, opt); movers.push(r); return r; };
   moverRail([[0, 7.7, -15], [0, 7.7, 15]], { label: '¡LOMO DEL AVIÓN!', comboName: 'AVIÓN', comboPts: 300 });
   for (const sd of [-1, 1]) moverRail([[sd * 3.4, 4.1, -3.6], [sd * 20, 4.1, -8.2]], { label: '¡ALA!', comboName: 'ALA', comboPts: 250 });
-  function placeRail(r, px, py, pz, yaw, dt) {
-    const c = Math.cos(yaw), s = Math.sin(yaw), L = r.local, ox = r.segs[0].ax, oz = r.segs[0].az;
-    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-    for (let i = 0; i < r.segs.length; i++) {
-      const q = r.segs[i], a = L[i], b = L[i + 1];
-      const ax = px + a[0] * c + a[2] * s, az = pz - a[0] * s + a[2] * c, bx = px + b[0] * c + b[2] * s, bz = pz - b[0] * s + b[2] * c;
-      q.ax = ax; q.az = az; q.ah = py + a[1]; q.dx = (bx - ax) / q.len; q.dz = (bz - az) / q.len;
-      x0 = Math.min(x0, ax, bx); x1 = Math.max(x1, ax, bx); z0 = Math.min(z0, az, bz); z1 = Math.max(z1, az, bz);
-    }
-    r.minx = x0 - 3.5; r.maxx = x1 + 3.5; r.minz = z0 - 3.5; r.maxz = z1 + 3.5;
-    if (dt > 0) { r.vx = (r.segs[0].ax - ox) / dt; r.vz = (r.segs[0].az - oz) / dt; }
-  }
   // suelos que se mueven con el avión (techo y alas): quien está encima viaja con él. Rumbo fijo: oeste (-x), así que las cajas no giran
   const YAW = -Math.PI / 2;
   const mk = (ox, oz, hw, hd, top) => { const b = { x: 0, z: 0, hw, hd, h: top, floor: true, dyn: true, off: false, ox, oz, top }; boxes.push(b); return b; };

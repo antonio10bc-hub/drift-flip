@@ -10,6 +10,13 @@ import { bake } from './bake.js';
 import { makeLocuras2 } from './locuras2.js';
 import { Grid, Ring, boxAABB, surfAABB, railAABB, brkAABB } from './grid.js';
 import { SEEDS, FIX } from './fixed.js';
+import { createRender, INK, RAIL } from './render.js';
+import { createParticles, SMOKE_COLS as smokeCols } from './particles.js';
+import { createReplay } from './replay.js';
+import { createPhoto } from './photo.js';
+import { createAutotest } from './autotest.js';
+import { createRaceHud } from './race-hud.js';
+import { createModes } from './modes.js';
 THREE.ColorManagement.enabled = false;
 // el mundo se genera siempre igual: mientras se construye (ciudad, enlaces, relleno, carteles, letras, circuito) Math.random usa una semilla fija
 const RAND = Math.random, seeded = seed => { let a = seed | 0; const f = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.st = () => a; return f; };
@@ -19,168 +26,12 @@ Math.random = seeded(20261206);
 const seedAt = key => { let h = SEEDS[key]; if (h === undefined) { h = 2166136261; for (const ch of key) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); } Math.random = seeded(h); };
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;   // a - b en (-π, π]
-const INK = 0x0f0f1b, RAIL = 0xf2c230;
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-// ---------- render retro (como Imperium: objetivo de baja resolución + post) ----------
+// ---------- render retro, cielo, materiales y estilos de luz (src/render.js) ----------
 const canvas = document.getElementById('c');
-const gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-gl.setPixelRatio(1); gl.outputColorSpace = THREE.LinearSRGBColorSpace;
-const target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
-target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
-const graded = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
-// post a baja resolución (los efectos caen en la rejilla de píxel): contorno tinta por profundidad, brillo de neón, gradación,
-// y, según el estilo (hora del día o tiempo), asfalto mojado con reflejos y lluvia
-const V3 = (x, y, z) => ({ value: new THREE.Vector3(x, y, z) }), F = v => ({ value: v });
-const post = new THREE.ShaderMaterial({
-  uniforms: { tDiffuse: F(target.texture), tDepth: F(target.depthTexture), uTex: F(new THREE.Vector2(1, 1)), uNear: F(.3), uFar: F(2000), uInk: F(new THREE.Color(INK)),
-    uSat: F(1.06), uVig: F(.28), uVig2: F(0), uCon: F(.18), uLift: F(0), uBloom: F(.07), uInkA: F(.85), uInkW: F(1),
-    uTime: F(0), uWet: F(0), uRain: F(0), uInkFar: F(1), uSh: V3(.9, .92, 1.06), uHi: V3(1.03, 1.01, .98) },
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
-  fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 uTex; uniform float uNear, uFar, uSat, uVig, uVig2; uniform vec3 uInk; varying vec2 vUv;
-  uniform float uCon, uLift, uBloom, uInkA, uInkW, uTime, uWet, uRain, uInkFar; uniform vec3 uSh, uHi;
-  float iz(vec2 o){ float z = texture2D(tDepth, vUv + o * uTex).r * 2. - 1.; return ((uFar + uNear) - z * (uFar - uNear)) / (2. * uFar * uNear); }   // 1/distancia: lineal en pantalla sobre planos
-  vec3 hot(vec2 o){ vec3 c = texture2D(tDiffuse, vUv + o * uTex).rgb; float mx = max(c.r, max(c.g, c.b)), ch = mx - min(c.r, min(c.g, c.b));
-    if (mx <= .55 || ch <= .25) return vec3(0.);
-    float z = iz(o);
-    return c * smoothstep(.55, .95, mx) * smoothstep(.25, .6, ch) * step(.0025, z) * (.4 + .6 * smoothstep(1. / 260., 1. / 90., z)); }   // el cielo (sin profundidad) no brilla; lo lejano brilla menos (si no, una barra fina se vuelve una franja)
-  float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
-  void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; vec2 P = gl_FragCoord.xy;
-    // contorno: laplaciano de 1/z (cero en superficies planas, salta en siluetas y pliegues); solo en el lado cercano, se apaga con la distancia
-    float w = iz(vec2(0.)), k = uInkW, lap = iz(vec2(k,0.)) + iz(vec2(-k,0.)) + iz(vec2(0.,k)) + iz(vec2(0.,-k)) - 4. * w;
-    float e = smoothstep(.08, .18, -lap / w) * (1. - smoothstep(60. * uInkFar, 260. * uInkFar, 1. / w));
-    if (uWet > 0.) {   // asfalto mojado: las luces de arriba se reflejan alargadas hacia abajo, solo en superficies horizontales
-      float gy = iz(vec2(0., 1.)) - iz(vec2(0., -1.)), fl = smoothstep(.004, .012, -gy / w) * step(.0025, w) * (1. - smoothstep(.2, .5, dot(c, vec3(.299,.587,.114))));
-      if (fl > .001) {
-        vec3 r = vec3(0.); for (int i = 1; i <= 12; i++) { vec3 s = texture2D(tDiffuse, vUv + vec2((h(vec2(float(i), P.y)) - .5) * 1.5, float(i) * 2.5) * uTex).rgb;
-          r += s * smoothstep(.5, .9, max(s.r, max(s.g, s.b))) * (1. - float(i) / 13.); }
-        c += r * .16 * uWet * fl + vec3(.02, .03, .05) * uWet * fl; } }
-    // brillo solo en colores vivos y luminosos (barras, neones, turbo); el blanco y el gris no brillan.
-    // Halo pegado a la luz y sin huecos (muestras a 1 y 2 píxeles, nada suelto más lejos: eso hacía copias fantasma, como ver con miopía);
-    // no se suma encima de la propia luz, que conserva su forma y su color en vez de quemarse a blanco
-    vec3 s0 = hot(vec2(0.)); float self = smoothstep(0., .35, max(s0.r, max(s0.g, s0.b)));
-    if (uBloom > .001) {
-      vec3 b = (hot(vec2(1.,0.)) + hot(vec2(-1.,0.)) + hot(vec2(0.,1.)) + hot(vec2(0.,-1.))) * .5 + (hot(vec2(1.,1.)) + hot(vec2(-1.,1.)) + hot(vec2(1.,-1.)) + hot(vec2(-1.,-1.))) * .3
-        + (hot(vec2(2.,0.)) + hot(vec2(-2.,0.)) + hot(vec2(0.,2.)) + hot(vec2(0.,-2.))) * .2;
-      if (uBloom > .1) b += (hot(vec2(2.,1.)) + hot(vec2(-2.,1.)) + hot(vec2(2.,-1.)) + hot(vec2(-2.,-1.)) + hot(vec2(1.,2.)) + hot(vec2(-1.,2.)) + hot(vec2(1.,-2.)) + hot(vec2(-1.,-2.))) * .12;
-      c = c + b * uBloom * (1. - .8 * self);
-    }
-    float l = dot(c, vec3(.299,.587,.114)); c = mix(vec3(l), c, max(uSat, self));   // las luces de color no se apagan con estilos desaturados (niebla, lluvia)
-    c = clamp(c, 0., 1.); c = mix(c, c * c * (3. - 2. * c), uCon);
-    c *= mix(uSh, uHi, smoothstep(.15, .8, l));   // sombras frías, luces cálidas
-    c = uLift + c * (1. - uLift);
-    c = mix(c, uInk, e * uInkA);
-    if (uRain > 0.) { float col = floor((P.x + P.y * .22) / 3.), s = h(vec2(col, floor((P.y + uTime * 520. + h(vec2(col, 7.)) * 900.) / 16.)));   // lluvia: trazos finos inclinados
-      c = mix(c, vec3(.72, .8, .92), step(.988, s) * .35 * uRain); }
-    vec2 d = vUv - .5; c *= 1. - (uVig + uVig2) * smoothstep(.28, .75, dot(d, d) * 2.2); gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }`,
-  depthTest: false, depthWrite: false });
-const blit = new THREE.MeshBasicMaterial({ map: graded.texture, depthTest: false, depthWrite: false });
-const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post); quad.frustumCulled = false; postScene.add(quad);
-function present() {
-  skFlush(); post.uniforms.uTime.value = performance.now() / 1000;
-  gl.setRenderTarget(target); gl.render(scene, camera);
-  quad.material = post; gl.setRenderTarget(graded); gl.render(postScene, postCam);
-  quad.material = blit; gl.setRenderTarget(null); gl.render(postScene, postCam);
-}
-const IS_TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-let LINES = IS_TOUCH ? 480 : 720;
-const SUN_DIR = new THREE.Vector3(-.45, .38, .8).normalize();
-const HORIZON = new THREE.Color(0xbfe6f4);
-const scene = new THREE.Scene(); scene.fog = new THREE.Fog(HORIZON, 150, 700);
-const camera = new THREE.PerspectiveCamera(62, 1, .3, 2000);
-function resize() {
-  const w = innerWidth, h = innerHeight; gl.setSize(w, h, false);
-  const th = Math.min(LINES, h), tw = Math.round(th * w / h); target.setSize(tw, th); graded.setSize(tw, th); post.uniforms.uTex.value.set(1 / tw, 1 / th);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
-}
-const sun = new THREE.DirectionalLight(0xfff6e8, 2.2); sun.position.set(-60, 120, 80);
-const rim = new THREE.DirectionalLight(0x9ab8ff, .45); rim.position.set(70, 40, -90);   // contraluz frío: separa coche y edificios del fondo
-const hemi = new THREE.HemisphereLight(0xe6eeff, 0x5a4aa8, 1.25);
-scene.add(sun, rim, hemi);
-
-// ---------- materiales ----------
-const grad = new THREE.DataTexture(new Uint8Array([120, 195, 255]), 3, 1, THREE.RedFormat);
-grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
-const BOX = new THREE.BoxGeometry(1, 1, 1);
-const HULL = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
-const mats = new Map();
-const mat = (c, fog = true) => { const k = c + '|' + fog; let m = mats.get(k); if (!m) mats.set(k, m = new THREE.MeshToonMaterial({ color: c, gradientMap: grad, fog })); return m; };
-const RAILM = new THREE.MeshToonMaterial({ color: RAIL, gradientMap: grad, fog: false });   // barras sin niebla: se distinguen de lejos (brillo sutil)
-const glowCache = new Map(); const glow = c => { let m = glowCache.get(c); if (!m) glowCache.set(c, m = new THREE.MeshBasicMaterial({ color: c })); return m; };
-function part(g, w, h, d, c, x, y, z, hull = true, m) {
-  const o = new THREE.Mesh(BOX, m || mat(c)); o.scale.set(w, h, d); o.position.set(x, y, z); g.add(o);
-  if (hull) { const e = new THREE.Mesh(BOX, HULL); e.scale.set(w + .09, h + .09, d + .09); e.position.copy(o.position); g.add(e); }
-  return o;
-}
-
-// ---------- cielo: degradado por bandas, sol y nubes voxel ----------
-const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uSun: { value: SUN_DIR.clone() }, uHor: V3(.75, .9, .96), uMid: V3(.35, .72, .94), uTop: V3(.11, .31, .77), uDisc: V3(1, .96, .8), uGlow: V3(1, .85, .5) },
-  vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
-  fragmentShader: `uniform vec3 uSun, uHor, uMid, uTop, uDisc, uGlow; varying vec3 vD;
-  void main(){ float t = clamp(vD.y, 0., 1.); t = floor(pow(t, .55) * 9.) / 9.;
-    vec3 c = t < .5 ? mix(uHor, uMid, t * 2.) : mix(uMid, uTop, (t - .5) * 2.);
-    float s = dot(normalize(vD), uSun);
-    c = mix(c, uDisc, step(.9975, s)) + uGlow * floor(smoothstep(.95, .998, s) * 4.) / 4. * .25;
-    if (vD.y < 0.) c = uHor; gl_FragColor = vec4(c, 1.); }` }));
-scene.add(sky);
-
-// ---------- estilo: horas del día y tiempo atmosférico; pastel de mañana por defecto. Se elige en el taller (fila ESTILO) y como filtro en foto/repetición (T o botón) ----------
-const LOOK0 = { sat: 1.06, vig2: 0, con: .18, lift: 0, bloom: .07, inkA: .85, inkW: 1, sh: [.9, .92, 1.06], hi: [1.03, 1.01, .98], wet: 0, rain: 0, inkFar: 1, win: 0,
-  sun: [0xfff6e8, 2.2, -60, 120, 80], rim: [0x9ab8ff, .45], hemi: [0xe6eeff, 0x5a4aa8, 1.25], fog: [0xbfe6f4, 150, 700], grad: [120, 195, 255],
-  sky: [[.75, .9, .96], [.35, .72, .94], [.11, .31, .77], [1, .96, .8], [1, .85, .5]], sunDir: [-.45, .38, .8],
-  head: [0xfff0d0, 0], lamp: 0 };   // head: faros del coche [color, intensidad del haz] (0 = apagados, de día) · lamp: farolas 0 apagadas … 1 encendidas con charco de luz
-const skyOf = (h, m, t, s) => [h, m, t, s, s];
-const LOOKS = [
-  ['ACTUAL', {}],   // referencia: día despejado
-  ['PASTEL DE MAÑANA', { grad: [160, 210, 255], hemi: [0xfff0f6, 0x9a8ad0, 1.6], sun: [0xfff0e0, 1.8, -60, 120, 80], lift: .08, sat: .85, con: 0, sh: [.98, .96, 1.06], hi: [1.04, 1, 1], inkA: .55,
-    fog: [0xf4e2ec, 90, 520], sky: skyOf([.96, .88, .92], [.72, .8, .96], [.5, .62, .92], [1, .95, .85]) }],
-  ['MEDIODÍA DURO', { grad: [95, 95, 255], sun: [0xfffaf0, 2.6, 10, 220, 25], sunDir: [-.1, .95, .25], sh: [.74, .84, 1.26], hi: [1.04, 1.02, .97], hemi: [0xdde8ff, 0x2a3a90, .9], rim: [0x9ab8ff, .2],
-    inkW: 2, inkA: 1, con: .28, sat: 1.1, sky: skyOf([.8, .92, 1], [.4, .7, 1], [.12, .35, .9], [1, 1, .95]) }],
-  ['CALIMA', { sun: [0xfffaf0, 3.0, -20, 200, 30], sunDir: [-.15, .85, .3], hemi: [0xfff0dc, 0xc08a50, 1.1], rim: [0xffd8a0, .3], fog: [0xd8b888, 110, 560], sat: .95, con: .15, lift: .04,
-    sh: [1.02, .95, .88], hi: [1.06, 1.02, .94], bloom: .08, grad: [150, 215, 255], sky: skyOf([.9, .8, .62], [.86, .84, .76], [.6, .68, .78], [1, 1, .96]) }],
-  ['NIEBLA ESPESA', { fog: [0xb8bcc0, 14, 175], head: [0xfff2c0, 1.6], lamp: .8, sat: .62, con: .08, lift: .06, bloom: .2, inkA: .4, inkFar: .3, rim: [0xffffff, .1], sun: [0xf0f0f0, 1.0, -60, 120, 80], hemi: [0xdde0e4, 0x8a8c90, 1.6],
-    sh: [1, 1, 1.02], hi: [1, 1, 1], sky: skyOf([.72, .74, .75], [.72, .74, .75], [.66, .68, .7], [.78, .79, .8]) }],
-  ['GOLDEN HOUR', { sun: [0xffb070, 2.6, -140, 35, 40], rim: [0x8a70ff, .9], hemi: [0xffd8b0, 0x7a4a98, 1.15], fog: [0xf0b890, 120, 600], head: [0xffeccc, .7], lamp: .45, sh: [.88, .84, 1.08], hi: [1.08, 1.0, .9], sat: 1.12, bloom: .12,
-    sky: skyOf([.98, .72, .52], [.82, .62, .72], [.32, .3, .62], [1, .78, .45]), sunDir: [-.85, .12, .5] }],
-  ['HORA AZUL', { sun: [0x7080e0, 1.1, -140, 30, 40], rim: [0xff7050, .65], hemi: [0x7080d8, 0x2a2468, 1.55], fog: [0x2a3270, 100, 560], sat: 1.12, con: .28, lift: .03, bloom: .35, win: 1, sh: [.82, .88, 1.2], hi: [1.08, 1, .95],
-    head: [0xf4f2ff, 2.2], lamp: 1,
-    sky: skyOf([.38, .36, .7], [.16, .18, .5], [.04, .05, .22], [.9, .8, .9]), sunDir: [-.85, .04, .5] }],
-  ['NOCHE NEÓN', { sun: [0x8a80d0, .8, 60, 120, -40], rim: [0xff40c0, .8], hemi: [0x6a6aa8, 0x2c2448, 1.6], fog: [0x1c1a34, 80, 520], head: [0xe8eeff, 2.5], lamp: 1, lift: .02, sat: 1.25, bloom: .45, con: .2, sh: [.86, .85, 1.1], hi: [1.08, 1, .96], vig2: .17, win: 1,
-    sky: skyOf([.16, .13, .26], [.06, .05, .15], [.01, .01, .05], [.9, .92, 1]), sunDir: [.3, .5, -.8] }],   // menos azul: ventanas encendidas y luces cálidas
-  ['NOCTURNO LLUVIA', { sun: [0x8090c0, .7, 60, 120, -40], rim: [0xffb060, .7], hemi: [0x5a6c90, 0x242838, 1.55], fog: [0x2a3646, 70, 440], head: [0xffe8c0, 2.5], lamp: 1, lift: .02, sat: .95, con: .22, bloom: .4, wet: 1, rain: 1, win: 1,
-    sh: [.8, .88, 1.12], hi: [1.1, 1, .88], vig2: .12, sky: skyOf([.22, .28, .36], [.12, .16, .22], [.04, .05, .08], [.5, .55, .6]), sunDir: [.3, .5, -.8] }],
-].map(([n, o]) => [n, { ...LOOK0, ...o }]);
-const NLOOK = LOOKS.length;   // los que se eligen en ajustes y como filtro; los circuitos usan estos mismos con su ajuste (def.tune), añadido al final
-const DEF_LOOK = LOOKS.findIndex(l => l[0] === 'PASTEL DE MAÑANA');   // estilo de juego por defecto
-// estilo de juego elegido en el taller (se guarda por nombre; un estilo que ya no existe vuelve al de por defecto); FILT: filtro de foto/repetición
-const OLD_NAMES = { PASTEL: 'PASTEL DE MAÑANA', 'CLÁSICO': 'ACTUAL' }, OLD_IDX = ['PASTEL', 'CLÁSICO', 'GOUACHE', 'GOLDEN HOUR', 'SYNTHWAVE', 'NOCHE NEÓN', 'MANGA', 'RISO'];
-let LOOK = DEF_LOOK, BASE = DEF_LOOK, WIN = null, LIGHTS = null;   // LIGHTS: aplica faros/pilotos/farolas del estilo (se asigna al crear el coche)   // WIN: ventanas encendidas de la ciudad (se asigna al construirla)
-try { let n = localStorage.getItem('driftflip.lookName'); if (!n && localStorage.getItem('driftflip.look') !== null) n = OLD_IDX[+localStorage.getItem('driftflip.look')];
-  n = OLD_NAMES[n] || n; const i = LOOKS.findIndex(l => l[0] === n); if (i >= 0 && i < NLOOK) BASE = i; } catch {}
-let FILT = -1;   // -1: la luz de casa (la del circuito en carrera, tu estilo en la ciudad); 0…NLOOK-1: un estilo como filtro
-// estilo de un circuito: el de la ciudad que nombra (look) con su ajuste (tune) encima; se añade una vez al final de LOOKS (fuera del ciclo de filtros)
-const raceLook = def => { const b = LOOKS.findIndex(l => l[0] === def.look); if (b < 0) return BASE; if (!def.tune) return b;
-  if (def._li == null) { def._li = LOOKS.length; LOOKS.push([def.look, { ...LOOKS[b][1], ...def.tune }]); } return def._li; };
-function setLook(i) {
-  LOOK = i; const c = LOOKS[i][1], u = post.uniforms, k = sky.material.uniforms;
-  for (const [n, v] of [['Sat', c.sat], ['Vig2', c.vig2], ['Con', c.con], ['Lift', c.lift], ['Bloom', c.bloom], ['InkA', c.inkA], ['InkW', c.inkW],
-    ['Wet', c.wet], ['Rain', c.rain], ['InkFar', c.inkFar]]) u['u' + n].value = v;
-  u.uSh.value.set(...c.sh); u.uHi.value.set(...c.hi);
-  sun.color.setHex(c.sun[0]); sun.intensity = c.sun[1]; sun.position.set(c.sun[2], c.sun[3], c.sun[4]); rim.color.setHex(c.rim[0]); rim.intensity = c.rim[1];
-  hemi.color.setHex(c.hemi[0]); hemi.groundColor.setHex(c.hemi[1]); hemi.intensity = c.hemi[2];
-  scene.fog.color.setHex(c.fog[0]); scene.fog.near = c.fog[1]; scene.fog.far = c.fog[2];
-  grad.image.data.set(c.grad); grad.needsUpdate = true;
-  ['uHor', 'uMid', 'uTop', 'uDisc', 'uGlow'].forEach((n, j) => k[n].value.set(...c.sky[j])); k.uSun.value.set(...c.sunDir).normalize();
-  if (WIN) WIN.visible = !!c.win;
-  if (LIGHTS) LIGHTS(c);
-  for (const el of document.querySelectorAll('[data-filt]')) el.textContent = 'FILTRO · ' + (FILT < 0 ? 'NATURAL' : LOOKS[i][0]);
-}
-// luz de casa: en carrera la del circuito (con su clima: lluvia, niebla, neón…), fuera tu estilo. Foto y repetición empiezan siempre con ella; T pasa filtros y vuelve a NATURAL
-const homeLook = () => RACE.on ? raceLook(RACE.def) : BASE, filtLook = () => FILT < 0 ? homeLook() : FILT;
-const nextFilt = () => { FILT = FILT + 1 >= NLOOK ? -1 : FILT + 1; setLook(filtLook()); AU.sfx('ui', 'click'); };
-setLook(BASE);
-const lookCtl = { get name() { return LOOKS[BASE][0]; }, step(d) { BASE = (BASE + d + NLOOK) % NLOOK; try { localStorage.setItem('driftflip.lookName', LOOKS[BASE][0]); } catch {} setLook(homeLook()); } };
+const RND = createRender({ canvas, onBeforeRender: () => skFlush(), getRace: () => RACE, onFiltSfx: () => AU.sfx('ui', 'click') });
+const { gl, scene, camera, post, present, resize, toggleLines, IS_TOUCH, SUN_DIR, HORIZON, grad, BOX, HULL, RAILM, mat, glow, part, sky, sun, rim, hemi, LOOKS, NLOOK, DEF_LOOK, setLook, lookCtl, raceLook, homeLook, filtLook, nextFilt, resetFilt } = RND;
 
 // ---------- suelo ----------
 const TN = 32, td = new Uint8Array(TN * TN * 4);
@@ -337,7 +188,7 @@ const BWALL = (() => {
     const o = new THREE.Mesh(new THREE.PlaneGeometry(w, H), m); o.position.set(x, H / 2 - 2, z); o.rotation.y = ry; o.renderOrder = 10; o.frustumCulled = false; g.add(o); }
   scene.add(g); HOLO_M = m; return u;
 })();
-const CITY = buildCity({ world, scene, boxes, surfs, rails, grad, railPath, arcPts, ring: RING, railNear, seedAt }); seedAt('g:city'); WIN = CITY.win;
+const CITY = buildCity({ world, scene, boxes, surfs, rails, grad, railPath, arcPts, ring: RING, railNear, seedAt }); seedAt('g:city'); RND.setWin(CITY.win);
 // rayas de calle discontinuas (pintura en el suelo de las calles)
 const dashes = []; for (const c of [-200, -120, -40, 40, 120, 200]) for (let t = -268; t < 268; t += 7) { dashes.push([c, t, 0]); dashes.push([t, c, 1]); }
 const dashM = new THREE.InstancedMesh(BOX, mat(0xe8dca0), dashes.length);
@@ -559,7 +410,7 @@ const poolSync = () => { const m = new THREE.Matrix4(); LAMPS.forEach((o, i) => 
 poolSync();
 const poolStep = () => { if (pools.visible && LAMPS.some(o => o._pb !== o.broken)) poolSync(); };   // farola rota = sin charco
 let LIGHT_C = null, POP_ON = false; const _tint = new THREE.Color();   // último estilo de luces (para repintar al cambiar los faros en el taller)
-LIGHTS = c => {
+const applyLights = c => {
   const h = c.head[1]; LIGHT_C = c; POP_ON = h > 0; _tint.setHex(CAR.headTint);   // faros escamoteables: arriba cuando lucen
   headL.color.setHex(c.head[0]).multiply(_tint); headL.intensity = h;
   headM.color.setHex(h >= 1.5 ? 0xffeca0 : h > 0 ? 0xfff2b8 : 0xd4d0c2).multiply(_tint);   // de día los faros se ven apagados (crema mate); de noche lucen y brillan
@@ -567,7 +418,8 @@ LIGHTS = c => {
   CITY.M.lamp.color.setScalar(.72 + .28 * c.lamp);   // bombilla apagada = amarillo mate
   poolM.opacity = .42 * c.lamp; pools.visible = c.lamp > 0; if (pools.visible) poolSync();
 };
-setLook(LOOK);
+RND.setLights(applyLights);
+setLook(RND.getLook());
 // ---- neón de bajos (charco de luz bajo el coche), color del neón según su modo, discos al rojo y faros escamoteables ----
 const ugTex = (() => { const N = 32, d = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot(x + .5 - N / 2, y + .5 - N / 2) / (N / 2), i = (y * N + x) * 4;
@@ -594,7 +446,7 @@ function carFx(dt) {
   FXC.heat = clamp(FXC.heat + (brake ? dt * 1.6 : -dt * .5), 0, 1); CAR.discM.color.copy(_cold).lerp(_hot, FXC.heat);
   FXC.pop += ((POP_ON ? 1 : 0) - FXC.pop) * Math.min(1, dt * 5); CAR.setPop(FXC.pop);
 }
-function carChanged() { AU.setCar(CAR.cfg); if (LIGHT_C) LIGHTS(LIGHT_C); }   // voz del motor y color de faros del coche recién montado
+function carChanged() { AU.setCar(CAR.cfg); if (LIGHT_C) applyLights(LIGHT_C); }   // voz del motor y color de faros del coche recién montado
 // paracaídas: cuelga del coche (solo gira con el rumbo, no con los trucos); se abre a media caída en los saltos muy altos
 const CHUTE_MIN = 24, CHUTE_VY = -5.5;   // caída mínima (m) desde el punto más alto para que se abra; velocidad de bajada con él abierto
 const CHUTE = new THREE.Group(), canopy = new THREE.Group(); CHUTE.add(canopy); car.add(CHUTE); CHUTE.visible = false;
@@ -635,60 +487,12 @@ const garageEl = makeGarage(CAR, snapCar, { sfx: n => AU.sfx('ui', n), change: c
 const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.7), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: .32, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 
-// ---------- partículas: dos mallas instanciadas (con luz / brillo sin sombreado) = 2 llamadas de dibujo para hasta 900 cajas ----------
-const PMAX = 900, parts = [], ppool = [];
-const pmesh = [new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }), new THREE.MeshBasicMaterial({ color: 0xffffff })].map(m => {
-  const o = new THREE.InstancedMesh(BOX, m, PMAX); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.setColorAt(0, new THREE.Color()); o.instanceColor.setUsage(THREE.DynamicDrawUsage);
-  o.count = 0; o.frustumCulled = false; scene.add(o); return o;
-});
-const REC = new Ring(), FXL = new Ring(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0); let simT = 0, RP = null;   // FXL: efectos grabados (partículas, marcas, roturas)
-const _pe = new THREE.Euler(), _pc = new THREE.Color(), _pm = new THREE.Matrix4(), _ps = new THREE.Vector3();
-function spawn(color, pos, v, life, size, o = {}) {
-  if (parts.length >= PMAX) return;
-  const p = ppool.pop() || { pos: new THREE.Vector3(), q: new THREE.Quaternion() };
-  p.pos.copy(pos); p.q.setFromEuler(o.yaw !== undefined ? _pe.set(0, o.yaw, 0) : _pe.set(rnd(0, 3), rnd(0, 3), rnd(0, 3)));
-  p.color = color; p.k = o.basic ? 1 : 0; p.v = v; p.life = life; p.t = life; p.s = size; p.g = o.g ?? 0; p.drag = o.drag ?? 0; p.grow = o.grow; p.stretch = o.stretch;
-  parts.push(p);
-  if (!RP && !o.stretch) FXL.push([simT, 'p', color, pos.clone(), v.clone(), life, size, o]);   // se graba para la repetición (las rayas de velocidad van pegadas a la cámara: no)
-}
-function clearParts() { for (const p of parts) ppool.push(p); parts.length = 0; pmesh[0].count = pmesh[1].count = 0; }
-function updParts(dt) {
-  const n = [0, 0];
-  for (let i = parts.length - 1; i >= 0; i--) {
-    const p = parts[i]; p.t -= dt;
-    if (p.t <= 0) { ppool.push(p); parts[i] = parts[parts.length - 1]; parts.pop(); continue; }   // quitar sin desplazar el array
-    p.v.y -= p.g * dt; if (p.drag) p.v.multiplyScalar(Math.exp(-p.drag * dt)); p.pos.addScaledVector(p.v, dt);
-    if (p.pos.y < .05 && p.g > 0) { p.pos.y = .05; p.v.y *= -.4; p.v.x *= .7; p.v.z *= .7; }
-    const a = 1 - p.t / p.life;
-    if (p.stretch) _ps.set(p.s, p.s, p.stretch * (1 - a));
-    else { const k = p.grow ? (.5 + a * 1.3) * (a > .6 ? (1 - a) / .4 : 1) : (1 - a); _ps.setScalar(p.s * k); }
-    const m = pmesh[p.k], j = n[p.k]++;
-    m.setMatrixAt(j, _pm.compose(p.pos, p.q, _ps)); m.setColorAt(j, _pc.setHex(p.color));
-  }
-  for (let k = 0; k < 2; k++) { const m = pmesh[k]; m.count = n[k]; if (n[k]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
-}
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const smokeCols = [0xffffff, 0xf4f6fa, 0xe8ecf2];
-function dustRing(x, y, z, n, sp, size = .75) { for (let i = 0; i < n; i++) { const a = i / n * TAU; spawn(smokeCols[i % 3], V(x + Math.cos(a) * 1.6, y + .25, z + Math.sin(a) * 1.6), V(Math.cos(a) * sp, rnd(.5, 2.5), Math.sin(a) * sp), .6, size, { drag: 4, grow: true }); } }
-// marcas de neumático
-const SKN = 3000, skid = new THREE.InstancedMesh(BOX, new THREE.MeshBasicMaterial({ color: 0x24242e, transparent: true, opacity: .55, depthWrite: false }), SKN);
-skid.frustumCulled = false; scene.add(skid);
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
-_m.makeScale(0, 0, 0); for (let i = 0; i < SKN; i++) skid.setMatrixAt(i, _m);
-let skI = 0; const skLast = [null, null];
-// subida parcial a la GPU: solo el tramo de marcas que ha cambiado en este frame (antes se subían las 3.000 cada vez)
-let skLo = Infinity, skHi = -1;
-const skSet = (i, m) => { skid.setMatrixAt(i, m); if (i < skLo) skLo = i; if (i > skHi) skHi = i; };
-function skFlush() {
-  if (skHi < 0) return; const a = skid.instanceMatrix;
-  a.clearUpdateRanges(); if (skHi - skLo < SKN - 1) a.addUpdateRange(skLo * 16, (skHi - skLo + 1) * 16); a.needsUpdate = true; skLo = Infinity; skHi = -1;
-}
-function skidSeg(k, p) {
-  const l = skLast[k]; skLast[k] = p.clone(); if (!l) return;
-  const dx = p.x - l.x, dz = p.z - l.z, len = Math.hypot(dx, dz); if (len < .01 || len > 3 || Math.abs(p.y - l.y) > .3) return;
-  _p.set((p.x + l.x) / 2, Math.max(p.y, l.y) + .04, (p.z + l.z) / 2); _q.setFromEuler(_e.set(0, Math.atan2(dx, dz), 0)); _s.set(.3, .02, len + .05);
-  skSet(skI, _m.compose(_p, _q, _s)); FXL.push([simT, 's', skI, _m.clone()]); skI = (skI + 1) % SKN;
-}
+// ---------- partículas instanciadas y marcas de neumático (src/particles.js) ----------
+const REC = new Ring(), FXL = new Ring(); let simT = 0;   // FXL: efectos grabados (partículas, marcas, roturas)
+let REPLAY = null, PHOTO = null;
+const isRP = () => !!(REPLAY && REPLAY.state);
+const PARTS = createParticles({ scene, BOX, grad, V, rnd, TAU, isReplay: isRP, getSimT: () => simT, onFx: e => FXL.push(e) });
+const { spawn, clearParts, updParts, dustRing, skid, skSet, skFlush, skidSeg, clearSkids, skLast, ZERO } = PARTS;
 
 // ---------- entrada ----------
 const K = {}, pressed = {}, pressT = {};
@@ -1170,7 +974,7 @@ function step(dt) {
     }
     if (Math.abs(S.x) > WORLD) { S.x = clamp(S.x, -WORLD, WORLD); if (Math.abs(S.vx) > 3) BWALL.uHit.value = 1; hitImp = Math.max(hitImp, Math.abs(S.vx)); S.vx *= -.4; }
     // el borde del muelle es un muro a ras de suelo; por el aire (saltos, barra del barco, cable de la grúa) se puede pasar sobre el agua
-    const zMin = AIR.on ? -466 : RACE.on ? -WORLD : S.grounded && S.y < .5 ? -SOUTH_LIMIT : -470;
+    const zMin = MODES.active().zMin(S);
     if (S.z > WORLD || S.z < zMin) { S.z = clamp(S.z, zMin, WORLD); if ((S.z >= WORLD || S.z <= -470) && Math.abs(S.vz) > 3) BWALL.uHit.value = 1; hitImp = Math.max(hitImp, Math.abs(S.vz)); S.vz *= -.4; }
     cityWallEdge();
 
@@ -1275,11 +1079,12 @@ function step(dt) {
     if (p.y > .3) spawn(0xffffff, p, V(), .2, .05, { basic: true, yaw: Math.atan2(S.vx, S.vz), stretch: 3 + spd * .06 }); } }
 
   // cartel al cambiar de distrito
-  if (!RACE.on) { const dN = AIR.on ? AIR.mod.airDistrictOf(S.x, S.z) : districtOf(S.x, S.z); if (S.dist !== dN) { if (S.dist) zoneMsg(ZNAME[dN]); S.dist = dN; } }   // en carrera no hay barrios de la ciudad
+  const md = MODES.active();
+  if (md.hasDistricts) { const dN = md.districtAt(S.x, S.z); if (S.dist !== dN) { if (S.dist) zoneMsg(ZNAME[dN]); S.dist = dN; } }
 
   // decorado pequeño rompible (árboles, farolas, bidones, palés, bolardos): estalla en voxels sin frenar en seco
-  const BK = AIR.on ? AIR.A.brk : CITY.brk;   // rompibles del mapa en el que estás (indexados en Grid)
-  if (spd > 3 && !RACE.on) for (const o of bkGrid(BK).near(S.x, S.z, qBk)) {
+  const BK = md.brk;   // rompibles del mapa en el que estás (indexados en Grid)
+  if (spd > 3 && md.hasBreakables) for (const o of bkGrid(BK).near(S.x, S.z, qBk)) {
     if (o.broken) continue; const dx = o.x - S.x, dz = o.z - S.z, rr = o.r + 1.5;
     if (dx * dx + dz * dz > rr * rr || S.y > o.h) continue;
     BK.smash(o); o.t = simT; FXL.push([simT, 'b', o]);
@@ -1294,10 +1099,10 @@ function step(dt) {
   }
 
   // los jarrones rotos se reponen al rato, cuando ya no estás cerca
-  if (!RACE.on && simT - glassT.r > .5) { glassT.r = simT; for (const o of bkGlass(BK)) if (o.broken && simT - o.t > 25 && Math.hypot(S.x - o.x, S.z - o.z) > 70) { BK.fix(o); FXL.push([simT, 'B', o]); } }
+  if (md.hasBreakables && simT - glassT.r > .5) { glassT.r = simT; for (const o of bkGlass(BK)) if (o.broken && simT - o.t > 25 && Math.hypot(S.x - o.x, S.z - o.z) > 70) { BK.fix(o); FXL.push([simT, 'B', o]); } }
 
   // conos
-  if (!RACE.on) for (const c of cones) {
+  if (md.hasCones) for (const c of cones) {
     if (!c.g.parent || !c.g.parent.visible) continue;   // conos del otro mapa
     if (!c.fly) { const dx = c.g.position.x - S.x, dz = c.g.position.z - S.z; if (dx * dx + dz * dz < 4.4 && Math.abs(c.g.position.y - S.y) < 1.5 && spd > 2) {
       c.fly = true; c.v.set(S.vx * 1.15 + dx * 2, 5 + spd * .25, S.vz * 1.15 + dz * 2); c.w.set(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12));
@@ -1656,7 +1461,7 @@ function drawMap() {
 function goZone(z) { placeAt(ZFIRST[z].entry); S.combo = null; N.cur = N.run = N.guide = null; toggleMap(false); zoneMsg(ZNAME[z]); }
 function toggleMap(on = mapEl.hidden) { mapEl.hidden = !on; showCirc(on); if (on) drawMap(); for (const k in pressed) pressed[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }
 addEventListener('keydown', e => {
-  if (e.code === 'Tab') { e.preventDefault(); if (running && !PH && garageEl.hidden && !GR.on && !RP) { if (RACE.on) { showCirc(circEl.hidden); AU.sfx('ui', circEl.hidden ? 'close' : 'open'); } else toggleMap(); } return; }
+  if (e.code === 'Tab') { e.preventDefault(); if (running && !PHOTO?.ph && garageEl.hidden && !GR.on && !isRP()) { if (RACE.on) { showCirc(circEl.hidden); AU.sfx('ui', circEl.hidden ? 'close' : 'open'); } else toggleMap(); } return; }
   if (e.code === 'Escape' && RACE.on && !circEl.hidden) { showCirc(false); return; }
   if (mapEl.hidden) return;
   if (e.code === 'Escape') toggleMap(false);
@@ -1693,7 +1498,6 @@ function buildRaceOnce(id) {
   Object.assign(RACE, { R, id, def, T, grip: def.grip ?? 1 });
   RACE.set = swapSets(city); world = cityWorld;
 }
-function clearSkids() { for (let i = 0; i < SKN; i++) skSet(i, ZERO); skLast[0] = skLast[1] = null; }
 function enterRace(id) {
   if (RACE.on && RACE.id !== id) exitRace(true);
   buildRaceOnce(id);
@@ -1712,7 +1516,7 @@ function exitRace(keep = false) {
   RACE.set = swapSets(RACE.city); RACE.on = false; RACE.slow = 0; if (KP.m) KP.m.visible = false;
   cityWorld.visible = !AIR.on; airGroup.visible = AIR.on; if (WATER) WATER.visible = !AIR.on; ground.visible = true; raceGroup.visible = false; RHUD.hide();
   const lets = $('lets'); if (lets) lets.hidden = AIR.on;
-  setLook(BASE); clearSkids(); clearParts(); REC.clear(); FXL.clear();
+  setLook(RND.getBase()); clearSkids(); clearParts(); REC.clear(); FXL.clear();
   if (keep) return;
   const b = RACE.back || (AIR.on ? AIR.A.spawn : CITY.spawn); placeAt({ x: b.x, z: b.z, yaw: b.yaw }); S.combo = null; elCombo.hidden = true;
 }
@@ -1958,149 +1762,9 @@ function raceStep(dt, real = dt) {
   if (!RACE.resc && !S.grind && !S.hop && !cutHere() && (ty > 2.5 || CL[i].gap) && ((S.grounded && S.y < ty - 3) || S.y < ty - 5)) raceRescue('¡AL VACÍO!');
   RHUD.step(dt);
 }
-// ---- interfaz de carrera: puesto, vueltas y tiempo arriba; clasificación a la izquierda; semáforo y meta en el centro ----
-// ---------- PILOTO AUTOMÁTICO (DISENO.md, lista de comprobación de circuitos) ----------
-// F9 en carrera: el coche sigue la línea de NEÓN (todas las barras y todo lo obligatorio) con las mismas teclas que un jugador y cuenta rescates,
-// golpes fuertes contra la barrera, wallrides, atascos y rebufos; al acabar, una línea [AUTO] en la consola.
-// ?autotest en la dirección: recorre los nueve circuitos sin dibujar y a toda velocidad, prueba que cada atajo engancha desde su rampa
-// y llega al final, y deja el informe en la consola y en window.__autotest
-const AUTO = {
-  on: false, k: -1, stuckT: 0, st: null, rows: [],
-  start() { this.on = true; this.k = -1; this.stuckT = 0; this.st = { laps: [], resc: [], hits: 0, walls: 0, wallJ: 0, draft: 0, stuck: 0, t0: simT }; },
-  stop() { this.on = false; for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space']) K[k] = false; },
-  log(msg) {
-    if (!this.st) return; const i = RACE.idx >= 0 ? RACE.idx : RACE.T.near(S.x, S.z), p = RACE.T.CL[i], off = (S.x - p.x) * -p.dz + (S.z - p.z) * p.dx;
-    this.st.resc.push(msg + ' ' + Math.round(p.s) + 'm' + (/[?&]autotest/.test(location.search) ? ` (lado ${off.toFixed(1)}, y ${S.y.toFixed(1)}/${p.y.toFixed(1)}${S.wall ? ' pared' : ''}${S.grounded ? '' : ' aire'})` : ''));
-  },
-  row(d) {
-    const st = this.st, r = { circuito: RACE.def.name, puesto: d ? d.place : '—', total: d ? +d.total.toFixed(1) : 'SIN TERMINAR', oro: medalTimes(RACE.T)[0], medalla: d ? MEDAL[d.medal] || '—' : '—', vuelta: RACE.best ? +RACE.best.toFixed(1) : '—', vueltas: st.laps.join(' / '),
-      margen: Math.round(raceProg() - Math.max(...RACE.riv.list.map(q => RACE.riv.prog(q)))), rescates: st.resc.length, golpes: st.hits, wallrides: st.walls, atascos: st.stuck, rebufos: st.draft, donde: st.resc.join(' | ') };
-    this.rows.push(r); console.log('[AUTO]', JSON.stringify(r)); return r;
-  },
-  finish() { this.row(RACE.done); this.stop(); },
-  drive(dt) {
-    const rt = RACE.riv.list[1].route, n = rt.length, sp = Math.hypot(S.vx, S.vz);
-    for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space']) K[k] = false;
-    if (RACE.cd > 0 || RACE.done || RACE.resc) return;
-    if (S.grind) { const b = S.grind.bal; K.KeyW = true; if (b > .08) K.KeyA = true; else if (b < -.08) K.KeyD = true; return; }   // en la barra: equilibrio
-    let best = -1, bd = 1e18; const scan = (a, b) => { for (let j = a; j <= b; j++) { const i = ((j % n) + n) % n, p = rt[i], d = (p.x - S.x) ** 2 + (p.z - S.z) ** 2; if (d < bd) { bd = d; best = i; } } };
-    if (this.k >= 0) scan(this.k - 10, this.k + 60); if (this.k < 0 || bd > 400) scan(0, n - 1); this.k = best;
-    let t = rt[(best + Math.round(6 + sp * .35)) % n]; const vt = rt.v[(best + Math.round(sp * .6)) % n];
-    { const N = RACE.T.N, i = RACE.idx >= 0 ? RACE.idx : RACE.T.near(S.x, S.z); for (const c of RACE.R.cuts) { const d = ((c.s0 - i) % N + N) % N; if (d < 45 || d > N - 30) { t = RACE.T.pt(i + Math.round(6 + sp * .35), -Math.sign(c.off0) * 5); break; } } }   // los atajos tienen su propia prueba: en carrera, lejos de su rampa
-    if (S.grounded) { const err = angDiff(Math.atan2(t.x - S.x, t.z - S.z), S.yaw); if (err > .03) K.KeyA = true; else if (err < -.03) K.KeyD = true; }
-    if (sp > vt + 4) K.KeyS = true; else K.KeyW = true;
-    if (RACE.go !== null && sp < 4 && !S.wall) { this.stuckT += dt; if (this.stuckT > 2.5) { this.stuckT = 0; this.st.stuck++; this.log('ATASCO'); raceRespawn(false); } } else this.stuckT = 0;
-  },
-};
-// ?autotest: tareas en cola (cada circuito: la carrera y luego sus atajos), muchos pasos de 1/60 s por fotograma
-const ATS = {
-  run: false, q: [], cur: null, cuts: [],
-  tick(drive) {   // un paso de simulación como en frame(), sin dibujar
-    const dt = 1 / 60; hitstop = 0; if (drive) drive(dt);
-    const sd = raceSlow(dt); step(sd); record(sd); raceStep(sd, dt);
-    const rdt = RACE.slow > 0 ? dt * .3 : dt; RACE.t += rdt;
-    if (RACE.cd <= 0) RACE.riv.update(rdt, { x: S.x, z: S.z, p: raceProg(), on: RACE.go !== null && !RACE.done });
-    for (const f of RACE.R.anim) f(RACE.t, rdt, RACE.riv.list);
-    updParts(dt);
-  },
-  race(id) {
-    return { init() { enterRace(id); AUTO.start(); },
-      step() {
-        ATS.tick(dt => AUTO.drive(dt)); if (!AUTO.on) return true;
-        const pr = raceProg(); if (pr > (this.best ?? -1e9) + 5) { this.best = pr; this.bt = simT; } else if (simT - (this.bt ?? simT) > 15) { AUTO.log('SIN AVANZAR'); this.bt = simT; raceRespawn(false); }   // sin progreso: se apunta y se le devuelve a la pista
-        if (simT - AUTO.st.t0 > 420) { AUTO.row(null); AUTO.stop(); return true; } return false;
-      } };
-  },
-  cut(id, ci, vk = 1) {   // desde la recta de delante (12 a 40 m antes), en su carril y a 34 m/s (vk: más rápido, como con turbo), con W: ¿engancha el atajo y llega al final?
-    let c, t0, got = false, end = false, resc = false, fMax = 0, skip = false;   // skip: cestas que suben y bajan; a turbo se vuela por encima (a propósito)
-    return { init() { enterRace(id); RACE.cd = 0; RACE.go = RACE.clk || 0; c = RACE.R.cuts[ci]; skip = vk > 1 && c.bob; let b = 12; while (b < 40 && Math.abs(RACE.T.at(c.s0 - b - 1).k) < .008) b++; const p = RACE.T.pt(c.s0 - b, c.path ? Math.sign(c.off0) * 6 : c.off0); placeAt({ x: p.x, z: p.z, yaw: p.h, y: p.y + .6 }); S.boost = 0; S.boostL = 0; RACE.draft = 0; S.vx = p.dx * 34 * vk; S.vz = p.dz * 34 * vk; t0 = simT; },
-      step() {
-        if (skip) { const r = { circuito: RACE.def.name, atajo: c.name || c.id, tipo: c.kind, entrada: Math.round(34 * vk), omitido: 'cestas que se mueven: a turbo se vuela por encima (a propósito)' }; ATS.cuts.push(r); console.log('[AUTO-ATAJO]', JSON.stringify(r)); return true; }
-        ATS.tick(() => {
-          for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) K[k] = false; K.KeyW = true;
-          if (S.grind) { const b = S.grind.bal; if (b > .08) K.KeyA = true; else if (b < -.08) K.KeyD = true; return; }
-          if (!S.grounded || S.wall || S.hop) return;
-          let q;
-          if (c.path) {   // atajo con línea propia: la sigue (o.aim: algo a la derecha, pegado al muro)
-            const L = c.path, ch = cutHere(), sp = Math.hypot(S.vx, S.vz), i = ch && ch.c === c ? ch.i : 0, p = L[Math.min(L.length - 1, i + Math.round(5 + sp * .3))];
-            q = { x: p.x + p.dz * c.aim, z: p.z - p.dx * c.aim };
-          } else if (!got) q = RACE.T.pt(c.s0 + 6, c.off0);
-          if (q) { const err = angDiff(Math.atan2(q.x - S.x, q.z - S.z), S.yaw); if (err > .02) K.KeyA = true; else if (err < -.02) K.KeyD = true; }
-        });
-        if (c.path) {
-          const ch = cutHere(); if (ch && ch.c === c && ch.f > .04) { got = true; fMax = Math.max(fMax, ch.f); }
-          const tp = RACE.T.CL[RACE.T.near(S.x, S.z)]; if (got && fMax > .9 && Math.hypot(S.x - tp.x, S.z - tp.z) < RACE.R.HWS && S.grounded) end = true;
-        } else { const ref = S.grind && S.grind.r.cutRef; if (ref && ref.c === c) { got = true; fMax = Math.max(fMax, (ref.off + S.grind.t) / c.len); const last = c.rails.at(-1).r; if (S.grind.r === last && S.grind.t > last.len - 4) end = true; } }
-        if (RACE.resc) resc = true;
-        if (end || resc || simT - t0 > 40) { const r = { circuito: RACE.def.name, atajo: c.name || c.id, tipo: c.kind, entrada: Math.round(34 * vk), largo: Math.round(c.len), engancha: got, llega: end, recorrido: Math.round(fMax * 100) + '%', rescate: resc, s: +(simT - t0).toFixed(1), donde: resc ? AUTO.lastResc || '' : '' }; ATS.cuts.push(r); console.log('[AUTO-ATAJO]', JSON.stringify(r)); return true; }
-        return false;
-      } };
-  },
-  begin() {
-    const only = (location.search.match(/autotest=([\w,]+)/) || [])[1]?.split(',');   // ?autotest=yucatan,alpes: solo esos
-    const cutsOnly = /[?&]atajos/.test(location.search);   // ?autotest&atajos: solo los atajos
-    for (const c of WORLD_CIRCUITS) { if (only && !only.includes(c.id)) continue; if (!cutsOnly) this.q.push(this.race(c.id)); this.q.push(this.cut(c.id, 0)); this.q.push(this.cut(c.id, 0, 1.3)); }
-    this.run = true;
-  },
-  frame() {
-    const t0 = performance.now();
-    while (performance.now() - t0 < 45) {
-      if (!this.cur) { this.cur = this.q.shift(); if (!this.cur) { this.run = false; window.__autotest = { done: true, races: AUTO.rows, cuts: this.cuts }; console.table(AUTO.rows); console.table(this.cuts); return; } this.cur.init(); }
-      if (this.cur.step()) this.cur = null;
-    }
-  },
-};
-const RHUD = (() => {
-  const box = $('race'), cd = $('rcd'), lb = $('rlb'), end = $('rend'), fl = $('rfl');
-  box.innerHTML = '<div class="rp"><b id="rPos">1</b><span><i id="rSuf">º</i><small>DE 5</small></span></div><div class="rm"><div class="rl">VUELTA <b id="rLap">1</b><small>/' + LAPS + '</small></div><div class="rt" id="rTime">0:00.0</div><div class="rx" id="rLast"></div></div>';
-  cd.innerHTML = '<div class="lights"><i></i><i></i><i></i></div><b id="rcdN"></b>';
-  const ePos = $('rPos'), eLap = $('rLap'), eTime = $('rTime'), eLast = $('rLast'), eN = $('rcdN'), lamps = [...cd.querySelectorAll('i')];
-  let place = 0, tLb = 0, cdT = 0;
-  const kick = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
-  return {
-    reset() { place = 0; end.hidden = true; cd.hidden = false; eN.textContent = ''; lamps.forEach(l => l.className = ''); cd.className = 'hud'; eLast.textContent = ''; eLast.className = 'rx'; lb.hidden = false; },
-    count(k) {   // 3, 2, 1: se encienden las luces rojas · 0: ¡YA! (todas blancas)
-      cdT = k ? 0 : 1.1;
-      if (k) { lamps.forEach((l, j) => l.className = j < 4 - k ? 'on' : ''); eN.textContent = k; } else { lamps.forEach(l => l.className = 'go'); eN.textContent = '¡YA!'; }
-      kick(eN, 'pop'); cd.classList.toggle('go', !k);
-    },
-    lap(t, rec) { eLast.textContent = (rec ? 'RÉCORD ' : 'VUELTA ') + fmtT(t); eLast.className = 'rx' + (rec ? ' rec' : ''); kick(eLast, 'pop'); pop((rec ? '¡MEJOR VUELTA! ' : 'VUELTA ') + fmtT(t), rec ? '#ff1f3d' : '#fff'); },
-    end(d) {
-      const win = d.place === 1;
-      end.innerHTML = `<small>META · ゴール</small><b class="${win ? 'w' : ''}">${d.place}<i>º</i></b><p>${win ? '¡VICTORIA!' : d.place <= 3 ? 'PODIO' : 'PUESTO ' + d.place}</p>`
-        + `<div class="md">${d.medal ? `<i style="background:${MEDAL_C[d.medal]}">${MEDAL[d.medal]}${d.newMedal ? ' · ¡NUEVA!' : ''}</i>` : '<i class="no">SIN MEDALLA</i>'}<small>ORO ${fmtT(d.mt[0])} · PLATA ${fmtT(d.mt[1])} · BRONCE ${fmtT(d.mt[2])}</small></div>`
-        + `<div class="tt"><span>TOTAL <b>${fmtT(d.total)}</b>${d.rec ? '<em>RÉCORD</em>' : ''}</span><span>MEJOR VUELTA <b>${fmtT(RACE.best)}</b>${d.lapRec ? '<em>RÉCORD</em>' : ''}</span></div><p class="k">P REPETIR · TAB CIRCUITOS</p>`;
-      end.hidden = false; kick(end, 'pop'); lb.hidden = true;
-    },
-    flash(c) { fl.style.background = `radial-gradient(circle,transparent 35%,${c}88)`; fl.style.transition = 'none'; fl.style.opacity = 1; void fl.offsetWidth; fl.style.transition = 'opacity .45s ease-out'; fl.style.opacity = 0; },
-    step(dt) {
-      if (cdT > 0) { cdT -= dt; if (cdT <= 0) cd.hidden = true; }
-      if (RACE.cd > 0 || RACE.done) { setTxt(eTime, RACE.done ? fmtT(RACE.done.total) : '0:00.0'); }
-      else setTxt(eTime, fmtT(RACE.clk - RACE.go));
-      setTxt(eLap, String(Math.min(LAPS, RACE.lapN + 1)));
-      const pl = RACE.done ? RACE.done.place : racePlace();
-      if (pl !== place) { if (place) kick(box, pl < place ? 'up' : 'down'); place = pl; setTxt(ePos, String(pl)); box.classList.toggle('p1', pl === 1); }
-      tLb -= dt; if (tLb <= 0 && !lb.hidden) {   // clasificación en directo: tú y los cuatro rivales, con la distancia al de delante
-        tLb = .25; const me = raceProg(), rows = [{ me: true, p: me, name: 'TÚ', col: '#ff1f3d' }, ...RACE.riv.list.map(r => ({ p: RACE.riv.prog(r), name: r.def.name, col: r.def.col }))].sort((a, b) => b.p - a.p);
-        lb.innerHTML = rows.map((r, j) => `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i>${j + 1} ${r.name}${j ? `<small>+${Math.max(0, Math.round(rows[0].p - r.p))} M</small>` : ''}</li>`).join('');
-      }
-    },
-    hide() { box.hidden = cd.hidden = lb.hidden = end.hidden = true; },
-  };
-})();
-function drawRaceMini() {
-  const CL = RACE.T.CL, RR = 170, sc = MMS / (2 * RR), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), o = MMS / 2, x = mmX;
-  const P = (X, Z) => { const dx = X - S.x, dz = Z - S.z; return [o + (-dx * fz + dz * fx) * sc, o - (dx * fx + dz * fz) * sc]; };
-  x.clearRect(0, 0, MMS, MMS); x.fillStyle = 'rgba(15,15,27,.78)'; x.fillRect(0, 0, MMS, MMS);
-  x.lineJoin = x.lineCap = 'round'; x.beginPath(); for (let i = 0; i <= CL.length; i += 4) { const p = CL[i % CL.length], [a, b] = P(p.x, p.z); i ? x.lineTo(a, b) : x.moveTo(a, b); }
-  x.closePath(); x.strokeStyle = '#5a5a6a'; x.lineWidth = RHW * 2 * sc + 2; x.stroke();
-  x.strokeStyle = 'rgba(242,194,48,.85)'; x.lineWidth = 1.4;
-  for (const r of rails) { x.beginPath(); r.segs.forEach((g, k) => { const [a, b] = P(g.ax, g.az); k ? x.lineTo(a, b) : x.moveTo(a, b); const [c, d] = P(g.ax + g.dx * g.len, g.az + g.dz * g.len); x.lineTo(c, d); }); x.stroke(); }
-  { const p = CL[RACE.R.startS], [a, b] = P(p.x, p.z); x.fillStyle = '#f4f4e8'; x.fillRect(a - 3, b - 3, 6, 6); }
-  for (const r of RACE.riv.list) { const [a, b] = P(r.x, r.z); x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = r.def.col; x.fill(); x.strokeStyle = '#0f0f1b'; x.lineWidth = 2; x.stroke(); }
-  x.beginPath(); x.moveTo(o, o - 7); x.lineTo(o + 5, o + 5); x.lineTo(o - 5, o + 5); x.closePath(); x.fillStyle = '#f4f4e8'; x.fill(); x.strokeStyle = '#0f0f1b'; x.lineWidth = 2; x.stroke();
-  const txt = RACE.def.name; if (mmT.textContent !== txt) mmT.textContent = txt;
-}
+// ---- interfaz de carrera y minimapa (src/race-hud.js) + piloto automático / ?autotest (src/autotest.js) ----
+const { AUTO, ATS } = createAutotest({ RACE, WORLD_CIRCUITS, K, getS: () => S, getSimT: () => simT, clearHitstop: () => { hitstop = 0; }, angDiff, medalTimes, MEDAL, raceProg, raceRespawn, raceSlow, step, record: dt => REPLAY.record(dt), raceStep, updParts, enterRace, placeAt, cutHere });
+const { RHUD, drawRaceMini } = createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S, TAU });
 // menú CIRCUITOS (TAB): los 9 circuitos con su trazado y récords; en el mapa de la ciudad va a la derecha del mapa
 const circEl = document.createElement('div'); circEl.id = 'circ'; circEl.className = 'hud box'; circEl.hidden = true; document.body.append(circEl);
 const circThumb = {};
@@ -2139,20 +1803,20 @@ setEl.addEventListener('click', e => { e.stopPropagation(); const lb = e.target.
 start.querySelector('[data-set]').addEventListener('click', e => { e.stopPropagation(); toggleSet(true); });
 start.addEventListener('click', () => { start.hidden = true; running = true; AU.init(); });
 addEventListener('keydown', e => {
-  if (PH) return;
+  if (PHOTO?.ph) return;
   if (e.code === 'KeyC' && e.target.tagName !== 'INPUT' && garageEl.hidden && !GR.on && mapEl.hidden) { toggleSet(); return; }
   if (!setEl.hidden) { if (e.code === 'Escape') toggleSet(false); return; }
-  if (e.code === 'KeyV' && RP) { recVideo(); return; }
-  if (e.code === 'KeyT' && RP) { nextFilt(); return; }
+  if (e.code === 'KeyV' && isRP()) { REPLAY.recVideo(); return; }
+  if (e.code === 'KeyT' && isRP()) { nextFilt(); return; }
   if (e.code === 'KeyG' && !running && !SEL.on) start.click();   // abrir el taller también arranca el juego
-  if (e.code === 'KeyB' && running && !RP && e.target.tagName !== 'INPUT') AU.sfx('claxon', CAR.cfg.claxon);   // claxon elegido en el taller
+  if (e.code === 'KeyB' && running && !isRP() && e.target.tagName !== 'INPUT') AU.sfx('claxon', CAR.cfg.claxon);   // claxon elegido en el taller
   if (e.code === 'KeyM') { AU.init(); const muted = AU.toggle(); if (!muted && !AU.started) { AU.started = true; AU.sfx('start'); } const k = [...document.querySelectorAll('#keys span')].find(s => s.textContent.startsWith('M ')); if (k) k.lastChild.nodeValue = muted ? ' SONIDO (OFF)' : ' SONIDO (ON)'; }
   if (e.code === 'F9' && RACE.on && running) { e.preventDefault(); if (AUTO.on) AUTO.stop(); else AUTO.start(); pop(AUTO.on ? 'PILOTO AUTOMÁTICO' : 'PILOTO MANUAL', '#fff'); return; }
   if (e.code === 'KeyH') { keysT = $('keys').classList.contains('fade') ? 0 : 99; }
-  if (e.code === 'KeyK') { LINES = LINES === 360 ? 720 : 360; resize(); }
-  if ((e.code === 'KeyL' || (e.code === 'Escape' && RP)) && running && !FLY && garageEl.hidden && !GR.on) toggleReplay();
+  if (e.code === 'KeyK') toggleLines();
+  if ((e.code === 'KeyL' || (e.code === 'Escape' && isRP())) && running && !PHOTO?.fly && garageEl.hidden && !GR.on) REPLAY.toggleReplay();
   if (!running && !SEL.on && !start.hidden && (e.code === 'KeyW' || e.code === 'Space')) start.click();
-  if (e.code === 'KeyZ' && running && !PH && !FLY && !RP && garageEl.hidden && !GR.on && mapEl.hidden) openSel(true);
+  if (e.code === 'KeyZ' && running && !PHOTO?.ph && !PHOTO?.fly && !isRP() && garageEl.hidden && !GR.on && mapEl.hidden) openSel(true);
 });
 addEventListener('resize', resize); resize();
 // voz del motor del coche montado (el taller la cambia con carChanged)
@@ -2208,119 +1872,17 @@ function garageStep(dt) {
   S.skid = hb && GR.spin > 4 ? .5 : 0;
   return true;
 }
-// ---------- repetición: últimos 10 s con cámaras de cine (L) ----------
-function fxPlay(e, on = true) {
-  if (e[1] === 'p') { if (on) spawn(e[2], e[3], e[4].clone(), e[5], e[6], e[7]); }
-  else if (e[1] === 's') skSet(e[2], on ? e[3] : ZERO);
-  else if (e[1] === 'c' || e[1] === 'C') { const b = (e[1] === 'c') === on; e[2].broken = b; e[2].g.visible = !b; }   // cartel roto (c) o repuesto (C)
-  else { const BK = AIR.on ? AIR.A.brk : CITY.brk;   // rompibles del mapa en el que estás
-    if (e[1] === 'B') { if (on) BK.fix(e[2]); else BK.smash(e[2]); }   // jarrón repuesto
-    else if (on) BK.smash(e[2]); else BK.fix(e[2]); }
-}
-function fxRewind() { clearParts(); for (let i = FXL.length - 1; i >= 0; i--) fxPlay(FXL.at(i), false); RP.fi = 0; }   // deja el mundo como al principio de la repetición
-function fxTo(t) { while (RP.fi < FXL.length && FXL.at(RP.fi)[0] <= t) fxPlay(FXL.at(RP.fi++)); }
-function record(dt) {
-  simT += dt; const fw = wheels.find(w => w.front);
-  REC.push([simT, car.position.x, car.position.y, car.position.z, car.rotation.y, tilt.rotation.x, tilt.rotation.y, tilt.rotation.z, body.scale.x, body.scale.y, body.scale.z, body.position.y, wheels[0].sp.rotation.x, fw ? fw.piv.rotation.y : 0, tailM.color.getHex(), worldSnap(), S.chK, S.chute ? S.chute.t : 0]);
-  REC.dropWhile(r => r[0] < simT - 10);
-  const t0 = REC.first()[0]; FXL.dropWhile(e => e[0] < t0);
-}
-// lo que se mueve en el mundo también se graba (si no, en la repetición el jefe, el tráfico o los rivales se quedan quietos y el coche flota)
-function worldSnap() {
-  if (RACE.on) { const a = []; for (const r of RACE.riv.list) { const c = r.C.car, t = r.C.tilt; a.push(c.position.x, c.position.y, c.position.z, c.rotation.y, t.rotation.x, t.rotation.y, t.rotation.z, r.sh.position.x, r.sh.position.y, r.sh.position.z); } a.race = true; return a; }
-  if (AIR.on) { const a = []; AIR.J.snap(a); a.air = true; return a; }
-  const a = [BOSS.x, BOSS.z, BOSS.yaw, BOSS.ph, CRANE ? CRANE.th : 0];
-  for (const B of BENDS) a.push(B.e); for (const p of EX.pops) a.push(p.k);
-  for (const c of TRAFFIC.cars) a.push(c.g.position.x, c.g.position.z, c.g.rotation.y);
-  LOC.snap(a);
-  return a;
-}
-function applyWorld(w) {
-  if (!w) return;
-  if (w.race) { if (RACE.on) RACE.riv.list.forEach((r, i) => { const o = i * 10; r.C.car.position.set(w[o], w[o + 1], w[o + 2]); r.C.car.rotation.y = w[o + 3]; r.C.tilt.rotation.set(w[o + 4], w[o + 5], w[o + 6]); r.sh.position.set(w[o + 7], w[o + 8], w[o + 9]); }); return; }
-  if (w.air) { if (AIR.on) AIR.J.show(w, 0); return; }
-  if (RACE.on || AIR.on) return;
-  BOSS.g.position.set(w[0], 0, w[1]); BOSS.g.rotation.y = w[2]; for (const L of BOSS.legs) L.lg.rotation.x = Math.sin(w[3] + L.off) * .4;
-  if (CRANE) CRANE.head.rotation.y = w[4];
-  let i = 5; for (const B of BENDS) B.set(smooth(w[i++])); for (const p of EX.pops) p.g.scale.y = w[i++];
-  for (const c of TRAFFIC.cars) { c.g.position.set(w[i], 0, w[i + 1]); c.g.rotation.y = w[i + 2]; i += 3; }
-  LOC.show(w, i);
-}
-function applyRec(f) {
-  applyWorld(f[15]);
-  car.position.set(f[1], f[2], f[3]); car.rotation.y = f[4]; tilt.rotation.set(f[5], f[6], f[7]); body.scale.set(f[8], f[9], f[10]); body.position.y = f[11];
-  for (const w of wheels) { w.sp.rotation.x = f[12]; if (w.front) w.piv.rotation.y = f[13]; } tailSet(f[14] === TAIL_BRK); chuteVis(f[16] || 0, f[17] || 0);
-  const sh = groundH(f[1], f[3], f[2] + .6); shadow.position.set(f[1], sh + .05, f[3]); shadow.rotation.z = f[4]; const hk = clamp(1 - (f[2] - sh) / 12, .3, 1); shadow.scale.setScalar(.7 + hk * .3); shadow.material.opacity = .32 * hk;
-}
-function anchorAt() {   // trípode: donde estará el coche dentro de 1,3 s, a un lado de la trayectoria
-  let j = RP.i; while (j < REC.length - 1 && REC.at(j)[0] < RP.t + 1.3) j++;
-  const f = REC.at(j), c = Math.cos(f[4]), s = Math.sin(f[4]);
-  RP.anchor = V(f[1] - c * 7 * RP.side, f[2] + 1.6, f[3] + s * 7 * RP.side); RP.aimP = V(f[1], f[2] + .8, f[3]);
-}
-function shotCam(f) {
-  const p = V(f[1], f[2] + .8, f[3]), fx = Math.sin(f[4]), fz = Math.cos(f[4]);
-  let cp, fov = 55, k = 1;
-  if (RP.shot === 0) { cp = RP.anchor.clone(); fov = 45; }   // trípode fijo junto a la trayectoria
-  else if (RP.shot === 1) { const up = f[2] - groundH(f[1], f[3], f[2] + .6) > .6 ? 1 : 0; cp = p.clone().add(V(-fx * 5 - fz * 1.4 * RP.side, -.3 + up, -fz * 5 + fx * 1.4 * RP.side)); fov = 78; k = RP.dt * 6; }   // persecución a ras de suelo (en barra, a un lado para no meterse en ella)
-  else if (RP.shot === 2) { const a = RP.a + RP.st * .7; cp = p.clone().add(V(Math.sin(a) * 8, 2.2, Math.cos(a) * 8)); }   // órbita
-  else if (RP.shot === 3) { cp = p.clone().add(V(-fz * 3 * RP.side, 16, -fx * 3 - fz * 4)); fov = 50; k = RP.dt * 4; }   // cenital
-  else { cp = p.clone().add(V(-fz * 6 * RP.side + fx * 2, .2, fx * 6 * RP.side + fz * 2)); fov = 60; k = RP.dt * 5; }   // travelling lateral
-  return { p, cp, fov, k };
-}
-function newShot() {
-  RP.shot = (RP.shot + 1 + (Math.random() < .3 ? 1 : 0)) % 5; RP.st = 0; RP.side = Math.random() < .5 ? -1 : 1; RP.a = rnd(0, TAU); RP.cut = true;
-  anchorAt();
-  // si el plano nace tapado (edificio, torre, barco...), prueba el otro lado y, si tampoco, el cenital
-  for (let n = 0; n < 2; n++) {
-    const { p, cp } = shotCam(REC.at(RP.i)); camNear(p.x, p.z, 26);
-    if (segHit(p, cp) >= 1 && (RP.shot !== 0 || segHit(RP.aimP, RP.anchor) >= 1)) return;
-    if (n === 0) { RP.side *= -1; RP.a += Math.PI; anchorAt(); } else RP.shot = 3;
-  }
-}
-function replayStep(dt) {
-  RP.t += dt; RP.st += dt; RP.dt = dt;
-  if (VREC) { if (RP.t > VREC.end) stopVideo(false); else rpLabel(); }
-  if (RP.t > REC.last()[0]) { RP.t = REC.first()[0]; RP.i = 0; fxRewind(); newShot(); }
-  fxTo(RP.t);
-  while (RP.i < REC.length - 1 && REC.at(RP.i + 1)[0] <= RP.t) RP.i++;
-  if (RP.st > 2.6) newShot();
-  const f = REC.at(RP.i); applyRec(f);
-  let { p, cp, fov, k } = shotCam(f);
-  if (RP.cut) { k = 1; RP.cut = false; }
-  camera.position.lerp(cp, Math.min(1, k)); camera.position.y = Math.max(camera.position.y, groundH(camera.position.x, camera.position.z, camera.position.y) + .4);
-  camNear(p.x, p.z, camera.position.distanceTo(p) + 2); pullIn(p, camera.position);   // nunca dentro de un edificio ni detrás de una pared
-  camera.lookAt(p); camera.fov = fov; camera.updateProjectionMatrix(); sky.position.copy(camera.position); post.uniforms.uVig.value = .35;
-}
-// ---------- exportar la repetición a vídeo (V): lienzo + mezcla de audio → mp4/webm descargable ----------
-let VREC = null;
-function rpLabel() { $('rpl').textContent = VREC ? '● GRABANDO ' + Math.round(clamp((RP.t - REC.first()[0]) / (VREC.end - REC.first()[0]), 0, 1) * 100) + '%' : '● REPETICIÓN'; $('rpx').innerHTML = VREC ? 'L · CANCELAR' : 'T · FILTRO &nbsp; V · GUARDAR VÍDEO &nbsp; L · SALIR'; }
-function recVideo() {
-  if (!RP || VREC) return;
-  if (!window.MediaRecorder || !canvas.captureStream) { $('rpl').textContent = '● TU NAVEGADOR NO PUEDE GRABAR'; return; }
-  AU.init();
-  const vs = canvas.captureStream(30), as = AU.recStream(), st = new MediaStream([...vs.getVideoTracks(), ...(as ? as.getAudioTracks() : [])]);
-  const mt = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
-  let mr; try { mr = new MediaRecorder(st, mt ? { mimeType: mt, videoBitsPerSecond: 8e6 } : {}); } catch (e) { $('rpl').textContent = '● NO SE PUDO GRABAR'; return; }
-  const ch = [], rec = VREC = { mr, end: REC.last()[0], cancel: false };
-  mr.ondataavailable = e => { if (e.data.size) ch.push(e.data); };
-  mr.onstop = () => {
-    vs.getTracks().forEach(t => t.stop());
-    if (rec.cancel || !ch.length) return;
-    const type = (mr.mimeType || mt || 'video/webm').split(';')[0], ext = type.includes('mp4') ? 'mp4' : 'webm', d = new Date(), p2 = n => String(n).padStart(2, '0');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(ch, { type })); a.download = `drift-flip-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.${ext}`;
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  };
-  RP.t = REC.first()[0]; RP.i = 0; RP.shot = -1; fxRewind(); newShot();   // graba la repetición entera desde el principio
-  mr.start(250); AU.sfx('ui', 'save'); rpLabel();
-}
-function stopVideo(cancel) { if (!VREC) return; VREC.cancel = cancel; if (VREC.mr.state !== 'inactive') VREC.mr.stop(); VREC = null; if (RP) rpLabel(); }
-function toggleReplay() {
-  if (RP) { stopVideo(true); clearParts(); for (let i = RP.fi; i < FXL.length; i++) if (FXL.at(i)[1] !== 'p') fxPlay(FXL.at(i)); RP = null; FILT = -1; setLook(homeLook()); AU.sfx('replayOut'); document.body.classList.remove('replay'); $('rp').hidden = true; for (const k in pressed) pressed[k] = false; if (REC.length) applyRec(REC.last()); syncPrevPose(); return; }
-  if (REC.length < 30) return;
-  RP = { t: REC.first()[0], i: 0, shot: -1, st: 0, dt: 0, fi: 0 }; fxRewind(); newShot(); document.body.classList.add('replay'); $('rp').hidden = false; rpLabel(); FILT = -1; setLook(homeLook());
-  AU.sfx('replayIn');
-}
-// estado para el sonido: coche (o la repetición) + oyente (cámara) + barrio y emisores del mundo
+// ---------- repetición y exportación a vídeo (src/replay.js) ----------
+REPLAY = createReplay({
+  REC, FXL, canvas, camera, sky, post, pressed, V, clamp, rnd, TAU, groundH, camNear, segHit, pullIn,
+  clearParts, spawn, skSet, ZERO, getBrk: () => MODES.active().brk,
+  worldSnap: () => MODES.active().snapWorld(),
+  applyWorld: w => MODES.active().applyWorld(w),
+  getCarNodes: () => ({ car, tilt, body, wheels, tailM, shadow }),
+  tailSet, TAIL_BRK, chuteVis, getS: () => S, getSimT: () => simT, addSimT: dt => (simT += dt),
+  AU, homeLook, setLook, resetFilt, syncPrevPose, $,
+});
+// estado para el sonido: coche (o la repetición) + oyente (cámara) + modo activo (WorldMode)
 const _cd = new THREE.Vector3();
 function audioFrame(dt) {
   const garage = !garageEl.hidden || GR.on, spd = Math.hypot(S.vx, S.vz), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
@@ -2329,20 +1891,16 @@ function audioFrame(dt) {
   const c = { spd: garage ? 0 : spd, vf: S.vx * fx + S.vz * fz, thr: !!(K.KeyW || K.ArrowUp), grounded: S.grounded, grind: !!S.grind, wall: !!S.wall, slipping: !!S.slipping, boost: S.boost, garage, spin: GR.spin,
     skid: S.skid || 0, gMat: S.grind ? railMat(S.grind.r) : 0, gSpd: S.grind ? S.grind.spd : 0, gSlide: S.grind && S.grind.slide, wallSpd: S.wall ? S.wall.spd : 0,
     rot: Math.min(1, tk + (S.grounded || S.grind || S.wall || garage ? 0 : Math.abs(S.w) / 6) + (S.vflip ? .3 : 0)), air: !S.grounded && !S.grind && !S.wall && !garage, balT: bm ? clamp((Math.abs(bm.bal) - .55) / .45, 0, 1) : 0, draft: RACE.on ? Math.max(RACE.draft > 0 ? clamp(RACE.draft / 1.3, 0, 1) : 0, RACE.gust || 0) : 0 };
-  camera.getWorldDirection(_cd); const P = car.position, L = camera.position;
+  camera.getWorldDirection(_cd); const P = car.position, L = camera.position, md = MODES.active();
   const holo = [[WORLD - P.x, WORLD, P.z], [WORLD + P.x, -WORLD, P.z], [WORLD - P.z, P.x, WORLD], [P.z + 470, P.x, -470]].sort((p, q) => p[0] - q[0])[0];   // muro del límite más cercano
-  let ringPos = null; const rn = !RACE.on && !AIR.on && railNear(RING, L.x, L.z); if (rn && rn.d < 140) ringPos = { x: rn.x, y: rn.h, z: rn.z };
-  const env = { lx: L.x, ly: L.y, lz: L.z, lfx: _cd.x, lfz: _cd.z, cx: P.x, cy: P.y + .6, cz: P.z, replay: !!RP, frozen: garage || hitstop > 0, garage,
-    dist: RACE.on || AIR.on ? 'centro' : districtOf(L.x, L.z), sea: RACE.on || AIR.on ? 0 : clamp((-SOUTH_LIMIT + 60 - L.z) / 60, 0, 1), ring: !!(S.grind && S.grind.r.sky), ringPos,
-    holo: RACE.on ? null : { x: holo[1], y: P.y + 2, z: holo[2], d: holo[0] },
-    traffic: RACE.on ? RACE.riv.list.map(r => ({ x: r.x, z: r.z, v: r.v, tow: false })) : AIR.on ? [] : TRAFFIC.cars.map(t => ({ x: t.g.position.x, z: t.g.position.z, v: t.v, tow: !!t.surf })),
-    crane: !RACE.on && !AIR.on && CRANE && (() => { const [x, y, z] = magPos(CRANE.th); return { x, y, z, ready: CRANE.cd <= 0, swing: S.mag ? 1 : 0 }; })(),
-    boss: RACE.on || AIR.on ? { x: 1e4, z: 1e4 } : { x: BOSS.x, z: BOSS.z }, music: true, mult: S.combo ? S.combo.mult : 0 };
-  AU.update(dt, c, env, RP ? RP.t : simT);
+  const env = { lx: L.x, ly: L.y, lz: L.z, lfx: _cd.x, lfz: _cd.z, cx: P.x, cy: P.y + .6, cz: P.z, replay: isRP(), frozen: garage || hitstop > 0, garage,
+    holo: md.isRace ? null : { x: holo[1], y: P.y + 2, z: holo[2], d: holo[0] },
+    ...md.audioEnv(L, S, magPos), music: true, mult: S.combo ? S.combo.mult : 0 };
+  AU.update(dt, c, env, REPLAY.state ? REPLAY.state.t : simT);
 }
 // ================= EXTRAS: rampas hidráulicas, carteles rompibles, letras D-R-I-F-T-F-L-I-P y modo foto =================
 // (var: reset() los consulta antes de que exista este bloque)
-var EX = null, PH = null;
+var EX = null;
 // cartel rompible en el aire (los de la ciudad y los del aeropuerto): p = { x, y, z, yaw, sc?, col?, ci? }
 const SIGN_SC = [[0xd83a4a, 0xf4f4e8], [0x3a8ae8, 0xf2c230], [0x5ad06a, 0x0f0f1b], [0xe86a8a, 0xf4f4e8], [0xf2c230, 0x0f0f1b]];
 function makeSign(p, i, grp) {
@@ -2355,7 +1913,7 @@ function makeSign(p, i, grp) {
 // ================= LOCURAS 2 (src/locuras2.js): puente levadizo, ballena, dirigible, monorraíl, torre giratoria y barrio pinball =================
 seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors: CITY.anchors, addCombo, showTrick, pop,
   sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S });
-const inWater = (x, z) => RACE.on ? RACE.T.water(x, z) : !AIR.on && LOC.water(x, z);   // mar y canal del puerto · agua de los circuitos
+const inWater = (x, z) => MODES.active().waterAt(x, z);   // mar y canal del puerto · agua de los circuitos
 function extrasReset() { if (!EX) return; for (const s of [...EX.signs, ...AIR.signs]) if (s.broken) { s.broken = false; s.g.visible = true; } }
 seedAt('g:ex'); EX = (() => {
   const busy = (x, z, r) => boxes.some(b => Math.abs(b.x - x) < b.hw + r && Math.abs(b.z - z) < b.hd + r)
@@ -2432,17 +1990,20 @@ bake(cityWorld, { geo: BOX, chunk: 160 });
 Math.random = RAND;   // mundo terminado: a partir de aquí (chispas, sonidos, tráfico...) vuelve el azar normal
 for (const g of [...cones.map(c => c.g), ...EX.signs.map(s => s.g), ...EX.pops.map(p => p.g), BOSS.g, ...BOSS.legs.map(L => L.lg), ...(CRANE ? [CRANE.head] : [])]) bake(g, { geo: BOX });
 
+const MODES = createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini });
+
 function extrasStep(dt, spd) {
-  if (RACE.on) return;
+  const md = MODES.active();
+  if (md.isRace) return;
   // rampas hidráulicas
-  if (!AIR.on) for (const p of EX.pops) {
+  if (md.hasPops) for (const p of EX.pops) {
     const d = Math.hypot(S.x - p.x, S.z - p.z), up = d < 48;
     const k = clamp(p.k + (up ? 2.2 : -1.2) * dt, .05, 1);
     if (up && !p.up && k > .1) { AU.sfx('magGrab', p.x, 1, p.z); p.up = true; } else if (!up && k < .1) p.up = false;
     if (k !== p.k) { p.k = k; p.s.H = 2.8 * k; p.g.scale.y = k; }
   }
   // carteles: se rompen al atravesarlos y suman al combo
-  for (const s of (AIR.on ? AIR.signs : EX.signs)) {
+  for (const s of md.signs) {
     if (s.broken) { if (simT - s.t > 30 && Math.hypot(S.x - s.x, S.z - s.z) > 80) { s.broken = false; s.g.visible = true; FXL.push([simT, 'C', s]); } continue; }
     const dx = S.x - s.x, dz = S.z - s.z, a = dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw), l = dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw);
     if (Math.abs(a) > 1.6 || Math.abs(l) > 3.2 * s.sc || Math.abs(S.y + .7 - s.y) > 2.2 * s.sc || spd < 4) continue;
@@ -2452,7 +2013,7 @@ function extrasStep(dt, spd) {
     for (let i = 0; i < 26 * s.sc; i++) spawn(s.cols[i % 2], V(s.x + rnd(-2.2, 2.2) * s.sc, s.y + rnd(-1.1, 1.1) * s.sc, s.z), V(S.vx * rnd(.3, .8) + rnd(-5, 5), rnd(2, 8), S.vz * rnd(.3, .8) + rnd(-5, 5)), rnd(.9, 1.5), rnd(.25, .55), { g: 26 });
   }
   // letras
-  if (!AIR.on) for (const L of EX.letters) {
+  if (md.hasLetters) for (const L of EX.letters) {
     if (EX.got.has(L.i)) continue;
     if (L.cat && !S.mag && !S.cat && L.key !== CRANE.n) { L.key = CRANE.n; const q = catSpot(CRANE.cat[CRANE.n % CRANE.cat.length]); L.x = q.x; L.y = q.y; L.z = q.z; L.m.position.set(q.x, q.y, q.z); }   // sigue al próximo destino de la grúa
     L.m.position.y = L.y + Math.sin(simT * 3 + L.i) * .25;
@@ -2464,90 +2025,12 @@ function extrasStep(dt, spd) {
   }
 }
 
-// ---------- modo foto (F): todo se congela, cámara libre alrededor del coche y guardar PNG ----------
-const phEl = $('ph');
-function togglePhoto(on = !PH) {
-  if (on) {
-    if (!running || RP || FLY || !garageEl.hidden || GR.on || !mapEl.hidden || !setEl.hidden) return;
-    const dx = camera.position.x - car.position.x, dz = camera.position.z - car.position.z;
-    PH = { yaw: Math.atan2(dx, dz), pitch: .22, dist: clamp(Math.hypot(dx, dz), 4, 30), ptr: new Map(), pd: 0, snap: false };
-  } else PH = null;
-  if (!RP) FILT = -1; setLook(PH || RP ? filtLook() : homeLook());
-  document.body.classList.toggle('photo', !!PH); phEl.hidden = !PH;
-  for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
-  AU.sfx('ui', on ? 'open' : 'close');
-}
-function photoCam(dt) {
-  const r = dt * 1.6;
-  if (K.ArrowLeft || K.KeyA) PH.yaw -= r; if (K.ArrowRight || K.KeyD) PH.yaw += r;
-  if (K.ArrowUp || K.KeyW) PH.dist = Math.max(2.5, PH.dist - dt * 8); if (K.ArrowDown || K.KeyS) PH.dist = Math.min(40, PH.dist + dt * 8);
-  if (K.KeyQ) PH.pitch = Math.min(1.45, PH.pitch + r * .6); if (K.KeyE) PH.pitch = Math.max(-.3, PH.pitch - r * .6);
-  const t = car.position, cp = Math.cos(PH.pitch), cx = t.x + Math.sin(PH.yaw) * cp * PH.dist, cz = t.z + Math.cos(PH.yaw) * cp * PH.dist;
-  camera.position.set(cx, Math.max(groundH(cx, cz, t.y + 1) + .3, t.y + .8 + Math.sin(PH.pitch) * PH.dist), cz); camera.lookAt(t.x, t.y + .8, t.z); sky.position.copy(camera.position);
-}
-canvas.style.touchAction = 'none';
-canvas.addEventListener('pointerdown', e => { if (!PH) return; PH.ptr.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); PH.pd = 0; });
-canvas.addEventListener('pointermove', e => {
-  if (!PH || !PH.ptr.has(e.pointerId)) return; const [px, py] = PH.ptr.get(e.pointerId); PH.ptr.set(e.pointerId, [e.clientX, e.clientY]);
-  if (PH.ptr.size === 1) { PH.yaw -= (e.clientX - px) * .008; PH.pitch = clamp(PH.pitch + (e.clientY - py) * .006, -.3, 1.45); return; }
-  const [a, b] = [...PH.ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (PH.pd) PH.dist = clamp(PH.dist * PH.pd / d, 2.5, 40); PH.pd = d;   // pellizco: zoom
-});
-for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, e => { if (PH) { PH.ptr.delete(e.pointerId); PH.pd = 0; } });
-canvas.addEventListener('wheel', e => { if (PH) PH.dist = clamp(PH.dist * (1 + Math.sign(e.deltaY) * .1), 2.5, 40); }, { passive: true });
-phEl.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'snap') PH.snap = true; else if (b.dataset.a === 'filt') nextFilt(); else togglePhoto(false); });
-$('rpf').addEventListener('click', e => { e.stopPropagation(); if (RP) nextFilt(); });
-addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT') return;
-  if (PH && e.code === 'KeyT') nextFilt(); else if (e.code === 'KeyF') togglePhoto(); else if (PH && e.code === 'Escape') togglePhoto(false); else if (PH && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); PH.snap = true; }
-});
-function savePhoto() {   // se llama justo después de pintar el fotograma: copia el lienzo escalado sin suavizar (píxel nítido)
-  const k = Math.max(1, Math.ceil(1080 / canvas.height)), c = document.createElement('canvas'); c.width = canvas.width * k; c.height = canvas.height * k;
-  const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(canvas, 0, 0, c.width, c.height);
-  x.font = 16 * k + "px 'Dela Gothic One', sans-serif"; x.textAlign = 'right'; x.fillStyle = '#0f0f1b'; x.fillText('DRIFT FLIP', c.width - 12 * k, c.height - 10 * k); x.fillStyle = '#d83a4a'; x.fillText('DRIFT FLIP', c.width - 12 * k, c.height - 12 * k);
-  phEl.classList.remove('fl'); void phEl.offsetWidth; phEl.classList.add('fl'); AU.sfx('ui', 'save');
-  c.toBlob(b => {
-    const name = 'driftflip-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.png', f = new File([b], name, { type: 'image/png' });
-    const dl = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
-    if (document.body.classList.contains('touch') && navigator.canShare?.({ files: [f] })) navigator.share({ files: [f] }).catch(e => e.name !== 'AbortError' && dl()); else dl();
-  }, 'image/png');
-}
-
-// ---------- modo volar (debug, N): cámara libre para ver el escenario; el coche se queda congelado ----------
-// WASD mover · E/Espacio subir · Q/Ctrl bajar · Mayús turbo · flechas o ratón (clic = capturar) mirar · rueda = velocidad · N/Esc salir
-let FLY = null;
-function toggleFly(on = !FLY) {
-  if (on) {
-    if (!running || RP || PH || !garageEl.hidden || GR.on || !mapEl.hidden || !setEl.hidden) return;
-    const d = camera.getWorldDirection(V(0, 0, 0));
-    FLY = { yaw: Math.atan2(-d.x, -d.z), pitch: Math.asin(clamp(d.y, -1, 1)), speed: 40 };
-    scene.fog.far = 4000; scene.fog.near = 1500; camera.far = 6000; camera.updateProjectionMatrix();
-  } else {
-    FLY = null; if (document.pointerLockElement) document.exitPointerLock();
-    camera.far = 2000; camera.updateProjectionMatrix(); setLook(homeLook()); camPos.copy(camera.position);
-  }
-  for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
-  pop(on ? 'MODO VOLAR · N para salir' : 'MODO VOLAR OFF', '#fff');
-}
-function flyCam(dt) {
-  const r = dt * 1.8;
-  if (K.ArrowLeft) FLY.yaw += r; if (K.ArrowRight) FLY.yaw -= r;
-  if (K.ArrowUp) FLY.pitch += r * .7; if (K.ArrowDown) FLY.pitch -= r * .7;
-  FLY.pitch = clamp(FLY.pitch, -1.55, 1.55);
-  const v = FLY.speed * (K.ShiftLeft || K.ShiftRight ? 4 : 1) * dt, sy = Math.sin(FLY.yaw), cy = Math.cos(FLY.yaw);
-  const f = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), s = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0), u = (K.KeyE || K.Space ? 1 : 0) - (K.KeyQ || K.ControlLeft ? 1 : 0);
-  const cp = Math.cos(FLY.pitch), P = camera.position;
-  P.x += (-sy * cp * f + cy * s) * v; P.z += (-cy * cp * f - sy * s) * v; P.y += (Math.sin(FLY.pitch) * f + u) * v;
-  P.y = Math.max(P.y, groundH(P.x, P.z, P.y) + .5);
-  camera.rotation.set(FLY.pitch, FLY.yaw, 0, 'YXZ');
-  if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); }
-  sky.position.copy(P);
-}
-canvas.addEventListener('click', () => { if (FLY && !document.pointerLockElement) canvas.requestPointerLock?.(); });
-addEventListener('mousemove', e => { if (!FLY || document.pointerLockElement !== canvas) return; FLY.yaw -= e.movementX * .0025; FLY.pitch = clamp(FLY.pitch - e.movementY * .0025, -1.55, 1.55); });
-canvas.addEventListener('wheel', e => { if (FLY) FLY.speed = clamp(FLY.speed * (e.deltaY < 0 ? 1.2 : 1 / 1.2), 2, 600); }, { passive: true });
-addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT') return;
-  if (e.code === 'KeyN') toggleFly(); else if (FLY && e.code === 'Escape' && !document.pointerLockElement) toggleFly(false);
+// ---------- modo foto (F) y modo volar (N) (src/photo.js) ----------
+PHOTO = createPhoto({
+  canvas, phEl: $('ph'), rpfEl: $('rpf'), scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH,
+  AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop,
+  canOpen: () => running && !isRP() && garageEl.hidden && !GR.on && mapEl.hidden && setEl.hidden,
+  isReplay: isRP,
 });
 
 // ================= AEROPUERTO (src/airport.js): segundo mapa, escena aparte (como CIRCUITOS) que se monta la primera vez que se elige =================
@@ -2631,11 +2114,11 @@ addEventListener('resize', fitSel);
 selEl.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
   const n = SELI.length; if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') SEL.confirm(); else if (a === 'back') SEL_BACK(); });
 function openSel(back = false) {
-  running = false; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
+  running = false; circEl.hidden = true; mapEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
   selEl.hidden = false; requestAnimationFrame(fitSel); selEl.classList.toggle('back', back); selFl.classList.remove('go'); document.body.classList.add('sel'); start.hidden = true;
   scene.fog.near = 420; scene.fog.far = 1500; SEL.open(MAP_ID, { back }); AU.sfx('ui', 'open');
 }
-function closeSel() { for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; SEL.close(); selEl.hidden = true; document.body.classList.remove('sel'); setLook(LOOK); camera.fov = 62; camera.updateProjectionMatrix(); }
+function closeSel() { for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; SEL.close(); selEl.hidden = true; document.body.classList.remove('sel'); setLook(RND.getLook()); camera.fov = 62; camera.updateProjectionMatrix(); }
 function SEL_BACK() { closeSel(); running = true; }
 SEL.onBack = SEL_BACK;
 const selPick = id => {
@@ -2696,12 +2179,13 @@ function interpPose(a) {
 function frame(now) {
   if (ATS.run) { ATS.frame(); last = now; requestAnimationFrame(frame); return; }   // ?autotest: solo simulación, sin dibujar
   const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;   // el primer rAF puede llegar con un now anterior a last
+  const rp = isRP(), ph = PHOTO.ph, fly = PHOTO.fly, md = MODES.active();
   if (SEL.on) { physAcc = 0; prevP.ok = false; selStep(dt); }   // mapa del mundo: islas, cámara propia
   else if (running) {
     keysT += dt; const kf = keysT > 8; if (elKeys._f !== kf) { elKeys._f = kf; elKeys.classList.toggle('fade', kf); }
-    if (RP) { physAcc = 0; prevP.ok = false; replayStep(dt); }
-    else if (PH) { physAcc = 0; photoCam(dt); }   // modo foto: todo congelado
-    else if (FLY) { physAcc = 0; flyCam(dt); }   // modo volar (debug): coche congelado, cámara libre
+    if (rp) { physAcc = 0; prevP.ok = false; REPLAY.replayStep(dt); }
+    else if (ph) { physAcc = 0; PHOTO.photoCam(dt); }   // modo foto: todo congelado
+    else if (fly) { physAcc = 0; PHOTO.flyCam(dt); }   // modo volar (debug): coche congelado, cámara libre
     else if (hitstop > 0 && garageEl.hidden && !GR.on) { physAcc = 0; hitstop -= dt; }   // hitstop: todo congelado un instante
     else if (!mapEl.hidden || !setEl.hidden) { physAcc = 0; /* mapa o ajustes abiertos: pausa */ }
     else if ((!garageEl.hidden || GR.on) && garageStep(dt)) { physAcc = 0; prevP.ok = false; }
@@ -2712,7 +2196,7 @@ function frame(now) {
         savePrevPose();
         if (AUTO.on) AUTO.drive(FIXED_DT);
         const sd = raceSlow(FIXED_DT);
-        step(sd); record(sd);
+        step(sd); REPLAY.record(sd);
         if (RACE.on) raceStep(sd, FIXED_DT); else nav(sd);
         if (teleported) { teleported = false; syncPrevPose(); break; }
         snapCurPose();
@@ -2721,24 +2205,26 @@ function frame(now) {
       }
       interpPose(physAcc / FIXED_DT);
     }
-    if (!RP && !IS_TOUCH) { miniT -= dt; if (miniT <= 0) { miniT = .033; RACE.on ? drawRaceMini() : drawMini(); } }
+    if (!rp && !IS_TOUCH) { miniT -= dt; if (miniT <= 0) { miniT = .033; md.drawMini(); } }
   }
   else { physAcc = 0; prevP.ok = false; camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, .8, S.z); car.position.set(S.x, 0, S.z); sky.position.copy(camera.position); }
-  if (!RP && !PH && !(hitstop > 0) && !RACE.on && !SEL.on) { if (AIR.on) AIR.J.update(dt, running && garageEl.hidden && !GR.on); else { TRAFFIC.update(dt, running ? S : null); loco(dt, running && garageEl.hidden && !GR.on); } }
-  if (RACE.on && !RP && !PH && !(hitstop > 0) && mapEl.hidden && setEl.hidden && running && garageEl.hidden && !GR.on) {
+  if (!rp && !ph && !(hitstop > 0) && !md.isRace && !SEL.on) md.updateWorld(dt, running ? S : null, running && garageEl.hidden && !GR.on);
+  if (md.isRace && !rp && !ph && !(hitstop > 0) && mapEl.hidden && setEl.hidden && running && garageEl.hidden && !GR.on) {
     const rdt = RACE.slow > 0 ? dt * .3 : dt; RACE.t += rdt;
     if (RACE.cd <= 0) RACE.riv.update(rdt, { x: S.x, z: S.z, p: raceProg(), on: RACE.go !== null && !RACE.done });
     for (const f of RACE.R.anim) f(RACE.t, rdt, RACE.riv.list);   // lo que se mueve en el circuito (hipopótamos, ñus, globos, tranvía…)
   }
-  updParts(PH || (hitstop > 0 && !RP) ? 0 : RACE.slow > 0 ? dt * .3 : dt);
+  updParts(ph || (hitstop > 0 && !rp) ? 0 : RACE.slow > 0 ? dt * .3 : dt);
   carFx(dt);
   if (running) audioFrame(dt);
   poolStep();
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
   present();
-  if (PH && PH.snap) { PH.snap = false; savePhoto(); }
+  if (ph && ph.snap) { ph.snap = false; PHOTO.savePhoto(); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__dbg = { ATS, AUTO, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PH; }, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return RP; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU };
+if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+  window.__dbg = { MODES, ATS, AUTO, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU };
+}
 if (/[?&]autotest/.test(location.search)) { closeSel(); selFirst = false; running = true; start.hidden = true; ATS.begin(); }

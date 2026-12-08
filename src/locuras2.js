@@ -3,6 +3,7 @@
 // Barras móviles: se definen en el marco local del objeto ([x, y, z], z hacia delante) y cada frame se recolocan en el mundo.
 import * as THREE from 'three';
 import { bake } from './bake.js';
+import { makeMoverRail } from './map-kit.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, smooth = t => t * t * (3 - 2 * t);
 const D2R = Math.PI / 180;
@@ -15,25 +16,7 @@ export function makeLocuras2(H) {
   const turn = (o, a) => { o.rotation.y = a; o.parent.children.at(-1).rotation.y = a; return o; };   // gira una pieza y su contorno (part() añade el contorno justo después)
 
   // ---------- barras móviles ----------
-  function moverRail(g, pts, opt = {}) {
-    railPath(pts.map(([x, y, z]) => [x, z, y]), false, true);
-    const r = rails[rails.length - 1];
-    Object.assign(r, { own: true, moving: true, dyn: true, local: pts, vx: 0, vz: 0 }, opt);
-    drawPoly(g, pts.map(([x, y, z]) => [x, z, y]), MT, opt.th || .3);
-    return r;
-  }
-  function placeRail(r, px, py, pz, yaw, dt) {
-    const c = Math.cos(yaw), s = Math.sin(yaw), L = r.local, ox = r.segs[0].ax, oz = r.segs[0].az;
-    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-    for (let i = 0; i < r.segs.length; i++) {
-      const g = r.segs[i], a = L[i], b = L[i + 1];
-      const ax = px + a[0] * c + a[2] * s, az = pz - a[0] * s + a[2] * c, bx = px + b[0] * c + b[2] * s, bz = pz - b[0] * s + b[2] * c;
-      g.ax = ax; g.az = az; g.ah = py + a[1]; g.dx = (bx - ax) / g.len; g.dz = (bz - az) / g.len;   // giro en Y + traslación: longitud y pendiente no cambian
-      x0 = Math.min(x0, ax, bx); x1 = Math.max(x1, ax, bx); z0 = Math.min(z0, az, bz); z1 = Math.max(z1, az, bz);
-    }
-    r.minx = x0 - 3.5; r.maxx = x1 + 3.5; r.minz = z0 - 3.5; r.maxz = z1 + 3.5;
-    if (dt > 0 && !r.noVel) { r.vx = (r.segs[0].ax - ox) / dt; r.vz = (r.segs[0].az - oz) / dt; }   // al saltar de ella se conserva su velocidad
-  }
+  const { moverRail, placeRail } = makeMoverRail(railPath, rails, drawPoly, MT);
   // suelos que se mueven (lomo de la ballena, techos del tren): quien está encima viaja con ellos
   const carriers = [];
   function carry(s) {
