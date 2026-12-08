@@ -282,7 +282,8 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     } },
     torre: { t: 'T', f() {
       solid(8, 22, 8, 0xd8d8d0, -12, 12); deco(8.2, 1.2, 8.2, 0xc83a2e, -12, 18, 12, 0, false); deco(8.6, .6, 8.6, 0x3a3a46, -12, 22.2, 12, 0, false);
-      { const r = rail([...arc(-12, 12, 8, 0, Math.PI * 5.5, 1.3, 20, 90), [8, 4, 11], [29, 4, 1.3]]), [hx, hz] = W(-12, 12); r.hub = { x: hx, z: hz, hw: 4 * K, r: 8 * K + 1 }; PF.exitAt = W(29, 4); }   // espiral sujeta a la torre con ménsulas ramp(-4, -8, 0, 5, 5, 1.2); chimney(22, 24, 34); crates(20, -22);
+      { const r = rail([...arc(-12, 12, 8, 0, Math.PI * 5.5, 1.3, 20, 90), [8, 4, 11], [29, 4, 1.3]]), [hx, hz] = W(-12, 12); r.hub = { x: hx, z: hz, hw: 4 * K, r: 8 * K + 1 }; PF.exitAt = W(29, 4); }   // espiral sujeta a la torre con ménsulas
+      ramp(-4, -8, 0, 5, 5, 1.2); chimney(22, 24, 34); crates(20, -22);
     } },
     grua: { t: 'T', f() {   // la grúa (mástil, pluma y electroimán) la monta game.js en este ancla
       ramp(0, -24, 0, 8, 9, 3.2, 0, [0x9a9a94, 0xe8c870]);
@@ -584,7 +585,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     if (on) a.set(orig[i].subarray(s0, s1), s0); else a.fill(0, s0, s1); if (part) P.addUpdateRange(s0, s1 - s0); P.needsUpdate = true; }); };
   const brkApi = { list, smash(o) { o.broken = true; setRange(o, false); }, fix(o) { if (o.broken) { o.broken = false; setRange(o, true); } },
     restore() { for (const g of geos) g.attributes.position.clearUpdateRanges(); for (const o of list) if (o.broken) { o.broken = false; setRange(o, true, false); } } };
-  return { M, brk: brkApi, anchors, cones, spawn, pieces, win };
+  return { M, brk: brkApi, anchors, cones, spawn, pieces, win, water };
 }
 
 // ---------- tráfico ligero: coches lentos que rodean la ciudad, se paran ante el jugador y la grúa sirve de rampa ----------

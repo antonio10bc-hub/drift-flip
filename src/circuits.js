@@ -5,7 +5,7 @@
 // pared de wallride en las curvas, valla holográfica sobre el vacío y el agua) y rellena las rectas libres con un elemento cada ~35 m.
 // Aquí va lo propio de cada circuito: su mecánica estrella, su gran momento, su atajo (K.cut, antes del decorado) y su decorado.
 
-import { makeTrack } from './race.js?v=7';
+import { makeTrack } from './race.js?v=8';
 
 const TAU = Math.PI * 2;
 
@@ -293,7 +293,7 @@ export const CIRCUITS = [
       far(K, 34, 360, 480, (x, z) => { const w = K.rnd(50, 110), h = K.rnd(20, 50); box(w, h, w * .7, 0xd8b090, x, h / 2, z, false); box(w * .9, 3, w * .6, 0xc09878, x, h + 1.5, z, false); });
       const sky = [];
       for (let k = 0; k < 16; k++) { const g = K.dyn(K.rnd(-300, 300), K.rnd(40, 110), K.rnd(-300, 300)), c = K.pick([0xd83a4a, 0xf2c230, 0x3a8ae8, 0x5ad06a, 0xff8a30, 0xb84ad8]); for (let i = 0; i < 4; i++) { const w = [5, 7, 7, 4][i]; K.part(g, w, 2, w, i % 2 ? c : 0xf4f4f4, 0, i * 2, 0, false); } K.part(g, 2, 1.2, 2, 0x8a5a3a, 0, -3, 0, false); sky.push({ g, v: K.rnd(.6, 1.6), ph: K.rnd(0, 9) }); }
-      K.anim(t => { for (const q of sky) { q.g.position.x += q.v * .016; q.g.position.y += Math.sin(t * .2 + q.ph) * .01; if (q.g.position.x > 320) q.g.position.x = -320; } });
+      K.anim((t, dt) => { for (const q of sky) { q.g.position.x += q.v * dt; q.g.position.y += Math.sin(t * .2 + q.ph) * .01; if (q.g.position.x > 320) q.g.position.x = -320; } });
     } },
 
   // ================= 6 · YUCATÁN =================

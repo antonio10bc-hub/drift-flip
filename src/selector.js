@@ -3,8 +3,8 @@
 // rodeado por su circuito en miniatura, con un cochecito dando vueltas (src/marks.js); al elegirlo, encima se dibuja el trazado como holograma.
 // Al elegir, el globo gira hasta poner delante el sitio. Todo tiene vida: nubes que orbitan, el avión y el coche de la órbita.
 import * as THREE from 'three';
-import { CIRCUITS, TRACK } from './circuits.js?v=7';
-import { isLand, coast, relief, biome } from './earth.js?v=1';
+import { CIRCUITS, TRACK } from './circuits.js?v=8';
+import { isLand, coast, relief, biome } from './earth.js?v=2';
 import { makeMarks } from './marks.js?v=2';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
@@ -30,11 +30,15 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   const dyn = (p, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); g.userData.dyn = true; p.add(g); return g; };
   const anim = [];   // funciones (t, dt) que animan cada isla
 
-  // ---------- partículas (cascada, humo, estela) ----------
-  const parts = [], PM = new Map();
+  // ---------- partículas (cascada, humo, estela): pool reutilizable sin clonar ni fugar materiales ----------
+  const parts = [], puffPool = [];
   function puff(p, x, y, z, c, s = 1.5, vy = .3) {
-    let m = PM.get(c); if (!m) PM.set(c, m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .9 }));
-    const o = new THREE.Mesh(BOX, m.clone()); o.position.set(x, y, z); o.scale.setScalar(s * .5); p.add(o); const q = { o, life: 2.4, vy, s }; parts.push(q); if (parts.length > 160) { parts[0].o.removeFromParent(); parts.shift(); } return q;
+    let q;
+    if (parts.length >= 160) { q = parts.shift(); }
+    else if (puffPool.length) { q = puffPool.pop(); q.o.visible = true; }
+    else { const o = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .9 })); p.add(o); q = { o, life: 0, vy: 0, s: 1 }; }
+    q.o.material.color.setHex(c); q.o.material.opacity = .9; q.o.position.set(x, y, z); q.o.scale.setScalar(s * .5);
+    q.life = 2.4; q.vy = vy; q.s = s; parts.push(q); return q;
   }
   // ---------- el globo: la Tierra de verdad en vóxeles (src/earth.js): mares someros junto a la costa, playas, biomas, cordilleras con nieve y polos ----------
   // La ciudad es una isla en mitad del Atlántico.
@@ -49,12 +53,12 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   };
   const globe = new THREE.Group(); root.add(globe);
   {
-    const cells = [], v = new THREE.Vector3(), BASE_A = .06;   // radio de la isla de la ciudad (en el globo, en radianes)
-    for (let x = -GR; x <= GR; x += VS) for (let y = -GR; y <= GR; y += VS) for (let z = -GR; z <= GR; z += VS) {
-      const d = Math.hypot(x, y, z); if (d > GR || d <= GR - VS * 1.05) continue;
+    const cells = [], v = new THREE.Vector3(), BASE_A = .06, GR2 = GR * GR, RIN2 = (GR - VS * 1.05) ** 2, nSpots = spots.length;   // solo se recorre la cáscara esférica (~42k celdas en vez de 1,6M)
+    const addCell = (x, y, z) => {
+      const d = Math.hypot(x, y, z); if (d > GR || d <= GR - VS * 1.05) return;
       v.set(x, y, z).divideScalar(d);
       const lat = Math.asin(v.y) / D2R, lon = Math.atan2(v.x, v.z) / D2R;
-      let near = -1, ni = 0; spots.forEach((q, i) => { const a = q.dot(v); if (a > near) { near = a; ni = i; } });
+      let near = -1, ni = 0; for (let i = 0; i < nSpots; i++) { const a = spots[i].dot(v); if (a > near) { near = a; ni = i; } }
       const ang = Math.acos(Math.min(1, near)), site = ISLANDS[ni].id;
       let land = isLand(lat, lon), c, up = 0, top = null;
       if (site === 'ciudad' && ang < BASE_A * 1.25) land = true;   // la isla de la ciudad
@@ -75,6 +79,11 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
       }
       cells.push([x, y, z, c]);
       for (let k = 1; k <= up; k++) cells.push([x + v.x * VS * k, y + v.y * VS * k, z + v.z * VS * k, k === up ? top : land ? 0x8a7a5a : 0xdde8f0]);
+    };
+    for (let x = -GR; x <= GR; x += VS) for (let y = -GR; y <= GR; y += VS) {
+      const r2 = GR2 - x * x - y * y; if (r2 < 0) continue;
+      const zMax = Math.floor(Math.sqrt(r2)), ri2 = RIN2 - x * x - y * y, zMin = ri2 > 0 ? Math.floor(Math.sqrt(ri2)) + 1 : 0;
+      for (let z = zMin; z <= zMax; z += VS) { addCell(x, y, z); if (z > 0) addCell(x, y, -z); }
     }
     const gm = new THREE.InstancedMesh(BOX, new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }), cells.length), M4 = new THREE.Matrix4(), C = new THREE.Color();
     cells.forEach(([x, y, z, c], i) => { gm.setMatrixAt(i, M4.makeScale(VS * 1.02, VS * 1.02, VS * 1.02).setPosition(x, y, z)); gm.setColorAt(i, C.setHex(c)); });
@@ -94,11 +103,14 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   const rider = dyn(orbit); bx(rider, 1.6, 1, 3, 0xff8a30, 0, .9, 0); bx(rider, 1.2, .5, 1.4, 0x2a3a5a, 0, 1.6, -.2, 0, false); bake(rider, { geo: BOX });
   const flyer = dyn(root); { const q = dyn(flyer); bx(q, 1.4, 1.4, 7, 0xf0f2f4, 0, 0, 0); bx(q, 7.5, .3, 2, 0xf0f2f4, 0, -.1, .3); bx(q, .25, 1.8, 1.4, 0xd83a4a, 0, 1.4, -3); bx(q, 3, .25, 1, 0xf0f2f4, 0, .2, -3.2); bake(q, { geo: BOX }); flyer.userData.q = q; }
   const flyAx = new THREE.Vector3(.35, 1, -.2).normalize(), flyU = new THREE.Vector3(1, -.35, 0).normalize(), flyV = new THREE.Vector3().crossVectors(flyAx, flyU);
+  const _fP = new THREE.Vector3(), _fT = new THREE.Vector3(), _fL = new THREE.Vector3();
   anim.push((t, dt) => {
     const a = t * .45; rider.position.set(Math.cos(a) * OR, 0, Math.sin(a) * OR); rider.rotation.y = -a;
-    const b = t * .28, FR = GR + 10, P = flyU.clone().multiplyScalar(Math.cos(b) * FR).addScaledVector(flyV, Math.sin(b) * FR), T = flyU.clone().multiplyScalar(-Math.sin(b)).addScaledVector(flyV, Math.cos(b));
-    flyer.position.copy(P); flyer.up.copy(P).normalize(); flyer.lookAt(P.clone().add(T).add(O));
-    if (R() < .5) puff(root, P.x - T.x * 4, P.y - T.y * 4, P.z - T.z * 4, 0xffffff, .9, .02);
+    const b = t * .28, FR = GR + 10;
+    _fP.copy(flyU).multiplyScalar(Math.cos(b) * FR).addScaledVector(flyV, Math.sin(b) * FR);
+    _fT.copy(flyU).multiplyScalar(-Math.sin(b)).addScaledVector(flyV, Math.cos(b));
+    flyer.position.copy(_fP); flyer.up.copy(_fP).normalize(); flyer.lookAt(_fL.copy(_fP).add(_fT).add(O));
+    if (R() < Math.min(1, dt * 30)) puff(root, _fP.x - _fT.x * 4, _fP.y - _fT.y * 4, _fP.z - _fT.z * 4, 0xffffff, .9, .02);
     cloudG.rotation.y = t * .03;
   });
   // ---------- sitios: monumento con su mini circuito, de pie sobre la superficie del globo, y su holograma del trazado ----------
@@ -142,7 +154,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   function step(dt) {
     st.t += dt; const t = st.t;
     for (const a of anim) a(t, dt);
-    for (let k = parts.length - 1; k >= 0; k--) { const q = parts[k]; q.life -= dt; q.o.position.y += q.vy * dt * 4; q.o.scale.setScalar(q.s * (.5 + (2.4 - q.life) * .5)); q.o.material.opacity = clamp(q.life / 2.4, 0, 1) * .9; if (q.life <= 0) { q.o.removeFromParent(); parts.splice(k, 1); } }
+    for (let k = parts.length - 1; k >= 0; k--) { const q = parts[k]; q.life -= dt; q.o.position.y += q.vy * dt * 4; q.o.scale.setScalar(q.s * (.5 + (2.4 - q.life) * .5)); q.o.material.opacity = clamp(q.life / 2.4, 0, 1) * .9; if (q.life <= 0) { q.o.visible = false; puffPool.push(q); parts[k] = parts[parts.length - 1]; parts.pop(); } }
     const cur = isl[st.i];
     globe.quaternion.slerp(faceQ(cur.I, st.go ? 0 : Math.sin(t * .22) * .05), Math.min(1, dt * (st.go ? 6 : 2.6)));
     isl.forEach((s, k) => {

@@ -1,12 +1,11 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
 import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal } from './car.js?v=18';
-import { makeAudio } from './audio.js?v=9';
-import { buildRace, makeRivals, medalTimes, HW as RHW } from './race.js?v=7';
-import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js?v=7';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=35';
-import { buildAirport, makeJumbo, AIR_ZONES, AIR_NAME, AIR_COL, AIR_CIRCUITS, airDistrictOf, RUNWAY } from './airport.js?v=2';
-import { makeSelector, ISLANDS } from './selector.js?v=12';
+import { makeAudio } from './audio.js?v=10';
+import { buildRace, makeRivals, medalTimes, HW as RHW } from './race.js?v=8';
+import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js?v=8';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=36';
+import { makeSelector, ISLANDS } from './selector.js?v=13';
 import { bake } from './bake.js?v=1';
 import { makeLocuras2 } from './locuras2.js?v=2';
 import { Grid, boxAABB, surfAABB, railAABB } from './grid.js?v=1';
@@ -40,26 +39,31 @@ const post = new THREE.ShaderMaterial({
   fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 uTex; uniform float uNear, uFar, uSat, uVig, uVig2; uniform vec3 uInk; varying vec2 vUv;
   uniform float uCon, uLift, uBloom, uInkA, uInkW, uTime, uWet, uRain, uInkFar; uniform vec3 uSh, uHi;
   float iz(vec2 o){ float z = texture2D(tDepth, vUv + o * uTex).r * 2. - 1.; return ((uFar + uNear) - z * (uFar - uNear)) / (2. * uFar * uNear); }   // 1/distancia: lineal en pantalla sobre planos
-  vec3 hot(vec2 o){ vec3 c = texture2D(tDiffuse, vUv + o * uTex).rgb; float ch = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)), z = iz(o);
-    return c * smoothstep(.55, .95, max(c.r, max(c.g, c.b))) * smoothstep(.25, .6, ch) * step(.0025, z) * (.4 + .6 * smoothstep(1. / 260., 1. / 90., z)); }   // el cielo (sin profundidad) no brilla; lo lejano brilla menos (si no, una barra fina se vuelve una franja)
+  vec3 hot(vec2 o){ vec3 c = texture2D(tDiffuse, vUv + o * uTex).rgb; float mx = max(c.r, max(c.g, c.b)), ch = mx - min(c.r, min(c.g, c.b));
+    if (mx <= .55 || ch <= .25) return vec3(0.);
+    float z = iz(o);
+    return c * smoothstep(.55, .95, mx) * smoothstep(.25, .6, ch) * step(.0025, z) * (.4 + .6 * smoothstep(1. / 260., 1. / 90., z)); }   // el cielo (sin profundidad) no brilla; lo lejano brilla menos (si no, una barra fina se vuelve una franja)
   float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
   void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; vec2 P = gl_FragCoord.xy;
     // contorno: laplaciano de 1/z (cero en superficies planas, salta en siluetas y pliegues); solo en el lado cercano, se apaga con la distancia
     float w = iz(vec2(0.)), k = uInkW, lap = iz(vec2(k,0.)) + iz(vec2(-k,0.)) + iz(vec2(0.,k)) + iz(vec2(0.,-k)) - 4. * w;
     float e = smoothstep(.08, .18, -lap / w) * (1. - smoothstep(60. * uInkFar, 260. * uInkFar, 1. / w));
     if (uWet > 0.) {   // asfalto mojado: las luces de arriba se reflejan alargadas hacia abajo, solo en superficies horizontales
-      vec3 r = vec3(0.); for (int i = 1; i <= 12; i++) { vec3 s = texture2D(tDiffuse, vUv + vec2((h(vec2(float(i), P.y)) - .5) * 1.5, float(i) * 2.5) * uTex).rgb;
-        r += s * smoothstep(.5, .9, max(s.r, max(s.g, s.b))) * (1. - float(i) / 13.); }
       float gy = iz(vec2(0., 1.)) - iz(vec2(0., -1.)), fl = smoothstep(.004, .012, -gy / w) * step(.0025, w) * (1. - smoothstep(.2, .5, dot(c, vec3(.299,.587,.114))));
-      c += r * .16 * uWet * fl + vec3(.02, .03, .05) * uWet * fl; }
+      if (fl > .001) {
+        vec3 r = vec3(0.); for (int i = 1; i <= 12; i++) { vec3 s = texture2D(tDiffuse, vUv + vec2((h(vec2(float(i), P.y)) - .5) * 1.5, float(i) * 2.5) * uTex).rgb;
+          r += s * smoothstep(.5, .9, max(s.r, max(s.g, s.b))) * (1. - float(i) / 13.); }
+        c += r * .16 * uWet * fl + vec3(.02, .03, .05) * uWet * fl; } }
     // brillo solo en colores vivos y luminosos (barras, neones, turbo); el blanco y el gris no brillan.
     // Halo pegado a la luz y sin huecos (muestras a 1 y 2 píxeles, nada suelto más lejos: eso hacía copias fantasma, como ver con miopía);
     // no se suma encima de la propia luz, que conserva su forma y su color en vez de quemarse a blanco
     vec3 s0 = hot(vec2(0.)); float self = smoothstep(0., .35, max(s0.r, max(s0.g, s0.b)));
-    vec3 b = (hot(vec2(1.,0.)) + hot(vec2(-1.,0.)) + hot(vec2(0.,1.)) + hot(vec2(0.,-1.))) * .5 + (hot(vec2(1.,1.)) + hot(vec2(-1.,1.)) + hot(vec2(1.,-1.)) + hot(vec2(-1.,-1.))) * .3
-      + (hot(vec2(2.,0.)) + hot(vec2(-2.,0.)) + hot(vec2(0.,2.)) + hot(vec2(0.,-2.))) * .2;
-    if (uBloom > .1) b += (hot(vec2(2.,1.)) + hot(vec2(-2.,1.)) + hot(vec2(2.,-1.)) + hot(vec2(-2.,-1.)) + hot(vec2(1.,2.)) + hot(vec2(-1.,2.)) + hot(vec2(1.,-2.)) + hot(vec2(-1.,-2.))) * .12;
-    c = c + b * uBloom * (1. - .8 * self);
+    if (uBloom > .001) {
+      vec3 b = (hot(vec2(1.,0.)) + hot(vec2(-1.,0.)) + hot(vec2(0.,1.)) + hot(vec2(0.,-1.))) * .5 + (hot(vec2(1.,1.)) + hot(vec2(-1.,1.)) + hot(vec2(1.,-1.)) + hot(vec2(-1.,-1.))) * .3
+        + (hot(vec2(2.,0.)) + hot(vec2(-2.,0.)) + hot(vec2(0.,2.)) + hot(vec2(0.,-2.))) * .2;
+      if (uBloom > .1) b += (hot(vec2(2.,1.)) + hot(vec2(-2.,1.)) + hot(vec2(2.,-1.)) + hot(vec2(-2.,-1.)) + hot(vec2(1.,2.)) + hot(vec2(-1.,2.)) + hot(vec2(1.,-2.)) + hot(vec2(-1.,-2.))) * .12;
+      c = c + b * uBloom * (1. - .8 * self);
+    }
     float l = dot(c, vec3(.299,.587,.114)); c = mix(vec3(l), c, max(uSat, self));   // las luces de color no se apagan con estilos desaturados (niebla, lluvia)
     c = clamp(c, 0., 1.); c = mix(c, c * c * (3. - 2. * c), uCon);
     c *= mix(uSh, uHi, smoothstep(.15, .8, l));   // sombras frías, luces cálidas
@@ -78,7 +82,8 @@ function present() {
   quad.material = post; gl.setRenderTarget(graded); gl.render(postScene, postCam);
   quad.material = blit; gl.setRenderTarget(null); gl.render(postScene, postCam);
 }
-let LINES = 720;
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+let LINES = IS_TOUCH ? 480 : 720;
 const SUN_DIR = new THREE.Vector3(-.45, .38, .8).normalize();
 const HORIZON = new THREE.Color(0xbfe6f4);
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(HORIZON, 150, 700);
@@ -724,7 +729,7 @@ function pickTrick(q) {   // A/D se leen mantenidas; W solo si se tocó junto a 
 const VMAX = 44, ACC = 24, G = 34;
 const TB_LO = 1.1, TB_HI = 2.6, TB_MAX = 3.2, TB_CD = 3.5;   // turbo de derrape: azul desde TB_LO, naranja desde TB_HI; cooldown tras lanzarlo
 let S;
-var AIR = { on: false, A: null, J: null, signs: [] };   // aeropuerto (src/airport.js): escena aparte que se monta la primera vez que se elige en el mapa del mundo
+var AIR = { on: false, A: null, J: null, signs: [], mod: null, loading: null };   // aeropuerto (src/airport.js): escena aparte que se carga bajo demanda la primera vez que se elige
 function reset() {
   const sp0 = AIR.on ? AIR.A.spawn : CITY.spawn;
   S = { x: sp0.x, z: sp0.z, y: 0, yaw: sp0.yaw, vx: 0, vz: 0, vy: 0, w: 0, grounded: true, grip: 13, sSm: 0, drifting: false, driftT: 0, driftScore: 0, noDrift: 0,
@@ -758,7 +763,9 @@ function applySet() { AU.setVol({ gen: SET.gen / 100, eng: SET.eng / 100, sfx: S
 applySet();
 const BEST = (() => { try { return Object.assign({ score: 0, combo: 0 }, JSON.parse(localStorage.getItem('driftflip.best'))); } catch (e) { return { score: 0, combo: 0 }; } })();
 const elBest = $('best');
-function saveBest() { try { localStorage.setItem('driftflip.best', JSON.stringify(BEST)); } catch (e) {} elBest.textContent = 'RÉCORD ' + fmt(BEST.score) + ' · COMBO ' + fmt(BEST.combo); }
+let bestDirty = false, bestSaveT = 0;
+function showBest() { setTxt(elBest, 'RÉCORD ' + fmt(BEST.score) + ' · COMBO ' + fmt(BEST.combo)); }
+function saveBest() { bestDirty = false; bestSaveT = performance.now(); try { localStorage.setItem('driftflip.best', JSON.stringify(BEST)); } catch (e) {} showBest(); }
 saveBest(); addEventListener('pagehide', saveBest);
 // trucos repetidos dentro del combo valen menos (100 %, 50 %, 25 %, 10 %) y desde la 3.ª vez no suben el multiplicador
 const REP = [1, .5, .25, .1], BANK_GRACE = .45;   // s en suelo plano antes de cobrar el combo
@@ -1153,11 +1160,14 @@ function step(dt) {
     // movimiento con colisiones por ejes
     const ox = S.x, oz = S.z, nx = S.x + S.vx * dt, nz = S.z + S.vz * dt;
     if (autoRail()) { /* se sube a la barra */ }
-    else if ((!S.grounded || turnWallNear(nx, nz)) && blocked(nx, nz) && tryWall(nx, nz)) { /* entra en wallride (en las paredes de giro, también rodando) */ }
-    else if (!blocked(nx, nz)) { S.x = nx; S.z = nz; }
-    else if (!blocked(nx, S.z)) { S.x = nx; hitImp = Math.abs(S.vz); S.vz *= -.3; }
-    else if (!blocked(S.x, nz)) { S.z = nz; hitImp = Math.abs(S.vx); S.vx *= -.3; }
-    else { hitImp = Math.hypot(S.vx, S.vz); S.vx *= -.3; S.vz *= -.3; }
+    else {
+      const blk = blocked(nx, nz);
+      if (blk && (!S.grounded || turnWallNear(nx, nz)) && tryWall(nx, nz)) { /* entra en wallride (en las paredes de giro, también rodando) */ }
+      else if (!blk) { S.x = nx; S.z = nz; }
+      else if (!blocked(nx, S.z)) { S.x = nx; hitImp = Math.abs(S.vz); S.vz *= -.3; }
+      else if (!blocked(S.x, nz)) { S.z = nz; hitImp = Math.abs(S.vx); S.vx *= -.3; }
+      else { hitImp = Math.hypot(S.vx, S.vz); S.vx *= -.3; S.vz *= -.3; }
+    }
     if (Math.abs(S.x) > WORLD) { S.x = clamp(S.x, -WORLD, WORLD); if (Math.abs(S.vx) > 3) BWALL.uHit.value = 1; hitImp = Math.max(hitImp, Math.abs(S.vx)); S.vx *= -.4; }
     // el borde del muelle es un muro a ras de suelo; por el aire (saltos, barra del barco, cable de la grúa) se puede pasar sobre el agua
     const zMin = AIR.on ? -466 : RACE.on ? -WORLD : S.grounded && S.y < .5 ? -SOUTH_LIMIT : -470;
@@ -1209,10 +1219,11 @@ function step(dt) {
   // derrape
   fx = Math.sin(S.yaw); fz = Math.cos(S.yaw); vf = S.vx * fx + S.vz * fz; vl = S.vx * -fz + S.vz * fx;
   const spd = Math.hypot(S.vx, S.vz), slip = Math.atan2(Math.abs(vl), vf + .01);   // marcha atrás da > 90°: no es derrape
+  let gHC = null; const getGradH = () => gHC || (gHC = gradH(S.x, S.z, S.y + .6));
   if (!S.drifting && S.grounded && spd > 9 && vf > 4 && (slip > .22 || (hb && Math.abs(S.sSm) > .3 && slip > .1))) { S.drifting = true; S.driftT = 0; S.turboT = 0; S.driftScore = 0; S.noDrift = 0; AU.sfx('driftOn'); }
   if (S.drifting && !S.grounded) endDrift(true);   // en el aire, en barra o en un tubo no se acumula derrape
   if (S.drifting) {
-    const [gx, gz] = gradH(S.x, S.z, S.y + .6);
+    const [gx, gz] = getGradH();
     if (gx * gx + gz * gz > .1) endDrift(true);   // en rampas/tubos la gravedad empuja de lado: no es un derrape
   }
   if (S.drifting) {
@@ -1225,7 +1236,7 @@ function step(dt) {
   }
   S.slip = S.drifting ? slip : 0;
   // tocar suelo plano cobra el combo, pero con un margen: da tiempo a enlazar con la barra, el salto o el manual siguiente
-  if (S.combo && S.grounded && !S.drifting && !S.manual && !S.lip && !S.grind) { const [gx, gz] = gradH(S.x, S.z, S.y + .6); if (gx * gx + gz * gz < .1) { S.bankT = (S.bankT || 0) + dt; if (S.bankT > BANK_GRACE) bankCombo(); } } else S.bankT = 0;
+  if (S.combo && S.grounded && !S.drifting && !S.manual && !S.lip && !S.grind) { const [gx, gz] = getGradH(); if (gx * gx + gz * gz < .1) { S.bankT = (S.bankT || 0) + dt; if (S.bankT > BANK_GRACE) bankCombo(); } } else S.bankT = 0;
   const tT = S.turboT || 0, lvl = !S.drifting ? 0 : tT > TB_HI ? 2 : tT > TB_LO ? 1 : 0;
 
   // suspensión, inclinación con la superficie y squash
@@ -1241,7 +1252,7 @@ function step(dt) {
   S.launch = thr && vf < 9 && S.grounded ? Math.min(1, S.launch + dt) : 0;
   {
     let tp = 0, tr = 0;
-    if (S.grounded) { const [hx, hz] = gradH(S.x, S.z, S.y + .6); tp = Math.atan(hx * fx + hz * fz); tr = Math.atan(hx * fz - hz * fx); }
+    if (S.grounded) { const [hx, hz] = getGradH(); tp = Math.atan(hx * fx + hz * fz); tr = Math.atan(hx * fz - hz * fx); }
     const k = Math.min(1, dt * (S.grounded ? 16 : 4)); S.surfP += (tp - S.surfP) * k; S.surfR += (tr - S.surfR) * k;
   }
 
@@ -1264,7 +1275,7 @@ function step(dt) {
     if (p.y > .3) spawn(0xffffff, p, V(), .2, .05, { basic: true, yaw: Math.atan2(S.vx, S.vz), stretch: 3 + spd * .06 }); } }
 
   // cartel al cambiar de distrito
-  if (!RACE.on) { const dN = AIR.on ? airDistrictOf(S.x, S.z) : districtOf(S.x, S.z); if (S.dist !== dN) { if (S.dist) zoneMsg(ZNAME[dN]); S.dist = dN; } }   // en carrera no hay barrios de la ciudad
+  if (!RACE.on) { const dN = AIR.on ? AIR.mod.airDistrictOf(S.x, S.z) : districtOf(S.x, S.z); if (S.dist !== dN) { if (S.dist) zoneMsg(ZNAME[dN]); S.dist = dN; } }   // en carrera no hay barrios de la ciudad
 
   // decorado pequeño rompible (árboles, farolas, bidones, palés, bolardos): estalla en voxels sin frenar en seco
   const BK = AIR.on ? AIR.A.brk : CITY.brk;   // rompibles del mapa en el que estás
@@ -1354,7 +1365,8 @@ function step(dt) {
 
   // ---- HUD ----
   { const v = Math.round(spd * 3.6); if (elSpd._v !== v) { elSpd._v = v; elSpd.firstChild.nodeValue = v; } }
-  setTxt(elPts, fmt(score)); if (score > BEST.score) { BEST.score = score; if (!S.combo) saveBest(); }
+  setTxt(elPts, fmt(score)); if (score > BEST.score) { BEST.score = score; showBest(); bestDirty = true; }
+  if (bestDirty && !S.combo && performance.now() - bestSaveT > 2000) saveBest();
   if (S.drifting && S.driftT > .3) { setSty(elDrift, 'color', lvl === 2 ? '#ff1f3d' : lvl === 1 ? '#ff8a9a' : '#fff'); setTxt(elDrift, 'DRIFT ' + fmt(S.driftScore)); setSty(elDrift, 'transform', lvl ? `translateX(-50%) scale(${(1 + Math.sin(performance.now() / 60) * .03 * lvl).toFixed(3)})` : 'translateX(-50%)'); }
   else setTxt(elDrift, '');
   turboHud(lvl);
@@ -1435,21 +1447,22 @@ function lipDrop(ok) {
   if (!ok) { loseCombo(); pop('¡TE CAÍSTE DEL BORDE!', '#ff1f3d'); S.trauma = .8; AU.sfx('lipFall'); }
 }
 // ---- cámara contra la geometría: segmento coche→cámara contra las cajas cercanas (edificios, torre, contenedores, barco) ----
-let camBoxes = [];
-function camNear(x, z, r) { camBoxes = GB.range(x - r, z - r, x + r, z + r, qB3).filter(b => b.h > 2.5 && Math.abs(b.x - x) < b.hw + r && Math.abs(b.z - z) < b.hd + r); }
+const camBoxes = [];
+function camNear(x, z, r) {
+  camBoxes.length = 0;
+  for (const b of GB.range(x - r, z - r, x + r, z + r, qB3)) if (b.h > 2.5 && Math.abs(b.x - x) < b.hw + r && Math.abs(b.z - z) < b.hd + r) camBoxes.push(b);
+}
 function segHit(a, b, pad = .4) {   // fracción del recorrido a→b libre hasta la primera caja (1 = sin choque)
-  let best = 1; const D = [b.x - a.x, b.y - a.y, b.z - a.z], A = [a.x, a.y, a.z];
-  for (const o of camBoxes) {
-    const lo = [o.x - o.hw - pad, o.y0 ? o.y0 - pad : -1, o.z - o.hd - pad], hi = [o.x + o.hw + pad, o.h + pad, o.z + o.hd + pad];
-    if (A[0] > lo[0] && A[0] < hi[0] && A[2] > lo[2] && A[2] < hi[2] && A[1] < hi[1] && A[1] > lo[1]) continue;   // el coche ya está dentro del margen
-    if (hi[1] < A[1] + .3 && D[1] >= 0) continue;   // caja más baja que el coche y la cámara por encima: no puede taparlo
-    let t0 = 0, t1 = best, ok = true;
-    for (let k = 0; k < 3 && ok; k++) {
-      if (Math.abs(D[k]) < 1e-6) { ok = A[k] >= lo[k] && A[k] <= hi[k]; continue; }
-      let u = (lo[k] - A[k]) / D[k], v = (hi[k] - A[k]) / D[k]; if (u > v) [u, v] = [v, u];
-      t0 = Math.max(t0, u); t1 = Math.min(t1, v); ok = t0 <= t1;
-    }
-    if (ok && t0 < best) best = t0;
+  let best = 1; const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, ax = a.x, ay = a.y, az = a.z;
+  for (let i = 0; i < camBoxes.length; i++) {
+    const o = camBoxes[i], lox = o.x - o.hw - pad, hix = o.x + o.hw + pad, loy = o.y0 ? o.y0 - pad : -1, hiy = o.h + pad, loz = o.z - o.hd - pad, hiz = o.z + o.hd + pad;
+    if (ax > lox && ax < hix && az > loz && az < hiz && ay < hiy && ay > loy) continue;   // el coche ya está dentro del margen
+    if (hiy < ay + .3 && dy >= 0) continue;   // caja más baja que el coche y la cámara por encima: no puede taparlo
+    let t0 = 0, t1 = best, u, v;
+    if (Math.abs(dx) < 1e-6) { if (ax < lox || ax > hix) continue; } else { u = (lox - ax) / dx; v = (hix - ax) / dx; if (u > v) { const t = u; u = v; v = t; } if (u > t0) t0 = u; if (v < t1) t1 = v; if (t0 > t1) continue; }
+    if (Math.abs(dy) < 1e-6) { if (ay < loy || ay > hiy) continue; } else { u = (loy - ay) / dy; v = (hiy - ay) / dy; if (u > v) { const t = u; u = v; v = t; } if (u > t0) t0 = u; if (v < t1) t1 = v; if (t0 > t1) continue; }
+    if (Math.abs(dz) < 1e-6) { if (az < loz || az > hiz) continue; } else { u = (loz - az) / dz; v = (hiz - az) / dz; if (u > v) { const t = u; u = v; v = t; } if (u > t0) t0 = u; if (v < t1) t1 = v; if (t0 > t1) continue; }
+    if (t0 < best) best = t0;
   }
   return best;
 }
@@ -1499,7 +1512,7 @@ function endDrift(ok) {
 // ---------- navegación: piezas del circuito, minimapa, mapa (Tab), pórticos con récord, guía y reinicios (O / al agua) ----------
 // cada mapa (ciudad, aeropuerto) tiene sus piezas, zonas y circuitos: la navegación usa los del mapa en el que estás (useNav)
 let PIECES, ZONES, ZFIRST, PIECE_AT;
-const ZCOL = { parque: '#5ad06a', centro: '#8ad8f0', poligono: '#ff8a30', puerto: '#e86a8a', ...AIR_COL }, ZNAME = { ...DISTRICT_NAME, ...AIR_NAME };
+const ZCOL = { parque: '#5ad06a', centro: '#8ad8f0', poligono: '#ff8a30', puerto: '#e86a8a' }, ZNAME = { ...DISTRICT_NAME };
 const sameCell = (a, b) => a[0] === b[0] && a[1] === b[1];
 const pieceAt = (x, z) => PIECE_AT.get(Math.round(x / CELL) + ',' + Math.round(z / CELL)) || null;
 function linkPieces(pieces, circ) {   // pieza siguiente del circuito (las sueltas apuntan a su vecina)
@@ -1590,7 +1603,7 @@ function drawMini() {
   const P = (X, Z) => { const dx = X - S.x, dz = Z - S.z; return [o + (-dx * fz + dz * fx) * s, o - (dx * fx + dz * fz) * s]; };
   const poly = pts => { x.beginPath(); pts.forEach(([X, Z], i) => { const [a, b] = P(X, Z); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath(); };
   x.clearRect(0, 0, MMS, MMS); x.fillStyle = 'rgba(15,15,27,.78)'; x.fillRect(0, 0, MMS, MMS);
-  if (AIR.on && S.z < RUNWAY.z1 + 160) { poly([[RUNWAY.x0, RUNWAY.z1], [RUNWAY.x1, RUNWAY.z1], [RUNWAY.x1, RUNWAY.z0], [RUNWAY.x0, RUNWAY.z0]]); x.fillStyle = 'rgba(70,72,82,.85)'; x.fill(); }
+  if (AIR.on && S.z < AIR.mod.RUNWAY.z1 + 160) { const RW = AIR.mod.RUNWAY; poly([[RW.x0, RW.z1], [RW.x1, RW.z1], [RW.x1, RW.z0], [RW.x0, RW.z0]]); x.fillStyle = 'rgba(70,72,82,.85)'; x.fill(); }
   if (!AIR.on && S.z < -SOUTH_LIMIT + 160) { poly([[S.x - 300, -SOUTH_LIMIT], [S.x + 300, -SOUTH_LIMIT], [S.x + 300, -700], [S.x - 300, -700]]); x.fillStyle = 'rgba(47,120,168,.55)'; x.fill(); }
   const cur = pieceAt(S.x, S.z) || N.cur, nxt = N.guide && !N.guide.dead ? N.guide.to : cur && cur.next;
   for (const p of PIECES) {
@@ -1611,7 +1624,7 @@ function drawMini() {
     x.stroke();
   });
   x.beginPath(); x.moveTo(o, o - 7); x.lineTo(o + 5, o + 5); x.lineTo(o - 5, o + 5); x.closePath(); x.fillStyle = '#f4f4e8'; x.fill(); x.strokeStyle = '#0f0f1b'; x.lineWidth = 2; x.stroke();
-  const z = cur ? cur.zone : AIR.on ? airDistrictOf(S.x, S.z) : districtOf(S.x, S.z), R = N.run;
+  const z = cur ? cur.zone : AIR.on ? AIR.mod.airDistrictOf(S.x, S.z) : districtOf(S.x, S.z), R = N.run;
   const txt = R ? ZNAME[R.zone] + ' ' + (R.k + 1) + '/' + ZFIRST[R.zone].n + ' · ' + fmtT(simT - R.t0) : ZNAME[z] + ' · RÉCORD ' + fmtT(ZREC[z]);
   if (mmT.textContent !== txt) mmT.textContent = txt;
 }
@@ -1621,7 +1634,7 @@ const mpx = (X, Z) => [(3.5 - X / CELL) * CS, (3.5 - Z / CELL) * CS];
 function drawMap() {
   const x = mpX; x.fillStyle = '#2a2a3a'; x.fillRect(0, 0, mpC.width, mpC.height);
   const sy = mpx(0, -SOUTH_LIMIT)[1]; x.fillStyle = AIR.on ? '#4a7a44' : '#2f78a8'; x.fillRect(0, sy, mpC.width, mpC.height - sy);
-  if (AIR.on) { const [a, b] = mpx(RUNWAY.x1, RUNWAY.z1), [c, d] = mpx(RUNWAY.x0, RUNWAY.z0); x.fillStyle = '#34363e'; x.fillRect(a, b, c - a, d - b); x.fillStyle = '#f4f4f0'; x.fillRect(a + 6, (b + d) / 2 - 1, c - a - 12, 2); }
+  if (AIR.on) { const RW = AIR.mod.RUNWAY, [a, b] = mpx(RW.x1, RW.z1), [c, d] = mpx(RW.x0, RW.z0); x.fillStyle = '#34363e'; x.fillRect(a, b, c - a, d - b); x.fillStyle = '#f4f4f0'; x.fillRect(a + 6, (b + d) / 2 - 1, c - a - 12, 2); }
   x.strokeStyle = 'rgba(232,220,160,.18)'; x.lineWidth = 1; for (let k = 0; k <= 8; k++) { x.beginPath(); x.moveTo(k * CS, 0); x.lineTo(k * CS, sy); x.stroke(); x.beginPath(); x.moveTo(0, k * CS); x.lineTo(mpC.width, k * CS); x.stroke(); }
   const R = N.run;
   for (const p of PIECES) {
@@ -1656,14 +1669,14 @@ const RACE = { on: false, id: null, def: null, T: null, R: null, riv: null, set:
 try { const o = JSON.parse(localStorage.getItem('driftflip.circuitos') || '{}'); for (const k in o) if (o[k] && typeof o[k] === 'object') RACE.rec[k] = o[k]; } catch (e) {}
 const saveRec = () => { try { localStorage.setItem('driftflip.circuitos', JSON.stringify(RACE.rec)); } catch (e) {} };
 const raceGroup = new THREE.Group(); raceGroup.visible = false; scene.add(raceGroup);
-const WATER = scene.children.find(o => o.isMesh && o.position.z < -600);
+const WATER = CITY.water;
 const elRace = $('race');
 function swapSets(to, index = true) { const cur = { b: boxes.splice(0), s: surfs.splice(0), r: rails.splice(0) }; boxes.push(...to.b); surfs.push(...to.s); rails.push(...to.r); if (index) reindex(); else unindex(); return cur; }
 function buildRaceOnce(id) {
   if (RACE.R && RACE.id === id) return;
-  if (RACE.R) {   // otro circuito: fuera el anterior (geometrías fusionadas, texturas y rivales)
-    RACE.riv.dispose();
-    raceGroup.traverse(o => { if (o.geometry && o.geometry !== BOX) o.geometry.dispose(); if (o.material?.map) o.material.map.dispose(); });
+  if (RACE.R) {   // otro circuito: fuera el anterior (geometrías fusionadas, materiales, texturas y rivales)
+    RACE.riv.dispose(); RACE.R.dispose?.();
+    raceGroup.traverse(o => { if (o.geometry && o.geometry !== BOX) o.geometry.dispose(); });
     raceGroup.clear(); RACE.R = null;
   }
   const def = CIRCUIT_BY_ID[id], T = TRACK[id];
@@ -2551,8 +2564,11 @@ function airSigns(A) {
   for (const c of cand) if (!big.some(b => Math.hypot(b.x - c.x, b.z - c.z) < 20) && !free.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 34)) free.push({ ...c, ci: (free.length + big.length) % SIGN_SC.length });
   return [...big, ...free].map((p, i) => makeSign(p, i, airGroup));
 }
-function buildAirOnce() {
+async function buildAirOnce() {
   if (AIR.A) return;
+  if (!AIR.mod) { AIR.mod = await (AIR.loading || (AIR.loading = import('./airport.js?v=3'))); Object.assign(ZCOL, AIR.mod.AIR_COL); Object.assign(ZNAME, AIR.mod.AIR_NAME); }
+  if (AIR.A) return;
+  const { buildAirport, makeJumbo, AIR_ZONES, AIR_CIRCUITS, RUNWAY } = AIR.mod;
   const city = swapSets({ b: [], s: [], r: [] }, false), was = world; world = airGroup;
   const A = buildAirport({ world: airGroup, boxes, surfs, rails, grad, railPath, arcPts, seedAt });
   for (const [x, z] of A.cones) cone(x, z);
@@ -2569,8 +2585,8 @@ function buildAirOnce() {
 let MAP_ID = 'ciudad';
 function enterMap(id) {   // cambia de mapa: intercambia cajas, rampas y barras, navegación y lo que se ve
   const air = id === 'aeropuerto';
+  if (air && !AIR.A) return buildAirOnce().then(() => enterMap(id));
   if (RACE.on) exitRace();
-  if (air) buildAirOnce();
   if (air !== AIR.on) {
     if (air) AIR.city = swapSets(AIR.set); else AIR.set = swapSets(AIR.city);
     AIR.on = air; cityWorld.visible = !air; airGroup.visible = air; if (WATER) WATER.visible = !air;
@@ -2632,6 +2648,7 @@ function fitStart() {
 addEventListener('resize', fitStart);
 openSel(false);
 
+let miniT = 0;
 function frame(now) {
   if (ATS.run) { ATS.frame(); last = now; requestAnimationFrame(frame); return; }   // ?autotest: solo simulación, sin dibujar
   const dt = Math.max(0, Math.min(.033, (now - last) / 1000)); last = now;   // el primer rAF puede llegar con un now anterior a last
@@ -2644,7 +2661,7 @@ function frame(now) {
     else if (hitstop > 0 && garageEl.hidden && !GR.on) hitstop -= dt;   // hitstop: todo congelado un instante
     else if (!mapEl.hidden || !setEl.hidden) { /* mapa o ajustes abiertos: pausa */ }
     else if (!((!garageEl.hidden || GR.on) && garageStep(dt))) { if (AUTO.on) AUTO.drive(dt); const sd = raceSlow(dt); step(sd); record(sd); if (RACE.on) raceStep(sd, dt); else nav(sd); }
-    if (!RP) RACE.on ? drawRaceMini() : drawMini();
+    if (!RP && !IS_TOUCH) { miniT -= dt; if (miniT <= 0) { miniT = .033; RACE.on ? drawRaceMini() : drawMini(); } }
   }
   else { camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, .8, S.z); car.position.set(S.x, 0, S.z); sky.position.copy(camera.position); }
   if (!RP && !PH && !(hitstop > 0) && !RACE.on && !SEL.on) { if (AIR.on) AIR.J.update(dt, running && garageEl.hidden && !GR.on); else { TRAFFIC.update(dt, running ? S : null); loco(dt, running && garageEl.hidden && !GR.on); } }

@@ -135,12 +135,14 @@ export function buildRace(def, TR, H) {
   const box = (w, h, d, c, x, y, z, hull = true, ry = 0) => { B.push([w, h, d, c, x, y, z, ry]); if (hull) BH.push([w + .09, h + .09, d + .09, 0, x, y, z, ry]); };
   const glowBox = (w, h, d, c, x, y, z, ry = 0) => GL.push([w, h, d, c, x, y, z, ry]);
   const solid = (x, z, w, d, h, o = {}) => { const b = { x, z, hw: w / 2, hd: d / 2, h, floor: false, ...o }; R.solid.push(b); return b; };
-  const toon = (c, o) => new THREE.MeshToonMaterial({ color: c, gradientMap: grad, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -o, polygonOffsetUnits: -o * 4 });
+  const ownedMats = [], ownedTex = [];
+  const ownM = m => { ownedMats.push(m); return m; };
+  const toon = (c, o) => ownM(new THREE.MeshToonMaterial({ color: c, gradientMap: grad, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -o, polygonOffsetUnits: -o * 4 }));
   const add = (g, m) => { const o = new THREE.Mesh(g, m); group.add(o); return o; };
   const C = def.col;
 
   // suelo del circuito y agua
-  add(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), new THREE.MeshToonMaterial({ color: C.ground, gradientMap: grad }));
+  add(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), ownM(new THREE.MeshToonMaterial({ color: C.ground, gradientMap: grad })));
   for (const w of def.water || []) {
     const g = w.c ? new THREE.CircleGeometry(w.c[2], 32).rotateX(-Math.PI / 2).translate(w.c[0], 0, w.c[1]) : new THREE.PlaneGeometry(Math.min(1400, w[2] - w[0]), Math.min(1400, w[3] - w[1])).rotateX(-Math.PI / 2).translate((Math.max(-700, w[0]) + Math.min(700, w[2])) / 2, 0, (Math.max(-700, w[1]) + Math.min(700, w[3])) / 2);
     add(g, toon(C.water ?? 0x2f88c0, 2));
@@ -177,8 +179,9 @@ export function buildRace(def, TR, H) {
     part(g, (HWS + .6) * 2 + .7, .8, .8, C.gantry ?? 0xd83a4a, 0, 0, 0);
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const x = cv.getContext('2d');
     const draw = () => { x.fillStyle = '#0f0f1b'; x.fillRect(0, 0, 512, 96); x.strokeStyle = '#e8c870'; x.lineWidth = 6; x.strokeRect(3, 3, 506, 90); x.fillStyle = '#e8c870'; x.font = "40px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.fillText(def.gp, 256, 62); tex.needsUpdate = true; };
-    const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.NoColorSpace; draw(); document.fonts?.ready.then(draw);
-    for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(12, 2.25), new THREE.MeshBasicMaterial({ map: tex })); m.position.set(0, 1.7, s * .42); if (s < 0) m.rotation.y = Math.PI; g.add(m); }
+    const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.NoColorSpace; ownedTex.push(tex); draw(); document.fonts?.ready.then(draw);
+    const signM = ownM(new THREE.MeshBasicMaterial({ map: tex }));
+    for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(12, 2.25), signM); m.position.set(0, 1.7, s * .42); if (s < 0) m.rotation.y = Math.PI; g.add(m); }
     part(g, 12.3, 2.5, .6, 0x0f0f1b, 0, 1.7, 0, false);
     R.spawnAt = (back, off) => { const q = CL[((TR.startS - back) % N + N) % N], [qx, qz] = lat(q); return { x: q.x + qx * off, z: q.z + qz * off, yaw: q.h, y: q.y + 1 }; };
     R.spawn = R.spawnAt(34, -3);
@@ -526,14 +529,15 @@ export function buildRace(def, TR, H) {
       pools.push([ax, y + .09, az]);
     }
     if (pools.length) {   // charcos: discos aditivos sin escribir profundidad, por encima del asfalto
-      const g = new THREE.CircleGeometry(5.5, 20).rotateX(-Math.PI / 2), m = new THREE.MeshBasicMaterial({ color: L.col, transparent: true, opacity: L.pool ?? .2, blending: THREE.AdditiveBlending, depthWrite: false });
+      const g = new THREE.CircleGeometry(5.5, 20).rotateX(-Math.PI / 2), m = ownM(new THREE.MeshBasicMaterial({ color: L.col, transparent: true, opacity: L.pool ?? .2, blending: THREE.AdditiveBlending, depthWrite: false }));
       const im = new THREE.InstancedMesh(g, m, pools.length), o = new THREE.Object3D();
       pools.forEach(([x, y, z], k) => { o.position.set(x, y, z); o.updateMatrix(); im.setMatrixAt(k, o.matrix); }); im.renderOrder = 5; group.add(im);
     }
   }
 
   add(batchGeo(B), M.toon); add(batchGeo(BH, false), M.hull);
-  if (GL.length) add(batchGeo(GL), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+  if (GL.length) add(batchGeo(GL), ownM(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })));
+  R.dispose = () => { for (const m of ownedMats) m.dispose(); for (const t of ownedTex) t.dispose(); ownedMats.length = ownedTex.length = 0; };
   return R;
 }
 

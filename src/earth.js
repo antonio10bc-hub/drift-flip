@@ -9,8 +9,25 @@ const cell = (lat, lon) => { const r = Math.min(H - 1, Math.max(0, (90 - lat) * 
 export const isLand = (lat, lon) => LAND[cell(lat, lon)] === 1;
 // distancia (en celdas, hasta 6) al mar o a la tierra: aguas someras junto a la costa y orillas de playa
 const DIST = new Uint8Array(W * H).fill(255);
-{ let q = []; for (let i = 0; i < W * H; i++) { const r = i / W | 0, c = i % W; for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const rr = r + dr; if (rr < 0 || rr >= H) continue; if (LAND[rr * W + (c + dc + W) % W] !== LAND[i]) { DIST[i] = 0; q.push(i); break; } } }
-  for (let d = 1; d <= 6 && q.length; d++) { const nq = []; for (const i of q) { const r = i / W | 0, c = i % W; for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const rr = r + dr; if (rr < 0 || rr >= H) continue; const j = rr * W + (c + dc + W) % W; if (DIST[j] === 255 && LAND[j] === LAND[i]) { DIST[j] = d; nq.push(j); } } } q = nq; } }
+{
+  let q = new Int32Array(W * H), nq = new Int32Array(W * H), qn = 0;
+  for (let i = 0; i < W * H; i++) {
+    const r = i / W | 0, c = i % W, v = LAND[i];
+    if ((r + 1 < H && LAND[i + W] !== v) || (r > 0 && LAND[i - W] !== v) || LAND[r * W + (c + 1) % W] !== v || LAND[r * W + (c + W - 1) % W] !== v) { DIST[i] = 0; q[qn++] = i; }
+  }
+  for (let d = 1; d <= 6 && qn; d++) {
+    let nqn = 0;
+    for (let k = 0; k < qn; k++) {
+      const i = q[k], r = i / W | 0, c = i % W, v = LAND[i], row = r * W;
+      let j;
+      if (r + 1 < H) { j = i + W; if (DIST[j] === 255 && LAND[j] === v) { DIST[j] = d; nq[nqn++] = j; } }
+      if (r > 0) { j = i - W; if (DIST[j] === 255 && LAND[j] === v) { DIST[j] = d; nq[nqn++] = j; } }
+      j = row + (c + 1 === W ? 0 : c + 1); if (DIST[j] === 255 && LAND[j] === v) { DIST[j] = d; nq[nqn++] = j; }
+      j = row + (c === 0 ? W - 1 : c - 1); if (DIST[j] === 255 && LAND[j] === v) { DIST[j] = d; nq[nqn++] = j; }
+    }
+    const tmp = q; q = nq; nq = tmp; qn = nqn;
+  }
+}
 export const coast = (lat, lon) => DIST[cell(lat, lon)];
 // cordilleras: tramos [lat, lon] con ancho (grados) y altura 1…3 (3: con nieve)
 const RANGES = [

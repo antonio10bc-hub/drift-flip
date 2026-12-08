@@ -93,6 +93,21 @@ export function makeAudio() {
   const F = (type, f, Q = .7) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = Q; return b; };
   const chain = (...n) => { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n[n.length - 1]; };
   const ramp = (p, v, tc = .05) => { const t = now(); if (p._v !== undefined && Math.abs(p._v - v) < 1e-4 && t - p._vt < .5) return; p._v = v; p._vt = t; p.setTargetAtTime(v, t, tc); };   // no reprograma si el valor no cambia
+  // limpieza de nodos intermedios temporales (out, filtros, waveshapers, envíos a reverb): evita acumular nodos zombis en el grafo
+  const REAP = []; let reapTimer = 0;
+  function flushReap() {
+    reapTimer = 0; if (!ac || !REAP.length) return;
+    const t = now();
+    for (let i = REAP.length - 1; i >= 0; i--) {
+      if (REAP[i][0] <= t) { for (const n of REAP[i][1]) try { n.disconnect(); } catch {} REAP[i] = REAP[REAP.length - 1]; REAP.pop(); }
+    }
+    if (REAP.length && !reapTimer) reapTimer = setTimeout(flushReap, 1500);
+  }
+  function reap(dur, ...nodes) {
+    if (!ac) return;
+    REAP.push([now() + dur + .25, nodes]);
+    if (!reapTimer) reapTimer = setTimeout(flushReap, 1500);
+  }
   function src(buf, loop = true, rate = 1) { const s = ac.createBufferSource(); s.buffer = buf; s.loop = loop; s.playbackRate.value = rate; s.start(0, Math.random() * buf.duration); return s; }
 
   // posición de una fuente respecto al oyente (cámara): ganancia por distancia y panorama
@@ -102,16 +117,16 @@ export function makeAudio() {
     return { g, pan, d, far: clamp(d / 120, 0, 1) };
   }
   // salida de un sonido puntual: 'car' (va con el coche), [x,y,z] (en el mundo) o null (no posicional)
-  function out(at, vol = 1, rv = .2) {
+  function out(at, vol = 1, rv = .2, ttl = 2.6) {
     const g = G(vol);
-    if (at === 'car') { g.connect(carIn); return g; }
+    if (at === 'car') { g.connect(carIn); reap(ttl, g); return g; }
     if (Array.isArray(at)) {
       const q = place(at[0], at[1], at[2], at[3] || 12); if (q.g < .015) { g.gain.value = 0; }
       g.gain.value *= q.g; const p = ac.createStereoPanner(); p.pan.value = q.pan;
       const lp = F('lowpass', 18000 - q.far * 15000);   // de lejos se pierde el brillo
-      chain(g, lp, p, sfxB); const s = G(rv + q.far * .5); p.connect(s); s.connect(revIn); return g;
+      chain(g, lp, p, sfxB); const s = G(rv + q.far * .5); p.connect(s); s.connect(revIn); reap(ttl, g, lp, p, s); return g;
     }
-    g.connect(sfxB); if (rv) { const s = G(rv); g.connect(s); s.connect(revIn); } return g;
+    g.connect(sfxB); if (rv) { const s = G(rv); g.connect(s); s.connect(revIn); reap(ttl, g, s); } else reap(ttl, g); return g;
   }
   // primitivas de síntesis
   function nz(dst, t, o) {   // ráfaga de ruido filtrado con envolvente
@@ -156,7 +171,7 @@ export function makeAudio() {
     }).catch(() => {
       const o = ac.createOscillator(), re = new Float32Array(24), im = new Float32Array(24); for (let k = 1; k < 24; k++) im[k] = (k % 2 ? 1 : .6) / Math.pow(k, .9);
       o.setPeriodicWave(ac.createPeriodicWave(re, im)); o.connect(engLP); o.start(); engNode = { fallback: o, parameters: { get: k => k === 'rpm' ? { setTargetAtTime: (v, t, c) => o.frequency.setTargetAtTime(v / 60 * engProf.cyl / 2, t, c) } : { setTargetAtTime() {} } } };
-    });
+    }).finally(() => URL.revokeObjectURL(blob));
     // admisión (aspiración que sube con la carga), silbido del turbo, rodadura, neumáticos, viento
     const L2 = (name, s, ...n) => { const g = G(0); chain(s, ...n, g); LOOP[name] = g; return g; };
     LOOP.intakeF = F('bandpass', 600, 1.4); L2('intake', src(PINK), LOOP.intakeF).connect(engV);
@@ -213,7 +228,7 @@ export function makeAudio() {
   // ---- música: beat de drift-phonk (808, cencerro, platos) que crece con el multiplicador ----
   const MUS = {
     next: 0, step: 0, m: 0,
-    init() { this.bus = G(1); this.bus.connect(musB); this.sat = sat(2.5); this.subBus = G(1); chain(this.subBus, this.sat, this.bus); },
+    init() { this.bus = G(1); this.bus.connect(musB); this.sat = sat(2.5); this.subBus = G(1); chain(this.subBus, this.sat, this.bus); this.clapRev = G(.4); this.clapRev.connect(revIn); },
     tick(m) {
       const t0 = now(), sp = 60 / (128 + Math.min(m, 8) * 3) / 4; if (this.next < t0) this.next = t0 + .05;
       const ROOT = [43.65, 43.65, 51.91, 38.89];   // Fa, Fa, Lab, Mib (grave)
@@ -222,7 +237,7 @@ export function makeAudio() {
         if (i === 0 || i === 10 || (m >= 4 && i === 7)) { tone(this.subBus, t, { f: r * 2.2, f2: r, sweep: .06, d: .55, v: .9 }); tone(this.bus, t, { f: 180, f2: 50, d: .08, v: .5 }); }   // 808 con cola
         if (i % 2 === 0) nz(this.bus, t, { type: 'highpass', f: 8000, d: .03, v: m ? .16 : .09 });   // charles
         if (m >= 5 && i % 2 === 1 && (i > 11)) nz(this.bus, t, { type: 'highpass', f: 9000, d: .018, v: .1 });   // redoble de charles
-        if (m >= 2 && (i === 4 || i === 12)) { nz(this.bus, t, { f: 1800, Q: .6, d: .14, v: .45 }); tone(this.bus, t, { f: 210, f2: 160, d: .07, v: .25 }); const s = G(.4); nz(s, t, { f: 2500, Q: .5, d: .3, v: .3 }); s.connect(revIn); }   // palmada
+        if (m >= 2 && (i === 4 || i === 12)) { nz(this.bus, t, { f: 1800, Q: .6, d: .14, v: .45 }); tone(this.bus, t, { f: 210, f2: 160, d: .07, v: .25 }); nz(this.clapRev, t, { f: 2500, Q: .5, d: .3, v: .3 }); }   // palmada
         if (m >= 3 && [0, 3, 6, 8, 11, 14].includes(i)) { const k = [1, 1.335, 1.5, 1.782][(i + bar) % 4]; for (const f of [540, 800]) { const o = tone(this.bus, t, { type: 'square', f: f * k * .5, d: .12, v: .05, lp: 2600 }); } }   // cencerro 808
         this.next += sp; this.step++;
       }
@@ -236,8 +251,8 @@ export function makeAudio() {
     jump() { const t = now(); thump(carIn, t, 110, 55, .12, .45); nz(carIn, t, { buf: PINK, f: 500, f2: 1600, Q: .9, d: .25, v: .25, a: .02 }); modal(carIn, t + .02, [[420, .08, .3], [910, .06, .2]], .25); },   // suspensión que se descarga + aire
     land(k = .4) { const t = now(); thump(carIn, t, 85 + k * 30, 32, .3 + k * .25, .5 + k * .7); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 900, d: .25, v: .4 + k }); modal(carIn, t + .01, [[310, .12, .4], [760, .09, .3], [1540, .05, .2]], .2 + k * .3); nz(carIn, t + .02, { type: 'bandpass', f: 2600, Q: .5, d: .12, v: .12 * k }); if (k > .35) nz(carIn, t + .04, { f: 1100, Q: 7, d: .12, v: .25 * k, h: .04 }); },   // golpe de chasis + muelles + gravilla + chirrido de goma
     badLand() { const t = now(); this.crash(1); for (let i = 0; i < 9; i++) tone(carIn, t + .05 + Math.random() * .25, { f: rnd(2800, 6500), d: rnd(.05, .15), v: .12 }); nz(carIn, t + .05, { f: 1600, Q: 1, d: .6, v: .35, h: .3 }); },   // chapa + cristales + arrastre
-    slam() { const t = now(); thump(carIn, t, 70, 24, .9, 1.4); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 600, d: .8, v: 1.2 }); modal(carIn, t, [[180, .4, .5], [455, .3, .3], [1020, .2, .2]], .5); const s = G(1); nz(s, t, { buf: PINK, type: 'lowpass', f: 400, d: 1.4, v: .8 }); s.connect(revIn); },   // salida del Taller: caída en picado
-    crash(k = .6) { const t = now(); const d = G(1); chain(d, sat(4), carIn); thump(d, t, 95, 30, .35, .7 * k + .2); nz(d, t, { buf: BROWN, type: 'lowpass', f: 1200, f2: 200, d: .35, v: .9 * k + .2 }); modal(d, t, [[237, .35, .5], [612, .25, .45], [1123, .18, .35], [2310, .12, .2], [3770, .08, .15]], .35 * k + .1); nz(d, t + .01, { f: 3000, Q: .6, d: .2, v: .25 * k }); },   // golpe seco: cuerpo + chapa abollada
+    slam() { const t = now(); thump(carIn, t, 70, 24, .9, 1.4); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 600, d: .8, v: 1.2 }); modal(carIn, t, [[180, .4, .5], [455, .3, .3], [1020, .2, .2]], .5); const s = G(1); nz(s, t, { buf: PINK, type: 'lowpass', f: 400, d: 1.4, v: .8 }); s.connect(revIn); reap(2.5, s); },   // salida del Taller: caída en picado
+    crash(k = .6) { const t = now(); const d = G(1), w = sat(4); chain(d, w, carIn); thump(d, t, 95, 30, .35, .7 * k + .2); nz(d, t, { buf: BROWN, type: 'lowpass', f: 1200, f2: 200, d: .35, v: .9 * k + .2 }); modal(d, t, [[237, .35, .5], [612, .25, .45], [1123, .18, .35], [2310, .12, .2], [3770, .08, .15]], .35 * k + .1); nz(d, t + .01, { f: 3000, Q: .6, d: .2, v: .25 * k }); reap(1.0, d, w); },   // golpe seco: cuerpo + chapa abollada
     trick(kind) {   // despegue de truco: tirón de suspensión + barrido de aire según el eje
       const t = now(), f = { roll: [700, 1900], pitch: [400, 1200], yaw: [900, 2600], cork: [500, 2200] }[kind] || [600, 1800];
       nz(carIn, t, { buf: PINK, f: f[0], f2: f[1], Q: 1.2, d: .35, v: .35, a: .03 }); thump(carIn, t, 90, 50, .1, .3);
@@ -245,19 +260,19 @@ export function makeAudio() {
     trickAir() { const t = now(); nz(carIn, t, { buf: PINK, f: 800, f2: 2400, Q: 1.4, d: .3, v: .3, a: .04 }); },
     trickDone(n) {   // truco completado: chasquido de aire + golpe de cuerda grave (afinación sube con el multiplicador)
       const t = now(), f = 110 * Math.pow(2, Math.min(n, 10) * 2 / 12);
-      nz(carIn, t, { buf: PINK, f: 3000, f2: 700, Q: .8, d: .18, v: .3 }); const u = G(1); chain(u, uiB);
-      tone(u, t, { type: 'triangle', f: f * 2, d: .5, v: .12 }); tone(u, t, { f: f * 4.01, d: .35, v: .05 }); const s = G(.3); tone(s, t, { type: 'triangle', f: f * 2, d: .4, v: .12 }); s.connect(revIn);
+      nz(carIn, t, { buf: PINK, f: 3000, f2: 700, Q: .8, d: .18, v: .3 });
+      tone(uiB, t, { type: 'triangle', f: f * 2, d: .5, v: .12 }); tone(uiB, t, { f: f * 4.01, d: .35, v: .05 }); const s = G(.3); tone(s, t, { type: 'triangle', f: f * 2, d: .4, v: .12 }); s.connect(revIn); reap(.9, s);
     },
     spin(n) { const t = now(); nz(carIn, t, { buf: PINK, f: 2400, f2: 500, Q: 1, d: .35, v: .25 }); this.trickDone(n); },
-    clean() { const t = now(); const u = G(1); chain(u, uiB); for (const [f, dl] of [[523.25, 0], [659.25, .04], [783.99, .08]]) { tone(u, t + dl, { type: 'triangle', f, d: .6, v: .07 }); tone(u, t + dl, { f: f * 2.756, d: .25, v: .02 }); } nz(carIn, t, { f: 6000, type: 'highpass', d: .2, v: .1 }); },   // limpio: campana suave
+    clean() { const t = now(); for (const [f, dl] of [[523.25, 0], [659.25, .04], [783.99, .08]]) { tone(uiB, t + dl, { type: 'triangle', f, d: .6, v: .07 }); tone(uiB, t + dl, { f: f * 2.756, d: .25, v: .02 }); } nz(carIn, t, { f: 6000, type: 'highpass', d: .2, v: .1 }); },   // limpio: campana suave
     bank(total, rec) {   // cobrar: barrido + golpe grave + acorde metálico que crece con los puntos
-      const t = now(), k = clamp(Math.log10(Math.max(total, 10)) / 4, .2, 1), u = G(1); chain(u, uiB); const s = G(.6); s.connect(revIn);
-      nz(u, t, { buf: PINK, f: 400, f2: 5000, Q: .8, d: .25 + k * .2, v: .25, a: .015 }); thump(u, t + .02, 120, 40, .4, .5 * k + .2);
+      const t = now(), k = clamp(Math.log10(Math.max(total, 10)) / 4, .2, 1), s = G(.6); s.connect(revIn); reap(3.6, s);
+      nz(uiB, t, { buf: PINK, f: 400, f2: 5000, Q: .8, d: .25 + k * .2, v: .25, a: .015 }); thump(uiB, t + .02, 120, 40, .4, .5 * k + .2);
       const ch = rec ? [261.63, 329.63, 392, 523.25, 659.25] : [261.63, 392, 523.25].slice(0, 1 + Math.round(k * 2));
-      ch.forEach((f, i) => { const d = .9 + k; tone(u, t + .03 + i * .03, { type: 'triangle', f, d, v: .09 }); tone(s, t + .03 + i * .03, { f: f * 2.01, d, v: .05 }); tone(u, t + .03 + i * .03, { f: f * 3.98, d: d * .3, v: .02 }); });
+      ch.forEach((f, i) => { const d = .9 + k; tone(uiB, t + .03 + i * .03, { type: 'triangle', f, d, v: .09 }); tone(s, t + .03 + i * .03, { f: f * 2.01, d, v: .05 }); tone(uiB, t + .03 + i * .03, { f: f * 3.98, d: d * .3, v: .02 }); });
       if (rec) nz(s, t + .1, { type: 'highpass', f: 5000, d: 1.6, v: .25, a: .2 });   // brillo de récord
     },
-    lose() { const t = now(), u = G(1); chain(u, uiB); tone(u, t, { type: 'triangle', f: 220, f2: 82, d: .55, v: .18, lp: 900 }); tone(u, t + .05, { type: 'triangle', f: 277, f2: 98, d: .5, v: .1, lp: 700 }); nz(u, t, { buf: PINK, type: 'lowpass', f: 1800, f2: 150, d: .5, v: .25 }); },   // se desinfla
+    lose() { const t = now(); tone(uiB, t, { type: 'triangle', f: 220, f2: 82, d: .55, v: .18, lp: 900 }); tone(uiB, t + .05, { type: 'triangle', f: 277, f2: 98, d: .5, v: .1, lp: 700 }); nz(uiB, t, { buf: PINK, type: 'lowpass', f: 1800, f2: 150, d: .5, v: .25 }); },   // se desinfla
     // ---- barra ----
     grindOn(mat, axle) {   // enganche: golpe metálico (o de cable) + chispa
       const t = now();
@@ -269,12 +284,12 @@ export function makeAudio() {
     grindOff() { const t = now(); modal(carIn, t, [[700, .12, .3], [1650, .08, .2]], .35); nz(carIn, t, { buf: PINK, f: 700, f2: 1500, d: .2, v: .2 }); },
     grindFall() { const t = now(); this.crash(.7); nz(carIn, t, { f: 3200, f2: 1400, Q: 4, d: .45, v: .35, h: .1 }); },   // raspa y se cae
     railBoost() { const t = now(); this.turbo(1); modal(carIn, t, [[660, .4, .4], [1480, .3, .3]], .4); },
-    sky() { const t = now(); const s = G(1); s.connect(revIn); nz(s, t, { buf: PINK, f: 300, f2: 3000, d: 1.6, v: 1.6, a: .4 }); nz(carIn, t, { buf: PINK, f: 300, f2: 2500, d: 1, v: .8, a: .2 }); for (const f of [440, 660, 990]) { tone(s, t + .1, { f, d: 2.2, v: .12, a: .5 }); tone(uiB, t + .1, { f, d: 1.6, v: .05, a: .4 }); } },   // barra infinita: el cielo se abre
+    sky() { const t = now(); const s = G(1); s.connect(revIn); reap(4.5, s); nz(s, t, { buf: PINK, f: 300, f2: 3000, d: 1.6, v: 1.6, a: .4 }); nz(carIn, t, { buf: PINK, f: 300, f2: 2500, d: 1, v: .8, a: .2 }); for (const f of [440, 660, 990]) { tone(s, t + .1, { f, d: 2.2, v: .12, a: .5 }); tone(uiB, t + .1, { f, d: 1.6, v: .05, a: .4 }); } },   // barra infinita: el cielo se abre
     // ---- carrera: rebufo, lianas, salto de pared, medallas ----
-    draftGo() { const t = now(); nz(carIn, t, { buf: PINK, f: 250, f2: 4200, Q: .7, d: .7, v: 1.1, a: .05 }); thump(carIn, t + .05, 60, 30, .5, .8); const s = G(.6); nz(s, t, { buf: PINK, type: 'highpass', f: 1800, d: 1.2, v: .6, a: .1 }); s.connect(revIn); },   // reventón de aire al salir de la estela
+    draftGo() { const t = now(); nz(carIn, t, { buf: PINK, f: 250, f2: 4200, Q: .7, d: .7, v: 1.1, a: .05 }); thump(carIn, t + .05, 60, 30, .5, .8); const s = G(.6); nz(s, t, { buf: PINK, type: 'highpass', f: 1800, d: 1.2, v: .6, a: .1 }); s.connect(revIn); reap(2.4, s); },   // reventón de aire al salir de la estela
     liana() { const t = now(); nz(carIn, t, { buf: PINK, f: 500, f2: 2600, Q: 1.4, d: .45, v: .6, a: .03 }); for (let i = 0; i < 7; i++) nz(carIn, t + .05 + i * rnd(.03, .07), { buf: PINK, type: 'highpass', f: rnd(2000, 4500), d: .06, v: .3 }); modal(carIn, t, [[190, .3, .5], [380, .2, .3]], .3); },   // latigazo de la liana y hojas
     wallKick() { const t = now(); modal(carIn, t, [[520, .2, .5], [1240, .12, .3]], .45); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 1400, d: .3, v: .8 }); nz(carIn, t, { buf: PINK, f: 800, f2: 3500, Q: 1, d: .4, v: .4, a: .02 }); },   // patada contra la pared
-    medal(k) { const t = now(), u = G(1); chain(u, uiB); const s = G(.5); s.connect(revIn); const N = [[523.25, 659.25, 783.99, 1046.5], [493.88, 622.25, 739.99], [392, 493.88, 587.33]][k - 1] || [440]; N.forEach((f, i) => { tone(u, t + i * .09, { type: 'triangle', f, d: .7, v: .1 }); tone(s, t + i * .09, { f: f * 2, d: .9, v: .05 }); }); nz(s, t + .1, { type: 'highpass', f: 5000, d: 1.2, v: .2, a: .2 }); },   // fanfarria (más corta cuanto peor la medalla)
+    medal(k) { const t = now(), s = G(.5); s.connect(revIn); reap(2.6, s); const N = [[523.25, 659.25, 783.99, 1046.5], [493.88, 622.25, 739.99], [392, 493.88, 587.33]][k - 1] || [440]; N.forEach((f, i) => { tone(uiB, t + i * .09, { type: 'triangle', f, d: .7, v: .1 }); tone(s, t + i * .09, { f: f * 2, d: .9, v: .05 }); }); nz(s, t + .1, { type: 'highpass', f: 5000, d: 1.2, v: .2, a: .2 }); },   // fanfarria (más corta cuanto peor la medalla)
     // ---- pared y tubo ----
     wallOn() { const t = now(); thump(carIn, t, 75, 38, .25, .8); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 1000, d: .25, v: .7 }); nz(carIn, t, { f: 1300, Q: 6, d: .25, v: .25 }); },   // rueda contra hormigón
     wallJump() { this.jump(); nz(carIn, now(), { f: 900, Q: 5, d: .12, v: .25 }); },
@@ -282,7 +297,7 @@ export function makeAudio() {
       const t = now(); nz(carIn, t, { buf: PINK, f: 600, f2: 2400, Q: 1, d: .3, v: .3, a: .05 });
       for (let i = 0; i < 6; i++) nz(carIn, t + .08 + i * .045, { buf: PINK, type: 'bandpass', f: rnd(250, 500), Q: 2, d: .05, v: .35 });
       thump(carIn, t + .36, 95, 45, .25, .7); nz(carIn, t + .36, { buf: BROWN, type: 'lowpass', f: 700, d: .35, v: .6 });
-      const s = G(.4); nz(s, t + .36, { buf: PINK, type: 'lowpass', f: 900, d: .8, v: .4 }); s.connect(revIn);
+      const s = G(.4); nz(s, t + .36, { buf: PINK, type: 'lowpass', f: 900, d: .8, v: .4 }); s.connect(revIn); reap(2.0, s);
     },
     qp() { const t = now(); nz(carIn, t, { buf: PINK, f: 400, f2: 2000, Q: .8, d: .5, v: .35, a: .05 }); thump(carIn, t, 90, 60, .12, .25); },   // sale del tubo hacia arriba
     lip() { const t = now(); modal(carIn, t, [[740, .25, .5], [1810, .15, .3], [3100, .08, .2]], .5); thump(carIn, t, 90, 40, .2, .6); },   // coping metálico
@@ -290,19 +305,19 @@ export function makeAudio() {
     manual() { const t = now(); thump(carIn, t, 70, 45, .2, .4); nz(carIn, t + .05, { f: 300, Q: 8, d: .2, v: .15 }); },   // el morro se levanta (crujido de muelle)
     manualFall() { this.crash(.8); },
     // ---- derrape y turbo ----
-    driftOn() { const t = now(); if (t - (st.dOn || 0) < .5) return; st.dOn = t; const d = G(1); chain(d, sat(3), carIn); nz(d, t, { f: 1150, Q: 10, d: .2, v: 2.4, h: .04 }); nz(d, t, { f: 2200, Q: 12, d: .14, v: 1.1 }); },
+    driftOn() { const t = now(); if (t - (st.dOn || 0) < .5) return; st.dOn = t; const d = G(1), w = sat(3); chain(d, w, carIn); nz(d, t, { f: 1150, Q: 10, d: .2, v: 2.4, h: .04 }); nz(d, t, { f: 2200, Q: 12, d: .14, v: 1.1 }); reap(.6, d, w); },
     turboReady(lv) { const t = now(); modal(carIn, t, [[1320 * (lv === 2 ? 1.5 : 1), .15, .5], [2900, .08, .2]], .18); nz(carIn, t, { type: 'highpass', f: 5000, d: .1, v: .12 }); },   // chispa de carga
     turbo(lv = 1) {   // descarga: bocanada de llama + estallidos + silbido
       const t = now(); thump(carIn, t, 70, 30, .4, .9); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 1500, f2: 300, d: .45, v: 1 });
       nz(carIn, t, { buf: PINK, f: 1500, f2: 5500, Q: 2, d: .6, v: .25, a: .03 }); for (let i = 0; i < (lv === 2 ? 5 : 3); i++) this.pop(t + .06 + i * rnd(.05, .09), 1);
-      const s = G(.5); nz(s, t, { buf: PINK, type: 'lowpass', f: 900, d: 1, v: .5 }); s.connect(revIn);
+      const s = G(.5); nz(s, t, { buf: PINK, type: 'lowpass', f: 900, d: 1, v: .5 }); s.connect(revIn); reap(2.0, s);
     },
     pop(t = now(), k = .6) {   // petardeo del escape
-      const d = G(1); chain(d, sat(5), carIn); nz(d, t, { buf: BROWN, type: 'lowpass', f: rnd(900, 2200), d: rnd(.03, .07), v: k * rnd(.6, 1.1) }); thump(d, t, rnd(90, 140), 40, .05, k * .5);
-      const s = G(.25 * k); nz(s, t, { buf: PINK, type: 'lowpass', f: 1600, d: .3, v: .4 }); s.connect(revIn);
+      const d = G(1), w = sat(5); chain(d, w, carIn); nz(d, t, { buf: BROWN, type: 'lowpass', f: rnd(900, 2200), d: rnd(.03, .07), v: k * rnd(.6, 1.1) }); thump(d, t, rnd(90, 140), 40, .05, k * .5);
+      const s = G(.25 * k); nz(s, t, { buf: PINK, type: 'lowpass', f: 1600, d: .3, v: .4 }); s.connect(revIn); reap(Math.max(0, t - now()) + .9, d, w, s);
     },
     claxon(kind) {   // claxon del coche (B): el tipo se elige en el taller
-      const t = now(), f = F('bandpass', kind === 'bocinita' ? 1100 : 620, 1.1); f.connect(carIn);
+      const t = now(), f = F('bandpass', kind === 'bocinita' ? 1100 : 620, 1.1); f.connect(carIn); reap(1.5, f);
       const N = { doble: [[415, 0, .32], [525, 0, .32]], triple: [[311, 0, .5], [392, 0, .5], [466, 0, .5]], bocinita: [[740, 0, .08], [740, .16, .08]], melodia: [[392, 0, .08], [392, .14, .08], [392, .28, .08], [523, .42, .22], [659, .74, .26]] }[kind] || [[415, 0, .32], [525, 0, .32]];
       for (const [fr, dt, d] of N) tone(f, t + dt, { type: 'sawtooth', f: fr, d: .12, v: .32, a: .01, h: d });
     },
@@ -322,26 +337,26 @@ export function makeAudio() {
       // lluvia de vóxeles: piezas que repiquetean al caer
       for (let i = 0; i < 6 * k; i++) { const dt = rnd(.35, .9); nz(o, t + dt, { f: rnd(1500, 4000), Q: 4, d: .025, v: rnd(.1, .25) }); }
     },
-    honk(x, y, z) { const o = out([x, y, z], 1, .25), t = now(), f = F('bandpass', 480, 1.2); f.connect(o); for (const fr of [415, 525]) tone(f, t, { type: 'sawtooth', f: fr, d: .3, v: .35, a: .01, h: .3 }); },   // claxon de dos tonos
-    bumper(x, y, z) { const o = out([x, y, z], 1, .3), t = now(); for (const [f, v] of [[1320, .3], [1980, .16], [2640, .08]]) tone(o, t, { type: 'square', f, d: .2, v, lp: 5000 }); thump(o, t, 170, 80, .08, .4); },   // campana de pinball
-    bell(x, y, z) { const o = out([x, y, z, 30], 1, .5), t = now(); for (let k = 0; k < 4; k++) modal(o, t + k * .45, [[880, .6, .5], [2210, .4, .3], [3520, .25, .2]], .35); },   // campana del puente levadizo
-    whale(x, y, z) { const o = out([x, y, z, 40], 1, .9), t = now(); tone(o, t, { f: 210, f2: 95, d: 1.6, v: .5, a: .25, h: .6, sweep: 1.8 }); tone(o, t + .1, { type: 'triangle', f: 420, f2: 190, d: 1.4, v: .12, a: .3, h: .5, sweep: 1.6 }); nz(o, t, { buf: PINK, type: 'lowpass', f: 900, f2: 200, d: .8, v: .35 }); },   // canto + chapoteo
-    spout(x, y, z) { const o = out([x, y, z, 20], 1, .4), t = now(); nz(o, t, { buf: PINK, type: 'bandpass', f: 600, f2: 3200, Q: .7, d: .9, v: .7, a: .05, h: .3 }); nz(o, t, { type: 'highpass', f: 4000, d: .7, v: .3, a: .1 }); },   // chorro de la ballena
-    horn(x, y, z) { const o = out([x, y, z, 30], 1, .5), t = now(), f = F('bandpass', 700, 1.4); f.connect(o); for (const fr of [311, 392, 466]) tone(f, t, { type: 'sawtooth', f: fr, d: .9, v: .3, a: .04, h: .5 }); },   // bocina del monorraíl
-    bend(x, y, z) { const o = out([x, y, z, 40], 1, .7), t = now(), w = G(1); chain(w, sat(3), o); const s = ac.createOscillator(); s.type = 'sawtooth'; s.frequency.setValueAtTime(38, t); s.frequency.linearRampToValueAtTime(52, t + .6); s.frequency.linearRampToValueAtTime(31, t + 1.5); const f = F('bandpass', 140, 6), g = G(0); g.gain.linearRampToValueAtTime(.7, t + .2); g.gain.setTargetAtTime(0, t + 1.2, .3); chain(s, f, g, w); s.start(t); s.stop(t + 2.5);
+    honk(x, y, z) { const o = out([x, y, z], 1, .25, 1.2), t = now(), f = F('bandpass', 480, 1.2); f.connect(o); reap(1.2, f); for (const fr of [415, 525]) tone(f, t, { type: 'sawtooth', f: fr, d: .3, v: .35, a: .01, h: .3 }); },   // claxon de dos tonos
+    bumper(x, y, z) { const o = out([x, y, z], 1, .3, 1.0), t = now(); for (const [f, v] of [[1320, .3], [1980, .16], [2640, .08]]) tone(o, t, { type: 'square', f, d: .2, v, lp: 5000 }); thump(o, t, 170, 80, .08, .4); },   // campana de pinball
+    bell(x, y, z) { const o = out([x, y, z, 30], 1, .5, 3.0), t = now(); for (let k = 0; k < 4; k++) modal(o, t + k * .45, [[880, .6, .5], [2210, .4, .3], [3520, .25, .2]], .35); },   // campana del puente levadizo
+    whale(x, y, z) { const o = out([x, y, z, 40], 1, .9, 4.2), t = now(); tone(o, t, { f: 210, f2: 95, d: 1.6, v: .5, a: .25, h: .6, sweep: 1.8 }); tone(o, t + .1, { type: 'triangle', f: 420, f2: 190, d: 1.4, v: .12, a: .3, h: .5, sweep: 1.6 }); nz(o, t, { buf: PINK, type: 'lowpass', f: 900, f2: 200, d: .8, v: .35 }); },   // canto + chapoteo
+    spout(x, y, z) { const o = out([x, y, z, 20], 1, .4, 2.5), t = now(); nz(o, t, { buf: PINK, type: 'bandpass', f: 600, f2: 3200, Q: .7, d: .9, v: .7, a: .05, h: .3 }); nz(o, t, { type: 'highpass', f: 4000, d: .7, v: .3, a: .1 }); },   // chorro de la ballena
+    horn(x, y, z) { const o = out([x, y, z, 30], 1, .5, 2.6), t = now(), f = F('bandpass', 700, 1.4); f.connect(o); reap(2.6, f); for (const fr of [311, 392, 466]) tone(f, t, { type: 'sawtooth', f: fr, d: .9, v: .3, a: .04, h: .5 }); },   // bocina del monorraíl
+    bend(x, y, z) { const o = out([x, y, z, 40], 1, .7, 3.6), t = now(), w = G(1), ws = sat(3); chain(w, ws, o); const s = ac.createOscillator(); s.type = 'sawtooth'; s.frequency.setValueAtTime(38, t); s.frequency.linearRampToValueAtTime(52, t + .6); s.frequency.linearRampToValueAtTime(31, t + 1.5); const f = F('bandpass', 140, 6), g = G(0); g.gain.linearRampToValueAtTime(.7, t + .2); g.gain.setTargetAtTime(0, t + 1.2, .3); chain(s, f, g, w); s.start(t); s.stop(t + 2.5); reap(3.6, w, ws, s, f, g);
       for (let i = 0; i < 9; i++) nz(w, t + rnd(0, 1.3), { f: rnd(400, 1200), Q: 12, d: rnd(.08, .2), v: .4 });   // crujidos de acero
       nz(o, t, { buf: BROWN, type: 'lowpass', f: 160, d: 1.8, v: 1.1, a: .2 }); },
-    magGrab(x, y, z) { const o = out([x, y, z, 25], 1, .4), t = now(); modal(o, t, [[160, .5, .8], [410, .4, .6], [890, .3, .4]], .9); thump(o, t, 70, 35, .3, .9); const b = G(1); chain(b, F('bandpass', 400, 2), o); tone(b, t, { type: 'sawtooth', f: 100, d: .6, v: .5, h: .3 }); },   // clonc + zumbido del electroimán
-    catapult(x, y, z) { const o = out([x, y, z, 25], 1, .5), t = now(); tone(o, t, { type: 'sawtooth', f: 60, f2: 25, d: .5, v: .5, lp: 400 }); modal(o, t, [[98, 1.4, .8], [196.5, 1, .5], [393, .6, .3]], .6); nz(carIn, t, { buf: PINK, f: 300, f2: 3500, Q: .8, d: 1.2, v: .7, a: .05 }); },   // cable que se suelta + muelle
-    bossStep(x, y, z, k) { const o = out([x, y, z, 30], 1, .6), t = now(); thump(o, t, 55, 22, .7, 1.2); nz(o, t, { buf: BROWN, type: 'lowpass', f: 300, d: .6, v: 1 }); nz(o, t + .03, { f: 700, Q: 1, d: .25, v: .2 }); },   // pisada del gigante
-    roar(x, y, z) { const o = out([x, y, z, 40], 1, .7), t = now(), d = G(1); chain(d, sat(4), o); const s = ac.createOscillator(); s.type = 'sawtooth'; s.frequency.setValueAtTime(55, t); s.frequency.linearRampToValueAtTime(85, t + .5); s.frequency.linearRampToValueAtTime(40, t + 2); const vib = ac.createOscillator(), vg = G(7); vib.frequency.value = 13; chain(vib, vg, s.frequency); vib.start(t); vib.stop(t + 2.4);
-      const g = G(0); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.9, t + .25); g.gain.setTargetAtTime(0, t + 1.5, .25); const f1 = F('bandpass', 500, 5), f2 = F('bandpass', 1100, 6); s.connect(f1); s.connect(f2); f1.connect(g); f2.connect(g); g.connect(d); s.start(t); s.stop(t + 2.4);
+    magGrab(x, y, z) { const o = out([x, y, z, 25], 1, .4, 2.0), t = now(); modal(o, t, [[160, .5, .8], [410, .4, .6], [890, .3, .4]], .9); thump(o, t, 70, 35, .3, .9); const b = G(1), bp = F('bandpass', 400, 2); chain(b, bp, o); reap(2.0, b, bp); tone(b, t, { type: 'sawtooth', f: 100, d: .6, v: .5, h: .3 }); },   // clonc + zumbido del electroimán
+    catapult(x, y, z) { const o = out([x, y, z, 25], 1, .5, 2.8), t = now(); tone(o, t, { type: 'sawtooth', f: 60, f2: 25, d: .5, v: .5, lp: 400 }); modal(o, t, [[98, 1.4, .8], [196.5, 1, .5], [393, .6, .3]], .6); nz(carIn, t, { buf: PINK, f: 300, f2: 3500, Q: .8, d: 1.2, v: .7, a: .05 }); },   // cable que se suelta + muelle
+    bossStep(x, y, z, k) { const o = out([x, y, z, 30], 1, .6, 2.0), t = now(); thump(o, t, 55, 22, .7, 1.2); nz(o, t, { buf: BROWN, type: 'lowpass', f: 300, d: .6, v: 1 }); nz(o, t + .03, { f: 700, Q: 1, d: .25, v: .2 }); },   // pisada del gigante
+    roar(x, y, z) { const o = out([x, y, z, 40], 1, .7, 3.6), t = now(), d = G(1), ws = sat(4); chain(d, ws, o); const s = ac.createOscillator(); s.type = 'sawtooth'; s.frequency.setValueAtTime(55, t); s.frequency.linearRampToValueAtTime(85, t + .5); s.frequency.linearRampToValueAtTime(40, t + 2); const vib = ac.createOscillator(), vg = G(7); vib.frequency.value = 13; chain(vib, vg, s.frequency); vib.start(t); vib.stop(t + 2.4);
+      const g = G(0); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.9, t + .25); g.gain.setTargetAtTime(0, t + 1.5, .25); const f1 = F('bandpass', 500, 5), f2 = F('bandpass', 1100, 6); s.connect(f1); s.connect(f2); f1.connect(g); f2.connect(g); g.connect(d); s.start(t); s.stop(t + 2.4); reap(3.6, d, ws, s, vib, vg, g, f1, f2);
       nz(d, t, { buf: PINK, f: 800, Q: 1.5, d: 1.6, v: .5, a: .3 }); },   // rugido
     shove(x, y, z) { this.crash(1); this.roar(x, y, z); },
-    splash() { const t = now(); splashUntil = t + 1.4; world.frequency.cancelScheduledValues(t); world.frequency.setValueAtTime(500, t); world.frequency.setTargetAtTime(20000, t + .6, .3); const o = out(null, 1, .5);
+    splash() { const t = now(); splashUntil = t + 1.4; world.frequency.cancelScheduledValues(t); world.frequency.setValueAtTime(500, t); world.frequency.setTargetAtTime(20000, t + .6, .3); const o = out(null, 1, .5, 2.6);
       nz(o, t, { buf: BROWN, type: 'lowpass', f: 1500, f2: 300, d: .6, v: 1.3 }); nz(o, t, { buf: WHITE, type: 'highpass', f: 1500, d: .9, v: .5, a: .01 }); thump(o, t, 90, 35, .3, .8);
       for (let i = 0; i < 16; i++) { const tt = t + rnd(.1, 1.1), f0 = rnd(300, 900); tone(o, tt, { f: f0, f2: f0 * rnd(1.6, 2.6), d: rnd(.03, .07), v: .15 }); } },   // zambullida + burbujas, bajo el agua
-    holoZap(x, y, z) { const o = out([x, y, z], 1, .3), t = now(), d = G(1); chain(d, sat(6), o); tone(d, t, { type: 'sawtooth', f: 1400, f2: 90, d: .35, v: .4 }); nz(d, t, { type: 'highpass', f: 3000, d: .3, v: .5 }); for (let i = 0; i < 6; i++) nz(d, t + rnd(0, .3), { f: rnd(2000, 6000), Q: 8, d: .02, v: .5 }); },   // descarga eléctrica
+    holoZap(x, y, z) { const o = out([x, y, z], 1, .3, 1.2), t = now(), d = G(1), ws = sat(6); chain(d, ws, o); reap(1.2, d, ws); tone(d, t, { type: 'sawtooth', f: 1400, f2: 90, d: .35, v: .4 }); nz(d, t, { type: 'highpass', f: 3000, d: .3, v: .5 }); for (let i = 0; i < 6; i++) nz(d, t + rnd(0, .3), { f: rnd(2000, 6000), Q: 8, d: .02, v: .5 }); },   // descarga eléctrica
     // ---- interfaz / Taller / repetición ----
     ui(kind) {
       const t = now(), o = uiB;
@@ -480,12 +495,12 @@ export function makeAudio() {
   function ambEvents(dt, d, up) {
     AMB.t -= dt; if (AMB.t > 0) return; AMB.t = rnd(2.5, 7);
     const t = now(), a = rnd(0, TAU), far = [L.x + Math.cos(a) * rnd(60, 160), L.y + rnd(5, 20), L.z + Math.sin(a) * rnd(60, 160), 25];
-    if (d === 'parque') { const o = out([L.x + Math.cos(a) * rnd(15, 45), L.y + rnd(4, 10), L.z + Math.sin(a) * rnd(15, 45), 20], .5, .3); const n = 3 + Math.random() * 5 | 0, base = rnd(2600, 4200); for (let i = 0; i < n; i++) { const tt = t + i * rnd(.08, .16), f = base * rnd(.9, 1.15); tone(o, tt, { f, f2: f * rnd(1.15, 1.5), d: rnd(.05, .09), v: .12, sweep: .05 }); } }   // pájaros
-    else if (d === 'puerto') { if (Math.random() < .75) { const o = out(far, .9, .4); const n = 2 + Math.random() * 3 | 0; for (let i = 0; i < n; i++) { const tt = t + i * rnd(.28, .4), f = rnd(1100, 1400); const b = F('bandpass', 1600, 2.5); b.connect(o); tone(b, tt, { type: 'sawtooth', f, f2: f * .62, d: .3, v: .4, sweep: .28, a: .03 }); } }   // gaviotas
-      else { const o = out(far, 1.4, 1.2), lp = F('lowpass', 380, 1); lp.connect(o); for (const f of [69, 69 * 1.26]) tone(lp, t, { type: 'sawtooth', f, d: 1.2, v: .5, a: .3, h: 1.8 }); } }   // sirena de barco
-    else if (d === 'poligono') { const o = out(far, .9, .8); if (Math.random() < .6) modal(o, t, pick([[[233, 1.2, .6], [587, .8, .4], [1043, .5, .3]], [[180, 1.5, .7], [452, 1, .4], [990, .6, .25]]]), .7); else nz(o, t, { type: 'highpass', f: 2500, d: 1, v: .5, a: .05, h: .4 }); }   // golpes de chapa / aire comprimido
-    else if (up < .5) { const o = out(far, .8, .9); if (Math.random() < .7) { const b = F('bandpass', 480, 1.5); b.connect(o); for (const f of [pick([400, 440]), pick([500, 550])]) tone(b, t, { type: 'sawtooth', f, d: .25, v: .25, a: .01, h: rnd(.1, .5) }); }   // claxon lejano
-      else { const s = ac.createOscillator(); s.type = 'triangle'; const g = G(0), lp = F('lowpass', 1800); chain(s, lp, g, o); for (let k = 0; k < 8; k++) s.frequency.setValueAtTime(k % 2 ? 870 : 650, t + k * .5); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + 1.5); g.gain.linearRampToValueAtTime(0, t + 4); s.start(t); s.stop(t + 4.1); } }   // sirena a lo lejos
+    if (d === 'parque') { const o = out([L.x + Math.cos(a) * rnd(15, 45), L.y + rnd(4, 10), L.z + Math.sin(a) * rnd(15, 45), 20], .5, .3, 1.8); const n = 3 + Math.random() * 5 | 0, base = rnd(2600, 4200); for (let i = 0; i < n; i++) { const tt = t + i * rnd(.08, .16), f = base * rnd(.9, 1.15); tone(o, tt, { f, f2: f * rnd(1.15, 1.5), d: rnd(.05, .09), v: .12, sweep: .05 }); } }   // pájaros
+    else if (d === 'puerto') { if (Math.random() < .75) { const o = out(far, .9, .4, 2.6); const n = 2 + Math.random() * 3 | 0; for (let i = 0; i < n; i++) { const tt = t + i * rnd(.28, .4), f = rnd(1100, 1400); const b = F('bandpass', 1600, 2.5); b.connect(o); reap(2.6, b); tone(b, tt, { type: 'sawtooth', f, f2: f * .62, d: .3, v: .4, sweep: .28, a: .03 }); } }   // gaviotas
+      else { const o = out(far, 1.4, 1.2, 4.5), lp = F('lowpass', 380, 1); lp.connect(o); reap(4.5, lp); for (const f of [69, 69 * 1.26]) tone(lp, t, { type: 'sawtooth', f, d: 1.2, v: .5, a: .3, h: 1.8 }); } }   // sirena de barco
+    else if (d === 'poligono') { const o = out(far, .9, .8, 3.2); if (Math.random() < .6) modal(o, t, pick([[[233, 1.2, .6], [587, .8, .4], [1043, .5, .3]], [[180, 1.5, .7], [452, 1, .4], [990, .6, .25]]]), .7); else nz(o, t, { type: 'highpass', f: 2500, d: 1, v: .5, a: .05, h: .4 }); }   // golpes de chapa / aire comprimido
+    else if (up < .5) { const o = out(far, .8, .9, 4.5); if (Math.random() < .7) { const b = F('bandpass', 480, 1.5); b.connect(o); reap(1.6, b); for (const f of [pick([400, 440]), pick([500, 550])]) tone(b, t, { type: 'sawtooth', f, d: .25, v: .25, a: .01, h: rnd(.1, .5) }); }   // claxon lejano
+      else { const s = ac.createOscillator(); s.type = 'triangle'; const g = G(0), lp = F('lowpass', 1800); chain(s, lp, g, o); for (let k = 0; k < 8; k++) s.frequency.setValueAtTime(k % 2 ? 870 : 650, t + k * .5); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + 1.5); g.gain.linearRampToValueAtTime(0, t + 4); s.start(t); s.stop(t + 4.1); reap(4.3, s, lp, g); } }   // sirena a lo lejos
   }
 
   const wake = () => { if (ac && (!muted || recDst) && ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {}); };
