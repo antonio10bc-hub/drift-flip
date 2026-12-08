@@ -2211,9 +2211,7 @@ function fitSel() {
 }
 addEventListener('resize', fitSel);
 selEl.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
-  const n = SELI.length; if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') SEL.confirm(); else if (a === 'back') SEL_BACK(); else if (a === 'holo') { SEL.setHolo(SEL.holo + 1); holoLbl(); } });
-const holoLbl = (snd = true) => { selEl.querySelector('[data-s=holo]').textContent = 'HOLO ' + (SEL.holo + 1) + ' · ' + SEL.holoName; if (snd) AU.sfx('ui', 'click'); };
-SEL.onHolo = () => holoLbl(); holoLbl(false);
+  const n = SELI.length; if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') SEL.confirm(); else if (a === 'back') SEL_BACK(); });
 function openSel(back = false) {
   running = false; circEl.hidden = true; mapEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
   selEl.hidden = false; requestAnimationFrame(fitSel); selEl.classList.toggle('back', back); selFl.classList.remove('go'); document.body.classList.add('sel'); start.hidden = true;

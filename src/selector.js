@@ -1,12 +1,12 @@
 // Drift Flip · MUNDO: pantalla para elegir mapa. La Tierra de verdad en vóxeles (src/earth.js; en la propia escena del juego, muy lejos de la ciudad)
 // con cada mapa en su sitio real: primero la CIUDAD y después los 9 circuitos del mundo (src/circuits.js). Cada sitio es un anillo pintado en el
-// terreno con un rombo de luz; al elegirlo, su maqueta (src/marks.js) aparece encima como holograma (src/holo.js, tres variantes).
+// terreno con un rombo de luz; al elegirlo, su maqueta (src/marks.js) aparece encima como holograma (src/holo.js).
 // Al elegir, el globo gira hasta poner delante el sitio. Todo tiene vida: nubes que orbitan, el avión y el coche de la órbita.
 import * as THREE from 'three';
 import { CIRCUITS, TRACK } from './circuits.js';
 import { isLand, coast, relief, biome } from './earth.js';
 import { makeMarks, THEME } from './marks.js';
-import { makeHolo, HOLO_NAMES } from './holo.js';
+import { makeHolo } from './holo.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
 // cada mapa en su sitio de verdad (aprox.): la ciudad en mitad del Atlántico y los circuitos en su país; las flechas van hacia el este
@@ -171,7 +171,6 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   });
 
   // ---------- estado, cámara y controles ----------
-  let HV = 0; try { const q = +new URLSearchParams(location.search).get('holo') || +localStorage.getItem('driftflip.holo'); if (q >= 1 && q <= 3) HV = q - 1; } catch (e) {}
   const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 30, 200), look: new THREE.Vector3(), onPick: null, onBack: null, card: null, back: false };
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   function hitAt(cx, cy) {   // el globo tapa los dioramas de detrás
@@ -190,10 +189,8 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     else if (e.code === 'ArrowLeft' || e.code === 'KeyA') { select((st.i + isl.length - 1) % isl.length); e.preventDefault(); }
     else if (e.code === 'Enter' || e.code === 'Space') { confirm(); e.preventDefault(); }
     else if (e.code === 'Escape' && st.back) { st.onBack?.(); }
-    else if (e.code === 'KeyH') { setHolo(HV + 1); st.onHolo?.(HOLO_NAMES[HV], HV); }
   });
   function select(i) { st.i = i; st.card?.(isl[i].I, i); }
-  function setHolo(v) { HV = ((v % 3) + 3) % 3; try { localStorage.setItem('driftflip.holo', HV + 1); } catch (e) {} isl[st.i].popT = 0; }
   function confirm() { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } st.go = { t: 0, id: I.id }; }
   // giro del globo que pone el punto (lat, lon) delante y un poco arriba (encima de la tarjeta)
   const TLAT = V.tlat * D2R, qx = new THREE.Quaternion(), qy = new THREE.Quaternion(), qs = new THREE.Quaternion(), qT = new THREE.Quaternion(), XA = new THREE.Vector3(1, 0, 0), YA = new THREE.Vector3(0, 1, 0);
@@ -209,7 +206,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     isl.forEach((s, k) => {
       const on = k === st.i, hv = k === st.hov && !on;
       paintRing(k, on ? 2 : hv ? 1 : 0);
-      s.holo.step(HV, on, s.popT, dt, t);
+      s.holo.step(on, s.popT, dt, t);
       s.beacon.visible = !on;
       if (!on) { const gem = s.beacon.userData.gem, bs = hv ? 1.6 : 1; gem.rotation.y = t * 1.5 + k; gem.position.y = 1.5 + Math.sin(t * 2 + k) * .15; s.beacon.scale.setScalar(s.beacon.scale.x + (bs - s.beacon.scale.x) * Math.min(1, dt * 10)); }
       s.popT = on ? s.popT + dt : 0;
@@ -233,8 +230,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     get on() { return st.on; },
     open(id, { back = false } = {}) { st.on = true; st.back = back; root.visible = true; st.go = null; const i = ISLANDS.findIndex(I => I.id === id); for (const s of isl) s.popT = 0; select(i >= 0 ? i : 0); st.cam.set(0, 40, 210); st.look.copy(LOOK); globe.quaternion.copy(faceQ(isl[st.i].I, 1.2)); },
     close() { st.on = false; root.visible = false; st.hov = -1; },
-    step, select, confirm, setHolo(v) { setHolo(v); return HOLO_NAMES[HV]; }, get holo() { return HV; }, get holoName() { return HOLO_NAMES[HV]; },
-    set onHolo(f) { st.onHolo = f; },
+    step, select, confirm,
     set onPick(f) { st.onPick = f; }, set onBack(f) { st.onBack = f; }, set card(f) { st.card = f; },
     get index() { return st.i; },
   };

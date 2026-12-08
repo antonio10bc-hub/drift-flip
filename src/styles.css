@@ -330,7 +330,6 @@ body.touch #mycars { left: 0; right: 0; top: 0; transform: none; width: auto; ma
 #sel .dots i { width: 9px; height: 9px; background: rgba(255, 255, 255, .35); border: 2px solid var(--ink); }
 #sel .dots i.on { background: #fff; }
 #sel .hint { position: absolute; right: max(18px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px)); margin: 0; background: rgba(255, 255, 255, .7); border: 2px solid var(--ink); padding: 5px 8px; font-size: 10px; line-height: 1.6; text-align: right; }
-#sel .holo { position: absolute; right: max(18px, env(safe-area-inset-right, 0px)); top: max(16px, env(safe-area-inset-top, 0px)); pointer-events: auto; font-size: 12px; min-height: 36px; padding: 8px 12px; }
 #sel [data-s=back] { display: none; }
 #sel.back [data-s=back] { display: block; }
 #selfl { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 8; }
