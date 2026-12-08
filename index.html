@@ -140,7 +140,7 @@ body:has(#start:not([hidden])) #keys{display:none}
 #tb.cd #tbf{background:#6a6a7a}
 @keyframes tbp{50%{transform:scale(1.08)}}
 #tbl{position:absolute;left:-4px;top:-22px;font-size:10px;white-space:nowrap;color:var(--txt)}
-#tb.l1 #tbl{color:#8ad8f0} #tb.l2 #tbl{color:#ff8a30} #tb.cd #tbl{color:#8a8a9a}
+#tb.l1 #tbl{color:#8ad8f0} #tb.l2 #tbl{color:#ff8a30} #tb.cd #tbl{color:#8a8a9a} #tb.df #tbf{background:#e8f8ff;box-shadow:0 0 10px #bfeaff} #tb.df #tbl{color:#e8f8ff}
 #tflash{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:5}
 #tlines{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:repeating-conic-gradient(from 0deg at 50% 50%,#fff0 0 2.2deg,#ffffff55 2.4deg 2.7deg,#fff0 2.9deg 7deg);-webkit-mask:radial-gradient(circle,#0000 38%,#000 75%);mask:radial-gradient(circle,#0000 38%,#000 75%);z-index:4}
 body.replay #tflash,body.replay #tlines{display:none}
@@ -433,8 +433,8 @@ body.replay #rcd,body.replay #rlb,body.replay #rend{display:none}
 </div>
 <div id="selfl"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
-<script type="module" src="src/game.js?v=83"></script>
-<script type="module" src="src/touch.js?v=83"></script>
+<script type="module" src="src/game.js?v=84"></script>
+<script type="module" src="src/touch.js?v=84"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>

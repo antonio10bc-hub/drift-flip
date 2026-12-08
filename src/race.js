@@ -130,7 +130,7 @@ function skirt(CL, off, depth = null, step = 2) {
 export function buildRace(def, TR, H) {
   const { group, part, kicker, slope, platform, qp, railPath, rails, surfs, M, grad, glow, tint } = H;
   const CL = TR.CL, N = CL.length, SIDE = def.side ?? 3.2, HWS = HW + SIDE;
-  const R = { def, T: TR, cl: CL, L: CL.L, startS: TR.startS, feats: [], solid: [], anim: [], hits: [], water: TR.water, pads: [], cuts: [], keep: [], busy: [], opens: [], HWS, lim: HWS - 1.05 };
+  const R = { def, T: TR, cl: CL, L: CL.L, startS: TR.startS, feats: [], solid: [], anim: [], hits: [], water: TR.water, pads: [], cuts: [], keep: [], busy: [], opens: [], kicks: [], HWS, lim: HWS - 1.05 };
   const B = [], BH = [], GL = [];
   const box = (w, h, d, c, x, y, z, hull = true, ry = 0) => { B.push([w, h, d, c, x, y, z, ry]); if (hull) BH.push([w + .09, h + .09, d + .09, 0, x, y, z, ry]); };
   const glowBox = (w, h, d, c, x, y, z, ry = 0) => GL.push([w, h, d, c, x, y, z, ry]);
@@ -194,16 +194,16 @@ export function buildRace(def, TR, H) {
   const mark = (x, z, yaw, w, L, H, b, must = false) => {
     const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
     const at = (u, o, y, sw, sh, sd, c = YEL, ry = 0) => glowBox(sw, sh, sd, c, x + fx * u + rx * o, y, z + fz * u + rz * o, yaw + ry);
-    if (H > .05) at(L - .25, 0, b + H + .12, w + .3, .2, .5);
+    if (H > .05) { at(L - .25, 0, b + H + .12, w + .3, .2, .5); R.kicks.push({ x: x + fx * (L - .25), z: z + fz * (L - .25), y: b + H + .12, yaw, w }); }   // el labio late cuando vas hacia él (game.js)
     const n = Math.max(3, Math.round(L / 1.2));
     for (let k = 0; k < n; k++) { const u = (k + .5) * L / n; for (const s of [-1, 1]) at(u, s * (w / 2 + .03), b + H * u / L + .05, .16, .16, L / n + .06); }
     if (must) for (let k = 0; k < 3; k++) for (let c = -1; c <= 1; c++) for (const sd of [-1, 1]) at(-5 - k * 4, c * w / 3 + sd * .75, b + .1, .4, .06, 2.6, k === 1 ? 0xff1f3d : YEL, -sd * .62);
   };
   const beacons = s => { for (const sd of [-1, 1]) { const q = P(s, sd * (HWS + 1)); box(.4, 5, .4, 0x15151f, q.x, q.y + 2.5, q.z); glowBox(1, 1.4, 1, YEL, q.x, q.y + 5.6, q.z); } };
   // ---- atajos con mecánica propia (DISENO.md §18.5): su propia línea, un punto por metro, de la orilla de la pista en s0 a la orilla en s1 ----
-  const cutLine = (s0, s1, off0, off1, kk) => {
-    const A = P(s0, off0), B = P(s1, off1), ch = Math.hypot(B.x - A.x, B.z - A.z), c = ch * kk;
-    const Q = [[A.x, A.z], [A.x + A.dx * c, A.z + A.dz * c], [B.x - B.dx * c, B.z - B.dz * c], [B.x, B.z]];
+  const cutLine = (s0, s1, off0, off1, kk, kk1 = kk) => {
+    const A = P(s0, off0), B = P(s1, off1), ch = Math.hypot(B.x - A.x, B.z - A.z), c = ch * kk, c1 = ch * kk1;
+    const Q = [[A.x, A.z], [A.x + A.dx * c, A.z + A.dz * c], [B.x - B.dx * c1, B.z - B.dz * c1], [B.x, B.z]];
     const bz = t => { const u = 1 - t; return [0, 1].map(j => u * u * u * Q[0][j] + 3 * u * u * t * Q[1][j] + 3 * u * t * t * Q[2][j] + t * t * t * Q[3][j]); };
     const m = Math.ceil(ch * 3) + 8, dn = [], acc = [0];
     for (let i = 0; i <= m; i++) { dn.push(bz(i / m)); if (i) acc.push(acc[i - 1] + Math.hypot(dn[i][0] - dn[i - 1][0], dn[i][1] - dn[i - 1][1])); }
@@ -340,17 +340,17 @@ export function buildRace(def, TR, H) {
     // Todos: decorado o.deco(K, p, k, t) cada o.de m; en R.cuts dejan su línea (path) para el puesto, los rescates y el piloto automático
     cutX(id, a, b, o = {}) {
       const s0 = TR.sAt(a[0], a[1]), s1 = TR.sAt(b[0], b[1]), A0 = P(s0), B0 = P(s1);
-      const side = o.side ?? ((B0.x - A0.x) * -A0.dz + (B0.z - A0.z) * A0.dx >= 0 ? 1 : -1), side1 = o.side1 ?? side;
-      const L = cutLine(s0, s1, side * (o.off ?? HW + .5), side1 * (o.off1 ?? HW + .5), o.k ?? .4), n = L.length, len = L.L, w = o.w ?? 9, y0 = A0.y, y1 = B0.y;
+      const side = o.side ?? ((B0.x - A0.x) * -A0.dz + (B0.z - A0.z) * A0.dx >= 0 ? 1 : -1), side1 = o.side1 ?? ((A0.x - B0.x) * -B0.dz + (A0.z - B0.z) * B0.dx >= 0 ? 1 : -1);
+      const L = cutLine(s0, s1, side * (o.off ?? HW + .5), side1 * (o.off1 ?? HW + .5), o.k ?? .4, o.k1 ?? o.k ?? .4), n = L.length, len = L.L, w = o.w ?? 9, y0 = A0.y, y1 = B0.y;
       for (const p of L) { const t = p.s / len; p.y = o.yAt ? o.yAt(t, y0, y1, len) : y0 + (y1 - y0) * smooth(t) + (o.prof ? o.prof(t, len) : 0); }
       const ti = t => clamp(Math.round(t * (n - 1)), 0, n - 1);
-      const ct = { id, kind: o.kind, s0, s1, off0: side * HW, path: L, len, hw: w / 2, rails: [], pts: L.map(p => [p.x, p.z, p.y]), name: o.name, aim: o.aim || 0 };
+      const ct = { id, kind: o.kind, bob: !!o.bob, s0, s1, off0: side * HW, path: L, len, hw: w / 2, rails: [], pts: L.map(p => [p.x, p.z, p.y]), name: o.name, aim: o.aim || 0, wind: o.wind || 0 };
       // la barrera se abre donde la línea sale de la pista y donde vuelve
       for (let i = 0; i < n; i += 2) { const p = L[i], j = TR.near(p.x, p.z), q = CL[j], off = (p.x - q.x) * -q.dz + (p.z - q.z) * q.dx; if (Math.abs(off) > HW - 2 && Math.abs(off) < HWS + 4) K.open(j - 6, j + 6, Math.sign(off) || side); }
       const RC = o.col || {}, road = toon(RC.road ?? C.road, 3), skirtM = toon(RC.side ?? C.skirt ?? 0x8a8a94, 0), edge = RC.edge ?? YEL;
       const gaps = (o.gaps || []).map(([t0, t1]) => [ti(t0), ti(t1)]), pieces = []; { let i = 0; for (const [g0, g1] of gaps) { pieces.push([i, g0]); i = g1; } pieces.push([i, n - 1]); }
-      const padAt = (p, v) => {
-        R.pads.push({ x: p.x, z: p.z, y: p.y, dx: p.dx, dz: p.dz, L: 8, w: w - 1, v });
+      const padAt = (p, v, soft) => {   // soft: solo te pone a su velocidad, sin golpe de turbo (varios seguidos no se suman)
+        R.pads.push({ x: p.x, z: p.z, y: p.y, dx: p.dx, dz: p.dz, L: 8, w: w - 1, v, soft });
         for (let q = 0; q < 3; q++) { const u = -4 + 2 + q * 3; for (let c = -1; c <= 1; c++) for (const sd of [-1, 1]) { const o2 = c * (w - 1) / 3 + sd * .75; glowBox(.36, .06, 2.4, q === 1 ? 0xff1f3d : YEL, p.x + p.dx * (u - .65) - p.dz * o2, p.y + .1, p.z + p.dz * (u - .65) + p.dx * o2, p.h - sd * .62); } }
       };
       // rampa sobre el tablero (sin columna hasta el suelo); en una cesta que se mueve va en su grupo
@@ -373,7 +373,8 @@ export function buildRace(def, TR, H) {
           if (o.merlon) for (const sd of [-1, 1]) {   // almenas: piedra cada 2,5 m y por encima una barra de grind (también hacen de pretil)
             const off = sd * (w / 2 - .35), pts = []; for (let i = i0 + 1; i <= i1 - 1; i += 2) { const p = L[i]; pts.push([p.x - p.dz * off, p.z + p.dx * off, p.y + o.merlon.h]); }
             if (pts.length > 2) K.railPts(null, pts, { np: true });
-            for (let i = i0 + 2; i <= i1 - 2; i += 3) { const p = L[i]; box(.7, o.merlon.h + .1, 1.6, o.merlon.c, p.x - p.dz * off, p.y + (o.merlon.h + .1) / 2, p.z + p.dx * off, true, p.h); }
+            const st = o.merlon.solid ? 2 : 3, ln = o.merlon.solid ? 2.15 : 1.6;   // solid: pared seguida (canal de hielo); si no, almenas sueltas
+            for (let i = i0 + 2; i <= i1 - 2; i += st) { const p = L[i]; box(.7, o.merlon.h + .1, ln, o.merlon.c, p.x - p.dz * off, p.y + (o.merlon.h + .1) / 2, p.z + p.dx * off, true, p.h); }
           }
           if (k < pieces.length - 1 && o.gapKick) { const Lk = o.gapKick.L ?? 4; deckKick(L[Math.max(i0, i1 - Math.ceil(Lk) - 1)], w - 1, Lk, o.gapKick.H ?? 1.2, grp, list); }
           if (bob) {
@@ -383,16 +384,21 @@ export function buildRace(def, TR, H) {
           }
         });
       } else if (o.kind === 'wall') {
-        const Wc = o.wall || [0xf4f4ee, 0xd83a4a], wh = o.wallH ?? 5;
-        for (let i = 3; i < n - 3; i++) { const p = L[i], x = p.x + p.dz * 1.75, z = p.z - p.dx * 1.75; box(.9, wh, 1.12, Wc[(i >> 2) % Wc.length], x, wh / 2 - .3, z, true, p.h); if (i % 2 === 0) glowBox(.95, .16, 2.1, edge, x, wh - .3, z, p.h); }
-        ct.wall = { cl: L, closed: false, off: 0, wsd: -1, long: true, ok: i => i > 4 && i < n - 5, y: i => L[i].y };
+        // el muro solo donde no pisa la pista (al salir y al volver la línea va por el arcén)
+        const Wc = o.wall || [0xf4f4ee, 0xd83a4a], wh = o.wallH ?? 5, wok = L.map(p => { const x = p.x + p.dz * 1.75, z = p.z - p.dx * 1.75, q = CL[TR.near(x, z)]; return Math.hypot(q.x - x, q.z - z) > HWS + .6; });
+        for (let i = 1; i < n - 1; i++) { if (!wok[i]) continue; const p = L[i], x = p.x + p.dz * 1.75, z = p.z - p.dx * 1.75; box(.9, wh, 1.12, Wc[(i >> 2) % Wc.length], x, wh / 2 - .3, z, true, p.h); if (i % 2 === 0) glowBox(.95, .16, 2.1, edge, x, wh - .3, z, p.h); }
+        ct.wall = { cl: L, closed: false, off: 0, wsd: -1, long: true, ok: i => wok[i] && wok[Math.min(n - 1, i + 2)], y: i => L[i].y };
       } else {   // 'trail'
         add(strip(L, 0, n - 1, -w / 2, w / 2, .035), toon(RC.road ?? 0xb08850, 2));
         for (let i = 2; i < n - 2; i += 3) for (const sd of [-1, 1]) { const p = L[i]; box(.5, .25, .5, RC.stone ?? 0x8a7a60, p.x - p.dz * sd * (w / 2 + .3), .12, p.z + p.dx * sd * (w / 2 + .3), false); }
-        const m = o.mounds; if (m) for (let s = m.t0 * len; s < m.t1 * len; s += m.every) { const i = ti(s / len), p = L[i], q = L[Math.min(n - 1, i + Math.round(m.L * 2))]; slope(p.x, p.z, p.h, w - 1, m.L, m.H, p.y); tint(kc ?? 0xa87a4a); slope(q.x, q.z, q.h + Math.PI, w - 1, m.L, m.H, q.y); tint(kc ?? 0xa87a4a); }
+        // montículo: subida, meseta de 2 m y bajada (sin meseta, el morro tocaba la bajada por detrás a media subida y era un muro)
+        for (const m of [].concat(o.mounds || [])) for (let s = m.t0 * len; s < m.t1 * len; s += m.every) {
+          const i = ti(s / len), p = L[i], c = L[Math.min(n - 1, i + Math.round(m.L))], q = L[Math.min(n - 1, i + Math.round(m.L * 2 + 2))];
+          slope(p.x, p.z, p.h, w - 1, m.L, m.H, p.y); tint(kc ?? 0xa87a4a); kicker(c.x, c.z, c.h, w - 1, 2.2, 0, p.y + m.H, false); tint(kc ?? 0xa87a4a); slope(q.x, q.z, q.h + Math.PI, w - 1, m.L, m.H, q.y); tint(kc ?? 0xa87a4a);
+        }
       }
       for (const kk of o.kicks || []) { const p = L[ti(kk.t)]; K.kicker(p.x, p.z, p.h, kk.w ?? w - 1, kk.L, kk.H, p.y); }
-      for (const t of o.pads || []) padAt(L[ti(t)], o.padV ?? 38);
+      (o.pads || []).forEach((t, k) => padAt(L[ti(t)], o.padV ?? 38, k > 0));
       if (o.deco) { let k = 0; for (let s = o.de0 ?? 10; s < len - 6; s += o.de ?? 20) { const i = ti(s / len); if (gaps.some(([g0, g1]) => i > g0 - 3 && i < g1 + 3)) continue; if (o.bob && pieces.some(([i0, i1], q) => q > 0 && q < pieces.length - 1 && i >= i0 && i <= i1)) continue; o.deco(K, L[i], k++, i / (n - 1)); } }
       { const p = L[ti(6 / len)]; for (const sd of [-1, 1]) { const x = p.x - p.dz * sd * (w / 2 + 1), z = p.z + p.dx * sd * (w / 2 + 1); box(.5, 5, .5, 0x111111, x, p.y + 2.5, z); glowBox(.9, .9, .9, YEL, x, p.y + 5.4, z); } }   // balizas a la entrada
       K.keep(L.filter((p, i) => i % 4 === 0).map(p => [p.x, p.z]), o.keep ?? Math.max(16, w + 6));
@@ -637,10 +643,13 @@ export function makeRivals(R, H) {
       r.aggCd = Math.max(0, (r.aggCd || 0) - dt);   // a ratos: 1,5 s echándose encima y luego 5 s de respiro (si no, te encajona contra una rampa)
       if (r.def.aggr && me && me.on && !a.f && !r.rail && !r.air) {
         const dx = me.x - r.x, dz = me.z - r.z, al = dx * a.dx + dz * a.dz, la = dx * lx + dz * lz, near = Math.abs(al) < 7 && Math.abs(la) < 8;
-        if (near && !(r.agg > 0) && r.aggCd <= 0) r.agg = 1.5;
+        // antes de echarse encima avisa: bocinazo, chispas rojas hacia ti y «¡BRASA!» (game.js lee r.warnNew)
+        if (near && !(r.agg > 0) && !(r.warn > 0) && r.aggCd <= 0) { r.warn = .55; r.warnNew = true; r.warnSd = Math.sign(la) || 1; if (sfx) sfx('honk', r.x, r.y + 1, r.z); }
         if (r.agg > 0 && near) offT = clamp(r.off + la, -4.5, 4.5);
       }
+      if (r.warn > 0) { r.warn -= dt; if (r.warn <= 0) r.agg = 1.5; }
       if (r.agg > 0) { r.agg -= dt; if (r.agg <= 0) r.aggCd = 5; }
+      if (r.warn > 0 || r.agg > 0) for (let k = 0; k < 2; k++) { const sd = r.warnSd || 1; spawn(Math.random() < .5 ? 0xff3a20 : 0xffb030, new THREE.Vector3(r.x + lx * sd * 1.1 + rnd(-1, 1) * a.dx, r.y + .5, r.z + lz * sd * 1.1 + rnd(-1, 1) * a.dz), new THREE.Vector3(lx * sd * rnd(3, 8) + a.dx * r.v * .6, rnd(1, 4), lz * sd * rnd(3, 8) + a.dz * r.v * .6), .3, rnd(.12, .22), { basic: true }); }
       r.offV += (-7 * (r.off - offT) - 4 * r.offV) * dt; r.off += r.offV * dt;   // golpes: muelle de vuelta a su línea (en barras y elementos casi nada)
       if (a.f || r.rail) { r.off *= Math.exp(-5 * dt); r.offV *= Math.exp(-5 * dt); } else r.off = clamp(r.off, -4.5, 4.5);
       const px = r.x, pz = r.z; r.x = nx + lx * r.off; r.z = nz + lz * r.off;

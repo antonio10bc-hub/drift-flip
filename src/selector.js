@@ -3,7 +3,7 @@
 // rodeado por su circuito en miniatura, con un cochecito dando vueltas (src/marks.js); al elegirlo, encima se dibuja el trazado como holograma.
 // Al elegir, el globo gira hasta poner delante el sitio. Todo tiene vida: nubes que orbitan, el avión y el coche de la órbita.
 import * as THREE from 'three';
-import { CIRCUITS, TRACK } from './circuits.js?v=6';
+import { CIRCUITS, TRACK } from './circuits.js?v=7';
 import { isLand, coast, relief, biome } from './earth.js?v=1';
 import { makeMarks } from './marks.js?v=2';
 

@@ -1,9 +1,9 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
 import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal } from './car.js?v=18';
-import { makeAudio } from './audio.js?v=8';
-import { buildRace, makeRivals, medalTimes, HW as RHW } from './race.js?v=6';
-import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js?v=6';
+import { makeAudio } from './audio.js?v=9';
+import { buildRace, makeRivals, medalTimes, HW as RHW } from './race.js?v=7';
+import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js?v=7';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js?v=35';
 import { buildAirport, makeJumbo, AIR_ZONES, AIR_NAME, AIR_COL, AIR_CIRCUITS, airDistrictOf, RUNWAY } from './airport.js?v=2';
 import { makeSelector, ISLANDS } from './selector.js?v=12';
@@ -989,7 +989,9 @@ function exitWall(jump) {
   const k = jump ? 9 : 4; S.vx += w.n[0] * k; S.vz += w.n[1] * k;
   if (jump) { S.vy = Math.max(S.vy, 0) + 10; AU.sfx('wallJump'); }
   if (w.trk) {   // salto de pared (paredes de wallride de los circuitos y del borde de la ciudad): empujón hacia delante y truco propio
-    if (jump && w.t > .15) { const sp = Math.hypot(S.vx, S.vz) || 1; S.vx += S.vx / sp * 7; S.vz += S.vz / sp * 7; S.boost = Math.max(S.boost, .7); turboKick(1); showTrick('¡SALTO DE PARED!', addCombo('SALTO DE PARED', 300)); if (AUTO.on) AUTO.st.wallJ++; }
+    if (jump && w.t > .15) { const sp = Math.hypot(S.vx, S.vz) || 1; S.vx += S.vx / sp * 7; S.vz += S.vz / sp * 7; S.boost = Math.max(S.boost, .7); turboKick(1, 'wall'); AU.sfx('wallKick');
+      const wp = V(S.x - w.n[0] * 1.1, S.y + .6, S.z - w.n[1] * 1.1); for (let k = 0; k < 30; k++) spawn(k % 3 ? 0xf2c230 : 0xffffff, wp, V(w.n[0] * rnd(4, 12) + rnd(-3, 3), rnd(-2, 7), w.n[1] * rnd(4, 12) + rnd(-3, 3)), rnd(.3, .6), rnd(.12, .26), { g: 20, basic: true });   // chispas y polvo contra la pared
+      showTrick('¡SALTO DE PARED!', addCombo('SALTO DE PARED', 300)); if (AUTO.on) AUTO.st.wallJ++; }
     return;
   }
   if (w.alongX) S.z = w.face + w.n[1] * 1.05; else S.x = w.face + w.n[0] * 1.05;
@@ -1469,18 +1471,21 @@ function splash() {   // caer al mar: chapuzón y vuelta al muelle (o a la orill
 }
 const elTb = $('tb'), elTbf = $('tbf'), elTbl = $('tbl'), elFlash = $('tflash'), elLines = $('tlines');
 function turboHud(lvl) {
-  const cd = S.turboCd > 0;
-  const cls = 'hud ' + (cd ? 'cd' : lvl === 2 ? 'l2' : lvl === 1 ? 'l1' : ''); if (elTb.className !== cls) elTb.className = cls;
-  setSty(elTbf, 'height', ((cd ? S.turboCd / TB_CD : S.drifting ? (S.turboT || 0) / TB_MAX : 0) * 100).toFixed(1) + '%');
-  setTxt(elTbl, cd ? 'ESPERA' : lvl ? '¡SUELTA!' : 'TURBO');
-  setSty(elLines, 'opacity', String(S.boost > 0 && S.boostL ? +(Math.min(1, S.boost * 1.5) * (S.boostL === 2 ? 1 : .7)).toFixed(2) : 0));
+  const cd = S.turboCd > 0, dk = RACE.on && RACE.draft > 0 && !cd && !S.drifting ? clamp(RACE.draft / 1.3, 0, 1) : 0;   // en la estela: la barra se llena de REBUFO
+  const cls = 'hud ' + (cd ? 'cd' : lvl === 2 ? 'l2' : lvl === 1 ? 'l1' : dk ? 'df' : ''); if (elTb.className !== cls) elTb.className = cls;
+  setSty(elTbf, 'height', ((cd ? S.turboCd / TB_CD : S.drifting ? (S.turboT || 0) / TB_MAX : dk) * 100).toFixed(1) + '%');
+  setTxt(elTbl, cd ? 'ESPERA' : lvl ? '¡SUELTA!' : dk ? 'REBUFO' : 'TURBO');
+  setSty(elLines, 'opacity', String(+Math.max(S.boost > 0 && S.boostL ? Math.min(1, S.boost * 1.5) * (S.boostL === 2 ? 1 : .7) : 0, dk * .6).toFixed(2)));
 }
-function turboKick(lv) {   // golpe de turbo: empujón inmediato + destello + anillo de chispas
+// sk: firma propia del golpe ('air' rebufo: blanco y estelas de aire; 'wall' salto de pared: amarillo)
+const KICK_SK = { air: ['radial-gradient(circle,#ffffff00 35%,#e8f8ffcc)', [0xffffff, 0xe8f8ff, 0xa8e8ff]], wall: ['radial-gradient(circle,#f2c23000 30%,#ffd040bb)', [0xffffff, 0xf2c230, 0xff9a20]] };
+function turboKick(lv, sk) {   // golpe de turbo: empujón inmediato + destello + anillo de chispas
   const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), k = lv === 2 ? 11 : 7;
   S.vx += fx * k; S.vz += fz * k;
-  elFlash.style.background = lv === 2 ? 'radial-gradient(circle,#ffb03000 30%,#ff6a20aa)' : 'radial-gradient(circle,#8ad8f000 30%,#3a8af0aa)';
+  elFlash.style.background = KICK_SK[sk] ? KICK_SK[sk][0] : lv === 2 ? 'radial-gradient(circle,#ffb03000 30%,#ff6a20aa)' : 'radial-gradient(circle,#8ad8f000 30%,#3a8af0aa)';
   elFlash.style.transition = 'none'; elFlash.style.opacity = 1; void elFlash.offsetWidth; elFlash.style.transition = 'opacity .5s ease-out'; elFlash.style.opacity = 0;
-  const c = lv === 2 ? [0xffffff, 0xffb030, 0xff6a20] : [0xffffff, 0x8ad8f0, 0x3a8af0];
+  const c = KICK_SK[sk] ? KICK_SK[sk][1] : lv === 2 ? [0xffffff, 0xffb030, 0xff6a20] : [0xffffff, 0x8ad8f0, 0x3a8af0];
+  if (sk === 'air') for (let i = 0; i < 36; i++) { const a = rnd(0, TAU), rr = rnd(.8, 2.2); spawn(c[i % 3], V(S.x + Math.cos(a) * rr, S.y + .7 + Math.sin(a) * rr * .6, S.z + Math.sin(a) * rr * .3), V(-fx * rnd(25, 45) + Math.cos(a) * 3, Math.sin(a) * 2, -fz * rnd(25, 45) + Math.sin(a) * 3), rnd(.3, .5), .14, { basic: true }); }   // estelas de aire hacia atrás
   for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; spawn(c[i % 3], V(S.x, S.y + .5, S.z), V(Math.cos(a) * 14 - fx * 6, rnd(1, 4), Math.sin(a) * 14 - fz * 6), .3, rnd(.3, .5), { basic: true }); }
 }
 function endDrift(ok) {
@@ -1666,7 +1671,7 @@ function buildRaceOnce(id) {
   seedAt('c:' + id);   // cada circuito con su semilla: siempre igual
   const R = buildRace(def, T, { group: raceGroup, part, kicker, slope, platform, qp, railPath, rails, surfs, M: CITY.M, grad, glow, tint, holo: HOLO_M, seed: seedAt });
   boxes.push(...R.solid); buildRails();
-  RACE.riv = makeRivals(R, { group: raceGroup, makeCar, part, groundH, railAt, spawn, dust: (x, y, z) => dustRing(x, y, z, 12, 6, .5), sfx: () => {} });
+  RACE.riv = makeRivals(R, { group: raceGroup, makeCar, part, groundH, railAt, spawn, dust: (x, y, z) => dustRing(x, y, z, 12, 6, .5), sfx: (n, ...a) => { if (n === 'honk') AU.sfx('honk', ...a); } });
   Math.random = RAND;
   bake(raceGroup, { geo: BOX, chunk: 160 });   // los rivales y lo que se mueve van marcados como dinámicos
   Object.assign(RACE, { R, id, def, T, grip: def.grip ?? 1 });
@@ -1688,7 +1693,7 @@ function enterRace(id) {
 }
 function exitRace(keep = false) {
   if (!RACE.on) return;
-  RACE.set = swapSets(RACE.city); RACE.on = false; RACE.slow = 0;
+  RACE.set = swapSets(RACE.city); RACE.on = false; RACE.slow = 0; if (KP.m) KP.m.visible = false;
   cityWorld.visible = !AIR.on; airGroup.visible = AIR.on; if (WATER) WATER.visible = !AIR.on; ground.visible = true; raceGroup.visible = false; RHUD.hide();
   const lets = $('lets'); if (lets) lets.hidden = AIR.on;
   setLook(BASE); clearSkids(); clearParts(); REC.length = 0; FXL.length = 0;
@@ -1713,7 +1718,7 @@ function raceRescue(msg) {
   if (S.combo) AU.sfx('lose'); S.combo = null; elCombo.hidden = true;
   // si te caes de un atajo, vuelves al punto de la pista que corresponde a lo que llevabas recorrido de él (ni más adelante ni más atrás)
   const CL = RACE.T.CL, n = CL.length; let i = RACE.cutI != null ? RACE.cutI : RACE.T.near(S.x, S.z, RACE.idx); RACE.cutI = null; for (let k = 0; k < n && CL[i].gap; k++) i = (i + 1) % n;
-  if (AUTO.on) AUTO.log(msg);
+  if (AUTO.on) AUTO.log(msg); { const ch = cutHere(); AUTO.lastResc = msg + ' (' + S.x.toFixed(0) + ', ' + S.z.toFixed(0) + ', y ' + S.y.toFixed(1) + (ch ? ', atajo ' + Math.round(ch.f * 100) + '%' : '') + ')'; }
   for (let k = 0; k < 40 && CL[(i + 8) % n].gap; k++) i = (i + 1) % n;
   const q = CL[(i + 8) % n], T = 1.05;
   const c = sparkColor(CAR.cfg, 0, CAR.neonHex);
@@ -1822,9 +1827,11 @@ function raceDraft(dt) {
   if (RACE.draft < 0) { RACE.draft = Math.min(0, RACE.draft + dt); return; }   // recién lanzado: un respiro
   if (!on) { RACE.draft = Math.max(0, RACE.draft - dt * 2); return; }
   RACE.draft += dt; S.vx += S.vx / sp * 5 * dt; S.vz += S.vz / sp * 5 * dt;
-  if (Math.random() < .8) { const a = rnd(0, TAU), rr = rnd(1.2, 2.4); spawn(0xffffff, V(S.x + Math.cos(a) * rr + S.vx * .08, S.y + .7 + Math.sin(a) * rr * .6, S.z + Math.sin(a) * rr + S.vz * .08), V(-S.vx * .6, 0, -S.vz * .6), .22, .09, { basic: true }); }   // líneas de aire
+  // líneas de aire: de la cola del rival hacia el coche, más cuantas más cargado (y el viento silba: audio.js)
+  const kq = clamp(RACE.draft / 1.3, 0, 1);
+  for (let k = 0; k < 2 + kq * 3; k++) { const a = rnd(0, TAU), rr = rnd(1, 2.6) * (1.2 - kq * .4); spawn(k % 3 ? 0xffffff : 0xbfeaff, V(S.x + Math.cos(a) * rr + S.vx * .12, S.y + .7 + Math.sin(a) * rr * .6, S.z + Math.sin(a) * rr + S.vz * .12), V(-S.vx * .7, 0, -S.vz * .7), .28, .07 + kq * .06, { basic: true }); }
   if (RACE.draft > 1.3) {
-    RACE.draft = -2.5; S.boostL = Math.max(S.boostL || 0, 1); S.boost = Math.max(S.boost, 1); turboKick(1); AU.sfx('turbo', 1);
+    RACE.draft = -2.5; S.boostL = Math.max(S.boostL || 0, 1); S.boost = Math.max(S.boost, 1); turboKick(1, 'air'); AU.sfx('draftGo'); AU.sfx('turbo', 1);
     showTrick('¡REBUFO!', addCombo('REBUFO', 150)); if (AUTO.on) AUTO.st.draft++;
   }
 }
@@ -1838,7 +1845,17 @@ function raceProg() {   // metros de pista recorridos desde la salida (para la c
 function racePlace() { const me = raceProg(); return 1 + RACE.riv.list.filter(r => RACE.riv.prog(r) > me).length; }
 const hexNum = c => typeof c === 'string' ? parseInt(c.slice(1), 16) : c;
 // real: paso sin cámara lenta. El cronómetro de carrera (RACE.clk) cuenta tiempo real: la cámara lenta de un choque no regala décimas
+// rampas que se leen (DISENO.md §18.11): el labio de la rampa a la que vas late con un halo que crece y se apaga
+const KP = { m: null };
+function kickPulse() {
+  if (!KP.m) { KP.m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xfff6b0, transparent: true, opacity: .6, depthWrite: false, fog: false })); scene.add(KP.m); }
+  const m = KP.m; let best = null, bd = 55 * 55;
+  if (RACE.on && !RACE.resc && !S.grind && !S.hop) { const sp = Math.hypot(S.vx, S.vz) || 1, fx = S.vx / sp, fz = S.vz / sp, h = Math.atan2(fx, fz); for (const k of RACE.R.kicks) { const dx = k.x - S.x, dz = k.z - S.z, d = dx * dx + dz * dz; if (d < bd && dx * fx + dz * fz > 5 && Math.abs(k.y - S.y) < 6 && Math.abs(angDiff(k.yaw, h)) < .7) { bd = d; best = k; } } }
+  m.visible = !!best; if (!best) return;
+  const ph = (simT * 2.5) % 1, d = Math.sqrt(bd); m.position.set(best.x, best.y + .1, best.z); m.rotation.y = best.yaw; m.scale.set(best.w + .4 + ph * 1.4, .25 + ph * .6, .5 + ph * .5); m.material.opacity = (1 - ph) * .75 * clamp(1.5 - d / 55, 0, 1);
+}
 function raceStep(dt, real = dt) {
+  kickPulse();
   RACE.clk = (RACE.clk || 0) + real;
   const R = RACE.R, CL = RACE.T.CL;
   if (RACE.cd > 0) {   // semáforo: 3, 2, 1, ¡YA! (el coche espera en la parrilla)
@@ -1848,6 +1865,24 @@ function raceStep(dt, real = dt) {
     if (RACE.cd <= 0) { RACE.go = RACE.clk; RHUD.count(0); AU.sfx('turbo', 1); }
   }
   if (RACE.resc) rescueStep(dt); else { raceEdge(dt); cutWallEdge(); }
+  {   // atajos con mecánica propia: su nombre al entrar; en el puente colgante (wind), ráfagas de lado que se anuncian con jirones de niebla
+    const ch = RACE.resc ? null : cutHere(); RACE.gust = 0;
+    if (ch && ch.c.name && ch.f > .02 && ch.f < .5 && RACE.cutIn !== ch.c) { RACE.cutIn = ch.c; pop('¡' + ch.c.name + '!', '#f2c230'); }
+    if (!ch && simT - (RACE.cutOut || 0) > 3) RACE.cutIn = null; if (ch) RACE.cutOut = simT;
+    if (ch && (ch.c.kind === 'deck' || ch.c.kind === 'trail') && !S.grounded && !S.grind && !S.wall && !S.hop && S.y > ch.y - 1.5) {   // en el aire sobre el atajo: en el aire no se gira, así que la línea te lleva (gira la velocidad hacia ella y te acerca al centro)
+      const p = ch.c.path[ch.i], sp = Math.hypot(S.vx, S.vz) || 1, h = Math.atan2(S.vx, S.vz), dh = angDiff(Math.atan2(p.dx, p.dz), h);
+      if (Math.abs(dh) < 1.2) { const a = clamp(dh, -1.6 * dt, 1.6 * dt), lx = -p.dz, lz = p.dx, pull = clamp(-ch.off * 1.5, -6, 6) * dt; S.vx = Math.sin(h + a) * sp + lx * pull; S.vz = Math.cos(h + a) * sp + lz * pull; S.yaw += a; }
+    }
+    if (ch && ch.c.wind && !S.grind) {
+      const T = 4.2, k = Math.floor(simT / T), fr = (simT % T) / T, dir = k % 2 ? 1 : -1, g = fr < .45 ? Math.sin(Math.PI * fr / .45) ** 2 : 0, pre = fr > .8 ? (fr - .8) / .2 : 0;
+      const p = ch.c.path[ch.i], lx = -p.dz, lz = p.dx; RACE.gust = Math.max(g, pre * .3);
+      const wk = clamp((ch.f - .1) / .15, 0, 1) * clamp((.95 - ch.f) / .1, 0, 1);   // ni al entrar ni al salir: el viento sopla en mitad del puente
+      S.vx += lx * dir * g * wk * ch.c.wind * dt; S.vz += lz * dir * g * wk * ch.c.wind * dt;
+      const nd = (k + (fr > .8 ? 1 : 0)) % 2 ? 1 : -1;   // los jirones van del lado del que vendrá (o viene) la ráfaga
+      for (let q = 0; q < RACE.gust * 4; q++) { const a = rnd(-12, 12), h = rnd(-.5, 3); spawn(q % 2 ? 0xf4f0e8 : 0xd8d0c4, V(S.x + p.dx * a - lx * nd * 9, S.y + h, S.z + p.dz * a - lz * nd * 9), V(lx * nd * rnd(14, 22) + S.vx * .8, rnd(-.5, .5), lz * nd * rnd(14, 22) + S.vz * .8), .7, rnd(.2, .4), { basic: true }); }
+    }
+  }
+  for (const r of RACE.riv.list) if (r.warnNew) { r.warnNew = false; if (Math.hypot(r.x - S.x, r.z - S.z) < 14) pop('¡CUIDADO: ' + r.def.name + '!', r.def.col); }   // BRASA avisa antes de echarse encima
   RACE.hitCd = Math.max(0, RACE.hitCd - dt); RACE.padCd = Math.max(0, RACE.padCd - dt);
   const hit = RACE.riv.collide(S, !!(S.grind || S.wall || S.lip || S.mag || RACE.resc));
   if (hit) {   // choque con un rival: más suave (poca cámara lenta, empujón corto) y con mucho más efecto
@@ -1871,7 +1906,8 @@ function raceStep(dt, real = dt) {
     if (Math.abs(u) > pd.L / 2 || Math.abs(v) > pd.w / 2 || Math.abs(S.y - pd.y) > 1.5) continue;
     const vf = S.vx * pd.dx + S.vz * pd.dz, vl = -S.vx * pd.dz + S.vz * pd.dx, nv = Math.max(vf, pd.v);
     S.vx = pd.dx * nv - pd.dz * vl * .3; S.vz = pd.dz * nv + pd.dx * vl * .3; S.yaw += angDiff(Math.atan2(pd.dx, pd.dz), S.yaw) * .6;
-    S.boost = Math.max(S.boost, .6); RACE.padCd = .6; turboKick(1); AU.sfx('turbo', 1); break;
+    RACE.padCd = .6; if (pd.soft) { const c = V(S.x, S.y + .4, S.z); for (let k = 0; k < 10; k++) spawn(k % 2 ? 0xf2c230 : 0xffffff, c, V(-pd.dx * rnd(8, 16) + rnd(-2, 2), rnd(0, 2), -pd.dz * rnd(8, 16) + rnd(-2, 2)), .3, .15, { basic: true }); AU.sfx('turboReady', 1); break; }
+    S.boost = Math.max(S.boost, .6); turboKick(1); AU.sfx('turbo', 1); break;
   }
   // vueltas: cruzar la meta tras pasar por los 3 puntos de control (un atajo puede saltarse tramos largos)
   const n = CL.length, prev = RACE.idx, i = raceIdx(prev); RACE.idx = i;
@@ -1888,6 +1924,10 @@ function raceStep(dt, real = dt) {
           if (RACE.lapN === LAPS && !RACE.done) {   // meta: puesto y tiempo total
             const tot = RACE.clk - RACE.go, pl = racePlace(), best = rc.total == null || tot < rc.total; RACE.done = { place: pl, total: tot, rec: best, lapRec: rec };
             const MT = medalTimes(RACE.T), md = MT.findIndex(t => tot <= t) + 1; Object.assign(RACE.done, { medal: md, mt: MT, newMedal: md > 0 && (rc.medal == null || md < rc.medal) }); if (RACE.done.newMedal) rc.medal = md;
+            if (md > 0) {   // medalla: confeti de su color y fanfarria (más larga cuanto mejor)
+              const cc = [0, 0xf2c230, 0xd8dce6, 0xd08a4a][md]; AU.sfx('medal', md);
+              for (let k = 0; k < (RACE.done.newMedal ? 90 : 40); k++) { const a = rnd(0, TAU), v = rnd(3, 9); spawn(k % 3 ? cc : 0xffffff, V(S.x, S.y + 2, S.z), V(Math.cos(a) * v + S.vx * .6, rnd(8, 18), Math.sin(a) * v + S.vz * .6), rnd(1.2, 2.2), rnd(.18, .32), { g: 9 }); }
+            }
             if (AUTO.on) AUTO.finish();
             if (best) rc.total = tot; if (rc.place == null || pl < rc.place) rc.place = pl; saveRec();
             RHUD.end(RACE.done); AU.sfx('bank', 1000, pl === 1);
@@ -1930,7 +1970,7 @@ const AUTO = {
     let best = -1, bd = 1e18; const scan = (a, b) => { for (let j = a; j <= b; j++) { const i = ((j % n) + n) % n, p = rt[i], d = (p.x - S.x) ** 2 + (p.z - S.z) ** 2; if (d < bd) { bd = d; best = i; } } };
     if (this.k >= 0) scan(this.k - 10, this.k + 60); if (this.k < 0 || bd > 400) scan(0, n - 1); this.k = best;
     let t = rt[(best + Math.round(6 + sp * .35)) % n]; const vt = rt.v[(best + Math.round(sp * .6)) % n];
-    { const N = RACE.T.N, i = RACE.idx >= 0 ? RACE.idx : RACE.T.near(S.x, S.z); for (const c of RACE.R.cuts) { const d = ((c.s0 - i) % N + N) % N; if (d < 45) { t = RACE.T.pt(i + Math.round(6 + sp * .35), -Math.sign(c.off0) * 5); break; } } }   // los atajos tienen su propia prueba: en carrera, lejos de su rampa
+    { const N = RACE.T.N, i = RACE.idx >= 0 ? RACE.idx : RACE.T.near(S.x, S.z); for (const c of RACE.R.cuts) { const d = ((c.s0 - i) % N + N) % N; if (d < 45 || d > N - 30) { t = RACE.T.pt(i + Math.round(6 + sp * .35), -Math.sign(c.off0) * 5); break; } } }   // los atajos tienen su propia prueba: en carrera, lejos de su rampa
     if (S.grounded) { const err = angDiff(Math.atan2(t.x - S.x, t.z - S.z), S.yaw); if (err > .03) K.KeyA = true; else if (err < -.03) K.KeyD = true; }
     if (sp > vt + 4) K.KeyS = true; else K.KeyW = true;
     if (RACE.go !== null && sp < 4 && !S.wall) { this.stuckT += dt; if (this.stuckT > 2.5) { this.stuckT = 0; this.st.stuck++; this.log('ATASCO'); raceRespawn(false); } } else this.stuckT = 0;
@@ -1955,25 +1995,35 @@ const ATS = {
         if (simT - AUTO.st.t0 > 420) { AUTO.row(null); AUTO.stop(); return true; } return false;
       } };
   },
-  cut(id, ci) {   // a 40 m de la rampa del atajo, en su carril y a 34 m/s, con W: ¿engancha la barra y llega al final?
-    let c, t0, got = false, end = false, resc = false;
-    let fMax = 0;   // se sale desde la recta de delante de la rampa (12 a 40 m antes)
-    return { init() { enterRace(id); RACE.cd = 0; RACE.go = RACE.clk || 0; c = RACE.R.cuts[ci]; let b = 12; while (b < 40 && Math.abs(RACE.T.at(c.s0 - b - 1).k) < .008) b++; const p = RACE.T.pt(c.s0 - b, c.off0); placeAt({ x: p.x, z: p.z, yaw: p.h, y: p.y + .6 }); S.vx = p.dx * 34; S.vz = p.dz * 34; t0 = simT; },
+  cut(id, ci, vk = 1) {   // desde la recta de delante (12 a 40 m antes), en su carril y a 34 m/s (vk: más rápido, como con turbo), con W: ¿engancha el atajo y llega al final?
+    let c, t0, got = false, end = false, resc = false, fMax = 0, skip = false;   // skip: cestas que suben y bajan; a turbo se vuela por encima (a propósito)
+    return { init() { enterRace(id); RACE.cd = 0; RACE.go = RACE.clk || 0; c = RACE.R.cuts[ci]; skip = vk > 1 && c.bob; let b = 12; while (b < 40 && Math.abs(RACE.T.at(c.s0 - b - 1).k) < .008) b++; const p = RACE.T.pt(c.s0 - b, c.path ? Math.sign(c.off0) * 6 : c.off0); placeAt({ x: p.x, z: p.z, yaw: p.h, y: p.y + .6 }); S.boost = 0; S.boostL = 0; RACE.draft = 0; S.vx = p.dx * 34 * vk; S.vz = p.dz * 34 * vk; t0 = simT; },
       step() {
+        if (skip) { const r = { circuito: RACE.def.name, atajo: c.name || c.id, tipo: c.kind, entrada: Math.round(34 * vk), omitido: 'cestas que se mueven: a turbo se vuela por encima (a propósito)' }; ATS.cuts.push(r); console.log('[AUTO-ATAJO]', JSON.stringify(r)); return true; }
         ATS.tick(() => {
           for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) K[k] = false; K.KeyW = true;
           if (S.grind) { const b = S.grind.bal; if (b > .08) K.KeyA = true; else if (b < -.08) K.KeyD = true; return; }
-          if (!got && S.grounded) { const q = RACE.T.pt(c.s0 + 6, c.off0), err = angDiff(Math.atan2(q.x - S.x, q.z - S.z), S.yaw); if (err > .02) K.KeyA = true; else if (err < -.02) K.KeyD = true; }
+          if (!S.grounded || S.wall || S.hop) return;
+          let q;
+          if (c.path) {   // atajo con línea propia: la sigue (o.aim: algo a la derecha, pegado al muro)
+            const L = c.path, ch = cutHere(), sp = Math.hypot(S.vx, S.vz), i = ch && ch.c === c ? ch.i : 0, p = L[Math.min(L.length - 1, i + Math.round(5 + sp * .3))];
+            q = { x: p.x + p.dz * c.aim, z: p.z - p.dx * c.aim };
+          } else if (!got) q = RACE.T.pt(c.s0 + 6, c.off0);
+          if (q) { const err = angDiff(Math.atan2(q.x - S.x, q.z - S.z), S.yaw); if (err > .02) K.KeyA = true; else if (err < -.02) K.KeyD = true; }
         });
-        const ref = S.grind && S.grind.r.cutRef; if (ref && ref.c === c) { got = true; fMax = Math.max(fMax, (ref.off + S.grind.t) / c.len); const last = c.rails.at(-1).r; if (S.grind.r === last && S.grind.t > last.len - 4) end = true; }
+        if (c.path) {
+          const ch = cutHere(); if (ch && ch.c === c && ch.f > .04) { got = true; fMax = Math.max(fMax, ch.f); }
+          const tp = RACE.T.CL[RACE.T.near(S.x, S.z)]; if (got && fMax > .9 && Math.hypot(S.x - tp.x, S.z - tp.z) < RACE.R.HWS && S.grounded) end = true;
+        } else { const ref = S.grind && S.grind.r.cutRef; if (ref && ref.c === c) { got = true; fMax = Math.max(fMax, (ref.off + S.grind.t) / c.len); const last = c.rails.at(-1).r; if (S.grind.r === last && S.grind.t > last.len - 4) end = true; } }
         if (RACE.resc) resc = true;
-        if (end || resc || simT - t0 > 40) { const r = { circuito: RACE.def.name, atajo: c.id, barras: c.rails.length, largo: Math.round(c.len), engancha: got, llega: end, recorrido: Math.round(fMax * 100) + '%', rescate: resc, s: +(simT - t0).toFixed(1) }; ATS.cuts.push(r); console.log('[AUTO-ATAJO]', JSON.stringify(r)); return true; }
+        if (end || resc || simT - t0 > 40) { const r = { circuito: RACE.def.name, atajo: c.name || c.id, tipo: c.kind, entrada: Math.round(34 * vk), largo: Math.round(c.len), engancha: got, llega: end, recorrido: Math.round(fMax * 100) + '%', rescate: resc, s: +(simT - t0).toFixed(1), donde: resc ? AUTO.lastResc || '' : '' }; ATS.cuts.push(r); console.log('[AUTO-ATAJO]', JSON.stringify(r)); return true; }
         return false;
       } };
   },
   begin() {
     const only = (location.search.match(/autotest=([\w,]+)/) || [])[1]?.split(',');   // ?autotest=yucatan,alpes: solo esos
-    for (const c of WORLD_CIRCUITS) { if (only && !only.includes(c.id)) continue; this.q.push(this.race(c.id)); this.q.push(this.cut(c.id, 0)); }
+    const cutsOnly = /[?&]atajos/.test(location.search);   // ?autotest&atajos: solo los atajos
+    for (const c of WORLD_CIRCUITS) { if (only && !only.includes(c.id)) continue; if (!cutsOnly) this.q.push(this.race(c.id)); this.q.push(this.cut(c.id, 0)); this.q.push(this.cut(c.id, 0, 1.3)); }
     this.run = true;
   },
   frame() {
@@ -2262,7 +2312,7 @@ function audioFrame(dt) {
   const bm = S.grind || S.manual || S.lip;
   const c = { spd: garage ? 0 : spd, vf: S.vx * fx + S.vz * fz, thr: !!(K.KeyW || K.ArrowUp), grounded: S.grounded, grind: !!S.grind, wall: !!S.wall, slipping: !!S.slipping, boost: S.boost, garage, spin: GR.spin,
     skid: S.skid || 0, gMat: S.grind ? railMat(S.grind.r) : 0, gSpd: S.grind ? S.grind.spd : 0, gSlide: S.grind && S.grind.slide, wallSpd: S.wall ? S.wall.spd : 0,
-    rot: Math.min(1, tk + (S.grounded || S.grind || S.wall || garage ? 0 : Math.abs(S.w) / 6) + (S.vflip ? .3 : 0)), air: !S.grounded && !S.grind && !S.wall && !garage, balT: bm ? clamp((Math.abs(bm.bal) - .55) / .45, 0, 1) : 0 };
+    rot: Math.min(1, tk + (S.grounded || S.grind || S.wall || garage ? 0 : Math.abs(S.w) / 6) + (S.vflip ? .3 : 0)), air: !S.grounded && !S.grind && !S.wall && !garage, balT: bm ? clamp((Math.abs(bm.bal) - .55) / .45, 0, 1) : 0, draft: RACE.on ? Math.max(RACE.draft > 0 ? clamp(RACE.draft / 1.3, 0, 1) : 0, RACE.gust || 0) : 0 };
   camera.getWorldDirection(_cd); const P = car.position, L = camera.position;
   const holo = [[WORLD - P.x, WORLD, P.z], [WORLD + P.x, -WORLD, P.z], [WORLD - P.z, P.x, WORLD], [P.z + 470, P.x, -470]].sort((p, q) => p[0] - q[0])[0];   // muro del límite más cercano
   let ringPos = null; const rn = !RACE.on && !AIR.on && railNear(RING, L.x, L.z); if (rn && rn.d < 140) ringPos = { x: rn.x, y: rn.h, z: rn.z };
