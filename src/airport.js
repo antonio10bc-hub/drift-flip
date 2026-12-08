@@ -7,7 +7,7 @@
 // Lo que está en alto es una losa (.y0): por debajo se pasa, así que no hay muros invisibles bajo alas, fuselajes ni la cubierta.
 // Cada trozo arranca su azar desde su propia semilla (claves 'a:…'), así que tocar una pieza no mueve las demás.
 import * as THREE from 'three';
-import { Batch, CELL, IN } from './city.js?v=36';
+import { Batch, CELL, IN } from './city.js';
 
 const TAU = Math.PI * 2, rnd = (a = 0, b = 1) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const INK = 0x0f0f1b, YEL = 0xf2c230, WHITE = 0xf0f2f4;

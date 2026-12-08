@@ -3,9 +3,9 @@
 // rodeado por su circuito en miniatura, con un cochecito dando vueltas (src/marks.js); al elegirlo, encima se dibuja el trazado como holograma.
 // Al elegir, el globo gira hasta poner delante el sitio. Todo tiene vida: nubes que orbitan, el avión y el coche de la órbita.
 import * as THREE from 'three';
-import { CIRCUITS, TRACK } from './circuits.js?v=8';
-import { isLand, coast, relief, biome } from './earth.js?v=2';
-import { makeMarks } from './marks.js?v=2';
+import { CIRCUITS, TRACK } from './circuits.js';
+import { isLand, coast, relief, biome } from './earth.js';
+import { makeMarks } from './marks.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
 // cada mapa en su sitio de verdad (aprox.): la ciudad en mitad del Atlántico y los circuitos en su país; las flechas van hacia el este

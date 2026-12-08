@@ -2,7 +2,7 @@
 // city.js reserva el sitio (anclas, cajas, vía del tren, canal); aquí se monta lo que se mueve y su lógica.
 // Barras móviles: se definen en el marco local del objeto ([x, y, z], z hacia delante) y cada frame se recolocan en el mundo.
 import * as THREE from 'three';
-import { bake } from './bake.js?v=1';
+import { bake } from './bake.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, smooth = t => t * t * (3 - 2 * t);
 const D2R = Math.PI / 180;

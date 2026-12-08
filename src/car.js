@@ -2,7 +2,7 @@
 // Coordenadas del coche: +z = morro, x = lateral (+x = lado izquierdo), y = altura (las ruedas tocan el suelo en y = 0).
 // Config plana { módulo: variante } (+ textos de serigrafía): se guarda en localStorage y en MIS COCHES; norm() rellena lo que falte.
 import * as THREE from 'three';
-import { bake, disposeBaked } from './bake.js?v=1';
+import { bake, disposeBaked } from './bake.js';
 
 const DK = 0x1c1e2b, GL = 0x26305a, CY = 0x8ad8f0, MET = 0x5e5a64, CARB = 0x2c2c36, W = 0xf4f4ec, TIRE = 0x24242e;
 const GOLD = 0xe8c870, RED = 0xd83a4a, SILV = 0xb8bcc8, YEL = 0xf2c230;
@@ -653,21 +653,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const sfx = n => hooks.sfx && hooks.sfx(n), changed = () => hooks.change && hooks.change();
   const el = document.createElement('div');
   el.id = 'garage'; el.className = 'hud box'; el.hidden = true;
-  const css = document.createElement('style');
-  css.textContent = `#garage{left:max(16px,env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);pointer-events:auto;font-size:11px;line-height:1.4;padding:10px 12px;width:370px;height:min(600px,88vh);overflow:hidden;box-sizing:border-box}#garage:not([hidden]){display:flex;flex-direction:column}#garage .bd{flex:1;min-height:0;overflow:auto}
-#garage .hd{display:flex;gap:6px;align-items:center;margin:0 0 8px}#garage h2{font:400 16px var(--font);color:var(--pink);margin:0;flex:1}#garage .hd button{padding:2px 8px}
-#garage .tb{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px}#garage .tb button{font-size:9px;padding:3px 2px}#garage .tb button.on{background:var(--red);border-color:var(--red)}
-#garage .r{display:grid;grid-template-columns:100px 22px 1fr 22px 34px;align-items:center;gap:4px;margin:2px 0;padding:1px 2px}#garage .r.s{outline:2px solid var(--red)}
-#garage .nm{color:var(--ink);font-size:10px}#garage .v{text-align:center;color:var(--yellow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#garage .n{font-size:9px;color:#888;text-align:right}
-#garage button{font:400 11px var(--font);background:var(--ink);color:var(--txt);border:2px solid #3a3a52;cursor:pointer;padding:2px 0}#garage button:hover{border-color:var(--yellow)}
-#garage .rc{display:grid;grid-template-columns:96px 1fr;gap:4px;align-items:start;margin:4px 0;padding:1px 2px}#garage .rc.s{outline:2px solid var(--red)}
-body #garage .sw{display:flex;flex-wrap:wrap;gap:3px}body #garage .sw button{width:17px;height:17px;min-height:0;padding:0;border:2px solid var(--ink);box-shadow:none;font-size:8px;color:#fff}body #garage .sw button.on{outline:2px solid var(--red);outline-offset:1px}
-#garage input{width:100%;box-sizing:border-box;font:400 11px var(--font);padding:3px 6px}
-#garage .tu{display:grid;grid-template-columns:96px 22px 1fr 22px;gap:4px;align-items:center;margin:2px 0;padding:1px 2px}#garage .tu.s{outline:2px solid var(--red)}#garage .bar{letter-spacing:2px;text-align:center;color:var(--red)}
-#garage .ft{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:8px}#garage .ft button{padding:5px}#garage p{margin:8px 0 0;font-size:9px;color:#a8acb8}#garage .lk{color:var(--red)!important}
-body.touch #garage>p:last-child{display:none}body.touch #garage .hd{margin-bottom:4px}body.touch #garage .tb{margin-bottom:4px}body.touch #garage{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;height:58vh;padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}body.touch #garage .r,body.touch #garage .tu{grid-template-columns:110px 34px 1fr 34px 34px}body.touch #garage .r button,body.touch #garage .tu button{min-height:30px}body.touch #garage .tb{grid-template-columns:repeat(8,1fr)}body.touch #garage .tb button{font-size:8px;padding:4px 1px}
-body #garage .tb button,body #garage .hd button,body #garage .tu button,body #garage .ft button{min-height:0}`;
-  document.head.append(css); document.body.append(el);
+  document.body.append(el);
   // combinaciones guardadas (en este navegador)
   let presets = []; try { presets = JSON.parse(localStorage.getItem('driftflip.presets') || '[]').map(p => ({ name: p.name, cfg: norm(p.cfg) })); } catch {}
   const savePresets = () => { try { localStorage.setItem('driftflip.presets', JSON.stringify(presets)); } catch {} };
@@ -703,13 +689,6 @@ body #garage .tb button,body #garage .hd button,body #garage .tu button,body #ga
   // ---- submenú MIS COCHES: tarjetas con miniatura; clic para ponértelo, otro clic para quitarlo ----
   const sub = document.createElement('div'); sub.id = 'mycars'; sub.className = 'hud box'; sub.hidden = true;
   document.body.append(sub);
-  css.textContent += `#mycars{right:max(16px,env(safe-area-inset-right,0px));top:50%;transform:translateY(-50%);pointer-events:auto;font-size:11px;padding:10px 12px;width:min(520px,calc(100vw - 32px));max-height:80vh;overflow:auto;box-sizing:border-box}
-body.touch #mycars{left:0;right:0;top:0;transform:none;width:auto;max-height:46vh}
-#mycars h2{font:400 16px var(--font);color:var(--pink);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}#mycars button{font:400 11px var(--font);background:var(--ink);color:var(--txt);border:2px solid #3a3a52;cursor:pointer;padding:3px 8px}
-#mycars button:hover{border-color:var(--yellow)}#mycars .sv{display:flex;gap:4px;margin-bottom:10px}#mycars input{flex:1;min-width:0;font:400 11px var(--font);background:#1c1c2c;color:var(--txt);border:2px solid #3a3a52;padding:3px 6px}#mycars input:focus{outline:none;border-color:var(--yellow)}
-#mycars .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}#mycars .c{position:relative;border:3px solid #3a3a52;background:#1c1c2c;cursor:pointer;padding:0}#mycars .c:hover{border-color:var(--cyan)}#mycars .c.on{border-color:var(--yellow);box-shadow:0 0 0 2px var(--yellow)}
-#mycars .c img{display:block;width:100%;aspect-ratio:8/5;image-rendering:pixelated}#mycars .c span{display:block;padding:4px 6px;text-align:left;color:var(--yellow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mycars .c.on span:after{content:' ✓';color:var(--cyan)}
-#mycars .c .x{position:absolute;top:4px;right:4px;padding:0 5px;border-width:2px}#mycars p{margin:8px 0 0;font-size:9px;color:#a8acb8}`;
   const thumbs = new Map(), thumb = cfg => { const k = JSON.stringify(cfg); if (!thumbs.has(k)) { if (thumbs.size > 60) thumbs.clear(); thumbs.set(k, snap ? snap(cfg) : ''); } return thumbs.get(k); };
   let sel = null, prevCfg = null;   // tarjeta puesta y coche que llevabas antes de elegirla
   const same = (a, b) => ORDER.every(k => a[k] === b[k]);

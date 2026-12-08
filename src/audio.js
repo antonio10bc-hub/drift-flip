@@ -56,13 +56,15 @@ const ENGINES = {
 };
 const GEARS = [560, 330, 235, 180, 140, 112, 92];   // rpm por m/s en cada marcha
 
+import { Ring } from './grid.js';
+
 export function makeAudio() {
   let ac = null, muted = true, VOL = { gen: 1, eng: 1, sfx: 1, amb: 1, mus: 1 }, engV, fxV, ambV, recDst = null, lim, master, comp, world, sfxB, carIn, carG, carPan, ambB, musB, uiB, revIn, revG, rev, revSmall;
   let WHITE, PINK, BROWN, engNode = null, engLP, engG, engProf = ENGINES.doble, engKey = 'doble';
   const L = { x: 0, y: 0, z: 0, fx: 0, fz: 1 }, CAR = { x: 0, y: 0, z: 0, d: 8, pd: 8, dop: 1 };
   const st = { rpm: 900, gear: 0, cut: 0, load: 0, thrP: false, tp: 0, pops: 0, lim: 0, drift: 0, ring: 0 };
   const LOOP = {};   // capas continuas
-  const AREC = [], AEV = []; let replay = false, rpT = -1, rpI = 0, rpJ = 0, splashUntil = 0;
+  const AREC = new Ring(), AEV = new Ring(); let replay = false, rpT = -1, rpI = 0, rpJ = 0, splashUntil = 0;
   const A = { get muted() { return muted; }, get ctx() { return ac; } };
 
   // ---- utilidades ----
@@ -458,14 +460,14 @@ export function makeAudio() {
     ramp(carG.gain, q.g, .03); ramp(carPan.pan, q.pan, .03);
     let v;
     if (env.replay) {
-      if (!replay || t < rpT) { if (!replay) ramp(revG.gain, .9, .3); replay = true; rpI = 0; while (rpI < AEV.length && AEV[rpI][0] < t) rpI++; }   // entra o vuelve a empezar: salta lo anterior
-      while (rpI < AEV.length && AEV[rpI][0] <= t) { const e = AEV[rpI++]; try { SFX[e[1]](...e[2]); } catch (er) {} }
-      if (t < rpT || rpJ >= AREC.length) rpJ = 0; rpT = t; let j = rpJ; while (j < AREC.length - 1 && AREC[j + 1][0] <= t) j++; rpJ = j; v = AREC[j] ? AREC[j].slice(1) : null;
+      if (!replay || t < rpT) { if (!replay) ramp(revG.gain, .9, .3); replay = true; rpI = 0; while (rpI < AEV.length && AEV.at(rpI)[0] < t) rpI++; }   // entra o vuelve a empezar: salta lo anterior
+      while (rpI < AEV.length && AEV.at(rpI)[0] <= t) { const e = AEV.at(rpI++); try { SFX[e[1]](...e[2]); } catch (er) {} }
+      if (t < rpT || rpJ >= AREC.length) rpJ = 0; rpT = t; let j = rpJ; while (j < AREC.length - 1 && AREC.at(j + 1)[0] <= t) j++; rpJ = j; v = AREC.length ? AREC.at(j).slice(1) : null;
       if (!v) return;
     } else {
       if (replay) { replay = false; ramp(revG.gain, .55, .3); }
       v = carState(c, dt);
-      if (!env.frozen) { AREC.push([t, ...v]); while (AREC.length && AREC[0][0] < t - 10.5) AREC.shift(); while (AEV.length && AEV[0][0] < t - 10.5) AEV.shift(); }
+      if (!env.frozen) { AREC.push([t, ...v]); AREC.dropWhile(r => r[0] < t - 10.5); AEV.dropWhile(e => e[0] < t - 10.5); }
     }
     carRender(v);
     // ambiente por barrio (se funde al cruzar) + altura + mar

@@ -46,3 +46,22 @@ export const surfAABB = (s, a) => {   // rectángulo u ∈ [0, end], v ∈ [-w/2
   const hx = Math.abs(s.c) * s.w / 2, hz = Math.abs(s.s) * s.w / 2, ex = s.x + s.s * s.end, ez = s.z + s.c * s.end;
   a[0] = Math.min(s.x, ex) - hx; a[2] = Math.max(s.x, ex) + hx; a[1] = Math.min(s.z, ez) - hz; a[3] = Math.max(s.z, ez) + hz;
 };
+export const brkAABB = (o, a) => { a[0] = o.x - o.r; a[1] = o.z - o.r; a[2] = o.x + o.r; a[3] = o.z + o.r; };
+// Cola FIFO O(1) amortizado para grabación de repeticiones (REC, FXL, AREC, AEV) sin shift()/splice() por fotograma
+export class Ring {
+  constructor() { this.a = []; this.h = 0; }
+  get length() { return this.a.length - this.h; }
+  at(i) { return this.a[this.h + i]; }
+  first() { return this.a[this.h]; }
+  last() { return this.a[this.a.length - 1]; }
+  push(v) { this.a.push(v); }
+  dropWhile(pred) {
+    while (this.h < this.a.length && pred(this.a[this.h])) this.a[this.h++] = undefined;
+    if (this.h > 256 && this.h * 2 >= this.a.length) { this.a = this.a.slice(this.h); this.h = 0; }
+  }
+  clear() { this.a.length = 0; this.h = 0; }
+  filter(keep) {
+    const out = []; for (let i = this.h; i < this.a.length; i++) if (keep(this.a[i])) out.push(this.a[i]);
+    this.a = out; this.h = 0;
+  }
+}

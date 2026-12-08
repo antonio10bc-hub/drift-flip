@@ -5,7 +5,7 @@
 // pared de wallride en las curvas, valla holográfica sobre el vacío y el agua) y rellena las rectas libres con un elemento cada ~35 m.
 // Aquí va lo propio de cada circuito: su mecánica estrella, su gran momento, su atajo (K.cut, antes del decorado) y su decorado.
 
-import { makeTrack } from './race.js?v=8';
+import { makeTrack } from './race.js';
 
 const TAU = Math.PI * 2;
 
