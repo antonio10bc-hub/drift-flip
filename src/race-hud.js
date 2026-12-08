@@ -1,18 +1,49 @@
-// Drift Flip · Interfaz de carrera (puesto, vueltas, semáforo, clasificación, pantalla de meta y minimapa de circuito).
+// Drift Flip · Interfaz de carrera (puesto, vueltas, parciales por sector, semáforo, última vuelta, aviso de rivales/rebufo, meta y minimapa).
 export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt, racePlace, raceProg, MMS, mmX, RHW, rails, getS, TAU }) {
   const box = $('race'), cd = $('rcd'), lb = $('rlb'), end = $('rend'), fl = $('rfl');
   box.innerHTML = '<div class="rp"><b id="rPos">1</b><span><i id="rSuf">º</i><small>DE 5</small></span></div><div class="rm"><div class="rl">VUELTA <b id="rLap">1</b><small>/' + LAPS + '</small></div><div class="rt" id="rTime">0:00.0</div><div class="rx" id="rLast"></div></div>';
-  cd.innerHTML = '<div class="lights"><i></i><i></i><i></i></div><b id="rcdN"></b>';
-  const ePos = $('rPos'), eLap = $('rLap'), eTime = $('rTime'), eLast = $('rLast'), eN = $('rcdN'), lamps = [...cd.querySelectorAll('i')];
-  let place = 0, tLb = 0, cdT = 0;
+  cd.innerHTML = '<div class="lights"><i></i><i></i><i></i></div><b id="rcdN"></b><small id="rcdH"></small>';
+  const mkHud = (id, cls = 'hud') => { const e = document.createElement('div'); e.id = id; e.className = cls; e.hidden = true; document.body.append(e); return e; };
+  const spEl = mkHud('rsplit'), fnEl = mkHud('rfinal'), wrEl = mkHud('rwarn');
+  fnEl.innerHTML = '<b>¡ÚLTIMA VUELTA!</b><small>ファイナルラップ</small>';
+  const ePos = $('rPos'), eLap = $('rLap'), eTime = $('rTime'), eLast = $('rLast'), eN = $('rcdN'), eH = $('rcdH'), lamps = [...cd.querySelectorAll('i')];
+  let place = 0, tLb = 0, cdT = 0, spT = 0, fnT = 0, lastWr = '';
   const kick = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
   const RHUD = {
-    reset() { place = 0; end.hidden = true; cd.hidden = false; eN.textContent = ''; lamps.forEach(l => l.className = ''); cd.className = 'hud'; eLast.textContent = ''; eLast.className = 'rx'; lb.hidden = false; },
+    reset() {
+      place = 0; spT = 0; fnT = 0; lastWr = '';
+      end.hidden = true; cd.hidden = false; spEl.hidden = true; fnEl.hidden = true; wrEl.hidden = true; wrEl.innerHTML = '';
+      box.classList.remove('final'); eN.textContent = ''; eH.textContent = '';
+      lamps.forEach(l => l.className = ''); cd.className = 'hud';
+      eLast.textContent = ''; eLast.className = 'rx'; lb.hidden = false;
+    },
     count(k) {
       cdT = k ? 0 : 1.1;
-      if (k) { lamps.forEach((l, j) => l.className = j < 4 - k ? 'on' : ''); eN.textContent = k; } else { lamps.forEach(l => l.className = 'go'); eN.textContent = '¡YA!'; }
+      if (k) { lamps.forEach((l, j) => l.className = j < 4 - k ? 'on' : ''); eN.textContent = k; }
+      else { lamps.forEach(l => l.className = 'go'); eN.textContent = '¡YA!'; eH.textContent = ''; }
       kick(eN, 'pop'); cd.classList.toggle('go', !k);
+    },
+    sweet(state) {   // 0: normal, 1: ventana de boost (2ª mitad del 2), 2: ¡clavado!
+      cd.classList.toggle('sweet', state === 1);
+      cd.classList.toggle('locked', state === 2);
+      setTxt(eH, state === 2 ? '¡LISTO PARA SALIDA TURBO!' : state === 1 ? '¡ACELERA AHORA!' : '');
+    },
+    split(sec, delta, goldRef) {
+      const fast = delta <= 0, sign = fast ? '−' : '+';
+      const val = Math.abs(delta).toFixed(2).replace('.', ',');
+      spEl.innerHTML = `<b>S${sec}</b><span>${sign}${val} S</span><small>${goldRef ? 'ORO' : 'RÉCORD'}</small>`;
+      spEl.className = 'hud ' + (fast ? 'fast' : 'slow');
+      spEl.hidden = false; spT = 2.6; kick(spEl, 'pop');
+    },
+    finalLap() {
+      box.classList.add('final');
+      fnEl.hidden = false; fnT = 2.4; kick(fnEl, 'pop');
+    },
+    radar(items) {
+      if (!items.length) { if (lastWr) { lastWr = ''; wrEl.innerHTML = ''; wrEl.hidden = true; } return; }
+      const html = items.map(it => `<span class="${it.cls}" style="--rc:${it.col}">${it.txt}</span>`).join('');
+      if (html !== lastWr) { lastWr = html; wrEl.innerHTML = html; wrEl.hidden = false; }
     },
     lap(t, rec) { eLast.textContent = (rec ? 'RÉCORD ' : 'VUELTA ') + fmtT(t); eLast.className = 'rx' + (rec ? ' rec' : ''); kick(eLast, 'pop'); pop((rec ? '¡MEJOR VUELTA! ' : 'VUELTA ') + fmtT(t), rec ? '#ff1f3d' : '#fff'); },
     end(d) {
@@ -20,11 +51,13 @@ export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt
       end.innerHTML = `<small>META · ゴール</small><b class="${win ? 'w' : ''}">${d.place}<i>º</i></b><p>${win ? '¡VICTORIA!' : d.place <= 3 ? 'PODIO' : 'PUESTO ' + d.place}</p>`
         + `<div class="md">${d.medal ? `<i style="background:${MEDAL_C[d.medal]}">${MEDAL[d.medal]}${d.newMedal ? ' · ¡NUEVA!' : ''}</i>` : '<i class="no">SIN MEDALLA</i>'}<small>ORO ${fmtT(d.mt[0])} · PLATA ${fmtT(d.mt[1])} · BRONCE ${fmtT(d.mt[2])}</small></div>`
         + `<div class="tt"><span>TOTAL <b>${fmtT(d.total)}</b>${d.rec ? '<em>RÉCORD</em>' : ''}</span><span>MEJOR VUELTA <b>${fmtT(RACE.best)}</b>${d.lapRec ? '<em>RÉCORD</em>' : ''}</span></div><p class="k">P REPETIR · TAB CIRCUITOS</p>`;
-      end.hidden = false; kick(end, 'pop'); lb.hidden = true;
+      end.hidden = false; kick(end, 'pop'); lb.hidden = true; wrEl.hidden = true;
     },
     flash(c) { fl.style.background = `radial-gradient(circle,transparent 35%,${c}88)`; fl.style.transition = 'none'; fl.style.opacity = 1; void fl.offsetWidth; fl.style.transition = 'opacity .45s ease-out'; fl.style.opacity = 0; },
     step(dt) {
-      if (cdT > 0) { cdT -= dt; if (cdT <= 0) cd.hidden = true; }
+      if (cdT > 0) { cdT -= dt; if (cdT <= 0) { cd.hidden = true; cd.classList.remove('sweet', 'locked'); } }
+      if (spT > 0) { spT -= dt; if (spT <= 0) spEl.hidden = true; }
+      if (fnT > 0) { fnT -= dt; if (fnT <= 0) fnEl.hidden = true; }
       if (RACE.cd > 0 || RACE.done) { setTxt(eTime, RACE.done ? fmtT(RACE.done.total) : '0:00.0'); }
       else setTxt(eTime, fmtT(RACE.clk - RACE.go));
       setTxt(eLap, String(Math.min(LAPS, RACE.lapN + 1)));
@@ -38,7 +71,7 @@ export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt
         lb.innerHTML = rows.map((r, j) => `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i>${j + 1} ${r.name}${j ? `<small>+${Math.max(0, Math.round(rows[0].p - r.p))} M</small>` : ''}</li>`).join('');
       }
     },
-    hide() { box.hidden = cd.hidden = lb.hidden = end.hidden = true; },
+    hide() { box.hidden = cd.hidden = lb.hidden = end.hidden = spEl.hidden = fnEl.hidden = wrEl.hidden = true; box.classList.remove('final'); lastWr = ''; },
   };
 
   function drawRaceMini() {

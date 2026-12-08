@@ -231,16 +231,17 @@ export function makeAudio() {
   const MUS = {
     next: 0, step: 0, m: 0,
     init() { this.bus = G(1); this.bus.connect(musB); this.sat = sat(2.5); this.subBus = G(1); chain(this.subBus, this.sat, this.bus); this.clapRev = G(.4); this.clapRev.connect(revIn); },
-    tick(m) {
-      const t0 = now(), sp = 60 / (128 + Math.min(m, 8) * 3) / 4; if (this.next < t0) this.next = t0 + .05;
+    tick(m, finalLap = false) {
+      const em = finalLap ? Math.max(m, 4) : m;
+      const t0 = now(), sp = 60 / (128 + (finalLap ? 10 : 0) + Math.min(em, 8) * 3) / 4; if (this.next < t0) this.next = t0 + .05;
       const ROOT = [43.65, 43.65, 51.91, 38.89];   // Fa, Fa, Lab, Mib (grave)
       while (this.next < t0 + .15) {
         const t = this.next, i = this.step % 16, bar = (this.step >> 4) % 4, r = ROOT[bar];
-        if (i === 0 || i === 10 || (m >= 4 && i === 7)) { tone(this.subBus, t, { f: r * 2.2, f2: r, sweep: .06, d: .55, v: .9 }); tone(this.bus, t, { f: 180, f2: 50, d: .08, v: .5 }); }   // 808 con cola
-        if (i % 2 === 0) nz(this.bus, t, { type: 'highpass', f: 8000, d: .03, v: m ? .16 : .09 });   // charles
-        if (m >= 5 && i % 2 === 1 && (i > 11)) nz(this.bus, t, { type: 'highpass', f: 9000, d: .018, v: .1 });   // redoble de charles
-        if (m >= 2 && (i === 4 || i === 12)) { nz(this.bus, t, { f: 1800, Q: .6, d: .14, v: .45 }); tone(this.bus, t, { f: 210, f2: 160, d: .07, v: .25 }); nz(this.clapRev, t, { f: 2500, Q: .5, d: .3, v: .3 }); }   // palmada
-        if (m >= 3 && [0, 3, 6, 8, 11, 14].includes(i)) { const k = [1, 1.335, 1.5, 1.782][(i + bar) % 4]; for (const f of [540, 800]) { const o = tone(this.bus, t, { type: 'square', f: f * k * .5, d: .12, v: .05, lp: 2600 }); } }   // cencerro 808
+        if (i === 0 || i === 10 || (em >= 4 && i === 7)) { tone(this.subBus, t, { f: r * 2.2, f2: r, sweep: .06, d: .55, v: .9 }); tone(this.bus, t, { f: 180, f2: 50, d: .08, v: .5 }); }   // 808 con cola
+        if (i % 2 === 0) nz(this.bus, t, { type: 'highpass', f: 8000, d: .03, v: em ? .16 : .09 });   // charles
+        if (em >= 5 && i % 2 === 1 && (i > 11)) nz(this.bus, t, { type: 'highpass', f: 9000, d: .018, v: .1 });   // redoble de charles
+        if (em >= 2 && (i === 4 || i === 12)) { nz(this.bus, t, { f: 1800, Q: .6, d: .14, v: .45 }); tone(this.bus, t, { f: 210, f2: 160, d: .07, v: .25 }); nz(this.clapRev, t, { f: 2500, Q: .5, d: .3, v: .3 }); }   // palmada
+        if (em >= 3 && [0, 3, 6, 8, 11, 14].includes(i)) { const k = [1, 1.335, 1.5, 1.782][(i + bar) % 4]; for (const f of [540, 800]) { tone(this.bus, t, { type: 'square', f: f * k * .5, d: .12, v: .05, lp: 2600 }); } }   // cencerro 808
         this.next += sp; this.step++;
       }
     },
@@ -490,7 +491,7 @@ export function makeAudio() {
     if (env.boss) { const b = env.boss, bt = now(); EM.set(EM.boss, b.x, 14, b.z, .9, 20); ramp(EM.boss.breath.gain, .6 * Math.max(0, Math.sin(bt * 1.4)) ** 2, .1); ramp(EM.boss.growl.frequency, 38 + Math.sin(bt * .7) * 6, .3); }
     if (env.ringPos) { const r = env.ringPos; EM.set(EM.ring, r.x, r.y, r.z, .25 + (env.ring ? .25 : 0), 20); }
     for (const e of EM.v) if (!e.used) ramp(e.g.gain, 0, .15);
-    if (env.music && live) MUS.tick(env.mult || 0);
+    if (env.music && live) MUS.tick(env.mult || 0, !!env.finalLap);
   };
   // ---- sucesos de ambiente al azar (lejanos, con mucha reverb) ----
   const AMB = { t: 2 };

@@ -878,9 +878,17 @@ function step(dt) {
   if (S.grounded || S.wall) S.skipRail = null;
   if (pressed.Space && S.grounded && !S.grind && !S.lip) AU.sfx('hand');
   S.prevY = S.y; S.railCd = Math.max(0, S.railCd - dt); S.sinceDone += dt;
-  // trucos (suelo, barra o aire)
-  for (const [code, q] of [['KeyQ', true], ['KeyE', false]]) if (pressed[code] && !S.lip && !S.mag && (!S.trick || S.trick.done)) { if (S.wall) exitWall(true); startTrick(pickTrick(q)); }
+  S.landSpaceT = Math.max(0, (S.landSpaceT || 0) - dt);
+  if (!S.grounded && pressed.Space) S.landSpaceT = .14;   // buffer corto para aterrizaje perfecto con Espacio
+  // trucos (suelo, barra o aire) con input buffer de 110 ms para no perder pulsaciones en el labio
+  if (pressed.KeyQ) S.trickBuf = { q: true, t: .11 };
+  else if (pressed.KeyE) S.trickBuf = { q: false, t: .11 };
   pressed.KeyQ = pressed.KeyE = false;
+  if (S.trickBuf) {
+    S.trickBuf.t -= dt;
+    if (!S.lip && !S.mag && (!S.trick || S.trick.done)) { if (S.wall) exitWall(true); startTrick(pickTrick(S.trickBuf.q)); S.trickBuf = null; }
+    else if (S.trickBuf.t <= 0) S.trickBuf = null;
+  }
   // 1 en el aire: abre el paracaídas a mano (u otra vez para soltarlo; entonces no se vuelve a abrir solo hasta tocar algo)
   // pulsado en una barra o pared (justo antes de saltar) se guarda medio segundo y se abre al despegar
   if (pressed.Digit1 || pressed.Numpad1) { pressed.Digit1 = pressed.Numpad1 = false;
@@ -1003,7 +1011,15 @@ function step(dt) {
       if (S.chute) { S.chute.t += dt; S.vy += (CHUTE_VY - S.vy) * Math.min(1, dt * 3.2 * Math.min(1, S.chute.t / .25)); }   // tirón progresivo hasta la velocidad de bajada
       else S.vy -= G * dt;
       S.y += S.vy * dt;
-      if (S.trick && !S.trick.done) { S.trick.t += dt * CAR.tune.spin; if (S.trick.t >= S.trick.T.dur) finishTrick(); }
+      if (S.trick && !S.trick.done) {
+        S.trick.t += dt * CAR.tune.spin;
+        if (!S.trick.safeFlash && S.trick.t / S.trick.T.dur >= .82) {   // destello verde/oro: umbral seguro de aterrizaje alcanzado
+          S.trick.safeFlash = true;
+          const cp = V(S.x, S.y + .7, S.z);
+          for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; spawn(k % 2 ? 0x5ad06a : 0xf2c230, cp, V(Math.cos(a) * 6 + S.vx * .5, rnd(1, 3), Math.sin(a) * 6 + S.vz * .5), .25, .18, { basic: true }); }
+        }
+        if (S.trick.t >= S.trick.T.dur) finishTrick();
+      }
       if (!snapRail(dt) && S.y <= h) { if (h < .5 && inWater(S.x, S.z)) { splash(); return; } land(h); }
     } else { S.airT = 0; S.apex = null; S.chute = null; S.chuteCut = false; }
     if (S.grounded && S.y < .5 && inWater(S.x, S.z)) { splash(); return; }
@@ -1206,7 +1222,7 @@ function land(h) {
   if (!bad) AU.sfx('land', clamp(imp / 25, .1, 1));
   if (bad) { S.vx *= .4; S.vz *= .4; S.w += rnd(-3, 3); S.trauma = 1; loseCombo(); pop('¡MAL ATERRIZAJE!', '#ff1f3d'); AU.sfx('badLand'); }
   else if (S.trick && !S.trick.done) finishTrick();
-  if (!bad) { awardSpin(); cleanLanding(); } else S.airYaw = 0;
+  if (!bad) { awardSpin(); cleanLanding(slopeLand); } else S.airYaw = 0;
   const sp = Math.hypot(S.vx, S.vz);
   if (!bad && S.combo) {
     if ((K.KeyW || K.ArrowUp) && (K.KeyS || K.ArrowDown) && sp > 6) manualStart();
@@ -1222,11 +1238,18 @@ function awardSpin() {
   if (n < 1 || Math.abs(a - n * Math.PI) > .9) return;
   const deg = String(n * 180); showTrick(deg, addCombo(deg, 80 * n * (n + 1)));
 }
-// aterrizaje limpio: alineado con la marcha y con el truco acabado justo antes de tocar el suelo
-function cleanLanding() {
-  if (S.airT < .45 || S.sinceDone > .3 || Math.hypot(S.vx, S.vz) < 6) return;
-  const a = Math.abs(angDiff(Math.atan2(S.vx, S.vz), S.yaw)); if (a > .3 && a < Math.PI - .3) return;
-  showTrick('¡LIMPIO!', addCombo('LIMPIO', 200)); S.boost = Math.max(S.boost, .45); S.trauma = Math.min(1, S.trauma + .35); S.compV += 1.5;
+// aterrizaje perfecto: alineado con la marcha tras truco, en pendiente o tocando Espacio justo al caer → conserva y empuja +14 % de velocidad
+function cleanLanding(slopeLand = false) {
+  const sp = Math.hypot(S.vx, S.vz);
+  if (S.airT < .42 || sp < 6) return;
+  const a = Math.abs(angDiff(Math.atan2(S.vx, S.vz), S.yaw)); if (a > .34 && a < Math.PI - .34) return;
+  if (!(S.sinceDone <= .45 || S.landSpaceT > 0 || slopeLand)) return;
+  S.landSpaceT = 0;
+  const target = Math.min(VMAX * 1.15, sp * 1.14);
+  if (target > sp) { const f = target / sp; S.vx *= f; S.vz *= f; }
+  showTrick('¡ATERRIZAJE PERFECTO!', addCombo('PERFECTO', 250)); S.boost = Math.max(S.boost, .55); S.trauma = Math.min(1, S.trauma + .32); S.compV += 1.4;
+  const cp = V(S.x, S.y + .4, S.z);
+  for (let k = 0; k < 12; k++) { const ang = k / 12 * TAU; spawn(k % 2 ? 0x5ad06a : 0xf2c230, cp, V(Math.cos(ang) * 9 + S.vx * .3, rnd(1, 3.5), Math.sin(ang) * 9 + S.vz * .3), .32, .22, { basic: true }); }
   AU.sfx('clean');
 }
 function driftLink() {
@@ -1523,7 +1546,8 @@ function exitRace(keep = false) {
 function raceStart() {   // a la parrilla: semáforo, rivales en su sitio, vueltas a cero
   S.combo = null; elCombo.hidden = true;
   placeAt(RACE.R.spawn); RACE.riv.grid();
-  Object.assign(RACE, { cd: 3.6, go: null, lap: null, lapN: 0, cps: 0, idx: -1, last: null, done: null, slow: 0, resc: null, best: null, padCd: 0, outT: 0, cutI: null, cutT: 0, draft: 0 });
+  Object.assign(RACE, { cd: 3.6, go: null, lap: null, lapN: 0, cps: 0, idx: -1, last: null, done: null, slow: 0, resc: null, best: null, padCd: 0, outT: 0, cutI: null, cutT: 0, draft: 0, launch: 0, thrPrev: false, secMask: 0, curSec: [] });
+  for (const h of RACE.R.hoops) { h.cd = 0; h.hitT = 0; }
   RHUD.reset(); RHUD.count(3); AU.sfx('ui', 'part');
 }
 function raceRespawn(start) {   // P: vuelve a empezar la carrera · O: a la pista, donde estabas
@@ -1672,17 +1696,41 @@ function kickPulse() {
   const m = KP.m; let best = null, bd = 55 * 55;
   if (RACE.on && !RACE.resc && !S.grind && !S.hop) { const sp = Math.hypot(S.vx, S.vz) || 1, fx = S.vx / sp, fz = S.vz / sp, h = Math.atan2(fx, fz); for (const k of RACE.R.kicks) { const dx = k.x - S.x, dz = k.z - S.z, d = dx * dx + dz * dz; if (d < bd && dx * fx + dz * fz > 5 && Math.abs(k.y - S.y) < 6 && Math.abs(angDiff(k.yaw, h)) < .7) { bd = d; best = k; } } }
   m.visible = !!best; if (!best) return;
-  const ph = (simT * 2.5) % 1, d = Math.sqrt(bd); m.position.set(best.x, best.y + .1, best.z); m.rotation.y = best.yaw; m.scale.set(best.w + .4 + ph * 1.4, .25 + ph * .6, .5 + ph * .5); m.material.opacity = (1 - ph) * .75 * clamp(1.5 - d / 55, 0, 1);
+  const fin = RACE.lapN === LAPS - 1 && !RACE.done;
+  const ph = (simT * (fin ? 3.8 : 2.5)) % 1, d = Math.sqrt(bd);
+  m.material.color.setHex(fin ? 0xffb840 : 0xfff6b0);
+  m.position.set(best.x, best.y + .1, best.z); m.rotation.y = best.yaw; m.scale.set(best.w + .4 + ph * (fin ? 2.1 : 1.4), .25 + ph * (fin ? .9 : .6), .5 + ph * .5); m.material.opacity = (1 - ph) * (fin ? .9 : .75) * clamp(1.5 - d / 55, 0, 1);
 }
 function raceStep(dt, real = dt) {
   kickPulse();
   RACE.clk = (RACE.clk || 0) + real;
   const R = RACE.R, CL = RACE.T.CL;
-  if (RACE.cd > 0) {   // semáforo: 3, 2, 1, ¡YA! (el coche espera en la parrilla)
+  if (RACE.cd > 0) {   // semáforo: 3 (3.6..2.6), 2 (2.6..1.6), 1 (1.6..0.6), ¡YA! · boost si aceleras en la 2ª mitad del segundo 2 (1.6..2.1)
     const before = Math.ceil(RACE.cd - .6); RACE.cd -= dt; const now = Math.ceil(RACE.cd - .6);
     const sp = R.spawn; S.x = sp.x; S.z = sp.z; S.vx = S.vz = 0;
+    const thr = !!(K.KeyW || K.ArrowUp);
+    if (thr && !RACE.thrPrev) {
+      if (RACE.cd <= 2.1 && RACE.cd > 1.55) {
+        RACE.launch = 1; AU.sfx('turboReady', 2);
+        const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), p = V(S.x - fx * 2.1, S.y + .5, S.z - fz * 2.1);
+        for (let k = 0; k < 14; k++) spawn(k % 2 ? 0xf2c230 : 0x5ad06a, p, V(-fx * rnd(6, 14) + rnd(-2, 2), rnd(1, 4), -fz * rnd(6, 14) + rnd(-2, 2)), .35, .2, { basic: true });
+      } else if (RACE.cd > 2.1) RACE.launch = -1;
+    }
+    RACE.thrPrev = thr;
+    if (RACE.launch === 1 && thr && Math.random() < .35) {
+      const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
+      spawn(0xf2c230, V(S.x - fx * 2.2 + rnd(-.4, .4), S.y + .45, S.z - fz * 2.2 + rnd(-.4, .4)), V(-fx * rnd(5, 10), rnd(.5, 2), -fz * rnd(5, 10)), .22, .16, { basic: true });
+    }
+    RHUD.sweet(RACE.launch === 1 ? 2 : (RACE.cd <= 2.1 && RACE.cd > 1.6 ? 1 : 0));
     if (now !== before && now >= 1) { RHUD.count(now); AU.sfx('ui', 'click'); }
-    if (RACE.cd <= 0) { RACE.go = RACE.clk; RHUD.count(0); AU.sfx('turbo', 1); }
+    if (RACE.cd <= 0) {
+      RACE.go = RACE.clk; RHUD.count(0);
+      if (RACE.launch === 1 && thr) {
+        const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
+        S.vx = fx * 18; S.vz = fz * 18; S.boost = 1.25; S.boostL = 1; turboKick(1);
+        pop('¡SALIDA PERFECTA!', '#f2c230'); AU.sfx('turbo', 2);
+      } else AU.sfx('turbo', 1);
+    }
   }
   if (RACE.resc) rescueStep(dt); else { raceEdge(dt); cutWallEdge(); }
   {   // atajos con mecánica propia: su nombre al entrar; en el puente colgante (wind), ráfagas de lado que se anuncian con jirones de niebla
@@ -1729,18 +1777,45 @@ function raceStep(dt, real = dt) {
     RACE.padCd = .6; if (pd.soft) { const c = V(S.x, S.y + .4, S.z); for (let k = 0; k < 10; k++) spawn(k % 2 ? 0xf2c230 : 0xffffff, c, V(-pd.dx * rnd(8, 16) + rnd(-2, 2), rnd(0, 2), -pd.dz * rnd(8, 16) + rnd(-2, 2)), .3, .15, { basic: true }); AU.sfx('turboReady', 1); break; }
     S.boost = Math.max(S.boost, .6); turboKick(1); AU.sfx('turbo', 1); break;
   }
-  // vueltas: cruzar la meta tras pasar por los 3 puntos de control (un atajo puede saltarse tramos largos)
+  // aros aéreos en los saltos grandes (K.kick2 / dk): recargan media barra de turbo y suman combo
+  for (const hp of R.hoops) {
+    if (hp.cd > 0) continue;
+    const dx = S.x - hp.x, dy = S.y + .7 - hp.y, dz = S.z - hp.z;
+    if (dx * dx + dy * dy + dz * dz > hp.r * hp.r) continue;
+    hp.cd = 3; hp.hitT = .45;
+    S.turboCd = 0; S.turboT = Math.min(TB_MAX, (S.turboT || 0) + TB_MAX * .5);
+    const sp = Math.hypot(S.vx, S.vz) || 1; S.vx += S.vx / sp * 4; S.vz += S.vz / sp * 4;
+    S.boost = Math.max(S.boost, .65); S.trauma = Math.min(1, S.trauma + .22);
+    const c = V(hp.x, hp.y, hp.z);
+    for (let k = 0; k < 20; k++) { const a = k / 20 * TAU; spawn(k % 2 ? 0x3ad8ff : 0xf2c230, c, V(Math.cos(a) * 11 + S.vx * .3, Math.sin(a) * 11, S.vz * .3), .45, .24, { basic: true }); }
+    showTrick('¡ARO AÉREO!', addCombo('ARO', 300)); AU.sfx('sky');
+  }
+  // vueltas: cruzar la meta tras pasar por los 3 puntos de control + parciales por sector (S1, S2, S3)
   const n = CL.length, prev = RACE.idx, i = raceIdx(prev); RACE.idx = i;
   raceDraft(dt);
   if (prev >= 0 && RACE.go !== null) {
     const d = ((i - prev) % n + n) % n, st = R.startS, crossed = c => { const k = ((c - prev) % n + n) % n; return k > 0 && k <= d; };
     if (d > 0 && d < n * .4) {
       [.25, .5, .75].forEach((q, b) => { if (crossed((st + Math.round(n * q)) % n)) RACE.cps |= 1 << b; });
+      if (RACE.lap !== null) {
+        const rc = RACE.rec[RACE.id] || {}, goldLap = medalTimes(RACE.T)[0] / LAPS;
+        [.333, .667].forEach((q, si) => {
+          if (!(RACE.secMask & (1 << si)) && crossed((st + Math.round(n * q)) % n)) {
+            RACE.secMask |= 1 << si;
+            const tSec = RACE.clk - RACE.lap; RACE.curSec[si] = tSec;
+            const ref = rc.sec?.[si] ?? goldLap * ((si + 1) / 3);
+            RHUD.split(si + 1, tSec - ref, rc.sec?.[si] == null);
+          }
+        });
+      }
       if (crossed(st)) {
         if (RACE.lap !== null && RACE.cps === 7) {
           const t = RACE.clk - RACE.lap, rc = RACE.rec[RACE.id] || (RACE.rec[RACE.id] = {}), rec = rc.lap == null || t < rc.lap; RACE.last = t; RACE.lapN++; if (AUTO.on) AUTO.st.laps.push(+t.toFixed(1));
+          RACE.curSec[2] = t;
+          const ref3 = rc.sec?.[2] ?? (medalTimes(RACE.T)[0] / LAPS);
+          if (RACE.lapN < LAPS) RHUD.split(3, t - ref3, rc.sec?.[2] == null);
           if (RACE.best == null || t < RACE.best) RACE.best = t;
-          if (rec) { rc.lap = t; saveRec(); }
+          if (rec) { rc.lap = t; rc.sec = RACE.curSec.slice(); saveRec(); }
           if (RACE.lapN === LAPS && !RACE.done) {   // meta: puesto y tiempo total
             const tot = RACE.clk - RACE.go, pl = racePlace(), best = rc.total == null || tot < rc.total; RACE.done = { place: pl, total: tot, rec: best, lapRec: rec };
             const MT = medalTimes(RACE.T), md = MT.findIndex(t => tot <= t) + 1; Object.assign(RACE.done, { medal: md, mt: MT, newMedal: md > 0 && (rc.medal == null || md < rc.medal) }); if (RACE.done.newMedal) rc.medal = md;
@@ -1751,12 +1826,32 @@ function raceStep(dt, real = dt) {
             if (AUTO.on) AUTO.finish();
             if (best) rc.total = tot; if (rc.place == null || pl < rc.place) rc.place = pl; saveRec();
             RHUD.end(RACE.done); AU.sfx('bank', 1000, pl === 1);
-          } else { RHUD.lap(t, rec); AU.sfx('bank', 1000, rec); if (RACE.lapN === LAPS - 1 && !RACE.done) zoneMsg('ÚLTIMA VUELTA'); }
+          } else {
+            RHUD.lap(t, rec); AU.sfx('bank', 1000, rec);
+            if (RACE.lapN === LAPS - 1 && !RACE.done) { RHUD.finalLap(); RHUD.flash('#ff1f3d'); AU.sfx('sky'); }
+          }
         }
-        RACE.lap = RACE.clk; RACE.cps = 0;
+        RACE.lap = RACE.clk; RACE.cps = 0; RACE.secMask = 0; RACE.curSec = [];
       }
     }
   }
+  // aviso lateral/trasero de rivales cercanos (especialmente BRASA) y zona de rebufo delante
+  if (RACE.go !== null && !RACE.done && !RACE.resc) {
+    const sp = Math.hypot(S.vx, S.vz), fx = sp > 2 ? S.vx / sp : Math.sin(S.yaw), fz = sp > 2 ? S.vz / sp : Math.cos(S.yaw);
+    const items = [];
+    for (const r of RACE.riv.list) {
+      const dx = r.x - S.x, dz = r.z - S.z, al = dx * fx + dz * fz, la = dx * fz - dz * fx;
+      if (Math.abs(r.y - S.y) > 3.5) continue;
+      if (al > 3 && al < 22 && Math.abs(la) < 3.4 && sp > 18 && S.grounded) {
+        items.push({ cls: 'draft', col: '#3ad8ff', txt: `▲ REBUFO · ${r.def.name} ${Math.round(al)} M` });
+      } else if (al < 2 && al > -22 && Math.abs(la) < 9) {
+        const side = la > 1.2 ? '◀ ' : la < -1.2 ? '▶ ' : '▼ ';
+        const ram = r.def.ram && (r.warn > 0 || Math.abs(al) < 10);
+        items.push({ cls: ram ? 'ram' : 'near', col: r.def.col, txt: `${side}${r.def.name} ${Math.max(1, Math.round(-al))} M${ram ? ' !' : ''}` });
+      }
+    }
+    RHUD.radar(items.slice(0, 2));
+  } else RHUD.radar([]);
   // caer al vacío (por un hueco o una abertura): de vuelta a la pista
   const ty = CL[i].y;
   if (!RACE.resc && !S.grind && !S.hop && !cutHere() && (ty > 2.5 || CL[i].gap) && ((S.grounded && S.y < ty - 3) || S.y < ty - 5)) raceRescue('¡AL VACÍO!');
@@ -1895,7 +1990,7 @@ function audioFrame(dt) {
   const holo = [[WORLD - P.x, WORLD, P.z], [WORLD + P.x, -WORLD, P.z], [WORLD - P.z, P.x, WORLD], [P.z + 470, P.x, -470]].sort((p, q) => p[0] - q[0])[0];   // muro del límite más cercano
   const env = { lx: L.x, ly: L.y, lz: L.z, lfx: _cd.x, lfz: _cd.z, cx: P.x, cy: P.y + .6, cz: P.z, replay: isRP(), frozen: garage || hitstop > 0, garage,
     holo: md.isRace ? null : { x: holo[1], y: P.y + 2, z: holo[2], d: holo[0] },
-    ...md.audioEnv(L, S, magPos), music: true, mult: S.combo ? S.combo.mult : 0 };
+    ...md.audioEnv(L, S, magPos), music: true, mult: S.combo ? S.combo.mult : 0, finalLap: RACE.on && RACE.lapN === LAPS - 1 && !RACE.done };
   AU.update(dt, c, env, REPLAY.state ? REPLAY.state.t : simT);
 }
 // ================= EXTRAS: rampas hidráulicas, carteles rompibles, letras D-R-I-F-T-F-L-I-P y modo foto =================

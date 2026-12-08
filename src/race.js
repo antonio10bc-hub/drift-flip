@@ -130,7 +130,7 @@ function skirt(CL, off, depth = null, step = 2) {
 export function buildRace(def, TR, H) {
   const { group, part, kicker, slope, platform, qp, railPath, rails, surfs, M, grad, glow, tint } = H;
   const CL = TR.CL, N = CL.length, SIDE = def.side ?? 3.2, HWS = HW + SIDE;
-  const R = { def, T: TR, cl: CL, L: CL.L, startS: TR.startS, feats: [], solid: [], anim: [], hits: [], water: TR.water, pads: [], cuts: [], keep: [], busy: [], opens: [], kicks: [], HWS, lim: HWS - 1.05 };
+  const R = { def, T: TR, cl: CL, L: CL.L, startS: TR.startS, feats: [], solid: [], anim: [], hits: [], water: TR.water, pads: [], cuts: [], keep: [], busy: [], opens: [], kicks: [], hoops: [], HWS, lim: HWS - 1.05 };
   const B = [], BH = [], GL = [];
   const box = (w, h, d, c, x, y, z, hull = true, ry = 0) => { B.push([w, h, d, c, x, y, z, ry]); if (hull) BH.push([w + .09, h + .09, d + .09, 0, x, y, z, ry]); };
   const glowBox = (w, h, d, c, x, y, z, ry = 0) => GL.push([w, h, d, c, x, y, z, ry]);
@@ -243,8 +243,34 @@ export function buildRace(def, TR, H) {
       mark(p.x, p.z, yaw, w, L, H, p.y + (o.b || 0), !!o.all); if (o.all) beacons(s + L / 2);
       return id ? feat(id, { x: p.x, z: p.z, yaw, L }, o.all) : null;
     },
-    // rampa doble: una pequeña a un lado y otra grande más adelante en el otro (los rivales toman la grande)
-    kick2(id, s, sd = 1, o = {}) { K.kick(null, s, sd * 4.5, 7, 6, o.h1 ?? 1.4); return K.kick(id, s + 5, -sd * 4.5, 7, 8, o.h2 ?? 2.6); },
+    // aro aéreo luminoso sobre el salto grande de las rampas dobles: atravesarlo recarga media barra de turbo y suma combo
+    hoopAt(p, L, H) {
+      const fx = Math.sin(p.h), fz = Math.cos(p.h), d = L + 7.5;
+      const hx = p.x + fx * d, hz = p.z + fz * d, hy = p.y + H + 3.4;
+      const g = K.dyn(hx, hy, hz); g.rotation.y = p.h;
+      const ring = new THREE.Group(); g.add(ring);
+      const Rr = 3.2, Nseg = 8, segL = 2 * Rr * Math.tan(Math.PI / Nseg) + .18;
+      for (let k = 0; k < Nseg; k++) {
+        const a = (k + .5) / Nseg * TAU;
+        const m = part(ring, .45, segL, .45, 0, Math.cos(a) * Rr, Math.sin(a) * Rr, 0, false, glow(k % 2 ? 0x3ad8ff : YEL));
+        m.rotation.z = a;
+      }
+      const h = { x: hx, y: hy, z: hz, r: 4.5, g, ring, cd: 0, hitT: 0 };
+      R.hoops.push(h);
+      R.anim.push((t, dt) => {
+        if (h.cd > 0) h.cd -= dt;
+        if (h.hitT > 0) { h.hitT = Math.max(0, h.hitT - dt); const s = 1 + Math.sin((1 - h.hitT / .45) * Math.PI) * .45; g.scale.setScalar(s); }
+        else g.scale.setScalar(1 + Math.sin(t * 3 + hx) * .04);
+        ring.rotation.z = t * 1.4;
+      });
+    },
+    // rampa doble: una pequeña a un lado y otra grande más adelante en el otro (los rivales toman la grande; la grande lleva aro aéreo)
+    kick2(id, s, sd = 1, o = {}) {
+      K.kick(null, s, sd * 4.5, 7, 6, o.h1 ?? 1.4);
+      const res = K.kick(id, s + 5, -sd * 4.5, 7, 8, o.h2 ?? 2.6);
+      K.hoopAt(P(s + 5, -sd * 4.5), 8, o.h2 ?? 2.6);
+      return res;
+    },
     slopeAt(s, off, w, L, H, o = {}) { const p = P(s, off), yaw = p.h + (o.yaw || 0); slope(p.x, p.z, yaw, w, L, H, p.y + (o.b || 0)); if (kc) tint(kc); return { x: p.x, z: p.z, yaw, L }; },
     rail(id, s0, s1, off, h, o = {}) {   // barra que sigue la pista (wave: ondulación; h1: altura final)
       const pts = [], h1 = o.h1 ?? h;
@@ -449,8 +475,9 @@ export function buildRace(def, TR, H) {
       if (t === 'rr') { const Lr = Math.round(rnd(22, Math.min(32, room - 4))), sd = Math.random() < .5 ? 1 : -1; const a = K.rail(null, s, s + Lr * .6, sd * 4.5, 1.1), b = K.rail(null, s + Lr * .45, s + Lr, -sd * 4.5, 1.1, { wave: .4, waves: 1 }); feat(id, { rails: [a, b] }); return Lr + 2; }
       if (t === 'fb') { const top = Math.round(rnd(6, Math.min(10, room - 14))); K.funbox(id, s, o, 7, 1.2, top); return top + 14; }
       if (t === 'bk') { K.pad(s + 6, { L: 10, v: 34 }); const p = P(s + 16); kick(p, 9, 7, 2.4); feat(id, { x: p.x, z: p.z, yaw: p.h, L: 7 }); return 50; }
-      if (t === 'dk') {   // rampa doble: pequeña a un lado, grande en el otro (elegir)
+      if (t === 'dk') {   // rampa doble: pequeña a un lado, grande en el otro con aro aéreo (elegir)
         const sd = Math.random() < .5 ? 1 : -1, a = P(s, sd * 4.5), b = P(s + 5, -sd * 4.5); kick(a, 7, 6, 1.4); kick(b, 7, 8, 2.6);
+        K.hoopAt(b, 8, 2.6);
         feat(id, { x: b.x, z: b.z, yaw: b.h, L: 8 }); return 28;
       }
       if (t === 'hl') {   // barra baja en un carril y, en el otro, rampa a una barra alta
