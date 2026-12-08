@@ -218,8 +218,8 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     root.updateMatrixWorld(true); cur.g.getWorldPosition(wp); nrm.copy(wp).sub(O).normalize();
     {   // holograma del trazado: aparece con un rebote y se dibuja tramo a tramo, mirando a cámara, encima de la maqueta elevada
       for (const s of isl) { const p = s.pop; p.visible = s === cur && s.popT > .25; if (!p.visible) continue; const u = Math.min(1, (s.popT - .25) / .5), segs = p.userData.segs;
-        p.position.copy(wp).sub(O).addScaledVector(nrm, 16 + Math.sin(t * 1.6) * .3); p.quaternion.copy(camera.quaternion);
-        p.scale.setScalar(1 + Math.sin(u * Math.PI) * .12); const n = Math.ceil(clamp((s.popT - .25) / 1.1, 0, 1) * segs.length); segs.forEach((o, j) => { o.visible = j < n; }); }
+        p.position.copy(wp).sub(O).addScaledVector(nrm, 12.5 + Math.sin(t * 1.6) * .3); p.quaternion.copy(camera.quaternion);
+        p.scale.setScalar((1 + Math.sin(u * Math.PI) * .12) * .78); const n = Math.ceil(clamp((s.popT - .25) / 1.1, 0, 1) * segs.length); segs.forEach((o, j) => { o.visible = j < n; }); }
     }
     let camT = tmp.copy(CAM).multiplyScalar(camK()), lookT = LOOK, k = Math.min(1, dt * 2.4), fov = V.fov;
     if (st.go) {   // confirmado: la cámara se lanza hacia el sitio y destello

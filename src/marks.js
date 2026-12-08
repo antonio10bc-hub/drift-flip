@@ -18,6 +18,8 @@ export const THEME = {
   rio:       [0x5e9c4a, 0xf2c230, 0x7c6448, 0x464442, 0x2a86b8],
 };
 
+const mixC = (a, b, t) => { const r = (a >> 16 & 255) + ((b >> 16 & 255) - (a >> 16 & 255)) * t, g = (a >> 8 & 255) + ((b >> 8 & 255) - (a >> 8 & 255)) * t, c = (a & 255) + ((b & 255) - (a & 255)) * t; return (r << 16) | (g << 8) | c; };
+
 export function makeMarks({ bx, dyn, bake, BOX, glow, anim, TRACK }) {
   let seed = 11;
   const R = () => { seed = seed * 16807 % 2147483647; return (seed - 1) / 2147483646; };
@@ -112,25 +114,37 @@ export function makeMarks({ bx, dyn, bake, BOX, glow, anim, TRACK }) {
     m.userData.gem = d;
   }
 
-  // ---------- maqueta Pop-Up: bloque geológico en capas + agua real integrada + monumento 1.8x + estela ----------
+  // ---------- maqueta: isla flotante de columnas (contorno irregular, costa, estratos) + monumento + mini-circuito + estela ----------
   function site(m, id) {
     const [top, acc, subC, rock, water] = THEME[id];
-    // bloque geológico cortado en 3 estratos (roca profunda → subsuelo → superficie del bioma)
-    tb(m, 8.6, 1.05, 8.6, rock, 0, -2.05, 0);
-    tb(m, 9.0, .95, 9.0, subC, 0, -1.05, 0);
-    if (water) {
-      // corte con bahía/costa real integrada en el bloque (frente sur = agua escalonada + orilla)
-      tb(m, 9.2, .72, 6.2, top, 0, -.22, -1.5);
-      tb(m, 9.2, .56, 3.0, water, 0, -.30, 3.1);
-      fl(m, 9.22, .12, .45, id === 'tokio' ? 0x4a5064 : 0xf0e4bc, 0, .06, 1.65);   // muelle o espuma de orilla
-    } else {
-      tb(m, 9.2, .72, 9.2, top, 0, -.22, 0);
+    // isla flotante de columnas: contorno irregular, costa con orilla, estratos que se estrechan hacia abajo como un trozo de tierra arrancado
+    const C = .6, h = (x, z, k) => Math.sin(x * 1.7 + k) * Math.cos(z * 1.3 - k * .7) + .5 * Math.sin(x * 3.1 - z * 2.3 + k * 1.9);
+    const k0 = id.length * 1.37, foam = id === 'tokio' ? 0x4a5064 : 0xf0e4bc;
+    const shore = x => 1.7 + .45 * Math.sin(x * .9 + k0) + .25 * Math.sin(x * 2.2 - k0);
+    for (let gx = -8; gx <= 8; gx++) for (let gz = -8; gz <= 8; gz++) {
+      const x = gx * C, z = gz * C, d = Math.hypot(x, z), a = Math.atan2(z, x);
+      const Rn = 4.55 + .3 * Math.sin(a * 3 + k0) + .22 * Math.sin(a * 5 - k0 * 2) + .12 * Math.sin(a * 9 + k0);
+      if (d > Rn) continue;
+      const e = d / Rn, n = h(x, z, k0), wet = water && z > shore(x), dry = !wet;
+      const tY = dry ? .14 + (e > .82 ? -.08 : 0) + (n > .9 && e > .7 ? .12 : 0) : .0;
+      const tc = dry ? (z > shore(x) - C && water ? foam : n > .6 ? mixC(top, 0xffffff, .12) : n < -.6 ? mixC(top, 0x000000, .1) : top) : (z > shore(x) + C ? water : mixC(water, 0xffffff, .25));
+      fl(m, C, .36, C, tc, x, tY - .18, z);
+      const sd = .55 + (1 - e) * .25 + n * .08;   // subsuelo
+      fl(m, C, sd, C, e > .9 && n > 0 ? mixC(subC, 0x000000, .15) : subC, x, tY - .36 - sd / 2, z);
+      const rd = .3 + (1 - e * e) * 2.3 + (n + 1) * .3;   // roca: más honda en el centro
+      fl(m, C * (e > .85 ? .8 : 1), rd, C * (e > .85 ? .8 : 1), n > .3 ? mixC(rock, 0xffffff, .08) : rock, x, tY - .36 - sd - rd / 2, z);
+      if (e > .55 && e < .8 && (n * 7.3 % 1 + 1) % 1 < .12) fl(m, .12, .5, .12, rock, x, tY - .36 - sd - rd - .2, z);   // goteos de roca
+      if (dry && e > .8) {   // borde: matas, piedras y algún árbol (fuera de la pista)
+        const r = (Math.sin(gx * 12.9 + gz * 78.2 + k0) * 43758.5) % 1, u = Math.abs(r);
+        if (u < .22) fl(m, .3, .22, .3, mixC(top, 0x000000, .25), x, tY + .11, z);
+        else if (u < .32) tb(m, .28, .2, .34, 0x8a8a90, x, tY + .1, z);
+        else if (u < .38) { fl(m, .12, .45, .12, 0x6a4a30, x, tY + .22, z); tb(m, .44, .4, .44, mixC(top, 0x1a5a1a, .5), x, tY + .6, z); }
+      }
+      if (dry && e > .86 && Math.abs(Math.sin(a * 4 + k0)) > .985) gl(m, .18, .18, .18, acc, x, tY - .5, z);   // luces del color del sitio en el canto
     }
-    // detalle de acento en el borde del bloque (franja fina del color del circuito)
-    gl(m, 9.26, .12, .18, acc, 0, -.62, 4.55); gl(m, 9.26, .12, .18, acc, 0, -.62, -4.55);
 
     // mini-circuito limpio sobre la maqueta con bordillo del color del sitio
-    const P = trace(id, 7.2, 6);
+    const P = trace(id, 6.6, 6);
     lineOn(m, P, .62, .12, 0x3b3e4a, .2);
     for (let i = 0; i < P.length; i += 2) { const [x, z] = P[i]; gl(m, .22, .1, .22, acc, x * 1.04, .26, z * 1.04); }
 

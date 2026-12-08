@@ -33,14 +33,14 @@ const FRAG = [
   // 1 · PROYECCIÓN
   HEAD + `void main(){
   float h = vL.y; if (h > uRev) discard;
-  float fr = fres(2.), scan = .55 + .45 * step(.45, fract(h * 5. - uT * 1.6)), edge = smoothstep(.6, 0., uRev - h);
+  float fr = fres(2.), scan = .82 + .18 * step(.45, fract(h * 7. - uT * 1.6)), edge = smoothstep(.6, 0., uRev - h);
   float flick = .85 + .15 * sin(uT * 37.) * sin(uT * 13.);
 #if defined(HULL)
-  vec3 c = uAcc; float a = .1 * uA;
+  vec3 c = uAcc * .7; float a = .35 * uA;
 #elif defined(GLOW)
-  vec3 c = vC; float a = .7 * uA;
+  vec3 c = vC; float a = .95 * uA;
 #else
-  vec3 c = mix(vC, uAcc, .5) * 1.1 + uAcc * fr * .5 + .08; float a = (.38 + .5 * fr) * scan * flick * uA;
+  vec3 c = mix(toon(vC, vN), uAcc, .3) + uAcc * fr * .45; float a = (.74 + .26 * fr) * scan * flick * uA;
 #endif
   c += vec3(1.) * edge * .5; a += edge * .3 * uA;
   gl_FragColor = vec4(c, clamp(a, 0., 1.));
@@ -92,7 +92,7 @@ function mats(v, U) {
   const mk = (def, side) => {
     const add = v === 0;
     return new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG[v], defines: def, vertexColors: true, side, fog: false,
-      transparent: add, depthWrite: !add });
+      transparent: add, depthWrite: !add || !def.HULL });
   };
   return { front: mk({}, THREE.FrontSide), glow: mk({ GLOW: 1 }, THREE.FrontSide), hull: mk({ HULL: 1 }, THREE.BackSide) };
 }
@@ -115,9 +115,9 @@ export function makeHolo(body, g, acc) {
   const M = [0, 1, 2].map(v => mats(v, U));
   const list = [];
   body.traverse(o => { if (o.isMesh) list.push([o, o.material.side === THREE.BackSide ? 'hull' : o.material.isMeshBasicMaterial ? 'glow' : 'front']); });
-  const cone = new THREE.Mesh(new THREE.CylinderGeometry(4.6, .35, 1, 28, 1, true), CONE_M()); cone.visible = false; cone.renderOrder = 2; g.add(cone);
+  const cone = new THREE.Mesh(new THREE.CylinderGeometry(3.3, .3, 1, 28, 1, true), CONE_M()); cone.visible = false; cone.renderOrder = 2; g.add(cone);
   cone.material.uniforms.uC.value.set(acc);
-  const S = 1.08, BOT = -2.6, TOP = 7.6;   // escala de la maqueta y su altura (de la roca a lo más alto de los monumentos)
+  const S = .74, BOT = -4.2, TOP = 7.6;   // escala de la maqueta y su altura (de la roca a lo más alto de los monumentos)
   let v = -1, lift = 0;
   const q = new THREE.Quaternion();
   function use(nv) { if (nv === v) return; v = nv; for (const [o, k] of list) { o.material = M[v][k]; o.renderOrder = v === 0 ? 3 : 0; } }
@@ -127,7 +127,7 @@ export function makeHolo(body, g, acc) {
     lift += ((on ? 1 : 0) - lift) * Math.min(1, dt * (on ? 7 : 10)); if (!on && lift < .01) lift = 0;
     const show = lift > 0; body.visible = show; cone.visible = show && v === 0;
     if (!show) return;
-    const base = (v === 1 ? 1.1 : 1.6) - BOT * S;   // el bloque flota sobre la baliza
+    const base = (v === 1 ? .9 : 1.3) - BOT * S;   // el bloque flota sobre la baliza
     body.scale.setScalar(S * (v === 1 ? .9 + .1 * lift : 1));
     body.position.set(0, base + (v === 1 ? Math.sin(time * 1.3) * .12 : Math.sin(time * 1.1) * .2), 0);
     body.rotation.y = v === 0 ? time * .25 : 0;
