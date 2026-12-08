@@ -2190,6 +2190,13 @@ let selFirst = true;
 SEL.card = (I, i, nope) => {
   const c = selEl.querySelector('.card'); c.classList.toggle('lock', !I.play);
   c.querySelector('.kana').textContent = I.kana; c.querySelector('h2').textContent = I.name; c.querySelector('.desc').textContent = I.desc; c.querySelector('.stats').textContent = I.stats + (CIRCUIT_BY_ID[I.id] ? (RACE.rec[I.id]?.medal ? ' · MEDALLA DE ' + MEDAL[RACE.rec[I.id].medal] : ' · ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0])) : '');
+  {   // cartel del récord en el cielo del globo
+    const r = RACE.rec[I.id] || {};
+    SEL.setSign(!CIRCUIT_BY_ID[I.id] ? { top: 'PASEO LIBRE', big: '49 PIEZAS', sub: 'SIN CRONO · 4 ZONAS', col: '#f2c230' }
+      : r.medal ? { top: 'MEDALLA DE ' + MEDAL[r.medal], big: fmtT(r.total), sub: (r.place ? ordinal(r.place) + ' PUESTO' : '') + (r.lap != null ? ' · VUELTA ' + fmtT(r.lap) : ''), col: MEDAL_C[r.medal] }
+      : r.total != null ? { top: 'SIN MEDALLA', big: fmtT(r.total), sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#8a8aa0' }
+      : { top: 'SIN CORRER', big: 'A ESTRENAR', sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#0f0f1b' });
+  }
   c.querySelector('[data-s=go]').textContent = I.play ? (!selFirst && I.id === MAP_ID ? 'SEGUIR AQUÍ' : 'JUGAR') : 'PRÓXIMAMENTE';
   fitSel();
   selEl.querySelector('.dots').innerHTML = SELI.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('');

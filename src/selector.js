@@ -7,6 +7,7 @@ import { CIRCUITS, TRACK } from './circuits.js';
 import { isLand, coast, relief, biome } from './earth.js';
 import { makeMarks, THEME } from './marks.js';
 import { makeHolo } from './holo.js';
+import { makeSkyFx } from './skyfx.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
 // cada mapa en su sitio de verdad (aprox.): la ciudad en mitad del Atlántico y los circuitos en su país; las flechas van hacia el este
@@ -170,6 +171,8 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     return { I, g, beacon, body, holo, hit, popT: 0 };
   });
 
+  const SKYFX = makeSkyFx({ root, bx, dyn, bake, BOX, glow, camera, sky });   // cielo del sitio, lo que vuela y el cartel del récord (src/skyfx.js)
+  const _b = new THREE.Vector3();
   // ---------- estado, cámara y controles ----------
   const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 30, 200), look: new THREE.Vector3(), onPick: null, onBack: null, card: null, back: false };
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -212,6 +215,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
       s.popT = on ? s.popT + dt : 0;
     });
     root.updateMatrixWorld(true); cur.g.getWorldPosition(wp); nrm.copy(wp).sub(O).normalize();
+    SKYFX.step(cur.I.id, _b.copy(wp).sub(O), nrm, t, dt);
     let camT = tmp.copy(CAM).multiplyScalar(camK()), lookT = LOOK, k = Math.min(1, dt * 2.4), fov = V.fov;
     if (st.go) {   // confirmado: la cámara se lanza hacia el sitio y destello
       st.go.t += dt; const g = ease(Math.min(1, st.go.t / .9)), dp = wp.clone().sub(O);
@@ -230,7 +234,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     get on() { return st.on; },
     open(id, { back = false } = {}) { st.on = true; st.back = back; root.visible = true; st.go = null; const i = ISLANDS.findIndex(I => I.id === id); for (const s of isl) s.popT = 0; select(i >= 0 ? i : 0); st.cam.set(0, 40, 210); st.look.copy(LOOK); globe.quaternion.copy(faceQ(isl[st.i].I, 1.2)); },
     close() { st.on = false; root.visible = false; st.hov = -1; },
-    step, select, confirm,
+    step, select, confirm, setSign: SKYFX.setSign,
     set onPick(f) { st.onPick = f; }, set onBack(f) { st.onBack = f; }, set card(f) { st.card = f; },
     get index() { return st.i; },
   };
