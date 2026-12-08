@@ -530,7 +530,7 @@ function pickTrick(q) {   // A/D se leen mantenidas; W solo si se tocó junto a 
 }
 
 // ---------- estado ----------
-const VMAX = 44, ACC = 24, G = 34;
+const VMAX = 44, RACE_VMAX = 65, ACC = 24, G = 34;   // RACE_VMAX (~234 km/h): techo suave en circuitos al encadenar turbos/wallrides/trucos
 const TB_LO = 1.1, TB_HI = 2.6, TB_MAX = 3.2, TB_CD = 3.5;   // turbo de derrape: azul desde TB_LO, naranja desde TB_HI; cooldown tras lanzarlo
 let S, teleported = false;
 var AIR = { on: false, A: null, J: null, signs: [], mod: null, loading: null };   // aeropuerto (src/airport.js): escena aparte que se carga bajo demanda la primera vez que se elige
@@ -905,7 +905,7 @@ function step(dt) {
     // ---- grind: avanza por la barra, sin perder la dirección ----
     const g = S.grind, r = g.r;
     let q = railAt(r, g.t);
-    g.spd = clamp(g.spd + ((thr ? 5 : 0) - 1.2 - G * q.dh * g.dir * .5) * dt, 5, 75); if (r.lift) g.spd = Math.max(g.spd, r.lift); g.t += g.dir * g.spd * dt;   // cuesta abajo acelera
+    g.spd = clamp(g.spd + ((thr ? 5 : 0) - 1.2 - G * q.dh * g.dir * .5) * dt, 5, RACE.on ? 64 : 75); if (r.lift) g.spd = Math.max(g.spd, r.lift); g.t += g.dir * g.spd * dt;   // cuesta abajo acelera
     if (r.closed) g.t = ((g.t % r.len) + r.len) % r.len;
     q = railAt(r, g.t);
     const base = Math.atan2(q.dx * g.dir, q.dz * g.dir) + (g.slide ? g.side * Math.PI / 2 : g.back ? Math.PI : 0);
@@ -944,7 +944,8 @@ function step(dt) {
       if (!thr && !brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 3.5 * dt);
       }
       vf -= vf * .1 * dt;
-      if (S.boost > 0) vf += (S.boostL === 2 ? 58 : S.boostL === 1 ? 42 : 26) * dt;
+      if (S.boost > 0) { const bk = RACE.on ? clamp(1 - Math.max(0, vf - 48) / 20, .15, 1) : 1; vf += (S.boostL === 2 ? 58 : S.boostL === 1 ? 42 : 26) * bk * dt; }
+      if (RACE.on && vf > 55) vf -= (vf - 55) * 1.4 * dt;   // resistencia suave por encima de ~200 km/h en circuito
       const spdK = clamp(Math.abs(vf) / 7, 0, 1), hiK = 1 - .38 * clamp(Math.abs(vf) / VMAX, 0, 1);
       let tw = S.sSm * 2.4 * (SET.sens / 100) * spdK * hiK * (vf < -.5 ? -1 : 1) * (S.manual ? .5 : 1);
       if (hb) tw *= 1.8; else if (S.drifting) tw *= 1.4;
@@ -962,6 +963,7 @@ function step(dt) {
       if (S.chute) { const k = Math.exp(-.8 * dt); vf *= k; vl *= k; }   // el paracaídas frena también en horizontal   // la catapulta no pierde velocidad: cae justo en el destino
     }
     S.vx = fx * vf + rx * vl; S.vz = fz * vf + rz * vl;
+    if (RACE.on) { const hs = Math.hypot(S.vx, S.vz); if (hs > RACE_VMAX) { const f = RACE_VMAX / hs; S.vx *= f; S.vz *= f; } }
     if (S.grounded) {   // la gravedad tira cuesta abajo en rampas y tubos
       const [hx, hz] = gradH(S.x, S.z, S.y + .6), g2 = hx * hx + hz * hz;
       if (g2 > .001 && g2 < 40) { S.vx -= G * hx / (1 + g2) * dt; S.vz -= G * hz / (1 + g2) * dt; }
@@ -1150,8 +1152,8 @@ function step(dt) {
   // altura de referencia: la del último apoyo (suelo, barra, pared). En el aire no sube del todo para que el salto se note, pero nunca se queda más de 6 m por debajo
   const sup = S.grounded || S.grind || S.wall, refT = sup ? S.y : clamp(S.camRef, S.y - 6, S.y);
   S.camRef += (refT - S.camRef) * Math.min(1, dt * (sup || refT < S.camRef ? 5 : 8));
-  const dist = (7 + spd * .06 + (S.vflip ? 4 : 0) + S.chK * 5) * SET.camD / 100, look = V(S.x, S.y + 1.1 + S.chK * 2.5, S.z);
-  let camY = (S.vflip ? S.camRef + 6 + (S.y - S.camRef) * .45 : S.camRef + 3 * SET.camH / 100 + (S.y - S.camRef) * .6) + spd * .015;
+  const dist = (7 + Math.min(spd, 58) * .05 + (S.vflip ? 4 : 0) + S.chK * 5) * SET.camD / 100, look = V(S.x, S.y + 1.1 + S.chK * 2.5, S.z);
+  let camY = (S.vflip ? S.camRef + 6 + (S.y - S.camRef) * .45 : S.camRef + 3 * SET.camH / 100 + (S.y - S.camRef) * .6) + Math.min(spd, 60) * .014;
   let camAt = a => V(S.x - Math.sin(camYaw.v + a) * dist, camY, S.z - Math.cos(camYaw.v + a) * dist);
   if (S.grind) {   // en barra: detrás según la barra; en curvas cerradas (espiral de la torre) se abre hacia fuera de la curva
     const g = S.grind, at = k => railAt(g.r, g.r.closed ? g.t - g.dir * dist * k : clamp(g.t - g.dir * dist * k, 0, g.r.len));
@@ -1180,7 +1182,7 @@ function step(dt) {
   const tr = S.trauma * S.trauma * SET.shake / 100;
   camera.position.copy(camPos).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(tr * .6));
   camera.lookAt(camLook); camera.rotateZ(rnd(-1, 1) * tr * .05 + (S.trick && S.trick.T.roll && !S.trick.done ? -S.trick.T.roll * Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) * .08 : 0));
-  const fov = 60 + SET.fov + spd * .32 + (S.boost > 0 ? (S.boostL === 2 ? 22 : S.boostL === 1 ? 16 : 10) : 0); camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
+  const fov = clamp(60 + SET.fov + Math.min(spd, 60) * .26 + (S.boost > 0 ? (S.boostL === 2 ? 15 : S.boostL === 1 ? 11 : 7) : 0), 45, 92 + SET.fov); camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
   post.uniforms.uVig.value = .28 + (S.boost > 0 ? (S.boostL ? .4 : .25) : 0) + clamp((spd - 30) / 40, 0, .15);
   sky.position.copy(camera.position);
 
@@ -1324,8 +1326,10 @@ function turboHud(lvl) {
 // sk: firma propia del golpe ('air' rebufo: blanco y estelas de aire; 'wall' salto de pared: amarillo)
 const KICK_SK = { air: ['radial-gradient(circle,#ffffff00 35%,#e8f8ffcc)', [0xffffff, 0xe8f8ff, 0xa8e8ff]], wall: ['radial-gradient(circle,#f2c23000 30%,#ffd040bb)', [0xffffff, 0xf2c230, 0xff9a20]] };
 function turboKick(lv, sk) {   // golpe de turbo: empujón inmediato + destello + anillo de chispas
-  const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), k = lv === 2 ? 11 : 7;
+  const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), sp0 = Math.hypot(S.vx, S.vz);
+  const k = (lv === 2 ? 11 : 7) * (RACE.on ? clamp(1 - Math.max(0, sp0 - 48) / 22, .25, 1) : 1);
   S.vx += fx * k; S.vz += fz * k;
+  if (RACE.on) { const sp1 = Math.hypot(S.vx, S.vz); if (sp1 > RACE_VMAX) { const f = RACE_VMAX / sp1; S.vx *= f; S.vz *= f; } }
   elFlash.style.background = KICK_SK[sk] ? KICK_SK[sk][0] : lv === 2 ? 'radial-gradient(circle,#ffb03000 30%,#ff6a20aa)' : 'radial-gradient(circle,#8ad8f000 30%,#3a8af0aa)';
   elFlash.style.transition = 'none'; elFlash.style.opacity = 1; void elFlash.offsetWidth; elFlash.style.transition = 'opacity .5s ease-out'; elFlash.style.opacity = 0;
   const c = KICK_SK[sk] ? KICK_SK[sk][1] : lv === 2 ? [0xffffff, 0xffb030, 0xff6a20] : [0xffffff, 0x8ad8f0, 0x3a8af0];

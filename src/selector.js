@@ -113,16 +113,18 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     if (R() < Math.min(1, dt * 30)) puff(root, _fP.x - _fT.x * 4, _fP.y - _fT.y * 4, _fP.z - _fT.z * 4, 0xffffff, .9, .02);
     cloudG.rotation.y = t * .03;
   });
-  // ---------- sitios: monumento con su mini circuito, de pie sobre la superficie del globo, y su holograma del trazado ----------
+  // ---------- sitios: en reposo baliza limpia; al elegirlo, bloque Pop-Up que emerge del hueco con diorama 2x ----------
   const MRK = makeMarks({ bx, dyn, bake, BOX, glow, anim, TRACK });
   const isl = ISLANDS.map((I, i) => {
     const p = spots[i], la = I.lat * D2R, lo = I.lon * D2R, g = new THREE.Group(); globe.add(g);
     const Z = new THREE.Vector3(Math.sin(la) * Math.sin(lo), -Math.cos(la), Math.sin(la) * Math.cos(lo)).normalize(), X = new THREE.Vector3().crossVectors(p, Z);   // +z del sitio: hacia el sur (abajo en pantalla)
-    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, p, Z)); g.position.copy(p).multiplyScalar(GR + VS * 1.5);
-    const body = new THREE.Group(); g.add(body); MRK.site(body, I.id); bake(body, { geo: BOX });
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, p, Z)); g.position.copy(p).multiplyScalar(GR + VS * 1.15);
+    const beacon = new THREE.Group(); g.add(beacon); MRK.beacon(beacon, I.id); bake(beacon, { geo: BOX });
+    const socket = new THREE.Group(); socket.visible = false; g.add(socket); MRK.socket(socket); bake(socket, { geo: BOX });
+    const body = new THREE.Group(); body.visible = false; g.add(body); MRK.site(body, I.id); bake(body, { geo: BOX });
     const pop = MRK.outline(I.id); pop.visible = false; root.add(pop);
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(9, 8, 9), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 2.5; hit.userData.i = i; g.add(hit);
-    return { I, g, body, hit, pop, popT: 0 };
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(10, 8, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 2.5; hit.userData.i = i; g.add(hit);
+    return { I, g, beacon, socket, body, hit, pop, popT: 0, lift: 0 };
   });
 
   // ---------- estado, cámara y controles ----------
@@ -159,12 +161,28 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     globe.quaternion.slerp(faceQ(cur.I, st.go ? 0 : Math.sin(t * .22) * .05), Math.min(1, dt * (st.go ? 6 : 2.6)));
     isl.forEach((s, k) => {
       const on = k === st.i, hv = k === st.hov && !on;
-      const sc = on ? 1.5 : hv ? 1.15 : 1; s.body.scale.setScalar(s.body.scale.x + (sc - s.body.scale.x) * Math.min(1, dt * 8)); s.popT = on ? s.popT + dt : 0;
+      const targetLift = on ? 1 : 0;
+      s.lift += (targetLift - s.lift) * Math.min(1, dt * (on ? 6.5 : 9));
+      if (!on && s.lift < .01) s.lift = 0;
+      const e = s.lift < .5 ? 2 * s.lift * s.lift : 1 - Math.pow(-2 * s.lift + 2, 2) / 2;
+      const over = on && s.popT > .05 && s.popT < .65 ? Math.sin((s.popT - .05) / .6 * Math.PI) * .12 : 0;   // rebote sutil al emerger
+      const showPop = s.lift > .02;
+      s.body.visible = showPop; s.socket.visible = showPop;
+      s.beacon.visible = !showPop;
+      if (showPop) {
+        s.body.position.y = -2.2 + (4.45 + over * 2) * e;
+        s.body.scale.setScalar(.35 + (.85 + over * .4) * e);
+        s.socket.scale.setScalar(.5 + .5 * e);
+      } else {
+        const bsc = hv ? 1.35 : 1 + Math.sin(t * 3 + k) * .06;
+        s.beacon.scale.setScalar(s.beacon.scale.x + (bsc - s.beacon.scale.x) * Math.min(1, dt * 10));
+      }
+      s.popT = on ? s.popT + dt : 0;
     });
     root.updateMatrixWorld(true); cur.g.getWorldPosition(wp); nrm.copy(wp).sub(O).normalize();
-    {   // holograma del trazado: aparece con un rebote y se dibuja tramo a tramo, mirando a cámara, encima del sitio
+    {   // holograma del trazado: aparece con un rebote y se dibuja tramo a tramo, mirando a cámara, encima de la maqueta elevada
       for (const s of isl) { const p = s.pop; p.visible = s === cur && s.popT > .25; if (!p.visible) continue; const u = Math.min(1, (s.popT - .25) / .5), segs = p.userData.segs;
-        p.position.copy(wp).sub(O).addScaledVector(nrm, 13 + Math.sin(t * 1.6) * .3); p.quaternion.copy(camera.quaternion);
+        p.position.copy(wp).sub(O).addScaledVector(nrm, 15.2 + Math.sin(t * 1.6) * .3); p.quaternion.copy(camera.quaternion);
         p.scale.setScalar(1 + Math.sin(u * Math.PI) * .12); const n = Math.ceil(clamp((s.popT - .25) / 1.1, 0, 1) * segs.length); segs.forEach((o, j) => { o.visible = j < n; }); }
     }
     let camT = tmp.copy(CAM).multiplyScalar(camK()), lookT = LOOK, k = Math.min(1, dt * 2.4), fov = V.fov;
@@ -183,7 +201,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   }
   return {
     get on() { return st.on; },
-    open(id, { back = false } = {}) { st.on = true; st.back = back; root.visible = true; st.go = null; const i = ISLANDS.findIndex(I => I.id === id); select(i >= 0 ? i : 0); st.cam.set(0, 40, 210); st.look.copy(LOOK); globe.quaternion.copy(faceQ(isl[st.i].I, 1.2)); },
+    open(id, { back = false } = {}) { st.on = true; st.back = back; root.visible = true; st.go = null; const i = ISLANDS.findIndex(I => I.id === id); for (const s of isl) { s.lift = 0; s.popT = 0; } select(i >= 0 ? i : 0); st.cam.set(0, 40, 210); st.look.copy(LOOK); globe.quaternion.copy(faceQ(isl[st.i].I, 1.2)); },
     close() { st.on = false; root.visible = false; st.hov = -1; },
     step, select, confirm,
     set onPick(f) { st.onPick = f; }, set onBack(f) { st.onBack = f; }, set card(f) { st.card = f; },
