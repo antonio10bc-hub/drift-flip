@@ -1,11 +1,12 @@
 // Drift Flip · MUNDO: pantalla para elegir mapa. La Tierra de verdad en vóxeles (src/earth.js; en la propia escena del juego, muy lejos de la ciudad)
-// con cada mapa en su sitio real: primero la CIUDAD y después los 9 circuitos del mundo (src/circuits.js). Cada sitio es un monumento pequeño
-// rodeado por su circuito en miniatura, con un cochecito dando vueltas (src/marks.js); al elegirlo, encima se dibuja el trazado como holograma.
+// con cada mapa en su sitio real: primero la CIUDAD y después los 9 circuitos del mundo (src/circuits.js). Cada sitio es un anillo pintado en el
+// terreno con un rombo de luz; al elegirlo, su maqueta (src/marks.js) aparece encima como holograma (src/holo.js, tres variantes) y más arriba el trazado.
 // Al elegir, el globo gira hasta poner delante el sitio. Todo tiene vida: nubes que orbitan, el avión y el coche de la órbita.
 import * as THREE from 'three';
 import { CIRCUITS, TRACK } from './circuits.js';
 import { isLand, coast, relief, biome } from './earth.js';
-import { makeMarks } from './marks.js';
+import { makeMarks, THEME } from './marks.js';
+import { makeHolo, HOLO_NAMES } from './holo.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
 // cada mapa en su sitio de verdad (aprox.): la ciudad en mitad del Atlántico y los circuitos en su país; las flechas van hacia el este
@@ -42,7 +43,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   }
   // ---------- el globo: la Tierra de verdad en vóxeles (src/earth.js): mares someros junto a la costa, playas, biomas, cordilleras con nieve y polos ----------
   // La ciudad es una isla en mitad del Atlántico.
-  const D2R = Math.PI / 180, GR = 58, VS = 1;
+  const D2R = Math.PI / 180, GR = 58, VS = .5;   // medio vóxel: el doble de cubos por lado que antes, superficie más lisa (la máscara de tierra es de medio grado, justo un vóxel)
   const dirOf = (lat, lon) => new THREE.Vector3(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon));
   const spots = ISLANDS.map(I => dirOf(I.lat * D2R, I.lon * D2R));
   const noise = v => .5 * Math.sin(2.1 * v.x + 1.3 * v.z + .5) + .38 * Math.sin(3.7 * v.y - 2.2 * v.x + 1.1) + .27 * Math.sin(5.3 * v.z + 4.1 * v.y - .7) + .16 * Math.sin(9.1 * v.x - 7.3 * v.z + 2.3) + .1 * Math.sin(13 * v.y + 11 * v.x);
@@ -52,8 +53,13 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     savanna: [0xb8b85a, 0xa8a848, 1], jungle: [0x3f9a3a, 0x2a7a2a, 2], ice: [0xf4f8fc, 0xffffff, 1],
   };
   const globe = new THREE.Group(); root.add(globe);
+  // anillo de cada sitio pintado en los propios vóxeles del globo (se funde con el terreno); cambia de color al pasar por encima o elegirlo
+  const RING = [.041, .052], CORE = .012, rings = ISLANDS.map(() => ({ cells: [], st: -1 }));
   {
-    const cells = [], v = new THREE.Vector3(), BASE_A = .06, GR2 = GR * GR, RIN2 = (GR - VS * 1.05) ** 2, nSpots = spots.length;   // solo se recorre la cáscara esférica (~42k celdas en vez de 1,6M)
+    const cellM = new Map(), v = new THREE.Vector3(), BASE_A = .06, GR2 = GR * GR, RIN2 = (GR - VS * 1.05) ** 2, nSpots = spots.length;   // solo se recorre la cáscara esférica
+    // celdas en la rejilla de VS (índices enteros) → color; lo que se apila encima también cae en la rejilla, así se pueden quitar las caras tapadas
+    const KEY = (i, j, k) => ((i + 256) * 512 + (j + 256)) * 512 + (k + 256);
+    const put = (x, y, z, c) => { const key = KEY(Math.round(x / VS), Math.round(y / VS), Math.round(z / VS)); cellM.set(key, c); return key; };
     const addCell = (x, y, z) => {
       const d = Math.hypot(x, y, z); if (d > GR || d <= GR - VS * 1.05) return;
       v.set(x, y, z).divideScalar(d);
@@ -72,22 +78,60 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
         c = g0; up = u; top = n > .4 ? g1 : g0;
         if (b === 'desert' && n > .6) up = 2, top = 0xd8a858;   // dunas
         if (b === 'grass' && noise(v) > .35) up = 2, top = 0x3f8f3a;   // bosques
-        if (h) { up = 1 + h; top = h >= 3 ? 0xf4f6fa : h === 2 ? (n > 0 ? 0x8a8070 : 0x9a8c78) : 0x9a8460; }
+        if (h) { up = 1 + h * 2; top = h >= 3 ? 0xf4f6fa : h === 2 ? (n > 0 ? 0x8a8070 : 0x9a8c78) : 0x9a8460; }
         if (cd === 0 && !h && b !== 'ice' && b !== 'tundra') { c = 0xe8d8a0; up = 0; top = null; }   // playa
         if (ang < .07 && up > 1) { up = 1; if (h) top = h >= 3 ? 0xf4f6fa : 0x9a8460; }   // bajo cada sitio el terreno se allana: las montañas no tapan el monumento ni su circuito
         if (site === 'ciudad' && ang > BASE_A * .9 && ang < BASE_A * 1.25) { c = 0xf0e0a8; up = 0; top = null; }   // playa de la isla
       }
-      cells.push([x, y, z, c]);
-      for (let k = 1; k <= up; k++) cells.push([x + v.x * VS * k, y + v.y * VS * k, z + v.z * VS * k, k === up ? top : land ? 0x8a7a5a : 0xdde8f0]);
+      const inRing = ang > RING[0] && ang < RING[1], inCore = ang < CORE;
+      if (inRing || inCore) { up = Math.min(up, land ? 1 : 0); if (up) top = c; }
+      let kTop = put(x, y, z, c);
+      for (let k = 1; k <= up; k++) kTop = put(x + v.x * VS * k, y + v.y * VS * k, z + v.z * VS * k, k === up ? top : land ? 0x8a7a5a : 0xdde8f0);
+      if (inRing || inCore) rings[ni].cells.push([kTop, up ? top : c, inCore]);
     };
     for (let x = -GR; x <= GR; x += VS) for (let y = -GR; y <= GR; y += VS) {
       const r2 = GR2 - x * x - y * y; if (r2 < 0) continue;
-      const zMax = Math.floor(Math.sqrt(r2)), ri2 = RIN2 - x * x - y * y, zMin = ri2 > 0 ? Math.floor(Math.sqrt(ri2)) + 1 : 0;
+      const zMax = Math.floor(Math.sqrt(r2) / VS) * VS, ri2 = RIN2 - x * x - y * y, zMin = ri2 > 0 ? (Math.floor(Math.sqrt(ri2) / VS) + 1) * VS : 0;   // en la rejilla de VS
       for (let z = zMin; z <= zMax; z += VS) { addCell(x, y, z); if (z > 0) addCell(x, y, -z); }
     }
-    const gm = new THREE.InstancedMesh(BOX, new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }), cells.length), M4 = new THREE.Matrix4(), C = new THREE.Color();
-    cells.forEach(([x, y, z, c], i) => { gm.setMatrixAt(i, M4.makeScale(VS * 1.02, VS * 1.02, VS * 1.02).setPosition(x, y, z)); gm.setColorAt(i, C.setHex(c)); });
+    // una sola malla con solo las caras que se ven (entre dos celdas vecinas no se dibuja nada): ~4 veces menos triángulos que cubos sueltos
+    const FACES = [[1, 0, 0, 0, 1, 0, 0, 0, 1], [-1, 0, 0, 0, 0, 1, 0, 1, 0], [0, 1, 0, 0, 0, 1, 1, 0, 0], [0, -1, 0, 1, 0, 0, 0, 0, 1], [0, 0, 1, 1, 0, 0, 0, 1, 0], [0, 0, -1, 0, 1, 0, 1, 0, 0]];   // normal, u, v (u × v = normal)
+    let nq = 0; for (const key of cellM.keys()) for (const F of FACES) if (!cellM.has(key + (F[0] * 512 + F[1]) * 512 + F[2])) nq++;
+    const pos = new Int16Array(nq * 12), nor = new Int8Array(nq * 12), col = new Uint8Array(nq * 12), idx = new Uint32Array(nq * 6), vr = new Map();
+    let q = 0;
+    for (const [key, c] of cellM) {
+      const i = Math.floor(key / 262144) - 256, j = Math.floor(key / 512) % 512 - 256, k = key % 512 - 256, r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255, q0 = q;
+      for (const F of FACES) {
+        if (cellM.has(key + (F[0] * 512 + F[1]) * 512 + F[2])) continue;
+        for (let n = 0; n < 4; n++) {   // en cuartos de VS: centro·2 + normal ± u ± v
+          const su = n === 1 || n === 2 ? 1 : -1, sv = n >= 2 ? 1 : -1, o = (q * 4 + n) * 3;
+          pos[o] = i * 2 + F[0] + su * F[3] + sv * F[6]; pos[o + 1] = j * 2 + F[1] + su * F[4] + sv * F[7]; pos[o + 2] = k * 2 + F[2] + su * F[5] + sv * F[8];
+          nor[o] = F[0] * 127; nor[o + 1] = F[1] * 127; nor[o + 2] = F[2] * 127; col[o] = r; col[o + 1] = g; col[o + 2] = b;
+        }
+        const v0 = q * 4; idx.set([v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3], q * 6); q++;
+      }
+      vr.set(key, [q0 * 4, (q - q0) * 4]);
+    }
+    const gg = new THREE.BufferGeometry();
+    gg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gg.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true)); gg.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
+    gg.setIndex(new THREE.BufferAttribute(idx, 1)); gg.computeBoundingSphere();
+    const gm = new THREE.Mesh(gg, new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, vertexColors: true })); gm.scale.setScalar(VS / 2); gm.userData.vr = vr;
     gm.frustumCulled = false; globe.add(gm); globe.userData.mesh = gm;
+    // para el ratón: una esfera invisible en vez de recorrer cientos de miles de cubos
+    const hitG = new THREE.Mesh(new THREE.SphereGeometry(GR + VS, 32, 16), new THREE.MeshBasicMaterial({ visible: false })); globe.add(hitG); globe.userData.hit = hitG;
+  }
+  const _ca = new THREE.Color(), _cb = new THREE.Color();
+  function paintRing(k, stt) {   // 0 reposo · 1 encima · 2 elegido
+    const r = rings[k]; if (r.st === stt) return; r.st = stt;
+    const acc = THEME[ISLANDS[k].id][1], gm = globe.userData.mesh, A = gm.geometry.attributes.color, vr = gm.userData.vr;
+    for (const [key, c, core] of r.cells) {
+      _ca.setHex(c); _cb.setHex(acc);
+      if (stt === 2) _ca.copy(_cb).lerp(_ca.setHex(0xffffff), core ? .5 : .2); else _ca.lerp(_cb, core ? .75 : stt ? .7 : .4);
+      const [v0, n] = vr.get(key), R8 = _ca.r * 255 | 0, G8 = _ca.g * 255 | 0, B8 = _ca.b * 255 | 0;
+      for (let u = v0; u < v0 + n; u++) { A.array[u * 3] = R8; A.array[u * 3 + 1] = G8; A.array[u * 3 + 2] = B8; }
+      A.addUpdateRange(v0 * 3, n * 3);
+    }
+    A.needsUpdate = true;
   }
   // ---------- nubes que orbitan (van por encima de los sitios) ----------
   const cloudG = dyn(root);
@@ -113,26 +157,27 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     if (R() < Math.min(1, dt * 30)) puff(root, _fP.x - _fT.x * 4, _fP.y - _fT.y * 4, _fP.z - _fT.z * 4, 0xffffff, .9, .02);
     cloudG.rotation.y = t * .03;
   });
-  // ---------- sitios: en reposo baliza limpia; al elegirlo, bloque Pop-Up que emerge del hueco con diorama 2x ----------
+  // ---------- sitios: en reposo anillo en el terreno + rombo de luz; al elegirlo, la maqueta como holograma encima (src/holo.js) ----------
   const MRK = makeMarks({ bx, dyn, bake, BOX, glow, anim, TRACK });
   const isl = ISLANDS.map((I, i) => {
     const p = spots[i], la = I.lat * D2R, lo = I.lon * D2R, g = new THREE.Group(); globe.add(g);
     const Z = new THREE.Vector3(Math.sin(la) * Math.sin(lo), -Math.cos(la), Math.sin(la) * Math.cos(lo)).normalize(), X = new THREE.Vector3().crossVectors(p, Z);   // +z del sitio: hacia el sur (abajo en pantalla)
-    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, p, Z)); g.position.copy(p).multiplyScalar(GR + VS * 1.15);
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, p, Z)); g.position.copy(p).multiplyScalar(GR + VS * 1.5);
     const beacon = new THREE.Group(); g.add(beacon); MRK.beacon(beacon, I.id); bake(beacon, { geo: BOX });
-    const socket = new THREE.Group(); socket.visible = false; g.add(socket); MRK.socket(socket); bake(socket, { geo: BOX });
     const body = new THREE.Group(); body.visible = false; g.add(body); MRK.site(body, I.id); bake(body, { geo: BOX });
+    const holo = makeHolo(body, g, THEME[I.id][1]);
     const pop = MRK.outline(I.id); pop.visible = false; root.add(pop);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(10, 8, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 2.5; hit.userData.i = i; g.add(hit);
-    return { I, g, beacon, socket, body, hit, pop, popT: 0, lift: 0 };
+    return { I, g, beacon, body, holo, hit, pop, popT: 0 };
   });
 
   // ---------- estado, cámara y controles ----------
+  let HV = 0; try { const q = +new URLSearchParams(location.search).get('holo') || +localStorage.getItem('driftflip.holo'); if (q >= 1 && q <= 3) HV = q - 1; } catch (e) {}
   const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 30, 200), look: new THREE.Vector3(), onPick: null, onBack: null, card: null, back: false };
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   function hitAt(cx, cy) {   // el globo tapa los dioramas de detrás
     ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
-    const h = ray.intersectObjects([...isl.map(s => s.hit), globe.userData.mesh], false)[0]; return h && h.object.userData.i !== undefined ? h.object.userData.i : -1;
+    const h = ray.intersectObjects([...isl.map(s => s.hit), globe.userData.hit], false)[0]; return h && h.object.userData.i !== undefined ? h.object.userData.i : -1;
   }
   addEventListener('pointermove', e => { if (st.on && !st.go) st.hov = hitAt(e.clientX, e.clientY); });
   addEventListener('pointerdown', e => {
@@ -146,8 +191,10 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     else if (e.code === 'ArrowLeft' || e.code === 'KeyA') { select((st.i + isl.length - 1) % isl.length); e.preventDefault(); }
     else if (e.code === 'Enter' || e.code === 'Space') { confirm(); e.preventDefault(); }
     else if (e.code === 'Escape' && st.back) { st.onBack?.(); }
+    else if (e.code === 'KeyH') { setHolo(HV + 1); st.onHolo?.(HOLO_NAMES[HV], HV); }
   });
   function select(i) { st.i = i; st.card?.(isl[i].I, i); }
+  function setHolo(v) { HV = ((v % 3) + 3) % 3; try { localStorage.setItem('driftflip.holo', HV + 1); } catch (e) {} isl[st.i].popT = 0; }
   function confirm() { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } st.go = { t: 0, id: I.id }; }
   // giro del globo que pone el punto (lat, lon) delante y un poco arriba (encima de la tarjeta)
   const TLAT = V.tlat * D2R, qx = new THREE.Quaternion(), qy = new THREE.Quaternion(), qs = new THREE.Quaternion(), qT = new THREE.Quaternion(), XA = new THREE.Vector3(1, 0, 0), YA = new THREE.Vector3(0, 1, 0);
@@ -159,30 +206,19 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     for (let k = parts.length - 1; k >= 0; k--) { const q = parts[k]; q.life -= dt; q.o.position.y += q.vy * dt * 4; q.o.scale.setScalar(q.s * (.5 + (2.4 - q.life) * .5)); q.o.material.opacity = clamp(q.life / 2.4, 0, 1) * .9; if (q.life <= 0) { q.o.visible = false; puffPool.push(q); parts[k] = parts[parts.length - 1]; parts.pop(); } }
     const cur = isl[st.i];
     globe.quaternion.slerp(faceQ(cur.I, st.go ? 0 : Math.sin(t * .22) * .05), Math.min(1, dt * (st.go ? 6 : 2.6)));
+    root.updateMatrixWorld(true);
     isl.forEach((s, k) => {
       const on = k === st.i, hv = k === st.hov && !on;
-      const targetLift = on ? 1 : 0;
-      s.lift += (targetLift - s.lift) * Math.min(1, dt * (on ? 6.5 : 9));
-      if (!on && s.lift < .01) s.lift = 0;
-      const e = s.lift < .5 ? 2 * s.lift * s.lift : 1 - Math.pow(-2 * s.lift + 2, 2) / 2;
-      const over = on && s.popT > .05 && s.popT < .65 ? Math.sin((s.popT - .05) / .6 * Math.PI) * .12 : 0;   // rebote sutil al emerger
-      const showPop = s.lift > .02;
-      s.body.visible = showPop; s.socket.visible = showPop;
-      s.beacon.visible = !showPop;
-      if (showPop) {
-        s.body.position.y = -2.2 + (4.45 + over * 2) * e;
-        s.body.scale.setScalar(.35 + (.85 + over * .4) * e);
-        s.socket.scale.setScalar(.5 + .5 * e);
-      } else {
-        const bsc = hv ? 1.35 : 1 + Math.sin(t * 3 + k) * .06;
-        s.beacon.scale.setScalar(s.beacon.scale.x + (bsc - s.beacon.scale.x) * Math.min(1, dt * 10));
-      }
+      paintRing(k, on ? 2 : hv ? 1 : 0);
+      s.holo.step(HV, on, s.popT, dt, t);
+      s.beacon.visible = !on;
+      if (!on) { const gem = s.beacon.userData.gem, bs = hv ? 1.6 : 1; gem.rotation.y = t * 1.5 + k; gem.position.y = 1.5 + Math.sin(t * 2 + k) * .15; s.beacon.scale.setScalar(s.beacon.scale.x + (bs - s.beacon.scale.x) * Math.min(1, dt * 10)); }
       s.popT = on ? s.popT + dt : 0;
     });
     root.updateMatrixWorld(true); cur.g.getWorldPosition(wp); nrm.copy(wp).sub(O).normalize();
     {   // holograma del trazado: aparece con un rebote y se dibuja tramo a tramo, mirando a cámara, encima de la maqueta elevada
       for (const s of isl) { const p = s.pop; p.visible = s === cur && s.popT > .25; if (!p.visible) continue; const u = Math.min(1, (s.popT - .25) / .5), segs = p.userData.segs;
-        p.position.copy(wp).sub(O).addScaledVector(nrm, 15.2 + Math.sin(t * 1.6) * .3); p.quaternion.copy(camera.quaternion);
+        p.position.copy(wp).sub(O).addScaledVector(nrm, 16 + Math.sin(t * 1.6) * .3); p.quaternion.copy(camera.quaternion);
         p.scale.setScalar(1 + Math.sin(u * Math.PI) * .12); const n = Math.ceil(clamp((s.popT - .25) / 1.1, 0, 1) * segs.length); segs.forEach((o, j) => { o.visible = j < n; }); }
     }
     let camT = tmp.copy(CAM).multiplyScalar(camK()), lookT = LOOK, k = Math.min(1, dt * 2.4), fov = V.fov;
@@ -201,9 +237,10 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   }
   return {
     get on() { return st.on; },
-    open(id, { back = false } = {}) { st.on = true; st.back = back; root.visible = true; st.go = null; const i = ISLANDS.findIndex(I => I.id === id); for (const s of isl) { s.lift = 0; s.popT = 0; } select(i >= 0 ? i : 0); st.cam.set(0, 40, 210); st.look.copy(LOOK); globe.quaternion.copy(faceQ(isl[st.i].I, 1.2)); },
+    open(id, { back = false } = {}) { st.on = true; st.back = back; root.visible = true; st.go = null; const i = ISLANDS.findIndex(I => I.id === id); for (const s of isl) s.popT = 0; select(i >= 0 ? i : 0); st.cam.set(0, 40, 210); st.look.copy(LOOK); globe.quaternion.copy(faceQ(isl[st.i].I, 1.2)); },
     close() { st.on = false; root.visible = false; st.hov = -1; },
-    step, select, confirm,
+    step, select, confirm, setHolo(v) { setHolo(v); return HOLO_NAMES[HV]; }, get holo() { return HV; }, get holoName() { return HOLO_NAMES[HV]; },
+    set onHolo(f) { st.onHolo = f; },
     set onPick(f) { st.onPick = f; }, set onBack(f) { st.onBack = f; }, set card(f) { st.card = f; },
     get index() { return st.i; },
   };

@@ -1,12 +1,11 @@
 // Drift Flip · Maqueta Pop-Up Extraíble para cada sitio del globo:
-// - En reposo (no elegido): baliza limpia y discreta empotrada en el terreno (beacon) + hueco oscuro (socket).
-// - Al elegirlo: un bloque geológico en capas (roca, subsuelo, superficie/bahía real del destino) emerge del globo
-//   con el monumento a escala protagonista, el mini-circuito con bordillos y el cochecito dejando estela luminosa.
+// - En reposo (no elegido): anillo pintado en los vóxeles del globo + rombo de luz pequeño (beacon).
+// - Al elegirlo: la maqueta (bloque geológico en capas, monumento, mini-circuito y cochecito) se proyecta como holograma (src/holo.js).
 import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
 // tema geológico de cada maqueta: [superficie, acento, subsuelo, roca, agua (si tiene bahía/costa/cenote)]
-const THEME = {
+export const THEME = {
   ciudad:    [0x76b85c, 0xf2c230, 0x6e5a44, 0x3c3a44, 0x3a98c8],
   costa:     [0xe8d8a0, 0x2a90c8, 0xb89a74, 0x6a5e54, 0x2a9ad0],
   alpes:     [0xf2f6fc, 0xff8a70, 0x808898, 0x4a505e, null],
@@ -104,19 +103,13 @@ export function makeMarks({ bx, dyn, bake, BOX, glow, anim, TRACK }) {
   };
   const sub = (m, id, s, y = 0) => { const g = new THREE.Group(); g.scale.setScalar(s); g.position.y = y; m.add(g); LM[id](g); return g; };
 
-  // ---------- baliza limpia (sitio NO elegido) y hueco oscuro en el globo ----------
+  // ---------- baliza (sitio NO elegido): el anillo va pintado en los propios vóxeles del globo (src/selector.js);
+  // aquí solo un rombo de luz pequeño que flota y gira encima, con un hilo de luz hasta el suelo ----------
   function beacon(m, id) {
     const [, acc] = THEME[id];
-    tb(m, 3.1, .36, 3.1, 0x161a24, 0, .1, 0);
-    gl(m, 2.3, .14, .32, acc, 0, .34, 1.05); gl(m, 2.3, .14, .32, acc, 0, .34, -1.05);
-    gl(m, .32, .14, 1.8, acc, 1.05, .34, 0); gl(m, .32, .14, 1.8, acc, -1.05, .34, 0);
-    gl(m, .75, .45, .75, acc, 0, .42, 0);
-  }
-  function socket(m) {
-    // hueco oscuro empotrado en la corteza del globo del que emerge la maqueta Pop-Up
-    fl(m, 9.5, .45, 9.5, 0x141824, 0, -.05, 0);
-    fl(m, 9.9, .18, .35, 0x0f0f1b, 0, .18, 4.75); fl(m, 9.9, .18, .35, 0x0f0f1b, 0, .18, -4.75);
-    fl(m, .35, .18, 9.2, 0x0f0f1b, 4.75, .18, 0); fl(m, .35, .18, 9.2, 0x0f0f1b, -4.75, .18, 0);
+    const d = dyn(m, 0, 1.5, 0); gl(d, .55, .55, .55, acc, 0, 0, 0); d.children[0].rotation.set(Math.PI / 4, 0, Math.PI / 4); bake(d, { geo: BOX });
+    gl(m, .1, 1.1, .1, acc, 0, .55, 0);
+    m.userData.gem = d;
   }
 
   // ---------- maqueta Pop-Up: bloque geológico en capas + agua real integrada + monumento 1.8x + estela ----------
@@ -183,5 +176,5 @@ export function makeMarks({ bx, dyn, bake, BOX, glow, anim, TRACK }) {
     g.userData.segs = segs; return g;
   }
 
-  return { beacon, socket, site, outline };
+  return { beacon, site, outline };
 }
