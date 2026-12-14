@@ -376,7 +376,7 @@ seedAt('g:boss'); const BOSS = (() => {
   for (let z = -9; z <= 9; z += 2.25) part(g, 8.4, .2, .7, SK.BP, 0, 9.3, z, false);
   for (const x of [-2.4, 2.4]) { part(g, 2.2, 1.4, .3, 0, x, 15.6, 21.1, false, eye); part(g, 1.2, 4, 1.2, SK.TO, x * 1.5, 19, 15.5); }
   for (let x = -3; x <= 3; x += 1.5) part(g, .6, .9, .4, SK.TO, x, 10.9, 21.2, false);
-  for (let z = -10; z <= 10; z += 5) for (const x of [-3, 3]) part(g, .8, 1.6, 2, DP, x, 17.8, z);
+  if (SKN !== 6) for (let z = -10; z <= 10; z += 5) for (const x of [-3, 3]) part(g, .8, 1.6, 2, DP, x, 17.8, z);
   const legs = [[-5.5, 8, 0], [5.5, 8, Math.PI], [-5.5, -8, Math.PI], [5.5, -8, 0]].map(([x, z, off]) => {
     const lg = new THREE.Group(); lg.position.set(x, 10.5, z); lg.userData.dyn = true; g.add(lg);
     part(lg, 3, 10.5, 3.2, DP, 0, -5.25, 0); part(lg, 4, 1.2, 5, SK.FT, 0, -10, .8);
@@ -433,6 +433,14 @@ seedAt('g:boss'); const BOSS = (() => {
       anim.push(ph => { arm.rotation.x = .38 * Math.sin(ph + (sx > 0 ? 0 : Math.PI)); });
     }
     part(g, 10, 1.8, 2.4, DP, 0, 17.6, 20); part(g, 9.4, 4.4, 1, LT, 0, 13.4, 13.6);
+  } else if (SKN === 6) {   // ESTEGOSAURIO: dos filas de placas en rombo (entre la barra del centro y las de los lados), placas en la cola y púas al final
+    const plate = (x, y0, z, h, sx) => { const pg = grp(x, y0, z); pg.rotation.z = sx * .12; const n = 7;
+      for (let i = 0; i < n; i++) { const t = (i + .5) / n, d = h * .62 * (1 - Math.abs(2 * t - 1)) + .5; part(pg, .5, h / n + .02, d, i > n - 3 ? LT : PU, 0, t * h, 0, i === 0); }
+      part(pg, .6, h * .5, .3, DP, 0, h * .45, 0, false); return pg; };
+    [[-11, 4.2], [-7, 6], [-3, 7], [1, 7.2], [5, 6.2], [9, 5]].forEach(([z, h], i) => { const sx = i % 2 ? 1 : -1; plate(sx * 3.2, 17, z + (sx > 0 ? 1.6 : 0), h, sx); plate(-sx * 3.2, 17, z + (sx > 0 ? 0 : 1.6), h * .8, -sx); });
+    for (const [z, h] of [[12.5, 3], [14, 2.4]]) for (const sx of [-1, 1]) plate(sx * 2.2, 17.5, z, h, sx);
+    for (let k = 0; k < 6; k++) { const t = k / 6, z = -15 - t * 16, h = 17.6 - (17.6 - 1.3) * Math.pow(t, 1.1); for (const sx of [-1, 1]) plate(sx * 1.4, h - .6, z, 3.2 - t * 2.2, sx); }
+    for (const sx of [-1, 1]) for (const [dz, a] of [[-31, .5], [-33.5, .8]]) { const sp = part(g, .9, .9, 5, BN, sx * 2.6, 2.4, dz); sp.rotation.y = sx * a; sp.rotation.x = -.35; }
   } else if (SKN === 5) {   // CIEMPIÉS: anillos de coraza, muchas patitas en ola, antenas y mandíbulas laterales
     for (let z = -11.5; z <= 11.5; z += 2.875) part(g, 11.8, 6.4, .9, DP, 0, 13.2, z);
     for (const sx of [-1, 1]) {
