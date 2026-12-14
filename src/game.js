@@ -218,7 +218,8 @@ function cone(x, z) {
 }
 for (const [x, z] of CITY.cones) cone(x, z);
 
-seedAt('g:traffic'); const TRAFFIC = makeTraffic({ world, boxes, surfs, rails, M: CITY.M, blip: (x, z) => AU.sfx('honk', x, 1.2, z) }); TRAFFIC.update(0, null);   // coches lentos: obstáculo, y la grúa hace de rampa
+carSetup({ grad });   // antes del tráfico: sus coches de calle usan lunas toon
+seedAt('g:traffic'); const TRAFFIC = makeTraffic({ world, boxes, surfs, rails, M: CITY.M, blip: (x, z) => AU.sfx('honk', x, 1.2, z), seedAt, mkCar: () => { const C = makeCar(part, { persist: false }); C.random(true); return C; } }); TRAFFIC.update(0, null);   // coches lentos: obstáculo, y la grúa hace de rampa
 
 // ================= LOCURAS: barra infinita, edificio que se dobla, grúa imán y el jefe =================
 const smooth = t => t * t * (3 - 2 * t);
@@ -461,7 +462,10 @@ function classFx(dt, spd, thr, slide) {
   CFX.thr = thr;
 }
 function confetti(n = 30) { if (CAR.cfg.clase !== 'rarezas') return; const p = car.position; for (let i = 0; i < n; i++) spawn(new THREE.Color().setHSL(Math.random(), .95, .6).getHex(), V(p.x, p.y + 1.4, p.z), V(rnd(-5, 5), rnd(4, 9), rnd(-5, 5)), rnd(.9, 1.5), .12, { g: 9, drag: .8, basic: true }); }
-function carChanged() { AU.setCar(CAR.cfg); if (LIGHT_C) applyLights(LIGHT_C); }   // voz del motor y color de faros del coche recién montado
+function carChanged() {
+  AU.setCar(CAR.cfg); if (LIGHT_C) applyLights(LIGHT_C); rememberCar();
+  if (RACE.on && RACE.cls && CAR.cfg.clase !== RACE.cls) { RACE.cls = null; zoneMsg('CARRERA LIBRE'); }   // cambiar de clase en plena copa la convierte en libre
+}   // voz del motor y color de faros del coche recién montado
 // paracaídas: cuelga del coche (solo gira con el rumbo, no con los trucos); se abre a media caída en los saltos muy altos
 const CHUTE_MIN = 24, CHUTE_VY = -5.5;   // caída mínima (m) desde el punto más alto para que se abra; velocidad de bajada con él abierto
 const CHUTE = new THREE.Group(), canopy = new THREE.Group(); CHUTE.add(canopy); car.add(CHUTE); CHUTE.visible = false;
@@ -1548,8 +1552,12 @@ mpC.addEventListener('click', e => { const r = mpC.getBoundingClientRect(), X = 
 
 // ---------- CIRCUITOS DEL MUNDO (src/circuits.js + src/race.js): carrera de 3 vueltas contra 4 rivales, cada circuito en su escena ----------
 const LAPS = 3;
-const RACE = { on: false, id: null, def: null, T: null, R: null, riv: null, set: null, city: null, slow: 0, idx: -1, lap: null, lapN: 0, go: null, cd: 0, last: null, cps: 0, back: null, grip: 1, done: null, t: 0, hitCd: 0, rec: {} };
+const RACE = { on: false, cls: null, rivCls: null, id: null, def: null, T: null, R: null, riv: null, set: null, city: null, slow: 0, idx: -1, lap: null, lapN: 0, go: null, cd: 0, last: null, cps: 0, back: null, grip: 1, done: null, t: 0, hitCd: 0, rec: {} };
 try { const o = JSON.parse(localStorage.getItem('driftflip.circuitos') || '{}'); for (const k in o) if (o[k] && typeof o[k] === 'object') RACE.rec[k] = o[k]; } catch (e) {}
+const rk = () => RACE.cls ? RACE.id + '|' + RACE.cls : RACE.id;   // récords: la carrera libre y cada copa de clase, aparte
+// último coche montado de cada clase: al entrar en la copa de otra clase te lo pone
+const CLSCAR = (() => { try { return JSON.parse(localStorage.getItem('driftflip.porclase')) || {}; } catch (e) { return {}; } })();
+function rememberCar() { CLSCAR[CAR.cfg.clase] = { ...CAR.cfg }; try { localStorage.setItem('driftflip.porclase', JSON.stringify(CLSCAR)); } catch (e) {} }
 const saveRec = () => { try { localStorage.setItem('driftflip.circuitos', JSON.stringify(RACE.rec)); } catch (e) {} };
 const raceGroup = new THREE.Group(); raceGroup.visible = false; scene.add(raceGroup);
 const WATER = CITY.water;
@@ -1570,12 +1578,14 @@ function buildRaceOnce(id) {
   RACE.riv = makeRivals(R, { group: raceGroup, makeCar, part, groundH, railAt, spawn, dust: (x, y, z) => dustRing(x, y, z, 12, 6, .5), sfx: (n, ...a) => { if (n === 'honk') AU.sfx('honk', ...a); } });
   Math.random = RAND;
   bake(raceGroup, { geo: BOX, chunk: 160 });   // los rivales y lo que se mueve van marcados como dinámicos
-  Object.assign(RACE, { R, id, def, T, grip: def.grip ?? 1 });
+  Object.assign(RACE, { R, id, def, T, grip: def.grip ?? 1, rivCls: null });
   RACE.set = swapSets(city); world = cityWorld;
 }
-function enterRace(id) {
+function enterRace(id, cls = null) {
   if (RACE.on && RACE.id !== id) exitRace(true);
   buildRaceOnce(id);
+  if (cls && CAR.cfg.clase !== cls) { rememberCar(); CAR.load(CLSCAR[cls] || { clase: cls, ...CLASES[cls].base }); carChanged(); }   // copa: con tu coche de esa clase
+  RACE.cls = cls; if (RACE.rivCls !== cls) { RACE.riv.restyle(cls); RACE.rivCls = cls; }
   if (!RACE.on) {
     RACE.back = { x: S.x, z: S.z, yaw: S.yaw };
     RACE.city = swapSets(RACE.set); RACE.on = true;
@@ -1584,7 +1594,7 @@ function enterRace(id) {
   }
   setLook(raceLook(RACE.def));   // cada circuito tiene su luz: un estilo de la ciudad con su ajuste
   clearSkids(); clearParts(); REC.clear(); FXL.clear(); AU.reset();
-  raceStart(); zoneMsg(RACE.def.name);
+  raceStart(); zoneMsg(RACE.def.name + (cls ? ' · COPA ' + CLASES[cls].label : ''));
 }
 function exitRace(keep = false) {
   if (!RACE.on) return;
@@ -1850,7 +1860,7 @@ function raceStep(dt, real = dt) {
     if (d > 0 && d < n * .4) {
       [.25, .5, .75].forEach((q, b) => { if (crossed((st + Math.round(n * q)) % n)) RACE.cps |= 1 << b; });
       if (RACE.lap !== null) {
-        const rc = RACE.rec[RACE.id] || {}, goldLap = medalTimes(RACE.T)[0] / LAPS;
+        const rc = RACE.rec[rk()] || {}, goldLap = medalTimes(RACE.T)[0] / LAPS;
         [.333, .667].forEach((q, si) => {
           if (!(RACE.secMask & (1 << si)) && crossed((st + Math.round(n * q)) % n)) {
             RACE.secMask |= 1 << si;
@@ -1862,7 +1872,7 @@ function raceStep(dt, real = dt) {
       }
       if (crossed(st)) {
         if (RACE.lap !== null && RACE.cps === 7) {
-          const t = RACE.clk - RACE.lap, rc = RACE.rec[RACE.id] || (RACE.rec[RACE.id] = {}), rec = rc.lap == null || t < rc.lap; RACE.last = t; RACE.lapN++; if (AUTO.on) AUTO.st.laps.push(+t.toFixed(1));
+          const t = RACE.clk - RACE.lap, rc = RACE.rec[rk()] || (RACE.rec[rk()] = {}), rec = rc.lap == null || t < rc.lap; RACE.last = t; RACE.lapN++; if (AUTO.on) AUTO.st.laps.push(+t.toFixed(1));
           RACE.curSec[2] = t;
           const ref3 = rc.sec?.[2] ?? (medalTimes(RACE.T)[0] / LAPS);
           if (RACE.lapN < LAPS) RHUD.split(3, t - ref3, rc.sec?.[2] == null);
@@ -1925,7 +1935,8 @@ function thumbOf(id) {
 function renderCirc() {
   circEl.innerHTML = "<h2>CIRCUITOS</h2>" + WORLD_CIRCUITS.map(c => {
     const r = RACE.rec[c.id] || {};
-    return `<div class="cr${RACE.on && RACE.id === c.id ? ' on' : ''}" data-go="${c.id}"><img alt="" src="${thumbOf(c.id)}"><span><b>${c.name}</b><small>${r.total != null ? 'MEJOR ' + fmtT(r.total) + (r.place ? ' · ' + ordinal(r.place) : '') : (TRACK[c.id].L / 1000).toFixed(1).replace('.', ',') + ' KM · ' + LAPS + ' VUELTAS'}${r.medal ? ` · <em style="color:${MEDAL_C[r.medal]}">${MEDAL[r.medal]}</em>` : ' · ORO ' + fmtT(medalTimes(TRACK[c.id])[0])}</small></span></div>`;
+    const cups = '<div class="cp">' + Object.keys(CLASES).map(cl => { const m = RACE.rec[c.id + '|' + cl]?.medal; return `<button data-go="${c.id}" data-cls="${cl}" class="${RACE.on && RACE.id === c.id && RACE.cls === cl ? 'on' : ''}" title="COPA ${CLASES[cl].label}">${CLASES[cl].label.slice(0, 3)}${m ? `<i style="background:${MEDAL_C[m]}"></i>` : ''}</button>`; }).join('') + '</div>';
+    return `<div class="cr${RACE.on && RACE.id === c.id && !RACE.cls ? ' on' : ''}" data-go="${c.id}"><img alt="" src="${thumbOf(c.id)}"><span><b>${c.name}</b><small>${r.total != null ? 'MEJOR ' + fmtT(r.total) + (r.place ? ' · ' + ordinal(r.place) : '') : (TRACK[c.id].L / 1000).toFixed(1).replace('.', ',') + ' KM · ' + LAPS + ' VUELTAS'}${r.medal ? ` · <em style="color:${MEDAL_C[r.medal]}">${MEDAL[r.medal]}</em>` : ' · ORO ' + fmtT(medalTimes(TRACK[c.id])[0])}</small></span></div>` + cups;
   }).join('')
     + (RACE.on ? `<button class="ex" data-exit="1">VOLVER A LA CIUDAD</button>` : '')
     + `<p>P REPETIR CARRERA · O VOLVER A LA PISTA${RACE.on ? ' · TAB CERRAR' : ''}</p>`;
@@ -1934,7 +1945,7 @@ function closeGarage() { garageEl.close(); mapEl.hidden = true; circEl.hidden = 
 function showCirc(on) { if (on) { (RACE.on ? document.body : mapEl.querySelector('.mg')).append(circEl); renderCirc(); } circEl.hidden = !on; }
 circEl.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'), b = e.target.closest('button');
-  if (g) { closeGarage(); enterRace(g.dataset.go); MAP_ID = g.dataset.go; try { localStorage.setItem('driftflip.mundo', MAP_ID); } catch (e) {} }
+  if (g) { closeGarage(); enterRace(g.dataset.go, g.dataset.cls || null); MAP_ID = g.dataset.go; try { localStorage.setItem('driftflip.mundo', MAP_ID); } catch (e) {} }
   else if (b?.dataset.exit) { closeGarage(); exitRace(); MAP_ID = 'ciudad'; try { localStorage.setItem('driftflip.mundo', MAP_ID); } catch (e) {} zoneMsg('CIUDAD'); }
 });
 

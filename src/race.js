@@ -752,5 +752,9 @@ export function makeRivals(R, H) {
     return hit;
   }
   function dispose() { for (const r of list) { r.C.car.removeFromParent(); r.C.dispose?.(); r.sh.removeFromParent(); r.sh.geometry.dispose(); r.sh.material.dispose(); } }
-  return { list, update, collide, grid, prog, dispose };
+  function restyle(cls) {   // copa de una clase: todos los rivales de esa clase (cls null: clases al azar)
+    used.clear();
+    for (const r of list) for (let k = 0; k < 30; k++) { if (cls) { r.C.setClase(cls); r.C.random(); } else r.C.random(true); if (!used.has(r.C.cfg.pintura)) { used.add(r.C.cfg.pintura); break; } }
+  }
+  return { list, update, collide, grid, prog, dispose, restyle };
 }

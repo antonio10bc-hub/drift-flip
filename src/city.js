@@ -583,7 +583,7 @@ function carModel(type, c) {   // modelos de coche a lo largo de +z, con el suel
   wheels(9, 2.6); return { B, L: 9, w: 2.6, h: 1.2, ramp: { L: RL, H: RH, back: 4.5 } };
 }
 
-export function makeTraffic({ world, boxes, surfs, rails, M, blip }) {
+export function makeTraffic({ world, boxes, surfs, rails, M, blip, mkCar, seedAt }) {
   const cars = [], lanes = LANES.map(l => ({ ...l, p: ringPath(l.h, l.dir), cars: [] }));
   const cache = {};
   for (const ln of lanes) for (let k = 0; k < ln.n; k++) {
@@ -597,6 +597,16 @@ export function makeTraffic({ world, boxes, surfs, rails, M, blip }) {
     const c0 = {}; let rail = null; if (md.rail) { const ln0 = md.rail.b - md.rail.a; rail = { segs: [{ ax: 0, az: 0, ah: md.rail.h, dx: 0, dz: 1, dh: 0, len: ln0, s0: 0 }], len: ln0, closed: false, minx: 0, maxx: 0, minz: 0, maxz: 0, moving: true, dyn: true }; rails.push(rail); c0.cab = { x: 0, z: 0, hw: 1.3, hd: 1.3, h: 2.5, floor: false, dyn: true }; boxes.push(c0.cab); }
     const c = { ...c0, g, md, box, surf, rail, ln, s: k / ln.n * ln.p.len + rnd(-8, 8), v: rnd(8, 10), vmax: rnd(8, 10.5), honk: 0 };
     cars.push(c); ln.cars.push(c);
+  }
+  if (mkCar) {   // coches de calle de las cinco clases entre los camiones (semilla propia; luego se sigue con la de antes, para no mover nada)
+    const keep = Math.random; seedAt && seedAt('g:trafico-clases'); const md = { L: 4.8, w: 2.2, h: 1.5 };
+    for (const ln of lanes) for (let k = 0; k < 2; k++) {
+      const C = mkCar(), g = C.car; g.userData.dyn = true; world.add(g);
+      const box = { x: 0, z: 0, hw: 1, hd: 1, h: md.h, floor: false, dyn: true }; boxes.push(box);
+      const c = { g, C, md, box, surf: null, rail: null, ln, s: (k + .5) / 2 * ln.p.len + rnd(-6, 6), v: rnd(9, 11), vmax: rnd(9, 12), honk: 0 };
+      cars.push(c); ln.cars.push(c);
+    }
+    Math.random = keep;
   }
   for (const ln of lanes) ln.cars.sort((a, b) => a.s - b.s);
   function update(dt, S) {
@@ -614,6 +624,7 @@ export function makeTraffic({ world, boxes, surfs, rails, M, blip }) {
       c.v += Math.max(-14 * dt, Math.min(4 * dt, tgt - c.v)); c.s = (c.s + c.v * dt) % L;
       const p = pathAt(ln.p, c.s + c.md.L * .2), yaw = Math.atan2(p.x - q.x, p.z - q.z) || q.yaw;   // suaviza el giro en las esquinas
       c.g.position.set(q.x, 0, q.z); c.g.rotation.y = yaw;
+      if (c.C) for (const w of c.C.wheels) { w.sp.rotation.x += c.v * dt / .4; if (w.front) w.piv.rotation.y = 0; }
       const sx = Math.abs(Math.sin(yaw)) > .7071; c.box.x = q.x; c.box.z = q.z; c.box.hw = (sx ? c.md.L : c.md.w) / 2; c.box.hd = (sx ? c.md.w : c.md.L) / 2;
       if (c.surf) {   // la rampa empieza en la trasera y sube hacia delante
         const s = c.surf, sy = Math.sin(yaw), cy = Math.cos(yaw); s.yaw = yaw; s.s = sy; s.c = cy; s.x = q.x - sy * c.md.ramp.back; s.z = q.z - cy * c.md.ramp.back;

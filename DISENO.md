@@ -61,7 +61,7 @@ Esta es la regla que más se ha repetido en los cambios por zonas.
 1. **Cada paso del circuito lleva un enlace:** funbox, barra-puente o salto. Si el paso cruza el carril del tráfico, se resuelve con un trampolín antes y una rampa de caída después, por encima del carril.
 2. **Las calles sin paso llevan barras largas dobles** que recorren varias manzanas (suben a 3,7 m sobre los cruces) y se cortan en tramos alternos: para no perder el grind hay que saltar a la paralela (TRANSFER).
 3. **Los tramos sueltos llevan mobiliario jugable:** escalera con barandillas, banco-bordillo, quiosco o coche aparcado con trampolín.
-4. **El tráfico va por carreteras asfaltadas con líneas blancas** (anillo exterior de doble sentido y anillo interior de un sentido). Nada se construye en un carril: `footBusy` lo comprueba.
+4. **El tráfico va por carreteras asfaltadas con líneas blancas** (anillo exterior de doble sentido y anillo interior de un sentido). Nada se construye en un carril: `footBusy` lo comprueba. Entre grúas y camiones con barra circulan dos coches de calle por carril, de las cinco clases del taller. Se crean con su propia semilla (`g:trafico-clases`) y después se devuelve el azar a `g:traffic`, para no mover nada.
 
 ## 6. Elegir, no perderse
 
@@ -158,6 +158,7 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 
 1. **Un circuito es un trazado cerrado**, definido por esquinas `[x, z, radio, altura]` en orden de marcha. Una esquina alineada con sus vecinas es un punto de paso y solo sirve para dar altura (la escalinata de la pirámide, el tablero del puente). Todo cabe en ±250 m.
 2. **Carrera de 3 vueltas contra 4 rivales**, con salida en parrilla y semáforo, puesto en directo, récord de tiempo total y de vuelta y medalla por circuito (§18.12). P vuelve a empezar la carrera y O vuelve a la pista. **El cronómetro cuenta tiempo real**: la cámara lenta de un choque se ve, pero no regala décimas.
+   - **Copas de clase**: cada circuito tiene además una copa por clase de coche (DEP, TRU, RAL, CLÁ, RAR en el menú de circuitos). En la copa, los cuatro rivales son de esa clase y tú corres con el último coche que montaste de esa clase. Récords y medallas van aparte (`id|clase` en `driftflip.circuitos`). Si cambias de clase en el taller durante la copa, la carrera pasa a ser libre.
 3. **Cada circuito tiene su luz** (§17.4) y **su mecánica estrella, que no se repite en otro circuito**:
 
    | Circuito | Mecánica estrella | Gran momento |
