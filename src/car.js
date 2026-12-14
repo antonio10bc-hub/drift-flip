@@ -38,6 +38,7 @@ const PAINTS = {
   lila:    { m: 0xb89ae8, d: 0x9074c0, a: W },
   fucsia:  { m: 0xe03aa8, d: 0xb02a84, a: W },
   grafito: { m: 0x5a5e6a, d: 0x44474f, a: YEL },
+  crema:   { m: 0xf0e6c8, d: 0xc8bc9c, a: RED },
 };
 const PAL = Object.fromEntries(Object.entries(PAINTS).map(([k, p]) => [k, p.m]));
 const NEONS = { cian: 0x40e0ff, rosa: 0xff4fd8, morado: 0xa050ff, verde: 0x50ff80, rojo: 0xff3040, ambar: 0xffb020, azul: 0x3a6aff, blanco: 0xf0f4ff };
@@ -479,6 +480,149 @@ const MODULES = {
   tGir: { label: 'GIRO EN EL AIRE', tune: true, v: ['0', '1', '2', '3', '4'] },
   tTur: { label: 'CARGA DEL TURBO', tune: true, v: ['0', '1', '2', '3', '4'] },
 };
+// ---------- piezas propias de cada clase (se suman a MODULES; CLASES decide dónde valen) ----------
+const ADD = (k, v, n = {}) => { Object.assign(MODULES[k].v, v); MODULES[k].n = Object.assign(MODULES[k].n || {}, n); };
+const BR = 0x6a4a2a, WOOD = 0x9a6a3a, BUN = 0xd8a050, FIRE = [0xffe070, 0xff8a20, RED];
+const coupeGlass = (P, put) => { put(1.62, .46, 1.9, P.gl, 0, 1.0, -.4); put(1.4, .1, .5, P.cy, 0, 1.1, .45, false); };
+const hood = (P, put) => { put(1.82, .2, 1.5, P.m, 0, .86, 1.35); put(1.5, .14, .9, P.d, 0, .98, .8); };
+ADD('cuerpo', {
+  camion: (g, P, put) => {   // camión de reparto: caja de carga alta detrás de la cabina
+    put(1.9, .46, 4.4, P.m, 0, .58, 0); put(1.96, .92, 2.3, W, 0, 1.25, -1.05);
+    for (const s of [1, -1]) { put(.02, .12, 2.2, P.m, s * .985, 1.32, -1.05, false); put(.02, .06, 2.2, P.a, s * .985, 1.18, -1.05, false); }
+    put(1.9, .9, .04, MET, 0, 1.25, -2.205, false); put(.04, .86, .02, DK, 0, 1.25, -2.23, false);
+  },
+  woodie: (g, P, put) => {   // familiar de los 50 con paneles de madera
+    put(1.9, .42, 4.4, P.m, 0, .56, 0); put(1.86, .5, 1.3, P.m, 0, 1.0, -1.5); put(1.5, .3, .9, P.gl, 0, 1.12, -1.3);
+    for (const s of [1, -1]) { put(.02, .3, 3.0, WOOD, s * .958, .56, -.4, false); for (const y of [.4, .72]) put(.025, .04, 3.0, 0xe8d8b0, s * .962, y, -.4, false); put(.025, .3, .04, 0xe8d8b0, s * .962, .56, -.4, false); }
+  },
+  tarta: (g, P, put) => {   // tarta de cumpleaños en la trasera, con velas encendidas
+    put(1.9, .42, 4.4, P.m, 0, .56, 0);
+    put(1.8, .2, 1.0, 0xf0e0c8, 0, .87, -1.6); put(1.84, .05, 1.04, 0xf08ab8, 0, .97, -1.6); put(1.3, .18, .7, 0xf0e0c8, 0, 1.08, -1.65); put(1.34, .05, .74, 0xf08ab8, 0, 1.18, -1.65);
+    for (const x of [-.36, 0, .36]) { put(.06, .16, .06, 0x8ac8f0, x, 1.28, -1.65, false); put(.06, .07, .06, 0, x, 1.39, -1.65, false, glowM(0xffb020)); }
+  },
+}, { camion: 'CAMIÓN DE REPARTO', woodie: 'FAMILIAR DE MADERA', tarta: 'TARTA' });
+ADD('capo', {
+  rendijas: (g, P, put) => { hood(P, put); for (const s of [1, -1]) for (let i = 0; i < 4; i++) put(.36, .02, .06, DK, s * .45, .965, 1.4 + i * .14, false); },
+  abultado: (g, P, put) => { hood(P, put); put(.9, .14, 1.3, P.m, 0, 1.03, 1.3); for (const s of [1, -1]) put(.2, .03, .5, DK, s * .25, 1.1, 1.5, false); },
+  rally: (g, P, put) => { hood(P, put); put(.5, .12, .5, DK, 0, 1.03, 1.6); put(.4, .06, .02, 0x101018, 0, 1.05, 1.86, false); for (const s of [1, -1]) put(.3, .02, .4, DK, s * .56, .965, 1.5, false); },
+  doble: (g, P, put) => { hood(P, put); for (const s of [1, -1]) { put(.4, .12, .5, P.d, s * .4, 1.03, 1.45); put(.3, .06, .02, 0x101018, s * .4, 1.05, 1.71, false); } },
+  barbacoa: (g, P, put) => {
+    hood(P, put); put(.7, .24, .5, DK, 0, 1.17, 1.4); put(.66, .02, .46, MET, 0, 1.3, 1.4, false);
+    for (const z of [1.3, 1.5]) put(.5, .06, .08, 0xa0402a, 0, 1.33, z, false); put(.04, .3, .04, DK, .3, 1.44, 1.2, false);
+  },
+}, { rendijas: 'RENDIJAS', abultado: 'ABULTADO', rally: 'RALLY', doble: 'DOBLE TOMA', barbacoa: 'BARBACOA' });
+ADD('techo', {
+  alto: (g, P, put) => { put(1.62, .62, 1.9, P.gl, 0, 1.08, -.4); put(1.4, .14, .5, P.cy, 0, 1.18, .45, false); put(1.48, .2, 1.3, P.m, 0, 1.47, -.5); },
+  vinilo: (g, P, put) => { coupeGlass(P, put); put(1.5, .15, 1.32, 0x24242c, 0, 1.3, -.5); put(1.52, .02, .03, 0x3a3a44, 0, 1.38, -.5, false); },
+  fastback: (g, P, put) => { coupeGlass(P, put); put(1.48, .14, 1.0, P.m, 0, 1.3, -.35); put(1.48, .12, .4, P.m, 0, 1.2, -1.05); put(1.48, .1, .4, P.m, 0, 1.07, -1.42); },
+}, { alto: 'TECHO ALTO', vinilo: 'TECHO DE VINILO', fastback: 'FASTBACK' });
+ADD('accesorio', {
+  tienda: (g, P, put, c, X) => { if (X.top == null) return; const y = X.top; put(1.4, .3, 1.6, 0x6a7a4a, 0, y + .15, -.5); put(1.42, .04, 1.62, DK, 0, y + .31, -.5, false); put(.04, .5, .04, MET, .74, y - .1, -1.2, false); },
+  kayak: (g, P, put, c, X) => { if (X.top == null) return; const y = X.top; for (const z of [-1.0, .1]) put(1.3, .04, .06, MET, 0, y + .04, z, false); put(.36, .14, 2.6, RED, 0, y + .13, -.45); put(.24, .06, .5, DK, 0, y + .21, -.45, false); },
+  escotilla: (g, P, put, c, X) => { if (X.top == null) return; put(.5, .1, .5, DK, 0, X.top + .05, -.1); put(.4, .08, .04, 0x101018, 0, X.top + .08, .16, false); },
+  airbox: (g, P, put, c, X) => { if (X.top == null) return; put(.36, .3, .6, CARB, 0, X.top + .15, -.15); put(.28, .2, .02, 0x101018, 0, X.top + .17, .16, false); },
+  maletero: (g, P, put) => {   // baca cromada con maleta sobre el maletero
+    for (const s of [1, -1]) put(.04, .04, .9, SILV, s * .6, 1.03, -1.65, false); for (const z of [-2.05, -1.25]) put(1.24, .04, .04, SILV, 0, 1.03, z, false);
+    put(.8, .24, .5, 0x7a5034, 0, 1.15, -1.65); put(.82, .02, .06, GOLD, 0, 1.28, -1.65, false);
+  },
+  sombrero: (g, P, put, c, X) => { if (X.top == null) return; const y = X.top; put(1.0, .05, 1.0, DK, 0, y + .03, -.5); put(.6, .6, .6, DK, 0, y + .35, -.5); put(.62, .1, .62, RED, 0, y + .12, -.5); },
+  hamburguesa: (g, P, put, c, X) => {
+    if (X.top == null) return; const y = X.top;
+    put(.9, .18, .9, BUN, 0, y + .09, -.5); put(.94, .1, .94, 0x5a3a24, 0, y + .23, -.5); put(.98, .04, .98, 0x6ab84a, 0, y + .3, -.5); put(.92, .04, .92, YEL, 0, y + .34, -.5);
+    put(.86, .24, .86, BUN, 0, y + .48, -.5); put(.6, .08, .6, BUN, 0, y + .64, -.5); for (const [x, z] of [[-.2, -.4], [.15, -.6], [.05, -.3], [-.1, -.7]]) put(.06, .03, .04, W, x, y + .69, z, false);
+  },
+  ovni: (g, P, put, c, X) => {
+    if (X.top == null) return; const y = X.top;
+    put(.06, .3, .06, DK, 0, y + .15, -.5); put(1.3, .1, 1.3, SILV, 0, y + .35, -.5); put(.9, .06, .9, MET, 0, y + .28, -.5); put(.6, .22, .6, 0x8ad8f0, 0, y + .5, -.5);
+    for (const [x, z] of [[.6, 0], [-.6, 0], [0, .6], [0, -.6]]) put(.1, .06, .1, 0, x, y + .35, -.5 + z, false, glowM(0x50ff80));
+  },
+}, { tienda: 'TIENDA DE TECHO', kayak: 'KAYAK', escotilla: 'ESCOTILLA', airbox: 'TOMA DE TECHO', maletero: 'MALETA EN BACA', sombrero: 'CHISTERA', hamburguesa: 'HAMBURGUESA', ovni: 'OVNI' });
+ADD('ventana', {
+  rejillas: (g, P, put, c, X) => { if (!X.cab) return; for (const s of [1, -1]) { for (let z = -1.15; z < .5; z += .25) put(.02, .42, .02, MET, s * .825, 1.0, z, false); for (const y of [.88, 1.0, 1.12]) put(.02, .02, 1.7, MET, s * .825, y, -.4, false); } },
+}, { rejillas: 'REJILLAS ANTIPIEDRAS' });
+ADD('aleron', {
+  wrc: (g, P, put) => {
+    for (const s of [1, -1]) { put(.08, .5, .1, DK, s * .6, 1.24, -1.95); put(.08, .36, .7, DK, s * 1.0, 1.44, -2.0, false); }
+    put(2.0, .1, .5, P.m, 0, 1.5, -2.0); put(2.0, .04, .14, P.a, 0, 1.56, -2.2, false);
+    return { tips: [[1.0, 1.48, -2.0], [-1.0, 1.48, -2.0]] };
+  },
+  activo: (g, P, put) => {
+    for (const s of [1, -1]) { put(.06, .4, .1, MET, s * .5, 1.2, -1.9); put(.06, .24, .5, CARB, s * .96, 1.44, -1.97, false); }
+    put(1.9, .06, .44, CARB, 0, 1.42, -1.95); put(1.9, .04, .2, P.a, 0, 1.5, -2.15);
+    return { tips: [[.97, 1.44, -1.97], [-.97, 1.44, -1.97]] };
+  },
+  sofa: (g, P, put) => {
+    const C = 0x8a4ad8; put(1.6, .2, .5, C, 0, 1.1, -1.85); put(1.6, .4, .16, C, 0, 1.3, -2.1); for (const s of [1, -1]) put(.16, .3, .6, 0x6a34a8, s * .8, 1.15, -1.88);
+    for (const s of [1, -1]) put(.5, .08, .4, 0xb89ae8, s * .38, 1.22, -1.82, false);
+    return { tips: [[.82, 1.3, -1.9], [-.82, 1.3, -1.9]] };
+  },
+}, { wrc: 'WRC', activo: 'ACTIVO', sofa: 'SOFÁ' });
+ADD('paraD', {
+  pala: (g, P, put) => { put(1.98, .14, .32, DK, 0, .34, 2.14); put(2.3, .5, .12, YEL, 0, .46, 2.6); put(2.3, .08, .2, DK, 0, .22, 2.66); for (const s of [1, -1]) put(.1, .1, .4, MET, s * .6, .4, 2.38); },
+  guarda: (g, P, put) => { put(1.98, .14, .32, DK, 0, .34, 2.14); for (const y of [.32, .9]) put(1.9, .08, .08, MET, 0, y, 2.42); for (const x of [-.9, -.6, -.3, 0, .3, .6, .9]) put(.06, .58, .06, MET, x, .61, 2.42, false); },
+  protector: (g, P, put) => { put(1.98, .14, .32, DK, 0, .36, 2.14); put(1.6, .06, .6, SILV, 0, .26, 2.0); for (const s of [1, -1]) for (const y of [.68, .74, .8]) put(.56, .02, .02, MET, s * .58, y, 2.27, false); },
+  aero: (g, P, put) => { put(1.98, .14, .32, DK, 0, .36, 2.14); put(2.1, .04, .4, CARB, 0, .27, 2.25); for (const s of [1, -1]) put(.5, .22, .04, 0x101018, s * .6, .48, 2.22, false); put(.5, .16, .04, 0x101018, 0, .46, 2.22, false); },
+  dientes: (g, P, put) => { put(2.04, .18, .3, SILV, 0, .36, 2.18); put(1.2, .26, .04, SILV, 0, .6, 2.22); for (let x = -.5; x <= .51; x += .125) put(.06, .2, .06, SILV, x, .6, 2.24, false); },
+  lengua: (g, P, put) => { put(1.98, .14, .32, DK, 0, .34, 2.14); put(.6, .08, .04, 0x101018, 0, .5, 2.22, false); put(.34, .04, .5, 0xf06a8a, 0, .44, 2.42); put(.04, .045, .3, 0xd84a6a, 0, .445, 2.42, false); },
+}, { pala: 'PALA QUITANIEVES', guarda: 'DEFENSA INTEGRAL', protector: 'PROTECTOR Y REJILLAS', aero: 'TOMAS GRANDES', dientes: 'PARRILLA DE DIENTES', lengua: 'LENGUA FUERA' });
+ADD('paraT', {
+  enganche: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); put(.2, .12, .4, DK, 0, .34, -2.4); put(.12, .12, .12, SILV, 0, .44, -2.56, false); for (const s of [1, -1]) put(.03, .12, .03, SILV, s * .12, .28, -2.5, false); },
+  cinta: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); put(.12, .06, .3, RED, -.55, .3, -2.36); put(.12, .2, .04, RED, -.55, .22, -2.5, false); },
+  f1: (g, P, put) => { put(1.98, .16, .3, DK, 0, .44, -2.16); put(1.6, .06, .4, CARB, 0, .3, -2.2); for (const x of [-.5, 0, .5]) put(.05, .16, .4, CARB, x, .3, -2.2, false); put(.16, .1, .02, 0, 0, .3, -2.41, false, glowM(RED)); },
+  continental: (g, P, put) => { put(2.04, .18, .3, SILV, 0, .4, -2.18); put(.7, .7, .24, P.m, 0, .86, -2.42); put(.46, .46, .25, SILV, 0, .86, -2.42, false); put(.6, .06, .3, SILV, 0, .5, -2.38); },
+  latas: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); for (const x of [-.6, -.2, .2, .6]) { put(.02, .02, .8, W, x, .32, -2.6, false); put(.12, .16, .12, SILV, x, .2, -3.02); } },
+  cola: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); put(.1, .1, .3, 0xc8a070, 0, .8, -2.34); put(.1, .32, .1, 0xc8a070, 0, 1.0, -2.46); put(.14, .14, .14, W, 0, 1.2, -2.48); },
+}, { enganche: 'BOLA DE REMOLQUE', cinta: 'CINTA DE REMOLQUE', f1: 'DIFUSOR CON LUZ', continental: 'KIT CONTINENTAL', latas: 'RECIÉN CASADOS', cola: 'COLA DE PERRO' });
+ADD('escape', {
+  bajo: (g, P, put) => { put(.12, .12, .5, MET, -.9, .3, -.6); put(.1, .1, .02, DK, -.9, .3, -.86, false); return { ex: [[-.9, .3, -.9], [-.9, .3, -.9]] }; },
+  turbo: (g, P, put) => { put(.3, .3, .3, MET, -.6, .36, -2.3); put(.22, .22, .04, DK, -.6, .36, -2.46, false); return { ex: [[-.6, .36, -2.5], [-.6, .36, -2.5]] }; },
+  trapecio: (g, P, put) => { put(.7, .16, .14, MET, 0, .36, -2.28); put(.6, .08, .02, DK, 0, .36, -2.36, false); return { ex: [[.2, .36, -2.44], [-.2, .36, -2.44]] }; },
+  gemelo: (g, P, put) => { for (const s of [1, -1]) { put(.14, .14, .44, SILV, s * .7, .32, -2.3); put(.1, .1, .02, DK, s * .7, .32, -2.53, false); } return { ex: [[.7, .32, -2.56], [-.7, .32, -2.56]] }; },
+  trompeta: (g, P, put) => { put(.14, .14, .4, GOLD, -.5, .42, -2.36); put(.36, .36, .08, GOLD, -.5, .48, -2.6); put(.26, .26, .02, DK, -.5, .48, -2.645, false); return { ex: [[-.5, .48, -2.66], [-.5, .48, -2.66]] }; },
+  burbujas: (g, P, put) => { put(.3, .2, .2, 0x4ac8e8, .5, .42, -2.3); for (const [x, y, z, r] of [[.5, .62, -2.5, .14], [.36, .82, -2.66, .1], [.6, .98, -2.8, .08]]) put(r, r, r, 0xd8f4ff, x, y, z, false); return { ex: [[.5, .45, -2.45], [.5, .45, -2.45]] }; },
+}, { bajo: 'LATERAL BAJO', turbo: 'TURBO GORDO', trapecio: 'TRAPECIO', gemelo: 'GEMELOS CROMADOS', trompeta: 'TROMPETA', burbujas: 'MÁQUINA DE POMPAS' });
+ADD('faldones', {
+  estribos: (g, P, put) => { put(1.96, .12, 2.5, DK, 0, .36, 0); for (const s of [1, -1]) put(.3, .06, 2.2, MET, s * 1.08, .42, 0); },
+  barro: (g, P, put) => { put(1.96, .12, 2.5, BR, 0, .36, 0); for (const s of [1, -1]) for (const z of [-.8, -.2, .5, 1.0]) put(.03, .1, .26, 0x5a3a24, s * .97, .46, z, false); },
+  cromo: (g, P, put) => { put(1.96, .12, 2.5, DK, 0, .36, 0); for (const s of [1, -1]) put(.03, .08, 3.6, SILV, s * .99, .42, 0, false); },
+  flecos: (g, P, put) => { put(1.96, .12, 2.5, DK, 0, .36, 0); let i = 0; for (const s of [1, -1]) for (let z = -1.2; z <= 1.21; z += .2) put(.02, .14, .06, [RED, YEL, 0x4ac8e8][i++ % 3], s * .99, .26, z, false); },
+}, { estribos: 'ESTRIBOS', barro: 'CON BARRO', cromo: 'CROMADOS', flecos: 'FLECOS' });
+ADD('ruedas', {
+  beadlock: (g, P, put, c, R) => { put(.36, .5, .5, R ?? DK, 0, 0, 0, false); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; put(.38, .04, .04, SILV, 0, Math.sin(a) * .22, Math.cos(a) * .22, false); } put(.37, .14, .14, SILV, 0, 0, 0, false); },
+  grava: (g, P, put, c, R) => { put(.36, .5, .5, R ?? W, 0, 0, 0, false); spokes(put, 6, DK, [.15], .09, .375); put(.38, .1, .1, DK, 0, 0, 0, false); },
+  cromo: (g, P, put, c, R) => { put(.36, .52, .52, R ?? SILV, 0, 0, 0, false); put(.37, .3, .3, 0xe8ecf0, 0, 0, 0, false); put(.38, .06, .36, GOLD, 0, 0, 0, false); put(.38, .36, .06, GOLD, 0, 0, 0, false); },
+  centrolock: (g, P, put, c, R) => { put(.36, .5, .5, 0x34343e, 0, 0, 0, false); spokes(put, 10, R ?? SILV, [.1, .18], .05); put(.38, .12, .12, RED, 0, 0, 0, false); },
+  pizza: (g, P, put) => { put(.36, .56, .56, BUN, 0, 0, 0, false); put(.37, .46, .46, 0xf0c050, 0, 0, 0, false); for (const [y, z] of [[.12, .1], [-.12, .08], [.02, -.15], [-.14, -.12]]) put(.38, .1, .1, RED, 0, y, z, false); put(.375, .46, .02, 0xc88a3a, 0, 0, 0, false); },
+  ojo: (g, P, put) => { put(.36, .56, .56, W, 0, 0, 0, false); put(.37, .26, .26, 0x3a6ad8, 0, .04, .04, false); put(.38, .12, .12, DK, 0, .04, .04, false); put(.385, .05, .05, W, 0, .09, .09, false); },
+}, { beadlock: 'BEADLOCK', grava: 'DE GRAVA', cromo: 'CROMO CON HÉLICE', centrolock: 'TUERCA CENTRAL', pizza: 'PIZZA', ojo: 'OJOS' });
+ADD('vinilo', {
+  lineas: (g, P, put) => { for (const s of [1, -1]) { put(.03, .03, 4.2, P.a, s * .96, .66, 0, false); put(.03, .03, 4.2, RED, s * .96, .61, 0, false); } for (const x of [-.12, .12]) put(.06, .02, 1.5, P.a, x, .97, 1.35, false); },
+  damero: (g, P, put) => { for (const s of [1, -1]) for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) put(.03, .12, .2, (i + j) % 2 ? W : DK, s * .96, .48 + j * .12, -2.0 + i * .2, false); },
+  wrc: (g, P, put, c, X) => {
+    for (const s of [1, -1]) { const x = s * .96; put(.03, .36, 1.0, P.a, x, .56, 1.5, false); put(.03, .24, .6, P.a, x, .62, .7, false); put(.03, .12, .4, P.a, x, .68, .2, false); put(.035, .24, .5, W, s * .962, .6, -.35, false); put(.04, .04, 4.3, P.a, x, .38, 0, false); }
+    if (X.top != null) put(1.3, .02, 1.1, P.a, 0, X.top + .01, -.5, false);
+  },
+  camo: (g, P, put) => {
+    const C = [0x4a5a34, 0x3a3a2a, 0x8a8a5a, 0x6a7a4a];
+    for (const s of [1, -1]) [[.5, 1.6, .2, .6], [.62, .8, .16, .5], [.46, .1, .18, .7], [.6, -.7, .2, .5], [.48, -1.5, .16, .6], [.66, -1.9, .1, .3]].forEach(([y, z, h, d], i) => put(.03, h, d, C[i % 4], s * .96, y, z, false));
+    [[-.5, 1.7, .4, .3], [.3, 1.4, .3, .4], [-.1, 1.0, .5, .3], [.5, .8, .3, .3]].forEach(([x, z, w, d], i) => put(w, .02, d, C[(i + 1) % 4], x, .965, z, false));
+  },
+  barro: (g, P, put) => { for (const s of [1, -1]) { put(.03, .16, 4.3, BR, s * .96, .44, 0, false); for (const [y, z] of [[.58, 1.9], [.6, .9], [.56, -.3], [.62, -1.2], [.57, -2.0]]) put(.03, .12, .3, 0x7a5434, s * .965, y, z, false); } },
+  pinstripe: (g, P, put) => { for (const s of [1, -1]) { put(.03, .02, 3.6, GOLD, s * .96, .74, 0, false); put(.03, .02, .9, GOLD, s * .3, .97, 1.55, false); put(.2, .02, .03, GOLD, s * .2, .97, 1.1, false); put(.03, .02, .3, GOLD, s * .1, .97, 1.0, false); } },
+  llamas50: (g, P, put) => {
+    for (const s of [1, -1]) for (let i = 0; i < 6; i++) { const len = 1.7 - Math.abs(i - 2.5) * .34; put(.04, .06, len, FIRE[i % 3], s * .96, .42 + i * .06, 2.15 - len / 2, false); }
+    for (let i = 0; i < 5; i++) { const len = .6 + (i % 2) * .4; put(.16, .02, len, FIRE[i % 3], -.6 + i * .3, .97, 2.08 - len / 2, false); }
+  },
+  lunares: (g, P, put) => {
+    for (const s of [1, -1]) for (const [y, z] of [[.6, 1.8], [.48, 1.1], [.64, .4], [.5, -.3], [.62, -1.0], [.48, -1.7]]) put(.03, .16, .16, P.a, s * .96, y, z, false);
+    for (const [x, z] of [[-.5, 1.8], [.4, 1.5], [-.1, 1.1], [.5, .9], [-.6, -1.4], [.3, -1.8]]) put(.16, .02, .16, P.a, x, .97, z, false);
+  },
+  vacas: (g, P, put) => {
+    for (const s of [1, -1]) for (const [y, z, h, d] of [[.56, 1.6, .24, .5], [.6, .3, .3, .4], [.5, -.9, .2, .6], [.62, -1.8, .2, .3]]) { put(.03, h, d, DK, s * .96, y, z, false); put(.03, h * .5, d * .5, DK, s * .96, y + h * .4, z + d * .45, false); }
+    for (const [x, z] of [[-.4, 1.6], [.4, 1.2], [0, -1.6]]) put(.4, .02, .3, DK, x, .97, z, false);
+  },
+}, { lineas: 'LÍNEAS', damero: 'DAMERO', wrc: 'WRC', camo: 'CAMUFLAJE', barro: 'BARRO', pinstripe: 'PINSTRIPE', llamas50: 'LLAMAS HOT ROD', lunares: 'LUNARES', vacas: 'VACA' });
+MODULES.extra.v.push('balizas', 'pod', 'spot', 'discoteca'); Object.assign(MODULES.extra.n, { balizas: 'BALIZAS ÁMBAR', pod: 'FAROS EN EL CAPÓ', spot: 'FOCO CROMADO', discoteca: 'BOLA DE DISCOTECA' });
 // las listas simples pasan a { valor: null }
 for (const M of Object.values(MODULES)) if (Array.isArray(M.v)) M.v = Object.fromEntries(M.v.map(k => [k, null]));
 const TUNE_PTS = 6;
@@ -500,36 +644,41 @@ const DEFAULT = Object.fromEntries(ORDER.map(k => [k, MODULES[k].text ? '' : MOD
 DEFAULT.placa = 'DRIFT';
 
 // clases: solo estética (mismo tamaño y conducción). Cada una limita las piezas de forma; el primer valor de cada lista es su pieza de serie.
-// Pintura, serigrafía, luces de color, neón, efectos y motor son comunes. OG = sin límites (los coches de antes de las clases que mezclan piezas).
+// Pintura, serigrafía, luces de color, neón, efectos y motor son comunes. Los coches de antes (o de la antigua OG) pasan a la clase que obliga a cambiar menos piezas.
 const ANY = null;
+const VIN = ['ninguno', 'franjas', 'numero', 'llamas', 'cuadros', 'rayo', 'bicolor', 'patrocinio'];   // vinilos comunes; cada clase suma los suyos
 export const CLASES = {
-  deportivo: { label: 'DEPORTIVO', p: {
-    cuerpo: ['serie', 'ancho', 'cuna', 'remaches', 'shooting'], capo: ['serie', 'toma', 'carbono', 'rejilla', 'pintado', 'cierres'],
-    techo: ['coupe', 'targa', 'descapotable', 'ventilado', 'burbuja'], accesorio: ['ninguno', 'aleta', 'naca', 'antena'], ventana: ['ninguna', 'parasol', 'deflectores', 'lamas'],
-    aleron: ['gt', 'pato', 'gigante', 'ninguno', 'doble', 'cisne', 'techo', 'neon'], paraD: ['serie', 'splitter', 'labio', 'canards', 'kaido'], paraT: ['serie', 'difusor', 'gancho', 'ancho', 'rejilla', 'anilla'],
-    escape: ['doble', 'central', 'cuadruple', 'ovalado', 'titanio', 'takeyari'], faldones: ['serie', 'aero', 'ninguno', 'neon', 'bicolor', 'aletas'],
-    ruedas: ['serie', 'radios', 'plato', 'neon', 'cinco', 'multi', 'labio', 'mono', 'turbina', 'aero'], neumatico: ['serie', 'bajo', 'estirado', 'slick'], altura: ['serie', 'ras'], extra: ['ninguna', 'cejas'] } },
-  truck: { label: 'TRUCK', p: {
-    cuerpo: ['pickup', 'jeep', 'furgo'], capo: ['toma', 'serie', 'rejilla', 'compresor', 'shaker'], techo: ['baca', 'coupe', 'descapotable'],
-    accesorio: ['rueda', 'ninguno', 'snorkel', 'antena', 'surf', 'skate'], ventana: ['deflectores', 'ninguna', 'parasol'], aleron: ['ninguno', 'techo'],
-    paraD: ['bullbar', 'cabrestante', 'tubo', 'faros'], paraT: ['tubo', 'repuesto', 'gancho', 'serie'], escape: ['chimenea', 'doble', 'lateral'], faldones: ['tubos', 'serie', 'ninguno'],
-    ruedas: ['tacos', 'acero', 'cinco', 'mono', 'serie'], neumatico: ['letras', 'serie'], altura: ['serie', 'rally', 'monster'], extra: ['barra', 'focos', 'antiniebla', 'ninguna'] } },
-  rally: { label: 'RALLY', p: {
-    cuerpo: ['hatch', 'rally', 'serie', 'ancho', 'remaches', 'shooting'], capo: ['cierres', 'toma', 'rejilla', 'carbono', 'serie'], techo: ['ventilado', 'coupe', 'baca'],
-    accesorio: ['naca', 'antena', 'ninguno', 'aleta'], ventana: ['red', 'lamas', 'ninguna', 'deflectores'], aleron: ['techo', 'gt', 'doble', 'pato', 'ninguno'],
-    paraD: ['faros', 'splitter', 'tubo', 'serie', 'canards'], paraT: ['faldillas', 'gancho', 'difusor', 'serie'], escape: ['rally', 'doble', 'central', 'lateral'], faldones: ['serie', 'aero', 'aletas'],
-    ruedas: ['acero', 'cinco', 'mono', 'serie', 'multi'], neumatico: ['serie', 'letras', 'slick'], altura: ['rally', 'serie'], extra: ['focos', 'barra', 'antiniebla', 'ninguna'] } },
-  clasico: { label: 'CLÁSICO', p: {
-    cuerpo: ['muscle', 'aletas', 'serie', 'cuna'], capo: ['shaker', 'v8', 'compresor', 'figura', 'toma', 'pintado', 'serie'], techo: ['coupe', 'descapotable', 'targa', 'ventilado'],
-    accesorio: ['ninguno', 'antena'], ventana: ['ninguna', 'lamas'], aleron: ['ninguno', 'pato'],
-    paraD: ['cromo', 'tubo', 'serie', 'labio'], paraT: ['cromo', 'tubo', 'serie', 'ancho'], escape: ['doble', 'lateral', 'zoomies', 'ovalado', 'cuadruple'], faldones: ['serie', 'tubos', 'bicolor', 'ninguno'],
-    ruedas: ['blanca', 'radios', 'malla', 'tapacubos', 'cinco', 'plato', 'acero'], neumatico: ['letras', 'serie', 'bajo'], altura: ['serie', 'ras', 'rally'], extra: ['ninguna', 'antiniebla'] } },
-  rarezas: { label: 'RAREZAS', p: {
-    cuerpo: ['furgo', 'cuna', 'shooting', 'pickup', 'serie'], capo: ['cuernos', 'v8', 'compresor', 'serie'], techo: ['burbuja', 'coupe', 'baca', 'descapotable', 'targa'],
-    accesorio: ['pato', 'sirena', 'cono', 'helice', 'pizza', 'skate', 'surf', 'ninguno'], ventana: ANY, aleron: ['ninguno', 'gigante', 'cisne', 'neon', 'techo'],
-    paraD: ['bigote', 'kaido', 'bullbar', 'serie'], paraT: ['anilla', 'gancho', 'faldillas', 'serie'], escape: ['takeyari', 'zoomies', 'lateral', 'doble'], faldones: ['neon', 'ninguno', 'tubos'],
-    ruedas: ['donut', 'turbina', 'neon', 'plato', 'tacos'], neumatico: ANY, altura: ['serie', 'monster', 'ras', 'rally'], extra: ['cejas', 'barra', 'ninguna'] } },
-  og: { label: 'OG', p: {} },
+  deportivo: { label: 'DEPORTIVO', base: { pintura: 'naranja', acento: 'auto', vinilo: 'lineas' }, p: {
+    cuerpo: ['serie', 'ancho', 'cuna', 'remaches', 'shooting'], capo: ['serie', 'rendijas', 'toma', 'carbono', 'rejilla', 'pintado', 'cierres'],
+    techo: ['coupe', 'fastback', 'targa', 'descapotable', 'ventilado', 'burbuja'], accesorio: ['ninguno', 'aleta', 'naca', 'airbox', 'antena'], ventana: ['ninguna', 'parasol', 'deflectores', 'lamas'],
+    aleron: ['gt', 'activo', 'pato', 'gigante', 'ninguno', 'doble', 'cisne', 'techo', 'neon'], paraD: ['serie', 'splitter', 'aero', 'labio', 'canards', 'kaido'], paraT: ['serie', 'difusor', 'f1', 'gancho', 'ancho', 'rejilla', 'anilla'],
+    escape: ['doble', 'central', 'trapecio', 'cuadruple', 'ovalado', 'titanio', 'takeyari'], faldones: ['serie', 'aero', 'ninguno', 'neon', 'bicolor', 'aletas'],
+    ruedas: ['serie', 'centrolock', 'radios', 'plato', 'neon', 'cinco', 'multi', 'labio', 'mono', 'turbina', 'aero'], neumatico: ['serie', 'bajo', 'estirado', 'slick'], altura: ['serie', 'ras'], extra: ['ninguna', 'cejas'],
+    vinilo: [...VIN, 'lineas', 'damero'] } },
+  truck: { label: 'TRUCK', base: { pintura: 'rojo', acento: 'auto', vinilo: 'ninguno' }, p: {
+    cuerpo: ['pickup', 'jeep', 'camion', 'furgo'], capo: ['abultado', 'toma', 'serie', 'rejilla', 'compresor', 'shaker'], techo: ['baca', 'alto', 'coupe', 'descapotable'],
+    accesorio: ['rueda', 'ninguno', 'tienda', 'kayak', 'snorkel', 'antena', 'surf', 'skate'], ventana: ['deflectores', 'ninguna', 'parasol', 'rejillas'], aleron: ['ninguno', 'techo'],
+    paraD: ['bullbar', 'cabrestante', 'guarda', 'pala', 'tubo', 'faros'], paraT: ['tubo', 'enganche', 'repuesto', 'gancho', 'serie'], escape: ['chimenea', 'bajo', 'doble', 'lateral'], faldones: ['estribos', 'tubos', 'serie', 'ninguno', 'barro'],
+    ruedas: ['tacos', 'beadlock', 'acero', 'cinco', 'mono', 'serie'], neumatico: ['letras', 'serie'], altura: ['serie', 'rally', 'monster'], extra: ['barra', 'balizas', 'focos', 'antiniebla', 'ninguna'],
+    vinilo: [...VIN, 'camo', 'barro'] } },
+  rally: { label: 'RALLY', base: { pintura: 'blanco', acento: 'azul', vinilo: 'wrc' }, p: {
+    cuerpo: ['hatch', 'rally', 'serie', 'ancho', 'remaches', 'shooting'], capo: ['rally', 'cierres', 'toma', 'rejilla', 'carbono', 'serie'], techo: ['ventilado', 'coupe', 'baca'],
+    accesorio: ['escotilla', 'naca', 'antena', 'rueda', 'ninguno', 'aleta'], ventana: ['red', 'rejillas', 'lamas', 'ninguna', 'deflectores'], aleron: ['wrc', 'techo', 'gt', 'doble', 'pato', 'ninguno'],
+    paraD: ['protector', 'faros', 'splitter', 'tubo', 'serie', 'canards'], paraT: ['faldillas', 'cinta', 'gancho', 'difusor', 'serie'], escape: ['rally', 'turbo', 'doble', 'central', 'lateral'], faldones: ['barro', 'serie', 'aero', 'aletas'],
+    ruedas: ['grava', 'acero', 'cinco', 'mono', 'serie', 'multi'], neumatico: ['serie', 'letras', 'slick'], altura: ['rally', 'serie'], extra: ['pod', 'focos', 'barra', 'antiniebla', 'ninguna'],
+    vinilo: [...VIN, 'wrc', 'barro'] } },
+  clasico: { label: 'CLÁSICO', base: { pintura: 'crema', acento: 'auto', vinilo: 'ninguno' }, p: {
+    cuerpo: ['muscle', 'aletas', 'woodie', 'serie', 'cuna'], capo: ['figura', 'shaker', 'v8', 'doble', 'compresor', 'toma', 'pintado', 'serie'], techo: ['vinilo', 'coupe', 'descapotable', 'targa', 'ventilado'],
+    accesorio: ['ninguno', 'maletero', 'antena'], ventana: ['ninguna', 'lamas'], aleron: ['ninguno', 'pato'],
+    paraD: ['cromo', 'dientes', 'tubo', 'serie', 'labio'], paraT: ['cromo', 'continental', 'tubo', 'serie', 'ancho'], escape: ['gemelo', 'doble', 'lateral', 'zoomies', 'ovalado', 'cuadruple'], faldones: ['cromo', 'serie', 'tubos', 'bicolor', 'ninguno'],
+    ruedas: ['blanca', 'cromo', 'radios', 'malla', 'tapacubos', 'cinco', 'plato', 'acero'], neumatico: ['letras', 'serie', 'bajo'], altura: ['serie', 'ras', 'rally'], extra: ['ninguna', 'spot', 'antiniebla'],
+    vinilo: [...VIN, 'pinstripe', 'llamas50'] } },
+  rarezas: { label: 'RAREZAS', base: { pintura: 'rosa', acento: 'blanco', vinilo: 'lunares' }, p: {
+    cuerpo: ['furgo', 'tarta', 'cuna', 'shooting', 'pickup', 'serie'], capo: ['cuernos', 'barbacoa', 'v8', 'compresor', 'serie'], techo: ['burbuja', 'coupe', 'baca', 'alto', 'descapotable', 'targa'],
+    accesorio: ['pato', 'sombrero', 'hamburguesa', 'ovni', 'sirena', 'cono', 'helice', 'pizza', 'skate', 'surf', 'ninguno'], ventana: ANY, aleron: ['ninguno', 'sofa', 'gigante', 'cisne', 'neon', 'techo'],
+    paraD: ['bigote', 'lengua', 'kaido', 'bullbar', 'serie'], paraT: ['cola', 'latas', 'anilla', 'gancho', 'faldillas', 'serie'], escape: ['trompeta', 'burbujas', 'takeyari', 'zoomies', 'lateral', 'doble'], faldones: ['flecos', 'neon', 'ninguno', 'tubos'],
+    ruedas: ['donut', 'ojo', 'pizza', 'turbina', 'neon', 'plato', 'tacos'], neumatico: ANY, altura: ['serie', 'monster', 'ras', 'rally'], extra: ['discoteca', 'cejas', 'barra', 'ninguna'],
+    vinilo: [...VIN, 'lunares', 'vacas'] } },
 };
 // chasis de cada clase: deforma las piezas (mismas piezas, otra silueta) con tramos lineales por eje [valor de serie, valor en la clase]
 // y: suelo 0 · bajos .35 · cintura .77 · capó .96 · cristal 1.0-1.23 · techo 1.37 | z: trasera -2.2 · cabina -1.35..0.55 · morro 2.2 | x: costado .95
@@ -540,16 +689,16 @@ const CHASIS = {
   rally: { ws: 1.06, x: [[0, 0], [.95, .97]], y: [[0, 0], [.35, .46], [.77, .88], [1.0, 1.12], [1.4, 1.58], [2.5, 2.7]], z: [[-2.4, -2.05], [-1.35, -1.3], [.55, .42], [2.4, 2.1]] },   // compacto, subido, voladizos cortos
   clasico: { ws: .94, x: [[0, 0], [.95, 1.02]], y: [[0, 0], [.35, .34], [.77, .78], [1.0, .97], [1.4, 1.26], [2.5, 2.3]], z: [[-2.4, -2.5], [-1.35, -1.55], [.55, -.05], [2.4, 2.5]] },   // largo, capó eterno, techo bajo
   rarezas: { ws: 1.18, x: [[0, 0], [.95, .95]], y: [[0, 0], [.35, .36], [.77, .8], [1.0, 1.1], [1.4, 1.76], [2.5, 2.9]], z: [[-2.4, -1.8], [-1.35, -1.12], [.55, .55], [2.4, 1.8]] },   // cabezón de dibujo: corto, alto y ruedas gordas
-  og: { ws: 1 },
 };
 const pl = K => !K ? (v => v) : v => {   // tramos lineales con extrapolación por los extremos
   let i = 0; while (i < K.length - 2 && v > K[i + 1][0]) i++;
   const [a, A] = K[i], [b, B] = K[i + 1]; return A + (v - a) * (B - A) / (b - a);
 };
-function chassis(cl) { const C = CHASIS[cl] || CHASIS.og, mx = pl(C.x), my = pl(C.y), mz = pl(C.z); return { ws: C.ws, mx: v => Math.sign(v) * mx(Math.abs(v)), my, mz }; }
+function chassis(cl) { const C = CHASIS[cl] || CHASIS.deportivo, mx = pl(C.x), my = pl(C.y), mz = pl(C.z); return { ws: C.ws, mx: v => Math.sign(v) * mx(Math.abs(v)), my, mz }; }
 const CLS_KEYS = Object.keys(CLASES);
-const okIn = (cl, k, v) => { const l = (CLASES[cl] || CLASES.og).p[k]; return !l || l.includes(v); };
-const fits = (cl, c) => Object.keys(CLASES[cl].p).every(k => okIn(cl, k, c[k]));
+const okIn = (cl, k, v) => { const l = (CLASES[cl] || CLASES.deportivo).p[k]; return !l || l.includes(v); };
+const misfit = (cl, c) => Object.keys(CLASES[cl].p).filter(k => !okIn(cl, k, c[k])).length;
+const nearest = c => CLS_KEYS.reduce((b, cl) => misfit(cl, c) < misfit(b, c) ? cl : b, 'deportivo');   // la clase que obliga a cambiar menos piezas
 function inClass(c, cl) { c.clase = cl; for (const [k, l] of Object.entries(CLASES[cl].p)) if (l && !l.includes(c[k])) c[k] = l[0]; return c; }   // ajusta lo que no encaje a la pieza de serie de la clase
 DEFAULT.clase = 'deportivo';
 const nameOf = (k, v) => (MODULES[k].n && MODULES[k].n[v]) || String(v).toUpperCase();
@@ -568,8 +717,7 @@ function lockOf(k, v, pr) { const L = LOCKS[k + ':' + v]; if (!L) return null; p
 export function norm(o) {
   const c = { ...DEFAULT }; if (!o || typeof o !== 'object') return c;
   for (const k of ORDER) { const M = MODULES[k]; if (M.text) { if (typeof o[k] === 'string') c[k] = clean(o[k], M.text); } else if (o[k] in M.v) c[k] = o[k]; }
-  if (o.clase in CLASES) inClass(c, o.clase);
-  else c.clase = ['deportivo', 'truck', 'rally', 'clasico'].find(cl => fits(cl, c)) || 'og';   // coche de antes de las clases: la suya si encaja, si no OG
+  inClass(c, o.clase in CLASES ? o.clase : nearest(c));   // coche de antes de las clases o de OG: pasa a la clase más cercana
   if (MODULES.tDer.tune && (+c.tDer) + (+c.tGir) + (+c.tTur) > TUNE_PTS) c.tDer = c.tGir = c.tTur = '2';
   return c;
 }
@@ -631,11 +779,30 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
     const light = (mat, g = mods) => (...a) => { const [w, h, dd, x, y, z] = warp(...a), o = part(g, w, h, dd, 0, x, y, z, false, mat); o.userData.dyn = true; return o; };
     const head = light(headM), tail = light(tailM);
     const cab = cfg.techo !== 'descapotable';
-    const X = { top: { coupe: 1.37, targa: 1.38, ventilado: 1.37, baca: 1.71, burbuja: 1.41 }[cfg.techo] ?? null, cab,
+    const X = { top: { coupe: 1.37, targa: 1.38, ventilado: 1.37, baca: 1.71, burbuja: 1.41, alto: 1.57, vinilo: 1.38, fastback: 1.37 }[cfg.techo] ?? null, cab,
       my: { muscle: 1.02, rally: 1.04, cuna: .96 }[cfg.cuerpo] ?? .98, neon: R.neonHex };
     pts = {};
     const SHAPES = ['cuerpo', 'capo', 'techo', 'accesorio', 'retro', 'ventana', 'aleron', 'paraD', 'paraT', 'escape', 'faldones', 'vinilo'];
     for (const k of SHAPES) { const f = MODULES[k].v[cfg[k]]; if (f) Object.assign(pts, f(mods, k === 'techo' ? PR : P, put, cfg, X) || {}); }
+
+    // ---- firma de la clase: siempre puesta, para reconocerla de un vistazo ----
+    switch (cfg.clase) {
+      case 'deportivo':   // tomas laterales, labio y aletas del difusor en carbono
+        for (const s of [1, -1]) { put(.04, .16, .5, 0x101018, s * .955, .58, -.85, false); for (const y of [.54, .6]) put(.05, .02, .5, CARB, s * .96, y, -.85, false); }
+        put(1.9, .04, .16, CARB, 0, .27, 2.22, false); for (const x of [-.6, -.3, .3, .6]) put(.04, .12, .3, CARB, x, .28, -2.2, false); break;
+      case 'truck':   // aletines de goma y bajos a la vista (largueros, ejes y diferenciales)
+        for (const z of [1.4, -1.4]) for (const s of [1, -1]) { put(.16, .1, 1.2, DK, s * 1.0, .82, z); for (const dz of [-.6, .6]) put(.16, .28, .1, DK, s * 1.0, .66, z + dz, false); }
+        for (const s of [1, -1]) put(.12, .12, 3.6, DK, s * .5, .28, 0, false);
+        for (const z of [1.4, -1.4]) { put(1.5, .08, .08, MET, 0, .3, z, false); put(.4, .22, .3, MET, 0, .3, z, false); } break;
+      case 'rally':   // faldillas en las cuatro ruedas y cubrecárter de aluminio
+        for (const z of [1.4, -1.4]) for (const s of [1, -1]) { put(.34, .3, .03, RED, s * .86, .3, z - .62, false); put(.3, .05, .035, W, s * .86, .38, z - .62, false); }
+        put(1.2, .04, .9, SILV, 0, .3, 1.7, false); break;
+      case 'clasico':   // moldura cromada de cintura y marcos de ventanilla
+        for (const s of [1, -1]) { put(.02, .04, 4.3, SILV, s * .965, .7, 0, false); if (cab) put(.02, .03, 1.9, SILV, s * .825, 1.235, -.4, false); }
+        put(1.0, .03, .02, SILV, 0, .62, 2.215, false); break;
+      case 'rarezas':   // ojos saltones encima del capó
+        for (const s of [1, -1]) { put(.34, .34, .12, W, s * .45, 1.12, 1.95); put(.14, .14, .04, DK, s * .45 + s * .06, 1.08, 2.02, false); put(.05, .05, .02, W, s * .45 + s * .09, 1.11, 2.045, false); } break;
+    }
 
     // ---- serigrafías ----
     const pal = { a: P.a, k: DK, w: W, r: RED, y: YEL, o: 0xff8a20, c: 0x4ac8e8, p: 0xf08ab8, g: 0x5ab84a, m: P.m };
@@ -686,6 +853,10 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
       case 'focos': { const y = X.top != null ? X.top + .14 : 1.04, z = X.top != null ? .12 : 2.0; for (const x of [-.54, -.18, .18, .54]) { put(.24, .22, .1, DK, x, y, z); head(.18, .16, .02, x, y, z + .06); } break; }
       case 'antiniebla': for (const s of [1, -1]) { put(.24, .14, .06, DK, s * .62, .42, 2.3, false); put(.18, .1, .02, 0, s * .62, .42, 2.335, false, glowM(0xffd040)); } break;
       case 'cejas': for (const s of [1, -1]) put(.5, .03, .04, 0, s * .58, .84, 2.22, false, NEON); break;
+      case 'balizas': { const y = X.top != null ? X.top : 1.0, z = X.top != null ? -.1 : 1.7; for (const s of [1, -1]) { put(.2, .06, .2, DK, s * .55, y + .03, z); put(.16, .14, .16, 0, s * .55, y + .13, z, false, glowM(0xffb020)); } break; }
+      case 'pod': put(1.4, .22, .16, DK, 0, 1.06, 1.98); for (const x of [-.5, -.17, .17, .5]) head(.26, .16, .02, x, 1.06, 2.07); break;
+      case 'spot': put(.1, .1, .16, SILV, -.98, 1.0, .62); put(.04, .2, .04, SILV, -.98, .86, .6, false); head(.08, .08, .02, -.98, 1.0, .71); break;
+      case 'discoteca': if (X.top != null) { const y = X.top; put(.04, .2, .04, DK, 0, y + .1, -.5, false); put(.34, .34, .34, SILV, 0, y + .37, -.5); put(.36, .06, .36, 0, 0, y + .37, -.5, false, NEON); put(.06, .36, .36, 0, 0, y + .37, -.5, false, NEON); } break;
     }
     // ---- neón ----
     const nz = cfg.neon;
@@ -746,9 +917,9 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
   // aleatorio con criterio: casi siempre la pieza de serie en lo que afea, una sola serigrafía, sin tocar textos ni reglaje
   const KEEP = { techoC: .75, acento: .7, llantaC: .7, pinzaC: .5, acabado: .7, lunas: .75, neon: .6, neonModo: .6, altura: .7, caida: .7, via: .7, humo: .6, chispas: .7, llama: .7, estela: .7,
     faroC: .6, extra: .7, accesorio: .7, ventana: .75, retro: .8, cabina: .7, colgante: .7, discos: .6, motor: 1, turbo: 1, petardeo: 1, claxon: 1, vinilo: 1, serLado: 1, serCapo: 1, serTecho: 1, dorsal: 1 };
-  function setClase(cl) { if (!(cl in CLASES) || cl === cfg.clase) return false; cfg = inClass({ ...cfg }, cl); build(); return true; }
+  function setClase(cl) { if (!(cl in CLASES) || cl === cfg.clase) return false; cfg = inClass({ ...cfg, ...CLASES[cl].base }, cl); build(); return true; }   // al cambiar: su pintura y vinilo de serie
   function random(anyClass) {   // anyClass: también sortea la clase (rivales)
-    if (anyClass) cfg = inClass({ ...cfg }, CLS_KEYS[Math.random() * (CLS_KEYS.length - 1) | 0]);
+    if (anyClass) cfg = inClass({ ...cfg }, CLS_KEYS[Math.random() * CLS_KEYS.length | 0]);
     const pr = progress(), c = { ...cfg }, base = inClass({ ...DEFAULT }, cfg.clase);
     for (const k of ORDER) {
       const M = MODULES[k]; if (M.text || M.tune) continue;
@@ -796,7 +967,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     const cl = C.cfg.clase;
     for (const k of keys) if (MODULES[k].v) for (const v of Object.keys(MODULES[k].v)) { if (!okIn(cl, k, v)) continue; const l = lockOf(k, v, pr); if (l) locks.push(nameOf(k, v) + ' · ' + l); }
     el.innerHTML = `<div class="hd"><h2>TALLER</h2><button data-sub="1">MIS COCHES (${presets.length})</button><button data-x="1">✕</button></div>`
-      + '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}"${c === 'og' ? ' title="SIN LÍMITES: TODAS LAS PIEZAS"' : ''}>${CLASES[c].label}</button>`).join('') + '</div>'
+      + '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '</div>'
       + '<div class="tb">' + TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab ? 'on' : ''}">${i + 1} ${t[0]}</button>`).join('') + '</div><div class="bd">'
       + keys.map((k, i) => {
         const M = MODULES[k], s = i === row ? ' s' : '';
@@ -813,7 +984,6 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
       + (locks.length ? '<p class="lk">SE DESBLOQUEA: ' + locks.join(' · ') + '</p>' : '')
       + '</div>'
       + `<div class="ft"><button data-r="1">ALEATORIO</button><button data-u="1"${hist.length ? '' : ' disabled'}>DESHACER (Z)</button></div>`
-      + (cl === 'og' ? '<p>OG: COCHE LIBRE, VALEN TODAS LAS PIEZAS</p>' : '')
       + '<p>G CERRAR · 1-8 PESTAÑA · ↑↓ PIEZA · ←→ CAMBIAR<br>ARRASTRA PARA GIRAR · RUEDA ZOOM · WASD/ESPACIO/Q/E PROBAR · B CLAXON</p>';
   };
   // ---- submenú MIS COCHES: tarjetas con miniatura; clic para ponértelo, otro clic para quitarlo ----
