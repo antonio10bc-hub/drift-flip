@@ -485,3 +485,16 @@ body.replay #rcd, body.replay #rlb, body.replay #rend { display: none; }
   #tlines { display: none; }
   #ph button, #set button, #garage button, #mycars button, #circ button, #mapl > div, #tc button { transition: none; }
 }
+
+/* ===== Escaparate de clase (taller) ===== */
+#clsban { position: fixed; left: 50%; top: 16%; transform: translateX(-50%); pointer-events: none; z-index: 30; text-align: center; }
+#clsban b { display: block; font: 400 64px var(--font); color: #fff; transform: skewX(-10deg); text-shadow: 5px 5px 0 var(--red), 0 0 24px rgba(0,0,0,.35); letter-spacing: 2px; }
+#clsban span { display: inline-block; margin-top: 6px; padding: 3px 12px; background: var(--ink); color: #fff; font: 400 14px var(--font); transform: skewX(-10deg); }
+#clsban[data-cls=truck] b { text-shadow: 5px 5px 0 #7a5a3a, 0 0 24px rgba(0,0,0,.35); }
+#clsban[data-cls=rally] b { text-shadow: 5px 5px 0 #3a6ad8, 0 0 24px rgba(0,0,0,.35); }
+#clsban[data-cls=clasico] b { text-shadow: 5px 5px 0 #d8a83a, 0 0 24px rgba(0,0,0,.35); }
+#clsban[data-cls=rarezas] b { text-shadow: 5px 5px 0 #f08ab8, 0 0 24px rgba(0,0,0,.35); }
+#clsban.go { animation: clsIn 1.9s ease-out both; }
+@keyframes clsIn { 0% { opacity: 0; transform: translateX(-50%) scale(1.8); } 12% { opacity: 1; transform: translateX(-50%) scale(.95); } 20% { transform: translateX(-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-10px); } }
+#mycars h3 { font: 400 13px var(--font); color: var(--ink); margin: 12px 0 6px; transform: skewX(-10deg); }
+@media (prefers-reduced-motion: reduce) { #clsban.go { animation: none; } }

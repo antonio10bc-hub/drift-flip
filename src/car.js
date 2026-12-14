@@ -697,6 +697,25 @@ const pl = K => !K ? (v => v) : v => {   // tramos lineales con extrapolación p
 };
 function chassis(cl) { const C = CHASIS[cl] || CHASIS.deportivo, mx = pl(C.x), my = pl(C.y), mz = pl(C.z); return { ws: C.ws, mx: v => Math.sign(v) * mx(Math.abs(v)), my, mz }; }
 const CLS_KEYS = Object.keys(CLASES);
+export const CLS_TAG = { deportivo: 'BAJO, DURO Y RÁPIDO', truck: 'GRANDE, ALTO Y RUIDOSO', rally: 'BARRO, GRAVA Y SALTOS', clasico: 'CROMO Y V8 DE LOS 50', rarezas: 'NI PREGUNTES' };
+// coches de fábrica: ejemplos de lo que da de sí cada clase (MIS COCHES · DE FÁBRICA)
+const FACTORY = [
+  ['TOUGE', { clase: 'deportivo', pintura: 'blanco', cuerpo: 'ancho', capo: 'carbono', paraD: 'splitter', ruedas: 'centrolock', neumatico: 'bajo', altura: 'ras', vinilo: 'lineas', faros: 'escamoteables', serLado: 'kana', banda: 'TOUGE' }],
+  ['NEÓN NOCTURNO', { clase: 'deportivo', pintura: 'morado', cuerpo: 'cuna', techo: 'fastback', capo: 'rendijas', aleron: 'neon', paraD: 'aero', paraT: 'f1', escape: 'trapecio', ruedas: 'neon', faldones: 'neon', neon: 'completo', neonC: 'cian', neonModo: 'motor', lunas: 'oscuras', faros: 'tira', pilotos: 'tira', vinilo: 'ninguno' }],
+  ['GT AMARILLO', { clase: 'deportivo', pintura: 'amarillo', cuerpo: 'remaches', capo: 'rendijas', accesorio: 'airbox', aleron: 'activo', paraD: 'canards', paraT: 'difusor', escape: 'titanio', ruedas: 'turbina', vinilo: 'damero', dorsal: '23', serTecho: 'dorsal' }],
+  ['MONSTRUO', { clase: 'truck', pintura: 'lima', cuerpo: 'pickup', altura: 'monster', ruedas: 'tacos', paraD: 'guarda', extra: 'barra', escape: 'chimenea', accesorio: 'ninguno', vinilo: 'llamas' }],
+  ['EXPEDICIÓN', { clase: 'truck', pintura: 'arena', cuerpo: 'jeep', techo: 'baca', accesorio: 'tienda', paraD: 'cabrestante', paraT: 'repuesto', escape: 'bajo', faldones: 'estribos', ruedas: 'beadlock', extra: 'focos', vinilo: 'barro', ventana: 'deflectores' }],
+  ['REPARTO', { clase: 'truck', pintura: 'azul', cuerpo: 'camion', techo: 'alto', extra: 'balizas', paraD: 'bullbar', faldones: 'estribos', ruedas: 'acero', banda: 'EXPRESS' }],
+  ['GRUPO B', { clase: 'rally', pintura: 'blanco', acento: 'rojo', vinilo: 'wrc', cuerpo: 'hatch', aleron: 'wrc', capo: 'rally', extra: 'pod', ruedas: 'grava', paraD: 'protector', paraT: 'faldillas', faldones: 'barro', dorsal: '7', serTecho: 'dorsal', escape: 'turbo', ventana: 'red', cabina: 'jaula' }],
+  ['SAFARI', { clase: 'rally', pintura: 'amarillo', acento: 'verde', vinilo: 'barro', cuerpo: 'rally', techo: 'baca', accesorio: 'rueda', extra: 'focos', paraD: 'faros', ruedas: 'acero' }],
+  ['CELESTE', { clase: 'rally', pintura: 'azul', acento: 'oro', vinilo: 'patrocinio', cuerpo: 'hatch', capo: 'toma', aleron: 'techo', ruedas: 'grava', llantaC: 'oro', escape: 'rally', dorsal: '5' }],
+  ['CRUCERO 57', { clase: 'clasico', pintura: 'celeste', cuerpo: 'aletas', paraD: 'dientes', paraT: 'continental', ruedas: 'blanca', faldones: 'cromo', escape: 'gemelo', capo: 'figura', vinilo: 'pinstripe', extra: 'spot' }],
+  ['HOT ROD', { clase: 'clasico', pintura: 'negro', cuerpo: 'muscle', capo: 'v8', vinilo: 'llamas50', ruedas: 'cromo', escape: 'lateral', techo: 'descapotable', paraD: 'cromo', altura: 'ras' }],
+  ['FAMILIAR', { clase: 'clasico', pintura: 'verde', cuerpo: 'woodie', accesorio: 'maletero', ruedas: 'tapacubos', paraD: 'cromo', paraT: 'cromo', techo: 'vinilo' }],
+  ['CUMPLEAÑOS', { clase: 'rarezas', pintura: 'rosa', cuerpo: 'tarta', accesorio: 'sombrero', ruedas: 'donut', paraT: 'latas', escape: 'burbujas', extra: 'discoteca', vinilo: 'lunares', paraD: 'lengua' }],
+  ['COMIDA RÁPIDA', { clase: 'rarezas', pintura: 'rojo', acento: 'amarillo', cuerpo: 'furgo', accesorio: 'hamburguesa', ruedas: 'pizza', capo: 'barbacoa', paraD: 'bigote', escape: 'trompeta', vinilo: 'ninguno', banda: 'MUY RICO' }],
+  ['ABDUCIDO', { clase: 'rarezas', pintura: 'blanco', vinilo: 'vacas', cuerpo: 'cuna', accesorio: 'ovni', ruedas: 'ojo', capo: 'cuernos', aleron: 'sofa', paraT: 'cola', faldones: 'flecos', neon: 'bajos', neonC: 'verde' }],
+].map(([name, cfg]) => ({ name, cfg: norm(cfg) }));
 const okIn = (cl, k, v) => { const l = (CLASES[cl] || CLASES.deportivo).p[k]; return !l || l.includes(v); };
 const misfit = (cl, c) => Object.keys(CLASES[cl].p).filter(k => !okIn(cl, k, c[k])).length;
 const nearest = c => CLS_KEYS.reduce((b, cl) => misfit(cl, c) < misfit(b, c) ? cl : b, 'deportivo');   // la clase que obliga a cambiar menos piezas
@@ -987,6 +1006,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const push = () => { hist.push(JSON.stringify(C.cfg)); if (hist.length > 40) hist.shift(); };
   const apply = (k, v) => { const before = JSON.stringify(C.cfg); if (C.set(k, v)) { hist.push(before); if (hist.length > 40) hist.shift(); sfx('part'); changed(); return true; } sfx('click'); return false; };
   const cyc = (k, d) => { const before = JSON.stringify(C.cfg); C.cycle(k, d); if (JSON.stringify(C.cfg) !== before) { hist.push(before); if (hist.length > 40) hist.shift(); sfx('part'); changed(); } };
+  const selCls = cl => { const before = JSON.stringify(C.cfg); if (C.setClase(cl)) { hist.push(before); if (hist.length > 40) hist.shift(); sfx('part'); changed(); hooks.clase && hooks.clase(cl); } else sfx('click'); };
   const undo = () => { if (!hist.length) return; C.load(JSON.parse(hist.pop())); sfx('del'); changed(); };
   const render = () => {
     const keys = TABS[tab][1], pr = progress(), used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0), locks = [];
@@ -1010,7 +1030,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
       + (locks.length ? '<p class="lk">SE DESBLOQUEA: ' + locks.join(' · ') + '</p>' : '')
       + '</div>'
       + `<div class="ft"><button data-r="1">ALEATORIO</button><button data-u="1"${hist.length ? '' : ' disabled'}>DESHACER (Z)</button></div>`
-      + '<p>G CERRAR · 1-8 PESTAÑA · ↑↓ PIEZA · ←→ CAMBIAR<br>ARRASTRA PARA GIRAR · RUEDA ZOOM · WASD/ESPACIO/Q/E PROBAR · B CLAXON</p>';
+      + '<p>G CERRAR · MAYÚS+1-5 CLASE · 1-8 PESTAÑA · ↑↓ PIEZA · ←→ CAMBIAR<br>ARRASTRA PARA GIRAR · RUEDA ZOOM · WASD/ESPACIO/Q/E PROBAR · B CLAXON</p>';
   };
   // ---- submenú MIS COCHES: tarjetas con miniatura; clic para ponértelo, otro clic para quitarlo ----
   const sub = document.createElement('div'); sub.id = 'mycars'; sub.className = 'hud box'; sub.hidden = true;
@@ -1025,10 +1045,12 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
       + '<div class="sv"><input id="gname" maxlength="18" placeholder="NOMBRE DEL COCHE ACTUAL" autocomplete="off"><button data-save="1">GUARDAR</button></div>'
       + (presets.length ? '<div class="g">' + presets.map((p, i) => `<div class="c${i === sel ? ' on' : ''}" data-pick="${i}"><img alt="" src="${thumb(p.cfg)}"><b class="cls">${CLASES[p.cfg.clase].label}</b><span>${esc(p.name)}</span><button class="x" data-del="${i}" title="Borrar">✕</button></div>`).join('') + '</div>'
         : '<p>AÚN NO HAS GUARDADO NINGUNO: MONTA UN COCHE Y PULSA GUARDAR</p>')
+      + '<h3>DE FÁBRICA</h3><div class="g">' + FACTORY.map((p, i) => `<div class="c f${same(p.cfg, C.cfg) ? ' on' : ''}" data-fab="${i}"><img alt="" src="${thumb(p.cfg)}"><b class="cls">${CLASES[p.cfg.clase].label}</b><span>${esc(p.name)}</span></div>`).join('') + '</div>'
       + '<p>CLIC EN UN COCHE PARA PONÉRTELO · OTRO CLIC PARA QUITARLO</p>';
   };
   sub.addEventListener('click', e => {
-    const t = e.target, d = (t.closest('button') || t.closest('[data-pick]') || {}).dataset; if (!d) return;
+    const t = e.target, d = (t.closest('button') || t.closest('[data-pick]') || t.closest('[data-fab]') || {}).dataset; if (!d) return;
+    if (d.fab !== undefined) { push(); C.load(FACTORY[+d.fab].cfg); sel = null; prevCfg = null; sfx('part'); changed(); hooks.clase && hooks.clase(C.cfg.clase); renderSub(); render(); return; }
     if (d.close) { sub.hidden = true; sfx('click'); render(); return; }
     if (d.save) { save(); return; }
     if (d.del) { const i = +d.del; presets.splice(i, 1); savePresets(); sfx('del'); if (sel === i) sel = null; else if (sel > i) sel--; }
@@ -1057,7 +1079,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.x) { toggle(false); return; }
     if (d.tab) { tab = +d.tab; row = 0; sfx('click'); }
-    else if (d.cl) { const before = JSON.stringify(C.cfg); if (C.setClase(d.cl)) { hist.push(before); if (hist.length > 40) hist.shift(); sfx('part'); changed(); } else sfx('click'); }
+    else if (d.cl) selCls(d.cl);
     else if (d.sub) { sub.hidden = !sub.hidden; if (!sub.hidden) renderSub(); sfx('click'); }
     else if (d.r) { push(); C.random(); sfx('rnd'); changed(); }
     else if (d.u) undo();
@@ -1070,7 +1092,11 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     if (el.hidden) return;
     const keys = TABS[tab][1], k = keys[row], M = MODULES[k];
     const dg = e.code.match(/^Digit([1-8])$/);
-    if (dg) { tab = +dg[1] - 1; row = 0; sfx('click'); }
+    if (e.shiftKey && (dg || e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {   // MAYÚS + 1-5 o ←→: clase
+      e.preventDefault(); const i = CLS_KEYS.indexOf(C.cfg.clase), n = CLS_KEYS.length;
+      const to = dg ? +dg[1] - 1 : (i + (e.code === 'ArrowLeft' ? -1 : 1) + n) % n; if (to < n) selCls(CLS_KEYS[to]);
+    }
+    else if (dg) { tab = +dg[1] - 1; row = 0; sfx('click'); }
     else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { e.preventDefault(); row = (row + (e.code === 'ArrowUp' ? -1 : 1) + keys.length) % keys.length; sfx('click'); }
     else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
       e.preventDefault(); const dir = e.code === 'ArrowLeft' ? -1 : 1;

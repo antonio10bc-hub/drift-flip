@@ -1,6 +1,6 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import * as THREE from 'three';
-import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal } from './car.js';
+import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, CLASES, CLS_TAG } from './car.js';
 import { makeAudio } from './audio.js';
 import { buildRace, makeRivals, medalTimes, HW as RHW } from './race.js';
 import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js';
@@ -489,8 +489,11 @@ const TW = 240, TH = 150, thumbRT = new THREE.WebGLRenderTarget(TW, TH), thumbSc
 thumbScene.background = new THREE.Color(0x2a2a40); { const l = new THREE.DirectionalLight(0xfff6e8, 2.2); l.position.set(-60, 120, 80); thumbScene.add(l, new THREE.HemisphereLight(0xe6eeff, 0x5a4aa8, 1.25)); }
 thumbCam.position.set(6.2, 3.3, 7.2); thumbCam.lookAt(0, .65, 0);
 const thumbCv = document.createElement('canvas'); thumbCv.width = TW; thumbCv.height = TH;
+const _tb = new THREE.Box3(), _tc = new THREE.Vector3(), _ts = new THREE.Vector3(), TDIR = new THREE.Vector3(6.2, 2.9, 7.2).normalize();
 function snapCar(cfg) {
   const c = makeCar(part, { cfg, persist: false }); thumbScene.add(c.car);
+  c.car.updateMatrixWorld(true); _tb.setFromObject(c.car); _tb.getCenter(_tc); _tb.getSize(_ts);   // encuadre a la medida: el truck es más alto, el clásico más largo
+  const r = Math.max(_ts.length() * .5, 2.4); thumbCam.position.copy(_tc).addScaledVector(TDIR, r / Math.sin(THREE.MathUtils.degToRad(thumbCam.fov * .5)) * .62); thumbCam.lookAt(_tc);
   const px = new Uint8Array(TW * TH * 4), prev = gl.getRenderTarget();
   gl.setRenderTarget(thumbRT); gl.render(thumbScene, thumbCam); gl.readRenderTargetPixels(thumbRT, 0, 0, TW, TH, px); gl.setRenderTarget(prev);
   thumbScene.remove(c.car); c.dispose();
@@ -498,7 +501,33 @@ function snapCar(cfg) {
   for (let y = 0; y < TH; y++) img.data.set(px.subarray((TH - 1 - y) * TW * 4, (TH - y) * TW * 4), y * TW * 4);   // WebGL lee de abajo arriba
   cx.putImageData(img, 0, 0); return thumbCv.toDataURL();
 }
-const garageEl = makeGarage(CAR, snapCar, { sfx: n => AU.sfx('ui', n), change: carChanged });
+const garageEl = makeGarage(CAR, snapCar, { sfx: n => AU.sfx('ui', n), change: carChanged, clase: showClass });
+// escaparate al elegir clase: cartel, vuelta completa sobre la plataforma, acelerón y su claxon
+const clsBan = document.createElement('div'); clsBan.id = 'clsban'; clsBan.hidden = true; document.body.append(clsBan);
+function showClass(cl) {
+  clsBan.innerHTML = `<b>${CLASES[cl].label}</b><span>${CLS_TAG[cl]}</span>`; clsBan.dataset.cls = cl; clsBan.hidden = false;
+  clsBan.classList.remove('go'); void clsBan.offsetWidth; clsBan.classList.add('go'); clearTimeout(showClass.t); showClass.t = setTimeout(() => { clsBan.hidden = true; }, 1900);
+  GR.show = 0; GR.spin = 58; setTimeout(() => AU.sfx('claxon', 'auto'), 450);
+}
+// plataforma del taller: un escenario distinto para cada clase (asfalto con neón, barro, grava, suelo de cafetería, de caramelo)
+const PLAT = new THREE.Group(); PLAT.visible = false; scene.add(PLAT); const platCache = {};
+function platFor(cl) {
+  if (platCache[cl]) return platCache[cl];
+  const g = new THREE.Group(), glow = c => new THREE.MeshBasicMaterial({ color: c });
+  const T = { deportivo: [0x2a2a34, 0x40e0ff], truck: [0x7a5a3a, 0x5a4028], rally: [0xa8946a, 0xc8b48a], clasico: [0xe8e8e0, 0xd83a4a], rarezas: [0xf08ab8, 0xf2c230] }[cl];
+  for (const a of [0, Math.PI / 4]) { const q = new THREE.Group(); q.rotation.y = a; g.add(q); part(q, 6.4, .3, 2.7, T[0], 0, -.16, 0); part(q, 2.7, .3, 6.4, T[0], 0, -.16, 0); part(q, 6.5, .08, 2.8, T[1], 0, -.34, 0, false); part(q, 2.8, .08, 6.5, T[1], 0, -.34, 0, false); }
+  if (cl === 'deportivo') { for (const a of [0, Math.PI / 4]) { const q = new THREE.Group(); q.rotation.y = a; g.add(q); for (const [w, d] of [[6.5, .06], [.06, 6.5]]) for (const s of [1, -1]) part(q, w === .06 ? .06 : 2.76, .06, w === .06 ? 2.76 : .06, 0, w === .06 ? s * 3.22 : 0, -.02, w === .06 ? 0 : s * 3.22, false, glow(0x40e0ff)); }
+    for (const s of [1, -1]) { part(g, .2, 1.6, .2, 0x34343e, s * 2.6, .8, -2.2); part(g, .14, 1.4, .06, 0, s * 2.6, .8, -2.1, false, glow(0xff4fd8)); } }
+  if (cl === 'truck') { for (const [x, z] of [[2.5, -1.9], [-2.6, 1.6]]) for (let i = 0; i < 3; i++) { part(g, 1.0, .34, 1.0, 0x24242e, x, .17 + i * .36, z); part(g, .5, .36, .5, 0x5a4028, x, .17 + i * .36, z, false); }
+    part(g, 2.2, .4, .4, 0x6a4a2a, -1.2, .2, -2.6); for (const [x, z] of [[1.5, 2.2], [-2.2, -.5], [.5, -2.4]]) part(g, .8, .04, .6, 0x4a3420, x, .01, z, false); }
+  if (cl === 'rally') { for (const [x, z] of [[2.6, 1.2], [2.3, -1.8], [-2.5, -1.4]]) { part(g, .4, .06, .4, 0xf07a1c, x, .03, z); part(g, .26, .3, .26, 0xf07a1c, x, .2, z); part(g, .2, .1, .2, 0xf4f4ec, x, .3, z, false); }
+    for (const z of [-.6, .6]) part(g, .9, .6, .9, 0xd8c070, -2.6, .3, z); for (let i = 0; i < 14; i++) part(g, .14, .06, .14, 0x8a7a5a, rnd(-2.8, 2.8), .03, rnd(-2.8, 2.8), false); }
+  if (cl === 'clasico') { for (let i = -3; i < 3; i++) for (let j = -3; j < 3; j++) if ((i + j) & 1) part(g, .9, .02, .9, 0x24242c, i * .9 + .45, .01, j * .9 + .45, false);
+    part(g, .7, 1.5, .5, 0xd83a4a, -2.6, .75, -1.8); part(g, .72, .3, .52, 0xf4f4ec, -2.6, 1.4, -1.8, false); part(g, .3, .2, .04, 0x8ad8f0, -2.6, 1.0, -1.53, false); part(g, .06, .7, .06, 0x24242c, -2.25, .7, -1.6, false); }
+  if (cl === 'rarezas') { for (const [x, z, c] of [[2.6, 1.6, 0x4ac8e8], [-2.5, -1.9, 0xf2c230], [2.2, -2.3, 0x9ad83a], [-2.7, 1.2, 0xd83a4a]]) { part(g, .03, 2.0, .03, 0xf4f4ec, x, 1.0, z, false); part(g, .6, .7, .6, c, x, 2.3, z); part(g, .1, .1, .1, c, x, 1.92, z, false); }
+    for (let i = 0; i < 10; i++) part(g, .3, .02, .3, 0xf4f4ec, rnd(-2.6, 2.6), .01, rnd(-2.6, 2.6), false); }
+  return (platCache[cl] = g);
+}
 const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.7), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: .32, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 
@@ -1966,7 +1995,7 @@ function garageStep(dt) {
   GR.lift += ((open ? 3.2 : 0) - GR.lift) * Math.min(1, dt * 4);
   if (!open) {   // salir: caída en picado desde donde flota y aterrizaje con golpe (lo resuelve la física normal)
     const h = groundH(S.x, S.z, S.y + .6); S.y = h + GR.lift; S.grounded = false; S.vy = -30; S.airT = 0; S.slam = true;
-    GR.on = false; GR.lift = 0; GR.trick = null; camPos.copy(camera.position); return false;
+    GR.on = false; GR.lift = 0; GR.trick = null; GR.show = null; PLAT.visible = false; camPos.copy(camera.position); return false;
   }
   let tR = 0, tP = 0, tY = 0;
   if (GR.trick) { const T = GR.trick.T; GR.trick.t += dt; const p = clamp(GR.trick.t / T.dur, 0, 1), e = (1 - (1 - p) ** 2.4) * TAU; tR = (T.roll || 0) * e; tP = (T.pitch || 0) * e; tY = (T.yaw || 0) * e; if (p >= 1) GR.trick = null; }
@@ -1974,7 +2003,9 @@ function garageStep(dt) {
   S.leanV += (140 * (lT - S.lean) - 11 * S.leanV) * dt; S.lean += S.leanV * dt;
   S.pitchV += (140 * (pT - S.pitch) - 11 * S.pitchV) * dt; S.pitch += S.pitchV * dt;
   const t = performance.now() / 1000, bob = Math.sin(t * 1.6) * .08;
+  if (GR.show != null) { GR.show += dt; const p = clamp(GR.show / 1.1, 0, 1); tY += (1 - (1 - p) ** 3) * TAU; if (p >= 1) GR.show = null; }   // vuelta de escaparate
   car.position.set(S.x, S.y + GR.lift + bob, S.z); car.rotation.y = S.yaw + (hb ? S.sSm * .35 : 0);
+  const pl = platFor(CAR.cfg.clase); if (PLAT.children[0] !== pl) { PLAT.clear(); PLAT.add(pl); } PLAT.visible = true; PLAT.position.copy(car.position); PLAT.rotation.y = S.yaw;
   tilt.rotation.set(S.pitch + tP, tY, S.lean + tR); body.scale.set(1, 1, 1); body.position.y = 0; body.rotation.set(0, 0, 0);
   for (const w of wheels) { w.sp.rotation.x += GR.spin * dt / .36; if (w.front) w.piv.rotation.y = S.sSm * .45; }
   tailSet(brk || hb);
