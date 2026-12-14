@@ -2004,15 +2004,19 @@ addEventListener('keydown', e => {
   if (PHOTO?.ph) return;
   if (e.code === 'KeyC' && e.target.tagName !== 'INPUT' && garageEl.hidden && !GR.on && mapEl.hidden) { toggleSet(); return; }
   if (!setEl.hidden) { if (e.code === 'Escape') toggleSet(false); return; }
-  if (e.code === 'KeyV' && isRP()) { REPLAY.recVideo(); return; }
-  if (e.code === 'KeyT' && isRP()) { nextFilt(); return; }
+  if (isRP() && !PHOTO?.ph && e.target.tagName !== 'INPUT') {   // repetición: pausa y fotograma a fotograma
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) REPLAY.setPause(); return; }
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); REPLAY.stepBy((e.code === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? .5 : 1 / 30)); return; }
+  }
+  if (e.code === 'KeyV' && isRP() && !PHOTO?.ph) { REPLAY.recVideo(); return; }
+  if (e.code === 'KeyT' && isRP() && !PHOTO?.ph) { nextFilt(); return; }
   if (e.code === 'KeyG' && !running && !SEL.on) start.click();   // abrir el taller también arranca el juego
   if (e.code === 'KeyB' && !e.repeat && running && !isRP() && e.target.tagName !== 'INPUT') AU.sfx('claxon', CAR.cfg.claxon);   // sin autorrepetición: mantener B no apila bocinazos   // claxon elegido en el taller
   if (e.code === 'KeyM' && !e.repeat) { AU.init(); const muted = AU.toggle(); try { localStorage.setItem('driftflip.sonido', muted ? '0' : '1'); } catch (er) {} sndLabel(); if (!muted && running) engineStart(); }
   if (e.code === 'F9' && RACE.on && running) { e.preventDefault(); if (AUTO.on) AUTO.stop(); else AUTO.start(); pop(AUTO.on ? 'PILOTO AUTOMÁTICO' : 'PILOTO MANUAL', '#fff'); return; }
   if (e.code === 'KeyH') { keysT = $('keys').classList.contains('fade') ? 0 : 99; }
   if (e.code === 'KeyK') toggleLines();
-  if ((e.code === 'KeyL' || (e.code === 'Escape' && isRP())) && running && !PHOTO?.fly && garageEl.hidden && !GR.on) REPLAY.toggleReplay();
+  if ((e.code === 'KeyL' || (e.code === 'Escape' && isRP())) && running && !PHOTO?.fly && !PHOTO?.ph && garageEl.hidden && !GR.on) REPLAY.toggleReplay();
   if (!running && !SEL.on && !start.hidden && (e.code === 'KeyW' || e.code === 'Space')) start.click();
   if (e.code === 'KeyZ' && running && !PHOTO?.ph && !PHOTO?.fly && !isRP() && garageEl.hidden && !GR.on && mapEl.hidden) openSel(true);
 });
@@ -2232,9 +2236,17 @@ function extrasStep(dt, spd) {
 PHOTO = createPhoto({
   canvas, phEl: $('ph'), rpfEl: $('rpf'), scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH,
   AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop,
-  canOpen: () => running && !isRP() && garageEl.hidden && !GR.on && mapEl.hidden && setEl.hidden,
+  canOpen: () => running && garageEl.hidden && !GR.on && mapEl.hidden && setEl.hidden && (!isRP() || (REPLAY.setPause(true), REPLAY.state.pause)),   // en la repetición: la pausa y foto de ese instante
   isReplay: isRP,
 });
+// botones de la repetición (móvil): ◀ ▶ fotograma a fotograma (mantener = avanza seguido), pausa y foto de ese instante
+{
+  const rpc = $('rpc'); let hold = null;
+  const act = a => { if (a === 'b' || a === 'f') REPLAY.stepBy(a === 'b' ? -1 / 30 : 1 / 30); else if (a === 'p') REPLAY.setPause(); else if (a === 'ph') PHOTO.togglePhoto(true); };
+  rpc.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const a = b.dataset.a; act(a); AU.sfx('ui', 'click');
+    if (a === 'b' || a === 'f') { clearInterval(hold); let n = 0; hold = setInterval(() => { if (++n > 6) act(a); }, 40); } });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) rpc.addEventListener(ev, () => { clearInterval(hold); hold = null; });
+}
 
 // ================= AEROPUERTO (src/airport.js): segundo mapa, escena aparte (como CIRCUITOS) que se monta la primera vez que se elige =================
 const airGroup = new THREE.Group(); airGroup.visible = false; scene.add(airGroup);
@@ -2395,8 +2407,8 @@ function frame(now) {
   if (SEL.on) { physAcc = 0; prevP.ok = false; selStep(dt); }   // mapa del mundo: islas, cámara propia
   else if (running) {
     keysT += dt; const kf = keysT > 8; if (elKeys._f !== kf) { elKeys._f = kf; elKeys.classList.toggle('fade', kf); }
-    if (rp) { physAcc = 0; prevP.ok = false; REPLAY.replayStep(dt); }
-    else if (ph) { physAcc = 0; PHOTO.photoCam(dt); }   // modo foto: todo congelado
+    if (ph) { physAcc = 0; PHOTO.photoCam(dt); }   // modo foto: todo congelado (también sobre una repetición en pausa)
+    else if (rp) { physAcc = 0; prevP.ok = false; REPLAY.replayStep(dt); }
     else if (fly) { physAcc = 0; PHOTO.flyCam(dt); }   // modo volar (debug): coche congelado, cámara libre
     else if (hitstop > 0 && garageEl.hidden && !GR.on) { physAcc = 0; hitstop -= dt; }   // hitstop: todo congelado un instante
     else if (!mapEl.hidden || !setEl.hidden) { physAcc = 0; /* mapa o ajustes abiertos: pausa */ }
@@ -2426,7 +2438,7 @@ function frame(now) {
     if (RACE.cd <= 0) RACE.riv.update(rdt, { x: S.x, z: S.z, p: raceProg(), on: RACE.go !== null && !RACE.done });
     for (const f of RACE.R.anim) f(RACE.t, rdt, RACE.riv.list);   // lo que se mueve en el circuito (hipopótamos, ñus, globos, tranvía…)
   }
-  updParts(ph || (hitstop > 0 && !rp) ? 0 : RACE.slow > 0 ? dt * .3 : dt);
+  updParts(ph || (hitstop > 0 && !rp) || (rp && REPLAY.state.pause) ? 0 : RACE.slow > 0 ? dt * .3 : dt);
   carFx(dt);
   if (running) audioFrame(dt); else AU.idle();   // selector o pantalla de inicio: calla el mundo y suena el menú
   poolStep();

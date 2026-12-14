@@ -520,3 +520,11 @@ body.replay #rcd, body.replay #rlb, body.replay #rend { display: none; }
 #piezas figure { margin: 0; border: 2px solid var(--ink); background: #fff; }
 #piezas img { display: block; width: 100%; aspect-ratio: 8 / 5; }
 #piezas figcaption { padding: 2px 4px; text-transform: uppercase; }
+/* repetición: pausa, fotograma a fotograma y foto */
+#rp .lbl.on { animation: none; color: #fff; }
+#rp #rpc { position: absolute; left: 50%; bottom: calc(9vh + 40px); transform: translateX(-50%); display: flex; gap: 6px; pointer-events: auto; }
+#rp #rpc[hidden] { display: none; }
+#rp #rpc button { font: 400 13px/1 var(--font); padding: 10px 14px; border: 3px solid var(--ink); background: #fff; color: var(--ink); box-shadow: 3px 3px 0 var(--ink); touch-action: none; user-select: none; }
+#rp #rpc button:active { transform: translate(3px, 3px); box-shadow: none; }
+#rp #rpc button[data-a="ph"] { background: var(--red); color: #fff; }
+body.photo #rp { display: none; }

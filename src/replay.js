@@ -63,7 +63,16 @@ export function createReplay({ REC, FXL, canvas, camera, sky, post, pressed, V, 
       if (n === 0) { RP.side *= -1; RP.a += Math.PI; anchorAt(); } else RP.shot = 3;
     }
   }
+  // pausa (ESPACIO) y fotograma a fotograma (← →): para elegir el momento y sacar la foto (F)
+  function setPause(on = !RP.pause) { if (!RP || VREC) return; RP.pause = on; rpLabel(); }
+  function stepBy(d) {
+    if (!RP || VREC) return; RP.pause = true;
+    const t = clamp(RP.t + d, REC.first()[0], REC.last()[0]);
+    if (t < RP.t) { RP.i = 0; fxRewind(); }
+    RP.t = t; RP.cut = true; rpLabel();
+  }
   function replayStep(dt) {
+    if (RP.pause) dt = 0;
     RP.t += dt; RP.st += dt; RP.dt = dt;
     if (VREC) { if (RP.t > VREC.end) stopVideo(false); else rpLabel(); }
     if (RP.t > REC.last()[0]) { RP.t = REC.first()[0]; RP.i = 0; fxRewind(); newShot(); }
@@ -81,8 +90,10 @@ export function createReplay({ REC, FXL, canvas, camera, sky, post, pressed, V, 
   }
 
   function rpLabel() {
-    $('rpl').textContent = VREC ? '● GRABANDO ' + Math.round(clamp((RP.t - REC.first()[0]) / (VREC.end - REC.first()[0]), 0, 1) * 100) + '%' : '● REPETICIÓN';
-    $('rpx').innerHTML = VREC ? 'L · CANCELAR' : 'T · FILTRO &nbsp; V · GUARDAR VÍDEO &nbsp; L · SALIR';
+    $('rpl').textContent = VREC ? '● GRABANDO ' + Math.round(clamp((RP.t - REC.first()[0]) / (VREC.end - REC.first()[0]), 0, 1) * 100) + '%' : RP && RP.pause ? '❚❚ PAUSA · ' + (RP.t - REC.first()[0]).toFixed(2) + ' S' : '● REPETICIÓN';
+    $('rpl').classList.toggle('on', !!(RP && RP.pause));
+    $('rpx').innerHTML = VREC ? 'L · CANCELAR' : 'ESPACIO · PAUSA &nbsp; ← → · FOTOGRAMA &nbsp; F · FOTO &nbsp; T · FILTRO &nbsp; V · VÍDEO &nbsp; L · SALIR';
+    $('rpc').hidden = !!VREC; $('rpc').querySelector('[data-a="p"]').textContent = RP && RP.pause ? '▶ SEGUIR' : '❚❚ PAUSA';
   }
   function recVideo() {
     if (!RP || VREC) return;
@@ -101,7 +112,7 @@ export function createReplay({ REC, FXL, canvas, camera, sky, post, pressed, V, 
       a.download = `drift-flip-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.${ext}`;
       document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     };
-    RP.t = REC.first()[0]; RP.i = 0; RP.shot = -1; fxRewind(); newShot();
+    RP.t = REC.first()[0]; RP.i = 0; RP.shot = -1; RP.pause = false; fxRewind(); newShot();
     mr.start(250); AU.sfx('ui', 'save'); rpLabel();
   }
   function stopVideo(cancel) {
@@ -123,13 +134,13 @@ export function createReplay({ REC, FXL, canvas, camera, sky, post, pressed, V, 
       return;
     }
     if (REC.length < 30) return;
-    RP = { t: REC.first()[0], i: 0, shot: -1, st: 0, dt: 0, fi: 0 };
+    RP = { t: REC.first()[0], i: 0, shot: -1, st: 0, dt: 0, fi: 0, pause: false };
     fxRewind(); newShot(); document.body.classList.add('replay'); $('rp').hidden = false;
     rpLabel(); resetFilt(); setLook(homeLook()); AU.sfx('replayIn');
   }
 
   return {
     get state() { return RP; },
-    record, replayStep, toggleReplay, recVideo, stopVideo, rpLabel,
+    record, replayStep, toggleReplay, recVideo, stopVideo, rpLabel, setPause, stepBy,
   };
 }
