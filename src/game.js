@@ -479,7 +479,8 @@ function classFx(dt, spd, thr, slide) {
   if (cl === 'rally' && slide) for (let k = 0; k < 2; k++) { const wp = toWorld(k ? -.88 : .88, .1, -1.4);
     if (Math.random() < .6) spawn([0x8a6a44, 0x6a5034, 0xa88a5a][Math.random() * 3 | 0], wp, V(-fx * 5 + rnd(-3, 3), rnd(2, 5), -fz * 5 + rnd(-3, 3)), rnd(.4, .7), rnd(.08, .16), { g: 22 });
     if (Math.random() < .3) spawn(0xb8a07a, wp.setY(wp.y + .2), V(rnd(-1, 1), rnd(.5, 1.5), rnd(-1, 1)), rnd(.8, 1.2), rnd(.5, .9), { drag: 2, grow: true }); }
-  if (cl === 'deportivo' && CFX.thr && !thr && spd > 15) for (let i = 0; i < 6; i++) spawn([0xffffff, 0x8ad8f0, 0x3a8af0][i % 3], ex(), V(-fx * rnd(3, 6), rnd(0, 1), -fz * rnd(3, 6)), .18, .2, { basic: true });   // antidesfase al soltar gas
+  if (cl === 'deportivo' && CFX.thr && !thr && spd > 15) CFX.al = .25;   // antidesfase al soltar gas: llamaradas azules durante un cuarto de segundo
+  if (CFX.al > 0) { CFX.al -= dt; if (cl === 'deportivo') for (let i = 0; i < 3; i++) spawn([0xffffff, 0x8ad8f0, 0x3a8af0][i % 3], ex(), V(-fx * rnd(3, 6), rnd(0, 1), -fz * rnd(3, 6)), .25, .22, { basic: true }); }
   if (cl === 'clasico' && thr && S.grounded && spd < 10 && Math.random() < .15) spawn(0x9a9aa4, ex(), V(rnd(-.4, .4) - fx, rnd(.6, 1.2), rnd(-.4, .4) - fz), 1.2, .35, { drag: 1, grow: true });   // humito de carburador
   if (CAR.cfg.escape === 'burbujas' && Math.random() < dt * 8) spawn(0xd8f4ff, ex(), V(rnd(-1, 1) - fx * 1.5, rnd(.5, 1.5), rnd(-1, 1) - fz * 1.5), rnd(1.5, 2.5), rnd(.15, .3), { g: -.6, drag: 1.2, basic: true });
   CFX.thr = thr;
@@ -2437,5 +2438,21 @@ function frame(now) {
 requestAnimationFrame(frame);
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
   window.__dbg = { MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED };
+}
+// ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
+if (/[?&]piezas/.test(location.search)) {
+  closeSel(); selFirst = false; start.hidden = true;
+  const pv = document.createElement('div'); pv.id = 'piezas'; document.body.append(pv);
+  let job = 0;
+  const show = cl => {
+    const P = CLASES[cl].p, my = ++job, todo = [];
+    pv.innerHTML = '<div class="hd"><h2>PIEZAS</h2>' + Object.keys(CLASES).map(c => `<button data-c="${c}"${c === cl ? ' class="on"' : ''}>${CLASES[c].label}</button>`).join('') + '</div>'
+      + Object.entries(P).filter(([, l]) => l && l.length > 1).map(([k, l]) => `<h3>${k}</h3><div class="g">` + l.map(v => { todo.push({ clase: cl, ...CLASES[cl].base, [k]: v }); return `<figure><img alt="" data-i="${todo.length - 1}"><figcaption>${v}</figcaption></figure>`; }).join('') + '</div>').join('');
+    const imgs = pv.querySelectorAll('img[data-i]'); let i = 0;
+    const step = () => { if (my !== job) return; for (const t = performance.now(); i < todo.length && performance.now() - t < 12; i++) imgs[i].src = snapCar(todo[i]); if (i < todo.length) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  };
+  pv.addEventListener('click', e => { const c = e.target.closest('[data-c]'); if (c) show(c.dataset.c); });
+  show(new URLSearchParams(location.search).get('piezas') || 'deportivo');
 }
 if (/[?&]autotest/.test(location.search)) { closeSel(); selFirst = false; running = true; start.hidden = true; ATS.begin(); }

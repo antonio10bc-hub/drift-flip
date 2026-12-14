@@ -1108,7 +1108,15 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   // ---- submenú MIS COCHES: tarjetas con miniatura; clic para ponértelo, otro clic para quitarlo ----
   const sub = document.createElement('div'); sub.id = 'mycars'; sub.className = 'hud box'; sub.hidden = true;
   document.body.append(sub);
-  const thumbs = new Map(), thumb = cfg => { const k = JSON.stringify(cfg); if (!thumbs.has(k)) { if (thumbs.size > 60) thumbs.clear(); thumbs.set(k, snap ? snap(cfg) : ''); } return thumbs.get(k); };
+  // miniaturas: se cachean, y las que faltan se hacen de una en una (una por fotograma) para que abrir MIS COCHES no dé un tirón
+  const thumbs = new Map(), wait = new Map(); let pumping = false;
+  const thumb = cfg => { const k = JSON.stringify(cfg); if (thumbs.has(k)) return `src="${thumbs.get(k)}"`; if (!wait.has(k)) wait.set(k, cfg); return `data-tk="${encodeURIComponent(k)}"`; };
+  const pump = () => {
+    const [k, cfg] = wait.entries().next().value || []; if (!k || sub.hidden) { pumping = false; return; }
+    wait.delete(k); if (thumbs.size > 60) thumbs.clear(); thumbs.set(k, snap ? snap(cfg) : '');
+    for (const im of sub.querySelectorAll('img[data-tk]')) if (decodeURIComponent(im.dataset.tk) === k) { im.src = thumbs.get(k); im.removeAttribute('data-tk'); }
+    if (wait.size) requestAnimationFrame(pump); else pumping = false;
+  };
   let sel = null, prevCfg = null, copied = false;   // tarjeta puesta y coche que llevabas antes de elegirla
   const same = (a, b) => a.clase === b.clase && ORDER.every(k => a[k] === b[k]);
   const renderSub = () => {
@@ -1117,10 +1125,11 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     sub.innerHTML = '<h2>MIS COCHES <button data-close="1">✕</button></h2>'
       + '<div class="sv"><input id="gname" maxlength="18" placeholder="NOMBRE DEL COCHE ACTUAL" autocomplete="off"><button data-save="1">GUARDAR</button></div>'
       + `<div class="sv cd"><input id="gcode" placeholder="PEGA AQUÍ UN CÓDIGO DF-…" autocomplete="off" spellcheck="false"><button data-load="1">CARGAR</button><button data-copy="1">${copied ? '¡COPIADO!' : 'COPIAR EL MÍO'}</button></div>`
-      + (presets.length ? '<div class="g">' + presets.map((p, i) => `<div class="c${i === sel ? ' on' : ''}" data-pick="${i}"><img alt="" src="${thumb(p.cfg)}"><b class="cls">${CLASES[p.cfg.clase].label}</b><span>${esc(p.name)}</span><button class="x" data-del="${i}" title="Borrar">✕</button></div>`).join('') + '</div>'
+      + (presets.length ? '<div class="g">' + presets.map((p, i) => `<div class="c${i === sel ? ' on' : ''}" data-pick="${i}"><img alt="" ${thumb(p.cfg)}><b class="cls">${CLASES[p.cfg.clase].label}</b><span>${esc(p.name)}</span><button class="x" data-del="${i}" title="Borrar">✕</button></div>`).join('') + '</div>'
         : '<p>AÚN NO HAS GUARDADO NINGUNO: MONTA UN COCHE Y PULSA GUARDAR</p>')
-      + '<h3>DE FÁBRICA</h3><div class="g">' + FACTORY.map((p, i) => `<div class="c f${same(p.cfg, C.cfg) ? ' on' : ''}" data-fab="${i}"><img alt="" src="${thumb(p.cfg)}"><b class="cls">${CLASES[p.cfg.clase].label}</b><span>${esc(p.name)}</span></div>`).join('') + '</div>'
+      + '<h3>DE FÁBRICA</h3><div class="g">' + FACTORY.map((p, i) => `<div class="c f${same(p.cfg, C.cfg) ? ' on' : ''}" data-fab="${i}"><img alt="" ${thumb(p.cfg)}><b class="cls">${CLASES[p.cfg.clase].label}</b><span>${esc(p.name)}</span></div>`).join('') + '</div>'
       + '<p>CLIC EN UN COCHE PARA PONÉRTELO · OTRO CLIC PARA QUITARLO</p>';
+    if (wait.size && !pumping) { pumping = true; requestAnimationFrame(pump); }
   };
   sub.addEventListener('click', e => {
     const t = e.target, d = (t.closest('button') || t.closest('[data-pick]') || t.closest('[data-fab]') || {}).dataset; if (!d) return;
