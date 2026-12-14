@@ -114,7 +114,10 @@ body.replay .hud { display: none !important; }
 #ph .pb { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 10px; pointer-events: auto; }
 #ph button { font: 400 14px/1 var(--font); padding: 12px 16px; background: #fff; color: var(--ink); cursor: pointer; touch-action: manipulation; }
 #ph button[data-a=snap] { background: var(--red); color: #fff; }
-#ph .ht { position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top, 0px)); transform: translateX(-50%); color: #fff; font-size: 11px; white-space: nowrap; }
+#ph .pt { position: absolute; left: 50%; bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 58px); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(96vw, 640px); pointer-events: auto; }
+#ph .pt button { font-size: 11px; padding: 9px 11px; }
+#ph .pt button.on { background: var(--ink); color: #fff; }
+#ph .ht { position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top, 0px)); transform: translateX(-50%); color: #fff; font-size: 11px; text-align: center; width: min(94vw, 900px); line-height: 1.5; }
 #ph.fl::after { content: ''; position: absolute; inset: 0; background: #fff; animation: phf .35s ease-out forwards; }
 @keyframes phf { from { opacity: .9; } to { opacity: 0; } }
 body.photo .hud, body.photo #tc { display: none !important; }

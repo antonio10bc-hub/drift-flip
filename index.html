@@ -25,7 +25,7 @@
 <div class="hud" id="bal" hidden><i id="balN"></i></div>
 <div class="hud" id="combo" hidden><div class="l" id="comboL"></div><div class="n"><span id="comboN"></span><b id="mult"></b></div></div>
 <div class="hud" id="keys"><span><b>W</b> ACELERAR</span><span><b>A D</b> GIRAR</span><span><b>ESPACIO</b> FRENO DE MANO</span><span><b>Q E</b> SALTO Y TRUCOS</span><span><b>A/W/D + Q/E</b> OTROS TRUCOS</span><span><b>S</b> FRENAR</span><span><b>S+W</b> MANUAL</span><span><b>L</b> REPETICIÓN</span><span><b>F</b> FOTO</span><span><b>O</b> REINICIAR PIEZA</span><span><b>TAB</b> MAPA</span><span><b>Z</b> MUNDO</span><span><b>P</b> REINICIAR</span><span><b>M</b> SONIDO (OFF)</span><span><b>G</b> TALLER</span><span><b>B</b> CLAXON</span><span><b>C</b> AJUSTES</span><span><b>H</b> OCULTAR TECLAS</span></div>
-<div id="ph" hidden><div class="ht">MODO FOTO · ARRASTRA PARA GIRAR · RUEDA O PELLIZCO: ZOOM · Q/E ALTURA</div><div class="pb"><button data-a="filt" data-filt>FILTRO · PASTEL DE MAÑANA</button><button data-a="snap"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h3l1.5-2h3L11 5h3v8H2z"/><circle cx="8" cy="9" r="2.5"/></svg>GUARDAR</button><button data-a="x"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>SALIR</button></div></div>
+<div id="ph" hidden><div class="ht">MODO FOTO · ARRASTRA PARA GIRAR · RUEDA O PELLIZCO: ZOOM · Q/E ALTURA · 1-4 ÁNGULO · G ESTUDIO · B DESENFOQUE · O OJO DE PEZ</div><div class="pt"><button data-a="ang">ÁNGULO</button><button data-a="std">ESTUDIO · NO</button><button data-a="dof">DESENFOQUE · NO</button><button data-a="fish">OJO DE PEZ · NO</button></div><div class="pb"><button data-a="filt" data-filt>FILTRO · PASTEL DE MAÑANA</button><button data-a="snap"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h3l1.5-2h3L11 5h3v8H2z"/><circle cx="8" cy="9" r="2.5"/></svg>GUARDAR</button><button data-a="x"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>SALIR</button></div></div>
 <div class="hud" id="mm"><canvas id="mmc" width="160" height="160"></canvas><div id="mmt"></div><div id="zn"></div></div>
 <div id="map" hidden><div><h2>MAPA</h2><div class="mg"><canvas id="mapc" width="420" height="480"></canvas><div><div id="mapl"></div><p class="mh">1-5 O CLIC: IR A LA ENTRADA DE LA ZONA<br>Z · MAPA DEL MUNDO · TAB · CERRAR</p></div></div></div></div>
 <div id="set" hidden><div><h2>AJUSTES</h2>
@@ -42,6 +42,7 @@
   <label>DISTANCIA CÁMARA<input type="range" data-k="camD" min="70" max="150" step="5"><output></output></label>
   <label>ALTURA CÁMARA<input type="range" data-k="camH" min="50" max="180" step="5"><output></output></label>
   <label>CAMPO DE VISIÓN<input type="range" data-k="fov" min="-15" max="20" step="1"><output></output></label>
+  <label>OJO DE PEZ<input type="range" data-k="fish" min="0" max="100" step="10"><output></output></label>
   <label>VIBRACIÓN CÁMARA<input type="range" data-k="shake" min="0" max="100" step="10"><output></output></label>
   <div class="sb"><button id="setR">RESTABLECER</button><span>M · SONIDO ON/OFF &nbsp; C · CERRAR</span><button id="setX">CERRAR</button></div>
 </div></div>

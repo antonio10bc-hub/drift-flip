@@ -55,19 +55,32 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       tDiffuse: F(target.texture), tDepth: F(target.depthTexture), uTex: F(new THREE.Vector2(1, 1)), uNear: F(.3), uFar: F(2000), uInk: F(new THREE.Color(INK)),
       uSat: F(1.06), uVig: F(.28), uVig2: F(0), uCon: F(.18), uLift: F(0), uBloom: F(.07), uInkA: F(.85), uInkW: F(1),
       uTime: F(0), uWet: F(0), uRain: F(0), uInkFar: F(1), uSh: V3(.9, .92, 1.06), uHi: V3(1.03, 1.01, .98),
+      uFish: F(0), uFishA: F(1), uAsp: F(1), uDof: F(0), uFocus: F(.1),
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
     fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 uTex; uniform float uNear, uFar, uSat, uVig, uVig2; uniform vec3 uInk; varying vec2 vUv;
-    uniform float uCon, uLift, uBloom, uInkA, uInkW, uTime, uWet, uRain, uInkFar; uniform vec3 uSh, uHi;
-    float iz(vec2 o){ float z = texture2D(tDepth, vUv + o * uTex).r * 2. - 1.; return ((uFar + uNear) - z * (uFar - uNear)) / (2. * uFar * uNear); }
-    vec3 hot(vec2 o){ vec3 c = texture2D(tDiffuse, vUv + o * uTex).rgb; float mx = max(c.r, max(c.g, c.b)), ch = mx - min(c.r, min(c.g, c.b));
+    uniform float uCon, uLift, uBloom, uInkA, uInkW, uTime, uWet, uRain, uInkFar, uFish, uFishA, uAsp, uDof, uFocus; uniform vec3 uSh, uHi;
+    vec2 U;   // coordenada de lectura (deformada por el ojo de pez)
+    float iz(vec2 o){ float z = texture2D(tDepth, U + o * uTex).r * 2. - 1.; return ((uFar + uNear) - z * (uFar - uNear)) / (2. * uFar * uNear); }
+    vec3 hot(vec2 o){ vec3 c = texture2D(tDiffuse, U + o * uTex).rgb; float mx = max(c.r, max(c.g, c.b)), ch = mx - min(c.r, min(c.g, c.b));
       if (mx <= .55 || ch <= .25) return vec3(0.);
       float z = iz(o);
       return c * smoothstep(.55, .95, mx) * smoothstep(.25, .6, ch) * step(.0025, z) * (.4 + .6 * smoothstep(1. / 260., 1. / 90., z)); }
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
-    void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; vec2 P = gl_FragCoord.xy;
+    void main(){ U = vUv; float fr = 0.;
+      if (uFish > 0.) {   // ojo de pez equidistante: el radio de salida es el ángulo; se lee de la imagen recta en tan(ángulo)
+        vec2 d = (vUv - .5) * vec2(uAsp, 1.); float R = length(vec2(uAsp, 1.)) * .5, r = length(d) / R; fr = r;
+        float rs = tan(r * uFishA) / tan(uFishA); U = mix(vUv, .5 + d / vec2(uAsp, 1.) * (r > 0. ? rs / r : 1.), uFish); }
+      vec3 c = texture2D(tDiffuse, U).rgb; vec2 P = gl_FragCoord.xy;
       float w = iz(vec2(0.)), k = uInkW, lap = iz(vec2(k,0.)) + iz(vec2(-k,0.)) + iz(vec2(0.,k)) + iz(vec2(0.,-k)) - 4. * w;
       float e = smoothstep(.08, .18, -lap / w) * (1. - smoothstep(60. * uInkFar, 260. * uInkFar, 1. / w));
+      if (uDof > 0.) {   // profundidad de campo: desenfoque según lo lejos que esté cada punto del plano enfocado (el coche)
+        float cc = clamp(abs(1. - w / uFocus) * 1.4, 0., 1.); e *= 1. - cc;
+        if (cc > .02) { vec3 acc = c; float ws = 1.;
+          for (int i = 0; i < 20; i++) { float a = float(i) * 2.39996, rr = sqrt((float(i) + .5) / 20.) * uDof * cc; vec2 o = vec2(cos(a), sin(a)) * rr, q = U + o * uTex;
+            float zq = texture2D(tDepth, q).r * 2. - 1., wq = ((uFar + uNear) - zq * (uFar - uNear)) / (2. * uFar * uNear), cq = clamp(abs(1. - wq / uFocus) * 1.4, 0., 1.);
+            float wt = clamp(cq * uDof - rr + 1., 0., 1.); acc += texture2D(tDiffuse, q).rgb * wt; ws += wt; }
+          c = acc / ws; } }
       if (uWet > 0.) {
         float gy = iz(vec2(0., 1.)) - iz(vec2(0., -1.)), fl = smoothstep(.004, .012, -gy / w) * step(.0025, w) * (1. - smoothstep(.2, .5, dot(c, vec3(.299,.587,.114))));
         if (fl > .001) {
@@ -88,7 +101,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       c = mix(c, uInk, e * uInkA);
       if (uRain > 0.) { float col = floor((P.x + P.y * .22) / 3.), s = h(vec2(col, floor((P.y + uTime * 520. + h(vec2(col, 7.)) * 900.) / 16.)));
         c = mix(c, vec3(.72, .8, .92), step(.988, s) * .35 * uRain); }
-      vec2 d = vUv - .5; c *= 1. - (uVig + uVig2) * smoothstep(.28, .75, dot(d, d) * 2.2); gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }`,
+      vec2 d = vUv - .5; c *= 1. - (uVig + uVig2) * smoothstep(.28, .75, dot(d, d) * 2.2); c *= 1. - uFish * .55 * smoothstep(.82, 1.02, fr); gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }`,
     depthTest: false, depthWrite: false,
   });
 
@@ -105,7 +118,8 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
 
   function present() {
     onBeforeRender?.();
-    post.uniforms.uTime.value = performance.now() / 1000;
+    const u = post.uniforms; u.uTime.value = performance.now() / 1000;
+    if (u.uFish.value > 0) { u.uAsp.value = camera.aspect; u.uFishA.value = Math.min(1.45, Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.hypot(camera.aspect, 1))); }
     gl.setRenderTarget(target); gl.render(scene, camera);
     quad.material = post; gl.setRenderTarget(graded); gl.render(postScene, postCam);
     quad.material = blit; gl.setRenderTarget(null); gl.render(postScene, postCam);

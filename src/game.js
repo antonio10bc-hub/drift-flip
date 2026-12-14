@@ -421,7 +421,23 @@ const CAR = makeCar(part), { car, tilt, inner, body, wheels, tailM, headM, tipL,
 // el foco existe siempre (intensidad 0 de día): así no cambia el número de luces y no se recompilan los shaders al cambiar de estilo
 const headL = new THREE.SpotLight(0xfff0d0, 0, 48, .5, .3, 0); headL.position.set(0, 1.05, 2.1); headL.target.position.set(0, -.4, 16); body.add(headL, headL.target);   // va con la carrocería: alumbra hacia donde mira el coche, también en el aire
 let TAIL_REST = 0x9a1a28; const TAIL_BRK = 0xff3040;   // piloto trasero en reposo (más vivo de noche) y al frenar
-const tailSet = brk => tailM.color.setHex(brk ? TAIL_BRK : TAIL_REST);
+// halos (faros, pilotos, freno y marcha atrás) y haz de los faros en el suelo de noche
+const beamTex = (() => { const W = 32, H = 64, d = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = y / (H - 1), hw = .12 + .88 * v, u = Math.abs(x + .5 - W / 2) / (W / 2), i = (y * W + x) * 4;
+    d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = Math.round(255 * Math.max(0, 1 - u / hw) ** .8 * (1 - v) ** 1.4 * Math.min(1, v * 6)); }
+  const t = new THREE.DataTexture(d, W, H); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
+const beam = new THREE.Mesh(new THREE.PlaneGeometry(9, 16).rotateX(-Math.PI / 2).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: beamTex, color: 0xffe6b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+beam.position.z = 10; beam.visible = false; car.add(beam);
+const tailSet = (brk, rev = false, gy = null) => {
+  tailM.color.setHex(brk ? TAIL_BRK : TAIL_REST);
+  const H = CAR.halo; if (!H) return;
+  const n = LIGHT_C ? clamp(LIGHT_C.head[1] / 1.5, 0, 1) : 0;
+  for (const sp of H.h) { sp.material.opacity = .1 + .65 * n; sp.material.color.setHex(0xfff0c8).multiply(_tint); }
+  for (const sp of H.t) { sp.material.opacity = brk ? .9 : .06 + .4 * n; sp.scale.setScalar(sp.userData.s * (brk ? 1.3 : 1)); }
+  for (const sp of H.r) sp.material.opacity = rev ? .85 : 0;
+  beam.visible = n > 0 && gy != null && car.position.y - gy < 1.6;
+  if (beam.visible) { beam.material.opacity = .3 * n; beam.material.color.setHex(0xffe6b0).multiply(_tint); beam.position.y = gy - car.position.y + .06; }
+};
 const LAMPS = CITY.brk.list.filter(o => o.lamp);
 const poolTex = (() => { const N = 32, d = new Uint8Array(N * N * 4);   // charco por anillos (como el sombreado toon): centro, medio y borde
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot(x + .5 - N / 2, y + .5 - N / 2) / (N / 2), i = (y * N + x) * 4;
@@ -556,7 +572,14 @@ function platFor(cl) {
     for (let i = 0; i < 10; i++) part(g, .3, .02, .3, 0xf4f4ec, rnd(-2.6, 2.6), .01, rnd(-2.6, 2.6), false); }
   return (platCache[cl] = g);
 }
-const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.7), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: .32, depthWrite: false }));
+// sombra suave: mancha redondeada que se difumina en el borde, más oscura bajo las ruedas
+const shadowTex = (() => { const W = 32, H = 64, d = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = (x + .5) / W * 2 - 1, v = (y + .5) / H * 2 - 1, i = (y * W + x) * 4;
+    let a = Math.max(0, Math.min(1, (1 - (u ** 4 + v ** 4) ** .25) / .35)) * .7;
+    for (const [wu, wv] of [[.72, .6], [-.72, .6], [.72, -.6], [-.72, -.6]]) a += .45 * Math.max(0, 1 - Math.hypot((u - wu) * 1.6, (v - wv) * 3.2) / .5);
+    d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = Math.round(255 * Math.min(1, a)); }
+  const t = new THREE.DataTexture(d, W, H); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.1), new THREE.MeshBasicMaterial({ color: INK, map: shadowTex, transparent: true, opacity: .5, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 
 // ---------- partículas instanciadas y marcas de neumático (src/particles.js) ----------
@@ -633,7 +656,7 @@ const NF = new Intl.NumberFormat('es-ES'), fmt = n => NF.format(Math.round(n)); 
 const setTxt = (el, t) => { if (el._t !== t) { el._t = t; el.textContent = t; } }, setSty = (el, k, v) => { const c = el._s || (el._s = {}); if (c[k] !== v) { c[k] = v; el.style[k] = v; } };
 // récords guardados en el navegador: mejor puntuación de sesión y mejor combo
 // ---------- ajustes (C): volumen por canal, sensibilidad y cámara; guardados en localStorage ----------
-const SET_DEF = { gen: 100, eng: 100, sfx: 100, amb: 100, mus: 100, sens: 100, camD: 100, camH: 100, fov: 0, shake: 100 };
+const SET_DEF = { gen: 100, eng: 100, sfx: 100, amb: 100, mus: 100, sens: 100, camD: 100, camH: 100, fov: 0, shake: 100, fish: 0 };
 const SET = (() => { try { return Object.assign({}, SET_DEF, JSON.parse(localStorage.getItem('driftflip.ajustes'))); } catch (e) { return Object.assign({}, SET_DEF); } })();
 function applySet() { AU.setVol({ gen: SET.gen / 100, eng: SET.eng / 100, sfx: SET.sfx / 100, amb: SET.amb / 100, mus: SET.mus / 100 }); try { localStorage.setItem('driftflip.ajustes', JSON.stringify(SET)); } catch (e) {} }
 applySet();
@@ -1138,8 +1161,8 @@ function step(dt) {
   const aF = (vf - S.prevVf) / Math.max(dt, 1e-3); S.prevVf = vf;
   let pT;
   if (S.vflip) { const p = clamp(S.vflip.t / S.vflip.dur, 0, 1); pT = -(1 - 2 * p) * 1.25; }
-  else pT = S.lip ? .45 : S.manual ? -.3 : S.grounded ? clamp(-aF * .006, -.1, .1) : S.grind ? S.grind.axle * .09 : S.chute ? Math.sin(S.chute.t * 1.7 + 1) * .06 : clamp(-Math.atan2(S.vy, Math.max(spd, 5)) * .5, -.4, .4);
-  const lT = S.grind ? S.grind.bal * .45 + Math.sin(performance.now() / 120) * .03 : S.manual ? S.manual.bal * .3 : S.lip ? S.lip.bal * .35 : S.grounded ? clamp(S.w * vf * .005 + (S.drifting ? -Math.sign(vl) * .06 : 0), -.14, .14) : S.chute ? Math.sin(S.chute.t * 2.3 + 1) * -.08 : 0;
+  else pT = S.lip ? .45 : S.manual ? -.3 : S.grounded ? clamp(-aF * .011, -.13, .13) : S.grind ? S.grind.axle * .09 : S.chute ? Math.sin(S.chute.t * 1.7 + 1) * .06 : clamp(-Math.atan2(S.vy, Math.max(spd, 5)) * .5, -.4, .4);
+  const lT = S.grind ? S.grind.bal * .45 + Math.sin(performance.now() / 120) * .03 : S.manual ? S.manual.bal * .3 : S.lip ? S.lip.bal * .35 : S.grounded ? clamp(S.w * vf * .008 + (S.drifting ? -Math.sign(vl) * .07 : 0), -.18, .18) : S.chute ? Math.sin(S.chute.t * 2.3 + 1) * -.08 : 0;
   const CF = CAR.fx;   // cada clase se mueve a su manera (solo lo visual): el truck se mece, el deportivo va duro, las rarezas son de gelatina
   S.pitchV += (CF.k * (pT - S.pitch) - CF.c * S.pitchV) * dt; S.pitch += S.pitchV * dt;
   S.leanV += (CF.k * (lT - S.lean) - CF.c * S.leanV) * dt; S.lean += S.leanV * dt;
@@ -1225,12 +1248,12 @@ function step(dt) {
   if (S.trick) { const p = S.trick.done ? 1 : clamp(S.trick.t / S.trick.T.dur, 0, 1), e = (1 - (1 - p) ** 2.4) * TAU, T = S.trick.T; tR = (T.roll || 0) * e; tP = (T.pitch || 0) * e; tY = (T.yaw || 0) * e; }
   tilt.rotation.set(S.pitch - S.surfP + tP, tY, S.lean + S.surfR + tR + S.wallRoll);
   body.scale.set(1 + S.comp * .5, 1 - S.comp, 1 + S.comp * .25); body.position.y = -S.comp * .2;
-  { const CF = CAR.fx; body.rotation.set(S.pitch * CF.roll * .6, 0, S.lean * CF.roll);   // la carrocería se mece sobre las ruedas
+  { const CF = CAR.fx; body.rotation.set(S.pitch * Math.max(.45, CF.roll) * .7, 0, S.lean * Math.max(.4, CF.roll));   // la carrocería se mece sobre las ruedas
     if (CF.bob && S.grounded) body.position.y += Math.abs(Math.sin(simT * 13)) * CF.bob * clamp(spd / 20, 0, 1); }
   for (const w of wheels) { w.sp.rotation.x += (S.grind ? 0 : vf) * dt / .36; if (w.front) w.piv.rotation.y = S.sSm * .45; }
-  tailSet(brk || hb);
+  tailSet(brk || hb, vf < -.5, groundH(S.x, S.z, S.y + .6));
   S.chV += (((S.chute ? 1 : 0) - S.chK) * (S.chute ? 160 : 90) - (S.chute ? 9 : 16) * S.chV) * dt; S.chK = Math.max(0, S.chK + S.chV * dt); chuteVis(S.chK, S.chute ? S.chute.t : 0);
-  const sh = groundH(S.x, S.z, S.y + .6); shadow.position.set(S.x, sh + .05, S.z); shadow.rotation.z = S.yaw; const hk = clamp(1 - (S.y - sh) / 12, .3, 1); shadow.scale.setScalar(.7 + hk * .3); shadow.material.opacity = .32 * hk;
+  const sh = groundH(S.x, S.z, S.y + .6); shadow.position.set(S.x, sh + .05, S.z); shadow.rotation.z = S.yaw; const hk = clamp(1 - (S.y - sh) / 12, .3, 1); shadow.scale.setScalar(.7 + hk * .3); shadow.material.opacity = .5 * hk;
 
   // ---- cámara ----
   const velYaw = spd > 3 ? Math.atan2(S.vx, S.vz) : S.yaw;
@@ -1270,7 +1293,7 @@ function step(dt) {
   const tr = S.trauma * S.trauma * SET.shake / 100;
   camera.position.copy(camPos).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(tr * .6));
   camera.lookAt(camLook); camera.rotateZ(rnd(-1, 1) * tr * .05 + (S.trick && S.trick.T.roll && !S.trick.done ? -S.trick.T.roll * Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) * .08 : 0));
-  const fov = clamp(60 + SET.fov + Math.min(spd, 60) * .26 + (S.boost > 0 ? (S.boostL === 2 ? 15 : S.boostL === 1 ? 11 : 7) : 0), 45, 92 + SET.fov); camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
+  const fov = clamp(60 + SET.fov + SET.fish * .35 + Math.min(spd, 60) * .26 + (S.boost > 0 ? (S.boostL === 2 ? 15 : S.boostL === 1 ? 11 : 7) : 0), 45, 92 + SET.fov + SET.fish * .35); camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
   post.uniforms.uVig.value = .28 + (S.boost > 0 ? (S.boostL ? .4 : .25) : 0) + clamp((spd - 30) / 40, 0, .15);
   sky.position.copy(camera.position);
 
@@ -1989,7 +2012,7 @@ circEl.addEventListener('click', e => {
 let last = performance.now(), running = false, keysT = 0;
 const start = $('start'), elKeys = $('keys');
 // ---------- menú de ajustes ----------
-const setEl = $('set'), fmtSet = (k, v) => k === 'fov' ? (v > 0 ? '+' : '') + v + '°' : v + '%';
+const setEl = $('set'), fmtSet = (k, v) => k === 'fish' ? (v ? v + '%' : 'NO') : k === 'fov' ? (v > 0 ? '+' : '') + v + '°' : v + '%';
 function syncSet() { $('setLook').textContent = lookCtl.name; for (const i of setEl.querySelectorAll('input')) { i.value = SET[i.dataset.k]; i.nextElementSibling.textContent = fmtSet(i.dataset.k, SET[i.dataset.k]); } }
 function toggleSet(on = setEl.hidden) { setEl.hidden = !on; if (on) syncSet(); for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }
 setEl.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; SET[k] = +e.target.value; e.target.nextElementSibling.textContent = fmtSet(k, SET[k]); applySet(); });
@@ -2058,13 +2081,14 @@ function garageStep(dt) {
   car.position.set(S.x, S.y + GR.lift + bob, S.z); car.rotation.y = S.yaw + (hb ? S.sSm * .35 : 0);
   const pl = platFor(CAR.cfg.clase); if (PLAT.children[0] !== pl) { PLAT.clear(); PLAT.add(pl); } PLAT.visible = true; PLAT.position.copy(car.position); PLAT.rotation.y = S.yaw;
   tilt.rotation.set(S.pitch + tP, tY, S.lean + tR); body.scale.set(1, 1, 1); body.position.y = 0; body.rotation.set(0, 0, 0);
-  for (const w of wheels) { w.sp.rotation.x += GR.spin * dt / .36; if (w.front) w.piv.rotation.y = S.sSm * .45; }
-  tailSet(brk || hb);
+  GR.st = (GR.st ?? .65) + ((sIn || .65) - (GR.st ?? .65)) * Math.min(1, dt * 7);   // ruedas giradas en reposo: pose de catálogo
+  for (const w of wheels) { w.sp.rotation.x += GR.spin * dt / .36; if (w.front) w.piv.rotation.y = GR.st * .45; }
+  tailSet(brk || hb, brk && GR.spin < -1, null);
   const fx = Math.sin(car.rotation.y), fz = Math.cos(car.rotation.y);
   if (thr && GR.spin > 25) for (const ex of [exL, exR]) spawn(flamePal(CAR.cfg, [0xffffff, 0xffe070, 0xff8a20])[Math.random() * 3 | 0], ex.getWorldPosition(V()), V(-fx * 8 + rnd(-1, 1), rnd(0, 1.5), -fz * 8 + rnd(-1, 1)), .15, rnd(.2, .4), { basic: true });
   if (hb && GR.spin > 4) for (const k of [1, -1]) if (Math.random() < .5) spawn(smokeColor(CAR.cfg, smokeCols), toWorld(k * .88, -GR.lift - bob, -1.4).setY(S.y + GR.lift + bob + .1), V(rnd(-1, 1) - fx * 2, rnd(.5, 1.5), rnd(-1, 1) - fz * 2), rnd(.5, .8), rnd(.3, .55), { drag: 1.5, grow: true });
   if (GR.trick) for (const tp of [tipL, tipR]) spawn(0xf4f4ff, tp.getWorldPosition(V()), V(), .35, .22, { basic: true });
-  const sh = groundH(S.x, S.z, S.y + .6); shadow.position.set(S.x, sh + .05, S.z); shadow.rotation.z = car.rotation.y; shadow.scale.setScalar(.9 + bob); shadow.material.opacity = .45;
+  const sh = groundH(S.x, S.z, S.y + .6); shadow.position.set(S.x, sh + .05, S.z); shadow.rotation.z = car.rotation.y; shadow.scale.setScalar(.9 + bob); shadow.material.opacity = .62;
   const c = V(S.x, S.y + GR.lift * .55 + .6, S.z), d = GR.dist * Math.cos(GR.pitch);
   const cp = c.clone().add(V(Math.sin(GR.yaw) * d, Math.sin(GR.pitch) * GR.dist, Math.cos(GR.yaw) * d));
   cp.y = Math.max(cp.y, groundH(cp.x, cp.z, cp.y) + .5);
@@ -2233,11 +2257,38 @@ function extrasStep(dt, spd) {
 }
 
 // ---------- modo foto (F) y modo volar (N) (src/photo.js) ----------
+// ---- estudio del modo foto: esconde el mundo; fondo liso, suelo que se difumina y reflejo del coche (copia invertida) ----
+const STUDIO = new THREE.Group(); STUDIO.visible = false; scene.add(STUDIO);
+const STD_COL = [[0xeceef4, 0xd4d6e0], [0x14141c, 0x0a0a10], [0xd83a4a, 0xa82434], [0x3a64c8, 0x2a4898], [0x8ee0c4, 0x62b89c]];
+const stdFloor = new THREE.Mesh(new THREE.CircleGeometry(14, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .78, depthWrite: false, fog: false }));
+STUDIO.add(stdFloor);
+let stdMirror = null, stdSave = null;
+function studio(i) {
+  if (i < 0) {   // fuera: todo como estaba
+    if (!stdSave) return;
+    for (const [o, v] of stdSave.vis) o.visible = v;
+    scene.background = stdSave.bg; scene.fog.near = stdSave.fn; scene.fog.far = stdSave.ff;
+    if (stdMirror) { stdMirror.removeFromParent(); stdMirror = null; }
+    STUDIO.visible = false; stdSave = null; return;
+  }
+  if (!stdSave) {
+    stdSave = { vis: [], bg: scene.background, fn: scene.fog.near, ff: scene.fog.far };
+    for (const o of scene.children) if (o !== car && o !== shadow && o !== STUDIO && !o.isLight && !(o.parent?.isLight)) { stdSave.vis.push([o, o.visible]); o.visible = false; }
+    scene.fog.near = 1e5; scene.fog.far = 2e5;
+    const gy = groundH(car.position.x, car.position.z, car.position.y + .6);
+    STUDIO.position.set(car.position.x, gy + .02, car.position.z); STUDIO.visible = true;
+    stdMirror = car.clone(true); stdMirror.matrixAutoUpdate = false; car.updateMatrixWorld(true);
+    stdMirror.matrix.makeScale(1, -1, 1).setPosition(0, 2 * (gy + .02), 0).multiply(car.matrixWorld);   // reflejo respecto al suelo del estudio
+    stdMirror.traverse(o => { if (o.isSprite) o.visible = false; }); stdMirror.children.forEach(c => c.material === beam.material && (c.visible = false));
+    scene.add(stdMirror);
+  }
+  const [bg, fl] = STD_COL[i % STD_COL.length]; scene.background = new THREE.Color(bg); stdFloor.material.color.setHex(fl);
+}
 PHOTO = createPhoto({
   canvas, phEl: $('ph'), rpfEl: $('rpf'), scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH,
   AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop,
   canOpen: () => running && garageEl.hidden && !GR.on && mapEl.hidden && setEl.hidden && (!isRP() || (REPLAY.setPause(true), REPLAY.state.pause)),   // en la repetición: la pausa y foto de ese instante
-  isReplay: isRP,
+  isReplay: isRP, wheels, post, studio,
 });
 // botones de la repetición (móvil): ◀ ▶ fotograma a fotograma (mantener = avanza seguido), pausa y foto de ese instante
 {
@@ -2404,6 +2455,7 @@ function frame(now) {
   if (ATS.run) { ATS.frame(); last = now; requestAnimationFrame(frame); return; }   // ?autotest: solo simulación, sin dibujar
   const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;   // el primer rAF puede llegar con un now anterior a last
   const rp = isRP(), ph = PHOTO.ph, fly = PHOTO.fly, md = MODES.active();
+  post.uniforms.uFish.value = SEL.on || !running ? 0 : ph ? PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
   if (SEL.on) { physAcc = 0; prevP.ok = false; selStep(dt); }   // mapa del mundo: islas, cámara propia
   else if (running) {
     keysT += dt; const kf = keysT > 8; if (elKeys._f !== kf) { elKeys._f = kf; elKeys.classList.toggle('fade', kf); }

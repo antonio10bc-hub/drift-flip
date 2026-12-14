@@ -68,7 +68,16 @@ for (const f of Object.values(FIN)) if (f) f.t = gradTex(f.g);
 const finCache = new Map(), glassCache = new Map(), _c = new THREE.Color();
 const lighten = (c, l) => l ? _c.setHex(c).offsetHSL(0, l < 0 ? l : 0, l).getHex() : c;
 function finMat(f, c) { const k = f + c; let m = finCache.get(k); if (!m) finCache.set(k, m = new THREE.MeshToonMaterial({ color: c, gradientMap: FIN[f].t })); return m; }
-function glassMat(c, op) { const k = c + '|' + op; let m = glassCache.get(k); if (!m) glassCache.set(k, m = new THREE.MeshToonMaterial({ color: c, gradientMap: ENV.grad, transparent: true, opacity: op, depthWrite: false })); return m; }
+// lunas: reflejo en diagonal (dos franjas claras) pintado como luz propia, así se ve igual de día y de noche
+const STRIPE = (() => { const N = 16, d = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const t = (x + y) / (2 * N - 2), i = (y * N + x) * 4, v = t > .5 && t < .64 ? 80 : t > .72 && t < .78 ? 55 : 0; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+  const t = new THREE.DataTexture(d, N, N); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+function glassMat(c, op) { const k = c + '|' + op; let m = glassCache.get(k); if (!m) glassCache.set(k, m = new THREE.MeshToonMaterial({ color: c, gradientMap: ENV.grad, transparent: op < 1, opacity: op, depthWrite: op >= 1, emissive: 0xffffff, emissiveMap: STRIPE })); return m; }
+// halo de faros y pilotos: brillo redondo que se suma (sprites; game.js los enciende según la hora y el freno)
+export const HALO = (() => { const N = 32, d = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot(x + .5 - N / 2, y + .5 - N / 2) / (N / 2), i = (y * N + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = Math.round(255 * Math.max(0, 1 - r) ** 2.2); }
+  const t = new THREE.DataTexture(d, N, N); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
+const TAU5 = Math.PI * 2 / 5;
 const glowCache = new Map(); function glowM(c) { let m = glowCache.get(c); if (!m) glowCache.set(c, m = new THREE.MeshBasicMaterial({ color: c })); return m; }
 
 // ---------- fuente 3×5 para dorsales, banda del parabrisas y matrícula ----------
@@ -843,12 +852,18 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
       const [w, h, dd, x, y, z] = warp(w0, h0, d0, x0, y0, z0);
       if (mm === NEON) return part(neonG, w, h, dd, 0xffffff, x, y, z, false, glowM(0xffffff));
       if (mm && mm.blink) { const o = part(g, w, h, dd, 0, x, y, z, false, blinkM[mm.blink]); o.userData.dyn = true; return o; }
-      if (!mm && c === P.gl && L.op < 1) mm = glassMat(c, L.op);
+      if (!mm && c === P.gl) { const o = part(g, w, h, dd, c, x, y, z, hull, glassMat(c, Math.min(1, L.op))); o.userData.dyn = true; return o; }   // con textura: no se fusiona
       else if (!mm && fin && paint.has(c)) mm = finMat(fin, c);
+      if (hull && paint.has(c) && w > .4 && dd > .4 && h > .12) {   // bisel: el canto de arriba de las cajas grandes de chapa se mete un poco (no parecen ladrillos)
+        const b = Math.min(.05, h * .25); part(g, w - 2 * b, b, dd - 2 * b, c, x, y + h / 2 - b / 2, z, hull, mm);
+        return part(g, w, h - b, dd, c, x, y - b / 2, z, hull, mm);
+      }
       return part(g, w, h, dd, c, x, y, z, hull, mm);
     };
     const put = mk(mods);
-    const light = (mat, g = mods) => (...a) => { const [w, h, dd, x, y, z] = warp(...a), o = part(g, w, h, dd, 0, x, y, z, false, mat); o.userData.dyn = true; return o; };
+    const lamps = { h: [], t: [] };
+    const light = (mat, g = mods) => (...a) => { const [w, h, dd, x, y, z] = warp(...a), o = part(g, w, h, dd, 0, x, y, z, false, mat); o.userData.dyn = true;
+      if (mat === headM || mat === tailM) lamps[mat === headM ? 'h' : 't'].push([g, w, h, x, y, z]); return o; };
     const head = light(headM), tail = light(tailM);
     const cab = cfg.techo !== 'descapotable';
     const X = { top: { coupe: 1.37, targa: 1.38, ventilado: 1.37, baca: 1.71, burbuja: 1.41, alto: 1.57, vinilo: 1.38, fastback: 1.37 }[cfg.techo] ?? null, cab,
@@ -934,6 +949,23 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
       case 'spot': put(.1, .1, .16, SILV, -.98, 1.0, .62); put(.04, .2, .04, SILV, -.98, .86, .6, false); head(.08, .08, .02, -.98, 1.0, .71); break;
       case 'discoteca': if (X.top != null) { const y = X.top; put(.04, .2, .04, DK, 0, y + .1, -.5, false); put(.34, .34, .34, SILV, 0, y + .37, -.5); put(.36, .06, .36, 0, 0, y + .37, -.5, false, NEON); put(.06, .36, .36, 0, 0, y + .37, -.5, false, NEON); } break;
     }
+    // ---- halos: uno por grupo de luces de cada lado (izquierda, centro, derecha) ----
+    R.halo = { h: [], t: [], r: [] };
+    for (const k of ['h', 't']) {
+      const cl = new Map();
+      for (const [g, w, h, x, y, z] of lamps[k]) { const key = (g === popG ? 'p' : 'm') + (Math.abs(x) < .15 ? 0 : Math.sign(x)); let c = cl.get(key); if (!c) cl.set(key, c = { g, x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z: 0, n: 0 }); c.x0 = Math.min(c.x0, x - w / 2); c.x1 = Math.max(c.x1, x + w / 2); c.y0 = Math.min(c.y0, y - h / 2); c.y1 = Math.max(c.y1, y + h / 2); c.z += z; c.n++; }
+      for (const c of cl.values()) {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: HALO, color: k === 'h' ? 0xfff0c8 : 0xff2a3a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }));
+        const x = (c.x0 + c.x1) / 2, y = (c.y0 + c.y1) / 2, z = c.z / c.n + (k === 'h' ? .1 : -.1), sz = Math.max(c.x1 - c.x0, c.y1 - c.y0) + .5;
+        sp.position.set(x, y, z); sp.scale.setScalar(sz); sp.userData.s = sz; c.g.add(sp); R.halo[k].push(sp);
+        if (k === 't' && Math.abs(x) > .15) {   // luz de marcha atrás: blanca, por dentro del piloto
+          const r = new THREE.Sprite(new THREE.SpriteMaterial({ map: HALO, color: 0xffffff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }));
+          r.position.set(x * .55, y - .02, z); r.scale.setScalar(.7); c.g.add(r); R.halo.r.push(r);
+        }
+      }
+    }
+    // ---- pasos de rueda: hueco oscuro en el costado alrededor de cada rueda ----
+    if (cfg.altura !== 'monster') for (const z of [1.4, -1.4]) for (const s of [1, -1]) for (const [h, d, y] of [[.3, .96, .5], [.08, .8, .69], [.06, .52, .76]]) put(.02, h, d, 0x0c0c12, s * (sx + .006), y, z, false);   // en arco
     // ---- neón ----
     const nz = cfg.neon;
     if (nz === 'faldones' || nz === 'completo') { for (const s of [1, -1]) put(.06, .04, 2.6, 0, s * .9, .24, 0, false, NEON); put(1.6, .04, .06, 0, 0, .24, 1.3, false, NEON); }
@@ -963,7 +995,10 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
       const wp = (a, b, cc, col, x, y, z, hull = true, mm) => part(w.sp, a, b, cc, col, x, y, z, hull, mm);
       if (cfg.ruedas !== 'tacos') MODULES.neumatico.v[cfg.neumatico](wp);
       const rp2 = rimK === 1 ? wp : (a, b, cc, col, x, y, z, hull, mm) => wp(a, b * rimK, cc * rimK, col, x, y * rimK, z * rimK, hull, mm);
+      if (cfg.ruedas !== 'tacos' && cfg.neumatico !== 'letras') wp(.346, .64, .64, 0x2c2c36, 0, 0, 0, false);   // flanco del neumático
       MODULES.ruedas.v[cfg.ruedas](w.sp, P, rp2, cfg, RC, X);
+      if (cfg.ruedas !== 'tacos' && cfg.ruedas !== 'neon') for (let i = 0; i < 5; i++) { const a = i * TAU5; for (const s of [1, -1]) wp(.012, .035, .035, 0x24242c, s * .197, Math.sin(a) * .085 * rimK, Math.cos(a) * .085 * rimK, false); }   // tuercas
+      if (cfg.discos !== 'si') part(w.cam, .012, .52, .52, 0x6e727e, w.side * .174, 0, 0, false);   // disco de freno (sin brillo) asomando tras la llanta
       if (cfg.pinzaC !== 'ninguna') part(w.cam, .05, .15, .12, PAINTS[cfg.pinzaC].m, w.side * .2, .13, -.12, false);
       if (cfg.discos === 'si') part(w.cam, .012, .62, .62, 0, w.side * .176, 0, 0, false, discM).userData.dyn = true;
     }
@@ -1019,7 +1054,7 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
       const ph = (t * 3) % 1, on = ph < .5; blinkM.r.color.setHex(on ? 0xff2a3a : 0x3a0a10); blinkM.b.color.setHex(on ? 0x0a1030 : 0x2a6aff);
       blinkM.a.color.setHex((t * 2.2) % 1 < .35 ? 0xffc040 : 0x4a3010);
     },
-    get cfg() { return cfg; }, get neonHex() { return R.neonHex; }, get headTint() { return R.headTint; }, get tune() { return R.tune; },
+    get cfg() { return cfg; }, get halo() { return R.halo; }, get neonHex() { return R.neonHex; }, get headTint() { return R.headTint; }, get tune() { return R.tune; },
     setPop(k) { popG.position.y = -.16 * (1 - k); },
     cycle, set: setV, setClase, load(o, temp) { cfg = norm(o); noSave = !!temp; build(); noSave = false; }, random, build, peek,
   };
