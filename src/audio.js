@@ -62,6 +62,7 @@ Object.assign(ENGINES, {
   petardo: { vol: .9, cyl: 2, amp: [1, .6], tim: [1.3, .7], res: [[200, 80, 1], [900, 300, .7], [3200, 1000, .4]], comb: 1.2, fb: .2, rough: .8, drive: 3.5, nz: .6, crackle: 1.6, turbo: 0, red: 9500, idle: 1200 },   // rarezas: bicilíndrico de juguete
 });
 const CLASS_VOICE = { deportivo: 'v10', truck: 'diesel', rally: 'rally', clasico: 'clasico', rarezas: 'petardo' };
+const HONK_CLS = { x: { f: [415, 525], w: 'sawtooth', bp: 480, d: .3 }, deportivo: { f: [560, 700], w: 'square', bp: 640, d: .22 }, truck: { f: [150, 190, 226], w: 'sawtooth', bp: 260, d: .6 }, rally: { f: [470, 590], w: 'sawtooth', bp: 520, d: .18 }, clasico: { f: [330, 415], w: 'triangle', bp: 380, d: .45 }, rarezas: { f: [780, 1040], w: 'square', bp: 900, d: .14 } };
 const CLASS_HORN = { deportivo: 'doble', truck: 'barco', rally: 'triple', clasico: 'cucaracha', rarezas: 'pato' };
 const GEARS = [560, 330, 235, 180, 140, 112, 92];   // rpm por m/s en cada marcha
 // paisaje sonoro de los circuitos (race:id) y del aeropuerto (air:zona): peso de cada capa de ambiente y sucesos al azar (ev)
@@ -400,7 +401,7 @@ export function makeAudio() {
       // lluvia de vóxeles: piezas que repiquetean al caer
       for (let i = 0; i < 6 * k; i++) { const dt = rnd(.35, .9); nz(o, t + dt, { f: rnd(1500, 4000), Q: 4, d: .025, v: rnd(.1, .25) }); }
     },
-    honk(x, y, z) { const o = out([x, y, z], 1, .25, 1.2), t = now(), f = F('bandpass', 480, 1.2); f.connect(o); reap(1.2, f); for (const fr of [415, 525]) tone(f, t, { type: 'sawtooth', f: fr, d: .3, v: .35, a: .01, h: .3 }); },   // claxon de dos tonos
+    honk(x, y, z, cls) { const H = HONK_CLS[cls] || HONK_CLS.x, o = out([x, y, z], 1, .25, 1.2), t = now(), f = F('bandpass', H.bp, 1.2); f.connect(o); reap(1.2, f); for (const fr of H.f) tone(f, t, { type: H.w, f: fr, d: H.d, v: .35, a: .01, h: .3 }); },   // claxon de dos tonos (el de cada clase en los coches de calle)   // claxon de dos tonos
     bumper(x, y, z) { const o = out([x, y, z], 1, .3, 1.0), t = now(); for (const [f, v] of [[1320, .3], [1980, .16], [2640, .08]]) tone(o, t, { type: 'square', f, d: .2, v, lp: 5000 }); thump(o, t, 170, 80, .08, .4); },   // campana de pinball
     bell(x, y, z) { const o = out([x, y, z, 30], 1, .5, 3.0), t = now(); for (let k = 0; k < 4; k++) modal(o, t + k * .45, [[880, .6, .5], [2210, .4, .3], [3520, .25, .2]], .35); },   // campana del puente levadizo
     whale(x, y, z) { const o = out([x, y, z, 40], 1, .9, 4.2), t = now(); tone(o, t, { f: 210, f2: 95, d: 1.6, v: .5, a: .25, h: .6, sweep: 1.8 }); tone(o, t + .1, { type: 'triangle', f: 420, f2: 190, d: 1.4, v: .12, a: .3, h: .5, sweep: 1.6 }); nz(o, t, { buf: PINK, type: 'lowpass', f: 900, f2: 200, d: .8, v: .35 }); },   // canto + chapoteo

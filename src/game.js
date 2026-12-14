@@ -219,7 +219,30 @@ function cone(x, z) {
 for (const [x, z] of CITY.cones) cone(x, z);
 
 carSetup({ grad });   // antes del tráfico: sus coches de calle usan lunas toon
-seedAt('g:traffic'); const TRAFFIC = makeTraffic({ world, boxes, surfs, rails, M: CITY.M, blip: (x, z) => AU.sfx('honk', x, 1.2, z), seedAt, mkCar: () => { const C = makeCar(part, { persist: false }); C.random(true); return C; } }); TRAFFIC.update(0, null);   // coches lentos: obstáculo, y la grúa hace de rampa
+// ---- aparcamientos de clase (anchors 'parking' de la ciudad): coches del taller aparcados; encima se aterriza y a más de 13 m/s salen volando ----
+function parkHit(x, z) {
+  for (const P of PARKED) {
+    if (P.fly || Math.abs(x - P.x) > P.box.hw + 2.6 || Math.abs(z - P.z) > P.box.hd + 2.6 || Math.hypot(x - P.x, z - P.z) > Math.max(P.box.hw, P.box.hd) + 2.4) continue;   // margen: el morro del coche
+    P.fly = { vx: S.vx * .7 + rnd(-3, 3), vy: rnd(7, 11), vz: S.vz * .7 + rnd(-3, 3), rx: rnd(-6, 6), rz: rnd(-6, 6) }; P.t = simT; P.box.h = 0;
+    score += 150; S.vx *= .8; S.vz *= .8; S.trauma = Math.min(1, S.trauma + .35); pop('¡APARCADO! +150', '#f2c230');
+    AU.sfx('smash', 'metal', P.x, .8, P.z, 1.4); AU.sfx('crash', .7);
+    for (let i = 0; i < 16; i++) spawn(i % 3 ? 0x3a3a46 : 0xf4f4ec, V(P.x + rnd(-1.5, 1.5), rnd(.4, 1.4), P.z + rnd(-1.5, 1.5)), V(S.vx * rnd(.2, .6) + rnd(-4, 4), rnd(3, 8), S.vz * rnd(.2, .6) + rnd(-4, 4)), rnd(.7, 1.2), rnd(.2, .4), { g: 26 });
+  }
+}
+const PARKED = (() => {
+  const keep = Math.random, out = [];
+  for (const a of CITY.anchors.filter(a => a.type === 'parking')) {
+    seedAt('g:aparc:' + a.cls);
+    a.spots.forEach(([x, z], k) => {
+      const C = makeCar(part, { persist: false }); C.setClase(a.cls); if (k) C.random();   // la primera plaza: el coche de serie de la clase
+      const g = C.car, yaw = a.rho + (k % 2 ? -1 : 1) * Math.PI / 2; g.position.set(x, 0, z); g.rotation.y = yaw; g.userData.dyn = true; world.add(g);
+      const along = Math.abs(Math.sin(yaw)) > .7071, box = { x, z, hw: along ? 2.3 : 1.05, hd: along ? 1.05 : 2.3, h: 1.45, floor: true };
+      boxes.push(box); out.push({ C, g, x, z, yaw, box, fly: null, t: 0 });
+    });
+  }
+  Math.random = keep; return out;
+})();
+seedAt('g:traffic'); const TRAFFIC = makeTraffic({ world, boxes, surfs, rails, M: CITY.M, blip: (x, z, cls) => AU.sfx('honk', x, 1.2, z, cls), seedAt, mkCar: () => { const C = makeCar(part, { persist: false }); C.random(true); return C; } }); TRAFFIC.update(0, null);   // coches lentos: obstáculo, y la grúa hace de rampa
 
 // ================= LOCURAS: barra infinita, edificio que se dobla, grúa imán y el jefe =================
 const smooth = t => t * t * (3 - 2 * t);
@@ -1023,6 +1046,7 @@ function step(dt) {
     const ox = S.x, oz = S.z, nx = S.x + S.vx * dt, nz = S.z + S.vz * dt;
     if (autoRail()) { /* se sube a la barra */ }
     else {
+      if (!AIR.on && S.y < .9 && Math.hypot(S.vx, S.vz) > 13) parkHit(nx, nz);   // coche aparcado: a más de 13 m/s sale volando en vez de pararte
       const blk = blocked(nx, nz);
       if (blk && (!S.grounded || turnWallNear(nx, nz)) && tryWall(nx, nz)) { /* entra en wallride (en las paredes de giro, también rodando) */ }
       else if (!blk) { S.x = nx; S.z = nz; }
@@ -1164,6 +1188,16 @@ function step(dt) {
     } else { score += 25; S.vx *= .94; S.vz *= .94; S.trauma = Math.min(1, S.trauma + .12); AU.sfx('smash', brkKind(o), o.x, o.h / 2, o.z, 1 + o.h / 6); }
     const n = 10 + Math.min(14, o.h * 2 | 0);
     for (let i = 0; i < n; i++) spawn(o.cols[i % o.cols.length], V(o.x + rnd(-o.r, o.r), rnd(.3, Math.max(.5, o.h)), o.z + rnd(-o.r, o.r)), V(S.vx * rnd(.3, .9) + rnd(-4, 4), rnd(3, 9), S.vz * rnd(.3, .9) + rnd(-4, 4)), rnd(.8, 1.4), rnd(.25, .5), { g: 26 });
+  }
+
+  // coches aparcados que salieron volando (parkHit): caen y vuelven a su plaza al rato, cuando ya no estás cerca
+  if (md.hasBreakables && !AIR.on) for (const P of PARKED) {
+    if (P.fly) {
+      const f = P.fly; f.vy -= 26 * dt; P.g.position.x += f.vx * dt; P.g.position.y = Math.max(0, P.g.position.y + f.vy * dt); P.g.position.z += f.vz * dt;
+      if (P.g.position.y > 0) { P.g.rotation.x += f.rx * dt; P.g.rotation.z += f.rz * dt; } else { f.vx *= .9; f.vz *= .9; f.vy = Math.abs(f.vy) > 4 ? -f.vy * .3 : 0; }
+      if (simT - P.t > 30 && Math.hypot(S.x - P.x, S.z - P.z) > 70) { P.fly = null; P.g.position.set(P.x, 0, P.z); P.g.rotation.set(0, P.yaw, 0); P.box.h = 1.45; }
+      continue;
+    }
   }
 
   // los jarrones rotos se reponen al rato, cuando ya no estás cerca
@@ -2402,6 +2436,6 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU };
+  window.__dbg = { MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED };
 }
 if (/[?&]autotest/.test(location.search)) { closeSel(); selFirst = false; running = true; start.hidden = true; ATS.begin(); }

@@ -536,6 +536,32 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   for (const x of [160, 80, 0]) { kickS(x - 14, -330); cable([[x - 21, -330, 12.4], [x - 40, -330, 16.5], [x - 58, -330, 12.2]]); }
   cable([[-104, -326, 16.2], [-120, -327, 17.5], [-138, -330, 12.2]]);   // ferry: desde el salto de su cubierta alta
   kickS(-158, -330); cable([[-165, -330, 12.4], [-172, -330, 13.5], [-180, -326, 14.5], [-186, -318, 15], [-187, -300, 15], [-188, -284, 13], [-188, -268, 8], [-188, -256, 5], [-186, -246, 3], [-181, -239, 1.8], [-174, -237, 1.3]]);   // último barco → tierra (sur), también hacia el funbox
+  // aparcamientos de clase: uno por clase del taller, en un tramo libre de calle de su zona (después de todo lo demás y con semilla propia: no mueve nada).
+  // Suelo con plazas, trampolín para saltar por encima de los coches y poste con el color de la clase; los coches los pone game.js (anchor 'parking').
+  seedAt('aparc');
+  {
+    const LOTS = [['clasico', 'centro', 0xf2c230, [120, 40]], ['truck', 'poligono', 0x8a6a3a, [200, 200]], ['rally', 'parque', 0x5ad06a, [40, -40]], ['deportivo', 'centro', 0xff3a8a, [-120, 120]], ['rarezas', 'puerto', 0x8ad8f0, [0, -200]]];
+    const used = [];
+    for (const [cls, zone, col, [px, pz]] of LOTS) {
+      const cand = [];
+      for (const ln of lines) for (const g of ln.segs) for (const t of [-24, -12, 0, 12, 24]) for (const o of [0, 6, -6, 10, -10]) {
+        const x = ln.vert ? ln.C + o : g.S + t, z = ln.vert ? g.S + t : ln.C + o;
+        if (districtOf(x, z) !== zone || used.some(([a, b]) => Math.hypot(a - x, b - z) < 60)) continue;
+        cand.push([Math.hypot(x - px, z - pz), x, z, ln.vert ? 0 : Math.PI / 2]);
+      }
+      cand.sort((a, b) => a[0] - b[0]);
+      const hit = cand.find(([, x, z, rho]) => !footBusy(x, z, rho, 5.5, 12));
+      if (!hit) continue;
+      const [, x, z, rho] = hit; used.push([x, z]);
+      setT(x, z, rho, 1, 1, 0);
+      decoR(11, .04, 22, 0x3a3a46, 0, .03, 1, 0, false);   // asfalto del aparcamiento
+      for (const v of [-5.2, -1.6, 2, 5.6, 9.2]) decoR(10, .05, .2, 0xf4f4ec, 0, .05, v, 0, false);   // rayas de las plazas
+      ramp(0, -12, 0, 5, 5, 1.6);   // trampolín: salta por encima de la fila de coches
+      decoR(.3, 4, .3, 0x3a3a46, 5, 2, -9); decoR(2.4, 1.4, .3, col, 4.2, 4.2, -9, 0, true, true);   // poste con el color de la clase
+      const spots = [-3.4, .2, 3.8, 7.4].map(v => W(0, v));
+      anchors.push({ type: 'parking', cls, x, z, rho, col, spots });
+    }
+  }
   // muelle y mar
   B.box(560, .05, 18, 0x9aa0a4, 0, .02, -273, 0, false);
   for (let k = -270; k < 270; k += 4) B.box(2, .4, .5, (k / 4) % 2 ? 0x1a1a24 : 0xe8c870, k, .2, -282.8, 0, false);
@@ -617,15 +643,20 @@ export function makeTraffic({ world, boxes, surfs, rails, M, blip, mkCar, seedAt
       // frena si el jugador está delante en su carril (o encima/al lado, para no atravesarlo)
       if (S && !S.grind) { const dx = S.x - q.x, dz = S.z - q.z, fwd = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx);
         if (S.y < c.md.h + 1.5 && lat < c.md.w / 2 + 1.6 && fwd > -c.md.L / 2 - 1 && fwd < c.md.L / 2 + 9) {
-          tgt = 0; if (fwd > 0 && c.honk <= 0 && Math.hypot(S.vx, S.vz) < 3) { c.honk = 4; blip && blip(q.x, q.z); } } }
+          if (c.C && fwd > 0) {   // coche de calle: se aparta hacia el lado contrario al tuyo y te pita con el claxon de su clase
+            c.dodge = (dx * fz - dz * fx) > 0 ? -2.6 : 2.6; tgt = Math.min(tgt, 4);
+            if (c.honk <= 0) { c.honk = 3; blip && blip(q.x, q.z, c.C.cfg.clase); }
+          } else { tgt = 0; if (fwd > 0 && c.honk <= 0 && Math.hypot(S.vx, S.vz) < 3) { c.honk = 4; blip && blip(q.x, q.z); } } } }
+      if (c.C) { c.dodgeT = (c.dodgeT || 0) + dt; if (S && Math.hypot(S.x - q.x, S.z - q.z) < 14) c.dodgeT = 0; if (c.dodgeT > 1.5) c.dodge = 0; c.off = (c.off || 0) + ((c.dodge || 0) - (c.off || 0)) * Math.min(1, dt * 3); }
       c.honk -= dt;
       const gap = ((lead.s - c.s) % L + L) % L - (lead.md.L + c.md.L) / 2;
       if (lead !== c) tgt = Math.min(tgt, Math.max(0, (gap - 4) * .8));
       c.v += Math.max(-14 * dt, Math.min(4 * dt, tgt - c.v)); c.s = (c.s + c.v * dt) % L;
       const p = pathAt(ln.p, c.s + c.md.L * .2), yaw = Math.atan2(p.x - q.x, p.z - q.z) || q.yaw;   // suaviza el giro en las esquinas
-      c.g.position.set(q.x, 0, q.z); c.g.rotation.y = yaw;
+      const ox = c.off ? Math.cos(yaw) * c.off : 0, oz = c.off ? -Math.sin(yaw) * c.off : 0;   // desvío lateral (solo los coches de calle)
+      c.g.position.set(q.x + ox, 0, q.z + oz); c.g.rotation.y = yaw + (c.dodge ? -(c.dodge - c.off) * .12 : 0);
       if (c.C) for (const w of c.C.wheels) { w.sp.rotation.x += c.v * dt / .4; if (w.front) w.piv.rotation.y = 0; }
-      const sx = Math.abs(Math.sin(yaw)) > .7071; c.box.x = q.x; c.box.z = q.z; c.box.hw = (sx ? c.md.L : c.md.w) / 2; c.box.hd = (sx ? c.md.w : c.md.L) / 2;
+      const sx = Math.abs(Math.sin(yaw)) > .7071; c.box.x = q.x + ox; c.box.z = q.z + oz; c.box.hw = (sx ? c.md.L : c.md.w) / 2; c.box.hd = (sx ? c.md.w : c.md.L) / 2;
       if (c.surf) {   // la rampa empieza en la trasera y sube hacia delante
         const s = c.surf, sy = Math.sin(yaw), cy = Math.cos(yaw); s.yaw = yaw; s.s = sy; s.c = cy; s.x = q.x - sy * c.md.ramp.back; s.z = q.z - cy * c.md.ramp.back;
         c.box.x = q.x + sy * 3.7; c.box.z = q.z + cy * 3.7; c.box.hw = c.box.hd = 1.1; c.box.h = 2.1;   // solo la cabina ocupa sitio: el chasis queda bajo la rampa
