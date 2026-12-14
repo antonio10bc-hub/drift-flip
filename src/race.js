@@ -571,6 +571,8 @@ export function buildRace(def, TR, H) {
 // ---------- rivales: siguen una línea de carrera propia (carril + elementos que toman) ----------
 // cada rival tiene su carácter: CHISPA toma todos los saltos y siempre hace truco, NEÓN grinda todas las barras,
 // BRASA te busca para empujarte y MENTA lleva la línea limpia (solo lo obligatorio y poco más)
+// nombres de los rivales en cada copa de clase (mismo carácter que en la libre: salta, grinda, agresivo y limpio)
+const CUP_NAMES = { truck: ['BULLDOZER', 'DIÉSEL', 'TRONCO', 'BARRO'], rally: ['GRAVA', 'CUNETA', 'POLVO', 'PIEDRA'], clasico: ['GOMINA', 'CROMO', 'LA ABUELA', 'DOMINGO'], rarezas: ['PATO', 'GELATINA', 'PIZZA', 'OVNI'] };
 const RIVALS = [
   { name: 'CHISPA', col: '#ff8a30', lane: -1.5, vmax: 42.5, take: 'kick' },
   { name: 'NEÓN', col: '#8ad8f0', lane: 1.5, vmax: 43.5, take: 'rail' },
@@ -642,7 +644,7 @@ export function makeRivals(R, H) {
     C.car.userData.dyn = true; group.add(C.car);
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.7), new THREE.MeshBasicMaterial({ color: 0x0f0f1b, transparent: true, opacity: .3, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.userData.dyn = true; group.add(sh);
     const route = buildRoute(R, def, i, railAt);
-    list.push({ def, C, sh, route, colN: parseInt(def.col.slice(1), 16), boost: 0, s: 0, s0: 0, p0: 0, v: 0, y: 0, vy: 0, gvy: 0, air: false, rail: false, off: 0, offV: 0, yaw: 0, drift: 0, trick: null, cd: 0, x: 0, z: 0, vx: 0, vz: 0 });
+    list.push({ def, name: def.name, C, sh, route, colN: parseInt(def.col.slice(1), 16), boost: 0, s: 0, s0: 0, p0: 0, v: 0, y: 0, vy: 0, gvy: 0, air: false, rail: false, off: 0, offV: 0, yaw: 0, drift: 0, trick: null, cd: 0, x: 0, z: 0, vx: 0, vz: 0 });
   });
   const at = (r, s) => { const rt = r.route, n = rt.length, f = ((s % rt.L) + rt.L) % rt.L, i = Math.min(n - 1, Math.floor(f / rt.L * n)), a = rt[i], b = rt[(i + 1) % n], t = clamp(f / rt.L * n - i, 0, 1); return { a, b, t, i }; };
   function place(r) { const { a, b, t } = at(r, r.s); r.x = a.x + (b.x - a.x) * t; r.z = a.z + (b.z - a.z) * t; r.y = groundH(r.x, r.z, R.cl[TR.near(r.x, r.z)].y + 2); r.yaw = a.h; r.air = r.rail = false; r.vy = r.gvy = 0; r.trick = null; r.off = r.offV = 0; r.drift = 0; }
@@ -752,8 +754,8 @@ export function makeRivals(R, H) {
     return hit;
   }
   function dispose() { for (const r of list) { r.C.car.removeFromParent(); r.C.dispose?.(); r.sh.removeFromParent(); r.sh.geometry.dispose(); r.sh.material.dispose(); } }
-  function restyle(cls) {   // copa de una clase: todos los rivales de esa clase (cls null: clases al azar)
-    used.clear();
+  function restyle(cls) {   // copa de una clase: todos los rivales de esa clase y con nombre de la clase (cls null: clases al azar)
+    used.clear(); list.forEach((r, i) => { r.name = (CUP_NAMES[cls] || [])[i] || r.def.name; });
     for (const r of list) for (let k = 0; k < 30; k++) { if (cls) { r.C.setClase(cls); r.C.random(); } else r.C.random(true); if (!used.has(r.C.cfg.pintura)) { used.add(r.C.cfg.pintura); break; } }
   }
   return { list, update, collide, grid, prog, dispose, restyle };

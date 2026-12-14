@@ -1204,8 +1204,9 @@ function step(dt) {
   // altura de referencia: la del último apoyo (suelo, barra, pared). En el aire no sube del todo para que el salto se note, pero nunca se queda más de 6 m por debajo
   const sup = S.grounded || S.grind || S.wall, refT = sup ? S.y : clamp(S.camRef, S.y - 6, S.y);
   S.camRef += (refT - S.camRef) * Math.min(1, dt * (sup || refT < S.camRef ? 5 : 8));
-  const dist = (7 + Math.min(spd, 58) * .05 + (S.vflip ? 4 : 0) + S.chK * 5) * SET.camD / 100, look = V(S.x, S.y + 1.1 + S.chK * 2.5, S.z);
-  let camY = (S.vflip ? S.camRef + 6 + (S.y - S.camRef) * .45 : S.camRef + 3 * SET.camH / 100 + (S.y - S.camRef) * .6) + Math.min(spd, 60) * .014;
+  const CC = CAR.fx.cam;   // cámara de la clase: el truck, más alta y lejos para ver por encima; el deportivo, baja y pegada
+  const dist = (7 * CC.d + Math.min(spd, 58) * .05 + (S.vflip ? 4 : 0) + S.chK * 5) * SET.camD / 100, look = V(S.x, S.y + 1.1 * CC.l + S.chK * 2.5, S.z);
+  let camY = (S.vflip ? S.camRef + 6 + (S.y - S.camRef) * .45 : S.camRef + 3 * CC.h * SET.camH / 100 + (S.y - S.camRef) * .6) + Math.min(spd, 60) * .014;
   let camAt = a => V(S.x - Math.sin(camYaw.v + a) * dist, camY, S.z - Math.cos(camYaw.v + a) * dist);
   if (S.grind) {   // en barra: detrás según la barra; en curvas cerradas (espiral de la torre) se abre hacia fuera de la curva
     const g = S.grind, at = k => railAt(g.r, g.r.closed ? g.t - g.dir * dist * k : clamp(g.t - g.dir * dist * k, 0, g.r.len));
@@ -1812,7 +1813,7 @@ function raceStep(dt, real = dt) {
       for (let q = 0; q < RACE.gust * 4; q++) { const a = rnd(-12, 12), h = rnd(-.5, 3); spawn(q % 2 ? 0xf4f0e8 : 0xd8d0c4, V(S.x + p.dx * a - lx * nd * 9, S.y + h, S.z + p.dz * a - lz * nd * 9), V(lx * nd * rnd(14, 22) + S.vx * .8, rnd(-.5, .5), lz * nd * rnd(14, 22) + S.vz * .8), .7, rnd(.2, .4), { basic: true }); }
     }
   }
-  for (const r of RACE.riv.list) if (r.warnNew) { r.warnNew = false; if (Math.hypot(r.x - S.x, r.z - S.z) < 14) pop('¡CUIDADO: ' + r.def.name + '!', r.def.col); }   // BRASA avisa antes de echarse encima
+  for (const r of RACE.riv.list) if (r.warnNew) { r.warnNew = false; if (Math.hypot(r.x - S.x, r.z - S.z) < 14) pop('¡CUIDADO: ' + r.name + '!', r.def.col); }   // BRASA avisa antes de echarse encima
   RACE.hitCd = Math.max(0, RACE.hitCd - dt); RACE.padCd = Math.max(0, RACE.padCd - dt);
   const hit = RACE.riv.collide(S, !!(S.grind || S.wall || S.lip || S.mag || RACE.resc));
   if (hit) {   // choque con un rival: más suave (poca cámara lenta, empujón corto) y con mucho más efecto
@@ -1822,7 +1823,7 @@ function raceStep(dt, real = dt) {
     for (let i = 0; i < 10; i++) spawn(i % 2 ? rc : 0xffffff, p, V(rnd(-6, 6), rnd(4, 10), rnd(-6, 6)), rnd(.7, 1.1), rnd(.25, .4), { g: 30 });   // lascas de pintura
     for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; spawn(i % 2 ? rc : 0xffffff, p, V(Math.cos(a) * 14, .5, Math.sin(a) * 14), .22, .3, { basic: true }); }   // onda del golpe
     dustRing(hit.x, hit.y - .6, hit.z, 10, 7, .55); RHUD.flash(hit.r.def.col);
-    AU.sfx('crash', clamp(hit.J / 16, .35, 1)); pop('¡CHOQUE CON ' + hit.r.def.name + '!', hit.r.def.col); score += Math.round(hit.J * 10);
+    AU.sfx('crash', clamp(hit.J / 16, .35, 1)); pop('¡CHOQUE CON ' + hit.r.name + '!', hit.r.def.col); score += Math.round(hit.J * 10);
   }
   if (RACE.hitCd <= 0) for (const f of R.hits) {   // animales del circuito (ñus, hipopótamos): te lanzan por los aires, nunca te frenan
     const h = f(S); if (!h) continue;
@@ -1905,11 +1906,11 @@ function raceStep(dt, real = dt) {
       const dx = r.x - S.x, dz = r.z - S.z, al = dx * fx + dz * fz, la = dx * fz - dz * fx;
       if (Math.abs(r.y - S.y) > 3.5) continue;
       if (al > 3 && al < 22 && Math.abs(la) < 3.4 && sp > 18 && S.grounded) {
-        items.push({ cls: 'draft', col: '#3ad8ff', txt: `▲ REBUFO · ${r.def.name} ${Math.round(al)} M` });
+        items.push({ cls: 'draft', col: '#3ad8ff', txt: `▲ REBUFO · ${r.name} ${Math.round(al)} M` });
       } else if (al < 2 && al > -22 && Math.abs(la) < 9) {
         const side = la > 1.2 ? '◀ ' : la < -1.2 ? '▶ ' : '▼ ';
         const ram = r.def.ram && (r.warn > 0 || Math.abs(al) < 10);
-        items.push({ cls: ram ? 'ram' : 'near', col: r.def.col, txt: `${side}${r.def.name} ${Math.max(1, Math.round(-al))} M${ram ? ' !' : ''}` });
+        items.push({ cls: ram ? 'ram' : 'near', col: r.def.col, txt: `${side}${r.name} ${Math.max(1, Math.round(-al))} M${ram ? ' !' : ''}` });
       }
     }
     RHUD.radar(items.slice(0, 2));
@@ -2259,11 +2260,13 @@ SEL.card = (I, i, nope) => {
   const c = selEl.querySelector('.card'); c.classList.toggle('lock', !I.play);
   c.querySelector('.kana').textContent = I.kana; c.querySelector('h2').textContent = I.name; c.querySelector('.desc').textContent = I.desc; c.querySelector('.stats').textContent = I.stats + (CIRCUIT_BY_ID[I.id] ? (RACE.rec[I.id]?.medal ? ' · MEDALLA DE ' + MEDAL[RACE.rec[I.id].medal] : ' · ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0])) : '');
   {   // cartel del récord en el cielo del globo
-    const r = RACE.rec[I.id] || {};
-    SEL.setSign(!CIRCUIT_BY_ID[I.id] ? { top: 'PASEO LIBRE', big: '49 PIEZAS', sub: 'SIN CRONO · 4 ZONAS', col: '#f2c230' }
+    const r = RACE.rec[I.id] || {}, cups = Object.keys(CLASES).map(cl => RACE.rec[I.id + '|' + cl]?.medal).filter(Boolean);
+    const cupTxt = cups.length ? ' · COPAS ' + cups.length + '/5' : '';   // medallas de las copas de clase
+    const sg = !CIRCUIT_BY_ID[I.id] ? { top: 'PASEO LIBRE', big: '49 PIEZAS', sub: 'SIN CRONO · 4 ZONAS', col: '#f2c230' }
       : r.medal ? { top: 'MEDALLA DE ' + MEDAL[r.medal], big: fmtT(r.total), sub: (r.place ? ordinal(r.place) + ' PUESTO' : '') + (r.lap != null ? ' · VUELTA ' + fmtT(r.lap) : ''), col: MEDAL_C[r.medal] }
       : r.total != null ? { top: 'SIN MEDALLA', big: fmtT(r.total), sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#8a8aa0' }
-      : { top: 'SIN CORRER', big: 'A ESTRENAR', sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#0f0f1b' });
+      : { top: 'SIN CORRER', big: 'A ESTRENAR', sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#0f0f1b' };
+    if (CIRCUIT_BY_ID[I.id]) sg.sub += cupTxt; SEL.setSign(sg);
   }
   c.querySelector('[data-s=go]').textContent = I.play ? (!selFirst && I.id === MAP_ID ? 'SEGUIR AQUÍ' : 'JUGAR') : 'PRÓXIMAMENTE';
   fitSel();

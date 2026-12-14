@@ -983,11 +983,11 @@ export function sparkColor(cfg, i, neon) {
 }
 // cómo se mueve cada clase (solo se ve): muelle y amortiguación de cabeceo/balanceo, cuánto se mece la carrocería sobre las ruedas y rebote al rodar
 export const CLASS_FX = {
-  deportivo: { k: 230, c: 15, roll: .15, bob: 0 },
-  truck: { k: 70, c: 5, roll: .9, bob: .012 },
-  rally: { k: 150, c: 9, roll: .4, bob: .008 },
-  clasico: { k: 90, c: 5.5, roll: .65, bob: 0 },
-  rarezas: { k: 75, c: 3.5, roll: .8, bob: .05 },
+  deportivo: { k: 230, c: 15, roll: .15, bob: 0, cam: { d: .92, h: .85, l: .9 } },
+  truck: { k: 70, c: 5, roll: .9, bob: .012, cam: { d: 1.22, h: 1.35, l: 1.45 } },
+  rally: { k: 150, c: 9, roll: .4, bob: .008, cam: { d: 1.04, h: 1.08, l: 1.1 } },
+  clasico: { k: 90, c: 5.5, roll: .65, bob: 0, cam: { d: 1.06, h: .95, l: 1 } },
+  rarezas: { k: 75, c: 3.5, roll: .8, bob: .05, cam: { d: 1.08, h: 1.15, l: 1.25 } },
 };
 export function flamePal(cfg, def) { return FLAME[cfg.llama] || def; }
 

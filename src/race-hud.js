@@ -67,7 +67,7 @@ export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt
       if (tLb <= 0 && !lb.hidden) {
         tLb = .25;
         const me = raceProg();
-        const rows = [{ me: true, p: me, name: 'TÚ', col: '#ff1f3d' }, ...RACE.riv.list.map(r => ({ p: RACE.riv.prog(r), name: r.def.name, col: r.def.col }))].sort((a, b) => b.p - a.p);
+        const rows = [{ me: true, p: me, name: 'TÚ', col: '#ff1f3d' }, ...RACE.riv.list.map(r => ({ p: RACE.riv.prog(r), name: r.name, col: r.def.col }))].sort((a, b) => b.p - a.p);
         lb.innerHTML = rows.map((r, j) => `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i>${j + 1} ${r.name}${j ? `<small>+${Math.max(0, Math.round(rows[0].p - r.p))} M</small>` : ''}</li>`).join('');
       }
     },
