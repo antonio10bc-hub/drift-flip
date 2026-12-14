@@ -353,16 +353,9 @@ function craneStep(dt, live) {
 // ---- el jefe: EL GRAN BICHO, criatura gigante que da vueltas por las calles del parque; no se le derrota, se le grinda ----
 seedAt('g:boss'); const BOSS = (() => {
   const P = ringPath(40, 1, 14), g = new THREE.Group(); g.userData.dyn = true; world.add(g);
-  // ?bicho=1..5: propuestas de piel (prueba visual; sin parámetro, el de siempre). Misma forma y mismas barras.
-  const SKINS = {
-    0: { PU: 0x7a3aa8, DP: 0x4a2a6a, BE: 0xe8c870, EY: 0xff3030, TO: 0xf4f4e8, SP: 0x9a5ac8, TG: 0xb03050, PL: 0x1a0a14, BP: 0xc0a050, FT: 0x2a1a3a },
-    1: { PU: 0x2a2228, DP: 0x18141a, BE: 0x3a2a26, EY: 0xffb020, TO: 0x4a3a34, SP: 0xff6a10, TG: 0xff8a20, PL: 0xfff0a0, BP: 0xff5a10, FT: 0x100c10 },   // LAVA
-    2: { PU: 0x8a929e, DP: 0x5a606c, BE: 0xc8ccd4, EY: 0x30e8ff, TO: 0xe8c040, SP: 0xd84030, TG: 0x30e8ff, PL: 0x0a2a40, BP: 0x3a3e48, FT: 0x2a2e36 },   // MECHA
-    3: { PU: 0xf4a8c8, DP: 0xe07aa8, BE: 0xfff0e0, EY: 0xffffff, TO: 0xffffff, SP: 0xffd0e4, TG: 0xff6a8a, PL: 0x2a1a2a, BP: 0xffe0c8, FT: 0xc85a8a },   // PELUCHE
-    4: { PU: 0x2a3a2e, DP: 0x1a241e, BE: 0xe8e2cc, EY: 0x7aff5a, TO: 0xf0ead4, SP: 0xe8e2cc, TG: 0x3a5a2a, PL: 0x0a140a, BP: 0xe8e2cc, FT: 0xd8d2bc },   // FÓSIL
-    5: { PU: 0x1a1e3a, DP: 0x10122a, BE: 0x2a2e5a, EY: 0xff2ad8, TO: 0x30f0ff, SP: 0x30f0ff, TG: 0xff2ad8, PL: 0xffffff, BP: 0xff2ad8, FT: 0x0a0c1e },   // NEÓN
-  };
-  const SKN = +(new URLSearchParams(location.search).get('bicho') || 0), SK = SKINS[SKN] || SKINS[0];
+  // ?bicho=1..5: propuestas de FORMA (prueba visual; sin parámetro, el de siempre). Mismo lomo, mismas barras y mismas patas que chocan.
+  const SKN = +(new URLSearchParams(location.search).get('bicho') || 0);
+  const SK = { PU: 0x7a3aa8, DP: 0x4a2a6a, BE: 0xe8c870, EY: 0xff3030, TO: 0xf4f4e8, SP: 0x9a5ac8, TG: 0xb03050, PL: 0x1a0a14, BP: 0xc0a050, FT: 0x2a1a3a };
   const PU = SK.PU, DP = SK.DP, BE = SK.BE, eye = glow(SK.EY);
   part(g, 11, 7, 26, PU, 0, 13.5, 0); for (const z of [-9, -3, 3, 9]) part(g, 11.2, 1, 1.2, DP, 0, 13.5, z, false);
   part(g, 9, 2, 22, BE, 0, 10.4, 0);
@@ -388,7 +381,7 @@ seedAt('g:boss'); const BOSS = (() => {
     const lg = new THREE.Group(); lg.position.set(x, 10.5, z); lg.userData.dyn = true; g.add(lg);
     part(lg, 3, 10.5, 3.2, DP, 0, -5.25, 0); part(lg, 4, 1.2, 5, SK.FT, 0, -10, .8);
     part(lg, 3.5, 1.4, 3.7, PU, 0, -4.8, 0); part(lg, 3.4, 1.8, 3.6, PU, 0, -.6, 0);   // rodilla y muslo
-    for (const y of [-7, -8.3]) part(lg, 3.1, .25, 3.3, SKN === 5 ? 0 : SK.SP, 0, y, 0, false, SKN === 5 ? glow(0x30f0ff) : SKN === 1 ? glow(0xff6a10) : undefined); for (const k of [-1.3, 0, 1.3]) part(lg, .7, .7, 1.2, SK.TO, k, -10.2, 3.6, false);
+    for (const y of [-7, -8.3]) part(lg, 3.1, .25, 3.3, SK.SP, 0, y, 0, false); for (const k of [-1.3, 0, 1.3]) part(lg, .7, .7, 1.2, SK.TO, k, -10.2, 3.6, false);
     return { lg, x, z, off };
   });
   const spine = [[0, -33, 1.3], [0, -27, 5.5], [0, -20, 11.5], [0, -13, 17.6], [0, 12, 17.6]];
@@ -400,34 +393,57 @@ seedAt('g:boss'); const BOSS = (() => {
   });
   const box = { x: 0, z: 0, hw: 1, hd: 1, h: 17, floor: true, dyn: true, off: true }; boxes.push(box);   // el lomo: solo existe cuando estás por encima (por debajo se pasa entre las patas)
   for (const L of legs) { L.box = { x: 0, z: 0, hw: 1.8, hd: 1.8, h: 10.5, floor: false, dyn: true }; boxes.push(L.box); }
-  // adornos propios de cada propuesta
-  const GL = c => glow(c);
-  if (SKN === 1) {   // LAVA: grietas que brillan por todo el cuerpo y brasas en el lomo
-    for (const sx of [-1, 1]) for (const [z, y, h] of [[-10, 12, 3.5], [-6, 14.5, 2], [-1, 12.5, 3], [4, 14, 2.5], [9, 12.2, 3.2]]) { part(g, .25, h, .35, 0, sx * 5.62, y, z, false, GL(0xff7a1a)); part(g, .25, .35, 1.6, 0, sx * 5.62, y + h / 2, z + .6, false, GL(0xffb020)); }
-    for (const z of [-9, -3, 3, 9]) part(g, 11.3, .3, .4, 0, 0, 13.5, z + .8, false, GL(0xff5a10));
-    for (const x of [-2.4, 2.4]) part(g, 2.6, .3, .2, 0, x, 14.6, 21.15, false, GL(0xff7a1a));
-  } else if (SKN === 2) {   // MECHA: visera de cristal, remaches, paneles, antena y tubos de escape
-    part(g, 7.4, 1.6, .3, 0, 0, 15.6, 21.2, false, GL(0x30e8ff));
-    for (const sx of [-1, 1]) { for (let z = -11; z <= 11; z += 2.2) for (const y of [11, 16]) part(g, .3, .3, .3, 0xe8c040, sx * 5.6, y, z, false);
-      for (const z of [-6, 0, 6]) part(g, .2, 4.6, .15, 0x3a3e48, sx * 5.58, 13.5, z, false);
-      part(g, 1, 4, 1, 0x3a3e48, sx * 3.5, 19, -11); part(g, 1.3, .5, 1.3, 0x18181c, sx * 3.5, 21.1, -11); }
-    part(g, .3, 5, .3, 0x3a3e48, 2.5, 20, 16); part(g, .8, .8, .8, 0, 2.5, 22.6, 16, false, GL(0xd84030));
-    part(g, 2.4, 2.4, .3, 0xe8c040, 0, 12, 13, false);
-  } else if (SKN === 3) {   // PELUCHE: ojos enormes con brillo, coloretes, lazo y costuras
-    for (const x of [-2.4, 2.4]) { part(g, 2.8, 2.6, .2, 0x2a1a2a, x, 15.5, 21.2, false); part(g, .8, .8, .1, 0xffffff, x + .5, 16.1, 21.35, false); part(g, 1.6, .7, .1, 0xff7aa8, x * 1.45, 13.4, 21.15, false); }
-    part(g, 2.6, 1.6, 1.4, 0xff4a8a, -2.2, 18.4, 15); part(g, 2.6, 1.6, 1.4, 0xff4a8a, 2.2, 18.4, 15); part(g, 1.2, 1.2, 1.6, 0xd83a6a, 0, 18.4, 15);
-    for (let z = -11; z <= 11; z += 1.4) part(g, .2, .12, .7, 0xffffff, 5.6, 15.8, z, false);
-    part(g, 2, 2, 2, 0xfff0e0, 0, 2.2, -33);
-  } else if (SKN === 4) {   // FÓSIL: costillas por fuera, calavera y columna de vértebras
-    for (let z = -10; z <= 10; z += 2.5) for (const sx of [-1, 1]) { part(g, .8, 7.6, .9, 0xe8e2cc, sx * 5.8, 13.6, z); part(g, 1.6, .8, .9, 0xe8e2cc, sx * 5.2, 9.9, z); }
-    for (const x of [-2.4, 2.4]) part(g, 2.8, 2.2, .3, 0x0a140a, x, 15.6, 21.1, false);
-    part(g, 8.6, 1.4, .3, 0xe8e2cc, 0, 17.2, 21.1); part(g, 1.4, 1, .3, 0x0a140a, 0, 13.2, 21.25, false);
-  } else if (SKN === 5) {   // NEÓN: líneas de luz que recorren el cuerpo, las patas y la cola
-    for (const sx of [-1, 1]) { part(g, .2, .25, 26, 0, sx * 5.6, 16.5, 0, false, GL(0x30f0ff)); part(g, .2, .25, 26, 0, sx * 5.6, 10.6, 0, false, GL(0xff2ad8)); part(g, .2, .25, 8, 0, sx * 4.6, 16.6, 17, false, GL(0x30f0ff)); }
-    part(g, 9.2, .25, .2, 0, 0, 11.2, 21.1, false, GL(0xff2ad8));
-    for (let z = -9; z <= 9; z += 3) part(g, 11.3, .2, .25, 0, 0, 17.05, z, false, GL(0xff2ad8));
+  // formas propuestas: piezas que se animan con el paso (anim recibe la fase)
+  const anim = [], grp = (x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); o.userData.dyn = true; g.add(o); return o; };
+  const LT = SK.SP, BN = SK.TO;
+  if (SKN === 1) {   // CANGREJO: pinzas gigantes, cuatro patas de araña y ojos en antenas
+    for (const sx of [-1, 1]) {
+      const arm = grp(sx * 5, 11, 12); arm.rotation.y = sx * .35;
+      part(arm, 2.2, 2.2, 8, DP, 0, 0, 4); part(arm, 3.6, 4.2, 5, PU, 0, .4, 10);
+      const fin = new THREE.Group(); fin.position.set(0, -1.4, 12.4); fin.userData.dyn = true; arm.add(fin); part(fin, 3, 1.4, 4.4, DP, 0, -.7, 2); part(fin, .6, .6, .8, BN, 0, -.2, 4.1, false);
+      part(arm, 3.2, 1.6, 4.6, PU, 0, 2.6, 14.6); part(arm, .6, .6, .8, BN, 0, 2, 16.8, false);
+      anim.push(ph => { fin.rotation.x = .25 + .25 * Math.sin(ph * 1.7 + sx); arm.rotation.x = -.08 * Math.sin(ph * .8 + sx); });
+      for (const z of [-2.5, 2.5]) { const lg = grp(sx * 5.4, 14.5, z); part(lg, 7, 1.4, 1.4, DP, sx * 3.5, 1.2, 0); part(lg, 1.4, 15.5, 1.4, PU, sx * 7, -6.4, 0); part(lg, 1.8, .8, 1.8, SK.FT, sx * 7, -14, 0);
+        anim.push(ph => { lg.rotation.x = .3 * Math.sin(ph + z + sx); }); }
+      part(g, .6, 4, .6, DP, sx * 1.6, 19.5, 19); part(g, 1.6, 1.6, 1.6, BN, sx * 1.6, 22, 19); part(g, .7, .7, .2, 0, sx * 1.6, 22, 19.85, false, eye);
+    }
+  } else if (SKN === 2) {   // DRAGÓN: alas que aletean, abanico en la nuca y punta de flecha en la cola
+    for (const sx of [-1, 1]) {
+      const w = grp(sx * 5.6, 15.6, 3);
+      part(w, 15, .7, .7, DP, sx * 7.5, 0, 0); for (const [x, d] of [[5, 7], [10, 9], [14.5, 6]]) part(w, .5, .5, d, DP, sx * x, -.2, -d / 2);
+      for (const [x, wd, d] of [[3.2, 5.4, 7], [8, 4.6, 8.6], [12.4, 4.4, 6]]) part(w, wd, .2, d, LT, sx * x, -.3, -d / 2 - .2, false);
+      part(w, 1, 1, 1.6, BN, sx * 15.2, .2, .8);
+      anim.push(ph => { w.rotation.z = sx * (.25 + .45 * Math.sin(ph * .7)); });
+    }
+    for (let i = 0; i < 7; i++) { const a = (i / 6 - .5) * 2.4, f = part(g, .5, 6, .3, i % 2 ? PU : LT, Math.sin(a) * 3, 17 + Math.cos(a) * 3, 13.2, false); f.rotation.z = -a; }
+    part(g, 4, .5, 3, DP, 0, 1.2, -34.2); part(g, 2.4, .5, 2, DP, 0, 1.2, -36.4); part(g, .9, .5, 1.2, DP, 0, 1.2, -38);
+  } else if (SKN === 3) {   // TORTUGA: caparazón con faldón de placas a los lados, cuello con collar y maza en la cola
+    for (const sx of [-1, 1]) {
+      part(g, 1.4, 7.4, 27, PU, sx * 6.3, 13.4, 0); part(g, 1.2, 5, 24, DP, sx * 7.3, 12.2, 0); part(g, 1, 2.6, 20, PU, sx * 8.2, 11, 0);
+      for (const z of [-8, 0, 8]) part(g, .3, 3.6, 5, LT, sx * 7.05, 13.6, z, false);
+      for (let z = -11; z <= 11; z += 3.7) part(g, 1, 1.4, 1, BN, sx * 8.4, 12.8, z);
+    }
+    part(g, 12, 2, 2.2, DP, 0, 13.8, 13.4); part(g, 12.4, 1.6, 28, BE, 0, 9.4, 0);
+    part(g, 5, 5, 5, DP, 0, 2.5, -34.5); for (const [x, y, z] of [[2.8, 2.5, -34.5], [-2.8, 2.5, -34.5], [0, 5.4, -34.5], [0, 2.5, -37.3]]) part(g, 1.2, 1.2, 1.2, BN, x, y, z);
+  } else if (SKN === 4) {   // GORILA: hombros enormes y brazos que andan sobre los nudillos, ceja de piedra
+    for (const sx of [-1, 1]) {
+      part(g, 4.6, 7, 7.5, PU, sx * 7, 14.8, 9.5); part(g, 4.8, 1, 7.7, DP, sx * 7, 18.2, 9.5);
+      const arm = grp(sx * 8, 14, 10); part(arm, 3.4, 9, 3.6, DP, 0, -4.5, 0); part(arm, 3.8, 1.4, 4, PU, 0, -8.6, 0); part(arm, 5, 3.6, 5.4, PU, 0, -11.9, 1.2);
+      for (const x of [-1.5, 0, 1.5]) part(arm, 1, 1, 1, SK.FT, x, -13.4, 3.9, false);
+      anim.push(ph => { arm.rotation.x = .38 * Math.sin(ph + (sx > 0 ? 0 : Math.PI)); });
+    }
+    part(g, 10, 1.8, 2.4, DP, 0, 17.6, 20); part(g, 9.4, 4.4, 1, LT, 0, 13.4, 13.6);
+  } else if (SKN === 5) {   // CIEMPIÉS: anillos de coraza, muchas patitas en ola, antenas y mandíbulas laterales
+    for (let z = -11.5; z <= 11.5; z += 2.875) part(g, 11.8, 6.4, .9, DP, 0, 13.2, z);
+    for (const sx of [-1, 1]) {
+      for (let z = -11; z <= 11; z += 2.2) { if (Math.abs(Math.abs(z) - 8) < 1.8) continue; const lg = grp(sx * 5.4, 11, z); part(lg, 1, 11, 1, PU, sx * .8, -5.5, 0); part(lg, 1.3, .6, 1.6, SK.FT, sx * .8, -10.8, .3, false);
+        lg.rotation.z = sx * .18; anim.push(ph => { lg.rotation.x = .45 * Math.sin(ph * 2.2 + z * .6); }); }
+      const an = grp(sx * 2, 17.5, 19.5); part(an, .5, .5, 7, DP, 0, 0, 3.5); part(an, .5, .5, 5, DP, 0, 1.8, 8.6); an.rotation.x = -.35; an.rotation.y = sx * .3;
+      anim.push(ph => { an.rotation.x = -.35 + .12 * Math.sin(ph * 1.3 + sx); });
+      const md = grp(sx * 3.8, 10.6, 20.5); part(md, 1.2, 1.2, 4, BN, 0, 0, 1.6); part(md, 1, 1, 2, BN, -sx * 1, 0, 3.6); anim.push(ph => { md.rotation.y = sx * (.2 + .25 * Math.sin(ph * 2)); });
+    }
   }
-  return { P, g, legs, rl, box, jaw, s: 30, yaw: 0, ph: 0, seen: false, x: 0, z: 0, roar: 0, puff: 1 };
+  return { P, g, legs, rl, box, jaw, anim, s: 30, yaw: 0, ph: 0, seen: false, x: 0, z: 0, roar: 0, puff: 1 };
 })();
 function bossStep(dt, live) {
   const B = BOSS; B.s = (B.s + 4 * dt) % B.P.len;
@@ -454,6 +470,7 @@ function bossStep(dt, live) {
       if (live) { const d = Math.hypot(S.x - fx, S.z - fz); if (d < 90) S.trauma = Math.min(1, S.trauma + .22 * (1 - d / 90)); if (d < 220) AU.sfx('bossStep', fx, 0, fz); }
     }
   }
+  for (const f of B.anim) f(B.ph);
   // respira: la mandíbula se entreabre, y al rugir se abre del todo
   B.roar = Math.max(0, B.roar - dt); B.jaw.rotation.x = .06 + .08 * Math.max(0, Math.sin(B.ph * .35)) + (B.roar > 0 ? .45 * Math.sin(Math.min(1, (1.6 - B.roar) / .25) * Math.PI / 2) * Math.min(1, B.roar / .3) : 0);
   if (!live) return;
