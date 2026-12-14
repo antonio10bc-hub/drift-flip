@@ -7,6 +7,7 @@ import { bake, disposeBaked } from './bake.js';
 const DK = 0x1c1e2b, GL = 0x26305a, CY = 0x8ad8f0, MET = 0x5e5a64, CARB = 0x2c2c36, W = 0xf4f4ec, TIRE = 0x24242e;
 const GOLD = 0xe8c870, RED = 0xd83a4a, SILV = 0xb8bcc8, YEL = 0xf2c230;
 const NEON = { neon: true };   // material centinela: la caja va al grupo de neón (una malla, color animado)
+const BL = { r: { blink: 'r' }, b: { blink: 'b' }, a: { blink: 'a' } };   // centinelas de luces que parpadean (sirena, balizas): no se fusionan, tick() las anima
 
 const ENV = {};   // gradiente toon del juego (para lunas transparentes); lo pasa game.js
 export function carSetup(o) { Object.assign(ENV, o); }
@@ -253,7 +254,7 @@ const MODULES = {
     },
     sirena: (g, P, put, c, X) => {
       if (X.top == null) return; const y = X.top;
-      put(1.0, .08, .26, DK, 0, y + .04, -.4); put(.42, .14, .2, 0, .26, y + .15, -.4, false, glowM(0xff2a3a)); put(.42, .14, .2, 0, -.26, y + .15, -.4, false, glowM(0x2a6aff)); put(.12, .12, .2, SILV, 0, y + .14, -.4, false);
+      put(1.0, .08, .26, DK, 0, y + .04, -.4); put(.42, .14, .2, 0, .26, y + .15, -.4, false, BL.r); put(.42, .14, .2, 0, -.26, y + .15, -.4, false, BL.b); put(.12, .12, .2, SILV, 0, y + .14, -.4, false);
     },
     cono: (g, P, put, c, X) => {
       if (X.top == null) return; const y = X.top, O = 0xff7a20;
@@ -261,7 +262,7 @@ const MODULES = {
     },
     helice: (g, P, put, c, X) => {
       if (X.top == null) return; const y = X.top;
-      put(.06, .3, .06, DK, 0, y + .15, -.5); put(.14, .1, .14, RED, 0, y + .33, -.5); put(1.5, .03, .14, P.a, 0, y + .36, -.5, false); put(.14, .03, 1.5, P.a, 0, y + .36, -.5, false);
+      put(.06, .3, .06, DK, 0, y + .15, -.5); put(.14, .1, .14, RED, 0, y + .33, -.5);   // las palas giran: las monta build() en su grupo
     },
     pizza: (g, P, put, c, X) => {   // cartel de reparto con una porción
       if (X.top == null) return; const y = X.top;
@@ -470,12 +471,12 @@ const MODULES = {
   cabina: { label: 'INTERIOR', v: ['serie', 'baquets', 'jaula', 'piloto', 'completo'], n: { baquets: 'BAQUETS', jaula: 'JAULA', piloto: 'PILOTO CON CASCO', completo: 'TODO' } },
   colgante: { label: 'DETALLE', v: ['ninguno', 'dados', 'muneco', 'ambientador'], n: { dados: 'DADOS COLGANTES', muneco: 'MUÑECO CABEZÓN', ambientador: 'AMBIENTADOR' } },
   humo: { label: 'HUMO DE RUEDAS', v: ['blanco', 'negro', 'rojo', 'azul', 'rosa', 'verde', 'amarillo', 'morado', 'arcoiris'], n: { arcoiris: 'ARCOÍRIS' } },
-  chispas: { label: 'CHISPAS', v: ['oro', 'azul', 'verde', 'rosa', 'blanco', 'neon'], n: { neon: 'COLOR NEÓN' } },
+  chispas: { label: 'CHISPAS', v: ['auto', 'oro', 'cromo', 'confeti', 'azul', 'verde', 'rosa', 'blanco', 'neon'], n: { neon: 'COLOR NEÓN', auto: 'DE LA CLASE', confeti: 'CONFETI' } },
   llama: { label: 'LLAMA DEL TURBO', v: ['auto', 'azul', 'morado', 'verde', 'rosa'], n: { auto: 'DE SERIE' } },
-  motor: { label: 'VOZ DEL MOTOR', v: ['auto', 'doble', 'central', 'cuadruple', 'lateral', 'zoomies', 'ovalado', 'rally'], n: { auto: 'LA DEL ESCAPE', doble: '6 EN LÍNEA TURBO', central: '4 CILINDROS', cuadruple: 'V8 CRUZADO', lateral: 'V8 PLANO', zoomies: 'V8 DE DRAG', ovalado: 'BÓXER', rally: '5 CIL. ANTILAG' } },
+  motor: { label: 'VOZ DEL MOTOR', v: ['auto', 'doble', 'central', 'cuadruple', 'lateral', 'zoomies', 'ovalado', 'rally', 'v10', 'diesel', 'clasico', 'petardo'], n: { auto: 'DE LA CLASE', v10: 'V10 AGUDO', diesel: 'TURBODIÉSEL', clasico: 'V8 CLÁSICO', petardo: 'BICILÍNDRICO', doble: '6 EN LÍNEA TURBO', central: '4 CILINDROS', cuadruple: 'V8 CRUZADO', lateral: 'V8 PLANO', zoomies: 'V8 DE DRAG', ovalado: 'BÓXER', rally: '5 CIL. ANTILAG' } },
   turbo: { label: 'SILBIDO TURBO', v: ['auto', 'si', 'no'], n: { auto: 'DE SERIE', si: 'SÍ' } },
   petardeo: { label: 'PETARDEO', v: ['auto', 'suave', 'fuerte', 'no'], n: { auto: 'DE SERIE' } },
-  claxon: { label: 'CLAXON (B)', v: ['doble', 'triple', 'bocinita', 'melodia'], n: { doble: 'DOS TONOS', triple: 'TRES TONOS', melodia: 'MELODÍA' } },
+  claxon: { label: 'CLAXON (B)', v: ['auto', 'doble', 'triple', 'bocinita', 'melodia', 'barco', 'cucaracha', 'pato'], n: { auto: 'DE LA CLASE', barco: 'BOCINA DE BARCO', cucaracha: 'LA CUCARACHA', pato: 'CUAC', doble: 'DOS TONOS', triple: 'TRES TONOS', melodia: 'MELODÍA' } },
   tDer: { label: 'DERRAPE', tune: true, v: ['0', '1', '2', '3', '4'] },
   tGir: { label: 'GIRO EN EL AIRE', tune: true, v: ['0', '1', '2', '3', '4'] },
   tTur: { label: 'CARGA DEL TURBO', tune: true, v: ['0', '1', '2', '3', '4'] },
@@ -723,7 +724,7 @@ export function norm(o) {
 }
 // efectos que lee game.js
 const SMOKE = { negro: [0x2a2a34, 0x3a3a44, 0x4a4a54], rojo: [0xff5a6a, 0xff7a8a, 0xffa0aa], azul: [0x5a8aff, 0x7aa8ff, 0xa0c4ff], rosa: [0xff7ad8, 0xff9ae4, 0xffbaee], verde: [0x5aff8a, 0x7affa4, 0xa4ffc0], amarillo: [0xffe050, 0xffe880, 0xfff0a8], morado: [0xa06aff, 0xb88aff, 0xd0b0ff] };
-const SPARK = { oro: [0xffe070, 0xffffff], azul: [0x5aa8ff, 0xd8ecff], verde: [0x6aff8a, 0xe0ffe8], rosa: [0xff6ad8, 0xffe0f4], blanco: [0xffffff, 0xd8e0ff] };
+const SPARK = { cromo: [0xe8ecf0, 0xffffff], oro: [0xffe070, 0xffffff], azul: [0x5aa8ff, 0xd8ecff], verde: [0x6aff8a, 0xe0ffe8], rosa: [0xff6ad8, 0xffe0f4], blanco: [0xffffff, 0xd8e0ff] };
 const FLAME = { azul: [0xffffff, 0x8ad8f0, 0x3a8af0], morado: [0xffffff, 0xd0a0ff, 0x8a4ad8], verde: [0xffffff, 0xa0ffb0, 0x3ad86a], rosa: [0xffffff, 0xffa0e0, 0xf04ab8] };
 
 // part(g, w, h, d, color, x, y, z, hull, mat) viene de game.js (material toon + contorno de tinta)
@@ -738,6 +739,8 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
   const headM = new THREE.MeshBasicMaterial({ color: 0xfff2b0 });   // faros: el estilo (hora del día) los apaga o los enciende
   const neonM = new THREE.MeshBasicMaterial({ color: 0x40e0ff, vertexColors: true });   // todo el neón del coche: game.js anima su color
   const discM = new THREE.MeshBasicMaterial({ color: 0x3a3a44 });   // discos de freno: se ponen al rojo al frenar
+  const blinkM = { r: new THREE.MeshBasicMaterial({ color: 0xff2a3a }), b: new THREE.MeshBasicMaterial({ color: 0x2a6aff }), a: new THREE.MeshBasicMaterial({ color: 0xffb020 }) };
+  const spinG = new THREE.Group(); spinG.userData.dyn = true; kit.add(spinG);   // hélice del techo
   const marker = () => { const o = new THREE.Object3D(); kit.add(o); return o; };
   const tipL = marker(), tipR = marker(), exL = marker(), exR = marker();
   const wheels = [];
@@ -754,7 +757,7 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
   const R = { neonHex: 0x40e0ff, headTint: 0xffffff, tune: { drift: 1, spin: 1, turbo: 1 } };
   function build() {
     disposeBaked(baked); baked = [];   // libera las mallas fusionadas del montaje anterior (si no, cada cambio de pieza deja geometría en la GPU)
-    mods.clear(); neonG.clear(); popG.clear(); popG.position.y = 0;
+    mods.clear(); neonG.clear(); popG.clear(); popG.position.y = 0; spinG.clear();
     for (const w of wheels) { w.sp.clear(); w.cam.clear(); w.cam.add(w.sp); }
     const base = PAINTS[cfg.pintura], fin = FIN[cfg.acabado] ? cfg.acabado : null, L = LUNAS[cfg.lunas];
     let m = base.m, d = base.d; if (fin === 'carbono') { m = 0x2e2e38; d = 0x24242c; }
@@ -771,6 +774,7 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
     const mk = g => (w0, h0, d0, c, x0, y0, z0, hull = true, mm) => {
       const [w, h, dd, x, y, z] = warp(w0, h0, d0, x0, y0, z0);
       if (mm === NEON) return part(neonG, w, h, dd, 0xffffff, x, y, z, false, glowM(0xffffff));
+      if (mm && mm.blink) { const o = part(g, w, h, dd, 0, x, y, z, false, blinkM[mm.blink]); o.userData.dyn = true; return o; }
       if (!mm && c === P.gl && L.op < 1) mm = glassMat(c, L.op);
       else if (!mm && fin && paint.has(c)) mm = finMat(fin, c);
       return part(g, w, h, dd, c, x, y, z, hull, mm);
@@ -785,6 +789,10 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
     const SHAPES = ['cuerpo', 'capo', 'techo', 'accesorio', 'retro', 'ventana', 'aleron', 'paraD', 'paraT', 'escape', 'faldones', 'vinilo'];
     for (const k of SHAPES) { const f = MODULES[k].v[cfg[k]]; if (f) Object.assign(pts, f(mods, k === 'techo' ? PR : P, put, cfg, X) || {}); }
 
+    if (cfg.accesorio === 'helice' && X.top != null) {   // palas en su grupo, con el eje en el buje
+      const [, , , hx, hy, hz] = warp(0, 0, 0, 0, X.top + .36, -.5); spinG.position.set(hx, hy, hz);
+      for (const [a, b] of [[1.5, .14], [.14, 1.5]]) { const [w, h, dd] = warp(a, .03, b, 0, X.top + .36, -.5); part(spinG, w, h, dd, P.a, 0, 0, 0, false); }
+    }
     // ---- firma de la clase: siempre puesta, para reconocerla de un vistazo ----
     switch (cfg.clase) {
       case 'deportivo':   // tomas laterales, labio y aletas del difusor en carbono
@@ -853,7 +861,7 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
       case 'focos': { const y = X.top != null ? X.top + .14 : 1.04, z = X.top != null ? .12 : 2.0; for (const x of [-.54, -.18, .18, .54]) { put(.24, .22, .1, DK, x, y, z); head(.18, .16, .02, x, y, z + .06); } break; }
       case 'antiniebla': for (const s of [1, -1]) { put(.24, .14, .06, DK, s * .62, .42, 2.3, false); put(.18, .1, .02, 0, s * .62, .42, 2.335, false, glowM(0xffd040)); } break;
       case 'cejas': for (const s of [1, -1]) put(.5, .03, .04, 0, s * .58, .84, 2.22, false, NEON); break;
-      case 'balizas': { const y = X.top != null ? X.top : 1.0, z = X.top != null ? -.1 : 1.7; for (const s of [1, -1]) { put(.2, .06, .2, DK, s * .55, y + .03, z); put(.16, .14, .16, 0, s * .55, y + .13, z, false, glowM(0xffb020)); } break; }
+      case 'balizas': { const y = X.top != null ? X.top : 1.0, z = X.top != null ? -.1 : 1.7; for (const s of [1, -1]) { put(.2, .06, .2, DK, s * .55, y + .03, z); put(.16, .14, .16, 0, s * .55, y + .13, z, false, BL.a); } break; }
       case 'pod': put(1.4, .22, .16, DK, 0, 1.06, 1.98); for (const x of [-.5, -.17, .17, .5]) head(.26, .16, .02, x, 1.06, 2.07); break;
       case 'spot': put(.1, .1, .16, SILV, -.98, 1.0, .62); put(.04, .2, .04, SILV, -.98, .86, .6, false); head(.08, .08, .02, -.98, 1.0, .71); break;
       case 'discoteca': if (X.top != null) { const y = X.top; put(.04, .2, .04, DK, 0, y + .1, -.5, false); put(.34, .34, .34, SILV, 0, y + .37, -.5); put(.36, .06, .36, 0, 0, y + .37, -.5, false, NEON); put(.06, .36, .36, 0, 0, y + .37, -.5, false, NEON); } break;
@@ -933,7 +941,13 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
   build();
   return {
     car, tilt, inner, body, kit, wheels, tailM, headM, neonM, discM, tipL, tipR, exL, exR,
-    dispose() { disposeBaked(baked); baked = []; tailM.dispose(); headM.dispose(); neonM.dispose(); discM.dispose(); },
+    dispose() { disposeBaked(baked); baked = []; tailM.dispose(); headM.dispose(); neonM.dispose(); discM.dispose(); for (const m of Object.values(blinkM)) m.dispose(); },
+    get fx() { return CLASS_FX[cfg.clase] || CLASS_FX.deportivo; },
+    tick(t, dt) {   // hélice y luces que parpadean (sirena roja/azul alterna, balizas a destellos)
+      spinG.rotation.y += dt * 22;
+      const ph = (t * 3) % 1, on = ph < .5; blinkM.r.color.setHex(on ? 0xff2a3a : 0x3a0a10); blinkM.b.color.setHex(on ? 0x0a1030 : 0x2a6aff);
+      blinkM.a.color.setHex((t * 2.2) % 1 < .35 ? 0xffc040 : 0x4a3010);
+    },
     get cfg() { return cfg; }, get neonHex() { return R.neonHex; }, get headTint() { return R.headTint; }, get tune() { return R.tune; },
     setPop(k) { popG.position.y = -.16 * (1 - k); },
     cycle, set: setV, setClase, load(o) { cfg = norm(o); build(); }, random, build,
@@ -943,7 +957,19 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
 // colores de efectos según el coche (humo de ruedas, chispas, llama del turbo)
 const _h = new THREE.Color();
 export function smokeColor(cfg, base) { const h = cfg.humo; if (h === 'blanco') return base[Math.random() * base.length | 0]; if (h === 'arcoiris') return _h.setHSL(Math.random(), .9, .68).getHex(); const a = SMOKE[h]; return a[Math.random() * a.length | 0]; }
-export function sparkColor(cfg, i, neon) { if (cfg.chispas === 'neon') return i ? neon : 0xffffff; return SPARK[cfg.chispas][i ? 0 : 1]; }
+const CLS_SPARK = { clasico: 'cromo', rarezas: 'confeti' };
+export function sparkColor(cfg, i, neon) {
+  const k = cfg.chispas === 'auto' ? CLS_SPARK[cfg.clase] || 'oro' : cfg.chispas;
+  if (k === 'neon') return i ? neon : 0xffffff; if (k === 'confeti') return _h.setHSL(Math.random(), .95, .6).getHex(); return SPARK[k][i ? 0 : 1];
+}
+// cómo se mueve cada clase (solo se ve): muelle y amortiguación de cabeceo/balanceo, cuánto se mece la carrocería sobre las ruedas y rebote al rodar
+export const CLASS_FX = {
+  deportivo: { k: 230, c: 15, roll: .15, bob: 0 },
+  truck: { k: 70, c: 5, roll: .9, bob: .012 },
+  rally: { k: 150, c: 9, roll: .4, bob: .008 },
+  clasico: { k: 90, c: 5.5, roll: .65, bob: 0 },
+  rarezas: { k: 75, c: 3.5, roll: .8, bob: .05 },
+};
 export function flamePal(cfg, def) { return FLAME[cfg.llama] || def; }
 
 // ---------- taller: pestañas por categoría, ◀ ▶ por pieza, muestras de color (tecla G lo abre/cierra) ----------

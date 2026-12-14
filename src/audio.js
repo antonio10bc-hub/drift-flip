@@ -54,6 +54,15 @@ const ENGINES = {
   ovalado: { vol: 1.5, cyl: 4, amp: [1, .7, .95, .66], tim: [1.18, .84, 1.14, .88], res: [[120, 45, 1], [450, 150, .5], [1500, 500, .2]], comb: 2.8, fb: .42, rough: .35, drive: 2.1, nz: .3, crackle: .5, turbo: 1.1, red: 7600, idle: 850 },   // bóxer (retumbo irregular)
   rally: { vol: 0.65, cyl: 5, amp: [1, .9, .95, .88, .97], tim: [1, 1, 1, 1, 1], res: [[125, 55, 1], [520, 170, .6], [1900, 650, .3]], comb: 2, fb: .38, rough: .3, drive: 2.6, nz: .4, crackle: 1.4, turbo: 1.4, red: 7800, idle: 900 },   // 5 cilindros con antilag
 };
+// voces propias de cada clase (MOTOR · DE LA CLASE)
+Object.assign(ENGINES, {
+  v10: { vol: 1, cyl: 10, amp: [1, .92, .97, .9, 1, .94, .96, .9, 1, .93], tim: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], res: [[170, 70, 1], [700, 240, .6], [2600, 800, .35]], comb: 1.5, fb: .3, rough: .15, drive: 2.8, nz: .35, crackle: .8, turbo: 0, red: 9200, idle: 1000 },   // deportivo: aullido agudo
+  diesel: { vol: 1.5, cyl: 8, amp: [1, .8, 1, .85, 1, .8, 1, .85], tim: [1.05, .95, 1.04, .96, 1.05, .95, 1.03, .97], res: [[60, 25, 1], [220, 90, .6], [800, 350, .25]], comb: 3.6, fb: .5, rough: .6, drive: 2, nz: .7, crackle: .2, turbo: 1.6, red: 4800, idle: 650 },   // truck: turbodiésel ronco
+  clasico: { vol: 1.6, cyl: 8, amp: [1, .55, 1, .7, .95, .5, 1, .65], tim: [1.2, .84, 1.15, .88, 1.18, .85, 1.12, .9], res: [[68, 28, 1], [250, 100, .55], [900, 400, .22]], comb: 3.4, fb: .48, rough: .55, drive: 2.2, nz: .3, crackle: .9, turbo: 0, red: 5800, idle: 700 },   // V8 gordo y perezoso
+  petardo: { vol: .9, cyl: 2, amp: [1, .6], tim: [1.3, .7], res: [[200, 80, 1], [900, 300, .7], [3200, 1000, .4]], comb: 1.2, fb: .2, rough: .8, drive: 3.5, nz: .6, crackle: 1.6, turbo: 0, red: 9500, idle: 1200 },   // rarezas: bicilíndrico de juguete
+});
+const CLASS_VOICE = { deportivo: 'v10', truck: 'diesel', rally: 'rally', clasico: 'clasico', rarezas: 'petardo' };
+const CLASS_HORN = { deportivo: 'doble', truck: 'barco', rally: 'triple', clasico: 'cucaracha', rarezas: 'pato' };
 const GEARS = [560, 330, 235, 180, 140, 112, 92];   // rpm por m/s en cada marcha
 // paisaje sonoro de los circuitos (race:id) y del aeropuerto (air:zona): peso de cada capa de ambiente y sucesos al azar (ev)
 const AMB_MAP = {
@@ -365,8 +374,13 @@ export function makeAudio() {
       const d = G(1), w = sat(5); chain(d, w, carIn); nz(d, t, { buf: BROWN, type: 'lowpass', f: rnd(900, 2200), d: rnd(.03, .07), v: k * rnd(.6, 1.1) }); thump(d, t, rnd(90, 140), 40, .05, k * .5);
       const s = G(.25 * k); nz(s, t, { buf: PINK, type: 'lowpass', f: 1600, d: .3, v: .4 }); s.connect(revIn); reap(Math.max(0, t - now()) + .9, d, w, s);
     },
-    claxon(kind) {   // claxon del coche (B): el tipo se elige en el taller
-      const t = now(), f = F('bandpass', kind === 'bocinita' ? 1100 : 620, 1.1); f.connect(carIn); reap(1.5, f);
+    claxon(kind) {   // claxon del coche (B): el tipo se elige en el taller ('auto': el de la clase)
+      if (kind === 'auto' || !kind) kind = CLASS_HORN[carCfg && carCfg.clase] || 'doble';
+      const t = now();
+      if (kind === 'pato') { for (const dt of [0, .22]) { const f = F('bandpass', 900, 3); f.connect(carIn); reap(1, f); tone(f, t + dt, { type: 'sawtooth', f: 560, f2: 330, d: .16, v: .5, a: .01 }); nz(f, t + dt, { f: 1400, Q: 4, d: .1, v: .15 }); } return; }
+      if (kind === 'barco') { const f = F('lowpass', 900, .8); f.connect(carIn); reap(2.2, f); for (const fr of [147, 185, 220]) tone(f, t, { type: 'sawtooth', f: fr, d: .3, v: .3, a: .06, h: .9 }); return; }
+      if (kind === 'cucaracha') { const f = F('bandpass', 700, 1.1); f.connect(carIn); reap(2.2, f); [[392, 0], [392, .12], [392, .24], [523, .38], [659, .62], [392, .9], [392, 1.02], [392, 1.14], [523, 1.28], [659, 1.52]].forEach(([fr, dt]) => tone(f, t + dt, { type: 'square', f: fr, d: .1, v: .22, a: .005, h: .06 })); return; }
+      const f = F('bandpass', kind === 'bocinita' ? 1100 : 620, 1.1); f.connect(carIn); reap(1.5, f);
       const N = { doble: [[415, 0, .32], [525, 0, .32]], triple: [[311, 0, .5], [392, 0, .5], [466, 0, .5]], bocinita: [[740, 0, .08], [740, .16, .08]], melodia: [[392, 0, .08], [392, .14, .08], [392, .28, .08], [523, .42, .22], [659, .74, .26]] }[kind] || [[415, 0, .32], [525, 0, .32]];
       for (const [fr, dt, d] of N) tone(f, t + dt, { type: 'sawtooth', f: fr, d: .12, v: .32, a: .01, h: d });
     },
@@ -444,7 +458,7 @@ export function makeAudio() {
     const c = carCfg; if (c) { if (c.turbo === 'si') engProf.turbo = Math.max(1, engProf.turbo); else if (c.turbo === 'no') engProf.turbo = 0; const pk = { suave: .3, fuerte: 1.6, no: 0 }[c.petardeo]; if (pk !== undefined) engProf.crackle = pk; }
     if (engNode && engNode.port) engNode.port.postMessage(engProf);
   }
-  A.setCar = cfg => { carCfg = cfg || null; setEngine(cfg && (cfg.motor && cfg.motor !== 'auto' ? cfg.motor : ESC_VOICE[cfg.escape] || cfg.escape)); A.knobby = cfg && cfg.ruedas === 'tacos'; };
+  A.setCar = cfg => { carCfg = cfg || null; setEngine(cfg && (cfg.motor && cfg.motor !== 'auto' ? cfg.motor : ESC_VOICE[cfg.escape] || CLASS_VOICE[cfg.clase] || cfg.escape)); A.knobby = cfg && cfg.ruedas === 'tacos'; };
   function carState(c, dt) {   // de los datos del juego a parámetros de sonido (se graba para la repetición)
     const P = engProf, red = P.red, idle = P.idle, spd = c.spd;
     let target;

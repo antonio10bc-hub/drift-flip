@@ -445,7 +445,22 @@ function carFx(dt) {
   const brake = gar ? (K.KeyS || K.Space) && Math.abs(GR.spin) > 4 : (K.KeyS || K.Space) && S.grounded && Math.hypot(S.vx, S.vz) > 6;
   FXC.heat = clamp(FXC.heat + (brake ? dt * 1.6 : -dt * .5), 0, 1); CAR.discM.color.copy(_cold).lerp(_hot, FXC.heat);
   FXC.pop += ((POP_ON ? 1 : 0) - FXC.pop) * Math.min(1, dt * 5); CAR.setPop(FXC.pop);
+  CAR.tick(t, dt);
 }
+// efectos propios de cada clase: humo de diésel, grava, petardazos, confeti y pompas
+const CFX = { thr: false, t: 0 };
+function classFx(dt, spd, thr, slide) {
+  const cl = CAR.cfg.clase, ex = () => (Math.random() < .5 ? exL : exR).getWorldPosition(V()), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
+  if (cl === 'truck' && thr && S.grounded && Math.random() < (spd < 12 ? .7 : .25)) { const g = .18 + Math.random() * .14; spawn(new THREE.Color(g, g, g * 1.1).getHex(), ex(), V(rnd(-.6, .6) - fx * 2, rnd(2, 3.5), rnd(-.6, .6) - fz * 2), rnd(.7, 1.1), rnd(.3, .55), { drag: 1.5, grow: true }); }
+  if (cl === 'rally' && slide) for (let k = 0; k < 2; k++) { const wp = toWorld(k ? -.88 : .88, .1, -1.4);
+    if (Math.random() < .6) spawn([0x8a6a44, 0x6a5034, 0xa88a5a][Math.random() * 3 | 0], wp, V(-fx * 5 + rnd(-3, 3), rnd(2, 5), -fz * 5 + rnd(-3, 3)), rnd(.4, .7), rnd(.08, .16), { g: 22 });
+    if (Math.random() < .3) spawn(0xb8a07a, wp.setY(wp.y + .2), V(rnd(-1, 1), rnd(.5, 1.5), rnd(-1, 1)), rnd(.8, 1.2), rnd(.5, .9), { drag: 2, grow: true }); }
+  if (cl === 'deportivo' && CFX.thr && !thr && spd > 15) for (let i = 0; i < 6; i++) spawn([0xffffff, 0x8ad8f0, 0x3a8af0][i % 3], ex(), V(-fx * rnd(3, 6), rnd(0, 1), -fz * rnd(3, 6)), .18, .2, { basic: true });   // antidesfase al soltar gas
+  if (cl === 'clasico' && thr && S.grounded && spd < 10 && Math.random() < .15) spawn(0x9a9aa4, ex(), V(rnd(-.4, .4) - fx, rnd(.6, 1.2), rnd(-.4, .4) - fz), 1.2, .35, { drag: 1, grow: true });   // humito de carburador
+  if (CAR.cfg.escape === 'burbujas' && Math.random() < dt * 8) spawn(0xd8f4ff, ex(), V(rnd(-1, 1) - fx * 1.5, rnd(.5, 1.5), rnd(-1, 1) - fz * 1.5), rnd(1.5, 2.5), rnd(.15, .3), { g: -.6, drag: 1.2, basic: true });
+  CFX.thr = thr;
+}
+function confetti(n = 30) { if (CAR.cfg.clase !== 'rarezas') return; const p = car.position; for (let i = 0; i < n; i++) spawn(new THREE.Color().setHSL(Math.random(), .95, .6).getHex(), V(p.x, p.y + 1.4, p.z), V(rnd(-5, 5), rnd(4, 9), rnd(-5, 5)), rnd(.9, 1.5), .12, { g: 9, drag: .8, basic: true }); }
 function carChanged() { AU.setCar(CAR.cfg); if (LIGHT_C) applyLights(LIGHT_C); }   // voz del motor y color de faros del coche recién montado
 // paracaídas: cuelga del coche (solo gira con el rumbo, no con los trucos); se abre a media caída en los saltos muy altos
 const CHUTE_MIN = 24, CHUTE_VY = -5.5;   // caída mínima (m) desde el punto más alto para que se abra; velocidad de bajada con él abierto
@@ -712,7 +727,7 @@ function grabRail(r, t, q, axle, yb) {
     AU.sfx('grindOn', railMat(r), axle);
   }
 }
-function finishTrick() { const T = S.trick.T; S.trick.done = true; const p = addCombo(T.name, T.pts); showTrick(T.name + (p < T.pts ? ' ↓' : ''), p); S.sinceDone = 0; AU.sfx('trickDone', S.combo.mult); }
+function finishTrick() { const T = S.trick.T; S.trick.done = true; confetti(24); const p = addCombo(T.name, T.pts); showTrick(T.name + (p < T.pts ? ' ↓' : ''), p); S.sinceDone = 0; AU.sfx('trickDone', S.combo.mult); }
 // ---- manual: S+W en el suelo, el coche va a dos ruedas y mantiene vivo el combo ----
 function manualStart() { S.manual = { t: 0, bal: rnd(-.15, .15), balV: rnd(-.5, .5) }; showTrick('MANUAL', addCombo('MANUAL', 120)); AU.sfx('manual'); }
 function manualStep(dt, thr, brk, hb, vf, sIn) {
@@ -1067,9 +1082,10 @@ function step(dt) {
   if (S.vflip) { const p = clamp(S.vflip.t / S.vflip.dur, 0, 1); pT = -(1 - 2 * p) * 1.25; }
   else pT = S.lip ? .45 : S.manual ? -.3 : S.grounded ? clamp(-aF * .006, -.1, .1) : S.grind ? S.grind.axle * .09 : S.chute ? Math.sin(S.chute.t * 1.7 + 1) * .06 : clamp(-Math.atan2(S.vy, Math.max(spd, 5)) * .5, -.4, .4);
   const lT = S.grind ? S.grind.bal * .45 + Math.sin(performance.now() / 120) * .03 : S.manual ? S.manual.bal * .3 : S.lip ? S.lip.bal * .35 : S.grounded ? clamp(S.w * vf * .005 + (S.drifting ? -Math.sign(vl) * .06 : 0), -.14, .14) : S.chute ? Math.sin(S.chute.t * 2.3 + 1) * -.08 : 0;
-  S.pitchV += (140 * (pT - S.pitch) - 11 * S.pitchV) * dt; S.pitch += S.pitchV * dt;
-  S.leanV += (140 * (lT - S.lean) - 11 * S.leanV) * dt; S.lean += S.leanV * dt;
-  S.compV += (-200 * S.comp - 12 * S.compV) * dt; S.comp += S.compV * dt; S.comp = clamp(S.comp, -.35, .4);
+  const CF = CAR.fx;   // cada clase se mueve a su manera (solo lo visual): el truck se mece, el deportivo va duro, las rarezas son de gelatina
+  S.pitchV += (CF.k * (pT - S.pitch) - CF.c * S.pitchV) * dt; S.pitch += S.pitchV * dt;
+  S.leanV += (CF.k * (lT - S.lean) - CF.c * S.leanV) * dt; S.lean += S.leanV * dt;
+  S.compV += (-CF.k * 1.4 * S.comp - CF.c * 1.1 * S.compV) * dt; S.comp += S.compV * dt; S.comp = clamp(S.comp, -.35, .4);
   S.trauma = Math.max(0, S.trauma - dt * 1.6);
   S.launch = thr && vf < 9 && S.grounded ? Math.min(1, S.launch + dt) : 0;
   {
@@ -1091,6 +1107,7 @@ function step(dt) {
   }
   if (S.boost > 0) for (const ex of [exL, exR]) { const p = ex.getWorldPosition(V()), pal = flamePal(CAR.cfg, S.boostL === 1 ? [0xffffff, 0x8ad8f0, 0x3a8af0] : [0xffffff, 0xffe070, 0xff8a20]); for (let i = 0; i < (S.boostL ? 5 : 2); i++) spawn(pal[Math.random() * 3 | 0], p, V(-fx * 10 + rnd(-1, 1), rnd(0, 1.5), -fz * 10 + rnd(-1, 1)), .18, rnd(.25, .45), { basic: true }); }
   if (CAR.cfg.estela !== 'no' && spd > 18 && (S.drifting || S.grind || !S.grounded)) for (const k of [1, -1]) spawn(CAR.cfg.estela === 'neon' ? CAR.neonM.color.getHex() : 0xff3040, toWorld(k * .62, .8, -2.25), V(), .28, .15, { basic: true });   // estelas de luz desde los pilotos
+  classFx(dt, spd, thr, slide);
   if (!S.grounded && !S.grind && (S.trick || S.vflip)) for (const tp of [tipL, tipR]) spawn(S.trick ? 0xf4f4ff : 0x8ad8f0, tp.getWorldPosition(V()), V(), .35, .22, { basic: true });
   if (spd > 26) { const n = (spd - 26) * .12; for (let i = 0; i < n; i++) { const a = rnd(0, TAU), r = rnd(2.5, 6);
     const p = camera.position.clone().add(V(fx * rnd(6, 22) + Math.cos(a) * r * fz, Math.sin(a) * r * .6 + 1.5, fz * rnd(6, 22) - Math.cos(a) * r * fx));
@@ -1140,6 +1157,8 @@ function step(dt) {
   if (S.trick) { const p = S.trick.done ? 1 : clamp(S.trick.t / S.trick.T.dur, 0, 1), e = (1 - (1 - p) ** 2.4) * TAU, T = S.trick.T; tR = (T.roll || 0) * e; tP = (T.pitch || 0) * e; tY = (T.yaw || 0) * e; }
   tilt.rotation.set(S.pitch - S.surfP + tP, tY, S.lean + S.surfR + tR + S.wallRoll);
   body.scale.set(1 + S.comp * .5, 1 - S.comp, 1 + S.comp * .25); body.position.y = -S.comp * .2;
+  { const CF = CAR.fx; body.rotation.set(S.pitch * CF.roll * .6, 0, S.lean * CF.roll);   // la carrocería se mece sobre las ruedas
+    if (CF.bob && S.grounded) body.position.y += Math.abs(Math.sin(simT * 13)) * CF.bob * clamp(spd / 20, 0, 1); }
   for (const w of wheels) { w.sp.rotation.x += (S.grind ? 0 : vf) * dt / .36; if (w.front) w.piv.rotation.y = S.sSm * .45; }
   tailSet(brk || hb);
   S.chV += (((S.chute ? 1 : 0) - S.chK) * (S.chute ? 160 : 90) - (S.chute ? 9 : 16) * S.chV) * dt; S.chK = Math.max(0, S.chK + S.chV * dt); chuteVis(S.chK, S.chute ? S.chute.t : 0);
@@ -1956,7 +1975,7 @@ function garageStep(dt) {
   S.pitchV += (140 * (pT - S.pitch) - 11 * S.pitchV) * dt; S.pitch += S.pitchV * dt;
   const t = performance.now() / 1000, bob = Math.sin(t * 1.6) * .08;
   car.position.set(S.x, S.y + GR.lift + bob, S.z); car.rotation.y = S.yaw + (hb ? S.sSm * .35 : 0);
-  tilt.rotation.set(S.pitch + tP, tY, S.lean + tR); body.scale.set(1, 1, 1); body.position.y = 0;
+  tilt.rotation.set(S.pitch + tP, tY, S.lean + tR); body.scale.set(1, 1, 1); body.position.y = 0; body.rotation.set(0, 0, 0);
   for (const w of wheels) { w.sp.rotation.x += GR.spin * dt / .36; if (w.front) w.piv.rotation.y = S.sSm * .45; }
   tailSet(brk || hb);
   const fx = Math.sin(car.rotation.y), fz = Math.cos(car.rotation.y);
