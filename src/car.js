@@ -165,6 +165,10 @@ const MODULES = {
       put(1.9, .42, 4.4, P.m, 0, .56, 0); put(1.74, .04, .86, DK, 0, .79, -1.78, false);
       for (const s of [1, -1]) put(.08, .22, .9, P.m, s * .91, .88, -1.78); put(1.9, .22, .08, P.m, 0, .88, -2.17);
     },
+    hatch: (g, P, put) => {   // compacto de rally: portón trasero que sigue la línea del techo
+      put(1.9, .42, 4.4, P.m, 0, .56, 0); put(1.86, .5, .86, P.m, 0, 1.02, -1.77); put(1.48, .1, .86, P.m, 0, 1.3, -1.77);
+      put(1.4, .24, .04, P.gl, 0, 1.1, -2.205, false); for (const s of [1, -1]) put(.02, .22, .6, P.gl, s * .935, 1.07, -1.7, false);
+    },
     jeep: (g, P, put) => {   // todoterreno: caja trasera alta con ventanillas y aletines de goma
       put(1.9, .46, 4.4, P.m, 0, .58, 0); put(1.86, .6, 2.0, P.m, 0, 1.08, -1.2);
       for (const s of [1, -1]) { put(.02, .22, 1.2, P.gl, s * .935, 1.15, -1.2, false); for (const z of [1.4, -1.4]) put(.14, .1, 1.1, DK, s * 1.0, .84, z); }
@@ -173,7 +177,7 @@ const MODULES = {
       put(1.9, .42, 4.4, P.m, 0, .56, 0); put(1.86, .24, 1.1, P.m, 0, .88, -1.6);
       for (const s of [1, -1]) { put(.1, .3, 1.0, P.m, s * .88, 1.08, -1.7); put(.08, .1, .1, RED, s * .88, 1.12, -2.2, false); put(.02, .04, 4.0, SILV, s * .96, .62, 0, false); }
     },
-  }, n: { cuna: 'CUÑA', shooting: 'SHOOTING BRAKE', remaches: 'ENSANCHE REMACHES', furgo: 'FURGONETA', jeep: 'TODOTERRENO', aletas: 'ALETAS 50S' } },
+  }, n: { cuna: 'CUÑA', hatch: 'COMPACTO', shooting: 'SHOOTING BRAKE', remaches: 'ENSANCHE REMACHES', furgo: 'FURGONETA', jeep: 'TODOTERRENO', aletas: 'ALETAS 50S' } },
   capo: { label: 'CAPÓ', v: {
     serie: (g, P, put) => { put(1.82, .2, 1.5, P.m, 0, .86, 1.35); put(1.5, .14, .9, P.d, 0, .98, .8); },
     toma: (g, P, put) => { put(1.82, .2, 1.5, P.m, 0, .86, 1.35); put(1.5, .14, .9, P.d, 0, .98, .8); put(.7, .2, .6, P.d, 0, 1.04, 1.25); put(.5, .1, .06, DK, 0, 1.06, 1.56, false); },
@@ -509,10 +513,10 @@ export const CLASES = {
     cuerpo: ['pickup', 'jeep', 'furgo'], capo: ['toma', 'serie', 'rejilla', 'compresor', 'shaker'], techo: ['baca', 'coupe', 'descapotable'],
     accesorio: ['rueda', 'ninguno', 'snorkel', 'antena', 'surf', 'skate'], ventana: ['deflectores', 'ninguna', 'parasol'], aleron: ['ninguno', 'techo'],
     paraD: ['bullbar', 'cabrestante', 'tubo', 'faros'], paraT: ['tubo', 'repuesto', 'gancho', 'serie'], escape: ['chimenea', 'doble', 'lateral'], faldones: ['tubos', 'serie', 'ninguno'],
-    ruedas: ['tacos', 'acero', 'cinco', 'mono', 'serie'], neumatico: ['letras', 'serie'], altura: ['monster', 'rally', 'serie'], extra: ['barra', 'focos', 'antiniebla', 'ninguna'] } },
+    ruedas: ['tacos', 'acero', 'cinco', 'mono', 'serie'], neumatico: ['letras', 'serie'], altura: ['serie', 'rally', 'monster'], extra: ['barra', 'focos', 'antiniebla', 'ninguna'] } },
   rally: { label: 'RALLY', p: {
-    cuerpo: ['rally', 'serie', 'ancho', 'remaches', 'shooting'], capo: ['cierres', 'toma', 'rejilla', 'carbono', 'serie'], techo: ['ventilado', 'coupe', 'baca'],
-    accesorio: ['naca', 'antena', 'ninguno', 'aleta'], ventana: ['red', 'lamas', 'ninguna', 'deflectores'], aleron: ['gt', 'techo', 'doble', 'pato', 'ninguno'],
+    cuerpo: ['hatch', 'rally', 'serie', 'ancho', 'remaches', 'shooting'], capo: ['cierres', 'toma', 'rejilla', 'carbono', 'serie'], techo: ['ventilado', 'coupe', 'baca'],
+    accesorio: ['naca', 'antena', 'ninguno', 'aleta'], ventana: ['red', 'lamas', 'ninguna', 'deflectores'], aleron: ['techo', 'gt', 'doble', 'pato', 'ninguno'],
     paraD: ['faros', 'splitter', 'tubo', 'serie', 'canards'], paraT: ['faldillas', 'gancho', 'difusor', 'serie'], escape: ['rally', 'doble', 'central', 'lateral'], faldones: ['serie', 'aero', 'aletas'],
     ruedas: ['acero', 'cinco', 'mono', 'serie', 'multi'], neumatico: ['serie', 'letras', 'slick'], altura: ['rally', 'serie'], extra: ['focos', 'barra', 'antiniebla', 'ninguna'] } },
   clasico: { label: 'CLÁSICO', p: {
@@ -527,6 +531,22 @@ export const CLASES = {
     ruedas: ['donut', 'turbina', 'neon', 'plato', 'tacos'], neumatico: ANY, altura: ['serie', 'monster', 'ras', 'rally'], extra: ['cejas', 'barra', 'ninguna'] } },
   og: { label: 'OG', p: {} },
 };
+// chasis de cada clase: deforma las piezas (mismas piezas, otra silueta) con tramos lineales por eje [valor de serie, valor en la clase]
+// y: suelo 0 · bajos .35 · cintura .77 · capó .96 · cristal 1.0-1.23 · techo 1.37 | z: trasera -2.2 · cabina -1.35..0.55 · morro 2.2 | x: costado .95
+// ws: tamaño de rueda (la colisión y la conducción no cambian)
+const CHASIS = {
+  deportivo: { ws: 1, x: [[0, 0], [.95, 1.0]], y: [[0, 0], [.35, .3], [.77, .64], [1.0, .82], [1.4, 1.08], [2.5, 1.95]], z: [[-2.4, -2.4], [-1.35, -1.5], [.55, .2], [2.4, 2.45]] },   // bajo, ancho, techo aplastado y cabina atrasada
+  truck: { ws: 1.34, x: [[0, 0], [.95, 1.02]], y: [[0, 0], [.27, .52], [.77, 1.08], [1.0, 1.34], [1.4, 1.8], [2.5, 2.9]], z: [[-2.4, -2.4], [-1.35, -1.2], [.55, .78], [2.4, 2.4]] },   // alto, ruedas enormes, cabina adelantada
+  rally: { ws: 1.06, x: [[0, 0], [.95, .97]], y: [[0, 0], [.35, .46], [.77, .88], [1.0, 1.12], [1.4, 1.58], [2.5, 2.7]], z: [[-2.4, -2.05], [-1.35, -1.3], [.55, .42], [2.4, 2.1]] },   // compacto, subido, voladizos cortos
+  clasico: { ws: .94, x: [[0, 0], [.95, 1.02]], y: [[0, 0], [.35, .34], [.77, .78], [1.0, .97], [1.4, 1.26], [2.5, 2.3]], z: [[-2.4, -2.5], [-1.35, -1.55], [.55, -.05], [2.4, 2.5]] },   // largo, capó eterno, techo bajo
+  rarezas: { ws: 1.18, x: [[0, 0], [.95, .95]], y: [[0, 0], [.35, .36], [.77, .8], [1.0, 1.1], [1.4, 1.76], [2.5, 2.9]], z: [[-2.4, -1.8], [-1.35, -1.12], [.55, .55], [2.4, 1.8]] },   // cabezón de dibujo: corto, alto y ruedas gordas
+  og: { ws: 1 },
+};
+const pl = K => !K ? (v => v) : v => {   // tramos lineales con extrapolación por los extremos
+  let i = 0; while (i < K.length - 2 && v > K[i + 1][0]) i++;
+  const [a, A] = K[i], [b, B] = K[i + 1]; return A + (v - a) * (B - A) / (b - a);
+};
+function chassis(cl) { const C = CHASIS[cl] || CHASIS.og, mx = pl(C.x), my = pl(C.y), mz = pl(C.z); return { ws: C.ws, mx: v => Math.sign(v) * mx(Math.abs(v)), my, mz }; }
 const CLS_KEYS = Object.keys(CLASES);
 const okIn = (cl, k, v) => { const l = (CLASES[cl] || CLASES.og).p[k]; return !l || l.includes(v); };
 const fits = (cl, c) => Object.keys(CLASES[cl].p).every(k => okIn(cl, k, c[k]));
@@ -597,14 +617,18 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
     const paint = new Set([P.m, P.d, PR.m, PR.d]);
     R.neonHex = NEONS[cfg.neonC]; R.headTint = FAROS[cfg.faroC];
     const tv = k => +cfg[k] - 2; R.tune = { drift: 1 - .14 * tv('tDer'), spin: 1 + .07 * tv('tGir'), turbo: 1 + .15 * tv('tTur') };
-    const mk = g => (w, h, dd, c, x, y, z, hull = true, mm) => {
+    const CH = chassis(cfg.clase);
+    const warp = (w, h, dd, x, y, z) => { const x0 = CH.mx(x - w / 2), x1 = CH.mx(x + w / 2), y0 = CH.my(y - h / 2), y1 = CH.my(y + h / 2), z0 = CH.mz(z - dd / 2), z1 = CH.mz(z + dd / 2); return [x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; };
+    const wpt = p => [CH.mx(p[0]), CH.my(p[1]), CH.mz(p[2])];
+    const mk = g => (w0, h0, d0, c, x0, y0, z0, hull = true, mm) => {
+      const [w, h, dd, x, y, z] = warp(w0, h0, d0, x0, y0, z0);
       if (mm === NEON) return part(neonG, w, h, dd, 0xffffff, x, y, z, false, glowM(0xffffff));
       if (!mm && c === P.gl && L.op < 1) mm = glassMat(c, L.op);
       else if (!mm && fin && paint.has(c)) mm = finMat(fin, c);
       return part(g, w, h, dd, c, x, y, z, hull, mm);
     };
     const put = mk(mods);
-    const light = (mat, g = mods) => (w, h, dd, x, y, z) => { const o = part(g, w, h, dd, 0, x, y, z, false, mat); o.userData.dyn = true; return o; };
+    const light = (mat, g = mods) => (...a) => { const [w, h, dd, x, y, z] = warp(...a), o = part(g, w, h, dd, 0, x, y, z, false, mat); o.userData.dyn = true; return o; };
     const head = light(headM), tail = light(tailM);
     const cab = cfg.techo !== 'descapotable';
     const X = { top: { coupe: 1.37, targa: 1.38, ventilado: 1.37, baca: 1.71, burbuja: 1.41 }[cfg.techo] ?? null, cab,
@@ -684,11 +708,11 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
       put(w, h, dd, 0x8a4a2a, x, y, z, false);
 
     // ---- ruedas: neumático + llanta en la parte que gira; pinzas y disco en la que no ----
-    const ws = cfg.altura === 'monster' ? 1.5 : 1, via = { serie: .88, metida: .8, fuera: .98 }[cfg.via], camber = { serie: 0, leve: .08, fuerte: .18, extrema: .32 }[cfg.caida];
+    const ws = (cfg.altura === 'monster' ? 1.5 : 1) * CH.ws, via = { serie: .88, metida: .8, fuera: .98 }[cfg.via], camber = { serie: 0, leve: .08, fuerte: .18, extrema: .32 }[cfg.caida];
     kit.position.y = { serie: 0, ras: -.09, rally: .14, monster: .46 }[cfg.altura];
     const rimK = { bajo: 1.17, estirado: 1.1 }[cfg.neumatico] || 1, RC = cfg.llantaC === 'auto' ? null : PAINTS[cfg.llantaC].m;
     for (const w of wheels) {
-      w.piv.position.set(w.side * via, .36 * ws, w.z); w.cam.scale.setScalar(ws); w.cam.rotation.z = w.side * camber;
+      w.piv.position.set(CH.mx(w.side * via), .36 * ws, CH.mz(w.z)); w.cam.scale.setScalar(ws); w.cam.rotation.z = w.side * camber;
       const wp = (a, b, cc, col, x, y, z, hull = true, mm) => part(w.sp, a, b, cc, col, x, y, z, hull, mm);
       if (cfg.ruedas !== 'tacos') MODULES.neumatico.v[cfg.neumatico](wp);
       const rp2 = rimK === 1 ? wp : (a, b, cc, col, x, y, z, hull, mm) => wp(a, b * rimK, cc * rimK, col, x, y * rimK, z * rimK, hull, mm);
@@ -697,8 +721,8 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
       if (cfg.discos === 'si') part(w.cam, .012, .62, .62, 0, w.side * .176, 0, 0, false, discM).userData.dyn = true;
     }
 
-    tipL.position.set(...pts.tips[0]); tipR.position.set(...pts.tips[1]);
-    exL.position.set(...pts.ex[0]); exR.position.set(...pts.ex[1]);
+    tipL.position.set(...wpt(pts.tips[0])); tipR.position.set(...wpt(pts.tips[1]));
+    exL.position.set(...wpt(pts.ex[0])); exR.position.set(...wpt(pts.ex[1]));
     // ~150 cajas sueltas → unas pocas mallas: carrocería, neón (un material propio que se anima) y cada rueda (gira por separado)
     baked.push(...bake(mods));
     const nb = bake(neonG); for (const o of nb) o.material = neonM; baked.push(...nb);
