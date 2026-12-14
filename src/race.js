@@ -638,7 +638,7 @@ export function makeRivals(R, H) {
   const list = [], used = new Set(), TR = R.T;
   RIVALS.forEach((def, i) => {
     const C = makeCar(part, { persist: false });
-    for (let k = 0; k < 30; k++) { C.random(); if (!used.has(C.cfg.pintura)) break; } used.add(C.cfg.pintura);
+    for (let k = 0; k < 30; k++) { C.random(true); if (!used.has(C.cfg.pintura)) break; } used.add(C.cfg.pintura);
     C.car.userData.dyn = true; group.add(C.car);
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.7), new THREE.MeshBasicMaterial({ color: 0x0f0f1b, transparent: true, opacity: .3, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.userData.dyn = true; group.add(sh);
     const route = buildRoute(R, def, i, railAt);

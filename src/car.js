@@ -165,7 +165,15 @@ const MODULES = {
       put(1.9, .42, 4.4, P.m, 0, .56, 0); put(1.74, .04, .86, DK, 0, .79, -1.78, false);
       for (const s of [1, -1]) put(.08, .22, .9, P.m, s * .91, .88, -1.78); put(1.9, .22, .08, P.m, 0, .88, -2.17);
     },
-  }, n: { cuna: 'CUÑA', shooting: 'SHOOTING BRAKE', remaches: 'ENSANCHE REMACHES', furgo: 'FURGONETA' } },
+    jeep: (g, P, put) => {   // todoterreno: caja trasera alta con ventanillas y aletines de goma
+      put(1.9, .46, 4.4, P.m, 0, .58, 0); put(1.86, .6, 2.0, P.m, 0, 1.08, -1.2);
+      for (const s of [1, -1]) { put(.02, .22, 1.2, P.gl, s * .935, 1.15, -1.2, false); for (const z of [1.4, -1.4]) put(.14, .1, 1.1, DK, s * 1.0, .84, z); }
+    },
+    aletas: (g, P, put) => {   // clásico de los 50: aletas traseras con piloto y moldura cromada
+      put(1.9, .42, 4.4, P.m, 0, .56, 0); put(1.86, .24, 1.1, P.m, 0, .88, -1.6);
+      for (const s of [1, -1]) { put(.1, .3, 1.0, P.m, s * .88, 1.08, -1.7); put(.08, .1, .1, RED, s * .88, 1.12, -2.2, false); put(.02, .04, 4.0, SILV, s * .96, .62, 0, false); }
+    },
+  }, n: { cuna: 'CUÑA', shooting: 'SHOOTING BRAKE', remaches: 'ENSANCHE REMACHES', furgo: 'FURGONETA', jeep: 'TODOTERRENO', aletas: 'ALETAS 50S' } },
   capo: { label: 'CAPÓ', v: {
     serie: (g, P, put) => { put(1.82, .2, 1.5, P.m, 0, .86, 1.35); put(1.5, .14, .9, P.d, 0, .98, .8); },
     toma: (g, P, put) => { put(1.82, .2, 1.5, P.m, 0, .86, 1.35); put(1.5, .14, .9, P.d, 0, .98, .8); put(.7, .2, .6, P.d, 0, 1.04, 1.25); put(.5, .1, .06, DK, 0, 1.06, 1.56, false); },
@@ -189,7 +197,15 @@ const MODULES = {
       put(.7, .22, .56, SILV, 0, 1.12, 1.15); put(.62, .08, .5, DK, 0, 1.26, 1.15, false);
       for (const x of [-.22, 0, .22]) for (const z of [1.02, 1.28]) put(.1, .16, .1, SILV, x, 1.36, z, false);
     },
-  }, n: { toma: 'TOMA DE AIRE', compresor: 'COMPRESOR', v8: 'MOTOR V8', shaker: 'TOMA SHAKER' } },
+    figura: (g, P, put) => {   // figura cromada en la punta del capó
+      put(1.82, .2, 1.5, P.m, 0, .86, 1.35); put(1.5, .14, .9, P.d, 0, .98, .8);
+      put(.06, .1, .12, SILV, 0, 1.01, 1.98); put(.04, .06, .22, GOLD, 0, 1.08, 2.0, false); put(.16, .02, .06, GOLD, 0, 1.1, 1.94, false);
+    },
+    cuernos: (g, P, put) => {   // cuernos de toro en el morro
+      put(1.82, .2, 1.5, P.m, 0, .86, 1.35); put(1.5, .14, .9, P.d, 0, .98, .8);
+      for (const s of [1, -1]) { for (const [x, y, z, w] of [[.56, 1.0, 1.85, .14], [.72, 1.06, 1.9, .12], [.86, 1.15, 1.94, .1]]) put(w, w, w, 0xf0e6c8, s * x, y, z); put(.07, .1, .07, DK, s * .94, 1.25, 1.96); }
+    },
+  }, n: { toma: 'TOMA DE AIRE', compresor: 'COMPRESOR', v8: 'MOTOR V8', shaker: 'TOMA SHAKER', figura: 'FIGURA CROMADA', cuernos: 'CUERNOS' } },
   techo: { label: 'TECHO', v: {
     coupe: (g, P, put) => { put(1.62, .46, 1.9, P.gl, 0, 1.0, -.4); put(1.4, .1, .5, P.cy, 0, 1.1, .45, false); put(1.48, .14, 1.3, P.m, 0, 1.3, -.5); },
     targa: (g, P, put) => { put(1.62, .46, 1.9, P.gl, 0, 1.0, -.4); put(1.4, .1, .5, P.cy, 0, 1.1, .45, false); put(1.48, .14, .6, DK, 0, 1.3, -.15); put(1.48, .16, .5, P.m, 0, 1.3, -.88); },
@@ -223,7 +239,33 @@ const MODULES = {
       for (const z of [-.8, -.1]) put(.56, .03, .06, DK, 0, y + .13, z, false);
     },
     antena: (g, P, put, c, X) => { if (X.top == null) return; put(.03, .7, .03, DK, .55, X.top + .35, -1.05, false); put(.08, .08, .08, RED, .55, X.top + .72, -1.05); },
-  }, n: { naca: 'TOMA NACA', aleta: 'ALETA DE TIBURÓN', skate: 'MONOPATÍN', surf: 'TABLA DE SURF' } },
+    rueda: (g, P, put, c, X) => { if (X.top == null) return; put(.7, .18, .7, TIRE, 0, X.top + .09, -.6); put(.36, .19, .36, SILV, 0, X.top + .1, -.6, false); },
+    snorkel: (g, P, put) => { put(.12, .44, .12, DK, .98, .78, .9); put(.12, .6, .12, DK, .98, 1.2, .66); put(.16, .12, .26, DK, .98, 1.52, .74); put(.12, .08, .02, 0x101018, .98, 1.52, .875, false); },
+    pato: (g, P, put, c, X) => {   // pato de goma gigante
+      if (X.top == null) return; const y = X.top;
+      put(.52, .3, .64, YEL, 0, y + .15, -.6); put(.22, .14, .16, YEL, 0, y + .3, -.98); put(.32, .3, .3, YEL, 0, y + .44, -.36);
+      put(.18, .08, .16, 0xff8a20, 0, y + .42, -.14); for (const s of [1, -1]) put(.05, .06, .04, DK, s * .1, y + .5, -.21, false);
+    },
+    sirena: (g, P, put, c, X) => {
+      if (X.top == null) return; const y = X.top;
+      put(1.0, .08, .26, DK, 0, y + .04, -.4); put(.42, .14, .2, 0, .26, y + .15, -.4, false, glowM(0xff2a3a)); put(.42, .14, .2, 0, -.26, y + .15, -.4, false, glowM(0x2a6aff)); put(.12, .12, .2, SILV, 0, y + .14, -.4, false);
+    },
+    cono: (g, P, put, c, X) => {
+      if (X.top == null) return; const y = X.top, O = 0xff7a20;
+      put(.5, .06, .5, O, 0, y + .03, -.5); put(.36, .2, .36, O, 0, y + .16, -.5); put(.27, .16, .27, W, 0, y + .34, -.5); put(.19, .16, .19, O, 0, y + .5, -.5); put(.11, .1, .11, O, 0, y + .63, -.5);
+    },
+    helice: (g, P, put, c, X) => {
+      if (X.top == null) return; const y = X.top;
+      put(.06, .3, .06, DK, 0, y + .15, -.5); put(.14, .1, .14, RED, 0, y + .33, -.5); put(1.5, .03, .14, P.a, 0, y + .36, -.5, false); put(.14, .03, 1.5, P.a, 0, y + .36, -.5, false);
+    },
+    pizza: (g, P, put, c, X) => {   // cartel de reparto con una porción
+      if (X.top == null) return; const y = X.top;
+      put(.06, .08, .5, DK, 0, y + .04, -.5, false); put(.12, .44, 1.0, W, 0, y + .3, -.5);
+      for (const s of [1, -1]) { const x = s * .065; put(.02, .06, .7, 0xc88a3a, x, y + .44, -.5, false);
+        for (let i = 0; i < 4; i++) put(.02, .06, .56 - i * .14, YEL, x, y + .38 - i * .06, -.5, false);
+        for (const [dy, dz] of [[.36, -.65], [.31, -.4], [.24, -.52]]) put(.025, .05, .07, RED, x, y + dy, dz, false); }
+    },
+  }, n: { naca: 'TOMA NACA', aleta: 'ALETA DE TIBURÓN', skate: 'MONOPATÍN', surf: 'TABLA DE SURF', rueda: 'RUEDA DE REPUESTO', pato: 'PATO DE GOMA', sirena: 'SIRENA', cono: 'CONO', helice: 'HÉLICE', pizza: 'CARTEL DE PIZZA' } },
   retro: { label: 'RETROVISORES', v: {
     serie: (g, P, put, c, X) => { for (const s of [1, -1]) put(.16, .1, .14, DK, s * .98, X.my - .06, .3); },
     aero: (g, P, put, c, X) => { for (const s of [1, -1]) { put(.06, .04, .06, DK, s * .9, X.my - .08, .32, false); put(.2, .07, .1, CARB, s * 1.0, X.my - .04, .3); } },
@@ -289,7 +331,16 @@ const MODULES = {
       put(1.98, .14, .32, DK, 0, .34, 2.14);
       put(1.9, .1, .5, P.d, 0, .3, 2.5); put(1.9, .1, .4, P.d, 0, .42, 2.86); put(1.9, .1, .3, P.d, 0, .58, 3.12); put(1.9, .06, .1, P.a, 0, .66, 3.26, false);
     },
-  }, n: { labio: 'LABIO', faros: 'FAROS DE RALLY', bullbar: 'DEFENSA', kaido: 'MORRO KAIDO' } },
+    cabrestante: (g, P, put) => {
+      put(1.98, .14, .32, DK, 0, .34, 2.14); put(1.7, .16, .16, MET, 0, .4, 2.4); for (const s of [1, -1]) put(.08, .42, .08, MET, s * .72, .62, 2.4);
+      put(.5, .2, .2, DK, 0, .4, 2.52); put(.06, .1, .06, RED, 0, .3, 2.64, false);
+    },
+    cromo: (g, P, put) => { put(2.04, .18, .3, SILV, 0, .36, 2.18); for (const s of [1, -1]) put(.14, .22, .12, SILV, s * .5, .4, 2.36); },
+    bigote: (g, P, put) => {
+      put(1.98, .14, .32, DK, 0, .34, 2.14);
+      for (const s of [1, -1]) { put(.46, .1, .06, DK, s * .25, .5, 2.23); put(.14, .1, .06, DK, s * .52, .56, 2.23, false); put(.08, .1, .06, DK, s * .6, .64, 2.23, false); }
+    },
+  }, n: { labio: 'LABIO', faros: 'FAROS DE RALLY', bullbar: 'DEFENSA', kaido: 'MORRO KAIDO', cabrestante: 'CABRESTANTE', cromo: 'CROMADO', bigote: 'BIGOTE' } },
   paraT: { label: 'PARACHOQUES TRAS.', v: {
     serie: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); },
     difusor: (g, P, put) => { put(1.98, .16, .3, DK, 0, .44, -2.16); put(1.6, .06, .4, CARB, 0, .3, -2.2); for (const x of [-.6, -.2, .2, .6]) put(.05, .16, .4, CARB, x, .32, -2.2, false); },
@@ -302,7 +353,9 @@ const MODULES = {
       for (const [y, h] of [[.18, .03], [.04, .03]]) put(.03, h, .16, GOLD, -.55, y, -2.3, false); for (const z of [-2.23, -2.37]) put(.03, .14, .03, GOLD, -.55, .11, z, false);
     },
     faldillas: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); for (const s of [1, -1]) { put(.34, .32, .04, P.a, s * .88, .3, -1.92); put(.3, .05, .045, DK, s * .88, .2, -1.92, false); } },
-  }, n: { gancho: 'GANCHO', anilla: 'ANILLA COLGANTE' } },
+    repuesto: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); put(.62, .62, .2, TIRE, .58, .8, -2.36); put(.32, .32, .21, SILV, .58, .8, -2.36, false); },
+    cromo: (g, P, put) => { put(2.04, .18, .3, SILV, 0, .4, -2.18); for (const s of [1, -1]) put(.14, .22, .12, SILV, s * .5, .44, -2.36); },
+  }, n: { gancho: 'GANCHO', anilla: 'ANILLA COLGANTE', repuesto: 'RUEDA DE REPUESTO', cromo: 'CROMADO' } },
   escape: { label: 'ESCAPE', v: {
     doble: (g, P, put) => { put(.2, .2, .12, MET, .45, .42, -2.26); put(.2, .2, .12, MET, -.45, .42, -2.26); return { ex: [[.45, .42, -2.4], [-.45, .42, -2.4]] }; },
     central: (g, P, put) => { put(.4, .26, .14, MET, 0, .38, -2.28); put(.28, .16, .02, DK, 0, .38, -2.36, false); return { ex: [[.1, .38, -2.44], [-.1, .38, -2.44]] }; },
@@ -316,7 +369,11 @@ const MODULES = {
       for (const s of [1, -1]) { for (let i = 0; i < 8; i++) put(.12, .14, .12, i % 2 ? P.a : MET, s * .55, .44 + i * .18, -2.3 - i * .06); put(.16, .06, .16, DK, s * .55, 1.9, -2.76, false); }
       return { ex: [[.55, 1.95, -2.78], [-.55, 1.95, -2.78]] };
     },
-  }, n: { cuadruple: 'CUÁDRUPLE', ovalado: 'OVALADO', titanio: 'TITANIO', takeyari: 'TAKEYARI' } },
+    chimenea: (g, P, put) => {   // chimeneas de camión detrás de la cabina
+      for (const s of [1, -1]) { put(.14, 1.18, .14, SILV, s * .86, 1.36, -1.45); put(.18, .06, .18, DK, s * .86, 1.97, -1.45, false); }
+      return { ex: [[.86, 2.02, -1.45], [-.86, 2.02, -1.45]] };
+    },
+  }, n: { cuadruple: 'CUÁDRUPLE', ovalado: 'OVALADO', titanio: 'TITANIO', takeyari: 'TAKEYARI', chimenea: 'CHIMENEAS' } },
   faldones: { label: 'FALDONES', v: {
     serie: (g, P, put) => { put(1.96, .12, 2.5, DK, 0, .36, 0); },
     aero: (g, P, put) => { put(2.08, .1, 2.5, CARB, 0, .3, 0); for (const s of [1, -1]) put(.04, .04, 2.3, P.a, s * 1.05, .36, 0, false); },
@@ -342,7 +399,11 @@ const MODULES = {
     mono: (g, P, put, c, R) => { put(.36, .5, .5, R ?? P.m, 0, 0, 0, false); put(.37, .1, .1, DK, 0, 0, 0, false); },
     turbina: (g, P, put, c, R) => { put(.36, .52, .52, R ?? W, 0, 0, 0, false); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; put(.37, .06, .1, DK, 0, Math.sin(a) * .17, Math.cos(a) * .17, false); } put(.38, .1, .1, DK, 0, 0, 0, false); },
     aero: (g, P, put, c, R) => { put(.37, .56, .56, R ?? W, 0, 0, 0, false); put(.375, .12, .12, DK, 0, 0, 0, false); },
-  }, n: { radios: 'CUATRO RADIOS', plato: 'PLATO', neon: 'NEÓN', blanca: 'BANDA BLANCA', malla: 'MALLA', tacos: 'TACOS (TODO)', cinco: 'CINCO RADIOS', multi: 'MULTIRRADIO', labio: 'LABIO HONDO', acero: 'DE CHAPA', mono: 'MONOBLOQUE', turbina: 'TURBINA', aero: 'TAPA AERO' } },
+    donut: (g, P, put, c, R) => {   // rosquilla con glaseado y virutas
+      put(.36, .56, .56, 0xd8a050, 0, 0, 0, false); put(.37, .46, .46, R ?? 0xf08ab8, 0, 0, 0, false); put(.38, .16, .16, 0x5a3a24, 0, 0, 0, false);
+      for (const [y, z, col] of [[.16, .05, YEL], [-.1, .16, 0x4ac8e8], [.05, -.17, W], [-.17, -.06, 0x9ad83a], [.12, -.12, RED]]) put(.38, .04, .08, col, 0, y, z, false);
+    },
+  }, n: { donut: 'ROSQUILLA', radios: 'CUATRO RADIOS', plato: 'PLATO', neon: 'NEÓN', blanca: 'BANDA BLANCA', malla: 'MALLA', tacos: 'TACOS (TODO)', cinco: 'CINCO RADIOS', multi: 'MULTIRRADIO', labio: 'LABIO HONDO', acero: 'DE CHAPA', mono: 'MONOBLOQUE', turbina: 'TURBINA', aero: 'TAPA AERO' } },
   neumatico: { label: 'NEUMÁTICOS', v: {
     serie: (put) => put(.34, .72, .72, TIRE, 0, 0, 0),
     bajo: (put) => put(.34, .72, .72, TIRE, 0, 0, 0),
@@ -433,6 +494,44 @@ export const TABS = [
 const ORDER = TABS.flatMap(t => t[1]);
 const DEFAULT = Object.fromEntries(ORDER.map(k => [k, MODULES[k].text ? '' : MODULES[k].tune ? '2' : Object.keys(MODULES[k].v)[0]]));
 DEFAULT.placa = 'DRIFT';
+
+// clases: solo estética (mismo tamaño y conducción). Cada una limita las piezas de forma; el primer valor de cada lista es su pieza de serie.
+// Pintura, serigrafía, luces de color, neón, efectos y motor son comunes. OG = sin límites (los coches de antes de las clases que mezclan piezas).
+const ANY = null;
+export const CLASES = {
+  deportivo: { label: 'DEPORTIVO', p: {
+    cuerpo: ['serie', 'ancho', 'cuna', 'remaches', 'shooting'], capo: ['serie', 'toma', 'carbono', 'rejilla', 'pintado', 'cierres'],
+    techo: ['coupe', 'targa', 'descapotable', 'ventilado', 'burbuja'], accesorio: ['ninguno', 'aleta', 'naca', 'antena'], ventana: ['ninguna', 'parasol', 'deflectores', 'lamas'],
+    aleron: ['gt', 'pato', 'gigante', 'ninguno', 'doble', 'cisne', 'techo', 'neon'], paraD: ['serie', 'splitter', 'labio', 'canards', 'kaido'], paraT: ['serie', 'difusor', 'gancho', 'ancho', 'rejilla', 'anilla'],
+    escape: ['doble', 'central', 'cuadruple', 'ovalado', 'titanio', 'takeyari'], faldones: ['serie', 'aero', 'ninguno', 'neon', 'bicolor', 'aletas'],
+    ruedas: ['serie', 'radios', 'plato', 'neon', 'cinco', 'multi', 'labio', 'mono', 'turbina', 'aero'], neumatico: ['serie', 'bajo', 'estirado', 'slick'], altura: ['serie', 'ras'], extra: ['ninguna', 'cejas'] } },
+  truck: { label: 'TRUCK', p: {
+    cuerpo: ['pickup', 'jeep', 'furgo'], capo: ['toma', 'serie', 'rejilla', 'compresor', 'shaker'], techo: ['baca', 'coupe', 'descapotable'],
+    accesorio: ['rueda', 'ninguno', 'snorkel', 'antena', 'surf', 'skate'], ventana: ['deflectores', 'ninguna', 'parasol'], aleron: ['ninguno', 'techo'],
+    paraD: ['bullbar', 'cabrestante', 'tubo', 'faros'], paraT: ['tubo', 'repuesto', 'gancho', 'serie'], escape: ['chimenea', 'doble', 'lateral'], faldones: ['tubos', 'serie', 'ninguno'],
+    ruedas: ['tacos', 'acero', 'cinco', 'mono', 'serie'], neumatico: ['letras', 'serie'], altura: ['monster', 'rally', 'serie'], extra: ['barra', 'focos', 'antiniebla', 'ninguna'] } },
+  rally: { label: 'RALLY', p: {
+    cuerpo: ['rally', 'serie', 'ancho', 'remaches', 'shooting'], capo: ['cierres', 'toma', 'rejilla', 'carbono', 'serie'], techo: ['ventilado', 'coupe', 'baca'],
+    accesorio: ['naca', 'antena', 'ninguno', 'aleta'], ventana: ['red', 'lamas', 'ninguna', 'deflectores'], aleron: ['gt', 'techo', 'doble', 'pato', 'ninguno'],
+    paraD: ['faros', 'splitter', 'tubo', 'serie', 'canards'], paraT: ['faldillas', 'gancho', 'difusor', 'serie'], escape: ['rally', 'doble', 'central', 'lateral'], faldones: ['serie', 'aero', 'aletas'],
+    ruedas: ['acero', 'cinco', 'mono', 'serie', 'multi'], neumatico: ['serie', 'letras', 'slick'], altura: ['rally', 'serie'], extra: ['focos', 'barra', 'antiniebla', 'ninguna'] } },
+  clasico: { label: 'CLÁSICO', p: {
+    cuerpo: ['muscle', 'aletas', 'serie', 'cuna'], capo: ['shaker', 'v8', 'compresor', 'figura', 'toma', 'pintado', 'serie'], techo: ['coupe', 'descapotable', 'targa', 'ventilado'],
+    accesorio: ['ninguno', 'antena'], ventana: ['ninguna', 'lamas'], aleron: ['ninguno', 'pato'],
+    paraD: ['cromo', 'tubo', 'serie', 'labio'], paraT: ['cromo', 'tubo', 'serie', 'ancho'], escape: ['doble', 'lateral', 'zoomies', 'ovalado', 'cuadruple'], faldones: ['serie', 'tubos', 'bicolor', 'ninguno'],
+    ruedas: ['blanca', 'radios', 'malla', 'tapacubos', 'cinco', 'plato', 'acero'], neumatico: ['letras', 'serie', 'bajo'], altura: ['serie', 'ras', 'rally'], extra: ['ninguna', 'antiniebla'] } },
+  rarezas: { label: 'RAREZAS', p: {
+    cuerpo: ['furgo', 'cuna', 'shooting', 'pickup', 'serie'], capo: ['cuernos', 'v8', 'compresor', 'serie'], techo: ['burbuja', 'coupe', 'baca', 'descapotable', 'targa'],
+    accesorio: ['pato', 'sirena', 'cono', 'helice', 'pizza', 'skate', 'surf', 'ninguno'], ventana: ANY, aleron: ['ninguno', 'gigante', 'cisne', 'neon', 'techo'],
+    paraD: ['bigote', 'kaido', 'bullbar', 'serie'], paraT: ['anilla', 'gancho', 'faldillas', 'serie'], escape: ['takeyari', 'zoomies', 'lateral', 'doble'], faldones: ['neon', 'ninguno', 'tubos'],
+    ruedas: ['donut', 'turbina', 'neon', 'plato', 'tacos'], neumatico: ANY, altura: ['serie', 'monster', 'ras', 'rally'], extra: ['cejas', 'barra', 'ninguna'] } },
+  og: { label: 'OG', p: {} },
+};
+const CLS_KEYS = Object.keys(CLASES);
+const okIn = (cl, k, v) => { const l = (CLASES[cl] || CLASES.og).p[k]; return !l || l.includes(v); };
+const fits = (cl, c) => Object.keys(CLASES[cl].p).every(k => okIn(cl, k, c[k]));
+function inClass(c, cl) { c.clase = cl; for (const [k, l] of Object.entries(CLASES[cl].p)) if (l && !l.includes(c[k])) c[k] = l[0]; return c; }   // ajusta lo que no encaje a la pieza de serie de la clase
+DEFAULT.clase = 'deportivo';
 const nameOf = (k, v) => (MODULES[k].n && MODULES[k].n[v]) || String(v).toUpperCase();
 
 // desbloqueos: letras D-R-I-F-T-F-L-I-P recogidas y zonas con récord (lo que ya guarda el juego)
@@ -449,6 +548,8 @@ function lockOf(k, v, pr) { const L = LOCKS[k + ':' + v]; if (!L) return null; p
 export function norm(o) {
   const c = { ...DEFAULT }; if (!o || typeof o !== 'object') return c;
   for (const k of ORDER) { const M = MODULES[k]; if (M.text) { if (typeof o[k] === 'string') c[k] = clean(o[k], M.text); } else if (o[k] in M.v) c[k] = o[k]; }
+  if (o.clase in CLASES) inClass(c, o.clase);
+  else c.clase = ['deportivo', 'truck', 'rally', 'clasico'].find(cl => fits(cl, c)) || 'og';   // coche de antes de las clases: la suya si encaja, si no OG
   if (MODULES.tDer.tune && (+c.tDer) + (+c.tGir) + (+c.tTur) > TUNE_PTS) c.tDer = c.tGir = c.tTur = '2';
   return c;
 }
@@ -604,7 +705,7 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
     for (const w of wheels) { baked.push(...bake(w.sp)); w.sp.userData.dyn = true; baked.push(...bake(w.cam)); w.sp.userData.dyn = false; }
     if (opt.persist !== false) try { localStorage.setItem('driftflip.car', JSON.stringify(cfg)); } catch {}
   }
-  const vals = k => Object.keys(MODULES[k].v);
+  const vals = k => Object.keys(MODULES[k].v).filter(v => okIn(cfg.clase, k, v));
   function cycle(k, dir) {
     const ks = vals(k), pr = progress(); let i = ks.indexOf(cfg[k]);
     for (let n = 0; n < ks.length; n++) { i = (i + dir + ks.length) % ks.length; if (!lockOf(k, ks[i], pr)) break; }
@@ -613,7 +714,7 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
   function setV(k, v) {
     const M = MODULES[k];
     if (M.text) v = clean(v, M.text);
-    else if (!(v in M.v) || lockOf(k, v)) return false;
+    else if (!(v in M.v) || lockOf(k, v) || !okIn(cfg.clase, k, v)) return false;
     if (M.tune) { const sum = ORDER.filter(q => MODULES[q].tune && q !== k).reduce((s, q) => s + +cfg[q], 0); if (sum + +v > TUNE_PTS) return false; }
     if (cfg[k] === v) return false;
     cfg = { ...cfg, [k]: v }; build(); return true;
@@ -621,14 +722,16 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
   // aleatorio con criterio: casi siempre la pieza de serie en lo que afea, una sola serigrafía, sin tocar textos ni reglaje
   const KEEP = { techoC: .75, acento: .7, llantaC: .7, pinzaC: .5, acabado: .7, lunas: .75, neon: .6, neonModo: .6, altura: .7, caida: .7, via: .7, humo: .6, chispas: .7, llama: .7, estela: .7,
     faroC: .6, extra: .7, accesorio: .7, ventana: .75, retro: .8, cabina: .7, colgante: .7, discos: .6, motor: 1, turbo: 1, petardeo: 1, claxon: 1, vinilo: 1, serLado: 1, serCapo: 1, serTecho: 1, dorsal: 1 };
-  function random() {
-    const pr = progress(), c = { ...cfg };
+  function setClase(cl) { if (!(cl in CLASES) || cl === cfg.clase) return false; cfg = inClass({ ...cfg }, cl); build(); return true; }
+  function random(anyClass) {   // anyClass: también sortea la clase (rivales)
+    if (anyClass) cfg = inClass({ ...cfg }, CLS_KEYS[Math.random() * (CLS_KEYS.length - 1) | 0]);
+    const pr = progress(), c = { ...cfg }, base = inClass({ ...DEFAULT }, cfg.clase);
     for (const k of ORDER) {
       const M = MODULES[k]; if (M.text || M.tune) continue;
       const ks = vals(k).filter(v => !lockOf(k, v, pr)), keep = KEEP[k] ?? 0;
-      c[k] = Math.random() < keep ? DEFAULT[k] : ks[Math.random() * ks.length | 0];
+      c[k] = Math.random() < keep ? base[k] : ks[Math.random() * ks.length | 0];
     }
-    if (c.altura === 'monster' && Math.random() < .7) c.altura = 'rally';
+    if (c.altura === 'monster' && c.clase !== 'truck' && Math.random() < .7 && okIn(c.clase, 'altura', 'rally')) c.altura = 'rally';
     if (Math.random() < .6) { const k = ['vinilo', 'serLado', 'serCapo', 'serTecho', 'dorsal'][Math.random() * 5 | 0], ks = vals(k).slice(1).filter(v => !lockOf(k, v, pr)); c[k] = ks[Math.random() * ks.length | 0]; }
     cfg = c; build();
   }
@@ -638,7 +741,7 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
     dispose() { disposeBaked(baked); baked = []; tailM.dispose(); headM.dispose(); neonM.dispose(); discM.dispose(); },
     get cfg() { return cfg; }, get neonHex() { return R.neonHex; }, get headTint() { return R.headTint; }, get tune() { return R.tune; },
     setPop(k) { popG.position.y = -.16 * (1 - k); },
-    cycle, set: setV, load(o) { cfg = norm(o); build(); }, random, build,
+    cycle, set: setV, setClase, load(o) { cfg = norm(o); build(); }, random, build,
   };
 }
 
@@ -666,8 +769,10 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const undo = () => { if (!hist.length) return; C.load(JSON.parse(hist.pop())); sfx('del'); changed(); };
   const render = () => {
     const keys = TABS[tab][1], pr = progress(), used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0), locks = [];
-    for (const k of keys) if (MODULES[k].v) for (const v of Object.keys(MODULES[k].v)) { const l = lockOf(k, v, pr); if (l) locks.push(nameOf(k, v) + ' · ' + l); }
+    const cl = C.cfg.clase;
+    for (const k of keys) if (MODULES[k].v) for (const v of Object.keys(MODULES[k].v)) { if (!okIn(cl, k, v)) continue; const l = lockOf(k, v, pr); if (l) locks.push(nameOf(k, v) + ' · ' + l); }
     el.innerHTML = `<div class="hd"><h2>TALLER</h2><button data-sub="1">MIS COCHES (${presets.length})</button><button data-x="1">✕</button></div>`
+      + '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}"${c === 'og' ? ' title="SIN LÍMITES: TODAS LAS PIEZAS"' : ''}>${CLASES[c].label}</button>`).join('') + '</div>'
       + '<div class="tb">' + TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab ? 'on' : ''}">${i + 1} ${t[0]}</button>`).join('') + '</div><div class="bd">'
       + keys.map((k, i) => {
         const M = MODULES[k], s = i === row ? ' s' : '';
@@ -676,7 +781,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
         if (M.color) { const sw = M.sw || PAL; return `<div class="rc${s}"><span class="nm">${M.label}<br><span class="v">${nameOf(k, C.cfg[k])}</span></span><div class="sw">` + Object.keys(M.v).map(v => sw[v] == null
           ? `<button data-k="${k}" data-v="${v}" class="${C.cfg[k] === v ? 'on' : ''}" title="${nameOf(k, v)}" style="background:#ddd;color:#111">${v === 'auto' ? 'A' : '✕'}</button>`
           : `<button data-k="${k}" data-v="${v}" class="${C.cfg[k] === v ? 'on' : ''}" title="${nameOf(k, v)}" style="background:${hex(sw[v])}"></button>`).join('') + '</div></div>'; }
-        const ks = Object.keys(M.v);
+        const ks = Object.keys(M.v).filter(v => okIn(cl, k, v));
         return `<div class="r${s}"><span class="nm">${M.label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${nameOf(k, C.cfg[k])}</span><button data-k="${k}" data-d="1">▶</button><span class="n">${ks.indexOf(C.cfg[k]) + 1}/${ks.length}</span></div>`;
       }).join('')
       + (keys.includes('tDer') ? `<p>PUESTA A PUNTO: ${TUNE_PTS - used} PUNTOS LIBRES · SUBIR UNO OBLIGA A BAJAR OTRO</p>` : '')
@@ -684,6 +789,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
       + (locks.length ? '<p class="lk">SE DESBLOQUEA: ' + locks.join(' · ') + '</p>' : '')
       + '</div>'
       + `<div class="ft"><button data-r="1">ALEATORIO</button><button data-u="1"${hist.length ? '' : ' disabled'}>DESHACER (Z)</button></div>`
+      + (cl === 'og' ? '<p>OG: COCHE LIBRE, VALEN TODAS LAS PIEZAS</p>' : '')
       + '<p>G CERRAR · 1-8 PESTAÑA · ↑↓ PIEZA · ←→ CAMBIAR<br>ARRASTRA PARA GIRAR · RUEDA ZOOM · WASD/ESPACIO/Q/E PROBAR · B CLAXON</p>';
   };
   // ---- submenú MIS COCHES: tarjetas con miniatura; clic para ponértelo, otro clic para quitarlo ----
@@ -691,13 +797,13 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   document.body.append(sub);
   const thumbs = new Map(), thumb = cfg => { const k = JSON.stringify(cfg); if (!thumbs.has(k)) { if (thumbs.size > 60) thumbs.clear(); thumbs.set(k, snap ? snap(cfg) : ''); } return thumbs.get(k); };
   let sel = null, prevCfg = null;   // tarjeta puesta y coche que llevabas antes de elegirla
-  const same = (a, b) => ORDER.every(k => a[k] === b[k]);
+  const same = (a, b) => a.clase === b.clase && ORDER.every(k => a[k] === b[k]);
   const renderSub = () => {
     if (sel !== null && (!presets[sel] || !same(presets[sel].cfg, C.cfg))) sel = null;
     if (sel === null) { const i = presets.findIndex(p => same(p.cfg, C.cfg)); if (i >= 0) sel = i; }
     sub.innerHTML = '<h2>MIS COCHES <button data-close="1">✕</button></h2>'
       + '<div class="sv"><input id="gname" maxlength="18" placeholder="NOMBRE DEL COCHE ACTUAL" autocomplete="off"><button data-save="1">GUARDAR</button></div>'
-      + (presets.length ? '<div class="g">' + presets.map((p, i) => `<div class="c${i === sel ? ' on' : ''}" data-pick="${i}"><img alt="" src="${thumb(p.cfg)}"><span>${esc(p.name)}</span><button class="x" data-del="${i}" title="Borrar">✕</button></div>`).join('') + '</div>'
+      + (presets.length ? '<div class="g">' + presets.map((p, i) => `<div class="c${i === sel ? ' on' : ''}" data-pick="${i}"><img alt="" src="${thumb(p.cfg)}"><b class="cls">${CLASES[p.cfg.clase].label}</b><span>${esc(p.name)}</span><button class="x" data-del="${i}" title="Borrar">✕</button></div>`).join('') + '</div>'
         : '<p>AÚN NO HAS GUARDADO NINGUNO: MONTA UN COCHE Y PULSA GUARDAR</p>')
       + '<p>CLIC EN UN COCHE PARA PONÉRTELO · OTRO CLIC PARA QUITARLO</p>';
   };
@@ -731,6 +837,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.x) { toggle(false); return; }
     if (d.tab) { tab = +d.tab; row = 0; sfx('click'); }
+    else if (d.cl) { const before = JSON.stringify(C.cfg); if (C.setClase(d.cl)) { hist.push(before); if (hist.length > 40) hist.shift(); sfx('part'); changed(); } else sfx('click'); }
     else if (d.sub) { sub.hidden = !sub.hidden; if (!sub.hidden) renderSub(); sfx('click'); }
     else if (d.r) { push(); C.random(); sfx('rnd'); changed(); }
     else if (d.u) undo();

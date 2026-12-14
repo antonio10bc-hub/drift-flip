@@ -252,6 +252,9 @@ button:focus-visible, input:focus-visible, [data-z]:focus-visible { outline: 3px
 #garage h2 { font: 400 16px var(--font); color: var(--ink); transform: skewX(-10deg); margin: 0; flex: 1; }
 #garage h2 small { color: var(--grey); }
 #garage .hd button { padding: 2px 8px; }
+#garage .cl { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-bottom: 6px; }
+#garage .cl button { min-height: 0; font-size: 8px; padding: 4px 1px; background: #fff; color: var(--ink); box-shadow: 2px 2px 0 var(--red); }
+#garage .cl button.on { background: var(--red); border-color: var(--red); color: #fff; }
 #garage .tb { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 8px; }
 #garage .tb button { font-size: 9px; padding: 3px 2px; }
 #garage .tb button.on { background: var(--red); border-color: var(--red); }
@@ -290,6 +293,7 @@ button:focus-visible, input:focus-visible, [data-z]:focus-visible { outline: 3px
 #mycars .c img { display: block; width: 100%; aspect-ratio: 8 / 5; image-rendering: pixelated; }
 #mycars .c span { display: block; padding: 4px 6px; text-align: left; color: var(--red); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #mycars .c.on span::after { content: ' ✓'; color: var(--ink); }
+#mycars .c .cls { position: absolute; top: 4px; left: 4px; padding: 1px 5px; font: 400 9px var(--font); background: var(--ink); color: #fff; }
 #mycars .c .x { position: absolute; top: 4px; right: 4px; padding: 0 5px; border-width: 2px; }
 
 body.touch #garage { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; height: 58vh; padding-bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
@@ -298,6 +302,7 @@ body.touch #garage .hd, body.touch #garage .tb { margin-bottom: 4px; }
 body.touch #garage .r, body.touch #garage .tu { grid-template-columns: 110px 34px 1fr 34px 34px; }
 body.touch #garage .r button, body.touch #garage .tu button { min-height: 30px; }
 body.touch #garage .tb { grid-template-columns: repeat(8, 1fr); }
+body.touch #garage .cl button { min-height: 28px; }
 body.touch #garage .tb button { font-size: 8px; padding: 4px 1px; }
 body.touch #mycars { left: 0; right: 0; top: 0; transform: none; width: auto; max-height: 46vh; }
 
