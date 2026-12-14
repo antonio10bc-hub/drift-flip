@@ -356,24 +356,41 @@ seedAt('g:boss'); const BOSS = (() => {
   const PU = 0x7a3aa8, DP = 0x4a2a6a, BE = 0xe8c870, eye = glow(0xff3030);
   part(g, 11, 7, 26, PU, 0, 13.5, 0); for (const z of [-9, -3, 3, 9]) part(g, 11.2, 1, 1.2, DP, 0, 13.5, z, false);
   part(g, 9, 2, 22, BE, 0, 10.4, 0);
-  part(g, 9, 7, 8, PU, 0, 14, 17); part(g, 8, 2.2, 7, DP, 0, 9.6, 17.6);
+  part(g, 9, 7, 8, PU, 0, 14, 17);
+  // mandíbula: grupo propio con bisagra atrás (se abre al rugir y al respirar)
+  const jaw = new THREE.Group(); jaw.position.set(0, 10.7, 14.1); jaw.userData.dyn = true; g.add(jaw);
+  part(jaw, 8, 2.2, 7, DP, 0, -1.1, 3.5); part(jaw, 7, .3, 6, 0xb03050, 0, 0, 3.2, false);   // lengua
+  for (let x = -2.7; x <= 2.7; x += 1.35) part(jaw, .5, .8, .4, 0xf4f4e8, x, .4, 6.6, false);
+  for (const sx of [-1, 1]) for (let z = 1.5; z <= 5.5; z += 1.3) part(jaw, .4, .7, .4, 0xf4f4e8, sx * 3.6, .35, z, false);
+  // cara: pupilas, cejas de enfado, fosas nasales, morro y mejillas
+  for (const x of [-2.4, 2.4]) { part(g, .5, 1.1, .1, 0x1a0a14, x, 15.6, 21.3, false); const br = part(g, 3, .7, 1, DP, x, 16.75, 20.9); br.rotation.z = -Math.sign(x) * .28; }
+  for (const x of [-1.2, 1.2]) part(g, .9, .5, .3, 0x1a0a14, x, 12.6, 21.15, false);
+  part(g, 5, 1.6, 1, DP, 0, 12.6, 20.8); for (const x of [-4.6, 4.6]) part(g, .4, 2.4, 3, 0x9a5ac8, x, 13, 18.5, false);
+  for (const x of [-3.6, 3.6]) { part(g, 1.2, 1.2, 1.2, 0xf4f4e8, x * 1.5 + Math.sign(x) * .7, 21.4, 15.2); part(g, .8, .9, .8, 0xf4f4e8, x * 1.5 + Math.sign(x) * 1.2, 22.3, 14.6); }   // puntas de los cuernos, curvadas
+  for (const z of [13.8, 15.4]) part(g, .8, 1.6, 1.2, DP, 0, 18.2, z);   // cresta de la nuca
+  // costados y barriga: manchas de escamas claras y placas del vientre
+  for (const sx of [-1, 1]) for (const [z, y, h] of [[-8, 12.6, 2.4], [-2.5, 14.2, 1.8], [2.5, 12.4, 2.6], [8, 14, 2]]) part(g, .3, h, 3, 0x9a5ac8, sx * 5.6, y, z, false);
+  for (let z = -9; z <= 9; z += 2.25) part(g, 8.4, .2, .7, 0xc0a050, 0, 9.3, z, false);
   for (const x of [-2.4, 2.4]) { part(g, 2.2, 1.4, .3, 0, x, 15.6, 21.1, false, eye); part(g, 1.2, 4, 1.2, 0xf4f4e8, x * 1.5, 19, 15.5); }
   for (let x = -3; x <= 3; x += 1.5) part(g, .6, .9, .4, 0xf4f4e8, x, 10.9, 21.2, false);
   for (let z = -10; z <= 10; z += 5) for (const x of [-3, 3]) part(g, .8, 1.6, 2, DP, x, 17.8, z);
   const legs = [[-5.5, 8, 0], [5.5, 8, Math.PI], [-5.5, -8, Math.PI], [5.5, -8, 0]].map(([x, z, off]) => {
     const lg = new THREE.Group(); lg.position.set(x, 10.5, z); lg.userData.dyn = true; g.add(lg);
-    part(lg, 3, 10.5, 3.2, DP, 0, -5.25, 0); part(lg, 4, 1.2, 5, 0x2a1a3a, 0, -10, .8); for (const k of [-1.3, 0, 1.3]) part(lg, .7, .7, 1.2, 0xf4f4e8, k, -10.2, 3.6, false);
+    part(lg, 3, 10.5, 3.2, DP, 0, -5.25, 0); part(lg, 4, 1.2, 5, 0x2a1a3a, 0, -10, .8);
+    part(lg, 3.5, 1.4, 3.7, PU, 0, -4.8, 0); part(lg, 3.4, 1.8, 3.6, PU, 0, -.6, 0);   // rodilla y muslo
+    for (const y of [-7, -8.3]) part(lg, 3.1, .25, 3.3, 0x9a5ac8, 0, y, 0, false); for (const k of [-1.3, 0, 1.3]) part(lg, .7, .7, 1.2, 0xf4f4e8, k, -10.2, 3.6, false);
     return { lg, x, z, off };
   });
   const spine = [[0, -33, 1.3], [0, -27, 5.5], [0, -20, 11.5], [0, -13, 17.6], [0, 12, 17.6]];
-  for (let k = 0; k < 7; k++) { const t = k / 6, z = -13 - t * 19, sz = 5 - t * 3.2, h = 17.6 - (17.6 - 1.3) * Math.pow(t, 1.1); part(g, sz, sz, 3.4, k % 2 ? DP : PU, 0, Math.max(sz / 2, h - .4 - sz / 2), z); }
+  for (let k = 0; k < 7; k++) { const t = k / 6, z = -13 - t * 19, sz = 5 - t * 3.2, h = 17.6 - (17.6 - 1.3) * Math.pow(t, 1.1), y = Math.max(sz / 2, h - .4 - sz / 2); part(g, sz, sz, 3.4, k % 2 ? DP : PU, 0, y, z);
+    for (const sx of [-1, 1]) part(g, .4, sz * .55, 2, 0x9a5ac8, sx * (sz / 2 + .2), y, z, false); }   // aletas de la cola
   const Mt = { r: mat(RAIL), i: HULL, s: mat(0x2a2a36) };
   const rl = [spine, [[-5.9, -10, 17.2], [-5.9, 10, 17.2]], [[5.9, -10, 17.2], [5.9, 10, 17.2]]].map((pts, i) => {
     railPath(pts, false, true); const r = rails.at(-1); r.own = r.boss = r.moving = r.dyn = true; if (!i) r.lift = 22; drawPoly(g, pts, Mt); return { r, pts };
   });
   const box = { x: 0, z: 0, hw: 1, hd: 1, h: 17, floor: true, dyn: true, off: true }; boxes.push(box);   // el lomo: solo existe cuando estás por encima (por debajo se pasa entre las patas)
   for (const L of legs) { L.box = { x: 0, z: 0, hw: 1.8, hd: 1.8, h: 10.5, floor: false, dyn: true }; boxes.push(L.box); }
-  return { P, g, legs, rl, box, s: 30, yaw: 0, ph: 0, seen: false, x: 0, z: 0 };
+  return { P, g, legs, rl, box, jaw, s: 30, yaw: 0, ph: 0, seen: false, x: 0, z: 0, roar: 0, puff: 1 };
 })();
 function bossStep(dt, live) {
   const B = BOSS; B.s = (B.s + 4 * dt) % B.P.len;
@@ -400,9 +417,13 @@ function bossStep(dt, live) {
       if (live) { const d = Math.hypot(S.x - fx, S.z - fz); if (d < 90) S.trauma = Math.min(1, S.trauma + .22 * (1 - d / 90)); if (d < 220) AU.sfx('bossStep', fx, 0, fz); }
     }
   }
+  // respira: la mandíbula se entreabre, y al rugir se abre del todo
+  B.roar = Math.max(0, B.roar - dt); B.jaw.rotation.x = .06 + .08 * Math.max(0, Math.sin(B.ph * .35)) + (B.roar > 0 ? .45 * Math.sin(Math.min(1, (1.6 - B.roar) / .25) * Math.PI / 2) * Math.min(1, B.roar / .3) : 0);
   if (!live) return;
+  if ((B.puff -= dt) <= 0) { B.puff = 2 + Math.random() * 2;   // resoplido por la nariz
+    if (Math.hypot(S.x - q.x, S.z - q.z) < 160) for (const x of [-1.2, 1.2]) { const [px, pz] = toW(x, 21.5); for (let i = 0; i < 4; i++) spawn(0xd8d0e0, V(px, 12.6, pz), V(s * rnd(4, 8) + rnd(-1, 1), rnd(.5, 2), c * rnd(4, 8) + rnd(-1, 1)), rnd(1, 1.6), rnd(.6, 1), { drag: 1.5, grow: true }); } }
   const wx = S.x - q.x, wz = S.z - q.z, lx = wx * c - wz * s, lz = wx * s + wz * c, inside = Math.abs(lx) < 6.2 && lz > -14 && lz < 22;
-  const d = Math.hypot(wx, wz); if (d < 75 && !B.seen) { B.seen = true; pop('¡EL GRAN BICHO!', '#ff1f3d'); AU.sfx('roar', q.x, 16, q.z); } else if (d > 130) B.seen = false;
+  const d = Math.hypot(wx, wz); if (d < 75 && !B.seen) { B.seen = true; pop('¡EL GRAN BICHO!', '#ff1f3d'); AU.sfx('roar', q.x, 16, q.z); B.roar = 1.6; } else if (d > 130) B.seen = false;
   if (S.grind || S.mag) return;
   if (inside && S.grounded && Math.abs(S.y - 17) < .5) { S.x += dx; S.z += dz; }   // de pie en su lomo: te lleva
   else if (S.y < 11) for (const L of B.legs) {   // por debajo se pasa entre las patas; si una pata te pisa, te aparta de un manotazo
