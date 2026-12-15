@@ -91,7 +91,7 @@ body.touch #mmc, body.touch #mmt { display: none; }
 body.replay #tflash, body.replay #tlines { display: none; }
 
 /* ===== Barra de teclas ===== */
-#keys { left: 50%; bottom: max(14px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); font-size: clamp(8px, .72vw, 11px); display: flex; gap: 8px clamp(10px, 1.6vw, 26px); flex-wrap: wrap; justify-content: center; align-items: flex-end; width: calc(100vw - 150px); transition: opacity .6s; }
+#keys { left: 70px; bottom: max(14px, env(safe-area-inset-bottom, 0px)); font-size: clamp(8px, .72vw, 11px); display: flex; gap: 8px clamp(10px, 1.6vw, 26px); flex-wrap: wrap; justify-content: center; align-items: flex-end; width: calc(100vw - 300px);   /* entre la barra de turbo y los accesos rápidos */ transition: opacity .6s; }
 #keys .kg { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 #keys .kg > div { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; }
 #keys .kg > i { font-style: normal; font-size: 10px; color: var(--red); -webkit-text-stroke: 3px var(--ink); letter-spacing: .08em; }
@@ -580,3 +580,12 @@ body.photo #rp { display: none; }
 body.touch #garage:not([hidden]) { animation-name: gInB; }
 body.touch #mycars:not([hidden]) { animation-name: gInT; }
 @media (prefers-reduced-motion: reduce) { #garage, #mycars { animation: none !important; } }
+
+/* ===== Accesos rápidos abajo a la derecha (foto, mapa, taller, ajustes): icono + tecla ===== */
+#qk { right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; pointer-events: auto; -webkit-text-stroke: 0; }
+#qk button { position: relative; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--red); cursor: pointer; transition: transform .1s ease-out, box-shadow .1s ease-out; }
+#qk button:hover { background: var(--ink); color: #fff; }
+#qk button:active { transform: translate(3px, 3px); box-shadow: none; }
+#qk .ic { width: 20px; height: 20px; margin: 0; }
+#qk b { position: absolute; right: -6px; top: -8px; font: 400 10px var(--font); background: var(--red); color: #fff; padding: 1px 4px; border: 2px solid var(--ink); }
+body.touch #qk { display: none; }

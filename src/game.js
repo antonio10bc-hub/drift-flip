@@ -2015,6 +2015,7 @@ circEl.addEventListener('click', e => {
 // ---------- bucle ----------
 let last = performance.now(), running = false, keysT = 0;
 const start = $('start'), elKeys = $('keys');
+$('qk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: b.dataset.key, key: b.dataset.key.slice(3).toLowerCase() })); });   // accesos rápidos: hacen lo mismo que su tecla
 { const pts = $('pts'), mm = $('mm'), fit = () => { mm.style.top = Math.round(pts.getBoundingClientRect().bottom + 22) + 'px'; }; new ResizeObserver(fit).observe(pts); addEventListener('resize', fit); }   // minimapa siempre bajo la caja de puntos (crece con récord y letras), con aire
 // ---------- menú de ajustes ----------
 const setEl = $('set'), fmtSet = (k, v) => k === 'fish' ? (v ? v + '%' : 'NO') : k === 'fov' ? (v > 0 ? '+' : '') + v + '°' : v + '%';
