@@ -611,14 +611,19 @@ body.touch #qk { display: none; }
 #sel .cups button > * { transform: skewX(9deg); }
 #sel .cups button:hover { background: #fff4d8; transform: skewX(-9deg) translateX(6px); box-shadow: 6px 6px 0 var(--ink); }
 #sel .cups button:active { transform: skewX(-9deg) translate(4px, 4px); box-shadow: none; }
-#sel .cups .sp { position: absolute; left: -14px; top: 18%; width: 62px; height: 64%; transform: none; z-index: 0; pointer-events: none;
-  background: repeating-linear-gradient(180deg, #fff 0 2px, transparent 2px 7px); -webkit-mask: linear-gradient(90deg, transparent, #000 70%); mask: linear-gradient(90deg, transparent, #000 70%); opacity: .75; animation: cupSp .5s linear infinite; }
-#sel .cups img { position: absolute; z-index: 1; left: -12px; bottom: -8px; height: calc(var(--h) * 1.6); aspect-ratio: 8 / 5; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(3px 4px 0 rgba(15, 15, 27, .35)); transform: skewX(9deg) rotate(-3deg); transform-origin: 50% 90%; animation: cupCar .42s ease-in-out infinite alternate; }
-#sel .cups button:nth-of-type(2) img { animation-delay: -.1s; } #sel .cups button:nth-of-type(3) img { animation-delay: -.25s; } #sel .cups button:nth-of-type(4) img { animation-delay: -.33s; } #sel .cups button:nth-of-type(5) img { animation-delay: -.18s; }
-#sel .cups button:hover img { animation-duration: .16s; left: -6px; }
-#sel .cups button:hover .sp { animation-duration: .2s; width: 80px; left: -30px; }
-@keyframes cupCar { from { transform: skewX(9deg) rotate(-3deg) translateY(0); } to { transform: skewX(9deg) rotate(-1.5deg) translateY(-2px); } }
+/* coche: tira de 10 fotogramas (src/game.js cupPose); quieto en el primero; al pasar el ratón (o con foco) rueda, se adelanta y suelta estelas y chispas */
+#sel .cups .car { position: absolute; z-index: 1; left: -12px; bottom: -8px; height: calc(var(--h) * 1.6); aspect-ratio: 8 / 5; overflow: hidden; pointer-events: none; transform: skewX(9deg); filter: drop-shadow(3px 4px 0 rgba(15, 15, 27, .35)); transition: left .18s ease-out; }
+#sel .cups .car img { display: block; height: 100%; width: auto; max-width: none; image-rendering: pixelated; animation: cupRun .42s steps(10) infinite paused; }
+#sel .cups .sp, #sel .cups .fx { position: absolute; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .15s; }
+#sel .cups .sp { left: -34px; top: 18%; width: 80px; height: 64%; transform: none; background: repeating-linear-gradient(180deg, #fff 0 2px, transparent 2px 7px); -webkit-mask: linear-gradient(90deg, transparent, #000 70%); mask: linear-gradient(90deg, transparent, #000 70%); }
+#sel .cups .fx { left: 8px; bottom: 4px; width: 4px; height: 4px; background: #ffe070; transform: none; box-shadow: -10px -6px 0 #fff, -18px 2px 0 #ffb020, -26px -10px 0 #ffe070, -6px 6px 0 #ffb020, -34px -2px 0 #fff; }
+#sel .cups button:is(:hover, :focus-visible) .car { left: -6px; }
+#sel .cups button:is(:hover, :focus-visible) .car img { animation-play-state: running; }
+#sel .cups button:is(:hover, :focus-visible) .sp { opacity: .8; animation: cupSp .2s linear infinite; }
+#sel .cups button:is(:hover, :focus-visible) .fx { opacity: 1; animation: cupFx .3s steps(3) infinite; }
+@keyframes cupRun { to { transform: translateX(-100%); } }
 @keyframes cupSp { from { translate: 0 0; } to { translate: -14px 0; } }
+@keyframes cupFx { from { translate: 0 0; opacity: 1; } to { translate: -16px -4px; opacity: 0; } }
 #sel .cups span { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
 #sel .cups b { font-weight: 400; font-size: clamp(14px, 2.4vh, 18px); white-space: nowrap; }
 #sel .cups small { font-size: 9px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -626,15 +631,15 @@ body.touch #qk { display: none; }
 #sel .cups .md::before { content: ''; position: absolute; left: 1px; bottom: 100%; width: 10px; height: 8px; background: var(--red); border: 2px solid var(--ink); border-bottom: 0; clip-path: polygon(0 0, 100% 0, 70% 100%, 30% 100%); }
 #sel .cups .md.no { background: transparent; border-style: dashed; opacity: .35; box-shadow: none; }
 #sel .cups .md.no::before { background: transparent; }
-@media (prefers-reduced-motion: reduce) { #sel .cups img, #sel .cups .sp { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #sel .cups .car img, #sel .cups .sp, #sel .cups .fx { animation: none !important; } }
 /* pantallas bajas o en vertical: fila compacta de 5 coches con su medalla */
 @media (max-height: 700px), (max-aspect-ratio: 1 / 1) {
   #sel .card .cups { flex: none; flex-direction: row; gap: 6px; margin: 0 0 10px; align-items: stretch; }
-  #sel .cups h3, #sel .cups span, #sel .cups .sp { display: none; }
+  #sel .cups h3, #sel .cups span, #sel .cups .sp, #sel .cups .fx { display: none; }
   #sel .cups button { flex: 1; width: auto; height: 44px; padding: 0; justify-content: center; transform: none; box-shadow: 3px 3px 0 var(--ink); }
   #sel .cups button:hover { transform: none; }
   #sel .cups button > * { transform: none; }
-  #sel .cups img, #sel .cups button:hover img { position: static; height: 125%; width: auto; margin: -8px -6px 0; animation: none; transform: none; }
+  #sel .cups .car, #sel .cups button:hover .car { position: static; height: 125%; margin: -8px -6px 0; transform: none; filter: none; }
   #sel .cups .md { position: absolute; right: 2px; bottom: 2px; width: 11px; height: 11px; margin: 0; }
   #sel .cups .md::before { display: none; }
 }

@@ -564,12 +564,17 @@ function snapCar(cfg, o = {}) {   // o.clear: sin fondo (PNG transparente) · o.
   const r = Math.max(_ts.length() * .5, 2.4); thumbCam.position.copy(_tc).addScaledVector(o.dir || TDIR, r / Math.sin(THREE.MathUtils.degToRad(thumbCam.fov * .5)) * (o.k || .62)); thumbCam.lookAt(_tc);
   const px = new Uint8Array(TW * TH * 4), prev = gl.getRenderTarget(), bg = thumbScene.background, cc = gl.getClearColor(new THREE.Color()), ca = gl.getClearAlpha();
   if (o.clear) { thumbScene.background = null; gl.setClearColor(0, 0); }
-  gl.setRenderTarget(thumbRT); gl.clear(); gl.render(thumbScene, thumbCam); gl.readRenderTargetPixels(thumbRT, 0, 0, TW, TH, px); gl.setRenderTarget(prev);
+  const N = o.frames || 1, cv = N > 1 ? Object.assign(document.createElement('canvas'), { width: TW * N, height: TH }) : thumbCv, cx = cv.getContext('2d'), img = cx.createImageData(TW, TH);
+  for (let f = 0; f < N; f++) {   // o.frames: tira de fotogramas en fila (o.pose(coche, f) coloca cada uno: ruedas, carrocería)
+    o.pose?.(c, f, N); c.car.updateMatrixWorld(true);
+    gl.setRenderTarget(thumbRT); gl.clear(); gl.render(thumbScene, thumbCam); gl.readRenderTargetPixels(thumbRT, 0, 0, TW, TH, px);
+    for (let y = 0; y < TH; y++) img.data.set(px.subarray((TH - 1 - y) * TW * 4, (TH - y) * TW * 4), y * TW * 4);   // WebGL lee de abajo arriba
+    cx.putImageData(img, f * TW, 0);
+  }
+  gl.setRenderTarget(prev);
   if (o.clear) { thumbScene.background = bg; gl.setClearColor(cc, ca); }
   thumbScene.remove(c.car); c.dispose();
-  const cx = thumbCv.getContext('2d'), img = cx.createImageData(TW, TH);
-  for (let y = 0; y < TH; y++) img.data.set(px.subarray((TH - 1 - y) * TW * 4, (TH - y) * TW * 4), y * TW * 4);   // WebGL lee de abajo arriba
-  cx.putImageData(img, 0, 0); return thumbCv.toDataURL();
+  return cv.toDataURL();
 }
 const garageEl = makeGarage(CAR, snapCar, { sfx: n => AU.sfx('ui', n), change: carChanged, clase: showClass, tab: i => { GR.tgt = GR_VIEW[i]; } });
 // escaparate al elegir clase: cartel, vuelta completa sobre la plataforma, acelerón y su claxon
@@ -2399,7 +2404,10 @@ try { const m = localStorage.getItem('driftflip.mundo'); if (CIRCUIT_BY_ID[m]) M
 let selFirst = true;
 // coche de cada clase para su tarjeta: el que llevas si es de esa clase, si no el último que montaste de ella (el mismo que te pondrá la copa)
 const clsThumbs = {};
-function clsThumb(cl) { const cfg = CAR.cfg.clase === cl ? CAR.cfg : CLSCAR[cl] || { clase: cl, ...CLASES[cl].base }, k = JSON.stringify(cfg); return clsThumbs[k] ??= snapCar(cfg, { clear: true, dir: CUP_DIR, k: .66 }); }
+function clsThumb(cl) { const cfg = CAR.cfg.clase === cl ? CAR.cfg : CLSCAR[cl] || { clase: cl, ...CLASES[cl].base }, k = JSON.stringify(cfg); return clsThumbs[k] ??= snapCar(cfg, { clear: true, dir: CUP_DIR, k: .66, frames: CUP_N, pose: cupPose }); }
+// tarjetas de copa: 10 fotogramas en marcha (vuelta entera de rueda, la carrocería cabecea y bota dos veces); quieto se ve el primero
+const CUP_N = 10;
+function cupPose(c, f, N) { const a = f / N * Math.PI * 2; for (const w of c.wheels) w.sp.rotation.x = -a; c.body.position.y = Math.abs(Math.sin(a)) * .035; c.body.rotation.x = Math.sin(a * 2) * .012; c.tilt.rotation.z = .02; }
 const CUP_DIR = new THREE.Vector3(-7.5, 2.2, 5.2).normalize();   // tres cuartos delantero, casi de lado: el coche mira a la derecha, como saliendo de su casilla
 SEL.card = (I, i, nope) => {
   const c = selEl.querySelector('.card'); c.classList.toggle('lock', !I.play);
@@ -2416,7 +2424,7 @@ SEL.card = (I, i, nope) => {
   {   // copas por clase (único acceso): tarjeta con el coche de esa clase renderizado y un icono de la mejor medalla
     const cu = c.querySelector('.cups'), circ = CIRCUIT_BY_ID[I.id]; cu.hidden = !circ;
     if (circ) cu.innerHTML = '<h3>COPAS POR CLASE</h3>' + Object.keys(CLASES).map(cl => { const r = RACE.rec[I.id + '|' + cl] || {}, m = r.medal;
-      return `<button data-cup="${cl}"><s class="sp"></s><img alt="" src="${clsThumb(cl)}"><span><b>${CLASES[cl].label}</b><small>${r.total != null ? 'MEJOR ' + fmtT(r.total) : CLS_TAG[cl]}</small></span><i class="md${m ? '' : ' no'}"${m ? ` style="--mc:${MEDAL_C[m]}"` : ''}></i></button>`; }).join('');
+      return `<button data-cup="${cl}"><s class="sp"></s><s class="fx"></s><u class="car"><img alt="" src="${clsThumb(cl)}"></u><span><b>${CLASES[cl].label}</b><small>${r.total != null ? 'MEJOR ' + fmtT(r.total) : CLS_TAG[cl]}</small></span><i class="md${m ? '' : ' no'}"${m ? ` style="--mc:${MEDAL_C[m]}"` : ''}></i></button>`; }).join('');
     fitCups();
   }
   c.querySelector('[data-s=go]').textContent = I.play ? (!selFirst && I.id === MAP_ID ? 'SEGUIR AQUÍ' : 'JUGAR') : 'PRÓXIMAMENTE';
