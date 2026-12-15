@@ -576,25 +576,6 @@ function showClass(cl) {
   clsBan.classList.remove('go'); void clsBan.offsetWidth; clsBan.classList.add('go'); clearTimeout(showClass.t); showClass.t = setTimeout(() => { clsBan.hidden = true; }, 1900);
   GR.show = 0; GR.spin = 58; setTimeout(() => AU.sfx('claxon', 'auto'), 450);
 }
-// plataforma del taller: un escenario distinto para cada clase (asfalto con neón, barro, grava, suelo de cafetería, de caramelo)
-const PLAT = new THREE.Group(); PLAT.visible = false; scene.add(PLAT); const platCache = {};
-function platFor(cl) {
-  if (platCache[cl]) return platCache[cl];
-  const g = new THREE.Group(), glow = c => new THREE.MeshBasicMaterial({ color: c });
-  const T = { deportivo: [0x2a2a34, 0x40e0ff], truck: [0x7a5a3a, 0x5a4028], rally: [0xa8946a, 0xc8b48a], clasico: [0xe8e8e0, 0xd83a4a], rarezas: [0xf08ab8, 0xf2c230] }[cl];
-  for (const a of [0, Math.PI / 4]) { const q = new THREE.Group(); q.rotation.y = a; g.add(q); part(q, 6.4, .3, 2.7, T[0], 0, -.16, 0); part(q, 2.7, .3, 6.4, T[0], 0, -.16, 0); part(q, 6.5, .08, 2.8, T[1], 0, -.34, 0, false); part(q, 2.8, .08, 6.5, T[1], 0, -.34, 0, false); }
-  if (cl === 'deportivo') { for (const a of [0, Math.PI / 4]) { const q = new THREE.Group(); q.rotation.y = a; g.add(q); for (const [w, d] of [[6.5, .06], [.06, 6.5]]) for (const s of [1, -1]) part(q, w === .06 ? .06 : 2.76, .06, w === .06 ? 2.76 : .06, 0, w === .06 ? s * 3.22 : 0, -.02, w === .06 ? 0 : s * 3.22, false, glow(0x40e0ff)); }
-    for (const s of [1, -1]) { part(g, .2, 1.6, .2, 0x34343e, s * 2.6, .8, -2.2); part(g, .14, 1.4, .06, 0, s * 2.6, .8, -2.1, false, glow(0xff4fd8)); } }
-  if (cl === 'truck') { for (const [x, z] of [[2.5, -1.9], [-2.6, 1.6]]) for (let i = 0; i < 3; i++) { part(g, 1.0, .34, 1.0, 0x24242e, x, .17 + i * .36, z); part(g, .5, .36, .5, 0x5a4028, x, .17 + i * .36, z, false); }
-    part(g, 2.2, .4, .4, 0x6a4a2a, -1.2, .2, -2.6); for (const [x, z] of [[1.5, 2.2], [-2.2, -.5], [.5, -2.4]]) part(g, .8, .04, .6, 0x4a3420, x, .01, z, false); }
-  if (cl === 'rally') { for (const [x, z] of [[2.6, 1.2], [2.3, -1.8], [-2.5, -1.4]]) { part(g, .4, .06, .4, 0xf07a1c, x, .03, z); part(g, .26, .3, .26, 0xf07a1c, x, .2, z); part(g, .2, .1, .2, 0xf4f4ec, x, .3, z, false); }
-    for (const z of [-.6, .6]) part(g, .9, .6, .9, 0xd8c070, -2.6, .3, z); for (let i = 0; i < 14; i++) part(g, .14, .06, .14, 0x8a7a5a, rnd(-2.8, 2.8), .03, rnd(-2.8, 2.8), false); }
-  if (cl === 'clasico') { for (let i = -3; i < 3; i++) for (let j = -3; j < 3; j++) if ((i + j) & 1) part(g, .9, .02, .9, 0x24242c, i * .9 + .45, .01, j * .9 + .45, false);
-    part(g, .7, 1.5, .5, 0xd83a4a, -2.6, .75, -1.8); part(g, .72, .3, .52, 0xf4f4ec, -2.6, 1.4, -1.8, false); part(g, .3, .2, .04, 0x8ad8f0, -2.6, 1.0, -1.53, false); part(g, .06, .7, .06, 0x24242c, -2.25, .7, -1.6, false); }
-  if (cl === 'rarezas') { for (const [x, z, c] of [[2.6, 1.6, 0x4ac8e8], [-2.5, -1.9, 0xf2c230], [2.2, -2.3, 0x9ad83a], [-2.7, 1.2, 0xd83a4a]]) { part(g, .03, 2.0, .03, 0xf4f4ec, x, 1.0, z, false); part(g, .6, .7, .6, c, x, 2.3, z); part(g, .1, .1, .1, c, x, 1.92, z, false); }
-    for (let i = 0; i < 10; i++) part(g, .3, .02, .3, 0xf4f4ec, rnd(-2.6, 2.6), .01, rnd(-2.6, 2.6), false); }
-  return (platCache[cl] = g);
-}
 // sombra suave: mancha redondeada que se difumina en el borde, más oscura bajo las ruedas
 const shadowTex = (() => { const W = 32, H = 64, d = new Uint8Array(W * H * 4);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = (x + .5) / W * 2 - 1, v = (y + .5) / H * 2 - 1, i = (y * W + x) * 4;
@@ -1184,8 +1165,8 @@ function step(dt) {
   const aF = (vf - S.prevVf) / Math.max(dt, 1e-3); S.prevVf = vf;
   let pT;
   if (S.vflip) { const p = clamp(S.vflip.t / S.vflip.dur, 0, 1); pT = -(1 - 2 * p) * 1.25; }
-  else pT = S.lip ? .45 : S.manual ? -.3 : S.grounded ? clamp(-aF * .011, -.13, .13) : S.grind ? S.grind.axle * .09 : S.chute ? Math.sin(S.chute.t * 1.7 + 1) * .06 : clamp(-Math.atan2(S.vy, Math.max(spd, 5)) * .5, -.4, .4);
-  const lT = S.grind ? S.grind.bal * .45 + Math.sin(performance.now() / 120) * .03 : S.manual ? S.manual.bal * .3 : S.lip ? S.lip.bal * .35 : S.grounded ? clamp(S.w * vf * .008 + (S.drifting ? -Math.sign(vl) * .07 : 0), -.18, .18) : S.chute ? Math.sin(S.chute.t * 2.3 + 1) * -.08 : 0;
+  else pT = S.lip ? .45 : S.manual ? -.3 : S.grounded ? clamp(-aF * .0075, -.09, .09) : S.grind ? S.grind.axle * .09 : S.chute ? Math.sin(S.chute.t * 1.7 + 1) * .06 : clamp(-Math.atan2(S.vy, Math.max(spd, 5)) * .5, -.4, .4);
+  const lT = S.grind ? S.grind.bal * .45 + Math.sin(performance.now() / 120) * .03 : S.manual ? S.manual.bal * .3 : S.lip ? S.lip.bal * .35 : S.grounded ? clamp(S.w * vf * .0055 + (S.drifting ? -Math.sign(vl) * .05 : 0), -.12, .12) : S.chute ? Math.sin(S.chute.t * 2.3 + 1) * -.08 : 0;
   const CF = CAR.fx;   // cada clase se mueve a su manera (solo lo visual): el truck se mece, el deportivo va duro, las rarezas son de gelatina
   S.pitchV += (CF.k * (pT - S.pitch) - CF.c * S.pitchV) * dt; S.pitch += S.pitchV * dt;
   S.leanV += (CF.k * (lT - S.lean) - CF.c * S.leanV) * dt; S.lean += S.leanV * dt;
@@ -2095,17 +2076,16 @@ function garageStep(dt) {
   GR.lift += ((open ? 3.2 : 0) - GR.lift) * Math.min(1, dt * 4);
   if (!open) {   // salir: caída en picado desde donde flota y aterrizaje con golpe (lo resuelve la física normal)
     const h = groundH(S.x, S.z, S.y + .6); S.y = h + GR.lift; S.grounded = false; S.vy = -30; S.airT = 0; S.slam = true;
-    GR.on = false; GR.lift = 0; GR.trick = null; GR.show = null; PLAT.visible = false; camPos.copy(camera.position); return false;
+    GR.on = false; GR.lift = 0; GR.trick = null; GR.show = null; camPos.copy(camera.position); return false;
   }
   let tR = 0, tP = 0, tY = 0;
   if (GR.trick) { const T = GR.trick.T; GR.trick.t += dt; const p = clamp(GR.trick.t / T.dur, 0, 1), e = (1 - (1 - p) ** 2.4) * TAU; tR = (T.roll || 0) * e; tP = (T.pitch || 0) * e; tY = (T.yaw || 0) * e; if (p >= 1) GR.trick = null; }
-  const lT = S.sSm * -.08 * clamp(GR.spin / 20, 0, 1) + (hb ? S.sSm * .1 : 0), pT = thr ? -.05 : brk ? .06 : 0;
+  const lT = S.sSm * -.055 * clamp(GR.spin / 20, 0, 1) + (hb ? S.sSm * .07 : 0), pT = thr ? -.035 : brk ? .04 : 0;
   S.leanV += (140 * (lT - S.lean) - 11 * S.leanV) * dt; S.lean += S.leanV * dt;
   S.pitchV += (140 * (pT - S.pitch) - 11 * S.pitchV) * dt; S.pitch += S.pitchV * dt;
   const t = performance.now() / 1000, bob = Math.sin(t * 1.6) * .08;
   if (GR.show != null) { GR.show += dt; const p = clamp(GR.show / 1.1, 0, 1); tY += (1 - (1 - p) ** 3) * TAU; if (p >= 1) GR.show = null; }   // vuelta de escaparate
   car.position.set(S.x, S.y + GR.lift + bob, S.z); car.rotation.y = S.yaw + (hb ? S.sSm * .35 : 0);
-  const pl = platFor(CAR.cfg.clase); if (PLAT.children[0] !== pl) { PLAT.clear(); PLAT.add(pl); } PLAT.visible = true; PLAT.position.copy(car.position); PLAT.rotation.y = S.yaw;
   tilt.rotation.set(S.pitch + tP, tY, S.lean + tR); body.scale.set(1, 1, 1); body.position.y = 0; body.rotation.set(0, 0, 0);
   GR.st = (GR.st ?? .65) + ((sIn || .65) - (GR.st ?? .65)) * Math.min(1, dt * 7);   // ruedas giradas en reposo: pose de catálogo
   for (const w of wheels) { w.sp.rotation.x += GR.spin * dt / .36; if (w.front) w.piv.rotation.y = GR.st * .45; }
