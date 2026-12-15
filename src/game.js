@@ -18,7 +18,7 @@ import { createPhoto } from './photo.js';
 import { createAutotest } from './autotest.js';
 import { createRaceHud } from './race-hud.js';
 import { createModes } from './modes.js';
-import { createMiniAlt } from './minimap-alt.js';
+import { createMinimap } from './minimap.js';
 THREE.ColorManagement.enabled = false;
 // el mundo se genera siempre igual: mientras se construye (ciudad, enlaces, relleno, carteles, letras, circuito) Math.random usa una semilla fija
 const RAND = Math.random, seeded = seed => { let a = seed | 0; const f = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.st = () => a; return f; };
@@ -1551,69 +1551,28 @@ function nav(dt) {
 }
 // minimapa: arriba a la derecha, gira con el coche. Pieza actual, siguiente (contorno amarillo) y barras cercanas
 const mmC = $('mmc'), mmX = mmC.getContext('2d'), mmT = $('mmt'), MMS = mmC.width, MMR = 95;
-// ?mm=1..5: formas de dibujar el contenido del minimapa en prueba (src/minimap-alt.js); sin parámetro, el actual
-const MMSTY = Math.min(5, +((/[?&]mm=(\d)/.exec(location.search) || [])[1] || 0));
-const MMA = MMSTY ? createMiniAlt(MMSTY, { gl, scene, car, get S() { return S; }, N, rails, boxes, surfs, get AIR() { return AIR; }, IN, CELL, SOUTH_LIMIT, districtOf, pieces: () => PIECES }) : null;
-function drawMiniAlt() {
-  const st = MMSTY, R0 = MMA.R0, s = MMS / (2 * R0), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), o = MMS / 2, x = mmX;
+// minimapa: foto aérea real (src/minimap.js), gira con el coche; pieza siguiente en rojo, letras, objetivos y el coche
+const MMA = createMinimap({ gl, scene, car, get S() { return S; }, boxes, get AIR() { return AIR; }, pieces: () => PIECES });
+function drawMini() {
+  const R0 = MMA.R0, s = MMS / (2 * R0), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), o = MMS / 2, x = mmX;
   const P = (X, Z) => { const dx = X - S.x, dz = Z - S.z; return [o + (-dx * fz + dz * fx) * s, o - (dx * fx + dz * fz) * s]; };
   const inV = (a, b, m = 6) => a > -m && a < MMS + m && b > -m && b < MMS + m, INK = '#111', RED = '#ff1f3d';
   x.clearRect(0, 0, MMS, MMS); MMA.base(x, MMS, R0);
   const cur = pieceAt(S.x, S.z) || N.cur, nxt = N.guide && !N.guide.dead ? N.guide.to : cur && cur.next, RN = N.run;
   x.lineCap = x.lineJoin = 'round';
   // pieza siguiente: sus barras en rojo y su contorno
-  if (nxt && st !== 5) {
-    x.strokeStyle = st === 2 ? INK : RED; x.lineWidth = 2.6;
+  if (nxt) {
+    x.strokeStyle = RED; x.lineWidth = 2.6;
     for (let i = nxt.r0; i < nxt.r1; i++) { const r = rails[i]; if (!r || r.own) continue; x.beginPath(); r.segs.forEach((g, k) => { const [a, b] = P(g.ax, g.az); k ? x.lineTo(a, b) : x.moveTo(a, b); const [c, d] = P(g.ax + g.dx * g.len, g.az + g.dz * g.len); x.lineTo(c, d); }); x.stroke(); }
-    if (st !== 1) { x.beginPath(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v], k) => { const [a, b] = P(nxt.cx + u * IN, nxt.cz + v * IN); k ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath(); x.setLineDash([5, 4]); x.strokeStyle = RED; x.lineWidth = 2; x.stroke(); x.setLineDash([]); }
+    { x.beginPath(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v], k) => { const [a, b] = P(nxt.cx + u * IN, nxt.cz + v * IN); k ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath(); x.setLineDash([5, 4]); x.strokeStyle = RED; x.lineWidth = 2; x.stroke(); x.setLineDash([]); }
   }
-  // ruta GPS (GTA): del coche a la entrada de la pieza siguiente
-  if (st === 1 && nxt) { const [a, b] = P(nxt.entry.x, nxt.entry.z); for (const [c, w] of [[INK, 6], [RED, 3.5]]) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(o, o); x.lineTo(a, b); x.stroke(); } if (inV(a, b)) { x.fillStyle = RED; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(a, b, 5, 0, TAU); x.fill(); x.stroke(); } }
-  // circuito: piezas numeradas (hechas en rojo, la siguiente con anillo)
-  if (st === 5) for (const p of PIECES) {
-    if (p.idx < 0) continue; const [a, b] = P(p.cx, p.cz); if (!inV(a, b, 10)) continue;
-    const done = RN && RN.zone === p.zone && p.idx <= RN.k, isN = p === nxt;
-    x.beginPath(); x.arc(a, b, 8, 0, TAU); x.fillStyle = done ? RED : isN ? '#fff' : INK; x.fill(); x.strokeStyle = isN ? RED : '#fff'; x.lineWidth = isN ? 3 : 1.5; x.stroke();
-    x.fillStyle = isN ? INK : '#fff'; x.font = "10px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.fillText(p.idx + 1, a, b + 3.5);
-  }
-  const OUT = MMA.light ? INK : '#fff';
+  const OUT = '#fff';
   if (!AIR.on) for (const L of EX.letters) if (!EX.got.has(L.i)) { const [a, b] = P(L.x, L.z); if (inV(a, b, 4)) { x.fillStyle = RED; x.fillRect(a - 3, b - 3, 6, 6); x.strokeStyle = OUT; x.lineWidth = 1.5; x.strokeRect(a - 3, b - 3, 6, 6); } }
   for (const [X, Z, c] of (AIR.on ? [AIR.J.marker()] : LOC.markers())) { const [a, b] = P(X, Z); if (inV(a, b)) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = OUT; x.lineWidth = 1.5; x.stroke(); } }
   x.beginPath(); x.moveTo(o, o - 8); x.lineTo(o + 5.5, o + 5); x.lineTo(o, o + 2); x.lineTo(o - 5.5, o + 5); x.closePath();
-  x.fillStyle = MMA.light ? RED : '#fff'; x.fill(); x.strokeStyle = INK; x.lineWidth = 2; x.stroke();
+  x.fillStyle = '#fff'; x.fill(); x.strokeStyle = INK; x.lineWidth = 2; x.stroke();
   const z = cur ? cur.zone : AIR.on ? AIR.mod.airDistrictOf(S.x, S.z) : districtOf(S.x, S.z);
   const txt = t(RN ? ZNAME[RN.zone] + ' ' + (RN.k + 1) + '/' + ZFIRST[RN.zone].n + ' · ' + fmtT(simT - RN.t0) : ZNAME[z] + ' · RÉCORD ' + fmtT(ZREC[z]));
-  if (mmT.textContent !== txt) mmT.textContent = txt;
-}
-function drawMini() {
-  if (MMSTY) return drawMiniAlt();
-  const s = MMS / (2 * MMR), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), o = MMS / 2, x = mmX;
-  const P = (X, Z) => { const dx = X - S.x, dz = Z - S.z; return [o + (-dx * fz + dz * fx) * s, o - (dx * fx + dz * fz) * s]; };
-  const poly = pts => { x.beginPath(); pts.forEach(([X, Z], i) => { const [a, b] = P(X, Z); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath(); };
-  x.clearRect(0, 0, MMS, MMS); x.fillStyle = 'rgba(15,15,27,.78)'; x.fillRect(0, 0, MMS, MMS);
-  if (AIR.on && S.z < AIR.mod.RUNWAY.z1 + 160) { const RW = AIR.mod.RUNWAY; poly([[RW.x0, RW.z1], [RW.x1, RW.z1], [RW.x1, RW.z0], [RW.x0, RW.z0]]); x.fillStyle = 'rgba(70,72,82,.85)'; x.fill(); }
-  if (!AIR.on && S.z < -SOUTH_LIMIT + 160) { poly([[S.x - 300, -SOUTH_LIMIT], [S.x + 300, -SOUTH_LIMIT], [S.x + 300, -700], [S.x - 300, -700]]); x.fillStyle = 'rgba(47,120,168,.55)'; x.fill(); }
-  const cur = pieceAt(S.x, S.z) || N.cur, nxt = N.guide && !N.guide.dead ? N.guide.to : cur && cur.next;
-  for (const p of PIECES) {
-    if (Math.abs(p.cx - S.x) > MMR + 40 || Math.abs(p.cz - S.z) > MMR + 40) continue;
-    poly([[p.cx - IN, p.cz - IN], [p.cx + IN, p.cz - IN], [p.cx + IN, p.cz + IN], [p.cx - IN, p.cz + IN]]);
-    x.globalAlpha = p === cur ? .4 : .17; x.fillStyle = ZCOL[p.zone]; x.fill(); x.globalAlpha = 1;
-    if (p === nxt) { x.setLineDash([4, 3]); x.strokeStyle = '#f2c230'; x.lineWidth = 2; x.stroke(); x.setLineDash([]); }
-    if (ZFIRST[p.zone] === p) { const [a, b] = P(p.entry.x, p.entry.z); x.fillStyle = ZCOL[p.zone]; x.fillRect(a - 4, b - 4, 8, 8); x.strokeStyle = '#0f0f1b'; x.lineWidth = 2; x.strokeRect(a - 4, b - 4, 8, 8); }
-  }
-  if (!AIR.on) for (const L of EX.letters) if (!EX.got.has(L.i)) { const [a, b] = P(L.x, L.z); if (a > -4 && a < MMS + 4 && b > -4 && b < MMS + 4) { x.fillStyle = '#d83a4a'; x.fillRect(a - 3, b - 3, 6, 6); x.strokeStyle = '#f2c230'; x.lineWidth = 1.5; x.strokeRect(a - 3, b - 3, 6, 6); } }
-  for (const [X, Z, c] of (AIR.on ? [AIR.J.marker()] : LOC.markers())) { const [a, b] = P(X, Z); if (a > -6 && a < MMS + 6 && b > -6 && b < MMS + 6) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = '#0f0f1b'; x.lineWidth = 2; x.stroke(); } }
-  x.lineCap = 'round';
-  rails.forEach((r, i) => {
-    if (r.own && !r.sky) return; if (r.maxx < S.x - MMR * 1.5 || r.minx > S.x + MMR * 1.5 || r.maxz < S.z - MMR * 1.5 || r.minz > S.z + MMR * 1.5) return;
-    const hot = nxt && i >= nxt.r0 && i < nxt.r1;
-    x.strokeStyle = r.sky ? 'rgba(255,210,58,.35)' : hot ? '#ffe070' : 'rgba(242,194,48,.75)'; x.lineWidth = hot ? 2.6 : 1.4; x.beginPath();
-    r.segs.forEach((g, k) => { const [a, b] = P(g.ax, g.az); k ? x.lineTo(a, b) : x.moveTo(a, b); const [c, d] = P(g.ax + g.dx * g.len, g.az + g.dz * g.len); x.lineTo(c, d); });
-    x.stroke();
-  });
-  x.beginPath(); x.moveTo(o, o - 7); x.lineTo(o + 5, o + 5); x.lineTo(o - 5, o + 5); x.closePath(); x.fillStyle = '#f4f4e8'; x.fill(); x.strokeStyle = '#0f0f1b'; x.lineWidth = 2; x.stroke();
-  const z = cur ? cur.zone : AIR.on ? AIR.mod.airDistrictOf(S.x, S.z) : districtOf(S.x, S.z), R = N.run;
-  const txt = t(R ? ZNAME[R.zone] + ' ' + (R.k + 1) + '/' + ZFIRST[R.zone].n + ' · ' + fmtT(simT - R.t0) : ZNAME[z] + ' · RÉCORD ' + fmtT(ZREC[z]));
   if (mmT.textContent !== txt) mmT.textContent = txt;
 }
 // mapa completo (Tab): zonas, circuitos, pórticos y tu posición; 1-4 o clic para ir a la entrada de una zona
