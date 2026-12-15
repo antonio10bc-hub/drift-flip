@@ -2013,26 +2013,30 @@ circEl.addEventListener('click', e => {
 });
 
 // ---------- bucle ----------
-let last = performance.now(), running = false, keysT = 0;
-const start = $('start'), elKeys = $('keys');
+let last = performance.now(), running = false;
+const start = $('start');
 $('qk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: b.dataset.key, key: b.dataset.key.slice(3).toLowerCase() })); });   // accesos rápidos: hacen lo mismo que su tecla
 { const pts = $('pts'), mm = $('mm'), fit = () => { mm.style.top = Math.round(pts.getBoundingClientRect().bottom + 22) + 'px'; }; new ResizeObserver(fit).observe(pts); addEventListener('resize', fit); }   // minimapa siempre bajo la caja de puntos (crece con récord y letras), con aire
 // ---------- menú de ajustes ----------
+// vista previa del estilo: el fotograma que acaba de pintar el juego (detrás del menú), recortado a 16:9
+const setPvC = $('setPv'), setPvX = setPvC.getContext('2d');
+function setPv() { requestAnimationFrame(() => requestAnimationFrame(() => { const c = gl.domElement, W = c.width, H = c.height, h = Math.min(H, W * 9 / 16), w = h * 16 / 9; setPvX.drawImage(c, (W - w) / 2, (H - h) / 2, w, h, 0, 0, setPvC.width, setPvC.height); })); }
 const setEl = $('set'), fmtSet = (k, v) => k === 'fish' ? (v ? v + '%' : 'NO') : k === 'fov' ? (v > 0 ? '+' : '') + v + '°' : v + '%';
-function syncSet() { $('setLook').textContent = lookCtl.name; for (const i of setEl.querySelectorAll('input')) { i.value = SET[i.dataset.k]; i.nextElementSibling.textContent = fmtSet(i.dataset.k, SET[i.dataset.k]); } }
+function syncSet() { $('setLook').textContent = lookCtl.name; sndLabel(); setPv(); for (const i of setEl.querySelectorAll('input')) { i.value = SET[i.dataset.k]; i.nextElementSibling.textContent = fmtSet(i.dataset.k, SET[i.dataset.k]); } }
 function toggleSet(on = setEl.hidden) { setEl.hidden = !on; if (on) syncSet(); for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }
 setEl.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; SET[k] = +e.target.value; e.target.nextElementSibling.textContent = fmtSet(k, SET[k]); applySet(); });
-setEl.addEventListener('click', e => { e.stopPropagation(); const lb = e.target.closest('[data-look]'); if (lb) { lookCtl.step(+lb.dataset.look); $('setLook').textContent = lookCtl.name; AU.sfx('ui', 'click'); return; } if (e.target.id === 'setR') { Object.assign(SET, SET_DEF); syncSet(); applySet(); AU.sfx('ui', 'click'); } else if (e.target.id === 'setX' || e.target === setEl) toggleSet(false); });
+setEl.addEventListener('click', e => { e.stopPropagation(); const lb = e.target.closest('[data-look]'); if (lb) { lookCtl.step(+lb.dataset.look); $('setLook').textContent = lookCtl.name; setPv(); AU.sfx('ui', 'click'); return; } if (e.target.closest('#setSnd')) { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM', key: 'm' })); return; } if (e.target.id === 'setR') { Object.assign(SET, SET_DEF); syncSet(); applySet(); AU.sfx('ui', 'click'); } else if (e.target.id === 'setX' || e.target === setEl) toggleSet(false); });
 start.querySelector('[data-set]')?.addEventListener('click', e => { e.stopPropagation(); toggleSet(true); });
 start.addEventListener('click', () => { start.hidden = true; running = true; AU.init(); engineStart(); });
 // sonido: la preferencia (M) se recuerda entre visitas; el motor arranca (motor de arranque) la primera vez que se oye en marcha
-function sndLabel() { const k = [...document.querySelectorAll('#keys span')].find(s => s.textContent.startsWith('M ')); if (k) k.lastChild.nodeValue = AU.muted ? ' SONIDO (OFF)' : ' SONIDO (ON)'; }
+function sndLabel() { const b = $('setSnd'); b.lastChild.textContent = AU.muted ? 'SONIDO · NO' : 'SONIDO · SÍ'; b.classList.toggle('on', !AU.muted); }   // botón de sonido de AJUSTES (tecla M)
+sndLabel();
 function engineStart() { if (!AU.muted && !AU.started && AU.ctx) { AU.started = true; AU.sfx('start'); } }
 try { if (localStorage.getItem('driftflip.sonido') === '1') { AU.setMuted(false); sndLabel(); } } catch (e) {}
 addEventListener('keydown', e => {
   if (PHOTO?.ph) return;
   if (e.code === 'KeyC' && e.target.tagName !== 'INPUT' && garageEl.hidden && !GR.on && mapEl.hidden) { toggleSet(); return; }
-  if (!setEl.hidden) { if (e.code === 'Escape') toggleSet(false); return; }
+  if (!setEl.hidden) { if (e.code === 'Escape') toggleSet(false); if (e.code !== 'KeyM') return; }   // con ajustes abiertos solo vale M (sonido)
   if (isRP() && !PHOTO?.ph && e.target.tagName !== 'INPUT') {   // repetición: pausa y fotograma a fotograma
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) REPLAY.setPause(); return; }
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); REPLAY.stepBy((e.code === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? .5 : 1 / 30)); return; }
@@ -2043,7 +2047,6 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyB' && !e.repeat && running && !isRP() && e.target.tagName !== 'INPUT') AU.sfx('claxon', CAR.cfg.claxon);   // sin autorrepetición: mantener B no apila bocinazos   // claxon elegido en el taller
   if (e.code === 'KeyM' && !e.repeat) { AU.init(); const muted = AU.toggle(); try { localStorage.setItem('driftflip.sonido', muted ? '0' : '1'); } catch (er) {} sndLabel(); if (!muted && running) engineStart(); }
   if (e.code === 'F9' && RACE.on && running) { e.preventDefault(); if (AUTO.on) AUTO.stop(); else AUTO.start(); pop(AUTO.on ? 'PILOTO AUTOMÁTICO' : 'PILOTO MANUAL', '#fff'); return; }
-  if (e.code === 'KeyH') { keysT = $('keys').classList.contains('fade') ? 0 : 99; }
   if (e.code === 'KeyK') toggleLines();
   if ((e.code === 'KeyL' || (e.code === 'Escape' && isRP())) && running && !PHOTO?.fly && !PHOTO?.ph && garageEl.hidden && !GR.on) REPLAY.toggleReplay();
   if (!running && !SEL.on && !start.hidden && (e.code === 'KeyW' || e.code === 'Space')) start.click();
@@ -2472,7 +2475,6 @@ function frame(now) {
   post.uniforms.uFish.value = SEL.on || !running ? 0 : ph ? PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
   if (SEL.on) { physAcc = 0; prevP.ok = false; selStep(dt); }   // mapa del mundo: islas, cámara propia
   else if (running) {
-    keysT += dt; const kf = keysT > 8; if (elKeys._f !== kf) { elKeys._f = kf; elKeys.classList.toggle('fade', kf); }
     if (ph) { physAcc = 0; PHOTO.photoCam(dt); }   // modo foto: todo congelado (también sobre una repetición en pausa)
     else if (rp) { physAcc = 0; prevP.ok = false; REPLAY.replayStep(dt); }
     else if (fly) { physAcc = 0; PHOTO.flyCam(dt); }   // modo volar (debug): coche congelado, cámara libre
