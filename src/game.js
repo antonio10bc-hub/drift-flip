@@ -1550,7 +1550,67 @@ function nav(dt) {
 }
 // minimapa: arriba a la derecha, gira con el coche. Pieza actual, siguiente (contorno amarillo) y barras cercanas
 const mmC = $('mmc'), mmX = mmC.getContext('2d'), mmT = $('mmt'), MMS = mmC.width, MMR = 95;
+// ?mm=1..5: estilos de minimapa en prueba (0 = el actual). Solo tinta/papel/rojo del HUD
+const MMSTY = Math.min(5, +((/[?&]mm=(\d)/.exec(location.search) || [])[1] || 0));
+if (MMSTY) document.body.classList.add('mm' + MMSTY);
+const mmDots = (col, step, r) => { const c = document.createElement('canvas'); c.width = c.height = step; const g = c.getContext('2d'); g.fillStyle = col; g.beginPath(); g.arc(step / 2, step / 2, r, 0, TAU); g.fill(); return mmX.createPattern(c, 'repeat'); };
+const mmHatch = (col, step) => { const c = document.createElement('canvas'); c.width = c.height = step; const g = c.getContext('2d'); g.strokeStyle = col; g.lineWidth = 1; g.beginPath(); g.moveTo(0, step); g.lineTo(step, 0); g.stroke(); return mmX.createPattern(c, 'repeat'); };
+const MMP = MMSTY ? { paper: mmDots('rgba(17,17,17,.13)', 4, .8), hatch: mmHatch('rgba(17,17,17,.35)', 4), red: mmDots('#ff1f3d', 4, 1.1), redLo: mmDots('rgba(255,31,61,.45)', 5, .9), white: mmDots('rgba(255,255,255,.22)', 5, .8) } : null;
+function drawMiniAlt() {
+  const st = MMSTY, R0 = st === 5 ? 150 : MMR, s = MMS / (2 * R0), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), o = MMS / 2, x = mmX;
+  const P = (X, Z) => { const dx = X - S.x, dz = Z - S.z; return [o + (-dx * fz + dz * fx) * s, o - (dx * fx + dz * fz) * s]; };
+  const poly = pts => { x.beginPath(); pts.forEach(([X, Z], i) => { const [a, b] = P(X, Z); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath(); };
+  const sq = p => poly([[p.cx - IN, p.cz - IN], [p.cx + IN, p.cz - IN], [p.cx + IN, p.cz + IN], [p.cx - IN, p.cz + IN]]);
+  const inV = (a, b, m = 6) => a > -m && a < MMS + m && b > -m && b < MMS + m;
+  const INK = '#111', RED = '#ff1f3d', PAP = '#fff', dark = st !== 1;
+  x.clearRect(0, 0, MMS, MMS); x.save();
+  if (st === 2) { x.beginPath(); x.arc(o, o, o, 0, TAU); x.clip(); }
+  if (st === 1) { x.fillStyle = PAP; x.fillRect(0, 0, MMS, MMS); x.fillStyle = MMP.paper; x.fillRect(0, 0, MMS, MMS); }
+  else if (st !== 4) { x.fillStyle = INK; x.fillRect(0, 0, MMS, MMS); }
+  // agua y pista del aeropuerto: trama, sin color
+  const wat = st === 1 ? MMP.hatch : st === 4 ? 'rgba(17,17,17,.35)' : MMP.white;
+  if (AIR.on && S.z < AIR.mod.RUNWAY.z1 + 200) { const RW = AIR.mod.RUNWAY; poly([[RW.x0, RW.z1], [RW.x1, RW.z1], [RW.x1, RW.z0], [RW.x0, RW.z0]]); x.fillStyle = dark ? 'rgba(255,255,255,.12)' : 'rgba(17,17,17,.15)'; x.fill(); }
+  if (!AIR.on && S.z < -SOUTH_LIMIT + 200) { poly([[S.x - 400, -SOUTH_LIMIT], [S.x + 400, -SOUTH_LIMIT], [S.x + 400, -800], [S.x - 400, -800]]); x.fillStyle = wat; x.fill(); }
+  if (st === 2) { x.strokeStyle = 'rgba(255,255,255,.12)'; x.lineWidth = 1; for (const k of [.42, .78]) { x.beginPath(); x.arc(o, o, o * k, 0, TAU); x.stroke(); } x.beginPath(); x.moveTo(o, o); x.lineTo(o, 0); x.stroke(); }
+  const cur = pieceAt(S.x, S.z) || N.cur, nxt = N.guide && !N.guide.dead ? N.guide.to : cur && cur.next;
+  for (const p of PIECES) {
+    if (Math.abs(p.cx - S.x) > R0 + 40 || Math.abs(p.cz - S.z) > R0 + 40) continue;
+    sq(p);
+    if (st === 1 && p === cur) { x.fillStyle = 'rgba(17,17,17,.07)'; x.fill(); }
+    if (st === 2 && p === cur) { x.fillStyle = 'rgba(255,255,255,.06)'; x.fill(); }
+    if (st === 3) { x.fillStyle = p === nxt ? MMP.red : MMP.redLo; x.globalAlpha = p === cur || p === nxt ? 1 : .45; x.fill(); x.globalAlpha = 1; }
+    if (p === nxt && st !== 3 && st !== 5) { x.setLineDash(st === 1 ? [] : [5, 4]); x.strokeStyle = RED; x.lineWidth = 2; x.stroke(); x.setLineDash([]); }
+  }
+  // ruta (5): línea discontinua hasta la entrada de la siguiente pieza
+  if (st === 5 && nxt) { const [a, b] = P(nxt.entry.x, nxt.entry.z); x.setLineDash([6, 5]); x.strokeStyle = PAP; x.lineWidth = 2; x.beginPath(); x.moveTo(o, o); x.lineTo(a, b); x.stroke(); x.setLineDash([]); }
+  x.lineCap = x.lineJoin = 'round';
+  const path = r => { x.beginPath(); r.segs.forEach((g, k) => { const [a, b] = P(g.ax, g.az); k ? x.lineTo(a, b) : x.moveTo(a, b); const [c, d] = P(g.ax + g.dx * g.len, g.az + g.dz * g.len); x.lineTo(c, d); }); };
+  const vis = [], hotL = [];
+  rails.forEach((r, i) => { if (r.own && !r.sky) return; if (r.maxx < S.x - R0 * 1.5 || r.minx > S.x + R0 * 1.5 || r.maxz < S.z - R0 * 1.5 || r.minz > S.z + R0 * 1.5) return; (nxt && i >= nxt.r0 && i < nxt.r1 ? hotL : vis).push(r); });
+  const curR = r => cur && rails.indexOf(r) >= cur.r0 && rails.indexOf(r) < cur.r1;
+  if (st === 4) { x.strokeStyle = INK; for (const r of vis) { x.lineWidth = r.sky ? 3 : 4.5; path(r); x.stroke(); } for (const r of hotL) { x.lineWidth = 6.5; path(r); x.stroke(); } }
+  for (const r of vis) {
+    x.strokeStyle = st === 1 ? (r.sky ? 'rgba(17,17,17,.3)' : INK) : st === 5 ? (curR(r) ? 'rgba(255,255,255,.75)' : 'rgba(255,255,255,.16)') : r.sky ? 'rgba(255,255,255,.3)' : st === 2 ? 'rgba(255,255,255,.55)' : PAP;
+    x.lineWidth = st === 1 ? 1.6 : st === 4 ? 1.8 : 1.3; path(r); x.stroke();
+  }
+  for (const r of hotL) { x.strokeStyle = RED; x.lineWidth = st === 4 ? 3 : 2.8; path(r); x.stroke(); }
+  if (st === 5 && nxt) { const [a, b] = P(nxt.entry.x, nxt.entry.z), A = inV(a, b, -8) ? [a, b] : [o + Math.max(-1, Math.min(1, (a - o) / Math.max(Math.abs(a - o), Math.abs(b - o)))) * (o - 8), o + Math.max(-1, Math.min(1, (b - o) / Math.max(Math.abs(a - o), Math.abs(b - o)))) * (o - 8)]; x.fillStyle = RED; x.strokeStyle = PAP; x.lineWidth = 2; x.beginPath(); x.arc(A[0], A[1], 5, 0, TAU); x.fill(); x.stroke(); }
+  // letras y objetivos
+  if (!AIR.on) for (const L of EX.letters) if (!EX.got.has(L.i)) { const [a, b] = P(L.x, L.z); if (inV(a, b, 4)) { x.fillStyle = RED; x.fillRect(a - 3, b - 3, 6, 6); x.strokeStyle = dark && st !== 4 ? PAP : INK; x.lineWidth = 1.5; x.strokeRect(a - 3, b - 3, 6, 6); } }
+  for (const [X, Z, c] of (AIR.on ? [AIR.J.marker()] : LOC.markers())) { const [a, b] = P(X, Z); if (inV(a, b)) { x.beginPath(); x.arc(a, b, 3.5, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = dark && st !== 4 ? PAP : INK; x.lineWidth = 1.5; x.stroke(); } }
+  // jugador
+  x.beginPath(); x.moveTo(o, o - 8); x.lineTo(o + 5.5, o + 5); x.lineTo(o, o + 2); x.lineTo(o - 5.5, o + 5); x.closePath();
+  x.fillStyle = st === 2 || st === 3 ? PAP : RED; x.fill(); x.strokeStyle = st === 2 || st === 3 ? RED : st === 5 ? PAP : INK; x.lineWidth = 2; x.stroke();
+  // flotante (4): bordes difuminados
+  if (st === 4) { x.globalCompositeOperation = 'destination-in'; const g = x.createRadialGradient(o, o, o * .55, o, o, o); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, MMS, MMS); x.globalCompositeOperation = 'source-over'; }
+  if (st === 5 && nxt) { const d = Math.hypot(nxt.entry.x - S.x, nxt.entry.z - S.z); x.font = "12px 'Dela Gothic One', sans-serif"; x.textAlign = 'left'; x.fillStyle = RED; x.fillText(Math.round(d) + ' m', 7, MMS - 8); }
+  x.restore();
+  const z = cur ? cur.zone : AIR.on ? AIR.mod.airDistrictOf(S.x, S.z) : districtOf(S.x, S.z), RN = N.run;
+  const txt = t(RN ? ZNAME[RN.zone] + ' ' + (RN.k + 1) + '/' + ZFIRST[RN.zone].n + ' · ' + fmtT(simT - RN.t0) : ZNAME[z] + ' · RÉCORD ' + fmtT(ZREC[z]));
+  if (mmT.textContent !== txt) mmT.textContent = txt;
+}
 function drawMini() {
+  if (MMSTY) return drawMiniAlt();
   const s = MMS / (2 * MMR), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), o = MMS / 2, x = mmX;
   const P = (X, Z) => { const dx = X - S.x, dz = Z - S.z; return [o + (-dx * fz + dz * fx) * s, o - (dx * fx + dz * fz) * s]; };
   const poly = pts => { x.beginPath(); pts.forEach(([X, Z], i) => { const [a, b] = P(X, Z); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath(); };
