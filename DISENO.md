@@ -82,7 +82,7 @@ Gran parte de los cambios de la v=54 a la v=63 fueron **quitar**: postes que for
 ## 8. Superficies: lo que tocas se puede usar
 
 1. **Barras amarillas y solo con curvas amplias.** Altura normal entre 1 y 1,7 m. Cada barra tiene una forma clara de subir: una rampa alineada o un salto que cae en ella. Ir rápido y alineado hacia una barra te sube sola (auto-enganche).
-2. **Las paredes altas son de wallride:** las bases de los edificios, los muros de contenedores y las chimeneas. Una pared de giro (roja y blanca, con flechas amarillas) te gira 90° hacia donde sigue la pieza.
+2. **Toda cara vertical de 2,5 m o más es de wallride** (en el aire): bases de edificios, muros de contenedores, chimeneas, laterales de plataformas y cajas, y la trasera y los laterales de rampas y cuartos de tubo (`WALL_MIN` en `game.js`). En las bajas el coche sube solo hasta cerca del borde. Una pared de giro (roja y blanca, con flechas amarillas) te gira 90° hacia donde sigue la pieza.
 3. **El borde de la ciudad es una pared de wallride** (norte, este y oeste; el sur es el muelle): roja y blanca, de 5 m, con esquinas redondeadas que se recorren de un lado a otro. Como en las curvas de los circuitos, se entra rodando junto a ella con velocidad, sin saltar. Va por fuera de la cuadrícula (la franja de 6 m junto al límite), así que no toca piezas ni calles.
 4. **Lo que se alcanza se puede pisar:** si se llega a la parte de arriba de un muro, se puede caer encima (`top`) y sigue siendo pared de wallride. Nada de superficies trampa.
 5. **El código de color también es un idioma:**

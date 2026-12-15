@@ -54,7 +54,7 @@ const boxes = [], surfs = [], rails = [];
 // rejillas espaciales sobre esas listas (src/grid.js): se indexan al terminar de construir y al cambiar de escena
 const GB = new Grid(boxes, boxAABB), GS = new Grid(surfs, surfAABB), GR_ = new Grid(rails, railAABB);
 const reindex = () => { GB.reindex(); GS.reindex(); GR_.reindex(); }, unindex = () => { GB.invalidate(); GS.invalidate(); GR_.invalidate(); };
-const qB = [], qS = [], qR = [], qB2 = [], qS2 = [], qR2 = [], qB3 = [];   // resultados reutilizados (uno por sitio de consulta: no se pisan)
+const qB = [], qS = [], qR = [], qB2 = [], qS2 = [], qR2 = [], qB3 = [], qS3 = [];   // resultados reutilizados (uno por sitio de consulta: no se pisan)
 // floor: se puede subir encima (plataformas); si no, solo cuenta como suelo si es bajo (bordillos)
 function block(x, z, w, d, h, c = 0x9a9aa4, hull = true, floor = false) { boxes.push({ x, z, hw: w / 2, hd: d / 2, h, floor }); return part(world, w, h, d, c, x, h / 2, z, hull); }
 function platform(x, z, w, d, h) {
@@ -828,34 +828,61 @@ function endManual(ok) {
   S.manual = null;
   if (ok) bankCombo(); else { S.trauma = 1; S.compV += 3; loseCombo(); pop('¡TE CAÍSTE DEL MANUAL!', '#ff1f3d'); AU.sfx('manualFall'); }
 }
-// ---- wallride: tocar la pared de un edificio en el aire con velocidad la recorre unos metros ----
+// ---- wallride: tocar en el aire con velocidad cualquier cara vertical con altura (edificios, plataformas, cajas, traseras y laterales de rampas y cuartos de tubo) la recorre unos metros ----
+// la pared es una cara: centro (cx, cz), eje a lo largo e, normal n hacia fuera, media longitud half y altura top(a) (a = posición a lo largo del eje)
+const WALL_MIN = 2.5;   // altura mínima de una cara para hacer wallride
 const turnWallNear = (x, z) => GB.near(x, z, qB3).some(b => b.turn);
-function tryWall(nx, nz) {
-  if (S.railCd > 0 || S.y < .3) return false;
+const boxFace = (b, alongX, n) => ({ b, n, e: alongX ? [1, 0] : [0, 1], half: alongX ? b.hw : b.hd, top: () => b.h, cx: alongX ? b.x : b.x + n[0] * b.hw, cz: alongX ? b.z + n[1] * b.hd : b.z });
+function wallFaces(nx, nz) {   // caras candidatas junto al punto
+  const out = [];
   for (const b of GB.near(nx, nz, qB3)) {
-    if (b.floor || b.h < 6 || b.hw < 2 || b.hd < 2 || S.y > b.h - 1.5 || (b.y0 && S.y + 1 < b.y0) || (S.grounded && !b.turn)) continue;
+    if (b.off || b.h - (b.y0 || 0) < WALL_MIN || S.y > b.h - 1.5 || (b.y0 && S.y + 1 < b.y0) || (S.grounded && !b.turn)) continue;
     const ex = Math.abs(nx - b.x) - b.hw, ez = Math.abs(nz - b.z) - b.hd;
     if (Math.max(ex, ez) > 3.5 || Math.max(ex, ez) < -.5 || Math.min(ex, ez) > -1) continue;
-    const alongX = ez > ex, n = alongX ? [0, Math.sign(nz - b.z)] : [Math.sign(nx - b.x), 0];
-    // dirección a lo largo de la pared: la de la velocidad, o la del morro si vas casi de frente
-    const sp = Math.hypot(S.vx, S.vz); let vt = alongX ? S.vx : S.vz;
-    if (b.turn) {   // pared de giro: siempre te lleva hacia su lado (aunque llegues de frente o rodando), con un saltito
-      const td = alongX ? b.turn[0] : b.turn[1]; if (!td || sp < 5) return false;
+    const alongX = ez > ex, f = boxFace(b, alongX, alongX ? [0, Math.sign(nz - b.z)] : [Math.sign(nx - b.x), 0]);
+    if (f.half < 1.5 && !b.turn) continue;   // postes y barrotes: no
+    out.push(f);
+  }
+  if (S.grounded) return out;
+  for (const sf of GS.near(nx, nz, qS3)) {   // rampas y cuartos de tubo: por delante se sube; la trasera y los laterales son pared
+    if (sf.off) continue;
+    const [u, v] = surfLocal(sf, nx, nz), eu = u - sf.end, ev = Math.abs(v) - sf.w / 2;
+    if (u < 0 || Math.max(eu, ev) > 3.5 || Math.max(eu, ev) < -.5 || Math.min(eu, ev) > -1) continue;
+    const fw = [sf.s, sf.c], sd = [sf.c, -sf.s];   // ejes u y v en el mundo
+    let f;
+    if (eu > ev) { const t = surfH(sf, sf.end); f = { n: fw, e: sd, half: sf.w / 2, top: () => t, cx: sf.x + fw[0] * sf.end, cz: sf.z + fw[1] * sf.end }; }
+    else { const k = Math.sign(v) || 1, c0x = sf.x + sd[0] * k * sf.w / 2 + fw[0] * sf.end / 2, c0z = sf.z + sd[1] * k * sf.w / 2 + fw[1] * sf.end / 2;
+      f = { n: [sd[0] * k, sd[1] * k], e: fw, half: sf.end / 2, top: a => surfH(sf, clamp(a + sf.end / 2, 0, sf.end)), cx: c0x, cz: c0z }; }
+    const a = (nx - f.cx) * f.e[0] + (nz - f.cz) * f.e[1];
+    if (f.top(a) < WALL_MIN || S.y > f.top(a) - 1.5 || f.half < 1.5) continue;
+    out.push(f);
+  }
+  return out;
+}
+function wallStart(f, d, spd, vy) {
+  if (f.b && f.b.dyn) { f.dx = f.cx - f.b.x; f.dz = f.cz - f.b.z; }   // caja que se mueve: la cara la sigue
+  S.airYaw = 0; S.wall = { ...f, d, tx: f.e[0] * d, tz: f.e[1] * d, spd, t: 0 };
+  S.vy = vy; S.trick = null; S.vflip = null; S.trauma = Math.min(1, S.trauma + .2);
+}
+function tryWall(nx, nz) {
+  if (S.railCd > 0 || S.y < .3) return false;
+  for (const f of wallFaces(nx, nz)) {
+    const b = f.b, sp = Math.hypot(S.vx, S.vz);
+    let vt = S.vx * f.e[0] + S.vz * f.e[1];   // dirección a lo largo de la pared: la de la velocidad, o la del morro si vas casi de frente
+    if (b && b.turn) {   // pared de giro: siempre te lleva hacia su lado (aunque llegues de frente o rodando), con un saltito
+      const td = f.e[0] ? b.turn[0] : b.turn[1]; if (!td || sp < 5) return false;
       if (S.trick && !S.trick.done) finishTrick();
-      const spd = Math.max(14, sp * .95);
       S.grounded = false; S.drifting && endDrift(true); S.manual = null;
-      S.airYaw = 0; S.wall = { b, n, alongX, tx: alongX ? td : 0, tz: alongX ? 0 : td, spd, t: 0, face: alongX ? b.z + n[1] * b.hd : b.x + n[0] * b.hw };
-      S.vy = clamp(Math.max(S.vy, 0) * .4 + 3.5, 3.5, 6); S.trick = null; S.vflip = null; S.trauma = Math.min(1, S.trauma + .2);
+      wallStart(f, td, Math.max(14, sp * .95), clamp(Math.max(S.vy, 0) * .4 + 3.5, 3.5, 6));
       showTrick('GIRO EN PARED', addCombo('WALLRIDE', 250)); AU.sfx('wallOn');
       return true;
     }
-    if (Math.abs(vt) < 6) { const ft = alongX ? Math.sin(S.yaw) : Math.cos(S.yaw); if (sp < 8 || Math.abs(ft) < .2) return false; vt = Math.sign(ft) * sp; }
+    if (Math.abs(vt) < 6) { const ft = Math.sin(S.yaw) * f.e[0] + Math.cos(S.yaw) * f.e[1]; if (sp < 8 || Math.abs(ft) < .2) return false; vt = Math.sign(ft) * sp; }
     // un barrel roll hacia la pared siempre engancha (cuenta como hecho); otros trucos, a partir de la mitad
     if (S.trick && !S.trick.done) { if (!S.trick.T.lat && S.trick.t / S.trick.T.dur < .5) return false; finishTrick(); }
     const d = Math.sign(vt), spd = Math.max(Math.abs(vt), sp * .85);
-    S.airYaw = 0; S.wall = { b, n, alongX, tx: alongX ? d : 0, tz: alongX ? 0 : d, spd, t: 0, face: alongX ? b.z + n[1] * b.hd : b.x + n[0] * b.hw };
-    S.vy = clamp(Math.max(S.vy, 0) + 5 + spd * .15, 7, 13);   // sube por la pared
-    S.trick = null; S.vflip = null; S.trauma = Math.min(1, S.trauma + .2);
+    const a = (nx - f.cx) * f.e[0] + (nz - f.cz) * f.e[1], room = Math.max(.6, f.top(a) - 1 - S.y);   // en paredes bajas sube solo hasta cerca del borde
+    wallStart(f, d, spd, Math.min(clamp(Math.max(S.vy, 0) + 5 + spd * .15, 7, 13), Math.max(3, Math.sqrt(2 * G * .26 * room))));   // sube por la pared
     showTrick('WALLRIDE', addCombo('WALLRIDE', 250)); AU.sfx('wallOn');
     return true;
   }
@@ -864,17 +891,18 @@ function tryWall(nx, nz) {
 function wallStep(dt) {
   if (S.wall.trk) { trackWallStep(dt); return; }
   const w = S.wall; w.t += dt; w.spd = Math.max(8, w.spd - 4 * dt);
+  if (w.dx !== undefined) { w.cx = w.b.x + w.dx; w.cz = w.b.z + w.dz; }
   S.vy -= G * .26 * dt; S.y += S.vy * dt;
   S.x += w.tx * w.spd * dt; S.z += w.tz * w.spd * dt;
-  if (w.alongX) S.z = w.face + w.n[1] * .8; else S.x = w.face + w.n[0] * .8;
+  const a = (S.x - w.cx) * w.e[0] + (S.z - w.cz) * w.e[1];
+  S.x = w.cx + w.e[0] * a + w.n[0] * .8; S.z = w.cz + w.e[1] * a + w.n[1] * .8;   // pegado a la cara
   S.vx = w.tx * w.spd; S.vz = w.tz * w.spd; S.w = 0;
   S.yaw += angDiff(Math.atan2(w.tx, w.tz), S.yaw) * Math.min(1, dt * 12);
   if (S.combo) S.combo.pts += (100 + w.spd * 2) * dt;
-  const wp = V(w.alongX ? S.x : w.face, S.y + .7, w.alongX ? w.face : S.z);
+  const wp = V(S.x - w.n[0] * .8, S.y + .7, S.z - w.n[1] * .8);
   for (let i = 0; i < 2; i++) spawn(sparkColor(CAR.cfg, i, CAR.neonHex), wp, V(-S.vx * .2 + w.n[0] * 3 + rnd(-2, 2), rnd(-2, 3), -S.vz * .2 + w.n[1] * 3 + rnd(-2, 2)), .3, .13, { g: 18, basic: true });
-  const along = w.alongX ? Math.abs(S.x - w.b.x) - w.b.hw : Math.abs(S.z - w.b.z) - w.b.hd;
   if (pressed.Space) exitWall(true);
-  else if (along > -.5 || w.t > 2 || S.y > w.b.h - .8 || (w.t > .3 && S.y < groundH(S.x, S.z, S.y + .6) + .4)) exitWall(false);
+  else if (Math.abs(a) > w.half - .5 || w.t > 2 || S.y > w.top(a) - .8 || (w.t > .3 && S.y < groundH(S.x, S.z, S.y + .6) + .4)) exitWall(false);
 }
 // ---- lianas (atajo de Yucatán): al final de una, salto en arco hasta el principio de la siguiente (se ve el vuelo; antes era un salto instantáneo) ----
 const LEAF = [0x5ad06a, 0x3a9a4a, 0x9dff7a, 0x2a7a3a];
@@ -906,7 +934,7 @@ function exitWall(jump) {
       showTrick('¡SALTO DE PARED!', addCombo('SALTO DE PARED', 300)); if (AUTO.on) AUTO.st.wallJ++; }
     return;
   }
-  if (w.alongX) S.z = w.face + w.n[1] * 1.05; else S.x = w.face + w.n[0] * 1.05;
+  const a = (S.x - w.cx) * w.e[0] + (S.z - w.cz) * w.e[1]; S.x = w.cx + w.e[0] * a + w.n[0] * 1.05; S.z = w.cz + w.e[1] * a + w.n[1] * 1.05;
 }
 // ---- paredes de wallride que siguen un trazado (fuera de las curvas de los circuitos y el borde de la ciudad): entras rodando junto a ellas ----
 // src: { cl (puntos a 1 m con x, z, dx, dz, y), closed, off (desplazamiento lateral del coche respecto a cl), wsd (lado de la pared respecto al coche, ±1 en la izquierda (-dz, dx)), ok(i) (hay pared), y(i) (suelo) }
