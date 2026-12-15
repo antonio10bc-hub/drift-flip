@@ -782,7 +782,7 @@ DEFAULT.clase = 'deportivo';
 const nameOf = (k, v) => (MODULES[k].n && MODULES[k].n[v]) || String(v).toUpperCase();
 
 // desbloqueos: letras D-R-I-F-T-F-L-I-P recogidas y zonas con récord (lo que ya guarda el juego)
-const LOCKS = { 'neonModo:arcoiris': { letras: 5 }, 'humo:arcoiris': { letras: 9 }, 'escape:takeyari': { letras: 3 }, 'acabado:cromado': { zonas: 1 }, 'serCapo:calavera': { zonas: 2 }, 'ruedas:turbina': { zonas: 3 } };
+const LOCKS = {};   // 15-dic (usuario): ninguna pieza bloqueada; el sistema se queda por si vuelve
 function progress() {
   let letras = 0, zonas = 0;
   try { letras = (JSON.parse(localStorage.getItem('driftflip.letras')) || []).length; } catch {}
@@ -1108,6 +1108,8 @@ export function codeCar(s) {
 }
 
 // ---------- taller: pestañas por categoría, ◀ ▶ por pieza, muestras de color (tecla G lo abre/cierra) ----------
+// teclas del taller (ayuda plegable, con el mismo estilo que el menú H)
+const HELP = [['G', 'CERRAR'], ['MAYÚS+1-5', 'CLASE'], ['1-8', 'PESTAÑA'], ['↑↓', 'PIEZA'], ['←→', 'CAMBIAR'], ['Z', 'DESHACER'], ['ARRASTRAR', 'VISTA'], ['RUEDA', 'ZOOM'], ['WASD', 'PROBAR'], ['Q E', 'TRUCO'], ['B', 'CLAXON']];
 // iconos de las pestañas del taller (trazos 16×16 con la clase .ic)
 const TAB_IC = [
   '<path d="M1 11V8l2-1 2-3h5l3 3 2 1v3z"/><circle cx="4.5" cy="11.5" r="1.6"/><circle cx="11.5" cy="11.5" r="1.6"/>',   // carrocería
@@ -1129,7 +1131,11 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const savePresets = () => { try { localStorage.setItem('driftflip.presets', JSON.stringify(presets)); } catch {} };
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const hex = c => '#' + c.toString(16).padStart(6, '0');
-  let tab = 0, row = 0, pv = null, styleMsg = '', styleT = 0; const hist = [];
+  let tab = 0, row = 0, pv = null, styleMsg = '', styleT = 0, fcl = 'all', ren = -1, cpd = -1, helpOn = true; const hist = [];
+  try { helpOn = localStorage.getItem('driftflip.ayudaTaller') !== '0'; } catch {}
+  const setTab = i => { tab = i; row = 0; sfx('click'); hooks.tab && hooks.tab(i); };   // la cámara enfoca la zona de la pestaña
+  const isNew = (cl, k) => TRY_KEYS(k) && pool(cl, k).some(v => !(TRIED[cl] || {})[k + ':' + v]);   // quedan piezas sin probar
+  const saved = () => presets.some(p => same(p.cfg, C.cfg));
   // vista previa al pasar el ratón por ◀ ▶ o por una muestra de color: se monta sin guardar y vuelve al salir
   const unpv = () => { if (pv) { C.load(JSON.parse(pv), true); pv = null; } };
   el.addEventListener('pointerover', e => {
@@ -1146,12 +1152,11 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const undo = () => { if (!hist.length) return; C.load(JSON.parse(hist.pop())); sfx('del'); changed(); };
   const render = () => {
     if (!pv) markTried(C.cfg);
-    const keys = TABS[tab][1], pr = progress(), used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0), locks = [];
+    const keys = TABS[tab][1], used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0);
     const cl = C.cfg.clase;
-    for (const k of keys) if (MODULES[k].v) for (const v of Object.keys(MODULES[k].v)) { if (!okIn(cl, k, v)) continue; const l = lockOf(k, v, pr); if (l) locks.push(nameOf(k, v) + ' · ' + l); }
-    el.innerHTML = `<div class="hd"><h2>TALLER</h2><button data-x="1">✕</button></div>`
+    el.innerHTML = `<div class="hd"><h2>TALLER</h2>${saved() ? '' : '<button class="ns" data-ns="1">● SIN GUARDAR</button>'}<button data-x="1">✕</button></div>`
       + '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '</div><hr>'
-      + '<div class="tb">' + TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab ? 'on' : ''}" title="${t[0]}"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${TAB_IC[i]}</svg><small>${i + 1}</small></button>`).join('') + `</div><h3 class="tn">${TABS[tab][0]}</h3><hr><div class="bd">`
+      + '<div class="tb">' + TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab ? 'on' : ''}${t[1].some(k => isNew(cl, k)) ? ' nw' : ''}"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${TAB_IC[i]}</svg><small>${i + 1}</small><b class="tip">${t[0]}</b></button>`).join('') + `</div><h3 class="tn">${TABS[tab][0]}</h3><hr><div class="bd">`
       + keys.map((k, i) => {
         const M = MODULES[k], s = i === row ? ' s' : '';
         if (M.text) return `<div class="rc${s}"><span class="nm">${M.label}</span><input data-t="${k}" maxlength="${M.text}" value="${esc(C.cfg[k])}" placeholder="SIN TEXTO" autocomplete="off"></div>`;
@@ -1160,15 +1165,15 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
           ? `<button data-k="${k}" data-v="${v}" class="${C.cfg[k] === v ? 'on' : ''}" title="${nameOf(k, v)}" style="background:#ddd;color:#111">${v === 'auto' ? 'A' : '✕'}</button>`
           : `<button data-k="${k}" data-v="${v}" class="${C.cfg[k] === v ? 'on' : ''}" title="${nameOf(k, v)}" style="background:${hex(sw[v])}"></button>`).join('') + '</div></div>'; }
         const ks = Object.keys(M.v).filter(v => okIn(cl, k, v));
-        return `<div class="r${s}"><span class="nm">${M.label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${nameOf(k, C.cfg[k])}</span><button data-k="${k}" data-d="1">▶</button><span class="n">${ks.indexOf(C.cfg[k]) + 1}/${ks.length}</span></div>`;
+        return `<div class="r${s}${isNew(cl, k) ? ' nw' : ''}"><span class="nm">${M.label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${nameOf(k, C.cfg[k])}</span><button data-k="${k}" data-d="1">▶</button><span class="n">${ks.indexOf(C.cfg[k]) + 1}/${ks.length}</span></div>`;
       }).join('')
       + `<div class="pz"><span>PIEZAS PROBADAS DE ${CLASES[cl].label}</span><b>${triedN(cl)}/${TRY_TOTAL[cl]}</b><i style="width:${Math.round(triedN(cl) / TRY_TOTAL[cl] * 100)}%"></i></div>`
       + (keys.includes('tDer') ? `<p>PUESTA A PUNTO: ${TUNE_PTS - used} PUNTOS LIBRES · SUBIR UNO OBLIGA A BAJAR OTRO</p>` : '')
       + (keys.includes('cabina') && C.cfg.lunas !== 'claras' && C.cfg.techo !== 'descapotable' && !['serie'].includes(C.cfg.cabina) ? '<p>EL INTERIOR SE VE CON LUNAS CLARAS O DESCAPOTABLE</p>' : '')
-      + (locks.length ? '<p class="lk">SE DESBLOQUEA: ' + locks.join(' · ') + '</p>' : '')
       + '</div>'
       + `<div class="ft"><button data-r="1">${styleMsg || 'ALEATORIO'}</button><button data-u="1"${hist.length ? '' : ' disabled'}>DESHACER (Z)</button></div>`
-      + '<p class="hl">G CERRAR · MAYÚS+1-5 CLASE · 1-8 PESTAÑA · ↑↓ PIEZA · ←→ CAMBIAR<br>ARRASTRA PARA GIRAR · RUEDA ZOOM · WASD/ESPACIO/Q/E PROBAR · B CLAXON</p>';
+      + `<div class="hl${helpOn ? '' : ' off'}"><button data-help="1">TECLAS ${helpOn ? '▾' : '▸'}</button>`
+      + (helpOn ? '<div>' + HELP.map(([k, t]) => `<span><b>${k}</b> ${t}</span>`).join('') + '</div>' : '') + '</div>';
   };
   // ---- submenú MIS COCHES: tarjetas con miniatura; clic para ponértelo, otro clic para quitarlo ----
   const sub = document.createElement('div'); sub.id = 'mycars'; sub.className = 'hud box'; sub.hidden = true;
@@ -1189,19 +1194,26 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const renderSub = () => {
     if (sel !== null && (!presets[sel] || !same(presets[sel].cfg, C.cfg))) sel = null;
     if (sel === null) { const i = presets.findIndex(p => same(p.cfg, C.cfg)); if (i >= 0) sel = i; }
-    sub.innerHTML = `<h2>MIS COCHES <small>(${presets.length})</small></h2>`
+    const okC = c => fcl === 'all' || c.clase === fcl;
+    sub.innerHTML = `<h2>MIS COCHES <small>${saved() ? '' : '<i>● SIN GUARDAR</i> '}(${presets.length})</small></h2>`
+      + `<div class="fc"><button data-fc="all" class="${fcl === 'all' ? 'on' : ''}">TODOS</button>` + CLS_KEYS.map(c => `<button data-fc="${c}" class="${fcl === c ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '</div>'
       + '<div class="sv"><input id="gname" maxlength="18" placeholder="NOMBRE DEL COCHE ACTUAL" autocomplete="off"><button data-save="1">GUARDAR</button></div>'
       + `<div class="sv cd"><input id="gcode" placeholder="PEGA AQUÍ UN CÓDIGO DF-…" autocomplete="off" spellcheck="false"><button data-load="1">CARGAR</button><button data-copy="1">${copied ? '¡COPIADO!' : 'COPIAR EL MÍO'}</button></div>`
-      + (presets.length ? '<div class="g">' + presets.map((p, i) => `<div class="c${i === sel ? ' on' : ''}" data-pick="${i}"><img alt="" ${thumb(p.cfg)}><b class="cls">${CLASES[p.cfg.clase].label}</b><span>${esc(p.name)}</span><button class="x" data-del="${i}" title="Borrar">✕</button></div>`).join('') + '</div>'
-        : '<p>AÚN NO HAS GUARDADO NINGUNO: MONTA UN COCHE Y PULSA GUARDAR</p>')
-      + (lastCars().length ? '<h3>EL ÚLTIMO DE CADA CLASE</h3><div class="g">' + lastCars().map(([cl, c]) => `<div class="c f${same(c, C.cfg) ? ' on' : ''}" data-last="${cl}"><img alt="" ${thumb(c)}><b class="cls">${CLASES[cl].label}</b><span>EL ÚLTIMO</span></div>`).join('') + '</div>' : '')
-      + '<h3>DE FÁBRICA</h3><div class="g">' + FACTORY.map((p, i) => `<div class="c f${same(p.cfg, C.cfg) ? ' on' : ''}" data-fab="${i}"><img alt="" ${thumb(p.cfg)}><b class="cls">${CLASES[p.cfg.clase].label}</b><span>${esc(p.name)}</span></div>`).join('') + '</div>'
+      + (presets.some(p => okC(p.cfg)) ? '<div class="g">' + presets.map((p, i) => okC(p.cfg) ? `<div class="c${i === sel ? ' on' : ''}" data-pick="${i}"><img alt="" ${thumb(p.cfg)}><b class="cls">${CLASES[p.cfg.clase].label}</b>`
+          + (i === ren ? `<input class="rn" data-rn="${i}" maxlength="18" value="${esc(p.name)}" autocomplete="off">` : `<span>${esc(p.name)}</span>`)
+          + `<div class="ac"><button data-ren="${i}" title="">✎</button><button data-cp="${i}">${i === cpd ? '¡COPIADO!' : 'CÓDIGO'}</button><button data-del="${i}">✕</button></div></div>` : '').join('') + '</div>'
+        : presets.length ? '<p>NINGUNO DE ESTA CLASE</p>' : '<p>AÚN NO HAS GUARDADO NINGUNO: MONTA UN COCHE Y PULSA GUARDAR</p>')
+      + (lastCars().some(([cl]) => okC({ clase: cl })) ? '<h3>EL ÚLTIMO DE CADA CLASE</h3><div class="g">' + lastCars().filter(([cl]) => okC({ clase: cl })).map(([cl, c]) => `<div class="c f${same(c, C.cfg) ? ' on' : ''}" data-last="${cl}"><img alt="" ${thumb(c)}><b class="cls">${CLASES[cl].label}</b><span>EL ÚLTIMO</span></div>`).join('') + '</div>' : '')
+      + '<h3>DE FÁBRICA</h3><div class="g">' + FACTORY.map((p, i) => !okC(p.cfg) ? '' : `<div class="c f${same(p.cfg, C.cfg) ? ' on' : ''}" data-fab="${i}"><img alt="" ${thumb(p.cfg)}><b class="cls">${CLASES[p.cfg.clase].label}</b><span>${esc(p.name)}</span></div>`).join('') + '</div>'
       + '<p>CLIC EN UN COCHE PARA PONÉRTELO · OTRO CLIC PARA QUITARLO</p>';
     if (wait.size && !pumping) { pumping = true; requestAnimationFrame(pump); }
   };
   sub.addEventListener('click', e => {
     unpv();
-    const t = e.target, d = (t.closest('button') || t.closest('[data-pick]') || t.closest('[data-fab]') || t.closest('[data-last]') || {}).dataset; if (!d) return;
+    const t = e.target; if (t.dataset.rn) return; const d = (t.closest('button') || t.closest('[data-pick]') || t.closest('[data-fab]') || t.closest('[data-last]') || {}).dataset; if (!d) return;
+    if (d.fc) { fcl = d.fc; sfx('click'); renderSub(); return; }
+    if (d.ren) { ren = +d.ren; sfx('click'); renderSub(); const inp = sub.querySelector('.rn'); inp?.focus(); inp?.select(); return; }
+    if (d.cp) { const i = +d.cp; navigator.clipboard?.writeText(carCode(presets[i].cfg)).catch(() => {}); cpd = i; sfx('save'); renderSub(); setTimeout(() => { if (cpd === i) { cpd = -1; if (!sub.hidden) renderSub(); } }, 1400); return; }
     if (d.last) { const c = lastCars().find(([cl]) => cl === d.last); if (c) { push(); C.load(c[1]); sel = null; prevCfg = null; sfx('part'); changed(); hooks.clase && hooks.clase(C.cfg.clase); renderSub(); render(); } return; }
     if (d.fab !== undefined) { push(); C.load(FACTORY[+d.fab].cfg); sel = null; prevCfg = null; sfx('part'); changed(); hooks.clase && hooks.clase(C.cfg.clase); renderSub(); render(); return; }
     if (d.save) { save(); return; }
@@ -1218,9 +1230,10 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     renderSub(); render();
   });
   for (const box of [sub, el]) {
-    box.addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT') return; e.stopPropagation(); if (e.key === 'Enter') { if (box === sub) { if (e.target.id === 'gcode') sub.querySelector('[data-load]').click(); else save(); } else e.target.blur(); } if (e.key === 'Escape') e.target.blur(); });
+    box.addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT') return; e.stopPropagation(); if (e.target.dataset.rn) { if (e.key === 'Enter') e.target.blur(); else if (e.key === 'Escape') { ren = -1; renderSub(); } return; } if (e.key === 'Enter') { if (box === sub) { if (e.target.id === 'gcode') sub.querySelector('[data-load]').click(); else save(); } else e.target.blur(); } if (e.key === 'Escape') e.target.blur(); });
     box.addEventListener('keyup', e => { if (e.target.tagName === 'INPUT') e.stopPropagation(); });
   }
+  sub.addEventListener('focusout', e => { const i = e.target.dataset?.rn; if (i === undefined || ren !== +i) return; const n = e.target.value.trim().toUpperCase(); if (n && presets[i]) { presets[i].name = n; savePresets(); sfx('save'); } ren = -1; renderSub(); });   // renombrar: Enter o clic fuera
   el.addEventListener('input', e => { const k = e.target.dataset.t; if (!k) return; const before = JSON.stringify(C.cfg); if (C.set(k, e.target.value)) { hist.push(before); changed(); } });
   el.addEventListener('change', e => { if (e.target.dataset.t) { e.target.value = C.cfg[e.target.dataset.t]; sfx('save'); } });
   const save = () => {
@@ -1228,11 +1241,21 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     const i = presets.findIndex(p => p.name === name), item = { name, cfg: { ...C.cfg } };
     if (i >= 0) presets[i] = item; else presets.push(item); savePresets(); sel = i >= 0 ? i : presets.length - 1; prevCfg = null; sfx('save'); renderSub(); render();
   };
-  const toggle = on => { if (!on) unpv(); el.hidden = sub.hidden = !on; document.body.classList.toggle('garage', on); if (on) { render(); renderSub(); } };   // MIS COCHES siempre abierto a la derecha
+  let outT = 0;
+  const toggle = on => {   // MIS COCHES siempre abierto a la derecha; los dos paneles entran y salen deslizando por los lados
+    clearTimeout(outT); el.classList.remove('out'); sub.classList.remove('out');
+    if (on) { el.hidden = sub.hidden = false; document.body.classList.add('garage'); render(); renderSub(); return; }
+    unpv(); ren = -1; document.body.classList.remove('garage');
+    if (el.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.hidden = sub.hidden = true; return; }
+    el.classList.add('out'); sub.classList.add('out');   // animación de salida; luego se ocultan de verdad
+    outT = setTimeout(() => { el.hidden = sub.hidden = true; el.classList.remove('out'); sub.classList.remove('out'); }, 200);
+  };
   const onClick = e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset; unpv();
     if (d.x) { toggle(false); return; }
-    if (d.tab) { tab = +d.tab; row = 0; sfx('click'); }
+    if (d.tab) setTab(+d.tab);
+    else if (d.ns) { sub.querySelector('#gname')?.focus(); sfx('click'); return; }
+    else if (d.help) { helpOn = !helpOn; try { localStorage.setItem('driftflip.ayudaTaller', helpOn ? '1' : '0'); } catch {} sfx('click'); }
     else if (d.cl) selCls(d.cl);
     else if (d.r) { push(); const st = C.random(); sfx('rnd'); changed(); if (st) { styleMsg = 'ESTILO ' + st; clearTimeout(styleT); styleT = setTimeout(() => { styleMsg = ''; render(); }, 2200); } }
     else if (d.u) undo();
@@ -1242,7 +1265,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   el.addEventListener('click', onClick);
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
-    if (e.code === 'KeyG') { toggle(el.hidden); return; }
+    if (e.code === 'KeyG') { toggle(el.hidden || el.classList.contains('out')); return; }
     if (el.hidden) return;
     unpv();   // con el ratón encima de una muestra, el teclado cambiaba el coche de vista previa y al salir se perdía el cambio
     const keys = TABS[tab][1], k = keys[row], M = MODULES[k];
@@ -1251,7 +1274,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
       e.preventDefault(); const i = CLS_KEYS.indexOf(C.cfg.clase), n = CLS_KEYS.length;
       const to = dg ? +dg[1] - 1 : (i + (e.code === 'ArrowLeft' ? -1 : 1) + n) % n; if (to < n) selCls(CLS_KEYS[to]);
     }
-    else if (dg) { tab = +dg[1] - 1; row = 0; sfx('click'); }
+    else if (dg) setTab(+dg[1] - 1);
     else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { e.preventDefault(); row = (row + (e.code === 'ArrowUp' ? -1 : 1) + keys.length) % keys.length; sfx('click'); }
     else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
       e.preventDefault(); const dir = e.code === 'ArrowLeft' ? -1 : 1;

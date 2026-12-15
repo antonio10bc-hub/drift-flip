@@ -152,7 +152,7 @@ body.touch #keys, body.replay #tc, body:has(#start:not([hidden])) #tc { display:
 /* ===== Botones unificados y foco accesible ===== */
 #ph button, #set button, #garage button, #mycars button, #circ button { border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--red); transition: transform .1s ease-out, box-shadow .1s ease-out, background-color .15s ease; min-height: 36px; }
 #set button, #ph button[data-a=snap], #circ button.ex { box-shadow: 3px 3px 0 var(--ink); }
-#garage .r button, #garage .pr button, #mycars .c .x { min-height: 0; box-shadow: 2px 2px 0 var(--red); }
+#garage .r button, #garage .pr button, #mycars .c .ac button { min-height: 0; box-shadow: 2px 2px 0 var(--red); }
 #garage .tb button, #garage .hd button, #garage .tu button, #garage .ft button { min-height: 0; }
 #ph button:active, #set button:active, #garage button:active, #mycars button:active, #circ button:active { transform: translate(3px, 3px); box-shadow: 0 0 0 transparent; }
 #garage .r button:active, #garage .pr button:active { transform: translate(2px, 2px); }
@@ -305,7 +305,14 @@ body:has(#start:not([hidden])) :is(.hud, #tlines, #tflash, #rfl) { visibility: h
 #mycars .c span { display: block; padding: 4px 6px; text-align: left; color: var(--red); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #mycars .c.on span::after { content: ' ✓'; color: var(--ink); }
 #mycars .c .cls { position: absolute; top: 4px; left: 4px; padding: 1px 5px; font: 400 9px var(--font); background: var(--ink); color: #fff; }
-#mycars .c .x { position: absolute; top: 4px; right: 4px; padding: 0 5px; border-width: 2px; }
+#mycars .c .ac { display: flex; gap: 4px; padding: 0 6px 6px; }
+#mycars .c .ac button { flex: 1; padding: 3px 0; font-size: 9px; border-width: 2px; }
+#mycars .c .ac button:first-child, #mycars .c .ac button:last-child { flex: 0 0 26px; }
+#mycars .c .rn { display: block; width: calc(100% - 12px); margin: 4px 6px; box-sizing: border-box; }
+#mycars .fc { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 0 0 10px; }
+#mycars .fc button { min-height: 0; padding: 5px 0; font-size: 8px; background: #fff; color: var(--ink); box-shadow: 2px 2px 0 var(--red); }
+#mycars .fc button.on { background: var(--red); border-color: var(--red); color: #fff; }
+#mycars h2 small i { font-style: normal; color: var(--red); font-size: 10px; }
 
 body.touch #garage { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; height: 58vh; padding-bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
 body.touch #garage .hl { display: none; }
@@ -542,3 +549,31 @@ body.photo #rp { display: none; }
 :is(#garage .bd, #mycars, #circ, #set > div, #map > div)::-webkit-scrollbar-thumb { background: var(--ink); border: 2px solid var(--paper); box-shadow: inset -2px 0 0 var(--red); }
 :is(#garage .bd, #mycars, #circ, #set > div, #map > div)::-webkit-scrollbar-thumb:hover { background: var(--red); }
 #mycars .c { min-width: 0; }
+
+/* ===== Taller: SIN GUARDAR, piezas sin probar, tooltip de pestañas, ayuda plegable ===== */
+#garage .hd .ns { background: #fff; color: var(--red); border-color: var(--red); font-size: 9px; padding: 2px 6px; box-shadow: 2px 2px 0 var(--ink); }
+#garage .hd .ns:hover { background: var(--red); color: #fff; }
+#garage .tb button.nw::before, #garage .r.nw > button[data-d="1"]::before { content: ''; position: absolute; top: -4px; right: -4px; width: 7px; height: 7px; background: var(--red); border: 2px solid #fff; border-radius: 50%; }
+#garage .r > button { position: relative; }
+#garage .tb .tip { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 3; pointer-events: none; white-space: nowrap; font-weight: 400; font-size: 10px; background: var(--ink); color: #fff; border: 2px solid var(--red); padding: 3px 7px; opacity: 0; transition: opacity .12s; }
+#garage .tb button:hover .tip { opacity: 1; }
+#garage .tb button:first-child .tip { left: 0; transform: none; }
+#garage .tb button:last-child .tip { left: auto; right: 0; transform: none; }
+#garage .hl { margin-top: 8px; }
+#garage .hl > button { min-height: 0; padding: 2px 8px; font-size: 10px; background: #fff; color: var(--ink); box-shadow: 2px 2px 0 var(--red); }
+#garage .hl > div { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+#garage .hl span { border: 2px solid var(--ink); padding: 2px 5px; font-size: 9px; color: var(--ink); white-space: nowrap; }
+#garage .hl b { font-weight: 400; color: var(--red); }
+
+/* ===== Taller: entrada y salida deslizando por los lados ===== */
+@keyframes gInL { from { transform: translate(-115%, -50%); } to { transform: translate(0, -50%); } }
+@keyframes gInR { from { transform: translate(115%, -50%); } to { transform: translate(0, -50%); } }
+@keyframes gInB { from { transform: translateY(105%); } to { transform: none; } }
+@keyframes gInT { from { transform: translateY(-105%); } to { transform: none; } }
+#garage:not([hidden]) { animation: gInL .26s cubic-bezier(.2, .9, .3, 1.15); }
+#mycars:not([hidden]) { animation: gInR .26s cubic-bezier(.2, .9, .3, 1.15); }
+#garage.out { animation: gInL .2s ease-in reverse forwards; }
+#mycars.out { animation: gInR .2s ease-in reverse forwards; }
+body.touch #garage:not([hidden]) { animation-name: gInB; }
+body.touch #mycars:not([hidden]) { animation-name: gInT; }
+@media (prefers-reduced-motion: reduce) { #garage, #mycars { animation: none !important; } }
