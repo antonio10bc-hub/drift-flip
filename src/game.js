@@ -558,12 +558,14 @@ thumbScene.background = new THREE.Color(0x2a2a40); { const l = new THREE.Directi
 thumbCam.position.set(6.2, 3.3, 7.2); thumbCam.lookAt(0, .65, 0);
 const thumbCv = document.createElement('canvas'); thumbCv.width = TW; thumbCv.height = TH;
 const _tb = new THREE.Box3(), _tc = new THREE.Vector3(), _ts = new THREE.Vector3(), TDIR = new THREE.Vector3(6.2, 2.9, 7.2).normalize();
-function snapCar(cfg) {
+function snapCar(cfg, o = {}) {   // o.clear: sin fondo (PNG transparente) · o.dir: desde dónde se mira · o.k: encuadre (más bajo = más cerca)
   const c = makeCar(part, { cfg, persist: false }); thumbScene.add(c.car);
   c.car.updateMatrixWorld(true); _tb.setFromObject(c.car); _tb.getCenter(_tc); _tb.getSize(_ts);   // encuadre a la medida: el truck es más alto, el clásico más largo
-  const r = Math.max(_ts.length() * .5, 2.4); thumbCam.position.copy(_tc).addScaledVector(TDIR, r / Math.sin(THREE.MathUtils.degToRad(thumbCam.fov * .5)) * .62); thumbCam.lookAt(_tc);
-  const px = new Uint8Array(TW * TH * 4), prev = gl.getRenderTarget();
-  gl.setRenderTarget(thumbRT); gl.render(thumbScene, thumbCam); gl.readRenderTargetPixels(thumbRT, 0, 0, TW, TH, px); gl.setRenderTarget(prev);
+  const r = Math.max(_ts.length() * .5, 2.4); thumbCam.position.copy(_tc).addScaledVector(o.dir || TDIR, r / Math.sin(THREE.MathUtils.degToRad(thumbCam.fov * .5)) * (o.k || .62)); thumbCam.lookAt(_tc);
+  const px = new Uint8Array(TW * TH * 4), prev = gl.getRenderTarget(), bg = thumbScene.background, cc = gl.getClearColor(new THREE.Color()), ca = gl.getClearAlpha();
+  if (o.clear) { thumbScene.background = null; gl.setClearColor(0, 0); }
+  gl.setRenderTarget(thumbRT); gl.clear(); gl.render(thumbScene, thumbCam); gl.readRenderTargetPixels(thumbRT, 0, 0, TW, TH, px); gl.setRenderTarget(prev);
+  if (o.clear) { thumbScene.background = bg; gl.setClearColor(cc, ca); }
   thumbScene.remove(c.car); c.dispose();
   const cx = thumbCv.getContext('2d'), img = cx.createImageData(TW, TH);
   for (let y = 0; y < TH; y++) img.data.set(px.subarray((TH - 1 - y) * TW * 4, (TH - y) * TW * 4), y * TW * 4);   // WebGL lee de abajo arriba
@@ -2397,7 +2399,8 @@ try { const m = localStorage.getItem('driftflip.mundo'); if (CIRCUIT_BY_ID[m]) M
 let selFirst = true;
 // coche de cada clase para su tarjeta: el que llevas si es de esa clase, si no el último que montaste de ella (el mismo que te pondrá la copa)
 const clsThumbs = {};
-function clsThumb(cl) { const cfg = CAR.cfg.clase === cl ? CAR.cfg : CLSCAR[cl] || { clase: cl, ...CLASES[cl].base }, k = JSON.stringify(cfg); return clsThumbs[k] ??= snapCar(cfg); }
+function clsThumb(cl) { const cfg = CAR.cfg.clase === cl ? CAR.cfg : CLSCAR[cl] || { clase: cl, ...CLASES[cl].base }, k = JSON.stringify(cfg); return clsThumbs[k] ??= snapCar(cfg, { clear: true, dir: CUP_DIR, k: .66 }); }
+const CUP_DIR = new THREE.Vector3(-7.5, 2.2, 5.2).normalize();   // tres cuartos delantero, casi de lado: el coche mira a la derecha, como saliendo de su casilla
 SEL.card = (I, i, nope) => {
   const c = selEl.querySelector('.card'); c.classList.toggle('lock', !I.play);
   c.querySelector('.kana').textContent = I.kana; c.querySelector('h2').textContent = I.name; c.querySelector('.desc').textContent = I.desc; c.querySelector('.stats').textContent = I.stats + (CIRCUIT_BY_ID[I.id] ? (RACE.rec[I.id]?.medal ? ' · MEDALLA DE ' + MEDAL[RACE.rec[I.id].medal] : ' · ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0])) : '');
@@ -2413,7 +2416,8 @@ SEL.card = (I, i, nope) => {
   {   // copas por clase (único acceso): tarjeta con el coche de esa clase renderizado y un icono de la mejor medalla
     const cu = c.querySelector('.cups'), circ = CIRCUIT_BY_ID[I.id]; cu.hidden = !circ;
     if (circ) cu.innerHTML = '<h3>COPAS POR CLASE</h3>' + Object.keys(CLASES).map(cl => { const r = RACE.rec[I.id + '|' + cl] || {}, m = r.medal;
-      return `<button data-cup="${cl}"><img alt="" src="${clsThumb(cl)}"><span><b>${CLASES[cl].label}</b><small>${r.total != null ? 'MEJOR ' + fmtT(r.total) : CLS_TAG[cl]}</small></span><i class="md${m ? '' : ' no'}"${m ? ` style="--mc:${MEDAL_C[m]}"` : ''}></i></button>`; }).join('');
+      return `<button data-cup="${cl}"><s class="sp"></s><img alt="" src="${clsThumb(cl)}"><span><b>${CLASES[cl].label}</b><small>${r.total != null ? 'MEJOR ' + fmtT(r.total) : CLS_TAG[cl]}</small></span><i class="md${m ? '' : ' no'}"${m ? ` style="--mc:${MEDAL_C[m]}"` : ''}></i></button>`; }).join('');
+    fitCups();
   }
   c.querySelector('[data-s=go]').textContent = I.play ? (!selFirst && I.id === MAP_ID ? 'SEGUIR AQUÍ' : 'JUGAR') : 'PRÓXIMAMENTE';
   fitSel();
@@ -2435,6 +2439,13 @@ function fitSel() {
   }
 }
 addEventListener('resize', fitSel);
+// las tarjetas de copa llegan hasta la diagonal del póster rojo (su borde derecho sigue el corte, a 24 px)
+function fitCups() {
+  const c = selEl.querySelector('.card'), bs = c.querySelectorAll('.cups button'); if (!bs.length) return;
+  const R = c.getBoundingClientRect(), wide = getComputedStyle(c.querySelector('.cups')).flexDirection === 'column';
+  for (const b of bs) { b.style.width = ''; if (!wide) continue; const r = b.getBoundingClientRect(), y = (r.top + r.height / 2 - R.top) / R.height; b.style.width = Math.max(200, R.width * (1 - .22 * y) - 34 - (r.left - R.left)) + 'px'; }
+}
+addEventListener('resize', () => { if (!selEl.hidden) fitCups(); });
 selEl.addEventListener('click', e => { const cp = e.target.closest('[data-cup]'); if (cp) { e.stopPropagation(); cp.blur(); SEL.confirm(cp.dataset.cup); return; } const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
   const n = SELI.length; if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') SEL.confirm(); else if (a === 'back') SEL_BACK(); });
 function openSel(back = false) {
