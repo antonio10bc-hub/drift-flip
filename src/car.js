@@ -711,19 +711,19 @@ export const CLASES = {
 };
 // chasis de cada clase: deforma las piezas (mismas piezas, otra silueta) con tramos lineales por eje [valor de serie, valor en la clase]
 // y: suelo 0 · bajos .35 · cintura .77 · capó .96 · cristal 1.0-1.23 · techo 1.37 | z: trasera -2.2 · cabina -1.35..0.55 · morro 2.2 | x: costado .95
-// ws: tamaño de rueda (la colisión y la conducción no cambian)
+// ws: radio de la rueda · wx: ancho relativo · vk: vía relativa · wm: radio base del MONSTRUO (×1.5) — la colisión y la conducción no cambian
 const CHASIS = {
-  deportivo: { ws: 1, x: [[0, 0], [.95, 1.0]], y: [[0, 0], [.35, .33], [.77, .72], [1.0, .92], [1.4, 1.24], [2.5, 2.2]], z: [[-2.4, -2.4], [-1.35, -1.45], [.55, .3], [2.4, 2.42]] },   // bajo y ancho, techo algo rebajado y cabina atrasada
-  truck: { ws: 1.34, x: [[0, 0], [.95, 1.02]], y: [[0, 0], [.27, .52], [.77, 1.08], [1.0, 1.34], [1.4, 1.8], [2.5, 2.9]], z: [[-2.4, -2.4], [-1.35, -1.2], [.55, .78], [2.4, 2.4]] },   // alto, ruedas enormes, cabina adelantada
-  rally: { ws: 1.06, x: [[0, 0], [.95, .97]], y: [[0, 0], [.35, .46], [.77, .88], [1.0, 1.12], [1.4, 1.58], [2.5, 2.7]], z: [[-2.4, -2.05], [-1.35, -1.3], [.55, .42], [2.4, 2.1]] },   // compacto, subido, voladizos cortos
-  clasico: { ws: .97, x: [[0, 0], [.95, 1.02]], y: [[0, 0], [.35, .38], [.77, .84], [1.0, 1.04], [1.4, 1.38], [2.5, 2.45]], z: [[-2.4, -2.45], [-1.35, -1.5], [.55, .05], [2.4, 2.45]] },   // largo, capó largo y techo algo bajo
-  rarezas: { ws: 1.18, x: [[0, 0], [.95, .95]], y: [[0, 0], [.35, .36], [.77, .8], [1.0, 1.1], [1.4, 1.76], [2.5, 2.9]], z: [[-2.4, -1.8], [-1.35, -1.12], [.55, .55], [2.4, 1.8]] },   // cabezón de dibujo: corto, alto y ruedas gordas
+  deportivo: { ws: .88, wx: .8, wm: 1, x: [[0, 0], [.95, 1.0]], y: [[0, 0], [.35, .33], [.77, .72], [1.0, .92], [1.4, 1.24], [2.5, 2.2]], z: [[-2.4, -2.4], [-1.35, -1.45], [.55, .3], [2.4, 2.42]] },   // bajo y ancho, techo algo rebajado y cabina atrasada
+  truck: { ws: 1.22, wx: 1, wm: 1.34, x: [[0, 0], [.95, 1.02]], y: [[0, 0], [.27, .52], [.77, 1.08], [1.0, 1.34], [1.4, 1.8], [2.5, 2.9]], z: [[-2.4, -2.4], [-1.35, -1.2], [.55, .78], [2.4, 2.4]] },   // alto, ruedas enormes, cabina adelantada
+  rally: { ws: .94, wx: .8, wm: 1.06, x: [[0, 0], [.95, .97]], y: [[0, 0], [.35, .46], [.77, .88], [1.0, 1.12], [1.4, 1.58], [2.5, 2.7]], z: [[-2.4, -2.05], [-1.35, -1.3], [.55, .42], [2.4, 2.1]] },   // compacto, subido, voladizos cortos
+  clasico: { ws: .86, wx: .8, wm: .97, x: [[0, 0], [.95, 1.02]], y: [[0, 0], [.35, .38], [.77, .84], [1.0, 1.04], [1.4, 1.38], [2.5, 2.45]], z: [[-2.4, -2.45], [-1.35, -1.5], [.55, .05], [2.4, 2.45]] },   // largo, capó largo y techo algo bajo
+  rarezas: { ws: 1.04, wx: .85, vk: .93, wm: 1.18, x: [[0, 0], [.95, .95]], y: [[0, 0], [.35, .36], [.77, .8], [1.0, 1.1], [1.4, 1.76], [2.5, 2.9]], z: [[-2.4, -1.8], [-1.35, -1.12], [.55, .55], [2.4, 1.8]] },   // cabezón de dibujo: corto, alto y ruedas gordas
 };
 const pl = K => !K ? (v => v) : v => {   // tramos lineales con extrapolación por los extremos
   let i = 0; while (i < K.length - 2 && v > K[i + 1][0]) i++;
   const [a, A] = K[i], [b, B] = K[i + 1]; return A + (v - a) * (B - A) / (b - a);
 };
-function chassis(cl) { const C = CHASIS[cl] || CHASIS.deportivo, mx = pl(C.x), my = pl(C.y), mz = pl(C.z); return { ws: C.ws, mx: v => Math.sign(v) * mx(Math.abs(v)), my, mz }; }
+function chassis(cl) { const C = CHASIS[cl] || CHASIS.deportivo, mx = pl(C.x), my = pl(C.y), mz = pl(C.z); return { ws: C.ws, wx: C.wx || 1, wm: C.wm || C.ws, vk: C.vk || 1, mx: v => Math.sign(v) * mx(Math.abs(v)), my, mz }; }
 const CLS_KEYS = Object.keys(CLASES);
 // estilos de cada clase para el ALEATORIO: combinaciones con sentido (lo que no nombran queda casi siempre de serie)
 const STYLES = {
@@ -998,11 +998,11 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
       put(w, h, dd, 0x8a4a2a, x, y, z, false);
 
     // ---- ruedas: neumático + llanta en la parte que gira; pinzas y disco en la que no ----
-    const ws = (cfg.altura === 'monster' ? 1.5 : 1) * CH.ws, via = { serie: .88, metida: .8, fuera: .98 }[cfg.via], camber = { serie: 0, leve: .08, fuerte: .18, extrema: .32 }[cfg.caida];
+    const mon = cfg.altura === 'monster', ws = mon ? 1.5 * CH.wm : CH.ws, wx = mon ? 1 : CH.wx, via = { serie: .88, metida: .8, fuera: .98 }[cfg.via] * (mon ? 1 : CH.vk), camber = { serie: 0, leve: .08, fuerte: .18, extrema: .32 }[cfg.caida];
     kit.position.y = { serie: 0, ras: -.09, rally: .14, monster: .46 }[cfg.altura];
     const rimK = { bajo: 1.17, estirado: 1.1 }[cfg.neumatico] || 1, RC = cfg.llantaC === 'auto' ? null : PAINTS[cfg.llantaC].m;
     for (const w of wheels) {
-      w.piv.position.set(CH.mx(w.side * via), .36 * ws, CH.mz(w.z)); w.cam.scale.setScalar(ws); w.cam.rotation.z = w.side * camber;
+      w.piv.position.set(CH.mx(w.side * via), .36 * ws, CH.mz(w.z)); w.cam.scale.set(ws * wx, ws, ws); w.cam.rotation.z = w.side * camber;
       const wp = (a, b, cc, col, x, y, z, hull = true, mm) => part(w.sp, a, b, cc, col, x, y, z, hull, mm);
       if (cfg.ruedas !== 'tacos') MODULES.neumatico.v[cfg.neumatico](wp);
       const rp2 = rimK === 1 ? wp : (a, b, cc, col, x, y, z, hull, mm) => wp(a, b * rimK, cc * rimK, col, x, y * rimK, z * rimK, hull, mm);
