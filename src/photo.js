@@ -2,7 +2,7 @@
 export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH, AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop, canOpen, isReplay, wheels, post, studio }) {
   let PH = null, FLY = null;
   // extras de la foto: ángulos rápidos, estudio (fondo liso y suelo que refleja), desenfoque y ojo de pez
-  const FX = { ang: -1, std: 0, dof: 0, fish: 0, fov0: 62, steer: [] };
+  const FX = { ang: -1, std: 0, dof: 0, fish: 0, vert: 0, fov0: 62, steer: [] };   // vert: foto vertical 9:16 (recorte central, para móvil)
   const ANG = [['3/4 FRONTAL', .62, .16], ['PERFIL', Math.PI / 2, .06], ['TRASERA', Math.PI - .55, .2], ['CENITAL', Math.PI, 1.45]];
   const STD = ['NO', 'BLANCO', 'NEGRO', 'ROJO', 'AZUL', 'MENTA'], DOF = [['NO', 0], ['SUAVE', 3.5], ['FUERTE', 7]];
   const btn = a => phEl.querySelector(`[data-a=${a}]`);
@@ -11,6 +11,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     btn('std').textContent = 'ESTUDIO · ' + STD[FX.std]; btn('std').classList.toggle('on', FX.std > 0);
     btn('dof').textContent = 'DESENFOQUE · ' + DOF[FX.dof][0]; btn('dof').classList.toggle('on', FX.dof > 0);
     btn('fish').textContent = 'OJO DE PEZ · ' + (FX.fish ? 'SÍ' : 'NO'); btn('fish').classList.toggle('on', !!FX.fish);
+    btn('fmt').textContent = 'FORMATO · ' + (FX.vert ? 'VERTICAL' : 'HORIZONTAL'); btn('fmt').classList.toggle('on', !!FX.vert); phEl.classList.toggle('vert', !!FX.vert);
     post.uniforms.uDof.value = DOF[FX.dof][1];
     camera.fov = FX.fish ? 118 : FX.fov0; camera.updateProjectionMatrix();
   }
@@ -22,6 +23,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     if (!PH) return;
     if (a === 'ang') setAng((FX.ang + 1) % ANG.length);
     else if (a === 'std') { FX.std = (FX.std + 1) % STD.length; studio(FX.std - 1); fxSync(); AU.sfx('ui', 'click'); }
+    else if (a === 'fmt') { FX.vert = FX.vert ? 0 : 1; fxSync(); AU.sfx('ui', 'click'); }
     else if (a === 'dof') { FX.dof = (FX.dof + 1) % DOF.length; fxSync(); AU.sfx('ui', 'click'); }
     else if (a === 'fish') { FX.fish = FX.fish ? 0 : 1; PH.to = { yaw: PH.yaw, pitch: PH.pitch, dist: clamp(PH.dist * (FX.fish ? .5 : 2), 2.5, 40) }; fxSync(); AU.sfx('ui', 'click'); }   // ojo de pez: cámara pegada, como en los vídeos de skate
   }
@@ -66,9 +68,10 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
   }
 
   function savePhoto() {
-    const k = Math.max(1, Math.ceil(1080 / canvas.height)), c = document.createElement('canvas');
-    c.width = canvas.width * k; c.height = canvas.height * k;
-    const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(canvas, 0, 0, c.width, c.height);
+    const H = canvas.height, W = FX.vert ? Math.min(canvas.width, Math.round(H * 9 / 16)) : canvas.width, sx = (canvas.width - W) >> 1;   // vertical: el recorte 9:16 del centro (lo que marca el visor)
+    const k = Math.max(1, Math.ceil((FX.vert ? 1920 : 1080) / H)), c = document.createElement('canvas');
+    c.width = W * k; c.height = H * k;
+    const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(canvas, sx, 0, W, H, 0, 0, c.width, c.height);
     x.font = 16 * k + "px 'Dela Gothic One', sans-serif"; x.textAlign = 'right';
     x.fillStyle = '#0f0f1b'; x.fillText('DRIFT FLIP', c.width - 12 * k, c.height - 10 * k);
     x.fillStyle = '#d83a4a'; x.fillText('DRIFT FLIP', c.width - 12 * k, c.height - 12 * k);
@@ -144,6 +147,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     else if (PH && e.code === 'KeyG') fxAct('std');
     else if (PH && e.code === 'KeyB') fxAct('dof');
     else if (PH && e.code === 'KeyO') fxAct('fish');
+    else if (PH && e.code === 'KeyV') fxAct('fmt');
     else if (e.code === 'KeyN') toggleFly();
     else if (FLY && e.code === 'Escape' && !document.pointerLockElement) toggleFly(false);
   });

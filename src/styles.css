@@ -598,3 +598,7 @@ body.touch #qk { display: none; }
 #set .kg span { border: 2px solid var(--ink); padding: 4px 6px; font-size: 10px; white-space: nowrap; }
 #set .kg span b { font-weight: 400; color: var(--red); }
 @media (max-width: 900px) { #set .cols { grid-template-columns: 1fr; } }
+
+/* ===== Modo foto vertical: visor 9:16 en el centro; fuera se oscurece (es lo que se recorta) ===== */
+#ph .vf { display: none; position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); aspect-ratio: 9 / 16; max-width: 100%; box-shadow: 0 0 0 100vmax rgba(15, 15, 27, .62); outline: 3px solid #fff; outline-offset: -3px; pointer-events: none; }
+#ph.vert .vf { display: block; }
