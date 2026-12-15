@@ -731,7 +731,8 @@ function startTrick(id) {
   if (S.grounded || S.grind) {
     const fromRail = !!S.grind;
     // desde la barra conserva la inercia de la barra (también la vertical: en una cuesta arriba sigue subiendo con ella)
-    S.vy = Math.max(11.5, G * T.dur * .56) + (fromRail ? S.vy : 0); S.grounded = false; S.compV -= 3.5; S.trauma = Math.min(1, S.trauma + .2);
+    let climb = 0; if (!fromRail) { const [hx, hz] = gradH(S.x, S.z, S.y + .6); climb = clamp(hx * S.vx + hz * S.vz, 0, 30); }   // subiendo una rampa: el salto suma lo que sube el suelo (si no, la rampa te alcanza y cuenta como mal aterrizaje)
+    S.vy = Math.max(11.5, G * T.dur * .56) + (fromRail ? S.vy : climb); S.grounded = false; S.trickGnd = !fromRail; S.compV -= 3.5; S.trauma = Math.min(1, S.trauma + .2);
     if (fromRail) {   // con A/D (o un barrel roll) el salto sale de lado: así se cambia a la barra paralela
       const sl = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0), f = sl ? -sl : (T.lat || 0);
       if (f) { const sp = Math.hypot(S.vx, S.vz) || 1, rx2 = -S.vz / sp, rz2 = S.vx / sp; S.vx += rx2 * f * 6.5; S.vz += rz2 * f * 6.5; }   // lateral respecto a la marcha por la barra (no al morro: en slides va de lado)
@@ -1329,6 +1330,7 @@ function land(h) {
     const n = V(-hx, 1, -hz).normalize(), v3 = V(S.vx, S.vy, S.vz), d = v3.dot(n);
     if (d < 0) { v3.addScaledVector(n, -d); S.vx = v3.x; S.vz = v3.z; S.gvy = Math.min(0, v3.y); imp = -d; }
   }
+  if (S.trick && !S.trick.done && S.trickGnd && S.airT < .35) { S.trick = null; S.vflip = null; }   // salto desde el suelo que la cuesta corta enseguida: no es fallo, el truco se anula sin castigo
   if (S.vflip) S.yaw = S.vflip.from + S.vflip.dir * Math.PI;
   S.y = h; S.vy = 0; S.grounded = true; S.vflip = null; S.lastRail = null;
   if (S.slam) { S.slam = false; S.trauma = 1; S.compV += 2; dustRing(S.x, S.y, S.z, 24, 14, .5); AU.sfx('slam'); }
