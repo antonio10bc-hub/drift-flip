@@ -307,7 +307,9 @@ body:has(#start:not([hidden])) :is(.hud, #tlines, #tflash, #rfl) { visibility: h
 #mycars .c .cls { position: absolute; top: 4px; left: 4px; padding: 1px 5px; font: 400 9px var(--font); background: var(--ink); color: #fff; }
 #mycars .c .ac { display: flex; gap: 4px; padding: 0 6px 6px; }
 #mycars .c .ac button { flex: 1; padding: 3px 0; font-size: 9px; border-width: 2px; }
-#mycars .c .ac button:first-child, #mycars .c .ac button:last-child { flex: 0 0 26px; }
+#mycars .c .ac:not(.ask) button:first-child, #mycars .c .ac:not(.ask) button:last-child { flex: 0 0 26px; }
+#mycars .c .ac.ask button:first-child { background: var(--red); border-color: var(--red); }
+#mycars .c .ac.ask button:last-child { flex: 0 0 40px; }
 #mycars .c .rn { display: block; width: calc(100% - 12px); margin: 4px 6px; box-sizing: border-box; }
 #mycars .fc { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 0 0 10px; }
 #mycars .fc button { min-height: 0; padding: 5px 0; font-size: 8px; background: #fff; color: var(--ink); box-shadow: 2px 2px 0 var(--red); }

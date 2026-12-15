@@ -1131,7 +1131,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const savePresets = () => { try { localStorage.setItem('driftflip.presets', JSON.stringify(presets)); } catch {} };
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const hex = c => '#' + c.toString(16).padStart(6, '0');
-  let tab = 0, row = 0, pv = null, styleMsg = '', styleT = 0, fcl = 'all', ren = -1, cpd = -1, helpOn = true; const hist = [];
+  let tab = 0, row = 0, pv = null, styleMsg = '', styleT = 0, fcl = 'all', ren = -1, cpd = -1, delAsk = -1, delT = 0, helpOn = true; const hist = [];
   try { helpOn = localStorage.getItem('driftflip.ayudaTaller') !== '0'; } catch {}
   const setTab = i => { tab = i; row = 0; sfx('click'); hooks.tab && hooks.tab(i); };   // la cámara enfoca la zona de la pestaña
   const saved = () => presets.some(p => same(p.cfg, C.cfg));
@@ -1188,8 +1188,6 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   };
   let sel = null, prevCfg = null, copied = false;   // tarjeta puesta y coche que llevabas antes de elegirla
   const same = (a, b) => a.clase === b.clase && ORDER.every(k => a[k] === b[k]);
-  // el último coche montado de cada clase (lo guarda game.js al cambiar algo): así no se pierde un coche al probar otra clase
-  const lastCars = () => { let o = {}; try { o = JSON.parse(localStorage.getItem('driftflip.porclase')) || {}; } catch {} return Object.keys(CLASES).filter(cl => o[cl]).map(cl => [cl, norm({ ...o[cl], clase: cl })]); };
   const renderSub = () => {
     if (sel !== null && (!presets[sel] || !same(presets[sel].cfg, C.cfg))) sel = null;
     if (sel === null) { const i = presets.findIndex(p => same(p.cfg, C.cfg)); if (i >= 0) sel = i; }
@@ -1200,25 +1198,28 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
       + `<div class="sv cd"><input id="gcode" placeholder="PEGA AQUÍ UN CÓDIGO DF-…" autocomplete="off" spellcheck="false"><button data-load="1">CARGAR</button><button data-copy="1">${copied ? '¡COPIADO!' : 'COPIAR EL MÍO'}</button></div>`
       + (presets.some(p => okC(p.cfg)) ? '<div class="g">' + presets.map((p, i) => okC(p.cfg) ? `<div class="c${i === sel ? ' on' : ''}" data-pick="${i}"><img alt="" ${thumb(p.cfg)}><b class="cls">${CLASES[p.cfg.clase].label}</b>`
           + (i === ren ? `<input class="rn" data-rn="${i}" maxlength="18" value="${esc(p.name)}" autocomplete="off">` : `<span>${esc(p.name)}</span>`)
-          + `<div class="ac"><button data-ren="${i}" title="">✎</button><button data-cp="${i}">${i === cpd ? '¡COPIADO!' : 'CÓDIGO'}</button><button data-del="${i}">✕</button></div></div>` : '').join('') + '</div>'
+          + (i === delAsk ? `<div class="ac ask"><button data-delok="${i}">¿BORRAR?</button><button data-delno="1">NO</button></div></div>`
+            : `<div class="ac"><button data-ren="${i}">✎</button><button data-cp="${i}">${i === cpd ? '¡COPIADO!' : 'CÓDIGO'}</button><button data-del="${i}">✕</button></div></div>`) : '').join('') + '</div>'
         : presets.length ? '<p>NINGUNO DE ESTA CLASE</p>' : '<p>AÚN NO HAS GUARDADO NINGUNO: MONTA UN COCHE Y PULSA GUARDAR</p>')
-      + (lastCars().some(([cl]) => okC({ clase: cl })) ? '<h3>EL ÚLTIMO DE CADA CLASE</h3><div class="g">' + lastCars().filter(([cl]) => okC({ clase: cl })).map(([cl, c]) => `<div class="c f${same(c, C.cfg) ? ' on' : ''}" data-last="${cl}"><img alt="" ${thumb(c)}><b class="cls">${CLASES[cl].label}</b><span>EL ÚLTIMO</span></div>`).join('') + '</div>' : '')
       + '<h3>DE FÁBRICA</h3><div class="g">' + FACTORY.map((p, i) => !okC(p.cfg) ? '' : `<div class="c f${same(p.cfg, C.cfg) ? ' on' : ''}" data-fab="${i}"><img alt="" ${thumb(p.cfg)}><b class="cls">${CLASES[p.cfg.clase].label}</b><span>${esc(p.name)}</span></div>`).join('') + '</div>'
       + '<p>CLIC EN UN COCHE PARA PONÉRTELO · OTRO CLIC PARA QUITARLO</p>';
     if (wait.size && !pumping) { pumping = true; requestAnimationFrame(pump); }
   };
   sub.addEventListener('click', e => {
     unpv();
-    const t = e.target; if (t.dataset.rn) return; const d = (t.closest('button') || t.closest('[data-pick]') || t.closest('[data-fab]') || t.closest('[data-last]') || {}).dataset; if (!d) return;
+    const t = e.target; if (t.dataset.rn) return; const d = (t.closest('button') || t.closest('[data-pick]') || t.closest('[data-fab]') || {}).dataset; if (!d) return;
+    const ask = delAsk; delAsk = -1; clearTimeout(delT);   // cualquier otro clic cancela la confirmación de borrar
+    if (d.del) { delAsk = +d.del; sfx('click'); renderSub(); delT = setTimeout(() => { delAsk = -1; if (!sub.hidden) renderSub(); }, 4000); return; }
+    if (d.delno) { sfx('click'); renderSub(); return; }
+    if (ask >= 0 && !d.delok) { renderSub(); if (t.closest('[data-pick]')) return; }
     if (d.fc) { fcl = d.fc; sfx('click'); renderSub(); return; }
     if (d.ren) { ren = +d.ren; sfx('click'); renderSub(); const inp = sub.querySelector('.rn'); inp?.focus(); inp?.select(); return; }
     if (d.cp) { const i = +d.cp; navigator.clipboard?.writeText(carCode(presets[i].cfg)).catch(() => {}); cpd = i; sfx('save'); renderSub(); setTimeout(() => { if (cpd === i) { cpd = -1; if (!sub.hidden) renderSub(); } }, 1400); return; }
-    if (d.last) { const c = lastCars().find(([cl]) => cl === d.last); if (c) { push(); C.load(c[1]); sel = null; prevCfg = null; sfx('part'); changed(); hooks.clase && hooks.clase(C.cfg.clase); renderSub(); render(); } return; }
     if (d.fab !== undefined) { push(); C.load(FACTORY[+d.fab].cfg); sel = null; prevCfg = null; sfx('part'); changed(); hooks.clase && hooks.clase(C.cfg.clase); renderSub(); render(); return; }
     if (d.save) { save(); return; }
     if (d.copy) { const code = carCode(C.cfg), inp = sub.querySelector('#gcode'); inp.value = code; inp.select(); navigator.clipboard?.writeText(code).catch(() => {}); copied = true; sfx('save'); renderSub(); setTimeout(() => { copied = false; if (!sub.hidden) renderSub(); }, 1600); sub.querySelector('#gcode').value = code; return; }
     if (d.load) { const inp = sub.querySelector('#gcode'), c = codeCar(inp.value); if (!c) { inp.value = ''; inp.placeholder = 'CÓDIGO NO VÁLIDO'; sfx('click'); return; } push(); C.load(c); sel = null; prevCfg = null; sfx('part'); changed(); hooks.clase && hooks.clase(C.cfg.clase); renderSub(); render(); return; }
-    if (d.del) { const i = +d.del; presets.splice(i, 1); savePresets(); sfx('del'); if (sel === i) sel = null; else if (sel > i) sel--; }
+    if (d.delok) { const i = +d.delok; presets.splice(i, 1); savePresets(); sfx('del'); if (sel === i) sel = null; else if (sel > i) sel--; }
     else if (d.pick !== undefined) {
       const i = +d.pick; push();
       if (sel !== null && !(presets[sel] && same(presets[sel].cfg, C.cfg))) sel = null;   // lo has retocado: ya no cuenta como puesto
