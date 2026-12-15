@@ -194,7 +194,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     else if (e.code === 'Escape' && st.back) { st.onBack?.(); }
   });
   function select(i) { st.i = i; st.card?.(isl[i].I, i); }
-  function confirm() { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } st.go = { t: 0, id: I.id }; }
+  function confirm(cls = null) { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } st.go = { t: 0, id: I.id, cls }; }   // cls: copa de una clase (tarjetas del póster)
   // giro del globo que pone el punto (lat, lon) delante y un poco arriba (encima de la tarjeta)
   const TLAT = V.tlat * D2R, qx = new THREE.Quaternion(), qy = new THREE.Quaternion(), qs = new THREE.Quaternion(), qT = new THREE.Quaternion(), XA = new THREE.Vector3(1, 0, 0), YA = new THREE.Vector3(0, 1, 0);
   const faceQ = (I, sway) => { qy.setFromAxisAngle(YA, -I.lon * D2R + sway); qx.setFromAxisAngle(XA, I.lat * D2R - TLAT); return qT.copy(qx).multiply(qy); };
@@ -220,7 +220,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     if (st.go) {   // confirmado: la cámara se lanza hacia el sitio y destello
       st.go.t += dt; const g = ease(Math.min(1, st.go.t / .9)), dp = wp.clone().sub(O);
       camT = CAM.clone().multiplyScalar(camK()).lerp(dp.clone().addScaledVector(nrm, 16).add(new THREE.Vector3(0, 4, 0)), g); lookT = LOOK.clone().lerp(dp, g); k = Math.min(1, dt * 7); fov = V.fov - 10 * g;
-      if (st.go.t > .9 && !st.go.done) { st.go.done = true; const id = st.go.id; setTimeout(() => { st.go = null; st.onPick?.(id); }, 30); }
+      if (st.go.t > .9 && !st.go.done) { st.go.done = true; const { id, cls } = st.go; setTimeout(() => { st.go = null; st.onPick?.(id, cls); }, 30); }
     }
     st.cam.lerp(camT, k); st.look.lerp(lookT, k);
     camera.position.copy(st.cam).add(O); camera.lookAt(st.look.x + O.x, st.look.y + O.y, st.look.z + O.z);

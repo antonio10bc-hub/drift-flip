@@ -2023,8 +2023,7 @@ function thumbOf(id) {
 function renderCirc() {
   circEl.innerHTML = "<h2>CIRCUITOS</h2>" + WORLD_CIRCUITS.map(c => {
     const r = RACE.rec[c.id] || {};
-    const cups = '<div class="cp">' + Object.keys(CLASES).map(cl => { const m = RACE.rec[c.id + '|' + cl]?.medal; return `<button data-go="${c.id}" data-cls="${cl}" class="${RACE.on && RACE.id === c.id && RACE.cls === cl ? 'on' : ''}" title="COPA ${CLASES[cl].label}">${CLASES[cl].label.slice(0, 3)}${m ? `<i style="background:${MEDAL_C[m]}"></i>` : ''}</button>`; }).join('') + '</div>';
-    return `<div class="cr${RACE.on && RACE.id === c.id && !RACE.cls ? ' on' : ''}" data-go="${c.id}"><img alt="" src="${thumbOf(c.id)}"><span><b>${c.name}</b><small>${r.total != null ? 'MEJOR ' + fmtT(r.total) + (r.place ? ' · ' + ordinal(r.place) : '') : (TRACK[c.id].L / 1000).toFixed(1).replace('.', ',') + ' KM · ' + LAPS + ' VUELTAS'}${r.medal ? ` · <em style="color:${MEDAL_C[r.medal]}">${MEDAL[r.medal]}</em>` : ' · ORO ' + fmtT(medalTimes(TRACK[c.id])[0])}</small></span></div>` + cups;
+    return `<div class="cr${RACE.on && RACE.id === c.id && !RACE.cls ? ' on' : ''}" data-go="${c.id}"><img alt="" src="${thumbOf(c.id)}"><span><b>${c.name}</b><small>${r.total != null ? 'MEJOR ' + fmtT(r.total) + (r.place ? ' · ' + ordinal(r.place) : '') : (TRACK[c.id].L / 1000).toFixed(1).replace('.', ',') + ' KM · ' + LAPS + ' VUELTAS'}${r.medal ? ` · <em style="color:${MEDAL_C[r.medal]}">${MEDAL[r.medal]}</em>` : ' · ORO ' + fmtT(medalTimes(TRACK[c.id])[0])}</small></span></div>`;
   }).join('')
     + (RACE.on ? `<button class="ex" data-exit="1">VOLVER A LA CIUDAD</button>` : '')
     + `<p>P REPETIR CARRERA · O VOLVER A LA PISTA${RACE.on ? ' · TAB CERRAR' : ''}</p>`;
@@ -2033,7 +2032,7 @@ function closeGarage() { garageEl.close(); mapEl.hidden = true; circEl.hidden = 
 function showCirc(on) { if (on) { (RACE.on ? document.body : mapEl.querySelector('.mg')).append(circEl); renderCirc(); } circEl.hidden = !on; }
 circEl.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'), b = e.target.closest('button');
-  if (g) { closeGarage(); enterRace(g.dataset.go, g.dataset.cls || null); MAP_ID = g.dataset.go; try { localStorage.setItem('driftflip.mundo', MAP_ID); } catch (e) {} }
+  if (g) { closeGarage(); enterRace(g.dataset.go); MAP_ID = g.dataset.go; try { localStorage.setItem('driftflip.mundo', MAP_ID); } catch (e) {} }
   else if (b?.dataset.exit) { closeGarage(); exitRace(); MAP_ID = 'ciudad'; try { localStorage.setItem('driftflip.mundo', MAP_ID); } catch (e) {} zoneMsg('CIUDAD'); }
 });
 
@@ -2396,6 +2395,9 @@ const selEl = $('sel'), selFl = $('selfl');
 const SEL = makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad });
 try { const m = localStorage.getItem('driftflip.mundo'); if (CIRCUIT_BY_ID[m]) MAP_ID = m; } catch (e) {}
 let selFirst = true;
+// coche de cada clase para su tarjeta: el que llevas si es de esa clase, si no el último que montaste de ella (el mismo que te pondrá la copa)
+const clsThumbs = {};
+function clsThumb(cl) { const cfg = CAR.cfg.clase === cl ? CAR.cfg : CLSCAR[cl] || { clase: cl, ...CLASES[cl].base }, k = JSON.stringify(cfg); return clsThumbs[k] ??= snapCar(cfg); }
 SEL.card = (I, i, nope) => {
   const c = selEl.querySelector('.card'); c.classList.toggle('lock', !I.play);
   c.querySelector('.kana').textContent = I.kana; c.querySelector('h2').textContent = I.name; c.querySelector('.desc').textContent = I.desc; c.querySelector('.stats').textContent = I.stats + (CIRCUIT_BY_ID[I.id] ? (RACE.rec[I.id]?.medal ? ' · MEDALLA DE ' + MEDAL[RACE.rec[I.id].medal] : ' · ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0])) : '');
@@ -2407,6 +2409,11 @@ SEL.card = (I, i, nope) => {
       : r.total != null ? { top: 'SIN MEDALLA', big: fmtT(r.total), sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#8a8aa0' }
       : { top: 'SIN CORRER', big: 'A ESTRENAR', sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#0f0f1b' };
     if (CIRCUIT_BY_ID[I.id]) sg.sub += cupTxt; SEL.setSign(sg);
+  }
+  {   // copas por clase (único acceso): tarjeta con el coche de esa clase renderizado y un icono de la mejor medalla
+    const cu = c.querySelector('.cups'), circ = CIRCUIT_BY_ID[I.id]; cu.hidden = !circ;
+    if (circ) cu.innerHTML = '<h3>COPAS POR CLASE</h3>' + Object.keys(CLASES).map(cl => { const r = RACE.rec[I.id + '|' + cl] || {}, m = r.medal;
+      return `<button data-cup="${cl}"><img alt="" src="${clsThumb(cl)}"><span><b>${CLASES[cl].label}</b><small>${r.total != null ? 'MEJOR ' + fmtT(r.total) : CLS_TAG[cl]}</small></span><i class="md${m ? '' : ' no'}"${m ? ` style="--mc:${MEDAL_C[m]}"` : ''}></i></button>`; }).join('');
   }
   c.querySelector('[data-s=go]').textContent = I.play ? (!selFirst && I.id === MAP_ID ? 'SEGUIR AQUÍ' : 'JUGAR') : 'PRÓXIMAMENTE';
   fitSel();
@@ -2428,7 +2435,7 @@ function fitSel() {
   }
 }
 addEventListener('resize', fitSel);
-selEl.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
+selEl.addEventListener('click', e => { const cp = e.target.closest('[data-cup]'); if (cp) { e.stopPropagation(); cp.blur(); SEL.confirm(cp.dataset.cup); return; } const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
   const n = SELI.length; if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') SEL.confirm(); else if (a === 'back') SEL_BACK(); });
 function openSel(back = false) {
   running = false; circEl.hidden = true; mapEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
@@ -2438,12 +2445,12 @@ function openSel(back = false) {
 function closeSel() { for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; SEL.close(); selEl.hidden = true; document.body.classList.remove('sel'); setLook(RND.getLook()); camera.fov = 62; camera.updateProjectionMatrix(); }
 function SEL_BACK() { closeSel(); running = true; }
 SEL.onBack = SEL_BACK;
-const selPick = id => {
+const selPick = (id, cls = null) => {
   const same = id === MAP_ID && !selFirst, circ = CIRCUIT_BY_ID[id]; closeSel();
-  if (circ) { if (!same || !RACE.on) enterRace(id); MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {} }   // circuito: carrera desde la parrilla
+  if (circ) { if (!same || !RACE.on || RACE.cls !== cls) enterRace(id, cls); MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {} }   // circuito: carrera desde la parrilla
   else if (!same || selFirst || RACE.on) enterMap(id);
   selFl.classList.remove('go'); void selFl.offsetWidth; selFl.classList.add('go');
-  AU.init(); AU.sfx('travel'); zoneMsg(circ ? circ.name : 'CIUDAD');
+  AU.init(); AU.sfx('travel'); zoneMsg(circ ? circ.name + (cls ? ' · COPA ' + CLASES[cls].label : '') : 'CIUDAD');
   if (selFirst) { selFirst = false; start.hidden = false; fitStart(); } else running = true;
 };
 SEL.onPick = selPick;
