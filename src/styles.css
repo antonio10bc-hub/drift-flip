@@ -167,7 +167,7 @@ button:focus-visible, input:focus-visible, [data-z]:focus-visible { outline: 3px
 #set { z-index: 6; }
 
 #start > div, #map > div, #set > div { position: relative; background: var(--paper); color: var(--ink); border: 4px solid var(--ink); box-shadow: 10px 10px 0 var(--red); box-sizing: border-box; }
-#start > div { width: min(720px, 96vw); padding: 14px 18px; margin: auto; }
+#start > div { width: min(560px, 96vw); padding: 14px 18px; margin: auto; }
 #map > div { padding: 14px 16px; max-width: 96vw; max-height: 94vh; overflow: auto; }
 #set > div { padding: 14px 16px; width: min(520px, 94vw); max-height: 94vh; overflow: auto; }
 
@@ -183,7 +183,7 @@ button:focus-visible, input:focus-visible, [data-z]:focus-visible { outline: 3px
 #start h2, #map h2, #set h2 { font: 400 13px/1 var(--font); margin: 0 0 10px; padding: 5px 8px; display: inline-block; color: #fff; background: var(--ink); transform: skewX(-10deg); }
 #start h2 { margin-bottom: 8px; }
 #start h2 i { font-style: normal; color: var(--red); margin-right: 6px; }
-#start .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#start .grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
 /* con el menú inicial abierto solo se ve el panel central */
 body:has(#start:not([hidden])) :is(.hud, #tlines, #tflash, #rfl) { visibility: hidden !important; }
 #start section, #mapl > div { border: 3px solid var(--ink); background: var(--paper); background-image: radial-gradient(circle, rgba(0, 0, 0, .07) 1px, transparent 1.5px); background-size: 6px 6px; }
@@ -195,11 +195,6 @@ body:has(#start:not([hidden])) :is(.hud, #tlines, #tflash, #rfl) { visibility: h
 #start .tr { display: grid; grid-template-columns: auto 1fr; gap: 5px 8px; align-items: center; font-size: 11px; line-height: 1.4; }
 #start .tr > span:nth-child(odd) { white-space: nowrap; text-align: right; }
 #start .tr em, .lb b, #set h3, #mapl small { font-style: normal; color: var(--red); }
-#start .ex { display: flex; flex-direction: column; align-items: flex-start; }
-#start .ext { display: grid; grid-template-columns: 1fr; gap: 14px; padding: 4px 6px; margin: auto 0; }
-#start .ext div { display: flex; gap: 10px; align-items: center; font-size: 13px; line-height: 1.4; }
-#start .ext .k { flex: none; }
-#start .ext [data-set] { cursor: pointer; }
 #start p.go { margin: 10px auto 0; font-size: 16px; color: #fff; background: var(--red); display: table; padding: 8px 18px; transform: skewX(-10deg); text-align: center; animation: blink 1.2s steps(2) infinite; }
 
 /* Teclas visuales */
@@ -465,7 +460,6 @@ body.replay #rcd, body.replay #rlb, body.replay #rend { display: none; }
 }
 @media (max-width: 520px) {
   #start .grid { grid-template-columns: 1fr; }
-  #start .ext { grid-template-columns: 1fr 1fr; }
 }
 @media (max-aspect-ratio: 1 / 1) {
   #sel .card { top: auto; width: 100%; height: auto; padding: 50px 18px max(18px, env(safe-area-inset-bottom, 0px)); }
