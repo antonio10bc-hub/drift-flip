@@ -1134,7 +1134,6 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   let tab = 0, row = 0, pv = null, styleMsg = '', styleT = 0, fcl = 'all', ren = -1, cpd = -1, helpOn = true; const hist = [];
   try { helpOn = localStorage.getItem('driftflip.ayudaTaller') !== '0'; } catch {}
   const setTab = i => { tab = i; row = 0; sfx('click'); hooks.tab && hooks.tab(i); };   // la cámara enfoca la zona de la pestaña
-  const isNew = (cl, k) => TRY_KEYS(k) && pool(cl, k).some(v => !(TRIED[cl] || {})[k + ':' + v]);   // quedan piezas sin probar
   const saved = () => presets.some(p => same(p.cfg, C.cfg));
   // vista previa al pasar el ratón por ◀ ▶ o por una muestra de color: se monta sin guardar y vuelve al salir
   const unpv = () => { if (pv) { C.load(JSON.parse(pv), true); pv = null; } };
@@ -1156,7 +1155,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     const cl = C.cfg.clase;
     el.innerHTML = `<div class="hd"><h2>TALLER</h2>${saved() ? '' : '<button class="ns" data-ns="1">● SIN GUARDAR</button>'}<button data-x="1">✕</button></div>`
       + '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '</div><hr>'
-      + '<div class="tb">' + TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab ? 'on' : ''}${t[1].some(k => isNew(cl, k)) ? ' nw' : ''}"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${TAB_IC[i]}</svg><small>${i + 1}</small><b class="tip">${t[0]}</b></button>`).join('') + `</div><h3 class="tn">${TABS[tab][0]}</h3><hr><div class="bd">`
+      + '<div class="tb">' + TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab ? 'on' : ''}"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${TAB_IC[i]}</svg><small>${i + 1}</small><b class="tip">${t[0]}</b></button>`).join('') + `</div><h3 class="tn">${TABS[tab][0]}</h3><hr><div class="bd">`
       + keys.map((k, i) => {
         const M = MODULES[k], s = i === row ? ' s' : '';
         if (M.text) return `<div class="rc${s}"><span class="nm">${M.label}</span><input data-t="${k}" maxlength="${M.text}" value="${esc(C.cfg[k])}" placeholder="SIN TEXTO" autocomplete="off"></div>`;
@@ -1165,7 +1164,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
           ? `<button data-k="${k}" data-v="${v}" class="${C.cfg[k] === v ? 'on' : ''}" title="${nameOf(k, v)}" style="background:#ddd;color:#111">${v === 'auto' ? 'A' : '✕'}</button>`
           : `<button data-k="${k}" data-v="${v}" class="${C.cfg[k] === v ? 'on' : ''}" title="${nameOf(k, v)}" style="background:${hex(sw[v])}"></button>`).join('') + '</div></div>'; }
         const ks = Object.keys(M.v).filter(v => okIn(cl, k, v));
-        return `<div class="r${s}${isNew(cl, k) ? ' nw' : ''}"><span class="nm">${M.label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${nameOf(k, C.cfg[k])}</span><button data-k="${k}" data-d="1">▶</button><span class="n">${ks.indexOf(C.cfg[k]) + 1}/${ks.length}</span></div>`;
+        return `<div class="r${s}"><span class="nm">${M.label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${nameOf(k, C.cfg[k])}</span><button data-k="${k}" data-d="1">▶</button><span class="n">${ks.indexOf(C.cfg[k]) + 1}/${ks.length}</span></div>`;
       }).join('')
       + `<div class="pz"><span>PIEZAS PROBADAS DE ${CLASES[cl].label}</span><b>${triedN(cl)}/${TRY_TOTAL[cl]}</b><i style="width:${Math.round(triedN(cl) / TRY_TOTAL[cl] * 100)}%"></i></div>`
       + (keys.includes('tDer') ? `<p>PUESTA A PUNTO: ${TUNE_PTS - used} PUNTOS LIBRES · SUBIR UNO OBLIGA A BAJAR OTRO</p>` : '')
