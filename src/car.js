@@ -98,7 +98,11 @@ function textRows(s, fg, bg, pad = 1) {   // texto → filas de caracteres (fg l
 // ---------- serigrafías: mapas de píxeles → cajas finas (las celdas seguidas del mismo color, una sola caja) ----------
 // o: centro, u: eje "derecha" del dibujo, v: eje "arriba" (ejes del coche con signo: 'x','-x','y','z','-z')
 const AX = { x: [0, 1], '-x': [0, -1], y: [1, 1], '-y': [1, -1], z: [2, 1], '-z': [2, -1] };
+let zAxis = -1;   // eje del grosor de la serigrafía que se está estampando: sus píxeles solo crecen en ese eje (si no, los vecinos se solapan)
 function stamp(put, rows, pal, o, u, v, px, th = .02) {
+  zAxis = 3 - AX[u][0] - AX[v][0]; try { stamp0(put, rows, pal, o, u, v, px, th); } finally { zAxis = -1; }
+}
+function stamp0(put, rows, pal, o, u, v, px, th) {
   const H = rows.length, Wd = Math.max(...rows.map(r => r.length)), [ua, us] = AX[u], [va, vs] = AX[v], na = 3 - ua - va;
   for (let j = 0; j < H; j++) {
     const r = rows[j];
@@ -174,7 +178,7 @@ const MODULES = {
     },
     pickup: (g, P, put) => {   // pickup: caja abierta detrás de la cabina
       put(1.9, .42, 4.4, P.m, 0, .56, 0); put(1.74, .04, .86, DK, 0, .79, -1.78, false);
-      for (const s of [1, -1]) put(.08, .22, .9, P.m, s * .91, .88, -1.78); put(1.9, .22, .08, P.m, 0, .88, -2.17);
+      for (const s of [1, -1]) put(.08, .2, .86, P.m, s * .91, .89, -1.76); put(1.9, .22, .08, P.m, 0, .88, -2.17);
     },
     hatch: (g, P, put) => {   // compacto de rally: portón trasero que sigue la línea del techo
       put(1.9, .42, 4.4, P.m, 0, .56, 0); put(1.86, .5, .86, P.m, 0, 1.02, -1.77); put(1.48, .1, .86, P.m, 0, 1.3, -1.77);
@@ -218,7 +222,7 @@ const MODULES = {
     },
     cuernos: (g, P, put) => {   // cuernos de toro en el morro
       put(1.82, .2, 1.5, P.m, 0, .86, 1.35); put(1.5, .14, .9, P.d, 0, .98, .8);
-      for (const s of [1, -1]) { for (const [x, y, z, w] of [[.56, 1.0, 1.85, .14], [.72, 1.06, 1.9, .12], [.86, 1.15, 1.94, .1]]) put(w, w, w, 0xf0e6c8, s * x, y, z); put(.07, .1, .07, DK, s * .94, 1.25, 1.96); }
+      for (const s of [1, -1]) { for (const [x, y, z, w] of [[.56, 1.0, 1.85, .14], [.68, 1.06, 1.9, .12], [.8, 1.15, 1.94, .1]]) put(w, w, w, 0xf0e6c8, s * x, y, z); put(.07, .1, .07, DK, s * .86, 1.25, 1.96); }
     },
   }, n: { toma: 'TOMA DE AIRE', compresor: 'COMPRESOR', v8: 'MOTOR V8', shaker: 'TOMA SHAKER', figura: 'FIGURA CROMADA', cuernos: 'CUERNOS' } },
   techo: { label: 'TECHO', v: {
@@ -233,7 +237,7 @@ const MODULES = {
     baca: (g, P, put) => {   // portaequipajes con caja
       put(1.62, .46, 1.9, P.gl, 0, 1.0, -.4); put(1.4, .1, .5, P.cy, 0, 1.1, .45, false); put(1.48, .14, 1.3, P.m, 0, 1.3, -.5);
       for (const s of [1, -1]) put(.06, .06, 1.4, MET, s * .66, 1.42, -.5, false); for (const z of [-1.0, 0]) put(1.4, .06, .06, MET, 0, 1.42, z, false);
-      put(1.0, .26, .9, DK, 0, 1.58, -.5);
+      put(1.0, .34, .9, DK, 0, 1.54, -.5);
     },
     burbuja: (g, P, put) => { put(1.62, .46, 1.9, P.gl, 0, 1.0, -.4); put(1.4, .1, .5, P.cy, 0, 1.1, .45, false); put(1.48, .1, 1.3, P.m, 0, 1.28, -.5); for (const s of [1, -1]) put(.6, .1, 1.1, P.m, s * .38, 1.36, -.5); },
   }, n: { coupe: 'COUPÉ' } },
@@ -282,8 +286,8 @@ const MODULES = {
     },
   }, n: { naca: 'TOMA NACA', aleta: 'ALETA DE TIBURÓN', skate: 'MONOPATÍN', surf: 'TABLA DE SURF', rueda: 'RUEDA DE REPUESTO', pato: 'PATO DE GOMA', sirena: 'SIRENA', cono: 'CONO', helice: 'HÉLICE', pizza: 'CARTEL DE PIZZA' } },
   retro: { label: 'RETROVISORES', v: {
-    serie: (g, P, put, c, X) => { for (const s of [1, -1]) put(.16, .1, .14, DK, s * .98, X.my - .06, .3); },
-    aero: (g, P, put, c, X) => { for (const s of [1, -1]) { put(.06, .04, .06, DK, s * .9, X.my - .08, .32, false); put(.2, .07, .1, CARB, s * 1.0, X.my - .04, .3); } },
+    serie: (g, P, put, c, X) => { for (const s of [1, -1]) { put(.16, .1, .14, DK, s * .98, X.my - .06, .3); put(.14, .04, .05, DK, s * .86, X.my - .07, .3, false); } },
+    aero: (g, P, put, c, X) => { for (const s of [1, -1]) { put(.16, .04, .06, DK, s * .86, X.my - .08, .32, false); put(.2, .07, .1, CARB, s * 1.0, X.my - .04, .3); } },
     aleta: (g, P, put) => { for (const s of [1, -1]) { put(.03, .16, .03, DK, s * .78, 1.04, 1.75, false); put(.12, .08, .06, P.m, s * .8, 1.14, 1.75); put(.08, .05, .02, 0xd8e8f0, s * .8, 1.14, 1.72, false); } },
     ninguno: () => {},
   }, n: { aleta: 'EN LAS ALETAS' } },
@@ -344,7 +348,7 @@ const MODULES = {
     },
     kaido: (g, P, put) => {   // morro bosozoku: babero largo que sube hacia delante
       put(1.98, .14, .32, DK, 0, .34, 2.14);
-      put(1.9, .1, .5, P.d, 0, .3, 2.5); put(1.9, .1, .4, P.d, 0, .42, 2.86); put(1.9, .1, .3, P.d, 0, .58, 3.12); put(1.9, .06, .1, P.a, 0, .66, 3.26, false);
+      put(1.9, .1, .5, P.d, 0, .3, 2.5); put(1.9, .12, .4, P.d, 0, .4, 2.86); put(1.9, .16, .3, P.d, 0, .54, 3.12); put(1.9, .06, .1, P.a, 0, .64, 3.26, false);
     },
     cabrestante: (g, P, put) => {
       put(1.98, .14, .32, DK, 0, .34, 2.14); put(1.7, .16, .16, MET, 0, .4, 2.4); for (const s of [1, -1]) put(.08, .42, .08, MET, s * .72, .62, 2.4);
@@ -381,11 +385,11 @@ const MODULES = {
     rally: (g, P, put) => { put(.18, .18, .4, MET, -.7, .3, -2.3); put(.2, .2, .06, GOLD, -.7, .3, -2.52, false); return { ex: [[-.66, .3, -2.58], [-.74, .3, -2.58]] }; },
     titanio: (g, P, put) => { for (const s of [1, -1]) { put(.22, .22, .12, 0x6a6ad0, s * .45, .42, -2.26); put(.24, .24, .04, 0xd8a86a, s * .45, .42, -2.21, false); put(.14, .14, .02, DK, s * .45, .42, -2.33, false); } return { ex: [[.45, .42, -2.4], [-.45, .42, -2.4]] }; },
     takeyari: (g, P, put) => {   // escapes bosozoku: dos tubos que suben muy altos hacia atrás
-      for (const s of [1, -1]) { for (let i = 0; i < 8; i++) put(.12, .14, .12, i % 2 ? P.a : MET, s * .55, .44 + i * .18, -2.3 - i * .06); put(.16, .06, .16, DK, s * .55, 1.9, -2.76, false); }
-      return { ex: [[.55, 1.95, -2.78], [-.55, 1.95, -2.78]] };
+      for (const s of [1, -1]) { for (let i = 0; i < 8; i++) { const w = i % 2 ? .13 : .12; put(w, .2, w, i % 2 ? P.a : MET, s * .55, .44 + i * .18, -2.3 - i * .06); } put(.16, .06, .16, DK, s * .55, 1.83, -2.72, false); }
+      return { ex: [[.55, 1.88, -2.74], [-.55, 1.88, -2.74]] };
     },
     chimenea: (g, P, put) => {   // chimeneas de camión detrás de la cabina
-      for (const s of [1, -1]) { put(.14, 1.18, .14, SILV, s * .86, 1.36, -1.45); put(.18, .06, .18, DK, s * .86, 1.97, -1.45, false); }
+      for (const s of [1, -1]) { put(.14, 1.16, .14, SILV, s * .86, 1.37, -1.45); put(.18, .06, .18, DK, s * .86, 1.97, -1.45, false); }
       return { ex: [[.86, 2.02, -1.45], [-.86, 2.02, -1.45]] };
     },
   }, n: { cuadruple: 'CUÁDRUPLE', ovalado: 'OVALADO', titanio: 'TITANIO', takeyari: 'TAKEYARI', chimenea: 'CHIMENEAS' } },
@@ -393,7 +397,7 @@ const MODULES = {
     serie: (g, P, put) => { put(1.96, .12, 2.5, DK, 0, .36, 0); },
     aero: (g, P, put) => { put(2.08, .1, 2.5, CARB, 0, .3, 0); for (const s of [1, -1]) put(.04, .04, 2.3, P.a, s * 1.05, .36, 0, false); },
     ninguno: (g, P, put) => { put(1.7, .1, 2.5, DK, 0, .32, 0, false); },
-    neon: (g, P, put) => { put(1.7, .1, 2.5, DK, 0, .32, 0, false); for (const s of [1, -1]) put(.06, .04, 2.6, 0, s * .9, .24, 0, false, NEON); put(1.6, .04, .06, 0, 0, .24, 1.3, false, NEON); },
+    neon: (g, P, put) => { put(1.7, .1, 2.5, DK, 0, .32, 0, false); for (const s of [1, -1]) put(.06, .04, 2.6, 0, s * .9, .27, 0, false, NEON); put(1.6, .04, .06, 0, 0, .27, 1.3, false, NEON); },
     tubos: (g, P, put) => { put(1.96, .12, 2.5, DK, 0, .36, 0); for (const s of [1, -1]) { put(.1, .1, 1.8, MET, s * 1.08, .42, 0); for (const z of [-.7, .7]) put(.12, .06, .06, MET, s * 1.03, .42, z, false); } },
     bicolor: (g, P, put) => { put(1.96, .12, 2.5, P.d, 0, .36, 0); for (const s of [1, -1]) put(.03, .06, 3.9, P.a, s * .97, .46, 0, false); },
     aletas: (g, P, put) => { put(2.08, .1, 2.5, CARB, 0, .3, 0); for (const s of [1, -1]) for (const z of [1.05, -1.05]) put(.2, .16, .04, CARB, s * 1.1, .4, z); },
@@ -456,7 +460,7 @@ const MODULES = {
     },
     llamas: (g, P, put) => {
       const F = [0xffe070, 0xff8a20, RED];
-      for (const s of [1, -1]) for (let i = 0; i < 5; i++) put(.04, .1, .9 - i * .14, F[i % 3], s * .96, .48 + i * .08, 1.6 - i * .2 - (.9 - i * .14) / 2, false);
+      for (const s of [1, -1]) for (let i = 0; i < 5; i++) put(.04 + i * .003, .1, .9 - i * .14, F[i % 3], s * .96, .48 + i * .08, 1.6 - i * .2 - (.9 - i * .14) / 2, false);
     },
     cuadros: (g, P, put) => { for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) put(.28, .02, .24, (i + j) % 4 === 1 ? DK : W, -.42 + j * .28, .97, .75 + i * .24, false); },
     rayo: (g, P, put) => { for (const s of [1, -1]) { const x = s * .96; put(.04, .08, 1.1, P.a, x, .7, .9, false); put(.04, .08, .7, P.a, x, .56, .1, false); put(.04, .08, 1.0, P.a, x, .7, -.7, false); put(.04, .2, .08, P.a, x, .63, .35, false); put(.04, .2, .08, P.a, x, .63, -.2, false); } },
@@ -585,7 +589,7 @@ ADD('aleron', {
 ADD('paraD', {
   pala: (g, P, put) => { put(1.98, .14, .32, DK, 0, .34, 2.14); put(2.3, .5, .12, YEL, 0, .46, 2.6); put(2.3, .08, .2, DK, 0, .22, 2.66); for (const s of [1, -1]) put(.1, .1, .4, MET, s * .6, .4, 2.38); },
   guarda: (g, P, put) => { put(1.98, .14, .32, DK, 0, .34, 2.14); for (const y of [.32, .9]) put(1.9, .08, .08, MET, 0, y, 2.42); for (const x of [-.9, -.6, -.3, 0, .3, .6, .9]) put(.06, .58, .06, MET, x, .61, 2.42, false); },
-  protector: (g, P, put) => { put(1.98, .14, .32, DK, 0, .36, 2.14); put(1.6, .06, .6, SILV, 0, .26, 2.0); for (const s of [1, -1]) for (const y of [.68, .74, .8]) put(.56, .02, .02, MET, s * .58, y, 2.27, false); },
+  protector: (g, P, put) => { put(1.98, .14, .32, DK, 0, .36, 2.14); put(1.6, .06, .6, SILV, 0, .26, 2.0); for (const s of [1, -1]) { for (const y of [.68, .74, .8]) put(.56, .02, .02, MET, s * .58, y, 2.27, false); for (const x of [.3, .86]) put(.02, .16, .08, MET, s * x, .74, 2.24, false); } },
   aero: (g, P, put) => { put(1.98, .14, .32, DK, 0, .36, 2.14); put(2.1, .04, .4, CARB, 0, .27, 2.25); for (const s of [1, -1]) put(.5, .22, .04, 0x101018, s * .6, .48, 2.22, false); put(.5, .16, .04, 0x101018, 0, .46, 2.22, false); },
   dientes: (g, P, put) => { put(2.04, .18, .3, SILV, 0, .36, 2.18); put(1.2, .26, .04, SILV, 0, .6, 2.22); for (let x = -.5; x <= .51; x += .125) put(.06, .2, .06, SILV, x, .6, 2.24, false); },
   lengua: (g, P, put) => { put(1.98, .14, .32, DK, 0, .34, 2.14); put(.6, .08, .04, 0x101018, 0, .5, 2.22, false); put(.34, .04, .5, 0xf06a8a, 0, .44, 2.42); put(.04, .045, .3, 0xd84a6a, 0, .445, 2.42, false); },
@@ -595,8 +599,8 @@ ADD('paraT', {
   cinta: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); put(.12, .06, .3, RED, -.55, .3, -2.36); put(.12, .2, .04, RED, -.55, .22, -2.5, false); },
   f1: (g, P, put) => { put(1.98, .16, .3, DK, 0, .44, -2.16); put(1.6, .06, .4, CARB, 0, .3, -2.2); for (const x of [-.5, 0, .5]) put(.05, .16, .4, CARB, x, .3, -2.2, false); put(.16, .1, .02, 0, 0, .3, -2.41, false, glowM(RED)); },
   continental: (g, P, put) => { put(2.04, .18, .3, SILV, 0, .4, -2.18); put(.7, .7, .24, P.m, 0, .86, -2.42); put(.46, .46, .25, SILV, 0, .86, -2.42, false); put(.6, .06, .3, SILV, 0, .5, -2.38); },
-  latas: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); for (const x of [-.6, -.2, .2, .6]) { put(.02, .02, .8, W, x, .32, -2.6, false); put(.12, .16, .12, SILV, x, .2, -3.02); } },
-  cola: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); put(.1, .1, .3, 0xc8a070, 0, .8, -2.34); put(.1, .32, .1, 0xc8a070, 0, 1.0, -2.46); put(.14, .14, .14, W, 0, 1.2, -2.48); },
+  latas: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); for (const x of [-.6, -.2, .2, .6]) { put(.02, .02, .8, W, x, .32, -2.6, false); put(.12, .16, .12, SILV, x, .24, -3.02); } },
+  cola: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); put(.1, .1, .3, 0xc8a070, 0, .8, -2.34); put(.1, .32, .1, 0xc8a070, 0, 1.0, -2.46); put(.14, .14, .14, W, 0, 1.2, -2.5); },
 }, { enganche: 'BOLA DE REMOLQUE', cinta: 'CINTA DE REMOLQUE', f1: 'DIFUSOR CON LUZ', continental: 'KIT CONTINENTAL', latas: 'RECIÉN CASADOS', cola: 'COLA DE PERRO' });
 ADD('escape', {
   bajo: (g, P, put) => { put(.12, .12, .5, MET, -.9, .3, -.6); put(.1, .1, .02, DK, -.9, .3, -.86, false); return { ex: [[-.9, .3, -.9], [-.9, .3, -.9]] }; },
@@ -622,10 +626,10 @@ ADD('ruedas', {
 }, { beadlock: 'BEADLOCK', grava: 'DE GRAVA', cromo: 'CROMO CON HÉLICE', centrolock: 'TUERCA CENTRAL', pizza: 'PIZZA', ojo: 'OJOS' });
 ADD('vinilo', {
   lineas: (g, P, put) => { for (const s of [1, -1]) { put(.03, .03, 4.2, P.a, s * .96, .66, 0, false); put(.03, .03, 4.2, RED, s * .96, .61, 0, false); } for (const x of [-.12, .12]) put(.06, .02, 1.5, P.a, x, .97, 1.35, false); },
-  damero: (g, P, put) => { for (const s of [1, -1]) for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) put(.03, .12, .2, (i + j) % 2 ? W : DK, s * .96, .48 + j * .12, -2.0 + i * .2, false); },
+  damero: (g, P, put) => { for (const s of [1, -1]) for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) if ((i + j) % 2) put(.03, .12, .2, W, s * .962, .48 + j * .12, -2.0 + i * .2, false); for (const s of [1, -1]) put(.03, .36, 1.0, DK, s * .96, .6, -1.6, false); },
   wrc: (g, P, put, c, X) => {
     for (const s of [1, -1]) { const x = s * .96; put(.03, .36, 1.0, P.a, x, .56, 1.5, false); put(.03, .24, .6, P.a, x, .62, .7, false); put(.03, .12, .4, P.a, x, .68, .2, false); put(.035, .24, .5, W, s * .962, .6, -.35, false); put(.04, .04, 4.3, P.a, x, .38, 0, false); }
-    if (X.top != null) put(1.3, .02, 1.1, P.a, 0, X.top + .01, -.5, false);
+    if (X.top != null) put(1.3, .02, 1.08, P.a, 0, X.top + .01, -.51, false);
   },
   camo: (g, P, put) => {
     const C = [0x4a5a34, 0x3a3a2a, 0x8a8a5a, 0x6a7a4a];
@@ -635,12 +639,12 @@ ADD('vinilo', {
   barro: (g, P, put) => { for (const s of [1, -1]) { put(.03, .16, 4.3, BR, s * .96, .44, 0, false); for (const [y, z] of [[.58, 1.9], [.6, .9], [.56, -.3], [.62, -1.2], [.57, -2.0]]) put(.03, .12, .3, 0x7a5434, s * .965, y, z, false); } },
   pinstripe: (g, P, put) => { for (const s of [1, -1]) { put(.03, .02, 3.6, GOLD, s * .96, .74, 0, false); put(.03, .02, .9, GOLD, s * .3, .97, 1.55, false); put(.2, .02, .03, GOLD, s * .2, .97, 1.1, false); put(.03, .02, .3, GOLD, s * .1, .97, 1.0, false); } },
   llamas50: (g, P, put) => {
-    for (const s of [1, -1]) for (let i = 0; i < 6; i++) { const len = 1.7 - Math.abs(i - 2.5) * .34; put(.04, .06, len, FIRE[i % 3], s * .96, .42 + i * .06, 2.15 - len / 2, false); }
+    for (const s of [1, -1]) for (let i = 0; i < 6; i++) { const len = 1.7 - Math.abs(i - 2.5) * .34 + i * .02; put(.04 + i * .002, .06, len, FIRE[i % 3], s * .96, .42 + i * .06, 2.12 - len / 2 + i * .004, false); }
     for (let i = 0; i < 5; i++) { const len = .6 + (i % 2) * .4; put(.16, .02, len, FIRE[i % 3], -.6 + i * .3, .97, 2.08 - len / 2, false); }
   },
-  lunares: (g, P, put) => {
+  lunares: (g, P, put, c) => {
     for (const s of [1, -1]) for (const [y, z] of [[.6, 1.8], [.48, 1.1], [.64, .4], [.5, -.3], [.62, -1.0], [.48, -1.7]]) put(.03, .16, .16, P.a, s * .96, y, z, false);
-    for (const [x, z] of [[-.5, 1.8], [.4, 1.5], [-.1, 1.1], [.5, .9], [-.6, -1.4], [.3, -1.8]]) put(.16, .02, .16, P.a, x, .97, z, false);
+    for (const [x, z] of [[-.5, 1.8], [.4, 1.5], [-.1, 1.1], [.5, .9], [-.6, -1.4], [.3, -1.8]]) if (z > -1 || !/pickup|camion/.test(c.cuerpo)) put(.16, .02, .16, P.a, x, .97, z, false);
   },
   vacas: (g, P, put) => {
     for (const s of [1, -1]) for (const [y, z, h, d] of [[.56, 1.6, .24, .5], [.6, .3, .3, .4], [.5, -.9, .2, .6], [.62, -1.8, .2, .3]]) { put(.03, h, d, DK, s * .96, y, z, false); put(.03, h * .5, d * .5, DK, s * .96, y + h * .4, z + d * .45, false); }
@@ -804,8 +808,15 @@ const SMOKE = { negro: [0x2a2a34, 0x3a3a44, 0x4a4a54], rojo: [0xff5a6a, 0xff7a8a
 const SPARK = { cromo: [0xe8ecf0, 0xffffff], oro: [0xffe070, 0xffffff], azul: [0x5aa8ff, 0xd8ecff], verde: [0x6aff8a, 0xe0ffe8], rosa: [0xff6ad8, 0xffe0f4], blanco: [0xffffff, 0xd8e0ff] };
 const FLAME = { azul: [0xffffff, 0x8ad8f0, 0x3a8af0], morado: [0xffffff, 0xd0a0ff, 0x8a4ad8], verde: [0xffffff, 0xa0ffb0, 0x3ad86a], rosa: [0xffffff, 0xffa0e0, 0xf04ab8] };
 
+// antiparpadeo: muchas piezas comparten cara con otra (franjas, rejillas, tornillos...) y las dos caras coplanarias se pelean
+// en el búfer de profundidad. Cada caja crece unas milésimas según su tamaño: la más pequeña siempre asoma por encima de la grande.
+export function zBias(w, h, d) {
+  const L = Math.max(-3, Math.min(20, -Math.log2(Math.max(1e-7, w * h * d))));
+  return Math.min(.0015 + .0003 * (L + 3), Math.max(.0015, .35 * Math.min(w, h, d))) + .00002 * L;
+}
 // part(g, w, h, d, color, x, y, z, hull, mat) viene de game.js (material toon + contorno de tinta)
-export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist === false: no guarda (miniaturas, rivales)
+export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persist === false: no guarda (miniaturas, rivales)
+  const part = (g, w, h, d, ...r) => { const e = 2 * zBias(w, h, d); return zAxis < 0 ? part0(g, w + e, h + e, d + e, ...r) : part0(g, w + (zAxis === 0) * e, h + (zAxis === 1) * e, d + (zAxis === 2) * e, ...r); };
   const car = new THREE.Group();
   const tilt = new THREE.Group(); tilt.position.y = .7; tilt.rotation.order = 'YXZ'; car.add(tilt);
   const inner = new THREE.Group(); inner.position.y = -.7; tilt.add(inner);
@@ -934,7 +945,7 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
     }
     switch (cfg.pilotos) {
       case 'redondos': put(1.7, .12, .06, DK, 0, .8, -2.2, false); for (const x of [-.68, -.35, .35, .68]) tail(.18, .16, .08, x, .8, -2.21); break;
-      case 'tira': tail(1.8, .05, .08, 0, .84, -2.21); break;
+      case 'tira': tail(1.8, .05, .08, 0, .74, -2.21); break;
       case 'separados': for (const s of [1, -1]) tail(.5, .16, .08, s * .6, .8, -2.21); break;
       case 'led': put(1.76, .12, .06, DK, 0, .8, -2.2, false); for (let i = 0; i < 7; i++) tail(.18, .08, .08, -.72 + i * .24, .8, -2.21); break;
       default: tail(1.7, .14, .08, 0, .8, -2.21);   // luz de freno: cambia de color, no se fusiona
@@ -942,7 +953,7 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
     switch (cfg.extra) {
       case 'barra': if (X.top != null) { put(1.3, .1, .14, DK, 0, X.top + .08, .02); head(1.2, .06, .02, 0, X.top + .08, .1); } else { put(1.3, .1, .14, DK, 0, .44, 2.36); head(1.2, .06, .02, 0, .44, 2.44); } break;
       case 'focos': { const y = X.top != null ? X.top + .14 : 1.04, z = X.top != null ? .12 : 2.0; for (const x of [-.54, -.18, .18, .54]) { put(.24, .22, .1, DK, x, y, z); head(.18, .16, .02, x, y, z + .06); } break; }
-      case 'antiniebla': for (const s of [1, -1]) { put(.24, .14, .06, DK, s * .62, .42, 2.3, false); put(.18, .1, .02, 0, s * .62, .42, 2.335, false, glowM(0xffd040)); } break;
+      case 'antiniebla': for (const s of [1, -1]) { put(.24, .13, .06, DK, s * .6, .42, 2.3, false); put(.18, .1, .02, 0, s * .6, .42, 2.335, false, glowM(0xffd040)); } break;
       case 'cejas': for (const s of [1, -1]) put(.5, .03, .04, 0, s * .58, .84, 2.22, false, NEON); break;
       case 'balizas': { const y = X.top != null ? X.top : 1.0, z = X.top != null ? -.1 : 1.7; for (const s of [1, -1]) { put(.2, .06, .2, DK, s * .55, y + .03, z); put(.16, .14, .16, 0, s * .55, y + .13, z, false, BL.a); } break; }
       case 'pod': put(1.4, .22, .16, DK, 0, 1.06, 1.98); for (const x of [-.5, -.17, .17, .5]) head(.26, .16, .02, x, 1.06, 2.07); break;
@@ -968,16 +979,16 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
     if (cfg.altura !== 'monster') for (const z of [1.4, -1.4]) for (const s of [1, -1]) for (const [h, d, y] of [[.3, .96, .5], [.08, .8, .69], [.06, .52, .76]]) put(.02, h, d, 0x0c0c12, s * (sx + .006), y, z, false);   // en arco
     // ---- neón ----
     const nz = cfg.neon;
-    if (nz === 'faldones' || nz === 'completo') { for (const s of [1, -1]) put(.06, .04, 2.6, 0, s * .9, .24, 0, false, NEON); put(1.6, .04, .06, 0, 0, .24, 1.3, false, NEON); }
-    if (nz === 'pasos' || nz === 'completo') for (const z of [1.4, -1.4]) for (const s of [1, -1]) { const x = s * (sx + .01); put(.03, .04, .84, 0, x, .76, z, false, NEON); for (const dz of [-.42, .42]) put(.03, .36, .04, 0, x, .58, z + dz, false, NEON); }
+    if (nz === 'faldones' || nz === 'completo') { for (const s of [1, -1]) put(.06, .04, 2.6, 0, s * .9, .27, 0, false, NEON); put(1.6, .04, .06, 0, 0, .27, 1.3, false, NEON); }
+    if (nz === 'pasos' || nz === 'completo') for (const z of [1.4, -1.4]) for (const s of [1, -1]) { const x = s * (sx + .016); put(.03, .04, .84, 0, x, .76, z, false, NEON); for (const dz of [-.42, .42]) put(.03, .36, .04, 0, x, .58, z + dz, false, NEON); }
     if ((nz === 'ventanas' || nz === 'completo') && cab) for (const s of [1, -1]) { const x = s * .825; put(.03, .03, 1.9, 0, x, .79, -.4, false, NEON); put(.03, .03, 1.9, 0, x, 1.21, -.4, false, NEON); put(.03, .42, .03, 0, x, 1.0, .53, false, NEON); put(.03, .42, .03, 0, x, 1.0, -1.33, false, NEON); }
-    if (nz === 'rejilla' || nz === 'completo') { put(1.0, .03, .02, 0, 0, .62, 2.215, false, NEON); put(1.0, .03, .02, 0, 0, .5, 2.215, false, NEON); for (const s of [1, -1]) put(.03, .15, .02, 0, s * .5, .56, 2.215, false, NEON); }
+    if (nz === 'rejilla' || nz === 'completo') { put(1.0, .034, .02, 0, 0, .62, 2.228, false, NEON); put(1.0, .034, .02, 0, 0, .5, 2.228, false, NEON); for (const s of [1, -1]) put(.03, .15, .02, 0, s * .5, .56, 2.228, false, NEON); }
 
     // ---- interior (se ve con lunas claras o descapotable) y detalles ----
     const ci = cfg.cabina;
     if (ci === 'baquets' || ci === 'completo') for (const s of [1, -1]) { put(.54, .16, .54, P.a, s * .4, .85, -.5); put(.54, .54, .16, P.a, s * .4, 1.03, -.79); put(.3, .1, .06, DK, s * .4, 1.2, -.86, false); }
     if (ci === 'jaula' || ci === 'completo') { for (const z of [-1.1, .3]) { for (const s of [1, -1]) put(.05, .4, .05, MET, s * .7, 1.0, z, false); put(1.4, .05, .05, MET, 0, 1.2, z, false); } for (const s of [1, -1]) put(.05, .05, 1.4, MET, s * .7, 1.2, -.4, false); }
-    if (ci === 'piloto' || ci === 'completo') { put(.36, .3, .26, DK, -.4, .96, -.5); put(.26, .26, .28, P.a, -.4, 1.2, -.48); put(.2, .08, .02, 0x101018, -.4, 1.2, -.33, false); put(.28, .28, .04, DK, -.4, 1.0, -.08, false); }
+    if (ci === 'piloto' || ci === 'completo') { put(.36, .3, .26, DK, -.4, .96, -.5); put(.26, .26, .28, P.a, -.4, 1.2, -.48); put(.2, .08, .02, 0x101018, -.4, 1.2, -.33, false); put(.28, .28, .04, DK, -.4, 1.0, -.08, false); put(.05, .05, .5, DK, -.4, .96, .18, false); }
     switch (cfg.colgante) {
       case 'dados': put(.02, .12, .02, DK, -.2, 1.12, .57, false); for (const [x, y] of [[-.24, 1.03], [-.15, 1.0]]) { put(.08, .08, .08, W, x, y, .58, false); put(.02, .02, .01, DK, x, y, .625, false); } break;
       case 'muneco': put(.08, .1, .08, RED, .35, 1.1, .62, false); put(.14, .14, .14, 0xf0c8a0, .35, 1.22, .62, false); put(.04, .03, .01, DK, .35, 1.24, .695, false); break;
@@ -998,9 +1009,9 @@ export function makeCar(part, opt = {}) {   // opt.cfg: config fija; opt.persist
       if (cfg.ruedas !== 'tacos' && cfg.neumatico !== 'letras') wp(.346, .64, .64, 0x2c2c36, 0, 0, 0, false);   // flanco del neumático
       MODULES.ruedas.v[cfg.ruedas](w.sp, P, rp2, cfg, RC, X);
       if (cfg.ruedas !== 'tacos' && cfg.ruedas !== 'neon') for (let i = 0; i < 5; i++) { const a = i * TAU5; for (const s of [1, -1]) wp(.012, .035, .035, 0x24242c, s * .197, Math.sin(a) * .085 * rimK, Math.cos(a) * .085 * rimK, false); }   // tuercas
-      if (cfg.discos !== 'si') part(w.cam, .012, .52, .52, 0x6e727e, w.side * .174, 0, 0, false);   // disco de freno (sin brillo) asomando tras la llanta
+      if (cfg.discos !== 'si') part(w.cam, .012, .52, .52, 0x6e727e, w.side * .166, 0, 0, false);   // disco de freno (sin brillo) asomando tras la llanta
       if (cfg.pinzaC !== 'ninguna') part(w.cam, .05, .15, .12, PAINTS[cfg.pinzaC].m, w.side * .2, .13, -.12, false);
-      if (cfg.discos === 'si') part(w.cam, .012, .62, .62, 0, w.side * .176, 0, 0, false, discM).userData.dyn = true;
+      if (cfg.discos === 'si') part(w.cam, .012, .62, .62, 0, w.side * .166, 0, 0, false, discM).userData.dyn = true;
     }
 
     tipL.position.set(...wpt(pts.tips[0])); tipR.position.set(...wpt(pts.tips[1]));
