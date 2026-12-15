@@ -43,24 +43,24 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; i
 #lets i { font-style: normal; color: #bbb; }
 #lets i.g { color: #fff; background: var(--ink); padding: 0 1px; }
 
-#drift { left: 50%; top: 18%; transform: translateX(-50%); font-size: clamp(15px, 3vw, 24px); -webkit-text-stroke: 4px var(--ink); white-space: nowrap; text-align: center; }
+#drift { left: 50%; top: 14%; transform: translateX(-50%); font-size: clamp(15px, 3vw, 24px); -webkit-text-stroke: 4px var(--ink); white-space: nowrap; text-align: center; }
 #drift small { display: block; font-size: 12px; }
-#pop { left: 50%; top: 30%; transform: translateX(-50%); font-size: clamp(16px, 3.2vw, 26px); -webkit-text-stroke: 4px var(--ink); text-shadow: 2px 2px 0 var(--ink); white-space: nowrap; color: var(--red); text-align: center; }
+#pop { left: 50%; top: 26%; transform: translateX(-50%); font-size: clamp(16px, 3.2vw, 26px); -webkit-text-stroke: 4px var(--ink); text-shadow: 2px 2px 0 var(--ink); white-space: nowrap; color: var(--red); text-align: center; }
 
-#combo { left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 88px); transform: translateX(-50%); text-align: center; white-space: nowrap; }
+#combo { left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 118px); transform: translateX(-50%); text-align: center; white-space: nowrap; }
 #combo::before { content: 'コンボ'; display: block; font-size: 11px; color: var(--red); -webkit-text-stroke: 2.5px var(--ink); margin-bottom: 3px; }
 #combo .l { display: inline-block; -webkit-text-stroke: 0; background: var(--ink); color: #fff; padding: 4px 10px; font-size: 12px; }
 #combo .n { font-size: clamp(18px, 3.2vw, 26px); color: #fff; margin-top: 4px; -webkit-text-stroke: 4px var(--ink); }
 #mult { display: inline-block; font-weight: 400; font-size: clamp(22px, 4vw, 34px); color: var(--red); -webkit-text-stroke: 5px var(--ink); margin-left: 10px; vertical-align: middle; }
 
-#trick { left: 50%; top: 23%; transform: translateX(-50%); font-size: clamp(18px, 3.6vw, 30px); color: #fff; font-style: oblique 10deg; text-shadow: 3px 3px 0 var(--red); -webkit-text-stroke: 4px var(--ink); white-space: nowrap; text-align: center; opacity: 0; }
+#trick { left: 50%; top: 19%; transform: translateX(-50%); font-size: clamp(18px, 3.6vw, 30px); color: #fff; font-style: oblique 10deg; text-shadow: 3px 3px 0 var(--red); -webkit-text-stroke: 4px var(--ink); white-space: nowrap; text-align: center; opacity: 0; }
 #trick small { display: inline-block; -webkit-text-stroke: 0; text-shadow: none; background: var(--ink); color: #fff; font-size: 12px; padding: 3px 8px; margin-top: 5px; }
 
-#bal { left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 168px); transform: translateX(-50%); width: 220px; height: 12px; border: 3px solid var(--ink); background: linear-gradient(90deg, #d83a4a 0 15%, #e8c870 15% 35%, #5ad06a 35% 65%, #e8c870 65% 85%, #d83a4a 85%); }
+#bal { left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 196px); transform: translateX(-50%); width: 220px; height: 12px; border: 3px solid var(--ink); background: linear-gradient(90deg, #d83a4a 0 15%, #e8c870 15% 35%, #5ad06a 35% 65%, #e8c870 65% 85%, #d83a4a 85%); }
 #bal i { position: absolute; top: -6px; bottom: -6px; width: 5px; margin-left: -2px; background: var(--ink); border: 2px solid #fff; left: 50%; }
 
 /* ===== Minimapa y zona ===== */
-#mm { right: max(16px, env(safe-area-inset-right, 0px)); top: calc(max(16px, env(safe-area-inset-top, 0px)) + 86px); text-align: right; }
+#mm { right: max(16px, env(safe-area-inset-right, 0px)); top: calc(max(16px, env(safe-area-inset-top, 0px)) + 140px);   /* game.js lo recoloca bajo #pts */ text-align: right; }
 #mmc { position: static; display: block; width: 160px; height: 160px; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--red); margin-left: auto; }
 #mmt { font-size: 11px; margin-top: 5px; color: #fff; -webkit-text-stroke: 3px var(--ink); }
 body.touch #mmc, body.touch #mmt { display: none; }
@@ -91,9 +91,12 @@ body.touch #mmc, body.touch #mmt { display: none; }
 body.replay #tflash, body.replay #tlines { display: none; }
 
 /* ===== Barra de teclas ===== */
-#keys { left: 50%; bottom: max(14px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); font-size: 11px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; width: min(96vw, 980px); transition: opacity .6s; }
+#keys { left: 50%; bottom: max(14px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); font-size: clamp(8px, .72vw, 11px); display: flex; gap: 8px clamp(10px, 1.6vw, 26px); flex-wrap: wrap; justify-content: center; align-items: flex-end; width: calc(100vw - 150px); transition: opacity .6s; }
+#keys .kg { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#keys .kg > div { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; }
+#keys .kg > i { font-style: normal; font-size: 10px; color: var(--red); -webkit-text-stroke: 3px var(--ink); letter-spacing: .08em; }
 #keys.fade { opacity: 0; }
-#keys span { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); -webkit-text-stroke: 0; padding: 5px 7px; white-space: nowrap; }
+#keys span { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); -webkit-text-stroke: 0; padding: 5px clamp(4px, .45vw, 7px); white-space: nowrap; }
 #keys b { font-weight: 400; color: var(--red); }
 body:has(#start:not([hidden])) #keys { display: none; }
 
@@ -109,6 +112,8 @@ body:has(#start:not([hidden])) #keys { display: none; }
 #rp .ex { position: absolute; bottom: calc(9vh + 12px); right: 16px; color: #fff; font-size: 12px; }
 @keyframes blink { 50% { opacity: 0; } }
 body.replay .hud { display: none !important; }
+/* taller: fuera todo lo que no sea el taller (HUD, textos temporales, minimapa, efectos de pantalla) */
+body.garage :is(.hud, #tlines, #tflash, #rfl):not(#garage, #gside, #mycars) { visibility: hidden !important; }
 
 #ph { position: fixed; inset: 0; pointer-events: none; font-family: var(--font); z-index: 6; }
 #ph .pb { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 10px; pointer-events: auto; }
@@ -145,11 +150,11 @@ body.touch #map > div { max-height: 94vh; overflow: auto; box-sizing: border-box
 body.touch #keys, body.replay #tc, body:has(#start:not([hidden])) #tc { display: none !important; }
 
 /* ===== Botones unificados y foco accesible ===== */
-#ph button, #set button, #garage button, #mycars button, #circ button { border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--red); transition: transform .1s ease-out, box-shadow .1s ease-out, background-color .15s ease; min-height: 36px; }
+#ph button, #set button, #garage button, #gside button, #mycars button, #circ button { border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--red); transition: transform .1s ease-out, box-shadow .1s ease-out, background-color .15s ease; min-height: 36px; }
 #set button, #ph button[data-a=snap], #circ button.ex { box-shadow: 3px 3px 0 var(--ink); }
 #garage .r button, #garage .pr button, #mycars .c .x { min-height: 0; box-shadow: 2px 2px 0 var(--red); }
-#garage .tb button, #garage .hd button, #garage .tu button, #garage .ft button { min-height: 0; }
-#ph button:active, #set button:active, #garage button:active, #mycars button:active, #circ button:active { transform: translate(3px, 3px); box-shadow: 0 0 0 transparent; }
+#garage .tb button, #garage .hd button, #garage .tu button, :is(#garage, #gside) .ft button { min-height: 0; }
+#ph button:active, #set button:active, #garage button:active, #gside button:active, #mycars button:active, #circ button:active { transform: translate(3px, 3px); box-shadow: 0 0 0 transparent; }
 #garage .r button:active, #garage .pr button:active { transform: translate(2px, 2px); }
 button:focus-visible, input:focus-visible, [data-z]:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
 #set button:focus-visible, #ph button[data-a=snap]:focus-visible, #circ button.ex:focus-visible { outline-color: var(--ink); }
@@ -251,27 +256,29 @@ body:has(#start:not([hidden])) :is(.hud, #tlines, #tflash, #rfl) { visibility: h
 #map #circ h2 { color: var(--ink); background: none; padding: 0; display: block; }
 
 /* ===== Taller (#garage) y Mis Coches (#mycars) ===== */
-#garage { left: max(16px, env(safe-area-inset-left, 0px)); top: 50%; transform: translateY(-50%); pointer-events: auto; font-size: 11px; line-height: 1.4; padding: 10px 12px; width: 370px; height: min(600px, 88vh); overflow: hidden; box-sizing: border-box; }
+#garage { left: max(16px, env(safe-area-inset-left, 0px)); top: 50%; transform: translateY(-50%); pointer-events: auto; font-size: 11px; line-height: 1.4; padding: 12px 14px; width: 410px; height: min(680px, 90vh); overflow: hidden; box-sizing: border-box; }
+#gside { right: max(16px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); pointer-events: auto; font-size: 11px; line-height: 1.4; padding: 12px 14px; width: 290px; max-height: 90vh; overflow: auto; box-sizing: border-box; }
 #garage:not([hidden]) { display: flex; flex-direction: column; }
 #garage .bd { flex: 1; min-height: 0; overflow: auto; }
 #garage .hd { display: flex; gap: 6px; align-items: center; margin: 0 0 8px; }
 #garage h2 { font: 400 16px var(--font); color: var(--ink); transform: skewX(-10deg); margin: 0; flex: 1; }
 #garage h2 small { color: var(--grey); }
 #garage .hd button { padding: 2px 8px; }
-#garage .cl { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-bottom: 6px; }
+#garage .cl { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-bottom: 10px; }
 #garage .cl button { min-height: 0; font-size: 8px; padding: 4px 1px; background: #fff; color: var(--ink); box-shadow: 2px 2px 0 var(--red); }
 #garage .cl button.on { background: var(--red); border-color: var(--red); color: #fff; }
-#garage .tb { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 8px; }
-#garage .tb button { font-size: 9px; padding: 3px 2px; }
+#garage .tb { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 12px; }
+#garage .tb button { font-size: 9px; padding: 4px 2px; white-space: nowrap; }
 #garage .tb button.on { background: var(--red); border-color: var(--red); }
-#garage .r { display: grid; grid-template-columns: 100px 22px 1fr 22px 34px; align-items: center; gap: 4px; margin: 2px 0; padding: 1px 2px; }
+#garage .r { display: grid; grid-template-columns: 112px 24px 1fr 24px 34px; align-items: center; gap: 4px; margin: 6px 0; padding: 2px; }
+#garage .r button { height: 24px; }
 #garage .r.s, #garage .rc.s, #garage .tu.s { outline: 2px solid var(--red); }
 #garage .nm, #garage .k, #garage h3 { color: var(--ink); }
 #garage .nm { font-size: 10px; }
 #garage .v { text-align: center; color: var(--red); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #garage .n { font-size: 9px; color: #888; text-align: right; }
-#garage button, #mycars button { font: 400 11px var(--font); background: var(--ink); color: #fff; cursor: pointer; padding: 2px 0; }
-#garage button:hover, #mycars button:hover { background: var(--red); border-color: var(--red); }
+:is(#garage, #gside) button, #mycars button { font: 400 11px var(--font); background: var(--ink); color: #fff; cursor: pointer; padding: 2px 0; }
+:is(#garage, #gside) button:hover, #mycars button:hover { background: var(--red); border-color: var(--red); }
 #garage .rc { display: grid; grid-template-columns: 96px 1fr; gap: 4px; align-items: start; margin: 4px 0; padding: 1px 2px; }
 #garage .sw { display: flex; flex-wrap: wrap; gap: 3px; }
 #garage .sw button { width: 17px; height: 17px; min-height: 0; padding: 0; border: 2px solid var(--ink); box-shadow: none; font-size: 8px; color: #fff; }
@@ -281,10 +288,10 @@ body:has(#start:not([hidden])) :is(.hud, #tlines, #tflash, #rfl) { visibility: h
 #garage input:focus, #mycars input:focus { outline: none; border-color: var(--red); }
 #garage .tu { display: grid; grid-template-columns: 96px 22px 1fr 22px; gap: 4px; align-items: center; margin: 2px 0; padding: 1px 2px; }
 #garage .bar { letter-spacing: 2px; text-align: center; color: var(--red); }
-#garage .ft { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 8px; }
-#garage .ft button { padding: 5px; }
-#garage p, #mycars p { margin: 8px 0 0; font-size: 11px; line-height: 1.4; color: var(--grey); }
-#garage .lk { color: var(--red) !important; }
+:is(#garage, #gside) .ft { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 8px; }
+:is(#garage, #gside) .ft button { padding: 5px; }
+:is(#garage, #gside) p, #mycars p { margin: 8px 0 0; font-size: 11px; line-height: 1.4; color: var(--grey); }
+:is(#garage, #gside) .lk { color: var(--red) !important; }
 #garage .pr button:first-child { color: var(--red); }
 
 #mycars { right: max(16px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); pointer-events: auto; font-size: 11px; padding: 10px 12px; width: min(520px, calc(100vw - 32px)); max-height: 80vh; overflow: auto; box-sizing: border-box; }
@@ -303,7 +310,8 @@ body:has(#start:not([hidden])) :is(.hud, #tlines, #tflash, #rfl) { visibility: h
 #mycars .c .x { position: absolute; top: 4px; right: 4px; padding: 0 5px; border-width: 2px; }
 
 body.touch #garage { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; height: 58vh; padding-bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
-body.touch #garage > p:last-child { display: none; }
+body.touch #gside .hl { display: none; }
+body.touch #gside { top: max(8px, env(safe-area-inset-top, 0px)); transform: none; width: 240px; max-height: 36vh; }
 body.touch #garage .hd, body.touch #garage .tb { margin-bottom: 4px; }
 body.touch #garage .r, body.touch #garage .tu { grid-template-columns: 110px 34px 1fr 34px 34px; }
 body.touch #garage .r button, body.touch #garage .tu button { min-height: 30px; }
@@ -484,7 +492,7 @@ body.replay #rcd, body.replay #rlb, body.replay #rend { display: none; }
   #start p.go, #rp .lbl, #tb.l1, #tb.l2, #race.up, #race.down, .pop, #rend.pop { animation: none; }
   #tflash, #ph.fl::after { opacity: 0 !important; animation: none; }
   #tlines { display: none; }
-  #ph button, #set button, #garage button, #mycars button, #circ button, #mapl > div, #tc button { transition: none; }
+  #ph button, #set button, #garage button, #gside button, #mycars button, #circ button, #mapl > div, #tc button { transition: none; }
 }
 
 /* ===== Escaparate de clase (taller) ===== */
@@ -505,10 +513,10 @@ body.replay #rcd, body.replay #rlb, body.replay #rend { display: none; }
 #circ .cp button.on, #circ .cp button:hover { background: var(--red); border-color: var(--red); color: #fff; }
 #circ .cp i { position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; border: 2px solid var(--ink); border-radius: 50%; }
 /* contador de piezas probadas y código para compartir */
-#garage .pz { position: relative; display: flex; justify-content: space-between; align-items: center; border: 2px solid var(--ink); padding: 2px 6px; margin-bottom: 6px; font-size: 9px; color: var(--ink); overflow: hidden; }
-#garage .pz b { font-weight: 400; color: var(--red); position: relative; }
-#garage .pz span { position: relative; }
-#garage .pz i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255, 31, 61, .14); }
+:is(#garage, #gside) .pz { position: relative; display: flex; justify-content: space-between; align-items: center; border: 2px solid var(--ink); padding: 2px 6px; margin-bottom: 6px; font-size: 9px; color: var(--ink); overflow: hidden; }
+:is(#garage, #gside) .pz b { font-weight: 400; color: var(--red); position: relative; }
+:is(#garage, #gside) .pz span { position: relative; }
+:is(#garage, #gside) .pz i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255, 31, 61, .14); }
 #mycars .sv.cd { margin-top: 6px; }
 #mycars .sv.cd input { font-size: 10px; }
 /* ?piezas: parrilla de revisión de piezas por clase */

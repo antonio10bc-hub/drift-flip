@@ -2034,6 +2034,7 @@ circEl.addEventListener('click', e => {
 // ---------- bucle ----------
 let last = performance.now(), running = false, keysT = 0;
 const start = $('start'), elKeys = $('keys');
+{ const pts = $('pts'), mm = $('mm'), fit = () => { mm.style.top = Math.round(pts.getBoundingClientRect().bottom + 22) + 'px'; }; new ResizeObserver(fit).observe(pts); addEventListener('resize', fit); }   // minimapa siempre bajo la caja de puntos (crece con récord y letras), con aire
 // ---------- menú de ajustes ----------
 const setEl = $('set'), fmtSet = (k, v) => k === 'fish' ? (v ? v + '%' : 'NO') : k === 'fov' ? (v > 0 ? '+' : '') + v + '°' : v + '%';
 function syncSet() { $('setLook').textContent = lookCtl.name; for (const i of setEl.querySelectorAll('input')) { i.value = SET[i.dataset.k]; i.nextElementSibling.textContent = fmtSet(i.dataset.k, SET[i.dataset.k]); } }
@@ -2072,16 +2073,18 @@ AU.setCar(CAR.cfg); AU.setClock(() => simT);
 addEventListener('click', e => { if (e.target.closest && e.target.closest('#circ button')) AU.sfx('ui', 'click'); });   // el taller suena por su cuenta (hooks de makeGarage)
 // ---------- taller: el coche flota quieto en el sitio, cámara orbital con el ratón y los controles siguen animándolo ----------
 const GR = { lift: 0, yaw: 0, pitch: .12, dist: 10, spin: 0, trick: null, drag: null, on: false };
-addEventListener('pointerdown', e => { if (!garageEl.hidden && !e.target.closest?.('#garage,#mycars,#circ,#tc')) GR.drag = [e.clientX, e.clientY]; });
+addEventListener('pointerdown', e => { if (!garageEl.hidden && !e.target.closest?.('#garage,#gside,#mycars,#circ,#tc')) GR.drag = [e.clientX, e.clientY]; });
 addEventListener('pointermove', e => { if (!GR.drag) return; GR.yaw -= (e.clientX - GR.drag[0]) * .008; GR.pitch = clamp(GR.pitch + (e.clientY - GR.drag[1]) * .006, -.35, 1.3); GR.drag = [e.clientX, e.clientY]; });
 addEventListener('pointerup', () => { GR.drag = null; });
-addEventListener('wheel', e => { if (!garageEl.hidden && !e.target.closest?.('#garage,#mycars,#circ')) { GR.dist = clamp(GR.dist * (1 + Math.sign(e.deltaY) * .1), 4, 16); e.preventDefault(); } }, { passive: false });
+addEventListener('wheel', e => { if (!garageEl.hidden && !e.target.closest?.('#garage,#gside,#mycars,#circ')) { GR.dist = clamp(GR.dist * (1 + Math.sign(e.deltaY) * .1), 4, 16); e.preventDefault(); } }, { passive: false });
 function garageStep(dt) {
   const open = !garageEl.hidden;
   if (!GR.on) {   // entrar: parar el coche en el suelo y olvidar estados de movimiento
     AU.sfx('garageIn'); GR.on = true; GR.yaw = camYaw.v + Math.PI * .8; GR.pitch = .12; GR.trick = null; GR.spin = 0;
     S.grind = null; S.trick = null; S.vflip = null; S.drifting = false; S.combo = null; S.manual = null; S.wall = null; S.lip = null; S.airYaw = 0; S.wallRoll = 0; elBal.hidden = true; S.vx = S.vz = S.vy = S.w = 0; S.chute = S.apex = null; S.chK = S.chV = 0; chuteVis(0);
     S.y = groundH(S.x, S.z, S.y + .6); S.grounded = true; S.pitch = S.lean = 0; setTxt(elDrift, ''); elCombo.hidden = true;
+    // taller limpio: fuera textos temporales (turbo +N, trucos…) y efectos de pantalla que se quedarían congelados
+    popT = trickT = 0; setSty(elPop, 'opacity', '0'); setSty(elTrick, 'opacity', '0'); setSty(elLines, 'opacity', '0'); elFlash.style.transition = 'none'; elFlash.style.opacity = 0; S.boost = 0; S.trauma = 0;
   }
   const thr = K.KeyW, brk = K.KeyS, hb = K.Space;   // en el taller las flechas eligen pieza: se prueba con WASD
   const sIn = (K.KeyA ? 1 : 0) - (K.KeyD ? 1 : 0);

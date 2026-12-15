@@ -1112,7 +1112,8 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const sfx = n => hooks.sfx && hooks.sfx(n), changed = () => hooks.change && hooks.change();
   const el = document.createElement('div');
   el.id = 'garage'; el.className = 'hud box'; el.hidden = true;
-  document.body.append(el);
+  const side = document.createElement('div'); side.id = 'gside'; side.className = 'hud box'; side.hidden = true;   // segundo panel (derecha) para que el taller no vaya apretado
+  document.body.append(el, side);
   // combinaciones guardadas (en este navegador)
   let presets = []; try { presets = JSON.parse(localStorage.getItem('driftflip.presets') || '[]').map(p => ({ name: p.name, cfg: norm(p.cfg) })); } catch {}
   const savePresets = () => { try { localStorage.setItem('driftflip.presets', JSON.stringify(presets)); } catch {} };
@@ -1140,7 +1141,6 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     for (const k of keys) if (MODULES[k].v) for (const v of Object.keys(MODULES[k].v)) { if (!okIn(cl, k, v)) continue; const l = lockOf(k, v, pr); if (l) locks.push(nameOf(k, v) + ' · ' + l); }
     el.innerHTML = `<div class="hd"><h2>TALLER</h2><button data-sub="1">MIS COCHES (${presets.length})</button><button data-x="1">✕</button></div>`
       + '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '</div>'
-      + `<div class="pz"><span>PIEZAS PROBADAS DE ${CLASES[cl].label}</span><b>${triedN(cl)}/${TRY_TOTAL[cl]}</b><i style="width:${Math.round(triedN(cl) / TRY_TOTAL[cl] * 100)}%"></i></div>`
       + '<div class="tb">' + TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab ? 'on' : ''}">${i + 1} ${t[0]}</button>`).join('') + '</div><div class="bd">'
       + keys.map((k, i) => {
         const M = MODULES[k], s = i === row ? ' s' : '';
@@ -1151,13 +1151,14 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
           : `<button data-k="${k}" data-v="${v}" class="${C.cfg[k] === v ? 'on' : ''}" title="${nameOf(k, v)}" style="background:${hex(sw[v])}"></button>`).join('') + '</div></div>'; }
         const ks = Object.keys(M.v).filter(v => okIn(cl, k, v));
         return `<div class="r${s}"><span class="nm">${M.label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${nameOf(k, C.cfg[k])}</span><button data-k="${k}" data-d="1">▶</button><span class="n">${ks.indexOf(C.cfg[k]) + 1}/${ks.length}</span></div>`;
-      }).join('')
+      }).join('') + '</div>';
+    side.hidden = !sub.hidden;   // panel derecho: progreso, avisos y botones (MIS COCHES ocupa su sitio)
+    side.innerHTML = `<div class="pz"><span>PIEZAS PROBADAS DE ${CLASES[cl].label}</span><b>${triedN(cl)}/${TRY_TOTAL[cl]}</b><i style="width:${Math.round(triedN(cl) / TRY_TOTAL[cl] * 100)}%"></i></div>`
       + (keys.includes('tDer') ? `<p>PUESTA A PUNTO: ${TUNE_PTS - used} PUNTOS LIBRES · SUBIR UNO OBLIGA A BAJAR OTRO</p>` : '')
       + (keys.includes('cabina') && C.cfg.lunas !== 'claras' && C.cfg.techo !== 'descapotable' && !['serie'].includes(C.cfg.cabina) ? '<p>EL INTERIOR SE VE CON LUNAS CLARAS O DESCAPOTABLE</p>' : '')
       + (locks.length ? '<p class="lk">SE DESBLOQUEA: ' + locks.join(' · ') + '</p>' : '')
-      + '</div>'
       + `<div class="ft"><button data-r="1">${styleMsg || 'ALEATORIO'}</button><button data-u="1"${hist.length ? '' : ' disabled'}>DESHACER (Z)</button></div>`
-      + '<p>G CERRAR · MAYÚS+1-5 CLASE · 1-8 PESTAÑA · ↑↓ PIEZA · ←→ CAMBIAR<br>ARRASTRA PARA GIRAR · RUEDA ZOOM · WASD/ESPACIO/Q/E PROBAR · B CLAXON</p>';
+      + '<p class="hl">G CERRAR · MAYÚS+1-5 CLASE · 1-8 PESTAÑA · ↑↓ PIEZA · ←→ CAMBIAR<br>ARRASTRA PARA GIRAR · RUEDA ZOOM · WASD/ESPACIO/Q/E PROBAR · B CLAXON</p>';
   };
   // ---- submenú MIS COCHES: tarjetas con miniatura; clic para ponértelo, otro clic para quitarlo ----
   const sub = document.createElement('div'); sub.id = 'mycars'; sub.className = 'hud box'; sub.hidden = true;
@@ -1192,7 +1193,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     const t = e.target, d = (t.closest('button') || t.closest('[data-pick]') || t.closest('[data-fab]') || t.closest('[data-last]') || {}).dataset; if (!d) return;
     if (d.last) { const c = lastCars().find(([cl]) => cl === d.last); if (c) { push(); C.load(c[1]); sel = null; prevCfg = null; sfx('part'); changed(); hooks.clase && hooks.clase(C.cfg.clase); renderSub(); render(); } return; }
     if (d.fab !== undefined) { push(); C.load(FACTORY[+d.fab].cfg); sel = null; prevCfg = null; sfx('part'); changed(); hooks.clase && hooks.clase(C.cfg.clase); renderSub(); render(); return; }
-    if (d.close) { sub.hidden = true; sfx('click'); render(); return; }
+    if (d.close) { sub.hidden = true; sfx('click'); render(); return; }   // render() vuelve a mostrar el panel derecho
     if (d.save) { save(); return; }
     if (d.copy) { const code = carCode(C.cfg), inp = sub.querySelector('#gcode'); inp.value = code; inp.select(); navigator.clipboard?.writeText(code).catch(() => {}); copied = true; sfx('save'); renderSub(); setTimeout(() => { copied = false; if (!sub.hidden) renderSub(); }, 1600); sub.querySelector('#gcode').value = code; return; }
     if (d.load) { const inp = sub.querySelector('#gcode'), c = codeCar(inp.value); if (!c) { inp.value = ''; inp.placeholder = 'CÓDIGO NO VÁLIDO'; sfx('click'); return; } push(); C.load(c); sel = null; prevCfg = null; sfx('part'); changed(); hooks.clase && hooks.clase(C.cfg.clase); renderSub(); render(); return; }
@@ -1217,8 +1218,8 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     const i = presets.findIndex(p => p.name === name), item = { name, cfg: { ...C.cfg } };
     if (i >= 0) presets[i] = item; else presets.push(item); savePresets(); sel = i >= 0 ? i : presets.length - 1; prevCfg = null; sfx('save'); renderSub(); render();
   };
-  const toggle = on => { if (!on) unpv(); el.hidden = !on; document.body.classList.toggle('garage', on); if (!on) sub.hidden = true; else render(); };
-  el.addEventListener('click', e => {
+  const toggle = on => { if (!on) unpv(); el.hidden = !on; document.body.classList.toggle('garage', on); if (!on) sub.hidden = side.hidden = true; else render(); };
+  const onClick = e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset; unpv();
     if (d.x) { toggle(false); return; }
     if (d.tab) { tab = +d.tab; row = 0; sfx('click'); }
@@ -1228,7 +1229,8 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     else if (d.u) undo();
     else if (d.k) { row = Math.max(0, TABS[tab][1].indexOf(d.k)); if (d.v) apply(d.k, d.v); else if (MODULES[d.k].tune) apply(d.k, String(+C.cfg[d.k] + +d.d)); else cyc(d.k, +d.d); }
     render(); if (!sub.hidden && !d.sub) renderSub(); b.blur();
-  });
+  };
+  el.addEventListener('click', onClick); side.addEventListener('click', onClick);
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
     if (e.code === 'KeyG') { toggle(el.hidden); return; }
