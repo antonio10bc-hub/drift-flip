@@ -251,9 +251,9 @@ body:has(#start:not([hidden])) :is(.hud, #tlines, #tflash, #rfl) { visibility: h
 #map #circ h2 { color: var(--ink); background: none; padding: 0; display: block; }
 
 /* ===== Taller (#garage) y Mis Coches (#mycars) ===== */
-#garage { left: max(16px, env(safe-area-inset-left, 0px)); top: 50%; transform: translateY(-50%); pointer-events: auto; font-size: 11px; line-height: 1.4; padding: 12px 14px; width: 410px; height: min(680px, 90vh); overflow: hidden; box-sizing: border-box; }
+#garage { left: max(16px, env(safe-area-inset-left, 0px)); top: 50%; transform: translateY(-50%); pointer-events: auto; font-size: 11px; line-height: 1.4; padding: 12px 14px; width: 410px; height: 90vh; overflow: hidden; box-sizing: border-box; }
 #garage:not([hidden]) { display: flex; flex-direction: column; }
-#garage .bd { flex: 1; min-height: 0; overflow: auto; }
+#garage .bd { flex: 1; min-height: 0; overflow: hidden auto; padding-right: 4px; }
 #garage .hd { display: flex; gap: 6px; align-items: center; margin: 0 0 8px; }
 #garage h2 { font: 400 16px var(--font); color: var(--ink); transform: skewX(-10deg); margin: 0; flex: 1; }
 #garage h2 small { color: var(--grey); }
@@ -292,7 +292,7 @@ body:has(#start:not([hidden])) :is(.hud, #tlines, #tflash, #rfl) { visibility: h
 #garage .lk { color: var(--red) !important; }
 #garage .pr button:first-child { color: var(--red); }
 
-#mycars { right: max(16px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); pointer-events: auto; font-size: 11px; padding: 10px 12px; width: min(440px, calc(100vw - 460px)); max-height: 90vh; overflow: auto; box-sizing: border-box; }
+#mycars { right: max(16px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); pointer-events: auto; font-size: 11px; padding: 10px 12px; width: min(440px, calc(100vw - 460px)); height: 90vh; overflow: hidden auto; box-sizing: border-box; }
 #mycars h2 { font: 400 16px var(--font); color: var(--ink); transform: skewX(-10deg); margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; }
 #mycars button { padding: 3px 8px; }
 #mycars .sv { display: flex; gap: 4px; margin-bottom: 10px; }
@@ -314,7 +314,7 @@ body.touch #garage .r, body.touch #garage .tu { grid-template-columns: 110px 34p
 body.touch #garage .r button, body.touch #garage .tu button { min-height: 30px; }
 body.touch #garage .cl button { min-height: 28px; }
 
-body.touch #mycars { left: 0; right: 0; top: 0; transform: none; width: auto; max-height: 38vh; }
+body.touch #mycars { left: 0; right: 0; top: 0; transform: none; width: auto; height: auto; max-height: 38vh; }
 body.touch #mycars .g { grid-template-columns: repeat(4, 1fr); }
 
 /* ===== Mapa del mundo (src/selector.js) ===== */
@@ -533,3 +533,12 @@ body.replay #rcd, body.replay #rlb, body.replay #rend { display: none; }
 #rp #rpc button:active { transform: translate(3px, 3px); box-shadow: none; }
 #rp #rpc button[data-a="ph"] { background: var(--red); color: #fff; }
 body.photo #rp { display: none; }
+
+/* ===== Scroll de los paneles: solo vertical y con el estilo de la UI (tinta, cuadrado, acento rojo) ===== */
+#garage .bd, #mycars, #circ, #set > div, #map > div { overflow-x: hidden; }
+@supports not selector(::-webkit-scrollbar) { #garage .bd, #mycars, #circ, #set > div, #map > div { scrollbar-width: thin; scrollbar-color: var(--ink) var(--paper); } }   /* Firefox; Chrome usa los ::-webkit- (con scrollbar-color los ignoraría) */
+:is(#garage .bd, #mycars, #circ, #set > div, #map > div)::-webkit-scrollbar { width: 10px; height: 0; }
+:is(#garage .bd, #mycars, #circ, #set > div, #map > div)::-webkit-scrollbar-track { background: var(--paper); border-left: 2px solid var(--ink); }
+:is(#garage .bd, #mycars, #circ, #set > div, #map > div)::-webkit-scrollbar-thumb { background: var(--ink); border: 2px solid var(--paper); box-shadow: inset -2px 0 0 var(--red); }
+:is(#garage .bd, #mycars, #circ, #set > div, #map > div)::-webkit-scrollbar-thumb:hover { background: var(--red); }
+#mycars .c { min-width: 0; }
