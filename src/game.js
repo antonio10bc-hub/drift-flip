@@ -1,4 +1,5 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
+import { t } from './i18n.js';
 import * as THREE from 'three';
 import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, CLASES, CLS_TAG } from './car.js';
 import { makeAudio } from './audio.js';
@@ -1593,7 +1594,7 @@ function drawMini() {
   });
   x.beginPath(); x.moveTo(o, o - 7); x.lineTo(o + 5, o + 5); x.lineTo(o - 5, o + 5); x.closePath(); x.fillStyle = '#f4f4e8'; x.fill(); x.strokeStyle = '#0f0f1b'; x.lineWidth = 2; x.stroke();
   const z = cur ? cur.zone : AIR.on ? AIR.mod.airDistrictOf(S.x, S.z) : districtOf(S.x, S.z), R = N.run;
-  const txt = R ? ZNAME[R.zone] + ' ' + (R.k + 1) + '/' + ZFIRST[R.zone].n + ' · ' + fmtT(simT - R.t0) : ZNAME[z] + ' · RÉCORD ' + fmtT(ZREC[z]);
+  const txt = t(R ? ZNAME[R.zone] + ' ' + (R.k + 1) + '/' + ZFIRST[R.zone].n + ' · ' + fmtT(simT - R.t0) : ZNAME[z] + ' · RÉCORD ' + fmtT(ZREC[z]));
   if (mmT.textContent !== txt) mmT.textContent = txt;
 }
 // mapa completo (Tab): zonas, circuitos, pórticos y tu posición; 1-4 o clic para ir a la entrada de una zona
