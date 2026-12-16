@@ -148,6 +148,8 @@ function sub(A, R) {
   add(x0, ay0, z0, x1, y0, z1); add(x0, y1, z0, x1, ay1, z1);
   return out;
 }
+// suelo: planchas bajas (< 4,5 m) y anchas (> 5 m en ambos lados); en destrucción masiva no se rompen nunca
+const isFloor = a => a[4] - a[1] < 4.5 && Math.min(a[3] - a[0], a[5] - a[2]) > 5;
 const boxA = b => [b.x - b.hw, b.y0 || 0, b.z - b.hd, b.x + b.hw, b.h, b.z + b.hd];
 
 export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBrk }) {
@@ -204,7 +206,7 @@ export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBr
     const cand = GB.range(R[0], R[2], R[3], R[5], qb).slice();
     for (const bx of cand) {
       if (!(bx.st || bx.scar) || bx.off || bx.h <= .05) continue;
-      if (!hit3(boxA(bx), R)) continue;
+      const ab = boxA(bx); if (!hit3(ab, R) || isFloor(ab)) continue;
       if (bx.scar) touched.add(bx.scar);
       bx._cut = true;
     }
@@ -231,6 +233,7 @@ export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBr
         if (hid[k]) continue; const o = k * 6;
         if (!(bb[o] < R[3] && bb[o + 3] > R[0] && bb[o + 1] < R[4] && bb[o + 4] > R[1] && bb[o + 2] < R[5] && bb[o + 5] > R[2])) continue;
         const a = [bb[o], bb[o + 1], bb[o + 2], bb[o + 3], bb[o + 4], bb[o + 5]], e = E[k];
+        if (isFloor(a)) continue;
         setEntry(B, L, k, false); sc.hid.push([L, k]);
         const iv = inter(a, R), va = vol(a);
         if (va > colV) { colV = va; col = e[3]; }
@@ -288,6 +291,7 @@ export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBr
   // choque contra la caja b (estática del mapa o resto de un agujero). c: { x, y, z, vx, vz, t }
   function hit(b, c) {
     const A = boxA(b), sx = A[3] - A[0], sy = A[4] - A[1], sz = A[5] - A[2], V = sx * sy * sz, sp = Math.hypot(c.vx, c.vz);
+    if (isFloor(A)) return null;
     const small = V <= 120 && Math.max(sx, sz) <= 8 && sy <= 14;
     let R, i0 = 0, sg = 1;
     if (small) R = [A[0] - .15, A[1] - .15, A[2] - .15, A[3] + .15, A[4] + .15, A[5] + .15];
