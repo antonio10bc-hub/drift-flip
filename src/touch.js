@@ -23,7 +23,7 @@ function mobile() {
   // solo se conduce sin menús abiertos (taller, mapa, ajustes, foto, repetición, selector…)
   const free = () => ['start', 'sel', 'selopt', 'garage', 'map', 'set', 'ph', 'circ'].every(i => !$(i) || $(i).hidden) && !document.body.classList.contains('replay');
   let id = null, ox = 0, oy = 0, cx = 0, cy = 0, pts = [], cool = 0, upT = -1e9, upX = 0, upY = 0, hb2 = null;
-  const show = () => { ring.style.transform = `translate(${ox}px,${oy}px)`; const k = 56 / R; knob.style.transform = `translate(${Math.max(-R, Math.min(R, cx - ox)) * k}px,${Math.max(-R, Math.min(R, cy - oy)) * k}px)`;   // la bola no se sale del aro };
+  const show = () => { ring.style.transform = `translate(${ox}px,${oy}px)`; const k = 56 / R; knob.style.transform = `translate(${Math.max(-R, Math.min(R, cx - ox)) * k}px,${Math.max(-R, Math.min(R, cy - oy)) * k}px)`;   /* la bola no se sale del aro */ };
   const release = () => { id = null; JOY.on = false; JOY.x = 0; for (const c in held) hold(c, false); ring.hidden = true; pts = []; };
   const steer = () => {
     let dx = cx - ox, dy = cy - oy;
