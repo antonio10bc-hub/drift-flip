@@ -1,9 +1,10 @@
 // Drift Flip · Repetición (últimos 10 s con cámaras de cine, L) y exportación a vídeo (V).
-export function createReplay({ REC, FXL, canvas, camera, sky, post, pressed, V, clamp, rnd, TAU, groundH, camNear, segHit, pullIn, clearParts, spawn, skSet, ZERO, getBrk, worldSnap, applyWorld, getCarNodes, tailSet, TAIL_BRK, chuteVis, getS, getSimT, addSimT, AU, homeLook, setLook, resetFilt, syncPrevPose, $ }) {
+export function createReplay({ REC, FXL, canvas, camera, sky, post, pressed, V, clamp, rnd, TAU, groundH, camNear, segHit, pullIn, clearParts, spawn, frac, skSet, ZERO, getBrk, worldSnap, applyWorld, getCarNodes, tailSet, TAIL_BRK, chuteVis, getS, getSimT, addSimT, AU, homeLook, setLook, resetFilt, syncPrevPose, $ }) {
   let RP = null, VREC = null;
 
   function fxPlay(e, on = true) {
     if (e[1] === 'p') { if (on) spawn(e[2], e[3], e[4].clone(), e[5], e[6], e[7]); }
+    else if (e[1] === 'd') { if (on) frac(e[2], e[3], { ...e[4], rec: false }); }   // trozos rígidos (misma semilla: salen igual)
     else if (e[1] === 's') skSet(e[2], on ? e[3] : ZERO);
     else if (e[1] === 'c' || e[1] === 'C') { const b = (e[1] === 'c') === on; e[2].broken = b; e[2].g.visible = !b; }
     else {
@@ -125,7 +126,7 @@ export function createReplay({ REC, FXL, canvas, camera, sky, post, pressed, V, 
   function toggleReplay() {
     if (RP) {
       stopVideo(true); clearParts();
-      for (let i = RP.fi; i < FXL.length; i++) if (FXL.at(i)[1] !== 'p') fxPlay(FXL.at(i));
+      for (let i = RP.fi; i < FXL.length; i++) if (FXL.at(i)[1] !== 'p' && FXL.at(i)[1] !== 'd') fxPlay(FXL.at(i));
       RP = null; resetFilt(); setLook(homeLook()); AU.sfx('replayOut');
       document.body.classList.remove('replay'); $('rp').hidden = true;
       for (const k in pressed) pressed[k] = false;

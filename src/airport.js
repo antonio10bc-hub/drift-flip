@@ -655,9 +655,9 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
     B.box(w, h, rnd(30, 60), north ? new THREE.Color(v, v + .02, v + .07).getHex() : new THREE.Color(v * .8, v + .04, v * .8).getHex(), Math.sin(a) * r, h / 2, Math.cos(a) * r, -a, false);
   }
 
-  for (const m of B.meshes(M)) world.add(m);
+  for (const m of B.statMeshes(M)) world.add(m);
   const brkApi = makeBrkApi(BR, list, M, world);
-  return { M, brk: brkApi, anchors, cones, spawn, pieces };
+  return { M, brk: brkApi, stat: B, anchors, cones, spawn, pieces };
 }
 
 // ===================== LOCURA DE LAS PISTAS: EL AVIÓN DE CARGA QUE DESPEGA =====================

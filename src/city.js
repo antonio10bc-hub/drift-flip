@@ -568,10 +568,10 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const water = new THREE.Mesh(new THREE.PlaneGeometry(2240, 820), new THREE.MeshToonMaterial({ color: 0x2f78a8, gradientMap: grad }));
   water.rotation.x = -Math.PI / 2; water.position.set(0, .05, -283 - 410); scene.add(water);
 
-  for (const m of B.meshes(M)) world.add(m);
+  for (const m of B.statMeshes(M)) world.add(m);
   const win = new THREE.Mesh(Batch.geo(WB.g), M.win); win.visible = false; world.add(win);
   const brkApi = makeBrkApi(BR, list, M, world);
-  return { M, brk: brkApi, anchors, cones, spawn, pieces, win, water };
+  return { M, brk: brkApi, stat: B, anchors, cones, spawn, pieces, win, water };
 }
 
 // ---------- tráfico ligero: coches lentos que rodean la ciudad, se paran ante el jugador y la grúa sirve de rampa ----------
@@ -638,6 +638,7 @@ export function makeTraffic({ world, boxes, surfs, rails, M, blip, mkCar, seedAt
   function update(dt, S) {
     for (const ln of lanes) for (let k = 0; k < ln.cars.length; k++) {
       const c = ln.cars[k], lead = ln.cars[(k + 1) % ln.cars.length], L = ln.p.len;
+      if (c.fly) { flyStep(c, dt, S); continue; }
       const q = pathAt(ln.p, c.s), fx = Math.sin(q.yaw), fz = Math.cos(q.yaw);
       let tgt = c.vmax;
       // frena si el jugador está delante en su carril (o encima/al lado, para no atravesarlo)
@@ -671,5 +672,20 @@ export function makeTraffic({ world, boxes, surfs, rails, M, blip, mkCar, seedAt
       }
     }
   }
-  return { update, cars };
+  // destrucción masiva: el vehículo sale volando dando vueltas, sin colisión, y a los 10 s vuelve a su carril (si no estás cerca)
+  const parts = c => [c.box, c.cab, c.surf, c.rail].filter(Boolean);
+  function smash(c, S) {
+    if (c.fly) return false;
+    c.fly = { vx: S.vx * .75 + rnd(-3, 3), vy: rnd(8, 12), vz: S.vz * .75 + rnd(-3, 3), rx: rnd(-6, 6), rz: rnd(-6, 6), t: 0 };
+    for (const o of parts(c)) o.off = true; c.v = 0; return true;
+  }
+  function flyStep(c, dt, S) {
+    const f = c.fly, g = c.g; f.t += dt;
+    if (dt > 0) {
+      f.vy -= 26 * dt; g.position.x += f.vx * dt; g.position.y = Math.max(0, g.position.y + f.vy * dt); g.position.z += f.vz * dt;
+      if (g.position.y > 0) { g.rotation.x += f.rx * dt; g.rotation.z += f.rz * dt; } else { f.vx *= .9; f.vz *= .9; f.vy = Math.abs(f.vy) > 4 ? -f.vy * .3 : 0; f.rx *= .8; f.rz *= .8; }
+    }
+    if (f.t > 10 && (!S || Math.hypot(S.x - c.box.x, S.z - c.box.z) > 14)) { c.fly = null; g.position.y = 0; g.rotation.set(0, g.rotation.y, 0); for (const o of parts(c)) o.off = false; }
+  }
+  return { update, cars, smash };
 }

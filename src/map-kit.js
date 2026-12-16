@@ -12,7 +12,7 @@ export class Batch {
   constructor() { this.b = []; this.h = []; this.g = []; }
   // caja de tamaño w×h×d con centro en (x,y,z), girada ry en Y; hull = contorno de tinta, glow = sin sombreado
   box(w, h, d, c, x, y, z, ry = 0, hull = true, glow = false) {
-    (glow ? this.g : this.b).push([w, h, d, c, x, y, z, ry]);
+    (glow ? this.g : this.b).push([w, h, d, c, x, y, z, ry, hull ? this.h.length : -1]);   // [8]: índice de su contorno (para recortarlo en la destrucción masiva)
     if (hull) this.h.push([w + .09, h + .09, d + .09, 0, x, y, z, ry]);
   }
   static geo(list, color = true) {
@@ -41,6 +41,14 @@ export class Batch {
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.computeBoundingSphere();
     return g;
+  }
+  // como meshes(), pero recuerda qué geometría es cada lista: la destrucción masiva esconde cajas sueltas del lote (agujeros)
+  statMeshes(M) {
+    const geo = { b: null, h: null, g: null }, out = [];
+    if (this.b.length) { const m = new THREE.Mesh(geo.b = Batch.geo(this.b), M.toon); out.push(m); }
+    if (this.h.length) { const m = new THREE.Mesh(geo.h = Batch.geo(this.h, false), M.hull); out.push(m); }
+    if (this.g.length) { const m = new THREE.Mesh(geo.g = Batch.geo(this.g), M.glow); out.push(m); }
+    this.geo = geo; return out;
   }
   meshes(M) {   // devuelve [cuerpo, contorno, brillo] (los vacíos se omiten)
     const out = [];
@@ -73,6 +81,8 @@ export function makeBrkApi(BR, list, M, world) {
   return {
     list,
     smash(o) { o.broken = true; setRange(o, false); },
+    // sus cajas tal cual (para partirlo en trozos): { w, h, d, c, x, y, z, ry }
+    parts(o) { return [...BR.b.slice(o.st[0], o.en[0]), ...BR.g.slice(o.st[2], o.en[2])].map(e => ({ w: e[0], h: e[1], d: e[2], c: e[3], x: e[4], y: e[5], z: e[6], ry: e[7] || 0 })); },
     fix(o) { if (o.broken) { o.broken = false; setRange(o, true); } },
     restore() {
       for (const g of geos) g.attributes.position.clearUpdateRanges();
