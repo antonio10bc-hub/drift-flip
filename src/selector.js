@@ -205,9 +205,9 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   function enter() { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } if (!st.onEnter?.(I)) confirm(); }   // ENTRAR: un sitio con modos los abre (onEnter); si no, a jugar
   function confirm(cls = null) { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } st.go = { t: 0, id: I.id, cls }; }   // cls: copa de una clase (tarjetas de modo)
   // ---------- islitas de modos: al ENTRAR en un sitio, 5 islitas en arco por detrás de la isla, cada una con el coche de su clase en holograma ----------
-  const ilt = [], ITH = .24, ISP = .13, ISH = -.05, IH = 5, padG = new THREE.CylinderGeometry(1, 1.25, .5, 6), iHold = new THREE.Group();   // ISH: el arco, un poco girado hacia la izquierda
+  const ilt = [], ITH = .24, ISP = .13, ISH = -.035, IH = 5, padG = new THREE.CylinderGeometry(1, 1.25, .5, 6), iHold = new THREE.Group();   // ISH: el arco, un poco girado hacia la izquierda
   const iClr = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
-  iClr.frustumCulled = false; iClr.renderOrder = 19; iClr.onBeforeRender = r => r.clearDepth(); iHold.add(iClr);   // borra la profundidad justo antes de las islitas
+  iClr.frustumCulled = false; iClr.renderOrder = 19; iClr.onBeforeRender = r => { r.state.buffers.depth.setMask(true); r.clearDepth(); }; iHold.add(iClr);   // borra la profundidad justo antes de las islitas
   function setIslets(list) {   // list: [{ obj (coche, Object3D), acc (color) }] o null para quitarlas
     for (const o of ilt) { o.g.removeFromParent(); o.g.traverse(m => { if (m.geometry && m.geometry !== padG && m.geometry !== BOX) m.geometry.dispose(); }); }
     ilt.length = 0; iHold.removeFromParent(); if (!list) return;
