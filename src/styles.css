@@ -617,17 +617,11 @@ body.touch #qk { display: none; }
 /* ===== Modo foto vertical: visor 9:16 en el centro; fuera se oscurece (es lo que se recorta) ===== */
 #ph .vf { display: none; position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); aspect-ratio: 9 / 16; max-width: 100%; box-shadow: 0 0 0 100vmax rgba(15, 15, 27, .62); outline: 3px solid #fff; outline-offset: -3px; pointer-events: none; }
 #ph.vert .vf { display: block; }
-/* ===== ENTRAR en un circuito (#selopt): 6 tarjetas de modo colgadas de la isla con líneas (gran premio + copa por clase) ===== */
+/* ===== ENTRAR en un circuito (#selopt): islitas holográficas con el coche de cada clase y tarjetas de modo (gran premio + copa por clase) ===== */
 /* tarjetas inclinadas como el póster; el coche (tira de 10 fotogramas sin fondo) se sale de su casilla: idle suave, y al señalarla rueda, se adelanta y suelta estelas y chispas */
 #selopt { position: fixed; inset: 0; z-index: 7; pointer-events: none; font-family: var(--font); color: var(--ink); }
 #selopt[hidden] { display: none; }
-#selopt svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-#selopt path { fill: none; stroke-linejoin: miter; stroke-linecap: square; }
-#selopt .lw { stroke: #fff; stroke-width: 8; }
-#selopt .li { stroke: var(--ink); stroke-width: 4; }
-#selopt.in path { animation: optLn .45s ease-out both; }
 #selopt.out { opacity: 0; transition: opacity .25s; }
-@keyframes optLn { from { stroke-dasharray: 0 4000; } to { stroke-dasharray: 4000 0; } }
 #selopt button { --h: clamp(44px, 7vh, 62px); position: absolute; display: flex; align-items: center; gap: 10px; height: var(--h); padding: 0 14px 0 calc(var(--h) * 2.4); pointer-events: auto; cursor: pointer;
   font: 400 14px/1 var(--font); color: var(--ink); text-align: left; background: #fff; border: 3px solid var(--ink); transform: skewX(-9deg); box-shadow: 4px 4px 0 var(--ink); transition: transform .12s ease-out, box-shadow .12s ease-out, background-color .12s; }
 #selopt.in button { animation: optIn .38s cubic-bezier(.2, 1.4, .4, 1) var(--d) both; }
@@ -666,4 +660,18 @@ body.touch #qk { display: none; }
 #selopt.cmp b { font-size: 10px; white-space: normal; line-height: 1.05; }
 #selopt.cmp .md { width: 11px; height: 11px; margin: 0; }
 #selopt.cmp .md::before { display: none; }
+/* PRUEBA de propuestas (?prop=1..5) */
+#selopt .ptag { position: absolute; left: 50%; top: 10px; translate: -50% 0; margin: 0; padding: 6px 12px; background: var(--ink); color: #fff; font-size: 11px; letter-spacing: .12em; pointer-events: none; }
+#selopt.p2 button { transition: none; }
+#selopt.p2 button:not(.hl) { opacity: .88; }
+#selopt.p2 button.hl { z-index: 2; }
+#selopt.p3 button.hl { transform: skewX(-9deg) translateY(-14px); }
+#selopt.p4 button:not(.hl) { display: none; }
+#selopt.p4 button.hl { --h: 74px; transform: skewX(-9deg); }
+#selopt.p4 button.hl b { font-size: 22px; }
+#selopt.p4 button.hl small { font-size: 11px; }
+#sel.p4 .card .desc { display: none; }
+#sel.p4 .card .stats { visibility: hidden; height: 92px; }
+#selopt.p3 button, #selopt.p5 button { transition: left .18s ease-out, width .18s ease-out, transform .15s ease-out, box-shadow .15s, background-color .12s; }
+#selopt.p3 button.hl small { display: block; }
 @media (prefers-reduced-motion: reduce) { #selopt .car img, #selopt .sp, #selopt .fx, #selopt path, #selopt button { animation: none !important; } }

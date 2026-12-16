@@ -174,17 +174,22 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   const SKYFX = makeSkyFx({ root, bx, dyn, bake, BOX, glow, camera, sky });   // cielo del sitio, lo que vuela y el cartel del récord (src/skyfx.js)
   const _b = new THREE.Vector3(), _o = new THREE.Vector3(), _l = new THREE.Vector3(), _t = new THREE.Vector3();
   // ---------- estado, cámara y controles ----------
-  const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 30, 200), look: new THREE.Vector3(), onPick: null, onBack: null, card: null, back: false, opt: false, onEnter: null, onOptKey: null, sp: new THREE.Vector3(), px: { h: {}, c: {} } };   // opt: dentro de un sitio, con sus modos colgando de la isla
+  const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 30, 200), look: new THREE.Vector3(), onPick: null, onBack: null, card: null, back: false, opt: false, onEnter: null, onOptKey: null, sp: new THREE.Vector3(), px: { h: {}, c: {} }, ipx: [], optHl: 0 };   // opt: dentro de un sitio, con sus modos colgando de la isla
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   function hitAt(cx, cy) {   // el globo tapa los dioramas de detrás
     ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
     const h = ray.intersectObjects([...isl.map(s => s.hit), globe.userData.hit], false)[0]; return h && h.object.userData.i !== undefined ? h.object.userData.i : -1;
   }
-  addEventListener('pointermove', e => { if (st.on && !st.go) st.hov = hitAt(e.clientX, e.clientY); });
+  function isletAt(cx, cy) {   // dentro de un sitio: -1 nada, 0 la isla (gran premio), 1..5 las islitas de cada clase
+    ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+    const h = ray.intersectObjects([...ilt.map(o => o.hit), isl[st.i].hit], false)[0]; if (!h) return -1;
+    return h.object.userData.ilt != null ? h.object.userData.ilt + 1 : 0;
+  }
+  addEventListener('pointermove', e => { if (!st.on || st.go) return; if (st.opt) { const k = isletAt(e.clientX, e.clientY); if (k >= 0) st.onOptHover?.(k); document.body.style.cursor = k >= 0 ? 'pointer' : ''; return; } st.hov = hitAt(e.clientX, e.clientY); });
   addEventListener('pointerdown', e => {
     if (!st.on || st.go || e.target.closest?.('#sel .card, #sel button, #sel .hint, #selopt button')) return;
     const i = hitAt(e.clientX, e.clientY);
-    if (st.opt) { if (i >= 0 && i !== st.i) select(i); else st.onOptBack?.(); return; }   // dentro de un sitio: tocar fuera de las tarjetas vuelve (u otro sitio, va a él)
+    if (st.opt) { const k = isletAt(e.clientX, e.clientY); if (k >= 0) st.onOptPick?.(k); else if (i >= 0 && i !== st.i) select(i); else st.onOptBack?.(); return; }   // dentro de un sitio: tocar fuera de las tarjetas vuelve (u otro sitio, va a él)
     if (i < 0) return;
     if (i === st.i) enter(); else select(i);
   });
@@ -196,9 +201,27 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     else if (e.code === 'Enter' || e.code === 'Space') { enter(); e.preventDefault(); }
     else if (e.code === 'Escape' && st.back) { st.onBack?.(); }
   });
-  function select(i) { st.opt = false; st.i = i; st.card?.(isl[i].I, i); }
+  function select(i) { st.opt = false; setIslets(null); st.i = i; st.card?.(isl[i].I, i); }
   function enter() { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } if (!st.onEnter?.(I)) confirm(); }   // ENTRAR: un sitio con modos los abre (onEnter); si no, a jugar
   function confirm(cls = null) { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } st.go = { t: 0, id: I.id, cls }; }   // cls: copa de una clase (tarjetas de modo)
+  // ---------- islitas de modos: al ENTRAR en un sitio, 5 islitas en arco por detrás de la isla, cada una con el coche de su clase en holograma ----------
+  const ilt = [], ISR = 13, padG = new THREE.CylinderGeometry(1, 1.25, .5, 6);
+  function setIslets(list) {   // list: [{ obj (coche, Object3D), acc (color) }] o null para quitarlas
+    for (const o of ilt) { o.g.removeFromParent(); o.g.traverse(m => { if (m.geometry && m.geometry !== padG && m.geometry !== BOX) m.geometry.dispose(); }); }
+    ilt.length = 0; if (!list) return;
+    const cur = isl[st.i];
+    list.forEach((it, k) => {
+      const a = (k - (list.length - 1) / 2) * 0.5, x = Math.sin(a) * ISR * 1.15, z = -Math.cos(a) * ISR, g = new THREE.Group();
+      g.position.set(x, -(x * x + z * z) / (2 * GR) - 1, z); cur.g.add(g);
+      const pad = new THREE.Mesh(padG, new THREE.MeshBasicMaterial({ color: it.acc, transparent: true, opacity: .55, depthWrite: false })); pad.scale.set(2.2, 1, 2.2); g.add(pad);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.9, .12, 4, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); ring.rotation.x = Math.PI / 2; ring.position.y = .3; g.add(ring);
+      const body = new THREE.Group(); body.visible = false; g.add(body);
+      const car = it.obj; car.scale.setScalar(1.4); car.position.y = -3.4; body.add(car); bake(body, {});
+      const holo = makeHolo(body, g, it.acc);
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(7, 9, 7), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 4; hit.userData.ilt = k; g.add(hit);
+      ilt.push({ g, body, holo, hit, t: -k * .09, sc: 0 });
+    });
+  }
   // giro del globo que pone el punto (lat, lon) delante y un poco arriba (encima de la tarjeta)
   const TLAT = V.tlat * D2R, qx = new THREE.Quaternion(), qy = new THREE.Quaternion(), qs = new THREE.Quaternion(), qT = new THREE.Quaternion(), XA = new THREE.Vector3(1, 0, 0), YA = new THREE.Vector3(0, 1, 0);
   const faceQ = (I, sway) => { qy.setFromAxisAngle(YA, -I.lon * D2R + sway); qx.setFromAxisAngle(XA, I.lat * D2R - TLAT); return qT.copy(qx).multiply(qy); };
@@ -233,7 +256,15 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     // desplazamiento en pantalla (sin mover la cámara ni cambiar la perspectiva); al confirmar vuelve al centro para el zoom
     camera.updateProjectionMatrix(); { const off = offNow(), gk = st.go ? 1 - ease(Math.min(1, st.go.t / .9)) : 1, E = camera.projectionMatrix.elements; E[8] = -off[0] * 2 * gk; E[9] = off[1] * 2 * gk; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
     sky.position.copy(camera.position);
+    for (let k = 0; k < ilt.length; k++) {   // islitas: aparecen una tras otra; la señalada crece
+      const o = ilt[k]; o.t += dt; o.holo.step(o.t > 0, Math.max(0, o.t), dt, t + k);
+      const tg = (st.optHl === k + 1 ? 1.3 : 1) * ease(clamp(o.t / .35, 0, 1)); o.sc += (tg - o.sc) * Math.min(1, dt * 12); o.g.scale.setScalar(Math.max(.001, o.sc));
+    }
     camera.updateMatrixWorld(); st.sp.copy(wp).addScaledVector(nrm, 5).project(camera);   // punto de la isla en pantalla
+    st.ipx.length = ilt.length + 1; for (let k = 0; k <= ilt.length; k++) {   // dónde caen en pantalla la isla (0) y cada islita (encima de su coche)
+      const g = k ? ilt[k - 1].g : cur.g; _o.set(0, k ? 7 : -1, 0); g.localToWorld(_o).project(camera);
+      st.ipx[k] = { x: (_o.x + 1) / 2 * innerWidth, y: (1 - _o.y) / 2 * innerHeight };
+    }
     if (st.opt) {   // de dónde salen las líneas de los modos: lo más alto de la maqueta (la torre, la montaña, el árbol…), que gira con ella
       if (!cur.top) { cur.top = new THREE.Vector3(0, -1e9, 0); const m = new THREE.Matrix4(); cur.body.traverse(o => { const a = o.geometry?.attributes?.position; if (!o.isMesh || !a) return; m.identity(); for (let q = o; q && q !== cur.body; q = q.parent) { q.updateMatrix(); m.premultiply(q.matrix); } for (let j = 0; j < a.count; j++) { _t.fromBufferAttribute(a, j).applyMatrix4(m); if (_t.y > cur.top.y) cur.top.copy(_t); } }); }
       cur.body.updateMatrixWorld(true); _o.copy(cur.top).applyMatrix4(cur.body.matrixWorld).project(camera);
@@ -247,7 +278,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     open(id, { back = false } = {}) { st.on = true; st.back = back; root.visible = true; st.go = null; const i = ISLANDS.findIndex(I => I.id === id); for (const s of isl) s.popT = 0; select(i >= 0 ? i : 0); st.cam.set(0, 40, 210); st.look.copy(LOOK); globe.quaternion.copy(faceQ(isl[st.i].I, 1.2)); },
     close() { st.on = false; root.visible = false; st.hov = -1; },
     step, select, confirm, enter, setSign: SKYFX.setSign,
-    get opt() { return st.opt; }, set opt(v) { st.opt = v; }, set onEnter(f) { st.onEnter = f; }, set onOptKey(f) { st.onOptKey = f; }, set onOptBack(f) { st.onOptBack = f; },
+    get opt() { return st.opt; }, set opt(v) { st.opt = v; }, set onEnter(f) { st.onEnter = f; }, set onOptKey(f) { st.onOptKey = f; }, set onOptBack(f) { st.onOptBack = f; }, set onOptPick(f) { st.onOptPick = f; }, set onOptHover(f) { st.onOptHover = f; }, set optHl(k) { st.optHl = k; }, get islePx() { return st.ipx; }, setIslets,
     get anchorPx() { return st.px; },
     get sitePx() { return { x: (st.sp.x + 1) / 2 * innerWidth, y: (1 - st.sp.y) / 2 * innerHeight }; },
     set onPick(f) { st.onPick = f; }, set onBack(f) { st.onBack = f; }, set card(f) { st.card = f; },

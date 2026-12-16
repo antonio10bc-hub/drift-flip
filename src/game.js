@@ -2445,58 +2445,70 @@ function fitSel() {
 addEventListener('resize', fitSel);
 // ---- ENTRAR en un circuito: un poco de zoom y de la isla salen 6 líneas, cada una a una tarjeta de modo:
 // el gran premio (tu coche) y la copa de cada clase. Tarjeta = coche renderizado que se sale de su casilla (idle; acelera al señalarla), nombre, récord e icono de medalla
-const optEl = $('selopt'), optBox = optEl.querySelector('.oc'), optHint = selEl.querySelector('.hint .ek');
-const optPath = optEl.querySelectorAll('svg path');
+const optEl = $('selopt'), optBox = optEl.querySelector('.oc'), optHint = selEl.querySelector('.hint .ek'), optTag = optEl.querySelector('.ptag');
 let optSel = 0;
+// PRUEBA: 5 propuestas de UI para los modos (?prop=1..5; dentro de un sitio, P cambia de una a otra). Todas con las 5 islitas holográficas de los coches
+const PROPS = ['TARJETAS VOLANDO', 'ETIQUETAS SOBRE CADA ISLA', 'CARRUSEL ABAJO', 'FICHA EN EL PÓSTER', 'LISTA LATERAL'];
+let PROP = clamp(+(new URLSearchParams(location.search).get('prop')) || 1, 1, 5);
+const CLS_ACC = { deportivo: 0xff8a30, truck: 0xe0483a, rally: 0x3a9ae0, clasico: 0xf2d27a, rarezas: 0xff4ac0 };
+function setProp(n) { PROP = n; for (let k = 1; k <= 5; k++) optEl.classList.toggle('p' + k, k === n); selEl.classList.toggle('p4', n === 4 && SEL.opt); optTag.textContent = 'PROPUESTA ' + n + '/5 · ' + PROPS[n - 1] + ' · P CAMBIA'; }
 function optCard(cls, name, sub, rec, img) { const m = rec.medal; return `<button data-opt="${cls}"><s class="sp"></s><s class="fx"></s><u class="car"><img alt="" src="${img}"></u><span><b>${name}</b><small>${sub}</small></span><i class="md${m ? '' : ' no'}"${m ? ` style="--mc:${MEDAL_C[m]}"` : ''}></i></button>`; }
 function openOpt(I) {
   const def = CIRCUIT_BY_ID[I.id]; if (!def) return false;
   const g = RACE.rec[I.id] || {}, best = r => r.total != null ? 'MEJOR ' + fmtT(r.total) : null;
   optBox.innerHTML = optCard('', 'GRAN PREMIO', best(g) || 'TU COCHE · ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), g, clsThumb(CAR.cfg.clase))
     + Object.keys(CLASES).map(cl => { const r = RACE.rec[I.id + '|' + cl] || {}; return optCard(cl, CLASES[cl].label, 'COPA · ' + (best(r) || CLS_TAG[cl]), r, clsThumb(cl)); }).join('');
-  SEL.opt = true; SEL.setSign(null); optEl.classList.remove('in', 'out'); optEl.hidden = false; selEl.classList.add('opt');
+  SEL.opt = true; SEL.setSign(null);
+  SEL.setIslets(Object.keys(CLASES).map(cl => ({ obj: makeCar(part, { cfg: CAR.cfg.clase === cl ? CAR.cfg : CLSCAR[cl] || { clase: cl, ...CLASES[cl].base }, persist: false }).car, acc: CLS_ACC[cl] || 0xffffff })));
+  optEl.classList.remove('in', 'out'); optEl.hidden = false; selEl.classList.add('opt'); setProp(PROP);
   selEl.querySelector('[data-s=go]').textContent = 'JUGAR'; optHint.textContent = 'JUGAR'; optHl(0); layoutOpt(); void optEl.offsetWidth; optEl.classList.add('in'); AU.sfx('ui', 'open');
   return true;
 }
-function closeOpt() { SEL.select(SEL.index); AU.sfx('ui', 'close'); }   // vuelve al póster del sitio (y su cartel)
-function optHl(k) { optSel = k; [...optBox.children].forEach((b, j) => b.classList.toggle('hl', j === k)); }
-function optGo(k) { const b = optBox.children[k]; if (!b) return; optEl.classList.add('out'); SEL.confirm(b.dataset.opt || null); }
-function layoutOpt() {   // columnas a izquierda y derecha de la isla, escalonadas (las de arriba más abiertas), en el hueco libre que deja el póster
+function closeOpt() { selEl.classList.remove('p4'); SEL.select(SEL.index); AU.sfx('ui', 'close'); }   // vuelve al póster del sitio (y su cartel); quita las islitas
+function optHl(k) { optSel = k; SEL.optHl = k; [...optBox.children].forEach((b, j) => b.classList.toggle('hl', j === k)); }
+function optGo(k) { const b = optBox.children[k]; if (!b) return; optEl.classList.add('out'); selEl.classList.remove('p4'); SEL.confirm(b.dataset.opt || null); }
+function layoutOpt() {
   const bs = optBox.children; if (!bs.length) return;
-  const W = innerWidth, H = innerHeight, p = SEL.sitePx, pr = selEl.querySelector('.card').getBoundingClientRect(), tall = W < H;
+  const W = innerWidth, H = innerHeight, p = SEL.sitePx, pr = selEl.querySelector('.card').getBoundingClientRect(), tall = W < H, ip = SEL.islePx, f = n => n.toFixed(1);
   const x0 = tall ? 8 : pr.right * .8 + 12, x1 = W - 10, y0 = tall ? 116 : 64, y1 = tall ? pr.top - 10 : H - 64;
-  const gap = tall ? 16 : 150, cw = Math.min(340, (x1 - x0 - gap) / 2), cmp = cw < 236; optEl.classList.toggle('cmp', cmp);
-  const ch = bs[0].offsetHeight, vg = cmp ? 12 : 18, st = cmp ? 0 : 16, colH = 3 * ch + 2 * vg;
-  const lx = clamp(p.x - gap / 2 - cw, x0 + st * 2, Math.max(x0 + st * 2, x1 - 2 * cw - gap)), rx = clamp(p.x + gap / 2, lx + cw + gap, x1 - cw - st * 2);
-  const T = SEL.anchorPx.h.x != null ? SEL.anchorPx.h : p, C = SEL.anchorPx.c.x != null ? SEL.anchorPx.c : p;   // lo más alto de la maqueta (y su eje, que no gira): las tarjetas quedan por encima
-  const ty = clamp(Math.min(p.y - (tall ? 30 : 60), C.y - 40) - colH, y0, Math.max(y0, y1 - colH));
-  // líneas negras: salen de lo más alto de la maqueta (la torre, la montaña, el árbol…) y van a cada tarjeta
-  const f = n => n.toFixed(1);
-  let d = '';
-  for (let k = 0; k < bs.length; k++) {
-    const L = k < 3, r = k % 3, b = bs[k], x = (L ? lx : rx) + (2 - r) * st * (L ? -1 : 1), y = ty + r * (ch + vg);
-    b.style.cssText = `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${cw.toFixed(1)}px;--d:${(k * .05).toFixed(2)}s;--dx:${L ? 40 : -40}px`;
-    const ex = L ? x + cw - ch * .08 : x + ch * .08, ey = y + ch / 2, kx = ex + (L ? 24 : -24);
-    d += `M${f(T.x)} ${f(T.y)}L${f(kx)} ${f(ey)}L${f(ex)} ${f(ey)}`;
+  const put = (b, k, x, y, w, extra = '') => { b.style.cssText = `left:${f(x)}px;top:${f(y)}px;width:${f(w)}px;--d:${(k * .05).toFixed(2)}s;${extra}`; };
+  if (PROP === 1) {   // 1 · tarjetas volando en dos columnas a los lados de la isla
+    const gap = tall ? 16 : 150, cw = Math.min(340, (x1 - x0 - gap) / 2), cmp = cw < 236; optEl.classList.toggle('cmp', cmp);
+    const ch = bs[0].offsetHeight, vg = cmp ? 12 : 18, st = cmp ? 0 : 16, colH = 3 * ch + 2 * vg;
+    const lx = clamp(p.x - gap / 2 - cw, x0 + st * 2, Math.max(x0 + st * 2, x1 - 2 * cw - gap)), rx = clamp(p.x + gap / 2, lx + cw + gap, x1 - cw - st * 2);
+    const ty = clamp(p.y - colH - (tall ? 30 : 160), y0, Math.max(y0, y1 - colH));
+    for (let k = 0; k < bs.length; k++) { const L = k < 3, r = k % 3; put(bs[k], k, (L ? lx : rx) + (2 - r) * st * (L ? -1 : 1), ty + r * (ch + vg), cw, `--dx:${L ? 40 : -40}px`); }
+  } else if (PROP === 2) {   // 2 · una etiqueta pequeña encima de cada islita (y la del gran premio encima de la isla), siguiéndolas
+    optEl.classList.add('cmp');
+    for (let k = 0; k < bs.length; k++) { const q = ip[k] || p, w = k === optSel ? 200 : 150; put(bs[k], k, q.x - w / 2, k ? q.y - bs[k].offsetHeight - 6 : q.y + 10, w, '--dx:0px'); }   // el gran premio, debajo de la isla
+  } else if (PROP === 3) {   // 3 · carrusel: fila de 6 tarjetas abajo, a la derecha del póster
+    const gx = 10, n = bs.length, u = (x1 - x0 - gx * (n - 1)) / (n + 1.4); optEl.classList.toggle('cmp', true);   // la señalada, más ancha
+    const ch = bs[0].offsetHeight, y = tall ? y0 : H - ch - 70; let x = x0;
+    for (let k = 0; k < n; k++) { const w = k === optSel ? u * 2.4 : u; put(bs[k], k, x, y, w, '--dx:0px'); x += w + gx; }
+  } else if (PROP === 4) {   // 4 · ficha en el póster: solo la señalada, grande, encima de los botones; ◀ ▶ cambian de modo
+    optEl.classList.remove('cmp'); const row = selEl.querySelector('.card .row').getBoundingClientRect();
+    for (let k = 0; k < bs.length; k++) put(bs[k], k, row.left + 6, row.top - bs[k].offsetHeight - 26, row.width - 10, '--dx:-40px');
+  } else {   // 5 · lista lateral a la derecha, de arriba abajo; la señalada sale hacia la izquierda
+    optEl.classList.remove('cmp'); const cw = Math.min(330, W * .26), ch = bs[0].offsetHeight, vg = 14, tot = bs.length * ch + (bs.length - 1) * vg, ty = clamp((H - tot) / 2, y0, H);
+    for (let k = 0; k < bs.length; k++) put(bs[k], k, W - cw - 24 - (k === optSel ? 26 : 0), ty + k * (ch + vg), cw, '--dx:-60px');
   }
-  for (const pa of optPath) pa.setAttribute('d', d);
 }
 optBox.addEventListener('pointerover', e => { const b = e.target.closest('[data-opt]'); if (b) optHl([...optBox.children].indexOf(b)); });
 optBox.addEventListener('click', e => { const b = e.target.closest('[data-opt]'); if (!b) return; e.stopPropagation(); b.blur(); optGo([...optBox.children].indexOf(b)); });
-SEL.onEnter = openOpt; SEL.onOptBack = closeOpt;
-SEL.onOptKey = e => {   // dentro del sitio: ↑↓ dentro de la columna, ←→ de columna, ENTER elige, ESC/RETROCESO vuelve
-  const c = e.code, col = optSel < 3 ? 0 : 1, r = optSel % 3;
+SEL.onEnter = openOpt; SEL.onOptBack = closeOpt; SEL.onOptPick = k => { optHl(k); optGo(k); }; SEL.onOptHover = k => { if (k !== optSel) optHl(k); };
+SEL.onOptKey = e => {   // dentro del sitio: ←→ ↑↓ recorren gran premio e islitas, ENTER juega, ESC/RETROCESO vuelve, P cambia de propuesta
+  const c = e.code, n = optBox.children.length;
   if (c === 'Escape' || c === 'Backspace') closeOpt();
-  else if (c === 'ArrowUp' || c === 'KeyW') optHl(col * 3 + (r + 2) % 3);
-  else if (c === 'ArrowDown' || c === 'KeyS') optHl(col * 3 + (r + 1) % 3);
-  else if (c === 'ArrowLeft' || c === 'KeyA' || c === 'ArrowRight' || c === 'KeyD') optHl((1 - col) * 3 + r);
+  else if (c === 'ArrowUp' || c === 'KeyW' || c === 'ArrowLeft' || c === 'KeyA') optHl((optSel + n - 1) % n);
+  else if (c === 'ArrowDown' || c === 'KeyS' || c === 'ArrowRight' || c === 'KeyD') optHl((optSel + 1) % n);
   else if (c === 'Enter' || c === 'Space') optGo(optSel);
+  else if (c === 'KeyP') { setProp(PROP % 5 + 1); optEl.classList.remove('in'); void optEl.offsetWidth; optEl.classList.add('in'); }
   else return false;
   if (c !== 'Enter' && c !== 'Space' && c !== 'Escape' && c !== 'Backspace') AU.sfx('ui', 'click');
   return true;
 };
 selEl.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
-  const n = SELI.length; if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') { b.blur(); if (SEL.opt) optGo(optSel); else SEL.enter(); } else if (a === 'back') SEL_BACK(); });
+  const n = SELI.length; if (SEL.opt && PROP === 4 && (a === 'prev' || a === 'next')) { const m = optBox.children.length; optHl((optSel + (a === 'prev' ? m - 1 : 1)) % m); AU.sfx('ui', 'click'); } else if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') { b.blur(); if (SEL.opt) optGo(optSel); else SEL.enter(); } else if (a === 'back') SEL_BACK(); });
 function openSel(back = false) {
   running = false; circEl.hidden = true; mapEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
   selEl.hidden = false; requestAnimationFrame(fitSel); selEl.classList.toggle('back', back); selFl.classList.remove('go'); document.body.classList.add('sel'); start.hidden = true;
