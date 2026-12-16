@@ -707,7 +707,7 @@ html.mob #qk .ic { width: 18px; height: 18px; }
 html.mob #qk button.lp { background: linear-gradient(var(--red), var(--red)) 0 100% / 100% 0 no-repeat var(--paper); animation: lpFill .6s linear forwards; }
 @keyframes lpFill { to { background-size: 100% 100%; } }
 /* joystick: aro donde se apoya el dedo y bola que lo sigue */
-#joy { position: fixed; left: -44px; top: -44px; width: 88px; height: 88px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .7); box-shadow: 0 0 0 2px rgba(17, 17, 17, .35); pointer-events: none; z-index: 4; display: grid; place-items: center; }
+#joy { position: fixed; left: -70px; top: -70px; width: 140px; height: 140px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .7); box-shadow: 0 0 0 2px rgba(17, 17, 17, .35); pointer-events: none; z-index: 4; display: grid; place-items: center; }
 #joy[hidden] { display: none; }
 #joy i { width: 34px; height: 34px; border-radius: 50%; background: rgba(255, 255, 255, .75); border: 3px solid var(--ink); box-sizing: border-box; }
 #joy.fl { animation: joyFl .3s ease-out; }

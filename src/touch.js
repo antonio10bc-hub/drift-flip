@@ -15,7 +15,7 @@ if (MOB || document.body.classList.contains('touch')) blockGestures();
 function mobile() {
   document.body.classList.add('touch', 'mob');
   const rot = document.createElement('div'); rot.id = 'rot'; rot.textContent = 'GIRA EL MÓVIL EN VERTICAL'; document.body.append(rot);
-  const R = 62, DEAD = 7, SWT = 160, BRK = 46;   // px de giro completo, zona muerta, ventana del deslizamiento (ms), tirar hacia abajo para frenar
+  const R = 105, DEAD = 14, CURVE = 1.8, SWT = 160, BRK = 46;   // px de giro completo, zona muerta, curva de respuesta (suave cerca del centro), ventana del deslizamiento (ms), tirar hacia abajo para frenar
   const SW = () => Math.max(120, innerWidth * .32);   // deslizamiento mínimo: un gesto exagerado (un tercio de pantalla en SWT ms) para no saltar sin querer al conducir
   const ring = document.createElement('div'); ring.id = 'joy'; ring.innerHTML = '<i></i>'; ring.hidden = true; document.body.append(ring);
   const knob = ring.firstChild;
@@ -23,13 +23,14 @@ function mobile() {
   // solo se conduce sin menús abiertos (taller, mapa, ajustes, foto, repetición, selector…)
   const free = () => ['start', 'sel', 'selopt', 'garage', 'map', 'set', 'ph', 'circ'].every(i => !$(i) || $(i).hidden) && !document.body.classList.contains('replay');
   let id = null, ox = 0, oy = 0, cx = 0, cy = 0, pts = [], cool = 0, upT = -1e9, upX = 0, upY = 0, hb2 = null;
-  const show = () => { ring.style.transform = `translate(${ox}px,${oy}px)`; knob.style.transform = `translate(${Math.max(-R, Math.min(R, cx - ox))}px,${Math.max(-R, Math.min(R, cy - oy))}px)`; };
+  const show = () => { ring.style.transform = `translate(${ox}px,${oy}px)`; const k = 56 / R; knob.style.transform = `translate(${Math.max(-R, Math.min(R, cx - ox)) * k}px,${Math.max(-R, Math.min(R, cy - oy)) * k}px)`;   // la bola no se sale del aro };
   const release = () => { id = null; JOY.on = false; JOY.x = 0; for (const c in held) hold(c, false); ring.hidden = true; pts = []; };
   const steer = () => {
     let dx = cx - ox, dy = cy - oy;
     if (Math.abs(dx) > R) { ox = cx - Math.sign(dx) * R; dx = cx - ox; }   // joystick flotante: el centro sigue al dedo si se pasa
     if (dy > R * 1.4) { oy = cy - R * 1.4; dy = cy - oy; } else if (dy < -R) { oy = cy + R; dy = cy - oy; }
-    JOY.x = Math.abs(dx) < DEAD ? 0 : Math.max(-1, Math.min(1, (dx - Math.sign(dx) * DEAD) / (R - DEAD)));
+    const lin = Math.abs(dx) < DEAD ? 0 : Math.min(1, (Math.abs(dx) - DEAD) / (R - DEAD));
+    JOY.x = Math.sign(dx) * lin ** CURVE;   // curva: los movimientos pequeños corrigen poco (sin eses); a fondo, giro completo
     hold('KeyA', JOY.x < -.5); hold('KeyD', JOY.x > .5);   // A/D también como teclas: trucos y transfer en barras las leen
     const brake = dy > BRK; hold('KeyS', brake); hold('KeyW', !brake);
     show();
@@ -52,7 +53,7 @@ function mobile() {
       const L = dx < 0, px = p0.jx;   // el giro de antes del gesto elige helicóptero o sacacorchos
       JOY.trick = dy < 0 ? (L ? (px < -.5 ? 'heliL' : px > .5 ? 'corkL' : 'barrelL') : (px > .5 ? 'heliR' : px < -.5 ? 'corkR' : 'barrelR')) : (L ? 'front' : 'back');
       cool = t + 260; vib(12);
-      ox = cx - px * (R - DEAD) - Math.sign(px) * (px ? DEAD : 0); oy = cy; pts = [{ x: cx, y: cy, t, jx: px }];   // el joystick sigue donde estaba antes del gesto
+      ox = cx - Math.sign(px) * (Math.abs(px) ** (1 / CURVE) * (R - DEAD) + DEAD); oy = cy; pts = [{ x: cx, y: cy, t, jx: px }];   // el joystick sigue donde estaba antes del gesto
       ring.classList.remove('fl'); void ring.offsetWidth; ring.classList.add('fl');
     }
     steer();
