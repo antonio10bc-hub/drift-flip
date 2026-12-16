@@ -15,7 +15,8 @@ if (MOB || document.body.classList.contains('touch')) blockGestures();
 function mobile() {
   document.body.classList.add('touch', 'mob');
   const rot = document.createElement('div'); rot.id = 'rot'; rot.textContent = 'GIRA EL MÓVIL EN VERTICAL'; document.body.append(rot);
-  const R = 62, DEAD = 7, SW = 52, SWT = 170, BRK = 46;   // px de giro completo, zona muerta, deslizamiento mínimo en SWT ms, tirar hacia abajo para frenar
+  const R = 62, DEAD = 7, SWT = 160, BRK = 46;   // px de giro completo, zona muerta, ventana del deslizamiento (ms), tirar hacia abajo para frenar
+  const SW = () => Math.max(120, innerWidth * .32);   // deslizamiento mínimo: un gesto exagerado (un tercio de pantalla en SWT ms) para no saltar sin querer al conducir
   const ring = document.createElement('div'); ring.id = 'joy'; ring.innerHTML = '<i></i>'; ring.hidden = true; document.body.append(ring);
   const knob = ring.firstChild;
   const held = {}, hold = (code, on) => { if (!!held[code] === on) return; held[code] = on; key(on ? 'keydown' : 'keyup', code); };
@@ -47,7 +48,7 @@ function mobile() {
     const t = e.timeStamp; cx = e.clientX; cy = e.clientY;
     pts.push({ x: cx, y: cy, t, jx: JOY.x }); while (pts.length > 1 && t - pts[0].t > SWT) pts.shift();   // solo cuenta lo recorrido en los últimos SWT ms
     const p0 = pts[0], dx = cx - p0.x, dy = cy - p0.y;
-    if (t > cool && Math.hypot(dx, dy) > SW && Math.abs(dy) > Math.abs(dx) * .35) {   // deslizamiento rápido en diagonal: truco
+    if (t > cool && Math.hypot(dx, dy) > SW() && Math.abs(dy) > Math.abs(dx) * .5 && Math.abs(dy) > 70) {   // deslizamiento rápido en diagonal: truco
       const L = dx < 0, px = p0.jx;   // el giro de antes del gesto elige helicóptero o sacacorchos
       JOY.trick = dy < 0 ? (L ? (px < -.5 ? 'heliL' : px > .5 ? 'corkL' : 'barrelL') : (px > .5 ? 'heliR' : px < -.5 ? 'corkR' : 'barrelR')) : (L ? 'front' : 'back');
       cool = t + 260; vib(12);
