@@ -349,7 +349,7 @@ export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBr
   // cada frame: a los 8 s sale el aviso holográfico; a los 10 s, si el coche no está encima ni dentro, se rebobina (0,6 s) y vuelve
   function update(t, S, extra = []) {
     const back = []; let ng = 0;
-    for (const p of extra) { if (ng >= GMAX) break; _v.set(p.x, p.y, p.z); _q.setFromAxisAngle(_up, p.ry || 0); gh.setMatrixAt(ng++, _m.compose(_v, _q, _s.set(p.w + .12, p.h + .12, p.d + .12))); }
+    for (const p of extra) { if (ng >= GMAX) break; _v.set(p.x, p.y, p.z); if (p.q) _q.set(p.q[0], p.q[1], p.q[2], p.q[3]); else _q.setFromAxisAngle(_up, p.ry || 0); gh.setMatrixAt(ng++, _m.compose(_v, _q, _s.set(p.w + .12, p.h + .12, p.d + .12))); }
     for (let i = scars.length - 1; i >= 0; i--) {
       const s = scars[i], a = s.A, age = t - s.t;
       if (s.asm) { if (t - s.asm >= .6) { back.push(a.slice()); heal(s); } continue; }

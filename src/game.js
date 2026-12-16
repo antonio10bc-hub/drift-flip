@@ -126,16 +126,25 @@ function railNear(r, x, z) {
     const t = clamp((x - g.ax) * g.dx + (z - g.az) * g.dz, 0, g.len), px = g.ax + g.dx * t, pz = g.az + g.dz * t, d = Math.hypot(x - px, z - pz);
     if (!best || d < best.d) best = { d, s: g.s0 + t, x: px, z: pz, h: g.ah + g.dh * t };
   }
+  if (best && r.brk && r.brk.length && railBroken(r, best.s)) return null;   // tramo roto (destrucción masiva): ahí no hay barra
   return best;
 }
+// barras: los tubos y sus franjas negras van en mallas instanciadas en tramos de ≤ 3 m, para que la destrucción masiva pueda esconder solo el tramo golpeado
+const _rE = new THREE.Euler(0, 0, 0, 'YXZ'), _rQ = new THREE.Quaternion(), _rP = new THREE.Vector3(), _rS = new THREE.Vector3();
 function buildRails() {   // se construyen al final para que los postes bajen hasta el suelo real
+  const tubes = [], bands = [];
   for (const r of rails) {
     taperRail(r);
     if (r.own) continue;   // la barra infinita y las del jefe se dibujan aparte
+    r.vis = [];
     for (const g of r.segs) {
-      const o = new THREE.Group(); o.position.set(g.ax + g.dx * g.len / 2, g.ah + g.dh * g.len / 2, g.az + g.dz * g.len / 2);
-      o.rotation.order = 'YXZ'; o.rotation.set(-Math.atan(g.dh), Math.atan2(g.dx, g.dz), 0); world.add(o);
-      part(o, .26, .26, g.len * Math.sqrt(1 + g.dh * g.dh) + .12, RAIL, 0, 0, 0, true, RAILM);
+      const L = g.len * Math.sqrt(1 + g.dh * g.dh), n = Math.max(1, Math.ceil(L / 3));
+      _rQ.setFromEuler(_rE.set(-Math.atan(g.dh), Math.atan2(g.dx, g.dz), 0));
+      for (let k = 0; k < n; k++) {
+        const t = (k + .5) / n * g.len, len = L / n + (k === 0 || k === n - 1 ? .06 : .01);
+        const m = new THREE.Matrix4().compose(_rP.set(g.ax + g.dx * t, g.ah + g.dh * t, g.az + g.dz * t), _rQ, _rS.set(.26, .26, len));
+        const e = { m, i: tubes.length, s0: g.s0 + k / n * g.len, s1: g.s0 + (k + 1) / n * g.len, len, q: _rQ.toArray(), x: _rP.x, y: _rP.y, z: _rP.z }; tubes.push(e); r.vis.push(e);
+      }
     }
     for (let s = .3; s < r.len; s += 4) {
       const p = railAt(r, s), gh = groundH(p.x, p.z, p.h), ph = p.h - gh;
@@ -144,11 +153,30 @@ function buildRails() {   // se construyen al final para que los postes bajen ha
         const L = hd - r.hub.hw, br = new THREE.Group(); br.position.set(p.x, p.h - .25, p.z); br.rotation.y = Math.atan2(r.hub.x - p.x, r.hub.z - p.z); world.add(br);
         part(br, .2, .2, L, 0x4a4a56, 0, 0, L / 2);
       } else if (ph > .15 && !r.np && !(r.hub && (Math.round((s - .3) / 4) % 3 || hd < r.hub.r + 6)) && !(world === cityWorld && onRoad(p.x, p.z))) part(world, .16, ph, .16, 0x4a4a56, p.x, gh + ph / 2, p.z);
-      const st = new THREE.Group(); st.position.set(p.x, p.h + .01, p.z); st.rotation.order = 'YXZ'; st.rotation.set(-Math.atan(p.dh), Math.atan2(p.dx, p.dz), 0); world.add(st);
-      part(st, .28, .27, .5, 0x2a2a36, 0, 0, 2, false);   // franjas negras de aviso
+      _rQ.setFromEuler(_rE.set(-Math.atan(p.dh), Math.atan2(p.dx, p.dz), 0)); _rP.set(0, 0, 2).applyQuaternion(_rQ).add(_rS.set(p.x, p.h + .01, p.z));   // franjas negras de aviso
+      const e = { m: new THREE.Matrix4().compose(_rP, _rQ, _rS.set(.28, .27, .5)), i: bands.length, s0: s + 1.75, s1: s + 2.25, band: true }; bands.push(e); r.vis.push(e);
     }
   }
+  if (!tubes.length) return;
+  const mk = (list, m, grow = 0) => { const o = new THREE.InstancedMesh(BOX, m, list.length); const M = new THREE.Matrix4(), q = new THREE.Quaternion(), pp = new THREE.Vector3(), sc = new THREE.Vector3(); list.forEach((e, i) => { if (grow) { e.m.decompose(pp, q, sc); sc.addScalar(grow); M.compose(pp, q, sc); o.setMatrixAt(i, M); } else o.setMatrixAt(i, e.m); }); o.computeBoundingSphere(); world.add(o); return o; };
+  const set = { tube: mk(tubes, RAILM), hull: mk(tubes, HULL, .09), band: bands.length ? mk(bands, mat(0x2a2a36)) : null };
+  for (const r of rails) if (r.vis) r.visSet = set;
 }
+// barra rota (destrucción masiva): esconde o repone los tramos de [a, b]
+const _Z = new THREE.Matrix4().makeScale(0, 0, 0), _Mh = new THREE.Matrix4(), _hq = new THREE.Quaternion(), _hp = new THREE.Vector3(), _hs = new THREE.Vector3();
+function railShow(r, a, b, on) {
+  const S2 = r.visSet, out = []; if (!S2) return out;
+  for (const e of r.vis) {
+    if (e.s1 < a || e.s0 > b) continue;
+    if (e.band) { if (S2.band) { S2.band.setMatrixAt(e.i, on ? e.m : _Z); S2.band.instanceMatrix.needsUpdate = true; } continue; }
+    S2.tube.setMatrixAt(e.i, on ? e.m : _Z);
+    if (on) { e.m.decompose(_hp, _hq, _hs); _hs.addScalar(.09); _Mh.compose(_hp, _hq, _hs); } S2.hull.setMatrixAt(e.i, on ? _Mh : _Z);
+    out.push({ w: .26, h: .26, d: e.len, c: RAIL, x: e.x, y: e.y, z: e.z, q: e.q });
+  }
+  S2.tube.instanceMatrix.needsUpdate = S2.hull.instanceMatrix.needsUpdate = true;
+  return out;
+}
+const railBroken = (r, t) => r.brk && r.brk.some(k => t > k.a && t < k.b);
 function surfLocal(s, x, z) { const dx = x - s.x, dz = z - s.z; return [dx * s.s + dz * s.c, dx * s.c - dz * s.s]; }
 const surfIn = (s, u, v) => u >= 0 && u <= s.end && Math.abs(v) <= s.w / 2;
 const surfH = (s, u) => s.k === 'k' ? s.b + s.H * u / s.L : u <= s.dm ? qpH(s.R, u) : s.Hc;
@@ -647,7 +675,10 @@ function brkSmash(BK, o, shock = false) {
   dustRing(o.x, 0, o.z, 8, 3.5, .6);
 }
 // ---- destrucción masiva ----
-const MSLOW = { t: 0 };   // cámara lenta de los golpes gordos (s reales)
+const MSLOW = { t: 0 };
+const MRAIL = [];   // tramos de barra rotos { r, a, b, t, x, z, parts, asmT }
+function railHeal(k) { railShow(k.r, k.a, k.b, true); const i = k.r.brk.findIndex(e => e.a === k.a && e.b === k.b); if (i >= 0) k.r.brk.splice(i, 1); }
+function railRestoreAll() { while (MRAIL.length) railHeal(MRAIL.pop()); }   // cámara lenta de los golpes gordos (s reales)
 const DX = { n: 0, t: -9, pts: 0, dmg: 0, best: (() => { try { return +localStorage.getItem('driftflip.danos') || 0; } catch (e) { return 0; } })() };   // combo de destrucción y daños en € de la partida
 const eur = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' €';
 function dxAdd(value, pts, big) {   // suma al combo DESTRUCCIÓN ×N, a los daños y al turbo
@@ -716,7 +747,14 @@ function megaThru(o) {
   const key = o.rail || o.surf; if (simT - (key._mt || -9) < .4) { return true; } key._mt = simT;
   S.vx *= .92; S.vz *= .92; S.trauma = Math.min(1, S.trauma + .15);
   for (let i = 0; i < 16; i++) spawn(i % 2 ? 0xffe070 : 0xffffff, V(o.x, o.y, o.z), V(S.vx * .3 + rnd(-7, 7), rnd(2, 8), S.vz * .3 + rnd(-7, 7)), rnd(.25, .5), rnd(.08, .16), { basic: true, g: 22 });
-  if (o.rail) { AU.sfx('smash', 'spark', o.x, o.y, o.z); AU.sfx('smash', 'metal', o.x, o.y, o.z, 1); DEB.frac([{ w: .26, h: .26, d: 2.4, c: RAIL, x: o.x, y: o.y, z: o.z, ry: S.yaw + Math.PI / 2 }, { w: .26, h: .26, d: 1.6, c: 0x2a2a36, x: o.x + .5, y: o.y, z: o.z, ry: S.yaw + 1.2 }], { x: S.x, z: S.z, vx: S.vx, vz: S.vz }, { size: 1.2, H: 1.5 }); dxAdd(25000, 30); }
+  if (o.rail) {   // la barra se parte: desaparece el tramo golpeado (unos 5 m) y sus trozos salen volando; vuelve a los 10 s
+    AU.sfx('smash', 'spark', o.x, o.y, o.z); AU.sfx('smash', 'metal', o.x, o.y, o.z, 1); dxAdd(25000, 30);
+    const r = o.rail; if (r.visSet && !r.closed) {
+      const a = Math.max(0, o.s - 2.6), b = Math.min(r.len, o.s + 2.6), parts = railShow(r, a, b, false);
+      (r.brk || (r.brk = [])).push({ a, b }); MRAIL.push({ r, a, b, t: simT, x: o.x, z: o.z, parts, asmT: 0 });
+      if (parts.length) DEB.frac(parts, { x: S.x, z: S.z, vx: S.vx, vz: S.vz, gy: 0 }, { size: 1.3, H: 2, k: .9 });
+    }
+  }
   else { AU.sfx('smash', 'concrete', o.x, o.y, o.z, 1); DEB.frac([{ w: 1.8, h: Math.max(.4, o.y), d: 1.2, c: 0x9c9ca8, x: o.x, y: o.y / 2, z: o.z, ry: S.yaw }], { x: S.x, z: S.z, vx: S.vx, vz: S.vz }, { size: 1, H: 2 }); dxAdd(30000, 30); }
   return true;
 }
@@ -755,6 +793,7 @@ function reset() {
   for (const c of cones) { c.fly = false; c.g.position.copy(c.home); c.g.rotation.set(0, 0, 0); }
   extrasReset();
   if (MEGA) MEGA.restoreAll();
+  if (typeof MRAIL !== 'undefined') railRestoreAll();
   if (AIR.A) AIR.A.brk.restore();
   if (typeof CITY !== 'undefined') { CITY.brk.restore(); FXL.filter(e => !'bcC'.includes(e[1])); }
 }
@@ -830,7 +869,7 @@ function blocked(nx, nz) {
       if (b.floor && S.grounded) { if (fh === null) fh = groundH(ox, oz, S.y + .6); if (b.h - fh <= 1.3) continue; }   // final de rampa que sube a una plataforma: se continúa
       blkB = b; return true;
     }
-    if (!S.grind) for (const r of GR_.near(px, pz, qR2)) { const n = railNear(r, px, pz); if (n && n.d < .45 && n.h - S.y > .25 && n.h - S.y < 1.6) { const o = railNear(r, ox, oz); if (!(o && o.d < .45)) { blkO = { rail: r, x: n.x, y: n.h, z: n.z }; return true; } } }
+    if (!S.grind) for (const r of GR_.near(px, pz, qR2)) { const n = railNear(r, px, pz); if (n && n.d < .45 && n.h - S.y > .25 && n.h - S.y < 1.6) { const o = railNear(r, ox, oz); if (!(o && o.d < .45)) { blkO = { rail: r, s: n.s, x: n.x, y: n.h, z: n.z }; return true; } } }
     for (const sf of GS.near(px, pz, qS2)) {
       const [u, v] = surfLocal(sf, px, pz); if (!surfIn(sf, u, v)) continue;
       const [uo, vo] = surfLocal(sf, ox, oz); if (surfIn(sf, uo, vo)) continue;
@@ -1170,6 +1209,7 @@ function step(dt) {
     } else if (r.link && g.t >= r.len) {   // la barra-ascensor desemboca en la barra infinita
       const L = r.link, n = railNear(L, S.x, S.z), q2 = railAt(L, n.s); g.r = L; g.t = n.s; g.dir = Math.sign(S.vx * q2.dx + S.vz * q2.dz) || 1;
       pop(r.linkName || 'BARRA INFINITA', '#fff'); addCombo(r.linkCombo || 'CIELO', 300); AU.sfx('sky');
+    } else if (r.brk && r.brk.length && railBroken(r, g.t)) { S.vx += r.vx || 0; S.vz += r.vz || 0; S.lastRail = r; S.grind = null; S.vy = 3.5 + Math.max(0, S.vy); S.railCd = .3; AU.sfx('grindOff'); pop('¡BARRA ROTA!', '#ff1f3d');   // tramo roto: te caes de la barra
     } else if (!r.closed && (g.t <= 0 || g.t >= r.len)) { S.vx += r.vx || 0; S.vz += r.vz || 0; S.lastRail = S.skipRail = r; S.grind = null; S.vy = 3.5 + Math.max(0, S.vy); S.railCd = .05; AU.sfx('grindOff'); }   // al acabarse: otra barra justo delante (otro vagón, otro tramo) se puede coger ya
   } else if (S.hop) {
     hopStep(dt);
@@ -1373,6 +1413,13 @@ function step(dt) {
   if (megaOn() && spd > 6 && simT - (S.pushT || 0) > .25) { const m = DEB.push(S); if (m) { S.pushT = simT; S.vx *= .96; S.vz *= .96; S.trauma = Math.min(1, S.trauma + .15); if (S.grounded && !S.grind && spd > 10) { S.vy = Math.max(S.vy, 2.5 + Math.min(3.5, m)); S.grounded = false; } AU.sfx('smash', 'crate', S.x, .5, S.z, .6); } }
   dxStep();
   const ghosts = [];
+  for (let i = MRAIL.length - 1; i >= 0; i--) {   // barras rotas: aviso a los 8 s y vuelven rebobinadas a los 10 s si no estás cerca
+    const k = MRAIL[i], age = simT - k.t;
+    if (k.asmT) { if (simT - k.asmT > .6) { railHeal(k); MRAIL.splice(i, 1); } continue; }
+    if (age < 8) continue;
+    if (age < 10 || Math.hypot(S.x - k.x, S.z - k.z) < 6) { if (ghosts.length < 60) ghosts.push(...k.parts); continue; }
+    k.asmT = simT; DEB.assemble(k.parts, .6, 0);
+  }
   if (md.hasBreakables && MBRK.size) for (const o of MBRK) {
     if (!o.broken) { MBRK.delete(o); continue; }
     if (o.asmT) { if (simT - o.asmT > .6) { BK.fix(o); FXL.push([simT, 'B', o]); o.asmT = 0; MBRK.delete(o); dustRing(o.x, 0, o.z, 6, 2.5, .5); } continue; }
@@ -1795,7 +1842,7 @@ function buildRaceOnce(id) {
   RACE.set = swapSets(city); world = cityWorld;
 }
 function enterRace(id, cls = null) {
-  MEGA?.restoreAll();
+  MEGA?.restoreAll(); railRestoreAll();
   if (RACE.on && RACE.id !== id) exitRace(true);
   buildRaceOnce(id);
   if (cls && CAR.cfg.clase !== cls) { rememberCar(); CAR.load(CLSCAR[cls] || { clase: cls, ...CLASES[cls].base }); carChanged(); }   // copa: con tu coche de esa clase
@@ -2513,7 +2560,7 @@ async function buildAirOnce() {
 }
 let MAP_ID = 'ciudad';
 function enterMap(id) {   // cambia de mapa: intercambia cajas, rampas y barras, navegación y lo que se ve
-  MEGA?.restoreAll();
+  MEGA?.restoreAll(); railRestoreAll();
   const air = id === 'aeropuerto';
   if (air && !AIR.A) return buildAirOnce().then(() => enterMap(id));
   if (RACE.on) exitRace();
