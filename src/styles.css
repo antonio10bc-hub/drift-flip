@@ -623,27 +623,9 @@ body.touch #qk { display: none; }
 #selopt[hidden] { display: none; }
 #selopt svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 #selopt path { fill: none; stroke-linejoin: miter; stroke-linecap: square; }
-/* aro en el suelo de la isla (sombra + dos ondas), mástil grueso por su normal, nudo (rombo) y ramas a 45° que entran en la tarjeta por un enchufe negro */
-#selopt .sh { fill: rgba(15, 15, 27, .3); stroke: var(--ink); stroke-width: 3; }
-#selopt .rg { fill: none; stroke: #fff; stroke-width: 2.5; transform-box: fill-box; transform-origin: center; animation: optRg 1.6s ease-out infinite; }
-#selopt .rg.r2 { animation-delay: -.8s; }
-@keyframes optRg { from { scale: 1; opacity: .9; } to { scale: 2.3; opacity: 0; } }
-#selopt .lw { stroke: #fff; stroke-width: 9; }
+#selopt .lw { stroke: #fff; stroke-width: 8; }
 #selopt .li { stroke: var(--ink); stroke-width: 4; }
-#selopt .tw { stroke: #fff; stroke-width: 15; stroke-linecap: butt; }
-#selopt .ti { stroke: var(--ink); stroke-width: 9; stroke-linecap: butt; }
-#selopt .hi { stroke: var(--red); stroke-width: 4; }
-#selopt .fl { stroke: #fff; stroke-width: 1.6; stroke-dasharray: 3 11; animation: optFl .5s linear infinite; opacity: .85; }
-@keyframes optFl { to { stroke-dashoffset: -14; } }
-#selopt .pl { fill: var(--ink); stroke: #fff; stroke-width: 2; }
-#selopt .hb { fill: var(--ink); stroke: #fff; stroke-width: 3; }
-#selopt.in .gr { animation: optPop .3s cubic-bezier(.2, 1.6, .4, 1) both; transform-box: fill-box; transform-origin: center; }
-#selopt.in :is(.tw, .ti) { animation: optLn .22s ease-in both; }
-#selopt.in :is(.lw, .li, .hi) { animation: optLn .45s ease-out .18s both; }
-#selopt.in :is(.hb, .pl) { animation: optFade .2s ease-out .2s both; }
-#selopt.in .fl { animation: optFade .3s .6s both, optFl .5s linear infinite; }
-@keyframes optPop { from { opacity: 0; scale: 0; } }
-@keyframes optFade { from { opacity: 0; } }
+#selopt.in path { animation: optLn .45s ease-out both; }
 #selopt.out { opacity: 0; transition: opacity .25s; }
 @keyframes optLn { from { stroke-dasharray: 0 4000; } to { stroke-dasharray: 4000 0; } }
 #selopt button { --h: clamp(44px, 7vh, 62px); position: absolute; display: flex; align-items: center; gap: 10px; height: var(--h); padding: 0 14px 0 calc(var(--h) * 2.4); pointer-events: auto; cursor: pointer;
@@ -684,4 +666,4 @@ body.touch #qk { display: none; }
 #selopt.cmp b { font-size: 10px; white-space: normal; line-height: 1.05; }
 #selopt.cmp .md { width: 11px; height: 11px; margin: 0; }
 #selopt.cmp .md::before { display: none; }
-@media (prefers-reduced-motion: reduce) { #selopt .car img, #selopt .sp, #selopt .fx, #selopt path, #selopt button, #selopt .rg, #selopt .gr { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { #selopt .car img, #selopt .sp, #selopt .fx, #selopt path, #selopt button { animation: none !important; } }

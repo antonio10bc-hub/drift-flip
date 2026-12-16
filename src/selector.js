@@ -172,9 +172,9 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   });
 
   const SKYFX = makeSkyFx({ root, bx, dyn, bake, BOX, glow, camera, sky });   // cielo del sitio, lo que vuela y el cartel del récord (src/skyfx.js)
-  const _b = new THREE.Vector3(), _o = new THREE.Vector3(), _l = new THREE.Vector3(), _r = new THREE.Vector3(), _t = new THREE.Vector3();
+  const _b = new THREE.Vector3(), _o = new THREE.Vector3(), _l = new THREE.Vector3(), _t = new THREE.Vector3();
   // ---------- estado, cámara y controles ----------
-  const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 30, 200), look: new THREE.Vector3(), onPick: null, onBack: null, card: null, back: false, opt: false, onEnter: null, onOptKey: null, sp: new THREE.Vector3(), px: { g: {}, h: {}, a: {}, b: {} } };   // opt: dentro de un sitio, con sus modos colgando de la isla
+  const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 30, 200), look: new THREE.Vector3(), onPick: null, onBack: null, card: null, back: false, opt: false, onEnter: null, onOptKey: null, sp: new THREE.Vector3(), px: { h: {}, c: {} } };   // opt: dentro de un sitio, con sus modos colgando de la isla
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   function hitAt(cx, cy) {   // el globo tapa los dioramas de detrás
     ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
@@ -234,11 +234,11 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     camera.updateProjectionMatrix(); { const off = offNow(), gk = st.go ? 1 - ease(Math.min(1, st.go.t / .9)) : 1, E = camera.projectionMatrix.elements; E[8] = -off[0] * 2 * gk; E[9] = off[1] * 2 * gk; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
     sky.position.copy(camera.position);
     camera.updateMatrixWorld(); st.sp.copy(wp).addScaledVector(nrm, 5).project(camera);   // punto de la isla en pantalla
-    if (st.opt) {   // de dónde salen las líneas de los modos: el suelo de la isla, un mástil por su normal y el aro del suelo (dos ejes en pantalla)
-      _r.setFromMatrixColumn(camera.matrixWorld, 0); _r.addScaledVector(nrm, -_r.dot(nrm)).normalize(); _t.crossVectors(nrm, _r);
-      const pj = (v, o) => { v.project(camera); o.x = (v.x + 1) / 2 * innerWidth; o.y = (1 - v.y) / 2 * innerHeight; };
-      pj(_o.copy(wp), st.px.g); pj(_o.copy(wp).addScaledVector(nrm, 7), st.px.h);
-      pj(_o.copy(wp).addScaledVector(_r, 2.4), st.px.a); pj(_o.copy(wp).addScaledVector(_t, 2.4), st.px.b);
+    if (st.opt) {   // de dónde salen las líneas de los modos: lo más alto de la maqueta (la torre, la montaña, el árbol…), que gira con ella
+      if (!cur.top) { cur.top = new THREE.Vector3(0, -1e9, 0); const m = new THREE.Matrix4(); cur.body.traverse(o => { const a = o.geometry?.attributes?.position; if (!o.isMesh || !a) return; m.identity(); for (let q = o; q && q !== cur.body; q = q.parent) { q.updateMatrix(); m.premultiply(q.matrix); } for (let j = 0; j < a.count; j++) { _t.fromBufferAttribute(a, j).applyMatrix4(m); if (_t.y > cur.top.y) cur.top.copy(_t); } }); }
+      cur.body.updateMatrixWorld(true); _o.copy(cur.top).applyMatrix4(cur.body.matrixWorld).project(camera);
+      st.px.h.x = (_o.x + 1) / 2 * innerWidth; st.px.h.y = (1 - _o.y) / 2 * innerHeight;
+      _o.set(0, cur.top.y, 0).applyMatrix4(cur.body.matrixWorld).project(camera); st.px.c.x = (_o.x + 1) / 2 * innerWidth; st.px.c.y = (1 - _o.y) / 2 * innerHeight;   // su eje a esa altura (no gira): para colocar las tarjetas
     }
     return st.go ? clamp(st.go.t / .9, 0, 1) : 0;
   }

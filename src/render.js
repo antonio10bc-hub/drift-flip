@@ -37,7 +37,7 @@ export const LOOKS = [
 ].map(([n, o]) => [n, { ...LOOK0, ...o }]);
 
 export const NLOOK = LOOKS.length;
-export const DEF_LOOK = LOOKS.findIndex(l => l[0] === 'PASTEL DE MAÑANA');
+export const DEF_LOOK = LOOKS.findIndex(l => l[0] === 'ACTUAL');
 const OLD_NAMES = { PASTEL: 'PASTEL DE MAÑANA', 'CLÁSICO': 'ACTUAL' };
 const OLD_IDX = ['PASTEL', 'CLÁSICO', 'GOUACHE', 'GOLDEN HOUR', 'SYNTHWAVE', 'NOCHE NEÓN', 'MANGA', 'RISO'];
 

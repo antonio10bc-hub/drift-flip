@@ -2446,7 +2446,7 @@ addEventListener('resize', fitSel);
 // ---- ENTRAR en un circuito: un poco de zoom y de la isla salen 6 líneas, cada una a una tarjeta de modo:
 // el gran premio (tu coche) y la copa de cada clase. Tarjeta = coche renderizado que se sale de su casilla (idle; acelera al señalarla), nombre, récord e icono de medalla
 const optEl = $('selopt'), optBox = optEl.querySelector('.oc'), optHint = selEl.querySelector('.hint .ek');
-const OSV = {}; for (const c of ['lw', 'tw', 'li', 'ti', 'hi', 'fl', 'pl', 'hb', 'gr', 'sh']) OSV[c] = optEl.querySelector('svg .' + c); OSV.rg = optEl.querySelectorAll('svg .rg');
+const optPath = optEl.querySelectorAll('svg path');
 let optSel = 0;
 function optCard(cls, name, sub, rec, img) { const m = rec.medal; return `<button data-opt="${cls}"><s class="sp"></s><s class="fx"></s><u class="car"><img alt="" src="${img}"></u><span><b>${name}</b><small>${sub}</small></span><i class="md${m ? '' : ' no'}"${m ? ` style="--mc:${MEDAL_C[m]}"` : ''}></i></button>`; }
 function openOpt(I) {
@@ -2459,7 +2459,7 @@ function openOpt(I) {
   return true;
 }
 function closeOpt() { SEL.select(SEL.index); AU.sfx('ui', 'close'); }   // vuelve al póster del sitio (y su cartel)
-function optHl(k) { optSel = k; [...optBox.children].forEach((b, j) => b.classList.toggle('hl', j === k)); layoutOpt(); }
+function optHl(k) { optSel = k; [...optBox.children].forEach((b, j) => b.classList.toggle('hl', j === k)); }
 function optGo(k) { const b = optBox.children[k]; if (!b) return; optEl.classList.add('out'); SEL.confirm(b.dataset.opt || null); }
 function layoutOpt() {   // columnas a izquierda y derecha de la isla, escalonadas (las de arriba más abiertas), en el hueco libre que deja el póster
   const bs = optBox.children; if (!bs.length) return;
@@ -2468,26 +2468,18 @@ function layoutOpt() {   // columnas a izquierda y derecha de la isla, escalonad
   const gap = tall ? 16 : 150, cw = Math.min(340, (x1 - x0 - gap) / 2), cmp = cw < 236; optEl.classList.toggle('cmp', cmp);
   const ch = bs[0].offsetHeight, vg = cmp ? 12 : 18, st = cmp ? 0 : 16, colH = 3 * ch + 2 * vg;
   const lx = clamp(p.x - gap / 2 - cw, x0 + st * 2, Math.max(x0 + st * 2, x1 - 2 * cw - gap)), rx = clamp(p.x + gap / 2, lx + cw + gap, x1 - cw - st * 2);
-  const ty = clamp(p.y - colH - (tall ? 30 : 60), y0, Math.max(y0, y1 - colH));
-  // líneas: salen del suelo de la isla (aro + mástil por su normal), se abren en un nudo y van en ángulos de 45° a cada tarjeta, donde entran por un enchufe negro que es parte del marco
-  const A0 = SEL.anchorPx, A = A0.g.x != null ? A0 : { g: p, h: p, a: p, b: p }, G = A.g, Hh = A.h, f = n => n.toFixed(1);
-  let d = '', pl = '', hi = '';
+  const T = SEL.anchorPx.h.x != null ? SEL.anchorPx.h : p, C = SEL.anchorPx.c.x != null ? SEL.anchorPx.c : p;   // lo más alto de la maqueta (y su eje, que no gira): las tarjetas quedan por encima
+  const ty = clamp(Math.min(p.y - (tall ? 30 : 60), C.y - 40) - colH, y0, Math.max(y0, y1 - colH));
+  // líneas negras: salen de lo más alto de la maqueta (la torre, la montaña, el árbol…) y van a cada tarjeta
+  const f = n => n.toFixed(1);
+  let d = '';
   for (let k = 0; k < bs.length; k++) {
-    const L = k < 3, r = k % 3, sd = L ? -1 : 1, b = bs[k], x = (L ? lx : rx) + (2 - r) * st * (L ? -1 : 1), y = ty + r * (ch + vg);
-    b.style.cssText = `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${cw.toFixed(1)}px;--d:${(.22 + k * .05).toFixed(2)}s;--dx:${L ? 40 : -40}px`;
-    const ex = L ? x + cw - ch * .08 : x + ch * .08, ey = y + ch / 2, sr = 9 + r * 12, p1x = Hh.x + sd * sr, p1y = Hh.y - sr, kx = ex - sd * 18;
-    const vy = Math.min(p1y, ey + Math.abs(kx - p1x));
-    const bd = `M${f(Hh.x)} ${f(Hh.y)}L${f(p1x)} ${f(p1y)}L${f(p1x)} ${f(vy)}L${f(kx)} ${f(ey)}L${f(ex)} ${f(ey)}`;
-    d += bd; if (k === optSel) hi = bd;
-    const ph = ch * .46, sk = ph / 2 * .158, w = 7;
-    pl += `M${f(ex - w + sk)} ${f(ey - ph / 2)}L${f(ex + w + sk)} ${f(ey - ph / 2)}L${f(ex + w - sk)} ${f(ey + ph / 2)}L${f(ex - w - sk)} ${f(ey + ph / 2)}Z`;
+    const L = k < 3, r = k % 3, b = bs[k], x = (L ? lx : rx) + (2 - r) * st * (L ? -1 : 1), y = ty + r * (ch + vg);
+    b.style.cssText = `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${cw.toFixed(1)}px;--d:${(k * .05).toFixed(2)}s;--dx:${L ? 40 : -40}px`;
+    const ex = L ? x + cw - ch * .08 : x + ch * .08, ey = y + ch / 2, kx = ex + (L ? 24 : -24);
+    d += `M${f(T.x)} ${f(T.y)}L${f(kx)} ${f(ey)}L${f(ex)} ${f(ey)}`;
   }
-  const tk = `M${f(G.x)} ${f(G.y)}L${f(Hh.x)} ${f(Hh.y)}`;
-  OSV.lw.setAttribute('d', d); OSV.li.setAttribute('d', d); OSV.tw.setAttribute('d', tk); OSV.ti.setAttribute('d', tk); OSV.hi.setAttribute('d', hi); OSV.fl.setAttribute('d', tk + d); OSV.pl.setAttribute('d', pl);
-  OSV.hb.setAttribute('transform', `translate(${f(Hh.x)} ${f(Hh.y)}) rotate(45)`);
-  const erx = Math.max(6, Math.hypot(A.a.x - G.x, A.a.y - G.y)), ery = Math.max(3, Math.hypot(A.b.x - G.x, A.b.y - G.y)), ang = Math.atan2(A.a.y - G.y, A.a.x - G.x) * 180 / Math.PI;
-  OSV.gr.setAttribute('transform', `translate(${f(G.x)} ${f(G.y)}) rotate(${ang.toFixed(1)})`);
-  for (const e of [OSV.sh, ...OSV.rg]) { e.setAttribute("rx", f(erx)); e.setAttribute("ry", f(ery)); }
+  for (const pa of optPath) pa.setAttribute('d', d);
 }
 optBox.addEventListener('pointerover', e => { const b = e.target.closest('[data-opt]'); if (b) optHl([...optBox.children].indexOf(b)); });
 optBox.addEventListener('click', e => { const b = e.target.closest('[data-opt]'); if (!b) return; e.stopPropagation(); b.blur(); optGo([...optBox.children].indexOf(b)); });
