@@ -1,8 +1,87 @@
-// Controles táctiles mínimos: cada botón simula su tecla (keydown/keyup) para reutilizar toda la entrada de teclado
-if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) {
+// Controles táctiles. Cada control simula su tecla (keydown/keyup) para reutilizar toda la entrada de teclado.
+// Móvil en vertical (src/mobile.js): un solo dedo. Mantener = acelerar; arrastrar = joystick (abajo frena);
+// deslizar rápido ↖ ↗ = salto con giro (girando antes: helicóptero / sacacorchos), ↙ ↘ = front / back flip;
+// doble toque y mantener (o un segundo dedo) = freno de mano. Mantener el botón del mapa = reiniciar.
+// Tableta u otra pantalla táctil grande: botones redondos.
+import { MOB, JOY } from './mobile.js';
+const $ = id => document.getElementById(id);
+const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
+const vib = ms => { try { navigator.vibrate?.(ms); } catch {} };
+
+if (MOB) mobile();
+else if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) buttons();
+if (MOB || document.body.classList.contains('touch')) blockGestures();
+
+function mobile() {
+  document.body.classList.add('touch', 'mob');
+  const rot = document.createElement('div'); rot.id = 'rot'; rot.textContent = 'GIRA EL MÓVIL EN VERTICAL'; document.body.append(rot);
+  const R = 62, DEAD = 7, SW = 52, SWT = 170, BRK = 46;   // px de giro completo, zona muerta, deslizamiento mínimo en SWT ms, tirar hacia abajo para frenar
+  const ring = document.createElement('div'); ring.id = 'joy'; ring.innerHTML = '<i></i>'; ring.hidden = true; document.body.append(ring);
+  const knob = ring.firstChild;
+  const held = {}, hold = (code, on) => { if (!!held[code] === on) return; held[code] = on; key(on ? 'keydown' : 'keyup', code); };
+  // solo se conduce sin menús abiertos (taller, mapa, ajustes, foto, repetición, selector…)
+  const free = () => ['start', 'sel', 'selopt', 'garage', 'map', 'set', 'ph', 'circ'].every(i => !$(i) || $(i).hidden) && !document.body.classList.contains('replay');
+  let id = null, ox = 0, oy = 0, cx = 0, cy = 0, pts = [], cool = 0, upT = -1e9, upX = 0, upY = 0, hb2 = null;
+  const show = () => { ring.style.transform = `translate(${ox}px,${oy}px)`; knob.style.transform = `translate(${Math.max(-R, Math.min(R, cx - ox))}px,${Math.max(-R, Math.min(R, cy - oy))}px)`; };
+  const release = () => { id = null; JOY.on = false; JOY.x = 0; for (const c in held) hold(c, false); ring.hidden = true; pts = []; };
+  const steer = () => {
+    let dx = cx - ox, dy = cy - oy;
+    if (Math.abs(dx) > R) { ox = cx - Math.sign(dx) * R; dx = cx - ox; }   // joystick flotante: el centro sigue al dedo si se pasa
+    if (dy > R * 1.4) { oy = cy - R * 1.4; dy = cy - oy; } else if (dy < -R) { oy = cy + R; dy = cy - oy; }
+    JOY.x = Math.abs(dx) < DEAD ? 0 : Math.max(-1, Math.min(1, (dx - Math.sign(dx) * DEAD) / (R - DEAD)));
+    hold('KeyA', JOY.x < -.5); hold('KeyD', JOY.x > .5);   // A/D también como teclas: trucos y transfer en barras las leen
+    const brake = dy > BRK; hold('KeyS', brake); hold('KeyW', !brake);
+    show();
+  };
+  addEventListener('pointerdown', e => {
+    if (e.target !== $('c')) return;
+    if (id !== null) { if (hb2 === null && e.pointerId !== id) { hb2 = e.pointerId; hold('Space', true); } return; }   // segundo dedo: freno de mano
+    if (!free()) return;
+    const t = e.timeStamp;
+    id = e.pointerId; ox = cx = e.clientX; oy = cy = e.clientY; pts = [{ x: cx, y: cy, t, jx: 0 }]; JOY.on = true; JOY.x = 0; JOY.trick = null;
+    if (t - upT < 300 && Math.hypot(cx - upX, cy - upY) < 90) hold('Space', true);   // doble toque y mantener: freno de mano / derrape
+    steer(); ring.hidden = false;
+  });
+  addEventListener('pointermove', e => {
+    if (e.pointerId !== id) return;
+    const t = e.timeStamp; cx = e.clientX; cy = e.clientY;
+    pts.push({ x: cx, y: cy, t, jx: JOY.x }); while (pts.length > 1 && t - pts[0].t > SWT) pts.shift();   // solo cuenta lo recorrido en los últimos SWT ms
+    const p0 = pts[0], dx = cx - p0.x, dy = cy - p0.y;
+    if (t > cool && Math.hypot(dx, dy) > SW && Math.abs(dy) > Math.abs(dx) * .35) {   // deslizamiento rápido en diagonal: truco
+      const L = dx < 0, px = p0.jx;   // el giro de antes del gesto elige helicóptero o sacacorchos
+      JOY.trick = dy < 0 ? (L ? (px < -.5 ? 'heliL' : px > .5 ? 'corkL' : 'barrelL') : (px > .5 ? 'heliR' : px < -.5 ? 'corkR' : 'barrelR')) : (L ? 'front' : 'back');
+      cool = t + 260; vib(12);
+      ox = cx - px * (R - DEAD) - Math.sign(px) * (px ? DEAD : 0); oy = cy; pts = [{ x: cx, y: cy, t, jx: px }];   // el joystick sigue donde estaba antes del gesto
+      ring.classList.remove('fl'); void ring.offsetWidth; ring.classList.add('fl');
+    }
+    steer();
+  });
+  const up = e => {
+    if (e.pointerId === hb2) { hb2 = null; hold('Space', false); return; }
+    if (e.pointerId !== id) return;
+    upT = e.timeStamp; upX = cx; upY = cy; release(); hb2 = null;
+  };
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, up);
+  addEventListener('blur', release);
+  // mantener el botón del mapa: reiniciar (en carrera, volver a la pista)
+  const mb = document.querySelector('#qk [data-key="KeyZ"]');
+  let lpT = 0, lpDone = false;
+  mb?.addEventListener('pointerdown', () => { lpDone = false; mb.classList.add('lp'); lpT = setTimeout(() => { lpDone = true; mb.classList.remove('lp'); vib(30); key('keydown', 'KeyP'); key('keyup', 'KeyP'); }, 600); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) mb?.addEventListener(ev, () => { clearTimeout(lpT); mb.classList.remove('lp'); });
+  $('qk')?.addEventListener('click', e => { if (lpDone && e.target.closest('[data-key="KeyZ"]')) { lpDone = false; e.stopImmediatePropagation(); } }, true);
+  // pantalla de inicio: los gestos en vez de las teclas
+  const st = $('start')?.firstElementChild;
+  if (st) {
+    st.querySelector('.grid').innerHTML = '<section class="mh"><h2>CONTROLES</h2><ul>'
+      + [['●', 'MANTÉN EL DEDO: ACELERA'], ['↔', 'ARRÁSTRALO: GIRA · ABAJO: FRENA'], ['↖ ↗', 'DESLIZA: SALTO Y GIRO'], ['↙ ↘', 'DESLIZA: FRONT FLIP · BACK FLIP'], ['↔ ↗', 'GIRA Y DESLIZA: HELICÓPTERO · SACACORCHOS'], ['●●', 'DOBLE TOQUE Y MANTÉN: DERRAPE'], ['MAPA', 'MANTÉN EL BOTÓN: REINICIAR']]
+        .map(([k, v]) => `<li><b>${k}</b><span>${v}</span></li>`).join('') + '</ul></section>';
+    const go = st.querySelector('.go'); if (go) go.textContent = 'TOCA PARA CONDUCIR';
+  }
+}
+
+function buttons() {
   const B = [['l', 'KeyA', '<svg class="ic" viewBox="0 0 16 16"><path d="M11 2L4 8l7 6z" fill="currentColor"/></svg>'], ['r', 'KeyD', '<svg class="ic" viewBox="0 0 16 16"><path d="M5 2l7 6-7 6z" fill="currentColor"/></svg>'], ['q', 'KeyQ', 'Q'], ['e', 'KeyE', 'E'], ['h', 'Space', 'DERR'], ['b', 'KeyS', 'FRENO'], ['g', 'KeyW', 'GAS'], ['p', 'KeyP', '<svg class="ic" viewBox="0 0 16 16"><path d="M4 4.5A5.5 5.5 0 1 1 2.6 9"/><path d="M2 2v4h4"/></svg>'], ['w', 'KeyG', '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2a3.5 3.5 0 0 0-3.3 4.6L2 11.8 4.2 14l5.2-5.2A3.5 3.5 0 0 0 14 5.5l-2 2-2-.5-.5-2 2-2z"/></svg>'], ['m', 'Tab', '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3l4.5-1.5 5 1.5L15 1.5v11.5L10.5 14.5l-5-1.5L1 14.5zM5.5 1.5V13M10.5 3v11.5"/></svg>'], ['f', 'KeyF', '<svg class=\"ic\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M2 5h3l1.5-2h3L11 5h3v8H2z\"/><circle cx=\"8\" cy=\"9\" r=\"2.5\"/></svg>']];
   const box = document.createElement('div'); box.id = 'tc';
-  const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
   for (const [id, code, txt] of B) {
     const b = document.createElement('button'); b.className = 't' + id; b.innerHTML = txt; b.setAttribute('aria-label', code); let on = false;
     const up = () => { if (on) { on = false; b.classList.remove('on'); key('keyup', code); } };
@@ -13,6 +92,9 @@ if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) {
   }
   document.body.append(box); document.body.classList.add('touch');
   box.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+function blockGestures() {
   // bloquear gestos nativos de iOS: pellizco de zoom (gesture*), zoom por doble toque y menú contextual
   for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
   document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });

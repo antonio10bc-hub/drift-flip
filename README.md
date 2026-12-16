@@ -33,6 +33,8 @@ Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
 | T | En modo foto o repetición: cambiar filtro entre los 9 estilos de hora del día y tiempo (Actual, Pastel de mañana, Mediodía duro, Calima, Niebla espesa, Golden hour, Hora azul, Noche neón, Nocturno lluvia) |
 | C → ESTILO | En ajustes: estilo visual del juego (los mismos 9; se guarda) |
 | G | Taller (ver abajo) · en el móvil, botón de la llave |
+
+**Móvil en vertical** (`src/mobile.js` lo detecta: pantalla táctil pequeña; `?movil` lo fuerza y `?movil=0` lo quita): un solo dedo. Mantener = acelerar; arrastrar = joystick analógico (hacia abajo frena); deslizar rápido ↖ ↗ = salto con barrel roll (girando antes: helicóptero / sacacorchos), ↙ ↘ = front / back flip; doble toque y mantener (o un segundo dedo) = freno de mano y derrape. Interfaz mínima: sin minimapa, velocidad y puntos pequeños, solo mapa, taller y ajustes (mantener el mapa = reiniciar). El taller en móvil solo tiene las clases arriba y ALEATORIO abajo. En vertical la cámara se aleja y abre el campo de visión.
 | B | Claxon (el tipo se elige en el taller) |
 | TAB | Mapa de zonas con el panel CIRCUITOS (los 9) al lado; en carrera, TAB abre solo CIRCUITOS para cambiar o volver a la ciudad |
 | Z | Mapa del mundo: cambiar de mapa (Esc vuelve a donde estabas) |

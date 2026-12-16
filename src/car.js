@@ -3,6 +3,7 @@
 // Config plana { módulo: variante } (+ textos de serigrafía): se guarda en localStorage y en MIS COCHES; norm() rellena lo que falte.
 import * as THREE from 'three';
 import { bake, disposeBaked } from './bake.js';
+import { MOB } from './mobile.js';
 
 const DK = 0x1c1e2b, GL = 0x26305a, CY = 0x8ad8f0, MET = 0x5e5a64, CARB = 0x2c2c36, W = 0xf4f4ec, TIRE = 0x24242e;
 const GOLD = 0xe8c870, RED = 0xd83a4a, SILV = 0xb8bcc8, YEL = 0xf2c230;
@@ -1164,6 +1165,11 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     if (!pv) markTried(C.cfg);
     const keys = TABS[tab][1], used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0);
     const cl = C.cfg.clase;
+    if (MOB) {   // móvil: solo las clases arriba y ALEATORIO abajo (sin pestañas, MIS COCHES ni vista previa)
+      el.innerHTML = '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '<button data-x="1" aria-label="CERRAR">✕</button></div>'
+        + `<div class="ft"><button data-r="1">${styleMsg || 'ALEATORIO'}</button></div>`;
+      return;
+    }
     el.innerHTML = `<div class="hd"><h2>TALLER</h2>${saved() ? '' : '<button class="ns" data-ns="1">● SIN GUARDAR</button>'}<button data-x="1">✕</button></div>`
       + '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '</div><hr>'
       + '<div class="tb">' + TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab ? 'on' : ''}"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${TAB_IC[i]}</svg><small>${i + 1}</small><b class="tip">${t[0]}</b></button>`).join('') + `</div><h3 class="tn">${TABS[tab][0]}</h3><hr><div class="bd">`
@@ -1255,7 +1261,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   let outT = 0;
   const toggle = on => {   // MIS COCHES siempre abierto a la derecha; los dos paneles entran y salen deslizando por los lados
     clearTimeout(outT); el.classList.remove('out'); sub.classList.remove('out');
-    if (on) { el.hidden = sub.hidden = false; document.body.classList.add('garage'); render(); renderSub(); return; }
+    if (on) { el.hidden = false; sub.hidden = MOB; document.body.classList.add('garage'); render(); renderSub(); return; }
     unpv(); ren = -1; document.body.classList.remove('garage');
     if (el.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.hidden = sub.hidden = true; return; }
     el.classList.add('out'); sub.classList.add('out');   // animación de salida; luego se ocultan de verdad

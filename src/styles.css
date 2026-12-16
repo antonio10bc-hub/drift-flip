@@ -691,3 +691,38 @@ body.touch #qk { display: none; }
 @keyframes troSpin { to { transform: translateX(-100%); } }
 @keyframes troIdle { from { translate: 0 1px; } to { translate: 0 -3px; } }
 @media (prefers-reduced-motion: reduce) { #selopt .car img, #selopt .sp, #selopt .fx, #selopt path, #selopt button { animation: none !important; } }
+
+/* ===== Móvil en vertical (html.mob, src/mobile.js): interfaz mínima y control por gestos ===== */
+html.mob :is(#tc, #mm, #mega, #qk [data-key="KeyF"], #qk b, #pts small, #tbl, #sel .hint, #set .tk) { display: none !important; }
+html.mob #spd { font-size: 18px; padding: 5px 8px 8px; left: max(10px, env(safe-area-inset-left, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); }
+html.mob #spd small { font-size: 9px; margin-left: 3px; }
+html.mob #spd small::after { content: none; }
+html.mob #pts { font-size: 18px; padding: 5px 8px 8px; right: max(10px, env(safe-area-inset-right, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); }
+html.mob #tb { width: 10px; height: 90px; left: max(10px, env(safe-area-inset-left, 0px)); bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 4px); border-width: 2px; box-shadow: 2px 2px 0 var(--red); }
+html.mob #combo { bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 70px); }
+html.mob #qk { display: flex !important; right: max(10px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); gap: 8px; }
+html.mob #qk button { width: 36px; height: 36px; box-shadow: 2px 2px 0 var(--red); }
+html.mob #qk .ic { width: 18px; height: 18px; }
+html.mob #qk button.lp { background: linear-gradient(var(--red), var(--red)) 0 100% / 100% 0 no-repeat var(--paper); animation: lpFill .6s linear forwards; }
+@keyframes lpFill { to { background-size: 100% 100%; } }
+/* joystick: aro donde se apoya el dedo y bola que lo sigue */
+#joy { position: fixed; left: -44px; top: -44px; width: 88px; height: 88px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .7); box-shadow: 0 0 0 2px rgba(17, 17, 17, .35); pointer-events: none; z-index: 4; display: grid; place-items: center; }
+#joy[hidden] { display: none; }
+#joy i { width: 34px; height: 34px; border-radius: 50%; background: rgba(255, 255, 255, .75); border: 3px solid var(--ink); box-sizing: border-box; }
+#joy.fl { animation: joyFl .3s ease-out; }
+@keyframes joyFl { from { border-color: var(--red); box-shadow: 0 0 0 8px rgba(255, 31, 61, .45); } }
+/* taller: clases arriba, ALEATORIO abajo y el coche en medio */
+html.mob #garage { inset: 0; width: auto; height: auto; transform: none; background: none; border: 0; clip-path: none; padding: max(10px, env(safe-area-inset-top, 0px)) 10px max(14px, env(safe-area-inset-bottom, 0px)); pointer-events: none; justify-content: space-between; animation: none !important; }
+html.mob #garage .cl { pointer-events: auto; gap: 5px; animation: gInT .26s cubic-bezier(.2, .9, .3, 1.15); }
+html.mob #garage .cl button { font-size: 10px; padding: 10px 0; min-height: 0; }
+html.mob #garage .cl [data-x] { background: var(--ink); color: #fff; border-color: var(--ink); }
+html.mob #garage .ft { pointer-events: auto; grid-template-columns: 1fr; margin: 0 auto; width: min(320px, 100%); animation: gInB .26s cubic-bezier(.2, .9, .3, 1.15); }
+html.mob #garage .ft button { font-size: 16px; padding: 14px; box-shadow: 4px 4px 0 var(--red); }
+html.mob #garage.out .cl { animation: gInT .2s ease-in reverse forwards; }
+html.mob #garage.out .ft { animation: gInB .2s ease-in reverse forwards; }
+/* pantalla de inicio: los gestos */
+#start .mh ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+#start .mh li { display: grid; grid-template-columns: 54px 1fr; align-items: center; gap: 8px; font-size: 11px; line-height: 1.3; }
+#start .mh li b { font-weight: 400; text-align: center; background: var(--ink); color: #fff; padding: 6px 2px; font-size: 12px; }
+#rot { display: none; }
+@media (orientation: landscape) and (pointer: coarse) { html.mob #rot { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--ink); color: #fff; font: 400 18px var(--font); text-align: center; padding: 20px; } }
