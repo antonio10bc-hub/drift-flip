@@ -2421,13 +2421,8 @@ SEL.card = (I, i, nope) => {
       : { top: 'SIN CORRER', big: 'A ESTRENAR', sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#0f0f1b' };
     if (CIRCUIT_BY_ID[I.id]) sg.sub += cupTxt; SEL.setSign(sg);
   }
-  {   // copas por clase (único acceso): tarjeta con el coche de esa clase renderizado y un icono de la mejor medalla
-    const cu = c.querySelector('.cups'), circ = CIRCUIT_BY_ID[I.id]; cu.hidden = !circ;
-    if (circ) cu.innerHTML = '<h3>COPAS POR CLASE</h3>' + Object.keys(CLASES).map(cl => { const r = RACE.rec[I.id + '|' + cl] || {}, m = r.medal;
-      return `<button data-cup="${cl}"><s class="sp"></s><s class="fx"></s><u class="car"><img alt="" src="${clsThumb(cl)}"></u><span><b>${CLASES[cl].label}</b><small>${r.total != null ? 'MEJOR ' + fmtT(r.total) : CLS_TAG[cl]}</small></span><i class="md${m ? '' : ' no'}"${m ? ` style="--mc:${MEDAL_C[m]}"` : ''}></i></button>`; }).join('');
-    fitCups();
-  }
-  c.querySelector('[data-s=go]').textContent = I.play ? (!selFirst && I.id === MAP_ID ? 'SEGUIR AQUÍ' : 'JUGAR') : 'PRÓXIMAMENTE';
+  optEl.hidden = true; selEl.classList.remove('opt');   // cambiar de sitio cierra sus modos
+  c.querySelector('[data-s=go]').textContent = !I.play ? 'PRÓXIMAMENTE' : CIRCUIT_BY_ID[I.id] ? 'ENTRAR' : !selFirst && I.id === MAP_ID ? 'SEGUIR AQUÍ' : 'JUGAR';
   fitSel();
   selEl.querySelector('.dots').innerHTML = SELI.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('');
   if (nope) { c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); AU.sfx('lose'); } else AU.sfx('ui', 'click');
@@ -2447,21 +2442,62 @@ function fitSel() {
   }
 }
 addEventListener('resize', fitSel);
-// las tarjetas de copa llegan hasta la diagonal del póster rojo (su borde derecho sigue el corte, a 24 px)
-function fitCups() {
-  const c = selEl.querySelector('.card'), bs = c.querySelectorAll('.cups button'); if (!bs.length) return;
-  const R = c.getBoundingClientRect(), wide = getComputedStyle(c.querySelector('.cups')).flexDirection === 'column';
-  for (const b of bs) { b.style.width = ''; if (!wide) continue; const r = b.getBoundingClientRect(), y = (r.top + r.height / 2 - R.top) / R.height; b.style.width = Math.max(200, R.width * (1 - .22 * y) - 34 - (r.left - R.left)) + 'px'; }
+// ---- ENTRAR en un circuito: un poco de zoom y de la isla salen 6 líneas, cada una a una tarjeta de modo:
+// el gran premio (tu coche) y la copa de cada clase. Tarjeta = coche renderizado que se sale de su casilla (idle; acelera al señalarla), nombre, récord e icono de medalla
+const optEl = $('selopt'), optPath = optEl.querySelectorAll('path'), optBox = optEl.querySelector('.oc');
+let optSel = 0;
+function optCard(cls, name, sub, rec, img) { const m = rec.medal; return `<button data-opt="${cls}"><s class="sp"></s><s class="fx"></s><u class="car"><img alt="" src="${img}"></u><span><b>${name}</b><small>${sub}</small></span><i class="md${m ? '' : ' no'}"${m ? ` style="--mc:${MEDAL_C[m]}"` : ''}></i></button>`; }
+function openOpt(I) {
+  const def = CIRCUIT_BY_ID[I.id]; if (!def) return false;
+  const g = RACE.rec[I.id] || {}, best = r => r.total != null ? 'MEJOR ' + fmtT(r.total) : null;
+  optBox.innerHTML = optCard('', 'GRAN PREMIO', best(g) || 'TU COCHE · ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), g, clsThumb(CAR.cfg.clase))
+    + Object.keys(CLASES).map(cl => { const r = RACE.rec[I.id + '|' + cl] || {}; return optCard(cl, CLASES[cl].label, 'COPA · ' + (best(r) || CLS_TAG[cl]), r, clsThumb(cl)); }).join('');
+  SEL.opt = true; SEL.setSign(null); optEl.classList.remove('in', 'out'); optEl.hidden = false; selEl.classList.add('opt');
+  selEl.querySelector('[data-s=go]').textContent = 'ATRÁS'; optHl(0); layoutOpt(); void optEl.offsetWidth; optEl.classList.add('in'); AU.sfx('ui', 'open');
+  return true;
 }
-addEventListener('resize', () => { if (!selEl.hidden) fitCups(); });
-selEl.addEventListener('click', e => { const cp = e.target.closest('[data-cup]'); if (cp) { e.stopPropagation(); cp.blur(); SEL.confirm(cp.dataset.cup); return; } const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
-  const n = SELI.length; if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') SEL.confirm(); else if (a === 'back') SEL_BACK(); });
+function closeOpt() { SEL.select(SEL.index); AU.sfx('ui', 'close'); }   // vuelve al póster del sitio (y su cartel)
+function optHl(k) { optSel = k; [...optBox.children].forEach((b, j) => b.classList.toggle('hl', j === k)); }
+function optGo(k) { const b = optBox.children[k]; if (!b) return; optEl.classList.add('out'); SEL.confirm(b.dataset.opt || null); }
+function layoutOpt() {   // columnas a izquierda y derecha de la isla, escalonadas (las de arriba más abiertas), en el hueco libre que deja el póster
+  const bs = optBox.children; if (!bs.length) return;
+  const W = innerWidth, H = innerHeight, p = SEL.sitePx, pr = selEl.querySelector('.card').getBoundingClientRect(), tall = W < H;
+  const x0 = tall ? 8 : pr.right * .8 + 12, x1 = W - 10, y0 = tall ? 116 : 64, y1 = tall ? pr.top - 10 : H - 64;
+  const gap = tall ? 16 : 150, cw = Math.min(340, (x1 - x0 - gap) / 2), cmp = cw < 236; optEl.classList.toggle('cmp', cmp);
+  const ch = bs[0].offsetHeight, vg = cmp ? 12 : 18, st = cmp ? 0 : 16, colH = 3 * ch + 2 * vg;
+  const lx = clamp(p.x - gap / 2 - cw, x0 + st * 2, Math.max(x0 + st * 2, x1 - 2 * cw - gap)), rx = clamp(p.x + gap / 2, lx + cw + gap, x1 - cw - st * 2);
+  const ty = clamp(p.y - colH - (tall ? 30 : 60), y0, Math.max(y0, y1 - colH));
+  let d = '';
+  for (let k = 0; k < bs.length; k++) {
+    const L = k < 3, r = k % 3, b = bs[k], x = (L ? lx : rx) + (2 - r) * st * (L ? -1 : 1), y = ty + r * (ch + vg);
+    b.style.cssText = `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${cw.toFixed(1)}px;--d:${(k * .05).toFixed(2)}s;--dx:${L ? 40 : -40}px`;
+    const ex = L ? x + cw - ch * .08 : x + ch * .08, ey = y + ch / 2, ax = p.x + (L ? -1 : 1) * (8 + r * 12), ay = p.y - 4 + r * 4, kx = ex + (L ? 24 : -24);
+    d += `M${ax.toFixed(1)} ${ay.toFixed(1)}L${kx.toFixed(1)} ${ey.toFixed(1)}L${ex.toFixed(1)} ${ey.toFixed(1)}`;
+  }
+  for (const pa of optPath) pa.setAttribute('d', d);
+}
+optBox.addEventListener('pointerover', e => { const b = e.target.closest('[data-opt]'); if (b) optHl([...optBox.children].indexOf(b)); });
+optBox.addEventListener('click', e => { const b = e.target.closest('[data-opt]'); if (!b) return; e.stopPropagation(); b.blur(); optGo([...optBox.children].indexOf(b)); });
+SEL.onEnter = openOpt;
+SEL.onOptKey = e => {   // dentro del sitio: ↑↓ dentro de la columna, ←→ de columna, ENTER elige, ESC/RETROCESO vuelve
+  const c = e.code, col = optSel < 3 ? 0 : 1, r = optSel % 3;
+  if (c === 'Escape' || c === 'Backspace') closeOpt();
+  else if (c === 'ArrowUp' || c === 'KeyW') optHl(col * 3 + (r + 2) % 3);
+  else if (c === 'ArrowDown' || c === 'KeyS') optHl(col * 3 + (r + 1) % 3);
+  else if (c === 'ArrowLeft' || c === 'KeyA' || c === 'ArrowRight' || c === 'KeyD') optHl((1 - col) * 3 + r);
+  else if (c === 'Enter' || c === 'Space') optGo(optSel);
+  else return false;
+  if (c !== 'Enter' && c !== 'Space' && c !== 'Escape' && c !== 'Backspace') AU.sfx('ui', 'click');
+  return true;
+};
+selEl.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
+  const n = SELI.length; if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') { b.blur(); if (SEL.opt) closeOpt(); else SEL.enter(); } else if (a === 'back') SEL_BACK(); });
 function openSel(back = false) {
   running = false; circEl.hidden = true; mapEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
   selEl.hidden = false; requestAnimationFrame(fitSel); selEl.classList.toggle('back', back); selFl.classList.remove('go'); document.body.classList.add('sel'); start.hidden = true;
   scene.fog.near = 420; scene.fog.far = 1500; SEL.open(MAP_ID, { back }); AU.sfx('ui', 'open');
 }
-function closeSel() { for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; SEL.close(); selEl.hidden = true; document.body.classList.remove('sel'); setLook(RND.getLook()); camera.fov = 62; camera.updateProjectionMatrix(); }
+function closeSel() { optEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; SEL.close(); selEl.hidden = true; document.body.classList.remove('sel'); setLook(RND.getLook()); camera.fov = 62; camera.updateProjectionMatrix(); }
 function SEL_BACK() { closeSel(); running = true; }
 SEL.onBack = SEL_BACK;
 const selPick = (id, cls = null) => {
@@ -2473,7 +2509,7 @@ const selPick = (id, cls = null) => {
   if (selFirst) { selFirst = false; start.hidden = false; fitStart(); } else running = true;
 };
 SEL.onPick = selPick;
-function selStep(dt) { const p = SEL.step(dt); selFl.style.opacity = p > .55 ? ((p - .55) / .45).toFixed(3) : ''; }
+function selStep(dt) { const p = SEL.step(dt); if (!optEl.hidden) layoutOpt(); selFl.style.opacity = p > .55 ? ((p - .55) / .45).toFixed(3) : ''; }
 // la ventana de instrucciones siempre cabe en pantalla: se escala si hace falta
 function fitStart() {
   const b = start.firstElementChild; if (!b || start.hidden) return; b.style.zoom = '';

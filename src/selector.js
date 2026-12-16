@@ -172,9 +172,9 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   });
 
   const SKYFX = makeSkyFx({ root, bx, dyn, bake, BOX, glow, camera, sky });   // cielo del sitio, lo que vuela y el cartel del récord (src/skyfx.js)
-  const _b = new THREE.Vector3();
+  const _b = new THREE.Vector3(), _o = new THREE.Vector3(), _l = new THREE.Vector3();
   // ---------- estado, cámara y controles ----------
-  const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 30, 200), look: new THREE.Vector3(), onPick: null, onBack: null, card: null, back: false };
+  const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 30, 200), look: new THREE.Vector3(), onPick: null, onBack: null, card: null, back: false, opt: false, onEnter: null, onOptKey: null, sp: new THREE.Vector3() };   // opt: dentro de un sitio, con sus modos colgando de la isla
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   function hitAt(cx, cy) {   // el globo tapa los dioramas de detrás
     ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
@@ -182,19 +182,21 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   }
   addEventListener('pointermove', e => { if (st.on && !st.go) st.hov = hitAt(e.clientX, e.clientY); });
   addEventListener('pointerdown', e => {
-    if (!st.on || st.go || e.target.closest?.('#sel .card, #sel button')) return;
+    if (!st.on || st.go || st.opt || e.target.closest?.('#sel .card, #sel button, #selopt')) return;
     const i = hitAt(e.clientX, e.clientY); if (i < 0) return;
-    if (i === st.i) confirm(); else select(i);
+    if (i === st.i) enter(); else select(i);
   });
   addEventListener('keydown', e => {
     if (!st.on || st.go) return;
+    if (st.opt && st.onOptKey?.(e)) { e.preventDefault(); return; }   // dentro del sitio: las tarjetas de modo se llevan sus teclas
     if (e.code === 'ArrowRight' || e.code === 'KeyD') { select((st.i + 1) % isl.length); e.preventDefault(); }
     else if (e.code === 'ArrowLeft' || e.code === 'KeyA') { select((st.i + isl.length - 1) % isl.length); e.preventDefault(); }
-    else if (e.code === 'Enter' || e.code === 'Space') { confirm(); e.preventDefault(); }
+    else if (e.code === 'Enter' || e.code === 'Space') { enter(); e.preventDefault(); }
     else if (e.code === 'Escape' && st.back) { st.onBack?.(); }
   });
-  function select(i) { st.i = i; st.card?.(isl[i].I, i); }
-  function confirm(cls = null) { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } st.go = { t: 0, id: I.id, cls }; }   // cls: copa de una clase (tarjetas del póster)
+  function select(i) { st.opt = false; st.i = i; st.card?.(isl[i].I, i); }
+  function enter() { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } if (!st.onEnter?.(I)) confirm(); }   // ENTRAR: un sitio con modos los abre (onEnter); si no, a jugar
+  function confirm(cls = null) { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } st.go = { t: 0, id: I.id, cls }; }   // cls: copa de una clase (tarjetas de modo)
   // giro del globo que pone el punto (lat, lon) delante y un poco arriba (encima de la tarjeta)
   const TLAT = V.tlat * D2R, qx = new THREE.Quaternion(), qy = new THREE.Quaternion(), qs = new THREE.Quaternion(), qT = new THREE.Quaternion(), XA = new THREE.Vector3(1, 0, 0), YA = new THREE.Vector3(0, 1, 0);
   const faceQ = (I, sway) => { qy.setFromAxisAngle(YA, -I.lon * D2R + sway); qx.setFromAxisAngle(XA, I.lat * D2R - TLAT); return qT.copy(qx).multiply(qy); };
@@ -204,7 +206,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     for (const a of anim) a(t, dt);
     for (let k = parts.length - 1; k >= 0; k--) { const q = parts[k]; q.life -= dt; q.o.position.y += q.vy * dt * 4; q.o.scale.setScalar(q.s * (.5 + (2.4 - q.life) * .5)); q.o.material.opacity = clamp(q.life / 2.4, 0, 1) * .9; if (q.life <= 0) { q.o.visible = false; puffPool.push(q); parts[k] = parts[parts.length - 1]; parts.pop(); } }
     const cur = isl[st.i];
-    globe.quaternion.slerp(faceQ(cur.I, st.go ? 0 : Math.sin(t * .22) * .05), Math.min(1, dt * (st.go ? 6 : 2.6)));
+    globe.quaternion.slerp(faceQ(cur.I, st.go || st.opt ? 0 : Math.sin(t * .22) * .05), Math.min(1, dt * (st.go ? 6 : 2.6)));
     root.updateMatrixWorld(true);
     isl.forEach((s, k) => {
       const on = k === st.i, hv = k === st.hov && !on;
@@ -217,6 +219,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     root.updateMatrixWorld(true); cur.g.getWorldPosition(wp); nrm.copy(wp).sub(O).normalize();
     SKYFX.step(cur.I.id, _b.copy(wp).sub(O), nrm, t, dt);
     let camT = tmp.copy(CAM).multiplyScalar(camK()), lookT = LOOK, k = Math.min(1, dt * 2.4), fov = V.fov;
+    if (st.opt && !st.go) { const dp = _o.copy(wp).sub(O); camT.lerp(dp.addScaledVector(nrm, 16), .14); lookT = _l.copy(LOOK).lerp(wp.clone().sub(O), .12); fov = V.fov - 3; }   // dentro: un poco de zoom hacia la isla
     if (st.go) {   // confirmado: la cámara se lanza hacia el sitio y destello
       st.go.t += dt; const g = ease(Math.min(1, st.go.t / .9)), dp = wp.clone().sub(O);
       camT = CAM.clone().multiplyScalar(camK()).lerp(dp.clone().addScaledVector(nrm, 16).add(new THREE.Vector3(0, 4, 0)), g); lookT = LOOK.clone().lerp(dp, g); k = Math.min(1, dt * 7); fov = V.fov - 10 * g;
@@ -228,13 +231,16 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     // desplazamiento en pantalla (sin mover la cámara ni cambiar la perspectiva); al confirmar vuelve al centro para el zoom
     camera.updateProjectionMatrix(); { const off = offNow(), gk = st.go ? 1 - ease(Math.min(1, st.go.t / .9)) : 1, E = camera.projectionMatrix.elements; E[8] = -off[0] * 2 * gk; E[9] = off[1] * 2 * gk; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
     sky.position.copy(camera.position);
+    camera.updateMatrixWorld(); st.sp.copy(wp).addScaledVector(nrm, 5).project(camera);   // punto de la isla en pantalla (de ahí salen las líneas)
     return st.go ? clamp(st.go.t / .9, 0, 1) : 0;
   }
   return {
     get on() { return st.on; },
     open(id, { back = false } = {}) { st.on = true; st.back = back; root.visible = true; st.go = null; const i = ISLANDS.findIndex(I => I.id === id); for (const s of isl) s.popT = 0; select(i >= 0 ? i : 0); st.cam.set(0, 40, 210); st.look.copy(LOOK); globe.quaternion.copy(faceQ(isl[st.i].I, 1.2)); },
     close() { st.on = false; root.visible = false; st.hov = -1; },
-    step, select, confirm, setSign: SKYFX.setSign,
+    step, select, confirm, enter, setSign: SKYFX.setSign,
+    get opt() { return st.opt; }, set opt(v) { st.opt = v; }, set onEnter(f) { st.onEnter = f; }, set onOptKey(f) { st.onOptKey = f; },
+    get sitePx() { return { x: (st.sp.x + 1) / 2 * innerWidth, y: (1 - st.sp.y) / 2 * innerHeight }; },
     set onPick(f) { st.onPick = f; }, set onBack(f) { st.onBack = f; }, set card(f) { st.card = f; },
     get index() { return st.i; },
   };
