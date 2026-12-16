@@ -205,21 +205,24 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   function enter() { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } if (!st.onEnter?.(I)) confirm(); }   // ENTRAR: un sitio con modos los abre (onEnter); si no, a jugar
   function confirm(cls = null) { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } st.go = { t: 0, id: I.id, cls }; }   // cls: copa de una clase (tarjetas de modo)
   // ---------- islitas de modos: al ENTRAR en un sitio, 5 islitas en arco por detrás de la isla, cada una con el coche de su clase en holograma ----------
-  const ilt = [], ITH = .24, ISP = .13, IH = 5, padG = new THREE.CylinderGeometry(1, 1.25, .5, 6);
+  const ilt = [], ITH = .24, ISP = .13, ISH = -.05, IH = 5, padG = new THREE.CylinderGeometry(1, 1.25, .5, 6), iHold = new THREE.Group();   // ISH: el arco, un poco girado hacia la izquierda
+  const iClr = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+  iClr.frustumCulled = false; iClr.renderOrder = 19; iClr.onBeforeRender = r => r.clearDepth(); iHold.add(iClr);   // borra la profundidad justo antes de las islitas
   function setIslets(list) {   // list: [{ obj (coche, Object3D), acc (color) }] o null para quitarlas
     for (const o of ilt) { o.g.removeFromParent(); o.g.traverse(m => { if (m.geometry && m.geometry !== padG && m.geometry !== BOX) m.geometry.dispose(); }); }
-    ilt.length = 0; if (!list) return;
-    const cur = isl[st.i];
+    ilt.length = 0; iHold.removeFromParent(); if (!list) return;
+    const cur = isl[st.i]; iHold.position.copy(cur.g.position); iHold.quaternion.copy(cur.g.quaternion); globe.add(iHold);   // en el marco de la isla pero aparte: si la isla crece (gran premio), ellas no
     list.forEach((it, k) => {
       // en el cielo, siguiendo la curva del horizonte: sobre una esfera mayor que el globo, por detrás de la isla y abiertas a los lados
-      const ph = (k - (list.length - 1) / 2) * ISP, d = _t.set(Math.sin(ph), Math.cos(ph) * Math.cos(ITH), -Math.cos(ph) * Math.sin(ITH)).normalize(), g = new THREE.Group();
-      g.position.set(0, -(GR + VS * 1.5), 0).addScaledVector(d, GR + IH); g.quaternion.setFromUnitVectors(_o.set(0, 1, 0), d); cur.g.add(g);
+      const ph = (k - (list.length - 1) / 2) * ISP + ISH, d = _t.set(Math.sin(ph), Math.cos(ph) * Math.cos(ITH), -Math.cos(ph) * Math.sin(ITH)).normalize(), g = new THREE.Group();
+      g.position.set(0, -(GR + VS * 1.5), 0).addScaledVector(d, GR + IH); g.quaternion.setFromUnitVectors(_o.set(0, 1, 0), d); iHold.add(g);
       const pad = new THREE.Mesh(padG, new THREE.MeshBasicMaterial({ color: it.acc, transparent: true, opacity: .55, depthWrite: false })); pad.scale.set(2.2, 1, 2.2); g.add(pad);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.9, .12, 4, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); ring.rotation.x = Math.PI / 2; ring.position.y = .3; g.add(ring);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.9, .12, 4, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true })); ring.rotation.x = Math.PI / 2; ring.position.y = .3; g.add(ring);
       const body = new THREE.Group(); body.visible = false; g.add(body);
       const car = it.obj; car.scale.setScalar(1.4); car.position.y = -3.4; body.add(car); bake(body, {});
       const holo = makeHolo(body, g, it.acc);
       const hit = new THREE.Mesh(new THREE.BoxGeometry(7, 9, 7), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 4; hit.userData.ilt = k; g.add(hit);
+      g.traverse(m => { if (m.isMesh) m.renderOrder = 20 + m.renderOrder; });   // siempre delante de lo que vuela (nubes, cometas…): se pintan después de borrar la profundidad (iClr)
       ilt.push({ g, body, holo, hit, t: -k * .09, sc: 0 });
     });
   }
