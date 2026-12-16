@@ -94,6 +94,12 @@ body.touch #mmc, body.touch #mmt { display: none; }
 #mega.dis { background: var(--grey-2); color: var(--ink); box-shadow: none; animation: none; opacity: .6; }
 @keyframes megap { 50% { box-shadow: 3px 3px 0 var(--ink), 0 0 4px var(--red); } }
 body.touch #mega { display: none; }
+/* daños en € y combo de destrucción (solo con el modo encendido) */
+#dx { left: max(64px, calc(env(safe-area-inset-left, 0px) + 64px)); bottom: max(16px, env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; -webkit-text-stroke: 4px var(--ink); }
+#dx[hidden] { display: none; }
+#dx i { font-style: normal; font-size: 13px; }
+#dx b { font-weight: 400; font-size: 24px; color: var(--red); font-style: oblique 10deg; }
+#dx b:empty { display: none; }
 @keyframes tbp { 50% { transform: scale(1.08); } }
 
 #tflash { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 5; }
