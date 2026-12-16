@@ -208,10 +208,14 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   const ilt = [], ITH = .24, ISP = .13, ISH = -.035, IH = 5, padG = new THREE.CylinderGeometry(1, 1.25, .5, 6), iHold = new THREE.Group();   // ISH: el arco, un poco girado hacia la izquierda
   const iClr = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
   iClr.frustumCulled = false; iClr.renderOrder = 19; iClr.onBeforeRender = r => { r.state.buffers.depth.setMask(true); r.clearDepth(); }; iHold.add(iClr);   // borra la profundidad justo antes de las islitas
+  const iClr2 = iClr.clone(); iClr2.frustumCulled = false; iClr2.onBeforeRender = iClr.onBeforeRender; iClr2.renderOrder = 39; iHold.add(iClr2); let iTop = null;   // y otra vez antes de la maqueta de la isla
   function setIslets(list) {   // list: [{ obj (coche, Object3D), acc (color) }] o null para quitarlas
     for (const o of ilt) { o.g.removeFromParent(); o.g.traverse(m => { if (m.geometry && m.geometry !== padG && m.geometry !== BOX) m.geometry.dispose(); }); }
-    ilt.length = 0; iHold.removeFromParent(); if (!list) return;
-    const cur = isl[st.i]; iHold.position.copy(cur.g.position); iHold.quaternion.copy(cur.g.quaternion); globe.add(iHold);   // en el marco de la isla pero aparte: si la isla crece (gran premio), ellas no
+    ilt.length = 0; iHold.removeFromParent();
+    if (iTop) { iTop.body.traverse(m => { if (m.isMesh) m.renderOrder -= 40; }); iTop = null; }
+    if (!list) return;
+    const cur = isl[st.i]; iTop = cur; cur.body.traverse(m => { if (m.isMesh) m.renderOrder += 40; });   // capas: lo demás < islitas < la maqueta de la isla, delante de todo
+    iHold.position.copy(cur.g.position); iHold.quaternion.copy(cur.g.quaternion); globe.add(iHold);   // en el marco de la isla pero aparte: si la isla crece (gran premio), ellas no
     list.forEach((it, k) => {
       // en el cielo, siguiendo la curva del horizonte: sobre una esfera mayor que el globo, por detrás de la isla y abiertas a los lados
       const ph = (k - (list.length - 1) / 2) * ISP + ISH, d = _t.set(Math.sin(ph), Math.cos(ph) * Math.cos(ITH), -Math.cos(ph) * Math.sin(ITH)).normalize(), g = new THREE.Group();
