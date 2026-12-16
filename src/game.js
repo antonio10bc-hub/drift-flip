@@ -558,22 +558,23 @@ thumbScene.background = new THREE.Color(0x2a2a40); { const l = new THREE.Directi
 thumbCam.position.set(6.2, 3.3, 7.2); thumbCam.lookAt(0, .65, 0);
 const thumbCv = document.createElement('canvas'); thumbCv.width = TW; thumbCv.height = TH;
 const _tb = new THREE.Box3(), _tc = new THREE.Vector3(), _ts = new THREE.Vector3(), TDIR = new THREE.Vector3(6.2, 2.9, 7.2).normalize();
-function snapCar(cfg, o = {}) {   // o.clear: sin fondo (PNG transparente) · o.dir: desde dónde se mira · o.k: encuadre (más bajo = más cerca)
-  const c = makeCar(part, { cfg, persist: false }); thumbScene.add(c.car);
-  c.car.updateMatrixWorld(true); _tb.setFromObject(c.car); _tb.getCenter(_tc); _tb.getSize(_ts);   // encuadre a la medida: el truck es más alto, el clásico más largo
+function snapCar(cfg, o = {}) { const c = makeCar(part, { cfg, persist: false }); const url = snapObj(c.car, o, c); c.dispose(); return url; }
+function snapObj(obj, o = {}, c = obj) {   // o.clear: sin fondo (PNG transparente) · o.dir: desde dónde se mira · o.k: encuadre (más bajo = más cerca) · c: lo que recibe o.pose
+  thumbScene.add(obj);
+  obj.updateMatrixWorld(true); _tb.setFromObject(obj); _tb.getCenter(_tc); _tb.getSize(_ts);   // encuadre a la medida: el truck es más alto, el clásico más largo
   const r = Math.max(_ts.length() * .5, 2.4); thumbCam.position.copy(_tc).addScaledVector(o.dir || TDIR, r / Math.sin(THREE.MathUtils.degToRad(thumbCam.fov * .5)) * (o.k || .62)); thumbCam.lookAt(_tc);
   const px = new Uint8Array(TW * TH * 4), prev = gl.getRenderTarget(), bg = thumbScene.background, cc = gl.getClearColor(new THREE.Color()), ca = gl.getClearAlpha();
   if (o.clear) { thumbScene.background = null; gl.setClearColor(0, 0); }
   const N = o.frames || 1, cv = N > 1 ? Object.assign(document.createElement('canvas'), { width: TW * N, height: TH }) : thumbCv, cx = cv.getContext('2d'), img = cx.createImageData(TW, TH);
   for (let f = 0; f < N; f++) {   // o.frames: tira de fotogramas en fila (o.pose(coche, f) coloca cada uno: ruedas, carrocería)
-    o.pose?.(c, f, N); c.car.updateMatrixWorld(true);
+    o.pose?.(c, f, N); obj.updateMatrixWorld(true);
     gl.setRenderTarget(thumbRT); gl.clear(); gl.render(thumbScene, thumbCam); gl.readRenderTargetPixels(thumbRT, 0, 0, TW, TH, px);
     for (let y = 0; y < TH; y++) img.data.set(px.subarray((TH - 1 - y) * TW * 4, (TH - y) * TW * 4), y * TW * 4);   // WebGL lee de abajo arriba
     cx.putImageData(img, f * TW, 0);
   }
   gl.setRenderTarget(prev);
   if (o.clear) { thumbScene.background = bg; gl.setClearColor(cc, ca); }
-  thumbScene.remove(c.car); c.dispose();
+  thumbScene.remove(obj);
   return cv.toDataURL();
 }
 const garageEl = makeGarage(CAR, snapCar, { sfx: n => AU.sfx('ui', n), change: carChanged, clase: showClass, tab: i => { GR.tgt = GR_VIEW[i]; } });
@@ -2407,6 +2408,23 @@ const clsThumbs = {};
 function clsThumb(cl) { const cfg = CAR.cfg.clase === cl ? CAR.cfg : CLSCAR[cl] || { clase: cl, ...CLASES[cl].base }, k = JSON.stringify(cfg); return clsThumbs[k] ??= snapCar(cfg, { clear: true, dir: CUP_DIR, k: .66, frames: CUP_N, pose: cupPose }); }
 // tarjetas de copa: 10 fotogramas en marcha (vuelta entera de rueda, la carrocería cabecea y bota dos veces); quieto se ve el primero
 const CUP_N = 10;
+// trofeo del gran premio en vóxeles: tira de 16 fotogramas dando una vuelta entera (la tarjeta lo hace girar)
+const TRO_N = 16;
+let troUrl = null;
+function trophyThumb() {
+  if (troUrl) return troUrl;
+  const g = new THREE.Group(), spin = new THREE.Group(); g.add(spin);
+  const GO = 0xf2c230, GD = 0xc8901a, GL = 0xffe680, WD = 0x3a2a24, ST = 0xe8e8f0;
+  part(spin, 2.2, .5, 2.2, WD, 0, .25, 0); part(spin, 1.8, .5, 1.8, 0x5a3e30, 0, .75, 0); part(spin, 1.2, .14, .06, GL, 0, .62, 1.12, false);   // peana con placa
+  part(spin, .9, .3, .9, GD, 0, 1.15, 0); part(spin, .4, .9, .4, GO, 0, 1.75, 0); part(spin, .8, .2, .8, GD, 0, 2.25, 0);   // pie
+  part(spin, 1.3, .3, 1.3, GO, 0, 2.5, 0); part(spin, 1.8, .7, 1.8, GO, 0, 2.95, 0); part(spin, 2.2, .7, 2.2, GO, 0, 3.6, 0); part(spin, 2.4, .2, 2.4, GL, 0, 4.0, 0);   // copa
+  part(spin, 1.9, .14, 1.9, GD, 0, 4.06, 0, false);   // hueco de la copa
+  for (const sx of [1, -1]) { part(spin, .3, .25, .3, GO, sx * 1.3, 3.75, 0); part(spin, .3, .9, .3, GO, sx * 1.5, 3.35, 0); part(spin, .3, .25, .3, GO, sx * 1.3, 2.95, 0); }   // asas
+  part(spin, .26, 1.0, .26, GL, -.6, 3.3, 1.12, false);   // brillo
+  part(spin, .5, .5, .14, ST, 0, 3.3, 1.12, false); part(spin, .16, .16, .16, ST, 0, 4.6, 0);   // estrella del frente y chispa arriba
+  troUrl = snapObj(g, { clear: true, dir: new THREE.Vector3(.15, .35, 1).normalize(), k: .62, frames: TRO_N, pose: (_, f, N) => { spin.rotation.y = f / N * Math.PI * 2; } });
+  return troUrl;
+}
 function cupPose(c, f, N) { const a = f / N * Math.PI * 2; for (const w of c.wheels) w.sp.rotation.x = -a; c.body.position.y = Math.abs(Math.sin(a)) * .035; c.body.rotation.x = Math.sin(a * 2) * .012; c.tilt.rotation.z = .02; }
 const CUP_DIR = new THREE.Vector3(-7.5, 2.2, 5.2).normalize();   // tres cuartos delantero, casi de lado: el coche mira a la derecha, como saliendo de su casilla
 SEL.card = (I, i, nope) => {
@@ -2421,7 +2439,7 @@ SEL.card = (I, i, nope) => {
       : { top: 'SIN CORRER', big: 'A ESTRENAR', sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#0f0f1b' };
     if (CIRCUIT_BY_ID[I.id]) sg.sub += cupTxt; SEL.setSign(sg);
   }
-  optEl.hidden = true; selEl.classList.remove('opt');   // cambiar de sitio cierra sus modos
+  optEl.hidden = true; selEl.classList.remove('opt', 'p4');   // cambiar de sitio cierra sus modos
   optHint.textContent = CIRCUIT_BY_ID[I.id] ? 'ENTRAR' : 'JUGAR';
   c.querySelector('[data-s=go]').textContent = !I.play ? 'PRÓXIMAMENTE' : CIRCUIT_BY_ID[I.id] ? 'ENTRAR' : !selFirst && I.id === MAP_ID ? 'SEGUIR AQUÍ' : 'JUGAR';
   fitSel();
@@ -2445,70 +2463,43 @@ function fitSel() {
 addEventListener('resize', fitSel);
 // ---- ENTRAR en un circuito: un poco de zoom y de la isla salen 6 líneas, cada una a una tarjeta de modo:
 // el gran premio (tu coche) y la copa de cada clase. Tarjeta = coche renderizado que se sale de su casilla (idle; acelera al señalarla), nombre, récord e icono de medalla
-const optEl = $('selopt'), optBox = optEl.querySelector('.oc'), optHint = selEl.querySelector('.hint .ek'), optTag = optEl.querySelector('.ptag');
+const optEl = $('selopt'), optBox = optEl.querySelector('.oc'), optHint = selEl.querySelector('.hint .ek');
 let optSel = 0;
-// PRUEBA: 5 propuestas de UI para los modos (?prop=1..5; dentro de un sitio, P cambia de una a otra). Todas con las 5 islitas holográficas de los coches
-const PROPS = ['TARJETAS VOLANDO', 'ETIQUETAS SOBRE CADA ISLA', 'CARRUSEL ABAJO', 'FICHA EN EL PÓSTER', 'LISTA LATERAL'];
-let PROP = clamp(+(new URLSearchParams(location.search).get('prop')) || 1, 1, 5);
-const CLS_ACC = { deportivo: 0xff8a30, truck: 0xe0483a, rally: 0x3a9ae0, clasico: 0xf2d27a, rarezas: 0xff4ac0 };
-function setProp(n) { PROP = n; for (let k = 1; k <= 5; k++) optEl.classList.toggle('p' + k, k === n); selEl.classList.toggle('p4', n === 4 && SEL.opt); optTag.textContent = 'PROPUESTA ' + n + '/5 · ' + PROPS[n - 1] + ' · P CAMBIA'; }
-function optCard(cls, name, sub, rec, img) { const m = rec.medal; return `<button data-opt="${cls}"><s class="sp"></s><s class="fx"></s><u class="car"><img alt="" src="${img}"></u><span><b>${name}</b><small>${sub}</small></span><i class="md${m ? '' : ' no'}"${m ? ` style="--mc:${MEDAL_C[m]}"` : ''}></i></button>`; }
+const CLS_ACC = { deportivo: 0xff8a30, truck: 0xe0483a, rally: 0x3a9ae0, clasico: 0xf2d27a, rarezas: 0xff4ac0 };   // color del holograma de cada islita
+function optCard(cls, name, sub, rec, img, tro) { const m = rec.medal; return `<button data-opt="${cls}"><s class="sp"></s><s class="fx"></s><u class="car${tro ? ' tro' : ''}"><img alt="" src="${img}"></u><span><b>${name}</b><small>${sub}</small></span><i class="md${m ? '' : ' no'}"${m ? ` style="--mc:${MEDAL_C[m]}"` : ''}></i></button>`; }
 function openOpt(I) {
   const def = CIRCUIT_BY_ID[I.id]; if (!def) return false;
   const g = RACE.rec[I.id] || {}, best = r => r.total != null ? 'MEJOR ' + fmtT(r.total) : null;
-  optBox.innerHTML = optCard('', 'GRAN PREMIO', best(g) || 'TU COCHE · ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), g, clsThumb(CAR.cfg.clase))
+  optBox.innerHTML = optCard('', 'GRAN PREMIO', best(g) || 'TU COCHE · ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), g, trophyThumb(), true)
     + Object.keys(CLASES).map(cl => { const r = RACE.rec[I.id + '|' + cl] || {}; return optCard(cl, CLASES[cl].label, 'COPA · ' + (best(r) || CLS_TAG[cl]), r, clsThumb(cl)); }).join('');
   SEL.opt = true; SEL.setSign(null);
   SEL.setIslets(Object.keys(CLASES).map(cl => ({ obj: makeCar(part, { cfg: CAR.cfg.clase === cl ? CAR.cfg : CLSCAR[cl] || { clase: cl, ...CLASES[cl].base }, persist: false }).car, acc: CLS_ACC[cl] || 0xffffff })));
-  optEl.classList.remove('in', 'out'); optEl.hidden = false; selEl.classList.add('opt'); setProp(PROP);
+  optEl.classList.remove('in', 'out'); optEl.hidden = false; selEl.classList.add('opt', 'p4');
   selEl.querySelector('[data-s=go]').textContent = 'JUGAR'; optHint.textContent = 'JUGAR'; optHl(0); layoutOpt(); void optEl.offsetWidth; optEl.classList.add('in'); AU.sfx('ui', 'open');
   return true;
 }
 function closeOpt() { selEl.classList.remove('p4'); SEL.select(SEL.index); AU.sfx('ui', 'close'); }   // vuelve al póster del sitio (y su cartel); quita las islitas
 function optHl(k) { optSel = k; SEL.optHl = k; [...optBox.children].forEach((b, j) => b.classList.toggle('hl', j === k)); }
 function optGo(k) { const b = optBox.children[k]; if (!b) return; optEl.classList.add('out'); selEl.classList.remove('p4'); SEL.confirm(b.dataset.opt || null); }
-function layoutOpt() {
-  const bs = optBox.children; if (!bs.length) return;
-  const W = innerWidth, H = innerHeight, p = SEL.sitePx, pr = selEl.querySelector('.card').getBoundingClientRect(), tall = W < H, ip = SEL.islePx, f = n => n.toFixed(1);
-  const x0 = tall ? 8 : pr.right * .8 + 12, x1 = W - 10, y0 = tall ? 116 : 64, y1 = tall ? pr.top - 10 : H - 64;
-  const put = (b, k, x, y, w, extra = '') => { b.style.cssText = `left:${f(x)}px;top:${f(y)}px;width:${f(w)}px;--d:${(k * .05).toFixed(2)}s;${extra}`; };
-  if (PROP === 1) {   // 1 · tarjetas volando en dos columnas a los lados de la isla
-    const gap = tall ? 16 : 150, cw = Math.min(340, (x1 - x0 - gap) / 2), cmp = cw < 236; optEl.classList.toggle('cmp', cmp);
-    const ch = bs[0].offsetHeight, vg = cmp ? 12 : 18, st = cmp ? 0 : 16, colH = 3 * ch + 2 * vg;
-    const lx = clamp(p.x - gap / 2 - cw, x0 + st * 2, Math.max(x0 + st * 2, x1 - 2 * cw - gap)), rx = clamp(p.x + gap / 2, lx + cw + gap, x1 - cw - st * 2);
-    const ty = clamp(p.y - colH - (tall ? 30 : 160), y0, Math.max(y0, y1 - colH));
-    for (let k = 0; k < bs.length; k++) { const L = k < 3, r = k % 3; put(bs[k], k, (L ? lx : rx) + (2 - r) * st * (L ? -1 : 1), ty + r * (ch + vg), cw, `--dx:${L ? 40 : -40}px`); }
-  } else if (PROP === 2) {   // 2 · una etiqueta pequeña encima de cada islita (y la del gran premio encima de la isla), siguiéndolas
-    optEl.classList.add('cmp');
-    for (let k = 0; k < bs.length; k++) { const q = ip[k] || p, w = k === optSel ? 200 : 150; put(bs[k], k, q.x - w / 2, k ? q.y - bs[k].offsetHeight - 6 : q.y + 10, w, '--dx:0px'); }   // el gran premio, debajo de la isla
-  } else if (PROP === 3) {   // 3 · carrusel: fila de 6 tarjetas abajo, a la derecha del póster
-    const gx = 10, n = bs.length, u = (x1 - x0 - gx * (n - 1)) / (n + 1.4); optEl.classList.toggle('cmp', true);   // la señalada, más ancha
-    const ch = bs[0].offsetHeight, y = tall ? y0 : H - ch - 70; let x = x0;
-    for (let k = 0; k < n; k++) { const w = k === optSel ? u * 2.4 : u; put(bs[k], k, x, y, w, '--dx:0px'); x += w + gx; }
-  } else if (PROP === 4) {   // 4 · ficha en el póster: solo la señalada, grande, encima de los botones; ◀ ▶ cambian de modo
-    optEl.classList.remove('cmp'); const row = selEl.querySelector('.card .row').getBoundingClientRect();
-    for (let k = 0; k < bs.length; k++) put(bs[k], k, row.left + 6, row.top - bs[k].offsetHeight - 26, row.width - 10, '--dx:-40px');
-  } else {   // 5 · lista lateral a la derecha, de arriba abajo; la señalada sale hacia la izquierda
-    optEl.classList.remove('cmp'); const cw = Math.min(330, W * .26), ch = bs[0].offsetHeight, vg = 14, tot = bs.length * ch + (bs.length - 1) * vg, ty = clamp((H - tot) / 2, y0, H);
-    for (let k = 0; k < bs.length; k++) put(bs[k], k, W - cw - 24 - (k === optSel ? 26 : 0), ty + k * (ch + vg), cw, '--dx:-60px');
-  }
+function layoutOpt() {   // ficha en el póster: solo la del modo señalado, grande, encima de los botones (◀ ▶ cambian de modo); las islitas del cielo señalan cuál
+  const row = selEl.querySelector('.card .row').getBoundingClientRect(), f = n => n.toFixed(1);
+  for (const b of optBox.children) b.style.cssText = `left:${f(row.left + 6)}px;top:${f(row.top - b.offsetHeight - 26)}px;width:${f(row.width - 10)}px;--dx:-40px`;
 }
 optBox.addEventListener('pointerover', e => { const b = e.target.closest('[data-opt]'); if (b) optHl([...optBox.children].indexOf(b)); });
 optBox.addEventListener('click', e => { const b = e.target.closest('[data-opt]'); if (!b) return; e.stopPropagation(); b.blur(); optGo([...optBox.children].indexOf(b)); });
 SEL.onEnter = openOpt; SEL.onOptBack = closeOpt; SEL.onOptPick = k => { optHl(k); optGo(k); }; SEL.onOptHover = k => { if (k !== optSel) optHl(k); };
-SEL.onOptKey = e => {   // dentro del sitio: ←→ ↑↓ recorren gran premio e islitas, ENTER juega, ESC/RETROCESO vuelve, P cambia de propuesta
+SEL.onOptKey = e => {   // dentro del sitio: ←→ ↑↓ recorren gran premio e islitas, ENTER juega, ESC/RETROCESO vuelve
   const c = e.code, n = optBox.children.length;
   if (c === 'Escape' || c === 'Backspace') closeOpt();
   else if (c === 'ArrowUp' || c === 'KeyW' || c === 'ArrowLeft' || c === 'KeyA') optHl((optSel + n - 1) % n);
   else if (c === 'ArrowDown' || c === 'KeyS' || c === 'ArrowRight' || c === 'KeyD') optHl((optSel + 1) % n);
   else if (c === 'Enter' || c === 'Space') optGo(optSel);
-  else if (c === 'KeyP') { setProp(PROP % 5 + 1); optEl.classList.remove('in'); void optEl.offsetWidth; optEl.classList.add('in'); }
   else return false;
   if (c !== 'Enter' && c !== 'Space' && c !== 'Escape' && c !== 'Backspace') AU.sfx('ui', 'click');
   return true;
 };
 selEl.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
-  const n = SELI.length; if (SEL.opt && PROP === 4 && (a === 'prev' || a === 'next')) { const m = optBox.children.length; optHl((optSel + (a === 'prev' ? m - 1 : 1)) % m); AU.sfx('ui', 'click'); } else if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') { b.blur(); if (SEL.opt) optGo(optSel); else SEL.enter(); } else if (a === 'back') SEL_BACK(); });
+  const n = SELI.length; if (SEL.opt && (a === 'prev' || a === 'next')) { const m = optBox.children.length; optHl((optSel + (a === 'prev' ? m - 1 : 1)) % m); AU.sfx('ui', 'click'); } else if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') { b.blur(); if (SEL.opt) optGo(optSel); else SEL.enter(); } else if (a === 'back') SEL_BACK(); });
 function openSel(back = false) {
   running = false; circEl.hidden = true; mapEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
   selEl.hidden = false; requestAnimationFrame(fitSel); selEl.classList.toggle('back', back); selFl.classList.remove('go'); document.body.classList.add('sel'); start.hidden = true;

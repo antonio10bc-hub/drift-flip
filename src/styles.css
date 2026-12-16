@@ -629,7 +629,7 @@ body.touch #qk { display: none; }
 #selopt button > * { transform: skewX(9deg); }
 #selopt button:first-child { background: var(--ink); color: #fff; box-shadow: 4px 4px 0 #fff, 7px 7px 0 var(--ink); }   /* el gran premio: la tarjeta principal */
 #selopt button.hl { background: #fff4d8; color: var(--ink); transform: skewX(-9deg) translate(-2px, -3px); box-shadow: 7px 7px 0 var(--ink); }
-#selopt button:first-child.hl { background: var(--red); color: #fff; box-shadow: 4px 4px 0 #fff, 8px 8px 0 var(--ink); }
+#selopt button:first-child.hl { background: var(--ink); color: #f2c230; box-shadow: 4px 4px 0 #f2c230, 8px 8px 0 var(--ink); }   /* sobre el póster rojo: negro y oro, no rojo */
 #selopt button:active { transform: skewX(-9deg) translate(4px, 4px); box-shadow: none; }
 #selopt button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #selopt .car { position: absolute; z-index: 1; left: -12px; bottom: -8px; height: calc(var(--h) * 1.6); aspect-ratio: 8 / 5; overflow: hidden; pointer-events: none; transform: skewX(9deg); filter: drop-shadow(3px 4px 0 rgba(15, 15, 27, .35)); transition: left .18s ease-out; }
@@ -660,18 +660,18 @@ body.touch #qk { display: none; }
 #selopt.cmp b { font-size: 10px; white-space: normal; line-height: 1.05; }
 #selopt.cmp .md { width: 11px; height: 11px; margin: 0; }
 #selopt.cmp .md::before { display: none; }
-/* PRUEBA de propuestas (?prop=1..5) */
-#selopt .ptag { position: absolute; left: 50%; top: 10px; translate: -50% 0; margin: 0; padding: 6px 12px; background: var(--ink); color: #fff; font-size: 11px; letter-spacing: .12em; pointer-events: none; }
-#selopt.p2 button { transition: none; }
-#selopt.p2 button:not(.hl) { opacity: .88; }
-#selopt.p2 button.hl { z-index: 2; }
-#selopt.p3 button.hl { transform: skewX(-9deg) translateY(-14px); }
-#selopt.p4 button:not(.hl) { display: none; }
-#selopt.p4 button.hl { --h: 74px; transform: skewX(-9deg); }
-#selopt.p4 button.hl b { font-size: 22px; }
-#selopt.p4 button.hl small { font-size: 11px; }
+/* ficha en el póster: solo se ve la del modo señalado, grande, encima de JUGAR */
+#selopt button:not(.hl) { display: none; }
+#selopt button.hl { --h: 74px; }
+#selopt button.hl b { font-size: 22px; }
+#selopt button.hl small { font-size: 11px; }
 #sel.p4 .card .desc { display: none; }
-#sel.p4 .card .stats { visibility: hidden; height: 92px; }
-#selopt.p3 button, #selopt.p5 button { transition: left .18s ease-out, width .18s ease-out, transform .15s ease-out, box-shadow .15s, background-color .12s; }
-#selopt.p3 button.hl small { display: block; }
+#sel.p4 .card .stats { visibility: hidden; height: 118px; }
+/* gran premio: trofeo de vóxeles que gira (tira de 16 fotogramas) y respira; señalado, gira más rápido */
+#selopt .car.tro { left: 2px; bottom: -8px; height: calc(var(--h) * 1.55); aspect-ratio: 1; }   /* recorta el hueco de los lados: el trofeo es estrecho */
+#selopt .car.tro img { margin-left: -30%; }
+#selopt button:first-child { padding-left: calc(var(--h) * 1.55); }
+#selopt .car.tro img, #selopt button.hl .car.tro img { animation: troSpin 2.6s steps(16) infinite, troIdle 1.6s ease-in-out infinite alternate; }
+@keyframes troSpin { to { transform: translateX(-100%); } }
+@keyframes troIdle { from { translate: 0 1px; } to { translate: 0 -3px; } }
 @media (prefers-reduced-motion: reduce) { #selopt .car img, #selopt .sp, #selopt .fx, #selopt path, #selopt button { animation: none !important; } }

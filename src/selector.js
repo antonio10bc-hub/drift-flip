@@ -205,14 +205,15 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   function enter() { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } if (!st.onEnter?.(I)) confirm(); }   // ENTRAR: un sitio con modos los abre (onEnter); si no, a jugar
   function confirm(cls = null) { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } st.go = { t: 0, id: I.id, cls }; }   // cls: copa de una clase (tarjetas de modo)
   // ---------- islitas de modos: al ENTRAR en un sitio, 5 islitas en arco por detrás de la isla, cada una con el coche de su clase en holograma ----------
-  const ilt = [], ISR = 13, padG = new THREE.CylinderGeometry(1, 1.25, .5, 6);
+  const ilt = [], ITH = .24, ISP = .13, IH = 5, padG = new THREE.CylinderGeometry(1, 1.25, .5, 6);
   function setIslets(list) {   // list: [{ obj (coche, Object3D), acc (color) }] o null para quitarlas
     for (const o of ilt) { o.g.removeFromParent(); o.g.traverse(m => { if (m.geometry && m.geometry !== padG && m.geometry !== BOX) m.geometry.dispose(); }); }
     ilt.length = 0; if (!list) return;
     const cur = isl[st.i];
     list.forEach((it, k) => {
-      const a = (k - (list.length - 1) / 2) * 0.5, x = Math.sin(a) * ISR * 1.15, z = -Math.cos(a) * ISR, g = new THREE.Group();
-      g.position.set(x, -(x * x + z * z) / (2 * GR) - 1, z); cur.g.add(g);
+      // en el cielo, siguiendo la curva del horizonte: sobre una esfera mayor que el globo, por detrás de la isla y abiertas a los lados
+      const ph = (k - (list.length - 1) / 2) * ISP, d = _t.set(Math.sin(ph), Math.cos(ph) * Math.cos(ITH), -Math.cos(ph) * Math.sin(ITH)).normalize(), g = new THREE.Group();
+      g.position.set(0, -(GR + VS * 1.5), 0).addScaledVector(d, GR + IH); g.quaternion.setFromUnitVectors(_o.set(0, 1, 0), d); cur.g.add(g);
       const pad = new THREE.Mesh(padG, new THREE.MeshBasicMaterial({ color: it.acc, transparent: true, opacity: .55, depthWrite: false })); pad.scale.set(2.2, 1, 2.2); g.add(pad);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(2.9, .12, 4, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); ring.rotation.x = Math.PI / 2; ring.position.y = .3; g.add(ring);
       const body = new THREE.Group(); body.visible = false; g.add(body);
@@ -258,8 +259,9 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     sky.position.copy(camera.position);
     for (let k = 0; k < ilt.length; k++) {   // islitas: aparecen una tras otra; la señalada crece
       const o = ilt[k]; o.t += dt; o.holo.step(o.t > 0, Math.max(0, o.t), dt, t + k);
-      const tg = (st.optHl === k + 1 ? 1.3 : 1) * ease(clamp(o.t / .35, 0, 1)); o.sc += (tg - o.sc) * Math.min(1, dt * 12); o.g.scale.setScalar(Math.max(.001, o.sc));
+      const tg = (st.optHl === k + 1 ? 1.35 : 1) * ease(clamp(o.t / .35, 0, 1)); o.sc += (tg - o.sc) * Math.min(1, dt * 12); o.g.scale.setScalar(Math.max(.001, o.sc));
     }
+    isl.forEach((s, k) => { const tg = st.opt && k === st.i && st.optHl === 0 ? 1.2 : 1; s.g.scale.setScalar(s.g.scale.x + (tg - s.g.scale.x) * Math.min(1, dt * 10)); });   // gran premio señalado: la isla crece un poco
     camera.updateMatrixWorld(); st.sp.copy(wp).addScaledVector(nrm, 5).project(camera);   // punto de la isla en pantalla
     st.ipx.length = ilt.length + 1; for (let k = 0; k <= ilt.length; k++) {   // dónde caen en pantalla la isla (0) y cada islita (encima de su coche)
       const g = k ? ilt[k - 1].g : cur.g; _o.set(0, k ? 7 : -1, 0); g.localToWorld(_o).project(camera);
