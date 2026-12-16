@@ -148,8 +148,8 @@ function sub(A, R) {
   add(x0, ay0, z0, x1, y0, z1); add(x0, y1, z0, x1, ay1, z1);
   return out;
 }
-// suelo: planchas bajas (< 4,5 m) y anchas (> 5 m en ambos lados); en destrucción masiva no se rompen nunca
-const isFloor = a => a[4] - a[1] < 4.5 && Math.min(a[3] - a[0], a[5] - a[2]) > 5;
+// suelo: planchas bajas (< 3 m) y anchas (> 5 m en ambos lados); en destrucción masiva no se rompen nunca
+const isFloor = a => a[4] - a[1] < 3 && Math.min(a[3] - a[0], a[5] - a[2]) > 5;
 const boxA = b => [b.x - b.hw, b.y0 || 0, b.z - b.hd, b.x + b.hw, b.h, b.z + b.hd];
 
 export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBrk }) {
