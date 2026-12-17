@@ -31,14 +31,18 @@ export function createMinimap(D) {
     c.ppmX = PPM * sx; c.ppmZ = PPM * sz; return c;
   }
 
-  function base(x, MMS, R0) {
+  function photo() {   // la foto aérea horneada (se rehace al cambiar de mapa); la usa también el mapa completo (Tab)
     const key = (D.AIR.on ? 'a' : 'c') + D.pieces().length;
     if (key !== bkKey) { const B = bounds(); bk = { B, c: bakePhoto(B) }; bkKey = key; }
+    return bk;
+  }
+  function base(x, MMS, R0) {
+    photo();
     const { S } = D, s = MMS / (2 * R0), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), o = MMS / 2, B = bk.B, pX = bk.c.ppmX || PPM, pZ = bk.c.ppmZ || PPM;
     x.fillStyle = '#18181b'; x.fillRect(0, 0, MMS, MMS);
     x.save(); x.imageSmoothingEnabled = true;
     x.setTransform(-fz * s / pX, -fx * s / pX, fx * s / pZ, -fz * s / pZ, o + s * (-fz * (B.x0 - S.x) + fx * (B.z0 - S.z)), o + s * (-fx * (B.x0 - S.x) - fz * (B.z0 - S.z)));
     x.drawImage(bk.c, 0, 0); x.restore();
   }
-  return { base, R0: 95 };
+  return { base, photo, R0: 95 };
 }

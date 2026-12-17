@@ -895,7 +895,7 @@ function pickTrick(q) {   // A/D se leen mantenidas; W solo si se tocó junto a 
 }
 
 // ---------- estado ----------
-const VMAX = 44, RACE_VMAX = 65, ACC = 24, G = 34;   // RACE_VMAX (~234 km/h): techo suave en circuitos al encadenar turbos/wallrides/trucos
+const VMAX = 44, RACE_VMAX = 65, RAIL_VMAX = 125, ACC = 24, G = 34;   // RACE_VMAX (~234 km/h): techo suave en circuitos al encadenar turbos/wallrides/trucos
 const TB_LO = 1.1, TB_HI = 2.6, TB_MAX = 3.2, TB_CD = 3.5;   // turbo de derrape: azul desde TB_LO, naranja desde TB_HI; cooldown tras lanzarlo
 let S, teleported = false;
 var AIR = { on: false, A: null, J: null, signs: [], mod: null, loading: null };   // aeropuerto (src/airport.js): escena aparte que se carga bajo demanda la primera vez que se elige
@@ -1069,8 +1069,9 @@ function grabRail(r, t, q, axle, yb) {
     const railYaw = Math.atan2(q.dx * dir, q.dz * dir), a = angDiff(S.yaw, railYaw), slide = Math.abs(a) > .75 && Math.abs(a) < 2.4;
     let spd = Math.max(Math.abs(vd), 11);
     if (S.trick) {   // truco cayendo en barra = acelerón (más fuerte si saltaste desde la propia barra)
-      spd = Math.min(75, spd + (S.railTrick ? 11 : 6)); S.boost = .7; pop('¡ACELERÓN!', '#ff1f3d'); AU.sfx('railBoost');
-    }
+      S.railChain = S.railTrick ? (S.railChain || 0) + 1 : 0;   // trucos encadenados de barra en barra sin tocar el suelo: cada uno empuja más
+      spd = Math.min(RACE.on ? 64 : RAIL_VMAX, spd + (S.railTrick ? 11 + Math.min(S.railChain, 8) * 2 : 6)); S.boost = .7; pop('¡ACELERÓN!', '#ff1f3d'); AU.sfx('railBoost');
+    } else S.railChain = 0;
     if (S.lastRail && S.lastRail !== r) { const p = addCombo('TRANSFER', 300); showTrick('¡TRANSFER!', p); S.trauma = Math.min(1, S.trauma + .15); }   // de una barra a otra sin tocar el suelo
     S.lastRail = null; S.railTrick = false; S.skipRail = null; awardSpin();
     S.grind = { r, dir, t, spd, slide, side: Math.sign(a) || 1, back: Math.abs(a) >= 2.4, axle, bal: rnd(-.2, .2), balV: rnd(-.6, .6), time: 0 };
@@ -1317,7 +1318,7 @@ function step(dt) {
     // ---- grind: avanza por la barra, sin perder la dirección ----
     const g = S.grind, r = g.r;
     let q = railAt(r, g.t);
-    g.spd = clamp(g.spd + ((thr ? 5 : 0) - 1.2 - G * q.dh * g.dir * .5) * dt, 5, RACE.on ? 64 : 75); if (r.lift) g.spd = Math.max(g.spd, r.lift); g.t += g.dir * g.spd * dt;   // cuesta abajo acelera
+    g.spd = clamp(g.spd + ((thr && g.spd < 75 ? 5 : 0) - 1.2 - G * q.dh * g.dir * .5 - Math.max(0, g.spd - 75) * .08) * dt, 5, RACE.on ? 64 : RAIL_VMAX);   // por encima de 75 solo suben los trucos encadenados (y se pierde despacio) if (r.lift) g.spd = Math.max(g.spd, r.lift); g.t += g.dir * g.spd * dt;   // cuesta abajo acelera
     if (r.closed) g.t = ((g.t % r.len) + r.len) % r.len;
     q = railAt(r, g.t);
     const base = Math.atan2(q.dx * g.dir, q.dz * g.dir) + (g.slide ? g.side * Math.PI / 2 : g.back ? Math.PI : 0);
@@ -1329,7 +1330,7 @@ function step(dt) {
     const cp = V(q.x, q.h + .1, q.z);
     for (let i = 0; i < 3; i++) spawn(sparkColor(CAR.cfg, i, CAR.neonHex), cp, V(-S.vx * .25 + rnd(-3, 3), rnd(1, 5), -S.vz * .25 + rnd(-3, 3)), .35, .13, { g: 22, basic: true });
     const ck = (r.np || r.cut) && !r.metal && !r.boss && !r.moving ? .5 : 1;   // los atajos, igual   // cables (largos, sin postes): el equilibrio se va al rojo la mitad de rápido
-    if (balStep(g, dt, sIn, ck * (1 + g.time * .1 * ck + g.spd / 60))) {   // perdió el equilibrio: cae hacia ese lado
+    if (balStep(g, dt, sIn, ck * (1 + g.time * .1 * ck + Math.min(g.spd, 75) / 60))) {   // perdió el equilibrio: cae hacia ese lado
       const k = Math.sign(g.bal) * 6; S.vx += r.vx || 0; S.vz += r.vz || 0; S.grind = null; S.vy = 4; S.railCd = .5; S.vx += rx * k; S.vz += rz * k;
       S.trauma = .8; loseCombo(); pop('¡TE CAÍSTE!', '#ff1f3d'); AU.sfx('grindFall');
     } else if (pressed.Space) {   // bajarse de la barra
@@ -1627,7 +1628,7 @@ function step(dt) {
   const tr = S.trauma * S.trauma * SET.shake / 100;
   camera.position.copy(camPos).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(tr * .6));
   camera.lookAt(camLook); camera.rotateZ(rnd(-1, 1) * tr * .05 + (S.trick && S.trick.T.roll && !S.trick.done ? -S.trick.T.roll * Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) * .08 : 0));
-  const fov = clamp(60 + 20 * por + SET.fov + SET.fish * .35 + Math.min(spd, 60) * .26 + (S.boost > 0 ? (S.boostL === 2 ? 15 : S.boostL === 1 ? 11 : 7) : 0), 45, 92 + 20 * por + SET.fov + SET.fish * .35); camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
+  const fov = clamp(60 + 20 * por + SET.fov + SET.fish * .35 + Math.min(spd, 60) * .26 + clamp(spd - 60, 0, 60) * .1 + (S.boost > 0 ? (S.boostL === 2 ? 15 : S.boostL === 1 ? 11 : 7) : 0), 45, 92 + 20 * por + SET.fov + SET.fish * .35); camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
   post.uniforms.uVig.value = .28 + (S.boost > 0 ? (S.boostL ? .4 : .25) : 0) + clamp((spd - 30) / 40, 0, .15);
   sky.position.copy(camera.position);
 
@@ -1906,30 +1907,19 @@ function drawMini() {
   const txt = t(RN ? ZNAME[RN.zone] + ' ' + (RN.k + 1) + '/' + ZFIRST[RN.zone].n + ' · ' + fmtT(simT - RN.t0) : ZNAME[z] + ' · RÉCORD ' + fmtT(ZREC[z]));
   if (mmT.textContent !== txt) mmT.textContent = txt;
 }
-// mapa completo (Tab): zonas, circuitos, pórticos y tu posición; 1-4 o clic para ir a la entrada de una zona
+// mapa completo (Tab): foto aérea, entradas de zona y tu posición; 1-4 o clic para ir a la entrada de una zona
 const mapEl = $('map'), mpC = $('mapc'), mpX = mpC.getContext('2d'), CS = mpC.width / 7;
 const mpx = (X, Z) => [(3.5 - X / CELL) * CS, (3.5 - Z / CELL) * CS];
-function drawMap() {
-  const x = mpX; x.fillStyle = '#2a2a3a'; x.fillRect(0, 0, mpC.width, mpC.height);
-  const sy = mpx(0, -SOUTH_LIMIT)[1]; x.fillStyle = AIR.on ? '#4a7a44' : '#2f78a8'; x.fillRect(0, sy, mpC.width, mpC.height - sy);
-  if (AIR.on) { const RW = AIR.mod.RUNWAY, [a, b] = mpx(RW.x1, RW.z1), [c, d] = mpx(RW.x0, RW.z0); x.fillStyle = '#34363e'; x.fillRect(a, b, c - a, d - b); x.fillStyle = '#f4f4f0'; x.fillRect(a + 6, (b + d) / 2 - 1, c - a - 12, 2); }
-  x.strokeStyle = 'rgba(232,220,160,.18)'; x.lineWidth = 1; for (let k = 0; k <= 8; k++) { x.beginPath(); x.moveTo(k * CS, 0); x.lineTo(k * CS, sy); x.stroke(); x.beginPath(); x.moveTo(0, k * CS); x.lineTo(mpC.width, k * CS); x.stroke(); }
-  const R = N.run;
-  for (const p of PIECES) {
-    const [a, b] = mpx(p.cx, p.cz), h = CS * IN / CELL; x.globalAlpha = R && R.zone === p.zone && p.idx <= R.k ? .95 : .45; x.fillStyle = ZCOL[p.zone]; x.fillRect(a - h, b - h, h * 2, h * 2); x.globalAlpha = 1;
-    if (p === N.last) { x.strokeStyle = '#f4f4e8'; x.lineWidth = 2; x.strokeRect(a - h, b - h, h * 2, h * 2); }
-  }
-  const arrowTo = (a, b, c, d) => { const an = Math.atan2(d - b, c - a), mx = (a + c) / 2, my = (b + d) / 2; x.beginPath(); x.moveTo(mx + Math.cos(an) * 5, my + Math.sin(an) * 5); x.lineTo(mx + Math.cos(an + 2.4) * 6, my + Math.sin(an + 2.4) * 6); x.lineTo(mx + Math.cos(an - 2.4) * 6, my + Math.sin(an - 2.4) * 6); x.closePath(); x.fill(); };
-  for (const p of PIECES) if (p.next) {
-    const [a, b] = mpx(p.cx, p.cz), [c, d] = mpx(p.next.cx, p.next.cz); x.strokeStyle = x.fillStyle = p.idx < 0 || p.next.zone !== p.zone ? 'rgba(244,244,232,.5)' : '#0f0f1b';
-    x.lineWidth = 3; x.setLineDash(p.next.zone !== p.zone || p.idx < 0 ? [4, 4] : []); x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.stroke(); x.setLineDash([]); arrowTo(a, b, c, d);
-  }
+function drawMap() {   // vista aérea: la misma foto del minimapa, sin circuitos ni piezas; encima, entradas de zona y tu coche
+  const x = mpX; x.fillStyle = '#18181b'; x.fillRect(0, 0, mpC.width, mpC.height);
+  const { B, c } = MMA.photo(), k = CS / CELL;
+  x.save(); x.imageSmoothingEnabled = true; x.setTransform(-k / c.ppmX, 0, 0, -k / c.ppmZ, (3.5 - B.x0 / CELL) * CS, (3.5 - B.z0 / CELL) * CS); x.drawImage(c, 0, 0); x.restore();
   ZONES.forEach((z, i) => { const [a, b] = mpx(ZFIRST[z].entry.x, ZFIRST[z].entry.z); x.fillStyle = '#f4f4e8'; x.strokeStyle = '#0f0f1b'; x.lineWidth = 3; x.beginPath(); x.arc(a, b, 10, 0, TAU); x.fill(); x.stroke(); x.fillStyle = '#0f0f1b'; x.font = "13px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.fillText(i + 1, a, b + 5); });
   const [a, b] = mpx(S.x, S.z), an = S.yaw; x.save(); x.translate(a, b); x.rotate(-an + Math.PI); x.beginPath(); x.moveTo(0, -9); x.lineTo(7, 7); x.lineTo(-7, 7); x.closePath(); x.fillStyle = '#d83a4a'; x.fill(); x.strokeStyle = '#f4f4e8'; x.lineWidth = 2; x.stroke(); x.restore();
   $('mapl').innerHTML = ZONES.map((z, i) => `<div data-z="${z}"><span class="k sm" style="background:${ZCOL[z]}">${i + 1}</span><b style="color:${ZCOL[z]}">${ZNAME[z]}</b><small>${ZFIRST[z].n} PIEZAS · RÉCORD ${fmtT(ZREC[z])}</small></div>`).join('');
 }
 function goZone(z) { placeAt(ZFIRST[z].entry); S.combo = null; N.cur = N.run = N.guide = null; toggleMap(false); zoneMsg(ZNAME[z]); }
-function toggleMap(on = mapEl.hidden) { mapEl.hidden = !on; showCirc(on); if (on) drawMap(); for (const k in pressed) pressed[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }
+function toggleMap(on = mapEl.hidden) { mapEl.hidden = !on; if (on) drawMap(); for (const k in pressed) pressed[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }
 addEventListener('keydown', e => {
   if (e.code === 'Tab') { e.preventDefault(); if (running && !PHOTO?.ph && garageEl.hidden && !GR.on && !isRP()) { if (RACE.on) { showCirc(circEl.hidden); AU.sfx('ui', circEl.hidden ? 'close' : 'open'); } else toggleMap(); } return; }
   if (e.code === 'Escape' && RACE.on && !circEl.hidden) { showCirc(false); return; }
