@@ -1,5 +1,5 @@
 // Drift Flip · Modo foto (F: cámara libre + captura PNG nítida) y modo volar de depuración (N).
-export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH, AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop, canOpen, isReplay, wheels, post, studio }) {
+export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH, AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop, canOpen, isReplay, wheels, post, studio, stepTime, timeLabel }) {
   let PH = null, FLY = null;
   // extras de la foto: ángulos rápidos, estudio (fondo liso y suelo que refleja), desenfoque y ojo de pez
   const FX = { ang: -1, std: 0, dof: 0, fish: 0, vert: 0, fov0: 62, steer: [] };   // vert: foto vertical 9:16 (recorte central, para móvil)
@@ -8,6 +8,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
   const btn = a => phEl.querySelector(`[data-a=${a}]`);
   function fxSync() {
     btn('ang').textContent = 'ÁNGULO · ' + (FX.ang < 0 ? 'LIBRE' : ANG[FX.ang][0]);
+    if (btn('time') && timeLabel) btn('time').textContent = 'HORA · ' + timeLabel();
     btn('std').textContent = 'ESTUDIO · ' + STD[FX.std]; btn('std').classList.toggle('on', FX.std > 0);
     btn('dof').textContent = 'DESENFOQUE · ' + DOF[FX.dof][0]; btn('dof').classList.toggle('on', FX.dof > 0);
     btn('fish').textContent = 'OJO DE PEZ · ' + (FX.fish ? 'SÍ' : 'NO'); btn('fish').classList.toggle('on', !!FX.fish);
@@ -22,6 +23,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
   function fxAct(a) {
     if (!PH) return;
     if (a === 'ang') setAng((FX.ang + 1) % ANG.length);
+    else if (a === 'time') { stepTime?.(); fxSync(); AU.sfx('ui', 'click'); }
     else if (a === 'std') { FX.std = (FX.std + 1) % STD.length; studio(FX.std - 1); fxSync(); AU.sfx('ui', 'click'); }
     else if (a === 'fmt') { FX.vert = FX.vert ? 0 : 1; fxSync(); AU.sfx('ui', 'click'); }
     else if (a === 'dof') { FX.dof = (FX.dof + 1) % DOF.length; fxSync(); AU.sfx('ui', 'click'); }
@@ -145,6 +147,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     else if (PH && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); PH.snap = true; }
     else if (PH && /^Digit[1-4]$/.test(e.code)) setAng(+e.code[5] - 1);
     else if (PH && e.code === 'KeyG') fxAct('std');
+    else if (PH && e.code === 'KeyH') fxAct('time');
     else if (PH && e.code === 'KeyB') fxAct('dof');
     else if (PH && e.code === 'KeyO') fxAct('fish');
     else if (PH && e.code === 'KeyV') fxAct('fmt');

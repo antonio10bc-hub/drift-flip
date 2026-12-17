@@ -15,14 +15,16 @@ export function createMinimap(D) {
     return { x0: x0 - 40, z0: z0 - 40, W: Math.ceil((x1 - x0 + 80) * PPM), H: Math.ceil((z1 - z0 + 80) * PPM) };
   };
 
-  function bakePhoto(B) {   // render ortográfico desde arriba, sin niebla ni coche
+  function bakePhoto(B) {   // render ortográfico desde arriba, siempre con luz diurna limpia y sin niebla ni coche
     const { gl, scene, car } = D, W = Math.min(B.W, 2048), H = Math.min(B.H, 2048), sx = W / B.W, sz = H / B.H;
     const wW = B.W / PPM, wH = B.H / PPM, cx = B.x0 + wW / 2, cz = B.z0 + wH / 2;
     const cam = new THREE.OrthographicCamera(-wW / 2, wW / 2, wH / 2, -wH / 2, 1, 2000); cam.position.set(cx, 900, cz); cam.up.set(0, 0, -1); cam.lookAt(cx, 0, cz);
     const rt = new THREE.WebGLRenderTarget(W, H), px = new Uint8Array(W * H * 4), prev = gl.getRenderTarget(), fn = scene.fog && scene.fog.near, ff = scene.fog && scene.fog.far, cv = car.visible;
+    const restoreLight = D.daylightBake ? D.daylightBake() : null;
     const hid = []; scene.traverse(o => { if (o.userData?.noMini && o.visible) { o.visible = false; hid.push(o); } });
     if (scene.fog) { scene.fog.near = 1e5; scene.fog.far = 2e5; } car.visible = false;
     gl.setRenderTarget(rt); gl.render(scene, cam); gl.readRenderTargetPixels(rt, 0, 0, W, H, px); gl.setRenderTarget(prev); rt.dispose();
+    if (restoreLight) restoreLight();
     if (scene.fog) { scene.fog.near = fn; scene.fog.far = ff; } car.visible = cv;
     for (const o of hid) o.visible = true;
     const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H);

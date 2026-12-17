@@ -43,6 +43,10 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; i
 #skySvg { width: 34px; height: 34px; flex: 0 0 auto; display: block; }
 #skyOrb { transform-origin: 20px 20px; }
 #skyc .skt { display: flex; flex-direction: column; gap: 2px; line-height: 1; }
+#skyc .skr { display: inline-flex; align-items: center; gap: 5px; }
+#skyMode { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); border: 1.5px solid var(--ink); flex: 0 0 auto; animation: skyLive 1.8s steps(2) infinite; }
+#skyc.fix #skyMode { border-radius: 1px; background: var(--grey-2); animation: none; }
+@keyframes skyLive { 50% { opacity: .32; } }
 #skyHr { font-weight: 400; font-size: 14px; color: var(--ink); letter-spacing: .04em; }
 #skyPh { font-style: normal; font-size: 9px; color: var(--red); letter-spacing: .04em; white-space: nowrap; }
 

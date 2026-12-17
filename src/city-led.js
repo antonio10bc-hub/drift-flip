@@ -321,8 +321,8 @@ function buildMergedFacadeGeo(list, isAtlas) {
 
     let uLeft = 0;
     let uRight = 1;
-    let vBot = 0;
-    let vTop = 1;
+    let vMin = 0;
+    let vMax = 1;
 
     if (isAtlas) {
       const v = (((f.variant | 0) % NUM_VARIANTS) + NUM_VARIANTS) % NUM_VARIANTS;
@@ -330,8 +330,8 @@ function buildMergedFacadeGeo(list, isAtlas) {
       const row = (v / ATLAS_COLS) | 0;
       uLeft = col / ATLAS_COLS + PAD_U;
       uRight = (col + 1) / ATLAS_COLS - PAD_U;
-      vTop = 1 - row / ATLAS_ROWS - PAD_V;
-      vBot = 1 - (row + 1) / ATLAS_ROWS + PAD_V;
+      vMax = 1 - row / ATLAS_ROWS - PAD_V;
+      vMin = 1 - (row + 1) / ATLAS_ROWS + PAD_V;
 
       if (FLIPPABLE_VARIANTS.has(v) && phase > 0.5) {
         const tmp = uLeft;
@@ -340,6 +340,12 @@ function buildMergedFacadeGeo(list, isAtlas) {
       }
     }
 
+    const hasUvRange = Array.isArray(f.uvRange) && f.uvRange.length >= 2;
+    const rv0 = hasUvRange && Number.isFinite(f.uvRange[0]) ? clamp(f.uvRange[0], 0, 1) : 0;
+    const rv1 = hasUvRange && Number.isFinite(f.uvRange[1]) ? clamp(f.uvRange[1], 0, 1) : 1;
+    const cellV0 = vMin + (vMax - vMin) * rv0;
+    const cellV1 = vMin + (vMax - vMin) * rv1;
+
     const v0 = i * 4;
     const p0 = v0 * 3;
     const u0 = v0 * 2;
@@ -347,16 +353,16 @@ function buildMergedFacadeGeo(list, isAtlas) {
 
     // 0: BL
     pos[p0] = x - rx;     pos[p0 + 1] = y - hh; pos[p0 + 2] = z - rz;
-    uv[u0] = uLeft;       uv[u0 + 1] = vBot;
+    uv[u0] = uLeft;       uv[u0 + 1] = cellV0;
     // 1: BR
     pos[p0 + 3] = x + rx; pos[p0 + 4] = y - hh; pos[p0 + 5] = z + rz;
-    uv[u0 + 2] = uRight;  uv[u0 + 3] = vBot;
+    uv[u0 + 2] = uRight;  uv[u0 + 3] = cellV0;
     // 2: TR
     pos[p0 + 6] = x + rx; pos[p0 + 7] = y + hh; pos[p0 + 8] = z + rz;
-    uv[u0 + 4] = uRight;  uv[u0 + 5] = vTop;
+    uv[u0 + 4] = uRight;  uv[u0 + 5] = cellV1;
     // 3: TL
     pos[p0 + 9] = x - rx; pos[p0 + 10] = y + hh; pos[p0 + 11] = z - rz;
-    uv[u0 + 6] = uLeft;   uv[u0 + 7] = vTop;
+    uv[u0 + 6] = uLeft;   uv[u0 + 7] = cellV1;
 
     // Triángulos CCW mirando hacia fuera (+normal)
     idx[t0] = v0;     idx[t0 + 1] = v0 + 1; idx[t0 + 2] = v0 + 2;
@@ -1611,7 +1617,7 @@ const ATLAS_DRAWERS = [
 
 export function createLedFacades({ world, facades = [], fmt = n => String(n) }) {
   if (!world || !facades || !facades.length) {
-    return { update() {}, setNight() {} };
+    return { update() {}, setNight() {}, damageAt() {}, restoreAt() {}, restoreAll() {} };
   }
 
   // Separar fachadas: variantes 0..10 → Mesh 0 (Atlas 4×3); variante 11 → Mesh 1 (Combo en directo)
@@ -1632,7 +1638,7 @@ export function createLedFacades({ world, facades = [], fmt = n => String(n) }) 
   }
 
   if (!atlasList.length && !comboList.length) {
-    return { update() {}, setNight() {} };
+    return { update() {}, setNight() {}, damageAt() {}, restoreAt() {}, restoreAll() {} };
   }
 
   const usedAtlasVariants = Array.from(usedAtlasSet).sort((a, b) => a - b);
@@ -1650,6 +1656,62 @@ export function createLedFacades({ world, facades = [], fmt = n => String(n) }) 
   loCv.height = LO_H;
   const loCtx = loCv.getContext('2d');
   loCtx.imageSmoothingEnabled = false;
+
+  // Estado por fachada para apagado eléctrico, parpadeo y restauración (Destrucción Masiva)
+  const slots = [null, null];
+  const records = [];
+  let flickerCount = 0;
+
+  function registerMeshSlot(meshSlot, list, geo) {
+    const posAttr = geo.getAttribute('position');
+    posAttr.setUsage(THREE.DynamicDrawUsage);
+    const posArr = posAttr.array;
+    const origPos = new Float32Array(posArr);
+    slots[meshSlot] = { posAttr, posArr, origPos };
+
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i];
+      const yaw = Number.isFinite(f.yaw) ? f.yaw : 0;
+      const w = Number.isFinite(f.w) && f.w > 0 ? f.w : 16;
+      const h = Number.isFinite(f.h) && f.h > 0 ? f.h : 32;
+      const x = Number.isFinite(f.x) ? f.x : 0;
+      const y = Number.isFinite(f.y) ? f.y : 0;
+      const z = Number.isFinite(f.z) ? f.z : 0;
+      const halfW = w * 0.5;
+      records.push({
+        meshSlot,
+        vertOffset: i * 12,
+        x,
+        y,
+        z,
+        hw: Math.abs(Math.cos(yaw) * halfW),
+        hh: h * 0.5,
+        hd: Math.abs(Math.sin(yaw) * halfW),
+        state: 0,
+        flickerT: 0,
+        deadUntil: 0,
+        deadBox: null,
+        hidden: false,
+      });
+    }
+  }
+
+  function hideQuad(slot, vertOffset) {
+    const arr = slot.posArr;
+    for (let k = 0; k < 12; k += 3) {
+      arr[vertOffset + k] = 0;
+      arr[vertOffset + k + 1] = -9999;
+      arr[vertOffset + k + 2] = 0;
+    }
+  }
+
+  function showQuad(slot, vertOffset) {
+    const arr = slot.posArr;
+    const orig = slot.origPos;
+    for (let k = 0; k < 12; k++) {
+      arr[vertOffset + k] = orig[vertOffset + k];
+    }
+  }
 
   // --- Mesh 0: Atlas 4×3 (384×576) para variantes 0..10 ---
   let atlasCv = null;
@@ -1685,6 +1747,7 @@ export function createLedFacades({ world, facades = [], fmt = n => String(n) }) 
     });
 
     const atlasGeo = buildMergedFacadeGeo(atlasList, true);
+    registerMeshSlot(0, atlasList, atlasGeo);
     atlasMesh = new THREE.Mesh(atlasGeo, atlasMat);
     atlasMesh.userData.noMini = true;
     atlasMesh.userData.dyn = true;
@@ -1726,6 +1789,7 @@ export function createLedFacades({ world, facades = [], fmt = n => String(n) }) 
     });
 
     const comboGeo = buildMergedFacadeGeo(comboList, false);
+    registerMeshSlot(1, comboList, comboGeo);
     comboMesh = new THREE.Mesh(comboGeo, comboMat);
     comboMesh.userData.noMini = true;
     comboMesh.userData.dyn = true;
@@ -1781,9 +1845,9 @@ export function createLedFacades({ world, facades = [], fmt = n => String(n) }) 
   }
 
   function setNight(k) {
-    const prevVisible = nightK > 0.12;
+    const prevVisible = nightK > 0.42;
     nightK = clamp(k || 0, 0, 1);
-    const on = nightK > 0.12;
+    const on = nightK > 0.42;
 
     if (!on) {
       baseOp = 0;
@@ -1798,9 +1862,9 @@ export function createLedFacades({ world, facades = [], fmt = n => String(n) }) 
       return;
     }
 
-    // Transición suave desde Golden Hour (~0.45 → ~0.27) hasta Hora Azul / Noche Neón (1.0 → 0.96)
-    const u = clamp((nightK - 0.12) / 0.88, 0, 1);
-    baseOp = 0.16 + 0.80 * u * u;
+    // Encendido suave al empezar la Hora Azul (k > 0.42 → 0, Hora Azul 0.72 → ~0.64, Noche Neón 1.0 → 0.96)
+    const u = clamp((nightK - 0.42) / 0.58, 0, 1);
+    baseOp = 0.96 * (u * (1.45 - 0.45 * u));
 
     if (atlasMesh) {
       atlasMat.opacity = baseOp;
@@ -1820,10 +1884,136 @@ export function createLedFacades({ world, facades = [], fmt = n => String(n) }) 
     }
   }
 
-  function update(dt, now, S, live) {
-    if (nightK <= 0.12) return;
+  function damageAt(R, isCollapse = false) {
+    if (!R || R.length < 6) return;
+    const m = 1.6;
+    const rx0 = R[0] - m;
+    const ry0 = R[1] - m;
+    const rz0 = R[2] - m;
+    const rx1 = R[3] + m;
+    const ry1 = R[4] + m;
+    const rz1 = R[5] + m;
 
+    for (let i = 0; i < records.length; i++) {
+      const rec = records[i];
+      if (rec.state !== 0) continue;
+      if (
+        rec.x + rec.hw < rx0 || rec.x - rec.hw > rx1 ||
+        rec.y + rec.hh < ry0 || rec.y - rec.hh > ry1 ||
+        rec.z + rec.hd < rz0 || rec.z - rec.hd > rz1
+      ) continue;
+      if (isCollapse || R[4] > rec.y - rec.hh * 0.5) {
+        rec.state = 1;
+        rec.flickerT = 0.28;
+        rec.deadBox = [R[0], R[1], R[2], R[3], R[4], R[5]];
+        flickerCount++;
+      }
+    }
+  }
+
+  function restoreAt(R) {
+    if (!R || R.length < 6) return;
+    const m = 2.0;
+    const rx0 = R[0] - m;
+    const ry0 = R[1] - m;
+    const rz0 = R[2] - m;
+    const rx1 = R[3] + m;
+    const ry1 = R[4] + m;
+    const rz1 = R[5] + m;
+    let dirty0 = false;
+    let dirty1 = false;
+
+    for (let i = 0; i < records.length; i++) {
+      const rec = records[i];
+      if (rec.state === 0) continue;
+      if (
+        rec.x + rec.hw < rx0 || rec.x - rec.hw > rx1 ||
+        rec.y + rec.hh < ry0 || rec.y - rec.hh > ry1 ||
+        rec.z + rec.hd < rz0 || rec.z - rec.hd > rz1
+      ) continue;
+      if (rec.state === 1 && flickerCount > 0) flickerCount--;
+      rec.state = 0;
+      rec.flickerT = 0;
+      rec.deadUntil = 0;
+      rec.deadBox = null;
+      rec.hidden = false;
+      const slot = slots[rec.meshSlot];
+      if (slot) {
+        showQuad(slot, rec.vertOffset);
+        if (rec.meshSlot === 0) dirty0 = true;
+        else dirty1 = true;
+      }
+    }
+
+    if (dirty0 && slots[0]) slots[0].posAttr.needsUpdate = true;
+    if (dirty1 && slots[1]) slots[1].posAttr.needsUpdate = true;
+  }
+
+  function restoreAll() {
+    let dirty0 = false;
+    let dirty1 = false;
+
+    for (let i = 0; i < records.length; i++) {
+      const rec = records[i];
+      if (rec.state === 0 && !rec.hidden) continue;
+      rec.state = 0;
+      rec.flickerT = 0;
+      rec.deadUntil = 0;
+      rec.deadBox = null;
+      rec.hidden = false;
+      const slot = slots[rec.meshSlot];
+      if (slot) {
+        showQuad(slot, rec.vertOffset);
+        if (rec.meshSlot === 0) dirty0 = true;
+        else dirty1 = true;
+      }
+    }
+
+    flickerCount = 0;
+    if (dirty0 && slots[0]) slots[0].posAttr.needsUpdate = true;
+    if (dirty1 && slots[1]) slots[1].posAttr.needsUpdate = true;
+  }
+
+  function update(dt, now, S, live) {
     const stepDt = dt > 0 && dt < 0.5 ? dt : 0.016;
+
+    // Avanzar parpadeo eléctrico de fachadas dañadas incluso fuera de la noche para mantener sincronía
+    if (flickerCount > 0) {
+      let dirty0 = false;
+      let dirty1 = false;
+      for (let i = 0; i < records.length; i++) {
+        const rec = records[i];
+        if (rec.state !== 1) continue;
+        rec.flickerT -= stepDt;
+        const slot = slots[rec.meshSlot];
+        if (!slot) continue;
+        if (rec.flickerT <= 0) {
+          rec.flickerT = 0;
+          rec.state = 2;
+          if (flickerCount > 0) flickerCount--;
+          if (!rec.hidden) {
+            hideQuad(slot, rec.vertOffset);
+            rec.hidden = true;
+            if (rec.meshSlot === 0) dirty0 = true;
+            else dirty1 = true;
+          }
+        } else {
+          const wantHidden = !(Math.sin(rec.flickerT * 65) > 0);
+          if (wantHidden !== rec.hidden) {
+            if (wantHidden) hideQuad(slot, rec.vertOffset);
+            else showQuad(slot, rec.vertOffset);
+            rec.hidden = wantHidden;
+            if (rec.meshSlot === 0) dirty0 = true;
+            else dirty1 = true;
+          }
+        }
+      }
+      if (dirty0 && slots[0]) slots[0].posAttr.needsUpdate = true;
+      if (dirty1 && slots[1]) slots[1].posAttr.needsUpdate = true;
+    }
+
+    if (nightK <= 0.42) return;
+
     clock += stepDt;
     const t = typeof now === 'number' && Number.isFinite(now) ? now : clock;
 
@@ -1878,5 +2068,5 @@ export function createLedFacades({ world, facades = [], fmt = n => String(n) }) 
     }
   }
 
-  return { update, setNight };
+  return { update, setNight, damageAt, restoreAt, restoreAll };
 }

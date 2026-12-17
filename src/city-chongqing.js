@@ -839,19 +839,19 @@ export function createChongqing(ctx) {
         wbDecoR(.38, 98.5, .38, 0x38e8ff, ax + sx * 10.35, 57.5, az + sz * 10.35, 0);
         wbDecoR(.24, 82.0, .24, 0xffcc48, ax + sx * 9.48, 65.5, az + sz * 9.48, 0);
       }
-      // 4 fachadas LED heroicas en TODAS las caras cubriendo TANTO el fuste central (24.4..71.6 m) COMO la corona superior (72.4..106.2 m)
+      // 4 fachadas LED heroicas en TODAS las caras: UNA mega-pantalla continua de 82 m (fuste 24.4..71.6 m + corona 72.4..106.2 m)
       const apexFaces = [[0, 1, 0, 0.0], [0, -1, 1, 0.25], [1, 0, 7, 0.5], [-1, 0, 11, 0.75]];
       for (const [nx, nz, variant, phase] of apexFaces) {
-        // Fuste central (y = 24.4..71.6 m, w = 18.8 m)
+        // Fuste central (y = 24.4..71.6 m, w = 18.8 m, tramo inferior UV [0, 0.58])
         const offShaft = 9.5 + .28;
         const [FX1, FZ1] = W(ax + nx * offShaft, az + nz * offShaft);
         const [NX1, NZ1] = W(ax + nx * (offShaft + 1), az + nz * (offShaft + 1));
         const yaw = Math.atan2(NX1 - FX1, NZ1 - FZ1);
-        fx.ledFacades.push({ x: FX1, y: 48.0, z: FZ1, yaw, w: 18.8, h: 47.2, variant, phase });
-        // Corona superior cruciforme (y = 72.4..106.2 m, w = 19.6 m, offset 11.24 rasante fuera de las caras cruciformes 22.0+spandrel)
+        fx.ledFacades.push({ x: FX1, y: 48.0, z: FZ1, yaw, w: 18.8, h: 47.2, variant, phase, uvRange: [0, 0.58] });
+        // Corona superior cruciforme (y = 72.4..106.2 m, w = 18.8 m alineada con el fuste, tramo superior UV [0.58, 1.0])
         const offCrown = 11.24;
         const [FX2, FZ2] = W(ax + nx * offCrown, az + nz * offCrown);
-        fx.ledFacades.push({ x: FX2, y: 89.3, z: FZ2, yaw, w: 19.6, h: 33.8, variant, phase });
+        fx.ledFacades.push({ x: FX2, y: 89.3, z: FZ2, yaw, w: 18.8, h: 33.8, variant, phase, uvRange: [0.58, 1.0] });
       }
 
       // 3. Corona superior ensanchada en voladizo en vidrio plata-zafiro (y = 72..106.8 m; cruciforme 22 × 22 m para mantener libre la órbita imán r = 16 m)
@@ -903,6 +903,16 @@ export function createChongqing(ctx) {
       skyRamp(ax, az - 4.6, Math.PI, 6.2, 6.0, 2.6, 108.0, [0x3c485e, 0x4e5d78], 0x38e8ff);
       skyRamp(ax + 4.6, az, Math.PI / 2, 6.2, 6.0, 2.6, 108.0, [0x3c485e, 0x4e5d78], 0xffcc48);
       skyRamp(ax - 4.6, az, -Math.PI / 2, 6.2, 6.0, 2.6, 108.0, [0x3c485e, 0x4e5d78], 0xffcc48);
+      // 4 aros aéreos de combo gigantes alineados con cada rampa base-jump (r = 25 m, fuera de la órbita imán r = 18.5 m)
+      for (const [hx0, hz0, hyaw, col] of [
+        [ax, az - 25, Math.PI, 0x38e8ff],
+        [ax, az + 25, 0, 0xff3890],
+        [ax + 25, az, Math.PI / 2, 0xffcc48],
+        [ax - 25, az, -Math.PI / 2, 0x42ff9a],
+      ]) {
+        const [HX, HZ] = W(hx0, hz0);
+        anchors.push({ type: 'apexHoop', x: HX, y: 104.5, z: HZ, yaw: WY(hyaw), r: 6.8, col });
+      }
 
       // 5. Aguja de comunicaciones, radar y baliza aérea en esquina exterior (y = 108..124.5 m)
       const spx = ax - 8.2, spz = az + 8.2;
@@ -1096,6 +1106,110 @@ export function createChongqing(ctx) {
       {
         const [TX, TZ] = W(hx, hz);
         fx.beacons.push([TX, 91.5, TZ]);
+      }
+
+      // ---- TERRAZA AÉREA EN VOLADIZO (y = 44.0 m) + GALERÍA ESPIRAL ASCENDENTE DE FAROLILLOS (¡GALERÍA HONGYADONG!) ----
+      // 1. Plataforma sky-terrace carmesí y oro en voladizo sobre el patio interior despejado (y0 = 42.6..44.0 m, libre por debajo)
+      const tx = hx + 16.0, tz = hz - 6.0, tw = 10.5, td = 11.0;
+      solid(tw, 1.4, td, 0x1b1c24, tx, tz, 42.6, true, true);
+      boxes.at(-1).y0 = 42.6;
+      boxes.at(-1).top = true;
+      // Ménsulas estructurales oscuras y doradas anclando el voladizo al 3.er cuerpo de la pagoda
+      for (const dz of [-3.6, 0, 3.6]) {
+        decoR(tw + 2.4, .75, .7, 0x16171f, tx - .8, 42.15, tz + dz, 0, true);
+        decoR(tw + 1.4, .28, .82, 0xc4202a, tx - .5, 42.55, tz + dz, 0, false);
+        wbDecoR(tw + 1.0, .2, .86, 0xffbe38, tx - .5, 42.02, tz + dz, 0);
+      }
+      // Pavimento basalto + franja imperial carmesí/oro guiando hacia la rampa de salto
+      decoR(tw - .5, .08, td - .5, 0x2c2a34, tx, 44.04, tz, 0, false);
+      decoR(4.2, .1, td - 1.2, 0x6b1822, tx, 44.06, tz, 0, false);
+      decoR(tw + .32, .46, td + .32, 0xc4202a, tx, 43.82, tz, 0, false);
+      wbDecoR(tw + .46, .24, td + .46, 0xffbe38, tx, 43.92, tz, 0);
+      // Balaustradas doradas laterales (dejando 100% libres la entrada -z y la rampa de salida +z) + farolillos en esquinas
+      for (const sx of [-1, 1]) {
+        const bx = tx + sx * (tw / 2 - .24);
+        decoR(.26, .95, td - .6, 0xb81e28, bx, 44.52, tz, 0, false);
+        decoR(.36, .16, td - .4, 0xe8b43c, bx, 45.06, tz, 0, false);
+        wbDecoR(.22, .16, td - .8, 0xffcc48, bx, 44.96, tz, 0);
+        for (const sz of [-1, 1]) {
+          const pz = tz + sz * (td / 2 - .35);
+          decoR(.48, 2.35, .48, 0xc4202a, bx, 45.22, pz, 0, false);
+          decoR(.72, .22, .72, 0x16171f, bx, 46.48, pz, 0, false);
+          wbDecoR(.56, .24, .56, 0xffbe38, bx, 46.28, pz, 0);
+          redLantern(bx, 45.95, pz, .75);
+        }
+      }
+      // Rampa base-jump / rooftop-hop desde la sky-terrace de 44 m lanzando hacia los rascacielos vecinos
+      skyRamp(tx, tz - .4, 0, 5.6, 5.8, 2.6, 44.0, [0x2a1f28, 0x42242c], 0xffbe38);
+      for (const sx of [-1, 1]) {
+        wbDecoR(.22, .24, 5.4, 0xff3b30, tx + sx * 2.95, 45.25, tz + 2.5, 0);
+      }
+      {
+        const [TX0, TZ0] = W(tx, tz + 5.2);
+        fx.beacons.push([TX0, 47.4, TZ0]);
+      }
+
+      // 2. Trampolín de entrada en el patio a nivel de calle + marcas guía carmesí/oro
+      const kx0 = hx + 15.8, kz0 = hz - 20.4;
+      ramp(kx0, kz0, 0, 5.2, 6.2, 2.2, 0, [0x2a1d24, 0x3c2228], true);
+      for (const sx of [-1, 1]) {
+        decoR(.22, .26, 5.8, 0xc4202a, kx0 + sx * 2.72, 1.12, kz0 + 3.1, 0, false, true);
+        wbDecoR(.24, .24, 5.8, 0xffbe38, kx0 + sx * 2.72, 1.18, kz0 + 3.1, 0);
+      }
+      for (let m = 1; m <= 3; m++) {
+        decoR(3.6 - m * .45, .04, .44, m === 2 ? 0xffbe38 : 0xd82834, kx0, .038, kz0 - m * 2.1, 0, false, true);
+        wbDecoR(3.6 - m * .45, .05, .44, m === 2 ? 0xffbe38 : 0xd82834, kx0, .044, kz0 - m * 2.1, 0);
+      }
+
+      // 3. Raíl en espiral ascendente de la Galería de Farolillos (y = 2.3 → 14 → 28 → 44 m, libre de cajas y carriles)
+      const hArc = (cx, cz, r, a0, a1, y0, y1, n = 4) => Array.from({ length: n }, (_, i) => {
+        const t = (i + 1) / n, a = a0 + (a1 - a0) * t;
+        return [hx + cx + Math.cos(a) * r, hz + cz + Math.sin(a) * r, y0 + (y1 - y0) * t];
+      });
+      const galleryPts = [
+        // Cara +x (subiendo por fuera del 1.er cuerpo hw = 13.0 → offset >= 2.4 m)
+        [hx + 15.8, hz - 12.6, 2.3],
+        [hx + 15.5, hz - 4.0, 5.2],
+        [hx + 15.4, hz + 4.5, 8.2],
+        [hx + 15.4, hz + 12.0, 11.0],
+        // Esquina (+x, +z) rodeando el 1.er alero (y = 14 m)
+        ...hArc(12.0, 12.0, 3.4, 0, Math.PI / 2, 11.0, 13.6, 4),
+        // Cara +z (subiendo sobre el 1.er alero y por fuera del 2.º cuerpo hw = 11.6 → offset >= 2.2 m)
+        [hx + 4.0, hz + 15.4, 16.4],
+        [hx - 4.0, hz + 14.0, 19.3],
+        [hx - 10.6, hz + 13.8, 21.8],
+        // Esquina (-x, +z) rodeando el 2.º alero (y = 28 m)
+        ...hArc(-10.6, 10.6, 3.2, Math.PI / 2, Math.PI, 21.8, 24.4, 4),
+        // Cara -x (subiendo sobre el 2.º alero y por fuera del 3.er cuerpo hw = 10.1 → offset >= 2.3 m)
+        [hx - 13.8, hz + 2.0, 27.6],
+        [hx - 13.8, hz - 4.0, 30.2],
+        [hx - 12.4, hz - 9.2, 32.8],
+        // Esquina (-x, -z) rodeando el 3.er cuerpo
+        ...hArc(-9.2, -9.2, 3.2, Math.PI, Math.PI * 1.5, 32.8, 35.4, 4),
+        // Cara -z (ascenso final hacia la sky-terrace de y = 44.0 m)
+        [hx - 1.0, hz - 12.4, 38.6],
+        [hx + 7.5, hz - 13.2, 41.6],
+        [hx + 12.8, hz - 14.2, 43.8],
+        // Giro de entrada suave sobre la sky-terrace apuntando recto +z hacia el skyRamp
+        ...hArc(12.8, -11.0, 3.2, Math.PI * 1.5, Math.PI * 2, 43.8, 45.15, 4),
+        [tx, tz - 1.8, 45.15],
+      ];
+      const hRail = rail(galleryPts, true, false);
+      hRail.lift = 25;
+      hRail.metal = true;
+      hRail.np = true;
+      hRail.label = '¡GALERÍA HONGYADONG!';
+      hRail.comboName = 'PAGODA';
+      hRail.comboPts = 450;
+
+      // Farolillos y ménsulas luminosas acompañando la galería espiral de Hongyadong
+      for (let i = 1; i < galleryPts.length - 2; i += 3) {
+        const [gx, gz, gy] = galleryPts[i];
+        const dx0 = gx - hx, dz0 = gz - hz, d0 = Math.hypot(dx0, dz0) || 1;
+        const ix = gx - (dx0 / d0) * 1.15, iz = gz - (dz0 / d0) * 1.15;
+        decoR(.26, .26, .26, 0xc4202a, ix, gy - .45, iz, 0, false);
+        wbDecoR(.38, .32, .38, i % 2 ? 0xffbe38 : 0xff4438, ix, gy - .65, iz, 0);
+        if (i % 6 === 1) redLantern(ix, gy - 1.15, iz, .72);
       }
 
       // Guirnaldas de farolillos rojos cruzando desde los aleros de la pagoda sobre la plaza
@@ -1562,6 +1676,133 @@ export function createChongqing(ctx) {
         denseTower(tx, tz, sp.w, sp.d, hLo, hHi);
         placedHere++;
         addedSkyline++;
+      }
+    }
+
+    // ---- F. TIROLINA AÉREA DESDE LA CUMBRE DE APEX TOWER (¡TIROLINA APEX!) ----
+    // Selecciona automáticamente la mejor azotea vecina despejada alineada con uno de los 4 aros base-jump de Apex
+    if (AM) {
+      setT(0, 0, 0, 1, 1, 0);
+      const hoops = anchors.filter(a => a.type === 'apexHoop');
+      const smoothstep = t => t * t * (3 - 2 * t);
+      const roofEdge = (rf, ux, uz) => Math.min(
+        Math.abs(ux) > 1e-4 ? rf.hw / Math.abs(ux) : 1e9,
+        Math.abs(uz) > 1e-4 ? rf.hd / Math.abs(uz) : 1e9
+      );
+      const zipPathClear = (pts, targetRf) => {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [ax, az, ay] = pts[i], [bx, bz, by] = pts[i + 1];
+          for (let s = 0; s <= 4; s++) {
+            const f = s / 4;
+            const px = ax + (bx - ax) * f, pz = az + (bz - az) * f, py = ay + (by - ay) * f;
+            // Cero intersección con la órbita del ascensor magnético (r = 18.5 ± 3.5 m → exigimos r >= 23.0 m)
+            if (Math.hypot(px - AM.x, pz - AM.z) < AM.r + 4.5) return false;
+            for (const b of boxes) {
+              if (b.dyn) continue;
+              const yLo = b.y0 || 0;
+              if (py < yLo - 1.4 || py > b.h + 1.4) continue;
+              if (Math.abs(b.x - targetRf.x) < targetRf.hw + 2.5 && Math.abs(b.z - targetRf.z) < targetRf.hd + 2.5) {
+                if (py >= targetRf.h + 0.2) continue;
+              }
+              if (Math.abs(px - b.x) < b.hw + 2.0 && Math.abs(pz - b.z) < b.hd + 2.0) return false;
+            }
+          }
+        }
+        return true;
+      };
+
+      const findBestZipline = (dMin, dMax) => {
+        let best = null;
+        for (const hp of hoops) {
+          const hUx = Math.sin(hp.yaw), hUz = Math.cos(hp.yaw);
+          // Inicio justo detrás del aro aéreo a r ≈ 26.2 m (totalmente fuera de la órbita imán) y y = 97.0 m
+          const sx = hp.x + hUx * 1.2, sz = hp.z + hUz * 1.2, sy = 97.0;
+          for (const rf of fx.rooftops) {
+            if (rf.h < 30 || rf.h > 62 || rf.hw < 2.6 || rf.hd < 2.6) continue;
+            if (districtOf(rf.x, rf.z) !== 'centro') continue;
+            const dist = Math.hypot(rf.x - AM.x, rf.z - AM.z);
+            if (dist < dMin || dist > dMax) continue;
+            const covered = boxes.some(b =>
+              !b.dyn && b.h > rf.h + 2.0 &&
+              Math.abs(b.x - rf.x) < b.hw + rf.hw * 0.45 &&
+              Math.abs(b.z - rf.z) < b.hd + rf.hd * 0.45
+            );
+            if (covered) continue;
+
+            const dx = rf.x - sx, dz = rf.z - sz, span = Math.hypot(dx, dz) || 1;
+            const ux = dx / span, uz = dz / span;
+            const align = ux * hUx + uz * hUz;
+            if (align < 0.72) continue;
+
+            const eR = roofEdge(rf, ux, uz);
+            const ex = rf.x - ux * Math.max(0.4, eR - 1.6), ez = rf.z - uz * Math.max(0.4, eR - 1.6);
+            const ey = rf.h + 1.15;
+
+            // 14 segmentos suaves en caída aérea + tramo corto nivelado sobre la cubierta destino
+            const N = 13;
+            const pts = [];
+            for (let i = 0; i <= N; i++) {
+              const t = i / N;
+              const px = sx + (ex - sx) * t;
+              const pz = sz + (ez - sz) * t;
+              const sag = -4.2 * t * (1 - t);
+              const py = sy + (ey - sy) * smoothstep(t) + sag;
+              pts.push([px, pz, py]);
+            }
+            const run = Math.min(2.4, Math.max(1.2, eR * 0.65));
+            pts.push([ex + ux * run, ez + uz * run, ey]);
+
+            if (!zipPathClear(pts, rf)) continue;
+
+            const score = align * 35 - Math.abs(dist - 82) * 0.25 + (rf.hw + rf.hd) * 1.4 - Math.abs(rf.h - 46) * 0.25;
+            if (!best || score > best.score) best = { hp, rf, pts, ux, uz, sx, sz, sy, ex, ez, ey, score };
+          }
+        }
+        return best;
+      };
+
+      const zip = findBestZipline(55, 115) || findBestZipline(46, 128);
+      if (zip) {
+        for (const b of boxes) {
+          if (!b.dyn && Math.abs(b.x - zip.rf.x) < 1.6 && Math.abs(b.z - zip.rf.z) < 1.6 && Math.abs(b.h - zip.rf.h) < 1.6) {
+            b.top = true;
+          }
+        }
+        const zr = rail(zip.pts, true, true);
+        zr.metal = true;
+        zr.np = true;
+        zr.lift = 28;
+        zr.label = '¡TIROLINA APEX!';
+        zr.comboName = 'APEX DROP';
+        zr.comboPts = 500;
+
+        // Balizas guía luminosas cian/oro flanqueando el arranque de la tirolina justo detrás del aro cumbre
+        const zYaw = Math.atan2(zip.ux, zip.uz);
+        const rx = Math.cos(zYaw), rz = -Math.sin(zYaw);
+        for (let k = 0; k < 3; k++) {
+          const [px, pz, py] = zip.pts[k];
+          const col = k % 2 === 0 ? 0x38e8ff : 0xffcc48;
+          const col2 = k % 2 === 0 ? 0xffcc48 : 0x38e8ff;
+          for (const sd of [-1, 1]) {
+            const bx = px + rx * sd * 2.6, bz = pz + rz * sd * 2.6;
+            if (Math.hypot(bx - AM.x, bz - AM.z) < AM.r + 4.2) continue;
+            B.box(.36, 1.8, .36, 0x1e2636, bx, py, bz, zYaw, false);
+            B.box(.48, .48, .48, col, bx, py + 1.05, bz, zYaw, false, true);
+            wbBox(.56, .56, .56, col, bx, py + 1.05, bz, zYaw);
+            B.box(.42, .38, .42, col2, bx, py - 1.0, bz, zYaw, false, true);
+            wbBox(.48, .44, .48, col2, bx, py - 1.0, bz, zYaw);
+          }
+          if (k === 0) {
+            fx.beacons.push([px + rx * 2.6, py + 1.4, pz + rz * 2.6], [px - rx * 2.6, py + 1.4, pz - rz * 2.6]);
+          }
+        }
+        // Balizas gemelas de recepción en la azotea destino
+        for (const sd of [-1, 1]) {
+          const bx = zip.ex + rx * sd * 2.2, bz = zip.ez + rz * sd * 2.2;
+          B.box(.38, 2.8, .38, 0x222a3a, bx, zip.rf.h + 1.4, bz, zYaw, true);
+          B.box(.54, .46, .54, 0xffcc48, bx, zip.rf.h + 2.9, bz, zYaw, false, true);
+          wbBox(.62, .52, .62, 0x38e8ff, bx, zip.rf.h + 2.9, bz, zYaw);
+        }
       }
     }
   }

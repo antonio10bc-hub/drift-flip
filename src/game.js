@@ -270,26 +270,47 @@ world.add(dashM);
   }
 }
 buildRails();
-// silueta lejana escalonada: torres con retranqueo, bandas atmosféricas de ventanas y balizas rojas parpadeantes en las agujas
-const skyBeacons = [];
+// silueta lejana escalonada: torres con retranqueo, bandas atmosféricas de ventanas, ventanas encendidas de noche y balizas rojas parpadeantes
+const skyBeacons = [], _skyWinData = [];
+{ const wrng = seeded(77319), wCols = [0xffe4a0, 0x9ce8ff, 0xffd088, 0xd8f4ff, 0xff8ec8];
 for (let i = 0; i < 90; i++) {
   const a = i / 90 * TAU + rnd(-.03, .03), r = rnd(420, 540); if (Math.sin(a) < -.45) continue;   // al sur está el mar del puerto
   const w = rnd(18, 40), h = rnd(40, 130), v = rnd(.68, .8), d = rnd(18, 40);
-  const g = new THREE.Group(); g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); g.rotation.y = -a; world.add(g);
+  const gx = Math.cos(a) * r, gz = Math.sin(a) * r, ry = -a;
+  const g = new THREE.Group(); g.position.set(gx, 0, gz); g.rotation.y = ry; world.add(g);
   const c1 = new THREE.Color(v, v + .02, v + .07).getHex(), c2 = new THREE.Color(v * .84, v * .87, v * .94).getHex();
   const h1 = h * (.58 + (i % 3) * .1);
   part(g, w, h1, d, c1, 0, h1 / 2, 0);
-  for (let y = 12; y < h1 - 6; y += 11) part(g, w + .3, 3.2, d + .3, c2, 0, y, 0, false);
+  for (let y = 12; y < h1 - 6; y += 11) {
+    part(g, w + .3, 3.2, d + .3, c2, 0, y, 0, false);
+    if (wrng() < .52) _skyWinData.push([gx, y, gz, w + .65, 2.3, d + .65, ry, wCols[(wrng() * wCols.length) | 0]]);
+  }
   if (h > 62) {
     const w2 = w * .68, d2 = d * .68, h2 = h - h1;
     part(g, w2, h2, d2, new THREE.Color(Math.min(1, v + .05), Math.min(1, v + .07), Math.min(1, v + .11)).getHex(), 0, h1 + h2 / 2, 0);
-    for (let y = h1 + 8; y < h - 5; y += 10) part(g, w2 + .3, 2.8, d2 + .3, c2, 0, y, 0, false);
+    for (let y = h1 + 8; y < h - 5; y += 10) {
+      part(g, w2 + .3, 2.8, d2 + .3, c2, 0, y, 0, false);
+      if (wrng() < .58) _skyWinData.push([gx, y, gz, w2 + .65, 2.0, d2 + .65, ry, wCols[(wrng() * wCols.length) | 0]]);
+    }
     if (h > 92) {
       part(g, 1.4, 18, 1.4, c2, 0, h + 9, 0, false);
-      skyBeacons.push([Math.cos(a) * r, h + 18.5, Math.sin(a) * r]);                              // baliza roja parpadeante en los picos altos
+      skyBeacons.push([gx, h + 18.5, gz]);                                                         // baliza roja parpadeante en los picos altos
     }
   }
-}
+} }
+const SKY_WINS = (() => {
+  const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, fog: true });
+  const mesh = new THREE.InstancedMesh(BOX, m, Math.max(1, _skyWinData.length));
+  mesh.count = _skyWinData.length; mesh.userData.dyn = true; mesh.userData.noMini = true; mesh.visible = false;
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), eu = new THREE.Euler(), cl = new THREE.Color();
+  _skyWinData.forEach(([x, y, z, w, h, d, ry, col], idx) => {
+    p.set(x, y, z); q.setFromEuler(eu.set(0, ry, 0)); s.set(w, h, d);
+    mesh.setMatrixAt(idx, M.compose(p, q, s)); mesh.setColorAt(idx, cl.setHex(col));
+  });
+  mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  world.add(mesh);
+  return { mesh, m };
+})();
 // nubes vóxel estilizadas flotando sobre la ciudad (ocultas en el minimapa aéreo)
 const CLOUDS = (() => {
   const g = new THREE.Group(); g.userData.dyn = true; g.userData.noMini = true; world.add(g);
@@ -580,11 +601,18 @@ const poolSync = () => { const m = new THREE.Matrix4(); LAMPS.forEach((o, i) => 
 poolSync();
 const poolStep = () => { if (pools.visible && LAMPS.some(o => o._pb !== o.broken)) poolSync(); };   // farola rota = sin charco
 let LIGHT_C = null, POP_ON = false, CITYFX = null; const _tint = new THREE.Color();   // último estilo de luces (para repintar al cambiar los faros en el taller)
-let _envT = performance.now() / 1000;
+let _envT = performance.now() / 1000, _prevFlash = 0, _thunderT = 0;
 envTick = () => {
   const now = performance.now() / 1000, dt = Math.min(.05, Math.max(0, now - _envT)); _envT = now;
   const allowCycle = typeof SEL !== 'undefined' && !SEL.on && !RACE.on && !isRP() && !PHOTO?.ph && garageEl.hidden && !GR.on && mapEl.hidden && setEl.hidden;
   RND.tickSky(dt, now, allowCycle);
+  const fl = RND.cycle?.flash || 0;
+  if (fl > .45 && _prevFlash <= .45 && _thunderT <= 0) _thunderT = .55 + Math.random() * .9;
+  _prevFlash = fl;
+  if (_thunderT > 0) {
+    _thunderT -= dt;
+    if (_thunderT <= 0 && running && !isRP() && garageEl.hidden && !PHOTO?.ph) AU.sfx('thunder', .72 + Math.random() * .35);
+  }
   if (typeof updateSkyClock === 'function') updateSkyClock();
   const wu = CITY.water?.userData?.u;
   if (wu) wu.uTime.value = now;
@@ -605,16 +633,26 @@ const applyLights = c => {
   const night = c.night != null ? clamp(c.night, 0, 1) : (c.win ? 1 : 0);
   const nightAmt = clamp(Math.max(night, c.lamp || 0, h / 2), 0, 1);
   TRAFFIC.setNight(nightAmt);
-  if (CITYFX) CITYFX.setNight(nightAmt);
+  if (CITYFX) CITYFX.setNight(nightAmt, night);
   // mar animado y nubes vóxel adaptados de forma continua a la hora del día y clima
   const wu = CITY.water?.userData?.u;
   if (wu) {
     wu.uFogColor.value.setHex(c.fog[0]); wu.uFogNear.value = c.fog[1]; wu.uFogFar.value = c.fog[2];
+    if (wu.uSunDir && c.sunDir) wu.uSunDir.value.set(...c.sunDir).normalize();
+    if (wu.uMoonDir && c.moonDir) wu.uMoonDir.value.set(...c.moonDir).normalize();
+    if (wu.uSunCol) wu.uSunCol.value.setRGB(...c.sky[3]);
+    if (wu.uNight) wu.uNight.value = night;
+    if (wu.uCityCol) wu.uCityCol.value.setRGB(...(c.cityGlow || [.25, .85, 1]));
     _wSky.setRGB(...c.sky[1]); _wSun.setRGB(...c.sky[3]);
     wu.uDeep.value.setHex(0x1d5b8e).lerp(_wSky, .18).lerp(_wNight.setHex(0x0c1a34), night);
     wu.uMid.value.setHex(0x2d7cb0).lerp(_wSky, .22).lerp(_wNight.setHex(0x162c52), night);
     wu.uLight.value.setHex(0x54a8d6).lerp(_wSun, .2).lerp(_wNight.setHex(0x284c7c), night);
     wu.uFoam.value.setHex(0xe2f6ff).lerp(_wSun, .25).lerp(_wNight.setHex(0x7ac8e8), night);
+  }
+  if (SKY_WINS) {
+    const sw = clamp((night - .12) / .75, 0, 1);
+    SKY_WINS.mesh.visible = sw > .02;
+    SKY_WINS.m.opacity = sw * sw * .78;
   }
   if (CLOUDS) {
     const storm = clamp(c.storm || 0, 0, 1), fogA = clamp(c.fogAmt || 0, 0, 1), fl = clamp(c.flash || 0, 0, 1);
@@ -852,6 +890,7 @@ function megaHit(b) {
     const cx = (r.R[0] + r.R[3]) / 2, cz = (r.R[2] + r.R[5]) / 2;
     if (r.fresh) {
       S.trauma = Math.min(1, S.trauma + (r.small ? .25 : .55)); score += r.small ? 40 : 120;
+      CITYFX?.damageLed(r.R, false);
       AU.sfx('smash', 'concrete', cx, S.y + 1, cz, r.small ? 1.2 : 2); AU.sfx('crash', r.small ? .35 : .75);
       dustRing(S.x, S.y, S.z, r.small ? 8 : 12, r.small ? 4 : 6, r.small ? .5 : .65);
       if (!r.small) { bigHit(cx, S.y + 1, cz, 1); for (let i = 0; i < 10; i++) spawn(i % 2 ? 0xd8d4cc : 0xb8b4ac, V(cx + rnd(-3, 3), S.y + rnd(.5, 4), cz + rnd(-3, 3)), V(rnd(-1, 1), rnd(.2, 1), rnd(-1, 1)), rnd(2.5, 4), rnd(1.2, 2), { drag: 1.5, grow: true }); }   // polvo que se queda flotando en el agujero
@@ -859,6 +898,7 @@ function megaHit(b) {
     } else { S.trauma = Math.min(1, S.trauma + .1); AU.sfx('smash', 'concrete', cx, S.y + 1, cz, .9); }
     if (r.collapse) {   // derrumbe: lo de arriba se viene abajo
       const c = r.collapse; bigHit(c.x, c.y, c.z, 1.6); S.trauma = 1; AU.sfx('smash', 'concrete', c.x, c.y + 4, c.z, 3); showTrick('¡DERRUMBE!', addCombo('DERRUMBE', 2000));
+      CITYFX?.damageLed([c.x - c.w - 2, 0, c.z - c.w - 2, c.x + c.w + 2, c.h + 4, c.z + c.w + 2], true);
       for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; spawn(smokeCols[i % 3], V(c.x + Math.cos(a) * c.w, rnd(.5, 3), c.z + Math.sin(a) * c.w), V(Math.cos(a) * rnd(6, 12), rnd(1, 4), Math.sin(a) * rnd(6, 12)), rnd(2, 3.2), rnd(1.6, 2.8), { drag: 2, grow: true }); }
     }
     dxAdd(r.value, r.collapse ? 2000 : r.small ? 40 : r.fresh ? 150 : 30, !r.small);
@@ -927,7 +967,7 @@ function reset() {
   skLast[0] = skLast[1] = null; teleported = true;
   for (const c of cones) { c.fly = false; c.g.position.copy(c.home); c.g.rotation.set(0, 0, 0); }
   extrasReset();
-  if (MEGA) MEGA.restoreAll();
+  if (MEGA) { MEGA.restoreAll(); CITYFX?.restoreAllLed(); }
   if (typeof MRAIL !== 'undefined') railRestoreAll();
   if (AIR.A) AIR.A.brk.restore();
   if (typeof CITY !== 'undefined') { CITY.brk.restore(); CITYFX?.clearGeysers(); FXL.filter(e => !'bcC'.includes(e[1])); }
@@ -956,9 +996,10 @@ function updateSkyClock() {
   const deg = Math.round(((t - .38) * 360) * 2) / 2;
   const c = LIGHT_C, rO = c && c.rain > .18 ? 1 : 0, fO = c && c.fogAmt > .42 ? 1 : 0, hO = c && c.haze > .42 ? 1 : 0;
   const bg = c ? '#' + [0, 1, 2].map(i => Math.round(clamp(c.sky[1][i] * .65 + c.sky[0][i] * .35, 0, 1) * 255).toString(16).padStart(2, '0')).join('') : '#5ab2ec';
-  const key = `${hh}:${mm}|${ph}|${deg}|${rO}${fO}${hO}|${bg}`;
+  const key = `${hh}:${mm}|${ph}|${deg}|${rO}${fO}${hO}|${bg}|${dyn ? 1 : 0}`;
   if (key === _skyClkKey) return;
   _skyClkKey = key;
+  elSkyC.classList.toggle('fix', !dyn);
   elSkyOrb.style.transform = `rotate(${deg}deg)`;
   elSkyBg.setAttribute('fill', bg);
   elSkyWxR.setAttribute('opacity', String(rO));
@@ -967,17 +1008,25 @@ function updateSkyClock() {
   setTxt(elSkyHr, `${hh}:${mm}`);
   setTxt(elSkyPh, ph);
 }
-if (elSkyC) elSkyC.addEventListener('click', e => {
-  e.stopPropagation(); elSkyC.blur();
+const skyTimeLabel = () => {
+  const cyc = RND.cycle, dyn = cyc.active, lk = LOOKS[RND.getLook()]?.[0] || 'ACTUAL';
+  const t = dyn ? cyc.time : (STATIC_T[lk] ?? .23);
+  const mins = Math.floor(((t - .88 + 1) % 1) * 1440);
+  return `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(Math.floor((mins % 60) / 5) * 5).padStart(2, '0')}`;
+};
+function stepSkyTime(delta = 1 / 12) {
   if (!RND.cycle.active) {
     const dynIdx = LOOKS.findIndex(l => l[1]?.dynamic);
-    if (dynIdx >= 0) {
-      while (RND.getBase() !== dynIdx) lookCtl.step(1);
-    }
+    if (dynIdx >= 0) while (RND.getBase() !== dynIdx) lookCtl.step(1);
+    setLook(RND.getBase());
   } else {
-    RND.cycle.setTime(RND.cycle.time + 1 / 12);
+    RND.cycle.setTime(RND.cycle.time + delta);
   }
   updateSkyClock();
+}
+if (elSkyC) elSkyC.addEventListener('click', e => {
+  e.stopPropagation(); elSkyC.blur();
+  stepSkyTime(1 / 12);
   pop(RND.cycle.phaseName, '#fff');
   AU.sfx('ui', 'click');
 });
@@ -1434,7 +1483,8 @@ function step(dt) {
       if (hb) tw *= 1.8; else if (S.drifting) tw *= 1.4;
       if (S.drifting && S.slip > .85) tw *= clamp((1.25 - S.slip) / .4, -.6, 1);   // contravolante automático: el derrape no se convierte en trompo
       S.w += (tw - S.w) * Math.min(1, dt * (S.drifting || hb ? 5 : 12));
-      const gt = (hb ? .8 : S.drifting ? 2.3 * CAR.tune.drift : 13) * (RACE.on ? RACE.grip : 1);   // puesta a punto: más derrape = menos agarre al cruzar · nieve: menos agarre
+      const wetK = LIGHT_C ? clamp(Math.max(LIGHT_C.wet || 0, LIGHT_C.rain || 0), 0, 1) : 0;
+      const gt = (hb ? .8 : S.drifting ? 2.3 * CAR.tune.drift : 13) * (RACE.on ? RACE.grip : 1) * (1 - wetK * .16);   // puesta a punto + mojado en lluvia: derrape más fluido
       S.grip = gt < S.grip ? gt : S.grip + (gt - S.grip) * Math.min(1, dt * 2.5);
       const vl0 = vl; vl *= Math.exp(-S.grip * dt);
       if (vf > 2 && vf < VMAX * 1.05 && S.grip < 12.5) vf += Math.abs(vl0 - vl) * .6;   // al recuperar agarre, la velocidad lateral pasa a la marcha
@@ -1567,11 +1617,15 @@ function step(dt) {
   // ---- VFX ----
   const burn = S.launch > 0 && S.launch < .9 && vf < 9;
   const slide = S.grounded && ((S.drifting && slip > .1) || (hb && spd > 4) || (brk && vf > 14) || burn);
+  const wetVfx = LIGHT_C ? clamp(Math.max(LIGHT_C.wet || 0, LIGHT_C.rain || 0), 0, 1) : 0;
   for (let k = 0; k < 2; k++) {
     const wp = toWorld(k ? -.88 : .88, 0, -1.4);
+    if (wetVfx > .25 && S.grounded && spd > 8 && Math.random() < wetVfx * (slide ? .85 : clamp((spd - 8) / 36, .18, .55))) {
+      spawn(Math.random() < .45 ? 0xd8f2ff : 0x8ccae8, wp.clone().setY(wp.y + .18), V(-fx * (spd * .28) + rnd(-1.4, 1.4), rnd(1.4, 3.6), -fz * (spd * .28) + rnd(-1.4, 1.4)), rnd(.28, .55), rnd(.16, .34), { g: 16, basic: true });
+    }
     if (slide) {
       skidSeg(k, wp);
-      if (Math.random() < .62 * (burn ? .9 : clamp(slip * 2.5 + (hb ? .4 : 0), .25, 1))) spawn(smokeColor(CAR.cfg, smokeCols), wp.clone().setY(wp.y + .3), V(S.vx * .15 + rnd(-1.5, 1.5), rnd(1, 2.4), S.vz * .15 + rnd(-1.5, 1.5)), rnd(.5, .85), rnd(.38, .7), { drag: 1.5, grow: true });
+      if (Math.random() < .62 * (burn ? .9 : clamp(slip * 2.5 + (hb ? .4 : 0), .25, 1))) spawn(wetVfx > .45 ? 0xaad4ec : smokeColor(CAR.cfg, smokeCols), wp.clone().setY(wp.y + .3), V(S.vx * .15 + rnd(-1.5, 1.5), rnd(1, 2.4), S.vz * .15 + rnd(-1.5, 1.5)), rnd(.5, .85), rnd(.38, .7), { drag: 1.5, grow: true });
       if (lvl) for (let i = 0; i < 2; i++) spawn(lvl === 2 ? (i ? 0xffb030 : 0xff6a20) : (i ? 0x8ad8f0 : 0x3a8af0), wp.clone().setY(wp.y + .15), V(-fx * 6 + rnd(-3, 3), rnd(2, 6), -fz * 6 + rnd(-3, 3)), .3, .14, { g: 20, basic: true });
     } else skLast[k] = null;
   }
@@ -1628,7 +1682,7 @@ function step(dt) {
     o.asmT = simT; DEB.assemble(P, .6, 0);
   }
   // destrucción masiva: los agujeros y lo roto vuelven a los 10 s si no estás encima ni dentro
-  if (MEGA && !md.isRace) for (const a of MEGA.update(simT, S, ghosts)) { const cx = (a[0] + a[3]) / 2, cz = (a[2] + a[5]) / 2; dustRing(cx, a[1], cz, 14, 5, 1.1); AU.sfx('smash', 'bush', cx, a[1] + 1, cz, .8); }
+  if (MEGA && !md.isRace) for (const a of MEGA.update(simT, S, ghosts)) { const cx = (a[0] + a[3]) / 2, cz = (a[2] + a[5]) / 2; CITYFX?.restoreLed(a); dustRing(cx, a[1], cz, 14, 5, 1.1); AU.sfx('smash', 'bush', cx, a[1] + 1, cz, .8); }
 
   // conos
   if (md.hasCones) for (const c of cones) {
@@ -1953,7 +2007,12 @@ function nav(dt) {
 // minimapa: arriba a la derecha, gira con el coche. Pieza actual, siguiente (contorno amarillo) y barras cercanas
 const mmC = $('mmc'), mmX = mmC.getContext('2d'), mmT = $('mmt'), MMS = mmC.width, MMR = 95;
 // minimapa: foto aérea real (src/minimap.js), gira con el coche; pieza siguiente en rojo, letras, objetivos y el coche
-const MMA = createMinimap({ gl, scene, car, get S() { return S; }, boxes, get AIR() { return AIR; }, pieces: () => PIECES });
+const MMA = createMinimap({ gl, scene, car, get S() { return S; }, boxes, get AIR() { return AIR; }, pieces: () => PIECES,
+  daylightBake: () => {
+    const prevLook = RND.getLook(), dayIdx = LOOKS.findIndex(l => l[0] === 'ACTUAL');
+    if (dayIdx >= 0 && prevLook !== dayIdx) setLook(dayIdx);
+    return () => { if (RND.getLook() !== prevLook) setLook(prevLook); };
+  } });
 function drawMini() {
   const R0 = MMA.R0, s = MMS / (2 * R0), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), o = MMS / 2, x = mmX;
   const P = (X, Z) => { const dx = X - S.x, dz = Z - S.z; return [o + (-dx * fz + dz * fx) * s, o - (dx * fx + dz * fz) * s]; };
@@ -2415,10 +2474,11 @@ $('qk').addEventListener('click', e => { const b = e.target.closest('button'); i
 const setPvC = $('setPv'), setPvX = setPvC.getContext('2d');
 function setPv() { requestAnimationFrame(() => requestAnimationFrame(() => { const c = gl.domElement, W = c.width, H = c.height, h = Math.min(H, W * 9 / 16), w = h * 16 / 9; setPvX.drawImage(c, (W - w) / 2, (H - h) / 2, w, h, 0, 0, setPvC.width, setPvC.height); })); }
 const setEl = $('set'), fmtSet = (k, v) => k === 'fish' ? (v ? v + '%' : 'NO') : k === 'fov' ? (v > 0 ? '+' : '') + v + '°' : v + '%';
-function syncSet() { $('setLook').textContent = lookCtl.name; sndLabel(); setPv(); for (const i of setEl.querySelectorAll('input')) { i.value = SET[i.dataset.k]; i.nextElementSibling.textContent = fmtSet(i.dataset.k, SET[i.dataset.k]); } }
+function setLookLabel() { return RND.cycle.active ? `${lookCtl.name} · ${RND.cycle.phaseName}` : lookCtl.name; }
+function syncSet() { $('setLook').textContent = setLookLabel(); sndLabel(); setPv(); for (const i of setEl.querySelectorAll('input')) { i.value = SET[i.dataset.k]; i.nextElementSibling.textContent = fmtSet(i.dataset.k, SET[i.dataset.k]); } }
 function toggleSet(on = setEl.hidden) { setEl.hidden = !on; if (on) syncSet(); for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }
 setEl.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; SET[k] = +e.target.value; e.target.nextElementSibling.textContent = fmtSet(k, SET[k]); applySet(); });
-setEl.addEventListener('click', e => { e.stopPropagation(); const lb = e.target.closest('[data-look]'); if (lb) { lookCtl.step(+lb.dataset.look); $('setLook').textContent = lookCtl.name; setPv(); AU.sfx('ui', 'click'); return; } if (e.target.closest('#setSnd')) { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM', key: 'm' })); return; } if (e.target.id === 'setR') { Object.assign(SET, SET_DEF); syncSet(); applySet(); AU.sfx('ui', 'click'); } else if (e.target.id === 'setX' || e.target === setEl) toggleSet(false); });
+setEl.addEventListener('click', e => { e.stopPropagation(); const lb = e.target.closest('[data-look]'); if (lb) { lookCtl.step(+lb.dataset.look); $('setLook').textContent = setLookLabel(); setPv(); AU.sfx('ui', 'click'); return; } if (e.target.closest('#setSnd')) { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM', key: 'm' })); return; } if (e.target.id === 'setR') { Object.assign(SET, SET_DEF); syncSet(); applySet(); AU.sfx('ui', 'click'); } else if (e.target.id === 'setX' || e.target === setEl) toggleSet(false); });
 start.querySelector('[data-set]')?.addEventListener('click', e => { e.stopPropagation(); toggleSet(true); });
 start.addEventListener('click', () => { start.hidden = true; running = true; AU.init(); engineStart(); });
 // sonido: la preferencia (M) se recuerda entre visitas; el motor arranca (motor de arranque) la primera vez que se oye en marcha
@@ -2536,6 +2596,7 @@ function audioFrame(dt) {
   camera.getWorldDirection(_cd); const P = car.position, L = camera.position, md = MODES.active();
   const holo = [[WORLD - P.x, WORLD, P.z], [WORLD + P.x, -WORLD, P.z], [WORLD - P.z, P.x, WORLD], [P.z + 470, P.x, -470]].sort((p, q) => p[0] - q[0])[0];   // muro del límite más cercano
   const env = { lx: L.x, ly: L.y, lz: L.z, lfx: _cd.x, lfz: _cd.z, cx: P.x, cy: P.y + .6, cz: P.z, replay: isRP(), frozen: garage || hitstop > 0 || paused, garage, paused, race: md.isRace,
+    rain: LIGHT_C ? (LIGHT_C.rain || 0) : 0, night: LIGHT_C ? (LIGHT_C.night ?? (LIGHT_C.win ? 1 : 0)) : 0,
     holo: md.isRace ? null : { x: holo[1], y: P.y + 2, z: holo[2], d: holo[0] },
     ...md.audioEnv(L, S, magPos), music: !(RACE.on && RACE.cd > 0), mult: S.combo ? S.combo.mult : 0, finalLap: RACE.on && RACE.lapN === LAPS - 1 && !RACE.done };
   AU.update(dt, c, env, REPLAY.state ? REPLAY.state.t : simT);
@@ -2601,7 +2662,7 @@ function makeSign(p, i, grp) {
 seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors: CITY.anchors, addCombo, showTrick, pop,
   sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S, waterMat: CITY.water.material, pressed });
 CITYFX = createCityFx({ world: cityWorld, fx: CITY.fx, skyBeacons, stadiumMasts: CWALL.stadiumMasts, LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), fmt, waterMat: CITY.water.material });
-if (LIGHT_C) CITYFX.setNight(clamp(Math.max(LIGHT_C.night || 0, LIGHT_C.lamp || 0, (LIGHT_C.head?.[1] || 0) / 2), 0, 1));
+if (LIGHT_C) CITYFX.setNight(clamp(Math.max(LIGHT_C.night || 0, LIGHT_C.lamp || 0, (LIGHT_C.head?.[1] || 0) / 2), 0, 1), LIGHT_C.night != null ? clamp(LIGHT_C.night, 0, 1) : (LIGHT_C.win ? 1 : 0));
 const inWater = (x, z) => MODES.active().waterAt(x, z);   // mar y canal del puerto · agua de los circuitos
 function extrasReset() { if (!EX) return; for (const s of [...EX.signs, ...AIR.signs]) if (s.broken) { s.broken = false; s.g.visible = true; } }
 seedAt('g:ex'); EX = (() => {
@@ -2750,6 +2811,8 @@ PHOTO = createPhoto({
   AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop,
   canOpen: () => running && garageEl.hidden && !GR.on && mapEl.hidden && setEl.hidden && (!isRP() || (REPLAY.setPause(true), REPLAY.state.pause)),   // en la repetición: la pausa y foto de ese instante
   isReplay: isRP, wheels, post, studio,
+  stepTime: () => { resetFilt(); stepSkyTime(1 / 16); },
+  timeLabel: skyTimeLabel,
 });
 // botones de la repetición (móvil): ◀ ▶ fotograma a fotograma (mantener = avanza seguido), pausa y foto de ese instante
 {

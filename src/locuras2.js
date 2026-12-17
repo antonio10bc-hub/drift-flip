@@ -381,7 +381,44 @@ export function makeLocuras2(H) {
       h.trolley.rotation.y = ang;
     };
 
-    const A = { topG, hooks, t: 0, th: 0, ride: null, cd: 0, sparkT: 0, riding: () => !!A.ride };
+    // 4) Haz vertical luminoso de recogida (visible desde varias manzanas cuando un gancho baja listo)
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0x40e0ff,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 4.2, 26, 12, 1, true), beamMat);
+    beam.userData.noMini = true;
+    beam.userData.dyn = true;
+    beam.visible = false;
+    world.add(beam);
+
+    const A = { topG, hooks, beam, beamMat, beamOp: 0, t: 0, th: 0, ride: null, cd: 0, sparkT: 0, riding: () => !!A.ride };
+
+    const updateBeam = (dt = 0) => {
+      let rh = null;
+      if (!A.ride && A.cd <= 0) {
+        for (const h of hooks) {
+          if (h.rising && h.y < 20 && (!rh || h.y < rh.y)) rh = h;
+        }
+      }
+      if (rh) {
+        beam.position.set(rh.x, 13, rh.z);
+        beam.rotation.y = A.t * .7;
+        const fade = smooth(clamp((20 - rh.y) / 5.5, 0, 1));
+        const pulse = .5 + .5 * Math.sin(A.t * 6.5);
+        const target = (.18 + .12 * pulse) * fade;
+        A.beamOp = dt > 0 ? A.beamOp + (target - A.beamOp) * Math.min(1, dt * 8) : target;
+        beamMat.color.setRGB(.25 + .45 * pulse, .88 - .06 * pulse, 1 - .45 * pulse);
+      } else {
+        A.beamOp = dt > 0 && !A.ride ? Math.max(0, A.beamOp - dt * 1.5) : 0;
+      }
+      beamMat.opacity = A.beamOp;
+      beam.visible = A.beamOp > .005;
+    };
 
     const placeOrbitHook = (h, dt = 0) => {
       const ang = A.th + h.k * Math.PI, ph = A.t * .42 + h.k * Math.PI;
@@ -402,7 +439,7 @@ export function makeLocuras2(H) {
       }
     };
 
-    A.place = () => { topG.rotation.y = A.th; for (const h of hooks) placeOrbitHook(h, 0); };
+    A.place = () => { topG.rotation.y = A.th; for (const h of hooks) placeOrbitHook(h, 0); updateBeam(0); };
 
     A.show = (th, x0, y0, z0, x1, y1, z1, rideFlag) => {
       A.th = th; topG.rotation.y = th;
@@ -410,6 +447,20 @@ export function makeLocuras2(H) {
       placeHook(hooks[1], x1, y1, z1, th + Math.PI);
       hooks[0].gm.color.setHex(rideFlag === 1 ? 0xffe466 : 0x40e0ff);
       hooks[1].gm.color.setHex(rideFlag === 2 ? 0xffe466 : 0x40e0ff);
+      if (rideFlag) {
+        A.beamOp = 0; beamMat.opacity = 0; beam.visible = false;
+      } else {
+        const bh = hooks[0].y <= hooks[1].y ? hooks[0] : hooks[1];
+        if (bh.y < 20) {
+          beam.position.set(bh.x, 13, bh.z);
+          A.beamOp = .22 * smooth(clamp((20 - bh.y) / 5.5, 0, 1));
+          beamMat.opacity = A.beamOp;
+          beamMat.color.setHex(0x40e0ff);
+          beam.visible = A.beamOp > .005;
+        } else {
+          A.beamOp = 0; beamMat.opacity = 0; beam.visible = false;
+        }
+      }
     };
 
     A.update = (dt, live, s) => {
@@ -422,6 +473,7 @@ export function makeLocuras2(H) {
       }
 
       if (A.ride) {
+        A.beamOp = 0; beamMat.opacity = 0; beam.visible = false;
         const r = A.ride, rh = hooks[r.k], oh = hooks[1 - r.k];
         r.t += dt;
         const p = clamp(r.t / r.dur, 0, 1), turns = 2.2;
@@ -499,6 +551,7 @@ export function makeLocuras2(H) {
       A.th = (A.th + .62 * dt) % TAU;
       topG.rotation.y = A.th;
       for (const h of hooks) placeOrbitHook(h, dt);
+      updateBeam(dt);
 
       if (live && A.cd <= 0 && !s.grind && !s.wall && !s.mag && !s.lip && s.y < 14) {
         for (let k = 0; k < 2; k++) {
@@ -507,6 +560,7 @@ export function makeLocuras2(H) {
           if (Math.hypot(s.x - h.x, s.z - h.z) < 7.2) {
             const y0 = Math.max(AM.y0, h.y, s.y + 1.9);
             A.ride = { k, t: 0, dur: 4.4, ang0: h.ang, y0, lx: s.x, ly: s.y, lz: s.z, px: s.x, py: s.y, pz: s.z };
+            A.beamOp = 0; beamMat.opacity = 0; beam.visible = false;
             h.blend = 0;
             s.drifting = false; s.trick = null; s.vflip = null; s.manual = null; s.grounded = false; s.chute = null;
             s.vx = s.vy = s.vz = 0; s.w = 0;
@@ -527,6 +581,85 @@ export function makeLocuras2(H) {
     return A;
   })();
 
+  // =================== AROS AÉREOS CUMBRE APEX (Base Jump) ===================
+  const _hoopWhite = new THREE.Color(0xffffff);
+  const _hoopGold = new THREE.Color(0xffe466);
+  const turnZ = (o, a) => { o.rotation.z = a; o.parent.children.at(-1).rotation.z = a; return o; };
+  let hoopT = 0;
+  const APEX_HOOPS = anchors.filter(a => a.type === 'apexHoop').map((a, idx) => {
+    const r = a.r ?? 6.8, col = a.col ?? 0x38e8ff, yaw = a.yaw || 0;
+    const g = dynGroup(a.x, a.y, a.z);
+    g.rotation.y = yaw;
+    const ringMesh = new THREE.Group();
+    ringMesh.userData.dyn = true;
+    g.add(ringMesh);
+    const glowM = new THREE.MeshBasicMaterial({ color: col });
+    const accentM = new THREE.MeshBasicMaterial({ color: 0xf2c230 });
+    const NSEG = 16, segLen = TAU * r / NSEG * 1.08;
+    for (let i = 0; i < NSEG; i++) {
+      const ang = i / NSEG * TAU, ca = Math.cos(ang), sa = Math.sin(ang);
+      // Marco metálico exterior oscuro
+      turnZ(part(ringMesh, .62, segLen, 1.15, 0x222836, ca * (r + .52), sa * (r + .52), 0), ang);
+      // Anillo interior neón brillante
+      const inner = part(ringMesh, .42, segLen * .96, .58, 0, ca * (r - .08), sa * (r - .08), 0, false, glowM);
+      inner.rotation.z = ang;
+      inner.userData.dyn = true;
+    }
+    // 4 balizas acento en las esquinas diagonales del aro
+    for (let k = 0; k < 4; k++) {
+      const ang = (k + .5) * Math.PI / 2, ca = Math.cos(ang), sa = Math.sin(ang);
+      turnZ(part(ringMesh, 1.1, 1.1, 1.45, 0x1e2430, ca * (r + 1.12), sa * (r + 1.12), 0), ang);
+      const bcn = part(ringMesh, .72, .72, .95, 0, ca * (r + 1.56), sa * (r + 1.56), 0, false, accentM);
+      bcn.rotation.z = ang;
+      bcn.userData.dyn = true;
+    }
+    bake(ringMesh, { geo: BOX });
+    return { x: a.x, y: a.y, z: a.z, yaw, r, col, baseCol: new THREE.Color(col), g, ringMesh, glowM, accentM, cd: 0, hitT: 0, phase: idx * 1.3 };
+  });
+  function updateApexHoops(dt, live, s) {
+    if (!APEX_HOOPS.length) return;
+    hoopT += dt;
+    for (const h of APEX_HOOPS) {
+      h.cd = Math.max(0, h.cd - dt);
+      h.hitT = Math.max(0, h.hitT - dt);
+      h.ringMesh.rotation.z += dt * (.8 + (h.hitT > 0 ? 3.2 * (h.hitT / .8) : 0));
+      const pulse = .5 + .5 * Math.sin(hoopT * 3.6 + h.phase);
+      const sc = 1 + (pulse - .5) * .05 + (h.hitT > 0 ? Math.sin(h.hitT / .8 * Math.PI) * .16 : 0);
+      h.ringMesh.scale.setScalar(sc);
+      if (h.hitT > 0) {
+        const f = h.hitT / .8;
+        h.glowM.color.copy(f > .5 ? _hoopWhite : _hoopGold).lerp(h.baseCol, Math.max(0, 1 - f * 1.4));
+        h.accentM.color.setHex(0xffffff);
+      } else {
+        h.glowM.color.copy(h.baseCol).lerp(_hoopWhite, pulse * .25);
+        h.accentM.color.setHex(pulse > .5 ? 0xffe466 : 0xf2c230);
+      }
+      if (live && s && h.cd <= 0 && Math.hypot(s.x - h.x, s.y + .7 - h.y, s.z - h.z) < h.r + 1.4) {
+        h.cd = 3.0;
+        h.hitT = .8;
+        showTrick('¡ARO CUMBRE!', addCombo('BASE JUMP', 600));
+        sfx('clean');
+        const hspd = Math.hypot(s.vx, s.vz);
+        const bx = hspd > 1 ? s.vx / hspd : Math.sin(h.yaw);
+        const bz = hspd > 1 ? s.vz / hspd : Math.cos(h.yaw);
+        s.vx += bx * 5;
+        s.vz += bz * 5;
+        s.trauma = Math.min(1, s.trauma + .28);
+        const cy = Math.cos(h.yaw), sy = Math.sin(h.yaw);
+        for (let j = 0; j < 26; j++) {
+          const ang = j / 26 * TAU, ca = Math.cos(ang), sa = Math.sin(ang);
+          const rx = ca * cy, ry = sa, rz = -ca * sy, sp = rnd(7, 15);
+          spawn(
+            j % 3 === 0 ? 0xffffff : (j % 2 ? 0xf2c230 : h.col),
+            V(h.x + rx * h.r, h.y + ry * h.r, h.z + rz * h.r),
+            V(rx * sp + bx * rnd(2, 6), ry * sp + rnd(-2, 4), rz * sp + bz * rnd(2, 6)),
+            rnd(.45, .85), rnd(.22, .42), { basic: true, g: 10 }
+          );
+        }
+      }
+    }
+  }
+
   // ---------- API para game.js ----------
   return {
     update(dt, live) {
@@ -535,6 +668,7 @@ export function makeLocuras2(H) {
       WHALE.update(dt, live, s); BLIMP.update(dt); if (TRAIN) TRAIN.update(dt, live, s); if (TOWER) TOWER.update(dt);
       pinball(dt, live, s);
       if (APEX_MAG) APEX_MAG.update(dt, live, s);
+      updateApexHoops(dt, live, s);
       if (live) carry(s);
     },
     water: (x, z) => z < -SOUTH_LIMIT - .2 || !!(BRIDGE && BRIDGE.water(x, z)),
@@ -563,6 +697,17 @@ export function makeLocuras2(H) {
       return i + 18;
     },
     ridingApex: () => !!(APEX_MAG && APEX_MAG.riding()),
-    BRIDGE, WHALE, BLIMP, TRAIN, TOWER, BUMPERS, FLIP, APEX_MAG,
+    apexAudio() {
+      if (!APEX_MAG) return null;
+      const h = APEX_MAG.ride
+        ? APEX_MAG.hooks[APEX_MAG.ride.k]
+        : (APEX_MAG.hooks[0].y <= APEX_MAG.hooks[1].y ? APEX_MAG.hooks[0] : APEX_MAG.hooks[1]);
+      return {
+        x: h.x, y: h.y, z: h.z,
+        riding: !!APEX_MAG.ride,
+        ready: !APEX_MAG.ride && APEX_MAG.cd <= 0 && APEX_MAG.hooks.some(hk => hk.rising && hk.y < 18),
+      };
+    },
+    BRIDGE, WHALE, BLIMP, TRAIN, TOWER, BUMPERS, FLIP, APEX_MAG, APEX_HOOPS,
   };
 }

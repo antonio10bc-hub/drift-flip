@@ -53,6 +53,7 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, T
           ringPos,
           traffic: TRAFFIC.cars.map(t => ({ x: t.g.position.x, z: t.g.position.z, v: t.v, tow: !!t.surf })),
           crane: CRANE && (() => { const [x, y, z] = magPos(CRANE.th); return { x, y, z, ready: CRANE.cd <= 0, swing: S.mag ? 1 : 0 }; })(),
+          apex: LOC.apexAudio?.() || null,
           boss: { x: BOSS.x, z: BOSS.z },
         };
       },

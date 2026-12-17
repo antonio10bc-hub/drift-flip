@@ -631,12 +631,12 @@ export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LO
     }
   }
 
-  function setNight(k) {
+  function setNight(k, trueNight = k) {
     nightK = k;
     const on = k > .05;
     for (const m of beamMats) m.opacity = m.userData.baseOp * k;
     for (const o of beamMeshes) o.visible = on;
-    ledFacades.setNight(k);
+    ledFacades.setNight(trueNight);
   }
 
   return {
@@ -646,5 +646,8 @@ export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LO
     scarePigeons,
     onBank: (total, mult) => shibuya?.onBank(total, mult),
     clearGeysers: () => { geysers.length = 0; },
+    damageLed: (R, isCollapse) => ledFacades?.damageAt?.(R, isCollapse),
+    restoreLed: R => ledFacades?.restoreAt?.(R),
+    restoreAllLed: () => ledFacades?.restoreAll?.(),
   };
 }

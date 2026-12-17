@@ -244,6 +244,10 @@ export function makeAudio() {
       { const e = mk('boss'); const s = src(PINK), f1 = F('bandpass', 320, 5), f2 = F('bandpass', 760, 6), br = G(0); s.connect(f1); s.connect(f2); f1.connect(br); f2.connect(br); br.connect(e.g); e.breath = br;
         const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 42; const of = F('lowpass', 180, 3), og = G(.35); chain(o, of, og, e.g); o.start(); e.growl = o; this.v.push(e); this.boss = e; }
       { const e = mk('ring'); for (const f of [220, 330.7, 441.3, 662]) { const o = ac.createOscillator(); o.frequency.value = f; const g = G(.12 / (f / 220)); chain(o, g, e.g); o.start(); } this.v.push(e); this.ring = e; }
+      { const e = mk('apex'); const o1 = ac.createOscillator(), o2 = ac.createOscillator(), g1 = G(.55), g2 = G(.32), f = F('lowpass', 380, 1.8);
+        o1.type = 'sine'; o1.frequency.value = 92; o2.type = 'triangle'; o2.frequency.value = 138;
+        o1.connect(g1); g1.connect(f); o2.connect(g2); g2.connect(f); f.connect(e.g);
+        o1.start(); o2.start(); e.o1 = o1; e.o2 = o2; e.f = f; this.v.push(e); this.apex = e; }
     },
     set(e, x, y, z, vol, ref = 14) { const q = place(x, y, z, ref); ramp(e.g.gain, vol * q.g, .08); ramp(e.p.pan, q.pan, .08); ramp(e.lp.frequency, 16000 - q.far * 14000, .1); e.used = true; },
   };
@@ -426,6 +430,19 @@ export function makeAudio() {
       nz(o, t, { buf: BROWN, type: 'lowpass', f: 1500, f2: 300, d: .6, v: 1.3 }); nz(o, t, { buf: WHITE, type: 'highpass', f: 1500, d: .9, v: .5, a: .01 }); thump(o, t, 90, 35, .3, .8);
       for (let i = 0; i < 16; i++) { const tt = t + rnd(.1, 1.1), f0 = rnd(300, 900); tone(o, tt, { f: f0, f2: f0 * rnd(1.6, 2.6), d: rnd(.03, .07), v: .15 }); } },   // zambullida + burbujas, bajo el agua
     holoZap(x, y, z) { const o = out([x, y, z], 1, .3, 1.2), t = now(), d = G(1), ws = sat(6); chain(d, ws, o); reap(1.2, d, ws); tone(d, t, { type: 'sawtooth', f: 1400, f2: 90, d: .35, v: .4 }); nz(d, t, { type: 'highpass', f: 3000, d: .3, v: .5 }); for (let i = 0; i < 6; i++) nz(d, t + rnd(0, .3), { f: rnd(2000, 6000), Q: 8, d: .02, v: .5 }); },   // descarga eléctrica
+    thunder(strength = 1) {   // trueno lejano: chasquido agudo inicial + retumbo grave que rueda entre las nubes
+      if (!ac || (ac.state !== 'running' && (muted || document.hidden))) return;
+      const k = clamp(strength, .15, 1.5), t = now(), dur = rnd(2.4, 3.8);
+      const o = G(k), p = ac.createStereoPanner(), rv = G(.85); p.pan.value = rnd(-.45, .45);
+      chain(o, p, sceneB); p.connect(rv); rv.connect(sceneRv); reap(dur * 1.7 + 1.5, o, p, rv);
+      nz(o, t, { buf: PINK, type: 'bandpass', f: rnd(820, 1020), Q: 1.1, d: .14, v: .55 * clamp(k, .2, 1), a: .006 });
+      nz(o, t + .03, { buf: BROWN, type: 'bandpass', f: rnd(250, 350), Q: .8, d: .45, v: .5, a: .02 });
+      nz(o, t + .04, { buf: BROWN, type: 'lowpass', f: 160, f2: 45, sweep: dur, Q: .9, d: dur, v: 1.2, a: .15, h: .22 });
+      for (let i = 0; i < 3; i++) {
+        const dt = .45 + i * rnd(.45, .85), sd = rnd(1.0, 1.7);
+        nz(o, t + dt, { buf: BROWN, type: 'lowpass', f: rnd(130, 175) - i * 18, f2: rnd(38, 52), sweep: sd, Q: 1.1, d: sd, v: rnd(.5, .85) * (1 - i * .18), a: rnd(.18, .35), h: .12 });
+      }
+    },
     // ---- interfaz / Taller / repetición ----
     ui(kind) {
       const t = now(), o = uiB;
@@ -444,7 +461,7 @@ export function makeAudio() {
   // un sonido puntual: suena ya y se apunta para la repetición
   let clock = () => 0;
   // separación mínima entre dos disparos del mismo sonido: evita que se apilen (choques en cadena, rompibles en racimo, claxon mantenido…)
-  const GAP = { crash: .08, land: .1, badLand: .25, smash: .03, honk: .4, grindOn: .08, grindOff: .08, wallOn: .15, wallJump: .1, sky: .4, turbo: .15, turboReady: .2, bank: .15, lose: .3, clean: .15, holoZap: .15, bumper: .08, magGrab: .3, catapult: .3, claxon: .15, trick: .08, jump: .08, draftGo: .5, lip: .2, manual: .2, chute: .3, splash: .5, bell: 1, horn: 1, ui: .03, count: .2 }, lastAt = {};
+  const GAP = { crash: .08, land: .1, badLand: .25, smash: .03, honk: .4, grindOn: .08, grindOff: .08, wallOn: .15, wallJump: .1, sky: .4, turbo: .15, turboReady: .2, bank: .15, lose: .3, clean: .15, holoZap: .15, bumper: .08, magGrab: .3, catapult: .3, claxon: .15, trick: .08, jump: .08, draftGo: .5, lip: .2, manual: .2, chute: .3, splash: .5, bell: 1, horn: 1, thunder: 1, ui: .03, count: .2 }, lastAt = {};
   const NOREC = ['ui', 'garageIn', 'replayIn', 'replayOut', 'start', 'travel'];
   A.sfx = (name, ...args) => {
     if (!ac || !SFX[name]) return;   // suena aunque esté en mute (master a 0): así la repetición y el vídeo exportado tienen audio
@@ -552,11 +569,11 @@ export function makeAudio() {
     ramp(LOOP.ind.gain, (w.ind || 0) * low, .8);
     ramp(LOOP.sea.gain, clamp((env.sea || 0) + (w.sea || 0), 0, 1) * (.45 + .3 * Math.sin(now() * .9) * Math.sin(now() * .37)) * low, .3);
     ramp(LOOP.alt.gain, up * .35 + (env.ring ? .1 : 0) + (w.wind || 0) * (.65 + .35 * Math.sin(now() * .23) * Math.sin(now() * .61)), .5); ramp(LOOP.altF.frequency, 250 + up * 300 + (w.wind || 0) * 200, .5);
-    ramp(LOOP.rain.gain, (w.rain || 0) * .5, .8); ramp(LOOP.jet.gain, (w.jet || 0) * low * .6, 1); ramp(LOOP.jetO.frequency, 3150 + Math.sin(now() * .17) * 40, .5);
+    ramp(LOOP.rain.gain, clamp(Math.max(w.rain || 0, env.rain || 0), 0, 1) * .52, .6); ramp(LOOP.jet.gain, (w.jet || 0) * low * .6, 1); ramp(LOOP.jetO.frequency, 3150 + Math.sin(now() * .17) * 40, .5);
     ramp(ambB.gain, env.garage ? .25 : .8, .3);
     if (now() > splashUntil) ramp(world.frequency, paused ? 700 : env.garage ? 6000 : env.replay ? 14000 : 20000, .3);
     const live = ac.state === 'running' || (!muted && !document.hidden);
-    if (live && !paused) ambEvents(dt, d, up);
+    if (live && !paused) ambEvents(dt, d, up, env.night || 0);
     // muro del límite (no existe en los circuitos: se apaga)
     if (env.holo) { const h = env.holo, k = clamp(1 - h.d / 34, 0, 1), q2 = place(h.x, h.y, h.z, 10); ramp(LOOP.holo.gain, k * k * .22, .1); ramp(LOOP.holoP.pan, q2.pan, .1); } else ramp(LOOP.holo.gain, 0, .1);
     // emisores del mundo
@@ -567,6 +584,8 @@ export function makeAudio() {
     if (env.crane) { const c2 = env.crane; EM.set(EM.crane, c2.x, c2.y, c2.z, c2.ready ? .25 : .08, 12); ramp(EM.crane.motor.g.gain, c2.swing ? .5 : 0, .1); ramp(EM.crane.motor.o.frequency, 70 + c2.swing * 60, .1); }
     if (env.boss) { const b = env.boss, bt = now(); EM.set(EM.boss, b.x, 14, b.z, .9, 20); ramp(EM.boss.breath.gain, .6 * Math.max(0, Math.sin(bt * 1.4)) ** 2, .1); ramp(EM.boss.growl.frequency, 38 + Math.sin(bt * .7) * 6, .3); }
     if (env.ringPos) { const r = env.ringPos; EM.set(EM.ring, r.x, r.y, r.z, .25 + (env.ring ? .25 : 0), 20); }
+    if (env.apex) { const a = env.apex, f0 = 92 + (a.riding ? 68 : a.ready ? 18 : 0); EM.set(EM.apex, a.x, a.y, a.z, a.riding ? .42 : a.ready ? .22 : .06, 18); ramp(EM.apex.o1.frequency, f0, .12); ramp(EM.apex.o2.frequency, f0 * 1.5, .12); ramp(EM.apex.f.frequency, a.riding ? 920 : a.ready ? 520 : 340, .15); }
+    else if (EM.apex) ramp(EM.apex.g.gain, 0, .15);
     for (const e of EM.v) if (!e.used) ramp(e.g.gain, 0, .15);
     if (env.music && live) MUS.tick(env.mult || 0, !!env.finalLap);
     else { MUS.next = 0; MUS.step = 0; }   // sin música (semáforo): al volver arranca en el primer tiempo
@@ -585,6 +604,7 @@ export function makeAudio() {
     A.teleport(); AREC.clear(); AEV.clear(); rpI = rpJ = 0; rpT = -1; AMB.t = 2;
     if (!ac) return; cutScene(); const t = now();
     for (const e of EM.v) { e.g.gain.cancelScheduledValues(t); e.g.gain.setTargetAtTime(0, t, .02); e.g.gain._v = 0; }
+    if (EM.apex) { ramp(EM.apex.o1.frequency, 92, .05); ramp(EM.apex.o2.frequency, 138, .05); ramp(EM.apex.f.frequency, 380, .05); }
     for (const k of ['holo', 'squeal', 'metal', 'grit', 'rumble', 'hollow', 'cable', 'wall', 'wall2', 'whoosh', 'scrub']) { const g = LOOP[k].gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, .02); g._v = 0; }
     splashUntil = 0;
   };
@@ -597,10 +617,19 @@ export function makeAudio() {
   };
   // ---- sucesos de ambiente al azar (lejanos, con mucha reverb) ----
   const AMB = { t: 2 };
-  function ambEvents(dt, d, up) {
+  function ambEvents(dt, d, up, night = 0) {
     AMB.t -= dt; if (AMB.t > 0) return; AMB.t = rnd(2.5, 7);
     const t = now(), a = rnd(0, TAU), far = [L.x + Math.cos(a) * rnd(60, 160), L.y + rnd(5, 20), L.z + Math.sin(a) * rnd(60, 160), 25];
-    if (d === 'parque') { const o = out([L.x + Math.cos(a) * rnd(15, 45), L.y + rnd(4, 10), L.z + Math.sin(a) * rnd(15, 45), 20], .5, .3, 1.8); const n = 3 + Math.random() * 5 | 0, base = rnd(2600, 4200); for (let i = 0; i < n; i++) { const tt = t + i * rnd(.08, .16), f = base * rnd(.9, 1.15); tone(o, tt, { f, f2: f * rnd(1.15, 1.5), d: rnd(.05, .09), v: .12, sweep: .05 }); } }   // pájaros
+    if (d === 'parque') {
+      if (night >= .45) {
+        const o = out([L.x + Math.cos(a) * rnd(12, 38), L.y + rnd(1, 6), L.z + Math.sin(a) * rnd(12, 38), 22], .9, .45, 3.0);
+        const f = rnd(4100, 4800), bp = F('bandpass', f, 12); bp.connect(o); reap(3.0, bp);
+        const bursts = 2 + (Math.random() * 2 | 0);
+        for (let b = 0; b < bursts; b++) { const bt = t + b * rnd(.42, .62); for (let i = 0; i < 3; i++) tone(bp, bt + i * .052, { type: i === 1 ? 'triangle' : 'sine', f: f * rnd(.995, 1.005), d: .032, v: rnd(.04, .06), a: .004 }); }
+      } else {
+        const o = out([L.x + Math.cos(a) * rnd(15, 45), L.y + rnd(4, 10), L.z + Math.sin(a) * rnd(15, 45), 20], .5, .3, 1.8); const n = 3 + Math.random() * 5 | 0, base = rnd(2600, 4200); for (let i = 0; i < n; i++) { const tt = t + i * rnd(.08, .16), f = base * rnd(.9, 1.15); tone(o, tt, { f, f2: f * rnd(1.15, 1.5), d: rnd(.05, .09), v: .12, sweep: .05 }); }
+      }
+    }   // grillos nocturnos o pájaros de día
     else if (d === 'puerto') { if (Math.random() < .75) { const o = out(far, .9, .4, 2.6); const n = 2 + Math.random() * 3 | 0; for (let i = 0; i < n; i++) { const tt = t + i * rnd(.28, .4), f = rnd(1100, 1400); const b = F('bandpass', 1600, 2.5); b.connect(o); reap(2.6, b); tone(b, tt, { type: 'sawtooth', f, f2: f * .62, d: .3, v: .4, sweep: .28, a: .03 }); } }   // gaviotas
       else { const o = out(far, 1.4, 1.2, 4.5), lp = F('lowpass', 380, 1); lp.connect(o); reap(4.5, lp); for (const f of [69, 69 * 1.26]) tone(lp, t, { type: 'sawtooth', f, d: 1.2, v: .5, a: .3, h: 1.8 }); } }   // sirena de barco
     else if (d === 'poligono') { const o = out(far, .9, .8, 3.2); if (Math.random() < .6) modal(o, t, pick([[[233, 1.2, .6], [587, .8, .4], [1043, .5, .3]], [[180, 1.5, .7], [452, 1, .4], [990, .6, .25]]]), .7); else nz(o, t, { type: 'highpass', f: 2500, d: 1, v: .5, a: .05, h: .4 }); }   // golpes de chapa / aire comprimido
