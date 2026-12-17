@@ -21,6 +21,7 @@ import { createAutotest } from './autotest.js';
 import { createRaceHud } from './race-hud.js';
 import { createModes } from './modes.js';
 import { createMinimap } from './minimap.js';
+import { createCityFx } from './city-fx.js';
 THREE.ColorManagement.enabled = false;
 // el mundo se genera siempre igual: mientras se construye (ciudad, enlaces, relleno, carteles, letras, circuito) Math.random usa una semilla fija
 const RAND = Math.random, seeded = seed => { let a = seed | 0; const f = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.st = () => a; return f; };
@@ -230,7 +231,8 @@ const nB0 = boxes.length; const CITY = buildCity({ world, scene, boxes, surfs, r
 const ST_CS = [-200, -120, -40, 40, 120, 200];
 const dashes = []; for (const c of ST_CS) for (let t = -268; t < 268; t += 7) {
   if (ST_CS.some(o => Math.abs(t - o) < 15.5)) continue;
-  dashes.push([c, t, 0]); dashes.push([t, c, 1]);
+  if (t >= -206) dashes.push([c, t, 0]);                                                            // no invadir la explanada continua del puerto
+  dashes.push([t, c, 1]);
 }
 const dashM = new THREE.InstancedMesh(BOX, mat(0xe8dca0), dashes.length);
 { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
@@ -266,7 +268,8 @@ world.add(dashM);
   }
 }
 buildRails();
-// silueta lejana escalonada: torres con retranqueo, bandas atmosféricas de ventanas y balizas rojas en las agujas
+// silueta lejana escalonada: torres con retranqueo, bandas atmosféricas de ventanas y balizas rojas parpadeantes en las agujas
+const skyBeacons = [];
 for (let i = 0; i < 90; i++) {
   const a = i / 90 * TAU + rnd(-.03, .03), r = rnd(420, 540); if (Math.sin(a) < -.45) continue;   // al sur está el mar del puerto
   const w = rnd(18, 40), h = rnd(40, 130), v = rnd(.68, .8), d = rnd(18, 40);
@@ -281,7 +284,7 @@ for (let i = 0; i < 90; i++) {
     for (let y = h1 + 8; y < h - 5; y += 10) part(g, w2 + .3, 2.8, d2 + .3, c2, 0, y, 0, false);
     if (h > 92) {
       part(g, 1.4, 18, 1.4, c2, 0, h + 9, 0, false);
-      part(g, 2.2, 2.2, 2.2, 0, 0, h + 18.5, 0, false, glow(0xff4050));                        // baliza roja en los picos altos
+      skyBeacons.push([Math.cos(a) * r, h + 18.5, Math.sin(a) * r]);                              // baliza roja parpadeante en los picos altos
     }
   }
 }
@@ -335,7 +338,12 @@ const PARKED = (() => {
   }
   Math.random = keep; return out;
 })();
-seedAt('g:traffic'); const TRAFFIC = makeTraffic({ world, boxes, surfs, rails, M: CITY.M, blip: (x, z, cls) => AU.sfx('honk', x, 1.2, z, cls), seedAt, mkCar: () => { const C = makeCar(part, { persist: false }); C.random(true); return C; } }); TRAFFIC.update(0, null);   // coches lentos: obstáculo, y la grúa hace de rampa
+// textura del haz de faros en el suelo (compartida entre el jugador y el tráfico de noche)
+const beamTex = (() => { const W = 32, H = 64, d = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = y / (H - 1), hw = .12 + .88 * v, u = Math.abs(x + .5 - W / 2) / (W / 2), i = (y * W + x) * 4;
+    d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = Math.round(255 * Math.max(0, 1 - u / hw) ** .8 * (1 - v) ** 1.4 * Math.min(1, v * 6)); }
+  const t = new THREE.DataTexture(d, W, H); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
+seedAt('g:traffic'); const TRAFFIC = makeTraffic({ world, boxes, surfs, rails, M: CITY.M, beamTex, blip: (x, z, cls) => AU.sfx('honk', x, 1.2, z, cls), seedAt, mkCar: () => { const C = makeCar(part, { persist: false }); C.random(true); return C; } }); TRAFFIC.update(0, null);   // coches lentos: obstáculo, y la grúa hace de rampa
 
 // ================= LOCURAS: barra infinita, edificio que se dobla, grúa imán y el jefe =================
 const smooth = t => t * t * (3 - 2 * t);
@@ -546,10 +554,6 @@ const CAR = makeCar(part), { car, tilt, inner, body, wheels, tailM, headM, tipL,
 const headL = new THREE.SpotLight(0xfff0d0, 0, 48, .5, .3, 0); headL.position.set(0, 1.05, 2.1); headL.target.position.set(0, -.4, 16); body.add(headL, headL.target);   // va con la carrocería: alumbra hacia donde mira el coche, también en el aire
 let TAIL_REST = 0x9a1a28; const TAIL_BRK = 0xff3040;   // piloto trasero en reposo (más vivo de noche) y al frenar
 // halos (faros, pilotos, freno y marcha atrás) y haz de los faros en el suelo de noche
-const beamTex = (() => { const W = 32, H = 64, d = new Uint8Array(W * H * 4);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = y / (H - 1), hw = .12 + .88 * v, u = Math.abs(x + .5 - W / 2) / (W / 2), i = (y * W + x) * 4;
-    d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = Math.round(255 * Math.max(0, 1 - u / hw) ** .8 * (1 - v) ** 1.4 * Math.min(1, v * 6)); }
-  const t = new THREE.DataTexture(d, W, H); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
 const beam = new THREE.Mesh(new THREE.PlaneGeometry(9, 16).rotateX(-Math.PI / 2).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: beamTex, color: 0xffe6b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
 beam.position.z = 10; beam.visible = false; car.add(beam);
 const tailSet = (brk, rev = false, gy = null) => {
@@ -573,13 +577,17 @@ pools.userData.dyn = true; pools.frustumCulled = false; pools.visible = false; c
 const poolSync = () => { const m = new THREE.Matrix4(); LAMPS.forEach((o, i) => { m.makeTranslation(o.x, .08, o.z); if (o.broken) m.makeScale(0, 0, 0); pools.setMatrixAt(i, m); o._pb = o.broken; }); pools.instanceMatrix.needsUpdate = true; };
 poolSync();
 const poolStep = () => { if (pools.visible && LAMPS.some(o => o._pb !== o.broken)) poolSync(); };   // farola rota = sin charco
-let LIGHT_C = null, POP_ON = false; const _tint = new THREE.Color();   // último estilo de luces (para repintar al cambiar los faros en el taller)
+let LIGHT_C = null, POP_ON = false, CITYFX = null; const _tint = new THREE.Color();   // último estilo de luces (para repintar al cambiar los faros en el taller)
 let _envT = performance.now() / 1000;
 envTick = () => {
   const now = performance.now() / 1000, dt = Math.min(.05, Math.max(0, now - _envT)); _envT = now;
   const wu = CITY.water?.userData?.u;
   if (wu) wu.uTime.value = now;
   if (CLOUDS && cityWorld.visible) for (const cl of CLOUDS.list) { cl.cg.position.x += cl.v * dt; if (cl.cg.position.x > 470) cl.cg.position.x = -470; }
+  if (CITYFX && cityWorld.visible && !AIR.on && !RACE.on) {
+    const liveCity = running && !isRP() && garageEl.hidden && !PHOTO?.ph && mapEl.hidden;
+    CITYFX.update(dt, liveCity, running ? S : null, camera.position);
+  }
 };
 const _wSky = new THREE.Color(), _wSun = new THREE.Color();
 const applyLights = c => {
@@ -589,6 +597,9 @@ const applyLights = c => {
   TAIL_REST = h > 0 ? 0xc81e30 : 0x9a1a28; if (tailM.color.getHex() !== TAIL_BRK) tailM.color.setHex(TAIL_REST);
   CITY.M.lamp.color.setScalar(.72 + .28 * c.lamp);   // bombilla apagada = amarillo mate
   poolM.opacity = .42 * c.lamp; pools.visible = c.lamp > 0; if (pools.visible) poolSync();
+  const nightAmt = clamp(Math.max(c.lamp || 0, h / 2), 0, 1);
+  TRAFFIC.setNight(nightAmt);
+  if (CITYFX) CITYFX.setNight(nightAmt);
   // mar animado y nubes adaptados a la hora del día / estilo activo
   const wu = CITY.water?.userData?.u;
   if (wu) {
@@ -770,6 +781,11 @@ function brkSmash(BK, o, shock = false) {
   const kind = o.lamp ? 'lamp' : brkKind(o);
   score += 25; if (!shock) { S.vx *= .94; S.vz *= .94; S.trauma = Math.min(1, S.trauma + .12); } AU.sfx('smash', kind, o.x, o.h / 2, o.z, 1 + o.h / 6);
   DEB.frac(BK.parts(o), { x: S.x, z: S.z, vx: S.vx, vz: S.vz, gy: 0 }, { ...(FRAC[kind] || FRAC.def), H: o.h });
+  if (o.hydrant && CITYFX) CITYFX.triggerGeyser(o.x, o.z);                                          // hidrante roto → géiser de agua interactivo
+  if (o.vending) {                                                                                  // jihanki rota → lluvia de latas de colores
+    const cans = o.cols.slice(1);
+    for (let i = 0; i < 14; i++) spawn(cans[i % cans.length], V(o.x + rnd(-.5, .5), rnd(.8, 2.0), o.z + rnd(-.5, .5)), V(S.vx * rnd(.2, .6) + rnd(-5, 5), rnd(4, 10), S.vz * rnd(.2, .6) + rnd(-5, 5)), rnd(.9, 1.5), rnd(.16, .24), { g: 24 });
+  }
   for (let i = 0; i < 6; i++) spawn(o.cols[i % o.cols.length], V(o.x + rnd(-o.r, o.r) * .6, rnd(.3, Math.max(.5, o.h * .6)), o.z + rnd(-o.r, o.r) * .6), V(S.vx * rnd(.2, .6) + rnd(-3, 3), rnd(2, 6), S.vz * rnd(.2, .6) + rnd(-3, 3)), rnd(.5, .9), rnd(.12, .22), { g: 26 });   // astillas pequeñas: solo detalle
   dustRing(o.x, 0, o.z, 8, 3.5, .6);
 }
@@ -857,7 +873,7 @@ function megaThru(o) {
   else { AU.sfx('smash', 'concrete', o.x, o.y, o.z, 1); DEB.frac([{ w: 1.8, h: Math.max(.4, o.y), d: 1.2, c: 0x9c9ca8, x: o.x, y: o.y / 2, z: o.z, ry: S.yaw }], { x: S.x, z: S.z, vx: S.vx, vz: S.vz }, { size: 1, H: 2 }); dxAdd(30000, 30); }
   return true;
 }
-const brkKind = o => o.glass ? 'glass' : o.cols[1] === 0xfff2c0 ? 'lamp' : o.cols[2] === 0xe8c870 ? 'crate' : o.cols[1] === 0x2a2a36 ? 'drum' : o.h > 3 ? 'tree' : 'bush';
+const brkKind = o => o.glass ? 'glass' : (o.hydrant || o.vending) ? 'metal' : o.cafe ? 'crate' : o.cols[1] === 0xfff2c0 ? 'lamp' : o.cols[2] === 0xe8c870 ? 'crate' : o.cols[1] === 0x2a2a36 ? 'drum' : o.h > 3 ? 'tree' : 'bush';
 
 // ---------- trucos ----------
 // giros en vueltas completas sobre cada eje del coche: roll (eje largo), pitch (morro abajo +) y yaw (plano)
@@ -894,7 +910,7 @@ function reset() {
   if (MEGA) MEGA.restoreAll();
   if (typeof MRAIL !== 'undefined') railRestoreAll();
   if (AIR.A) AIR.A.brk.restore();
-  if (typeof CITY !== 'undefined') { CITY.brk.restore(); FXL.filter(e => !'bcC'.includes(e[1])); }
+  if (typeof CITY !== 'undefined') { CITY.brk.restore(); CITYFX?.clearGeysers(); FXL.filter(e => !'bcC'.includes(e[1])); }
 }
 reset();
 let score = 0, popT = 0, trickT = 0, hitstop = 0;
@@ -945,6 +961,7 @@ function bankCombo() {
   if (hs) { hitstop = hs; camera.fov -= hs * 40; S.trauma = Math.min(1, S.trauma + hs * 3); }
   const rec = total > BEST.combo && total >= 500; if (total > BEST.combo) BEST.combo = total; saveBest();
   pop((rec ? '¡RÉCORD! ' : '') + (c.mult > 1 ? 'COMBO x' + c.mult + '  ' : '') + '+' + fmt(total) + (RACE.on && total >= 120 ? ' · TURBO' : ''), rec ? '#ff1f3d' : '#fff'); AU.sfx('bank', total, rec);
+  CITYFX?.onBank(total, c.mult);
   if (RACE.on && total >= 120) raceTurbo(total);
 }
 // circuitos: el combo cobrado se convierte en velocidad (más combo, más empujón y más turbo)
@@ -1223,6 +1240,7 @@ const CWALL = (() => {
   const arc = (cx, cz, a0, a1) => { const n = Math.round(Math.abs(a1 - a0) * Rc); for (let k = 0; k < n; k++) { const a = a0 + (a1 - a0) * k / n; cl.push({ x: cx + Math.cos(a) * Rc, z: cz + Math.sin(a) * Rc }); } };
   seg(-W, zS, -W, c); arc(-c, c, Math.PI, Math.PI / 2); seg(-c, W, c, W); arc(c, c, Math.PI / 2, 0); seg(W, c, W, zS); cl.push({ x: W, z: zS });
   for (let i = 0; i < cl.length; i++) { const a = cl[Math.max(0, i - 1)], b = cl[Math.min(cl.length - 1, i + 1)], d = Math.hypot(b.x - a.x, b.z - a.z) || 1; cl[i].dx = (b.x - a.x) / d; cl[i].dz = (b.z - a.z) / d; cl[i].y = 0; }
+  const stadiumMasts = [];
   // en sentido horario visto desde arriba (oeste → norte → este) la izquierda (-dz, dx) mira hacia fuera: el coche va a la derecha (off < 0)
   for (let i = 0; i < cl.length; i += 2) {
     const p = cl[i], yaw = Math.atan2(p.dx, p.dz), x = p.x - p.dz * .1, z = p.z + p.dx * .1, red = (i >> 2) % 2, eps = red ? .015 : 0;
@@ -1239,10 +1257,11 @@ const CWALL = (() => {
       part(fg, 1.8, .35, .45, 0x2c303a, .65, 11.4, 0, false);
       part(fg, .65, .75, 2.4, 0x2c303a, 1.35, 11.3, 0);
       part(fg, .18, .55, 2.1, 0, 1.72, 11.3, 0, false, glow(0xfff0c4));
+      stadiumMasts.push(fg);
     }
   }
   const src = { cl, closed: false, off: -1.3, wsd: 1, ok: i => i > 1 && i < cl.length - 2, y: () => 0 };
-  return { cl, src, W };
+  return { cl, src, W, stadiumMasts };
 })();
 // choque y entrada: el coche no pasa la pared; si llega rodando junto a ella con velocidad, sube solo (como en las curvas de los circuitos)
 function cityWallEdge() {
@@ -1741,7 +1760,7 @@ function splash() {   // caer al mar: chapuzón y vuelta al muelle (o a la orill
 }
 const qBk = [];
 const bkGrid = bk => bk._g || (bk._g = new Grid(bk.list, brkAABB, 16, 2), bk._g.reindex(), bk._g);
-const bkGlass = bk => bk._gl || (bk._gl = bk.list.filter(o => o.glass));
+const bkGlass = bk => bk._gl || (bk._gl = bk.list.filter(o => o.glass || o.hydrant || o.vending || o.cafe));
 const elDx = $('dx'), elDxd = $('dxd'), elDxn = $('dxn'), elMega = $('mega'), elTb = $('tb'), elTbf = $('tbf'), elTbl = $('tbl'), elFlash = $('tflash'), elLines = $('tlines');
 function turboHud(lvl) {
   const cd = S.turboCd > 0, dk = RACE.on && RACE.draft > 0 && !cd && !S.drifting ? clamp(RACE.draft / 1.3, 0, 1) : 0;   // en la estela: la barra se llena de REBUFO
@@ -2359,7 +2378,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV' && isRP() && !PHOTO?.ph) { REPLAY.recVideo(); return; }
   if (e.code === 'KeyT' && isRP() && !PHOTO?.ph) { nextFilt(); return; }
   if (e.code === 'KeyG' && !running && !SEL.on) start.click();   // abrir el taller también arranca el juego
-  if (e.code === 'KeyB' && !e.repeat && running && !isRP() && e.target.tagName !== 'INPUT') AU.sfx('claxon', CAR.cfg.claxon);   // sin autorrepetición: mantener B no apila bocinazos   // claxon elegido en el taller
+  if (e.code === 'KeyB' && !e.repeat && running && !isRP() && e.target.tagName !== 'INPUT') { AU.sfx('claxon', CAR.cfg.claxon); if (!AIR.on && !RACE.on) CITYFX?.scarePigeons(S.x, S.z, 36); }   // sin autorrepetición: mantener B no apila bocinazos   // claxon elegido en el taller
   if (e.code === 'KeyM' && !e.repeat) { AU.init(); const muted = AU.toggle(); try { localStorage.setItem('driftflip.sonido', muted ? '0' : '1'); } catch (er) {} sndLabel(); if (!muted && running) engineStart(); }
   if (e.code === 'F9' && RACE.on && running) { e.preventDefault(); if (AUTO.on) AUTO.stop(); else AUTO.start(); pop(AUTO.on ? 'PILOTO AUTOMÁTICO' : 'PILOTO MANUAL', '#fff'); return; }
   if (e.code === 'KeyK') toggleLines();
@@ -2521,7 +2540,9 @@ function makeSign(p, i, grp) {
 }
 // ================= LOCURAS 2 (src/locuras2.js): puente levadizo, ballena, dirigible, monorraíl, torre giratoria y barrio pinball =================
 seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors: CITY.anchors, addCombo, showTrick, pop,
-  sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S });
+  sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S, waterMat: CITY.water.material });
+CITYFX = createCityFx({ world: cityWorld, fx: CITY.fx, skyBeacons, stadiumMasts: CWALL.stadiumMasts, LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), fmt });
+if (LIGHT_C) CITYFX.setNight(clamp(Math.max(LIGHT_C.lamp || 0, (LIGHT_C.head?.[1] || 0) / 2), 0, 1));
 const inWater = (x, z) => MODES.active().waterAt(x, z);   // mar y canal del puerto · agua de los circuitos
 function extrasReset() { if (!EX) return; for (const s of [...EX.signs, ...AIR.signs]) if (s.broken) { s.broken = false; s.g.visible = true; } }
 seedAt('g:ex'); EX = (() => {

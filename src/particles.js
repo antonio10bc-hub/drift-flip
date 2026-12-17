@@ -20,14 +20,14 @@ export function createParticles({ scene, BOX, grad, V, rnd, TAU, isReplay, getSi
   const _pe = new THREE.Euler(), _pc = new THREE.Color(), _pm = new THREE.Matrix4(), _ps = new THREE.Vector3();
 
   function spawn(color, pos, v, life, size, o = {}) {
-    if (parts.length >= PMAX) return;
+    if (parts.length >= (o.amb ? PMAX - 200 : PMAX)) return;
     const p = ppool.pop() || { pos: new THREE.Vector3(), q: new THREE.Quaternion() };
     p.pos.copy(pos);
     p.q.setFromEuler(o.yaw !== undefined ? _pe.set(0, o.yaw, 0) : _pe.set(rnd(0, 3), rnd(0, 3), rnd(0, 3)));
     p.color = color; p.k = o.basic ? 1 : 0; p.v = v; p.life = life; p.t = life; p.s = size;
-    p.g = o.g ?? 0; p.drag = o.drag ?? 0; p.grow = o.grow; p.stretch = o.stretch;
+    p.g = o.g ?? 0; p.drag = o.drag ?? 0; p.grow = o.grow; p.stretch = o.stretch; p.sway = o.sway || 0;
     parts.push(p);
-    if (!isReplay() && !o.stretch) onFx([getSimT(), 'p', color, pos.clone(), v.clone(), life, size, o]);
+    if (!isReplay() && !o.stretch && !o.amb) onFx([getSimT(), 'p', color, pos.clone(), v.clone(), life, size, o]);
   }
   function clearParts() {
     for (const p of parts) ppool.push(p);
@@ -42,6 +42,7 @@ export function createParticles({ scene, BOX, grad, V, rnd, TAU, isReplay, getSi
       p.v.y -= p.g * dt;
       if (p.drag) p.v.multiplyScalar(Math.exp(-p.drag * dt));
       p.pos.addScaledVector(p.v, dt);
+      if (p.sway) { p.pos.x += Math.sin(p.t * 4.2 + p.sway) * 1.3 * dt; p.pos.z += Math.cos(p.t * 3.1 + p.sway) * .9 * dt; }
       if (p.pos.y < .05 && p.g > 0) { p.pos.y = .05; p.v.y *= -.4; p.v.x *= .7; p.v.z *= .7; }
       const a = 1 - p.t / p.life;
       if (p.stretch) _ps.set(p.s, p.s, p.stretch * (1 - a));

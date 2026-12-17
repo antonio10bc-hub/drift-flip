@@ -9,7 +9,7 @@ const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, smooth 
 const D2R = Math.PI / 180;
 
 export function makeLocuras2(H) {
-  const { scene, world, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors, addCombo, showTrick, pop, sfx, spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd } = H;
+  const { scene, world, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors, addCombo, showTrick, pop, sfx, spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, waterMat } = H;
   const S = H.S;
   const MT = { r: mat(RAIL), i: HULL, s: mat(0x2a2a36) };
   const dynGroup = (x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); g.userData.dyn = true; world.add(g); return g; };
@@ -30,24 +30,36 @@ export function makeLocuras2(H) {
   const CA = anchors.find(a => a.type === 'canal');
   const BRIDGE = CA && (() => {
     const cx = (CA.x0 + CA.x1) / 2, Lf = (CA.x1 - CA.x0) / 2, TH = 35 * D2R;
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(CA.x1 - CA.x0, CA.z1 - CA.z0), new THREE.MeshToonMaterial({ color: 0x2f78a8, gradientMap: grad }));
-    water.rotation.x = -Math.PI / 2; water.position.set(cx, .06, (CA.z0 + CA.z1) / 2); world.add(water);
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(CA.x1 - CA.x0, CA.z1 - CA.z0), waterMat || new THREE.MeshToonMaterial({ color: 0x2f78a8, gradientMap: grad }));
+    water.rotation.x = -Math.PI / 2; water.position.set(cx, .12, (CA.z0 + CA.z1) / 2); world.add(water);
     const leaves = [1, -1].map(sd => {   // sd = 1: hoja oeste (bisagra en x0, el tablero va hacia +x)
       const hx = sd > 0 ? CA.x0 : CA.x1, piv = dynGroup(hx, 0, CA.bz);
-      part(piv, Lf, .4, CA.bw, 0x4a4a56, sd * Lf / 2, -.15, 0);
-      for (const z of [-CA.bw / 2 + .3, CA.bw / 2 - .3]) part(piv, Lf, .12, .3, 0xf2c230, sd * Lf / 2, .08, z, false);   // bordes amarillos
-      for (let k = 0; k < 3; k++) part(piv, .5, .06, 2.2, 0xe8dca0, sd * (k * 2.6 + 1.2), .08, 0, false);   // raya discontinua
-      part(piv, 1.2, 1.6, CA.bw + .4, 0x3a3a46, -sd * .6, -.5, 0);   // contrapeso de la bisagra
+      part(piv, Lf, .45, CA.bw, 0x3b424e, sd * Lf / 2, -.16, 0);
+      for (const z of [-CA.bw / 2 + .3, CA.bw / 2 - .3]) {
+        part(piv, Lf, .14, .32, 0xf2c230, sd * Lf / 2, .1, z, false);                               // bordes amarillos
+        part(piv, Lf, .55, .18, 0x2a303c, sd * Lf / 2, .45, z * 1.04, false);                       // barandilla metálica abatible
+      }
+      for (let k = 0; k < 3; k++) part(piv, .5, .06, 2.2, 0xe8dca0, sd * (k * 2.6 + 1.2), .09, 0, false);   // raya discontinua
+      part(piv, 1.4, 1.8, CA.bw + .6, 0x2c323e, -sd * .7, -.55, 0);                                 // contrapeso de la bisagra
       bake(piv, { geo: BOX });
       const surf = { k: 'k', x: hx, z: CA.bz, yaw: sd * Math.PI / 2, w: CA.bw, L: Lf, H: 0, b: 0, end: Lf, s: sd, c: 0, dyn: true }; surfs.push(surf);
       return { sd, hx, piv, surf };
     });
-    // torres con luces que parpadean al moverse
+    // torres marítimas del puente basculante con garita de control, barreras y luces intermitentes
     const lampM = new THREE.MeshBasicMaterial({ color: 0x5a1a1a });
-    for (const x of [CA.x0 - 1.4, CA.x1 + 1.4]) for (const z of [CA.bz - CA.bw / 2 - .9, CA.bz + CA.bw / 2 + .9]) {
-      boxes.push({ x, z, hw: .6, hd: .6, h: 7, floor: false });
-      part(world, 1.1, 7, 1.1, 0x5a5e66, x, 3.5, z); part(world, 1.3, .5, 1.3, 0xf2c230, x, 5.5, z, false);
-      part(world, .8, .8, .8, 0, x, 7.4, z, false, lampM).userData.dyn = true;
+    let ti = 0;
+    for (const x of [CA.x0 - 1.5, CA.x1 + 1.5]) for (const z of [CA.bz - CA.bw / 2 - 1.0, CA.bz + CA.bw / 2 + 1.0]) {
+      boxes.push({ x, z, hw: .75, hd: .75, h: 8.2, floor: false });
+      part(world, 1.8, 1.4, 1.8, 0x464e5a, x, .7, z);                                               // base reforzada
+      part(world, 1.25, 6.8, 1.25, 0x5e6674, x, 4.6, z);
+      part(world, 1.45, .55, 1.45, 0xf2c230, x, 6.2, z, false);
+      part(world, 1.45, .45, 1.45, 0xc83a34, x, 7.6, z, false);
+      if (ti === 3) {                                                                               // garita de mando del puente en la torre NE
+        part(world, 2.6, 2.2, 2.6, 0xe4e8ee, x + .8, 5.4, z + .8);
+        part(world, 2.7, 1.0, 2.7, 0x264c76, x + .8, 5.5, z + .8, false);
+      }
+      part(world, .85, .85, .85, 0, x, 8.5, z, false, lampM).userData.dyn = true;
+      ti++;
     }
     const B = { leaves, t: 6, th: 0, side: 0, warned: false, crossed: false, moved: false };
     B.set = th => { B.th = th; for (const L of leaves) { L.piv.rotation.z = L.sd * th; L.surf.L = L.surf.end = Lf * Math.cos(th); L.surf.H = Lf * Math.sin(th); } };
