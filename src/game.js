@@ -453,7 +453,7 @@ function craneStep(dt, live) {
   const C = CRANE; if (!C) return;
   C.cd -= dt; if (!(live && S.mag)) { C.th += angDiff(C.idle, C.th) * Math.min(1, dt * 1.2); C.head.rotation.y = C.th; }
   const ready = C.cd <= 0 && Math.abs(angDiff(C.idle, C.th)) < .05; C.gm.color.setHex(ready ? 0x8ad8f0 : 0x3a4a5a);
-  if (!live || !ready || S.mag || S.grounded || S.grind || S.wall || S.lip) return;
+  if (!live || !ready || S.mag || S.grounded || S.grind || S.wall || S.lip || LOC.ridingApex()) return;
   const [x, y, z] = magPos(C.th);
   if (Math.hypot(S.x - x, S.z - z) < 7 && S.y > 1.5 && S.y < y + 4) {
     const tg = C.cat[C.n++ % C.cat.length];
@@ -537,7 +537,7 @@ function bossStep(dt, live) {
     if (Math.hypot(S.x - q.x, S.z - q.z) < 160) for (const x of [-1.2, 1.2]) { const [px, pz] = toW(x * .5, 26.6); for (let i = 0; i < 4; i++) spawn(0xd8d0e0, V(px, 6.9, pz), V(s * rnd(4, 8) + rnd(-1, 1), rnd(.5, 2), c * rnd(4, 8) + rnd(-1, 1)), rnd(1, 1.6), rnd(.6, 1), { drag: 1.5, grow: true }); } }
   const wx = S.x - q.x, wz = S.z - q.z, lx = wx * c - wz * s, lz = wx * s + wz * c, inside = Math.abs(lx) < 5 && lz > -9 && lz < 1;
   const d = Math.hypot(wx, wz); if (d < 75 && !B.seen) { B.seen = true; pop('¡EL GRAN BICHO!', '#ff1f3d'); AU.sfx('roar', q.x, 8, q.z); B.roar = 1.6; } else if (d > 130) B.seen = false;
-  if (S.grind || S.mag) return;
+  if (S.grind || S.mag || LOC.ridingApex()) return;
   if (inside && S.grounded && Math.abs(S.y - 16) < .5) { S.x += dx; S.z += dz; }   // de pie en su lomo: te lleva
   else if (S.y < 8.5) for (const L of B.legs) {   // por debajo se pasa entre las patas; si una pata te pisa, te aparta de un manotazo
     const ox = lx - L.x, oz = lz - L.z, dd = Math.hypot(ox, oz); if (dd > 2.6) continue;
@@ -1301,7 +1301,7 @@ function step(dt) {
   pressed.KeyQ = pressed.KeyE = false;
   if (S.trickBuf) {
     S.trickBuf.t -= dt;
-    if (!S.lip && !S.mag && (!S.trick || S.trick.done)) { if (S.wall) exitWall(true); startTrick(S.trickBuf.id || pickTrick(S.trickBuf.q)); S.trickBuf = null; }
+    if (!S.lip && !S.mag && !LOC.ridingApex() && (!S.trick || S.trick.done)) { if (S.wall) exitWall(true); startTrick(S.trickBuf.id || pickTrick(S.trickBuf.q)); S.trickBuf = null; }
     else if (S.trickBuf.t <= 0) S.trickBuf = null;
   }
   // 1 en el aire: abre el paracaídas a mano (u otra vez para soltarlo; entonces no se vuelve a abrir solo hasta tocar algo)
@@ -1309,18 +1309,21 @@ function step(dt) {
   if (pressed.Digit1 || pressed.Numpad1) { pressed.Digit1 = pressed.Numpad1 = false;
     if (S.chute) { S.chute = null; S.chuteCut = true; S.chuteReq = 0; AU.sfx('grindOff'); }
     else S.chuteReq = S.grounded ? 0 : .6; }
-  if (S.chuteReq > 0) { S.chuteReq -= dt; if (!S.chute && !S.grounded && !S.grind && !S.wall && !S.lip && !S.mag && !S.vflip && !S.cat && !S.slam) { S.chuteReq = 0; S.chuteCut = false; openChute(); } }
+  if (S.chuteReq > 0) { S.chuteReq -= dt; if (!S.chute && !S.grounded && !S.grind && !S.wall && !S.lip && !S.mag && !LOC.ridingApex() && !S.vflip && !S.cat && !S.slam) { S.chuteReq = 0; S.chuteCut = false; openChute(); } }
   let fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), rx = -fz, rz = fx;
   let vf = S.vx * fx + S.vz * fz, vl = S.vx * rx + S.vz * rz;
   const spd0 = Math.hypot(vf, vl);
   let hitImp = 0;
 
-  if (S.grind || S.wall || S.lip || S.mag) { S.chute = null; S.apex = null; S.chuteCut = false; }   // barra, pared, tubo o imán: se pliega y la caída se mide de nuevo desde ahí
+  const apexRide = !AIR.on && !RACE.on && LOC.ridingApex();
+  if (S.grind || S.wall || S.lip || S.mag || apexRide) { S.chute = null; S.apex = null; S.chuteCut = false; }   // barra, pared, tubo o imán: se pliega y la caída se mide de nuevo desde ahí
   if (S.grind) {
     // ---- grind: avanza por la barra, sin perder la dirección ----
     const g = S.grind, r = g.r;
     let q = railAt(r, g.t);
-    g.spd = clamp(g.spd + ((thr && g.spd < 75 ? 5 : 0) - 1.2 - G * q.dh * g.dir * .5 - Math.max(0, g.spd - 75) * .08) * dt, 5, RACE.on ? 64 : RAIL_VMAX);   // por encima de 75 solo suben los trucos encadenados (y se pierde despacio) if (r.lift) g.spd = Math.max(g.spd, r.lift); g.t += g.dir * g.spd * dt;   // cuesta abajo acelera
+    g.spd = clamp(g.spd + ((thr && g.spd < 75 ? 5 : 0) - 1.2 - G * q.dh * g.dir * .5 - Math.max(0, g.spd - 75) * .08) * dt, 5, RACE.on ? 64 : RAIL_VMAX);   // por encima de 75 solo suben los trucos encadenados (y se pierde despacio)
+    if (r.lift) g.spd = Math.max(g.spd, r.lift);
+    g.t += g.dir * g.spd * dt;   // cuesta abajo acelera
     if (r.closed) g.t = ((g.t % r.len) + r.len) % r.len;
     q = railAt(r, g.t);
     const base = Math.atan2(q.dx * g.dir, q.dz * g.dir) + (g.slide ? g.side * Math.PI / 2 : g.back ? Math.PI : 0);
@@ -1348,6 +1351,9 @@ function step(dt) {
     hopStep(dt);
   } else if (S.mag) {
     magStep(dt);
+  } else if (apexRide) {
+    if (pressed.Space) S.elevBail = true;
+    S.vx = S.vy = S.vz = 0; S.w = 0; S.grounded = false; S.airT = 0; S.drifting = false; S.trick = null; S.vflip = null;
   } else if (S.wall) {
     wallStep(dt);
   } else if (S.lip) {
@@ -1596,11 +1602,11 @@ function step(dt) {
   let dyaw = angDiff(velYaw, S.yaw); if (vf < -1 || S.grind) dyaw = 0;
   if (!S.vflip) camYaw.v += angDiff(S.yaw + dyaw * .55 + (S.grind && S.grind.slide ? -S.grind.side * Math.PI / 2 : 0), camYaw.v) * Math.min(1, dt * 5);
   // altura de referencia: la del último apoyo (suelo, barra, pared). En el aire no sube del todo para que el salto se note, pero nunca se queda más de 6 m por debajo
-  const sup = S.grounded || S.grind || S.wall, refT = sup ? S.y : clamp(S.camRef, S.y - 6, S.y);
+  const sup = S.grounded || S.grind || S.wall || apexRide, refT = sup ? S.y : clamp(S.camRef, S.y - 6, S.y);
   S.camRef += (refT - S.camRef) * Math.min(1, dt * (sup || refT < S.camRef ? 5 : 8));
   const CC = CAR.fx.cam;   // cámara de la clase: el truck, más alta y lejos para ver por encima; el deportivo, baja y pegada
   const por = clamp((1 - camera.aspect) / .55, 0, 1);   // pantalla en vertical: cámara más lejos, alta y abierta (si no, el coche tapa la calle y no se ven las curvas)
-  const dist = (7 * CC.d + Math.min(spd, 58) * .05 + (S.vflip ? 4 : 0) + S.chK * 5) * SET.camD / 100 * (1 + .55 * por), look = V(S.x, S.y + 1.1 * CC.l + S.chK * 2.5, S.z);
+  const dist = (7 * CC.d + Math.min(spd, 58) * .05 + (S.vflip ? 4 : 0) + (apexRide ? 4.5 : 0) + S.chK * 5) * SET.camD / 100 * (1 + .55 * por), look = V(S.x, S.y + 1.1 * CC.l + S.chK * 2.5, S.z);
   let camY = (S.vflip ? S.camRef + 6 + (S.y - S.camRef) * .45 : S.camRef + 3 * CC.h * SET.camH / 100 + (S.y - S.camRef) * .6) + Math.min(spd, 60) * .014 + 1.8 * por;
   let camAt = a => V(S.x - Math.sin(camYaw.v + a) * dist, camY, S.z - Math.cos(camYaw.v + a) * dist);
   if (S.grind) {   // en barra: detrás según la barra; en curvas cerradas (espiral de la torre) se abre hacia fuera de la curva
@@ -1842,7 +1848,7 @@ const guide = new THREE.Group(); for (const k of [-1, 1]) { const b = new THREE.
 guide.visible = false; scene.add(guide);
 function placeAt(e) {   // teletransporte limpio a una entrada (parado, mirando hacia la pieza)
   S.x = e.x; S.z = e.z; S.yaw = e.yaw; S.y = groundH(e.x, e.z, e.y ?? 1); S.vx = S.vz = S.vy = S.w = 0;
-  S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = S.mag = S.skipRail = S.hop = null; S.cat = S.slam = false; S.chute = S.apex = null; S.chK = S.chV = 0;
+  S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = S.mag = S.skipRail = S.hop = null; S.cat = S.slam = S.elevBail = false; S.chute = S.apex = null; S.chK = S.chV = 0;
   S.airYaw = S.airT = S.wallRoll = S.pitch = S.lean = 0; S.drifting = false; S.driftT = S.driftScore = 0; S.trauma = .3; S.camRef = S.y; S.camOcc = 0; S.railCd = .3;
   elBal.hidden = true; setTxt(elDrift, ''); skLast[0] = skLast[1] = null;
   camYaw.v = e.yaw; camPos.set(S.x - Math.sin(e.yaw) * 8, S.y + 4, S.z - Math.cos(e.yaw) * 8); camLook.set(S.x + Math.sin(e.yaw) * 3, S.y + 1.1, S.z + Math.cos(e.yaw) * 3); teleported = true; AU.teleport();
@@ -2532,7 +2538,7 @@ function makeSign(p, i, grp) {
 }
 // ================= LOCURAS 2 (src/locuras2.js): puente levadizo, ballena, dirigible, monorraíl, torre giratoria y barrio pinball =================
 seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors: CITY.anchors, addCombo, showTrick, pop,
-  sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S, waterMat: CITY.water.material });
+  sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S, waterMat: CITY.water.material, pressed });
 CITYFX = createCityFx({ world: cityWorld, fx: CITY.fx, skyBeacons, stadiumMasts: CWALL.stadiumMasts, LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), fmt, waterMat: CITY.water.material });
 if (LIGHT_C) CITYFX.setNight(clamp(Math.max(LIGHT_C.lamp || 0, (LIGHT_C.head?.[1] || 0) / 2), 0, 1));
 const inWater = (x, z) => MODES.active().waterAt(x, z);   // mar y canal del puerto · agua de los circuitos

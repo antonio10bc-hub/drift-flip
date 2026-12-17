@@ -5,6 +5,7 @@ import { Batch, makeBrkApi, createRng } from './map-kit.js';
 import { createPark } from './city-park.js';
 import { createIndustrial } from './city-industrial.js';
 import { createChongqing } from './city-chongqing.js';
+import { createSkyRails } from './city-skyrails.js';
 export { Batch };
 
 const TAU = Math.PI * 2, rnd = (a = 0, b = 1) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -54,7 +55,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     lamp: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, fog: false }),   // bombillas de farola: el estilo las apaga (de día) o las enciende
   };
   const B = new Batch(), BR = new Batch(), WB = new Batch(), list = [], anchors = [], cones = [];
-  const fx = { chimneys: [], furnaces: [], fountains: [], sakuras: [], screens: [], beacons: [], buoys: [], plazas: [], lighthouse: null, portFloods: [], steam: [], trafficLights: [], parkPond: null };
+  const fx = { chimneys: [], furnaces: [], fountains: [], sakuras: [], screens: [], beacons: [], buoys: [], plazas: [], lighthouse: null, portFloods: [], steam: [], trafficLights: [], parkPond: null, rooftops: [], ledFacades: [] };
   // ---- transformación local → mundo de la celda actual (escala K, desplazamiento j, giro en múltiplos de 90° y espejo en x) ----
   let T, K = K0;
   const setT = (cx, cz, rho, m, k = K0, j = JIT) => { K = k; T = { cx, cz, rho, m, c: Math.cos(rho), s: Math.sin(rho), odd: Math.round(rho / (Math.PI / 2)) & 1, jx: rnd(-j, j), jz: rnd(-j, j) }; };
@@ -396,6 +397,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const parkMod = createPark(ctx);
   const indMod = createIndustrial(ctx);
   const cqMod = createChongqing(ctx);
+  const skyMod = createSkyRails(ctx);
   const { P } = parkMod, { Q } = indMod, { C } = cqMod;
   // ---- PUERTO (escala 1, ya medido para ±26 m): terminal marítima realista de oeste a este + megacarguero de este a oeste ----
   const forklift = (x, z, ry = 0) => {   // carretilla elevadora portuaria amarilla (decorado fuera de la línea de marcha)
@@ -726,7 +728,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   };
   const ASSIGN = {
     parque: { '-1,-1': P.barras, '0,-1': P.hueco, '1,-1': P.terrazas, '1,0': P.piramide, '0,0': P.halfpipe, '-1,0': P.arco, '-1,1': P.escalera, '0,1': P.mega, '1,1': P.aro },
-    centro: { '1,2': C.subida, '2,-2': C.subida, '-1,-2': C.dobla, '1,-2': C.giratoria, '-2,-1': C.pinball },
+    centro: { '1,2': C.subida, '2,-2': C.subida, '-1,-2': C.dobla, '1,-2': C.giratoria, '-2,-1': C.pinball, '0,2': C.apex, '-2,2': C.hongyadong },
     poligono: { '2,2': Q.tejados, '3,2': Q.torre, '3,3': Q.grua, '2,3': Q.fabrica },
     puerto: { '-2,-3': H.llegada, '-1,-3': H.muro, '0,-3': H.nave, '1,-3': H.cajas, '2,-3': H.embarque, '2,-4': H.barcoA, '1,-4': H.barcoB, '0,-4': H.barcoC, '-1,-4': H.barcoD, '-2,-4': H.barcoE },
   };
@@ -1001,10 +1003,12 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       anchors.push({ type: 'parking', cls, x, z, rho, col, spots });
     }
   }
-  // barrios unificados (parque central, complejo industrial y centro Chongqing) — cada uno con su semilla pura
+  // barrios unificados (parque central, complejo industrial, centro Chongqing, calles asfaltadas y sky-rails entre azoteas)
   parkMod.buildParkUnified();
   indMod.buildIndustrialUnified();
   cqMod.buildChongqingUnified();
+  skyMod.buildUrbanRoads();
+  skyMod.buildSkyRails();
   // mobiliario callejero vivo (semilla propia al final para no mover nada): máquinas expendedoras (jihanki), hidrantes con géiser y terrazas de cafetería
   {
     const R = createRng(90421);

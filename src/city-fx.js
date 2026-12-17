@@ -5,6 +5,7 @@
 // - Pantallas gigantes tipo Shibuya con anuncios arcade y retransmisión en directo del combo actual
 // - Noche mejorada: balizas parpadeantes, boyas balanceándose y haces volumétricos (dirigible, estadio, monorraíl)
 import * as THREE from 'three';
+import { createLedFacades } from './city-led.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -17,6 +18,7 @@ export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LO
 
   let nightK = 0;
   let simClock = 0;
+  const ledFacades = createLedFacades({ world, facades: fx.ledFacades || [], fmt });
 
   // ==================== 1. TEXTURA DE HAZ VOLUMÉTRICO (aditivo y muy ligero) ====================
   const coneTex = (() => {
@@ -433,6 +435,7 @@ export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LO
     const refX = S ? S.x : camPos.x, refZ = S ? S.z : camPos.z;
 
     // 1. Balizas de aviación parpadeantes
+    ledFacades.update(dt, now, S, live);
     if (beaconMesh) {
       for (let i = 0; i < allBeacons.length; i++) {
         const b = allBeacons[i];
@@ -633,6 +636,7 @@ export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LO
     const on = k > .05;
     for (const m of beamMats) m.opacity = m.userData.baseOp * k;
     for (const o of beamMeshes) o.visible = on;
+    ledFacades.setNight(k);
   }
 
   return {

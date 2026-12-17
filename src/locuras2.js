@@ -1,4 +1,4 @@
-// Drift Flip · LOCURAS 2: puente levadizo del puerto, ballena, dirigible, monorraíl, torre giratoria y barrio pinball.
+// Drift Flip · LOCURAS 2: puente levadizo del puerto, ballena, dirigible, monorraíl, torre giratoria, barrio pinball y ascensor imán Apex.
 // city.js reserva el sitio (anclas, cajas, vía del tren, canal); aquí se monta lo que se mueve y su lógica.
 // Barras móviles: se definen en el marco local del objeto ([x, y, z], z hacia delante) y cada frame se recolocan en el mundo.
 import * as THREE from 'three';
@@ -6,6 +6,7 @@ import { bake } from './bake.js';
 import { makeMoverRail } from './map-kit.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, smooth = t => t * t * (3 - 2 * t);
+const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;
 const D2R = Math.PI / 180;
 
 export function makeLocuras2(H) {
@@ -274,6 +275,258 @@ export function makeLocuras2(H) {
     F.t = .28; F.cd = 1.2; showTrick('¡FLIPPER!', addCombo('FLIPPER', 300)); sfx('bumper', FA.x, 1, FA.z); sfx('catapult', FA.x, 1, FA.z);
   }
 
+  // =================== ASCENSOR IMÁN APEX (Torre Central Chongqing) ===================
+  // Corona grúa giratoria en la cima (108 m) con DOS ganchos electromagnéticos opuestos a 180° que suben y bajan en hélice:
+  // si pasas por el anillo luminoso de la plaza cuando un gancho está abajo, te atrapa y te sube en espiral directa hasta el helipuerto.
+  const AM = anchors.find(a => a.type === 'apexMag');
+  const APEX_MAG = AM && (() => {
+    const heli = AM.helipad || [AM.x, AM.yTop - 1.4, AM.z];
+    const boomLen = AM.r * 2 + 4, boomLocalY = 3.2, trackY = AM.yTop + 2.8 + boomLocalY - .9;
+
+    // 1) Corona grúa giratoria en la cumbre de la torre Apex
+    const topG = dynGroup(AM.x, AM.yTop + 2.8, AM.z);
+    for (const r of [0, Math.PI / 4]) {
+      turn(part(topG, 6.2, .8, 6.2, 0x222630, 0, .2, 0), r);                                         // anillo giratorio de acero oscuro
+      turn(part(topG, 6.4, .28, 6.4, 0x40e0ff, 0, .65, 0, false, glow(0x40e0ff)), r);                // collar de neón cian
+    }
+    for (const sd of [-1, 1]) {
+      part(topG, .85, 3.5, 3.6, 0x343a46, sd * 2.1, 2.25, 0);                                        // pórtico central
+      part(topG, 1.05, .5, 3.8, 0xf2c230, sd * 2.1, 1.2, 0, false);                                  // refuerzo amarillo
+    }
+    part(topG, 4.4, 1.65, 5.2, 0x2a2f3a, 0, boomLocalY, 0);                                          // sala de motores central
+    part(topG, .72, 4.2, .72, 0x2a2f3a, 0, boomLocalY + 2.6, 0);                                     // mástil cumbre
+    part(topG, 1.15, 1.15, 1.15, 0x40e0ff, 0, boomLocalY + 4.9, 0, false, glow(0x40e0ff));           // baliza cenital cian
+    // Pluma pesada que cruza ambos lados de la torre
+    part(topG, 2.1, 1.5, boomLen, 0x282d38, 0, boomLocalY, 0);                                       // viga principal de acero oscuro
+    for (const sd of [-1, 1]) part(topG, .36, 1.25, boomLen - .6, 0xf2c230, sd * 1.18, boomLocalY, 0, false);   // largueros amarillos de aviso
+    for (let z = -AM.r; z <= AM.r; z += 4) part(topG, 2.6, .34, .48, (Math.round(z / 4) & 1) ? 0xc83a2e : 0xf2c230, 0, boomLocalY + .88, z, false);
+    part(topG, .8, .38, AM.r * 2 + 1.2, 0x1c2028, 0, boomLocalY - .85, 0, false);                    // carril inferior del carro
+    // Tambores de cabrestante y balizas luminosas en ambos extremos de la pluma
+    for (const sd of [1, -1]) {
+      const wz = sd * AM.r, ez = sd * (AM.r + 2.0);
+      part(topG, 2.8, 1.35, 2.0, 0x3a404e, 0, boomLocalY + 1.25, wz);                                // tambor cabrestante
+      for (const sx of [-1, 1]) part(topG, .35, 1.75, 2.3, 0xf2c230, sx * 1.45, boomLocalY + 1.25, wz, false);
+      part(topG, 1.2, .75, 1.2, 0xc83a2e, 0, boomLocalY + 1.35, wz - sd * 1.4, false);               // freno hidráulico
+      part(topG, 2.7, 1.8, .8, 0x222630, 0, boomLocalY, ez);                                         // remate de punta
+      part(topG, 2.9, .65, .92, 0x40e0ff, 0, boomLocalY + .35, ez, false, glow(0x40e0ff));           // baliza cian de punta
+      part(topG, 1.4, .95, .9, 0xf2c230, 0, boomLocalY + 1.25, ez + sd * .12, false, glow(0xf2c230));// foco dorado de punta
+    }
+    bake(topG, { geo: BOX });
+
+    // 2) Anillo luminoso de recogida a ras de plaza alrededor de la torre
+    const ringG = new THREE.Group(); ringG.position.set(AM.x, 0, AM.z); world.add(ringG);
+    const NSEG = 24;
+    for (let i = 0; i < NSEG; i++) {
+      const a = i / NSEG * TAU, rx = Math.sin(a) * AM.r, rz = Math.cos(a) * AM.r;
+      turn(part(ringG, 3.2, .06, 1.25, 0x1e2430, rx, .03, rz, false), a);
+      const col = (i % 4 === 1) ? 0xf2c230 : 0x40e0ff;
+      turn(part(ringG, i % 2 ? 2.3 : 2.9, .08, i % 2 ? .42 : .56, col, rx, .08, rz, false, glow(col)), a);
+      if (i % 4 === 0) {
+        const tx = Math.sin(a) * (AM.r + 1.3), tz = Math.cos(a) * (AM.r + 1.3);
+        turn(part(ringG, .5, .08, 1.15, 0xf2c230, tx, .08, tz, false, glow(0xf2c230)), a);
+      }
+    }
+    bake(ringG, { geo: BOX });
+
+    // 3) DOS ganchos electromagnéticos gigantes (opuestos a 180°), cada uno con su cable vertical y carro deslizante
+    const cableM = mat(0x1f242e), trolleyM = mat(0xf2c230);
+    const hooks = [0, 1].map(k => {
+      const hg = dynGroup();
+      // Bloque de polea amarillo/negro
+      part(hg, 1.7, .95, 1.1, 0xf2c230, 0, 2.7, 0);
+      for (const sz of [-.48, .48]) part(hg, 1.85, .72, .34, 0x222630, 0, 2.7, sz, false);
+      part(hg, 1.4, .28, .9, 0x1c2028, 0, 3.25, 0, false);
+      part(hg, .65, .45, .65, 0x5a6272, 0, 3.5, 0);                                                  // grillete del cable
+      // Gancho industrial curvo en J de acero pesado
+      part(hg, .55, .85, .55, 0x586274, 0, 1.95, 0);
+      part(hg, .6, .7, .65, 0x4a5262, .35, 1.45, 0);
+      part(hg, 1.35, .52, .68, 0x687284, .05, 1.12, 0);
+      part(hg, .52, .62, .58, 0x586274, -.58, 1.42, 0);
+      part(hg, .72, .16, .24, 0xf2c230, -.32, 1.72, 0, false);                                       // pestillo de seguridad
+      part(hg, .95, .36, .95, 0x3a404e, 0, .82, 0);
+      for (let j = 0; j < 3; j++) {
+        const ja = j * TAU / 3;
+        part(hg, .26, .72, .26, 0x2a2f3a, Math.cos(ja) * 1.35, .7, Math.sin(ja) * 1.35, false);      // tirantes al imán
+      }
+      // Disco electromagnético de 5,6 m de ancho (silueta octogonal maciza)
+      for (const r of [0, Math.PI / 4]) {
+        turn(part(hg, 5.6, 1.05, 5.6, 0x262b36, 0, 0, 0), r);                                        // carcasa superior acero oscuro
+        turn(part(hg, 3.8, .42, 3.8, 0x3a404e, 0, .68, 0), r);                                       // tapa de bobinas
+        turn(part(hg, 5.85, .34, 5.85, 0xc83a2e, 0, .22, 0, false), r);                              // collarín rojo de advertencia
+      }
+      for (const [bx, bz] of [[2.65, 0], [-2.65, 0], [0, 2.65], [0, -2.65]]) part(hg, .82, .52, .82, 0xf2c230, bx, -.05, bz);
+      // Núcleo magnético inferior luminoso (dinámico para pulsar y destellar en blanco-dorado)
+      const gm = new THREE.MeshBasicMaterial({ color: 0x40e0ff });
+      for (const r of [0, Math.PI / 4]) {
+        const plate = part(hg, 4.6, .28, 4.6, 0, 0, -.64, 0, false, gm);
+        plate.rotation.y = r; plate.userData.dyn = true;
+      }
+      const core = part(hg, 2.6, .18, 2.6, 0, 0, -.82, 0, false, gm);
+      core.userData.dyn = true;
+      bake(hg, { geo: BOX });
+
+      const cable = new THREE.Mesh(BOX, cableM); cable.userData.dyn = true; world.add(cable);
+      const trolley = new THREE.Mesh(BOX, trolleyM); trolley.scale.set(2.4, .72, 2.0); trolley.userData.dyn = true; world.add(trolley);
+      return { k, g: hg, gm, cable, trolley, x: AM.x, y: AM.y0, z: AM.z, ang: k * Math.PI, rising: true, rx: 0, ry: 0, rz: 0, blend: 0 };
+    });
+
+    const placeHook = (h, x, y, z, ang) => {
+      h.x = x; h.y = y; h.z = z; h.ang = ang;
+      h.g.position.set(x, y, z);
+      h.g.rotation.y = ang;
+      const botY = y + 3.55, cLen = Math.max(.2, trackY - botY);
+      h.cable.position.set(x, botY + cLen / 2, z);
+      h.cable.scale.set(.24, cLen, .24);
+      h.trolley.position.set(x, trackY, z);
+      h.trolley.rotation.y = ang;
+    };
+
+    const A = { topG, hooks, t: 0, th: 0, ride: null, cd: 0, sparkT: 0, riding: () => !!A.ride };
+
+    const placeOrbitHook = (h, dt = 0) => {
+      const ang = A.th + h.k * Math.PI, ph = A.t * .42 + h.k * Math.PI;
+      const u = .5 - .5 * Math.cos(ph);
+      h.rising = Math.sin(ph) >= -.15;
+      let ox = AM.x + Math.sin(ang) * AM.r, oz = AM.z + Math.cos(ang) * AM.r, oy = AM.y0 + (AM.yTop - AM.y0) * u;
+      if (h.blend > 0) {
+        h.blend = Math.max(0, h.blend - dt * 1.15);
+        const b = smooth(h.blend);
+        ox += (h.rx - ox) * b; oy += (h.ry - oy) * b; oz += (h.rz - oz) * b;
+      }
+      placeHook(h, ox, oy, oz, ang);
+      if (A.cd <= 0 && !A.ride && h.rising && oy < 13.5) {
+        const pulse = .5 + .5 * Math.sin(A.t * 8 + h.k * Math.PI);
+        h.gm.color.setRGB(.25 + .72 * pulse, .88 + .1 * pulse, 1 - .65 * pulse);
+      } else {
+        h.gm.color.setHex(A.cd > 0 ? 0x2a6680 : 0x40e0ff);
+      }
+    };
+
+    A.place = () => { topG.rotation.y = A.th; for (const h of hooks) placeOrbitHook(h, 0); };
+
+    A.show = (th, x0, y0, z0, x1, y1, z1, rideFlag) => {
+      A.th = th; topG.rotation.y = th;
+      placeHook(hooks[0], x0, y0, z0, th);
+      placeHook(hooks[1], x1, y1, z1, th + Math.PI);
+      hooks[0].gm.color.setHex(rideFlag === 1 ? 0xffe466 : 0x40e0ff);
+      hooks[1].gm.color.setHex(rideFlag === 2 ? 0xffe466 : 0x40e0ff);
+    };
+
+    A.update = (dt, live, s) => {
+      A.cd = Math.max(0, A.cd - dt);
+      A.t += dt;
+      if (!live && A.ride) A.ride = null;
+      if (A.ride && Math.hypot(s.x - A.ride.px, s.y - A.ride.py, s.z - A.ride.pz) > 12) {
+        const rh = hooks[A.ride.k]; rh.rx = rh.x; rh.ry = rh.y; rh.rz = rh.z; rh.blend = 1;
+        A.ride = null; A.cd = 1.0;
+      }
+
+      if (A.ride) {
+        const r = A.ride, rh = hooks[r.k], oh = hooks[1 - r.k];
+        r.t += dt;
+        const p = clamp(r.t / r.dur, 0, 1), turns = 2.2;
+        let hx, hy, hz, ang;
+        if (p < .82) {
+          const e = smooth(p / .82);
+          ang = r.ang0 + e * turns * TAU;
+          hx = AM.x + Math.sin(ang) * AM.r;
+          hz = AM.z + Math.cos(ang) * AM.r;
+          hy = r.y0 + (AM.yTop - r.y0) * e;
+        } else {
+          const q = smooth((p - .82) / .18);
+          ang = r.ang0 + turns * TAU;
+          const rx0 = AM.x + Math.sin(ang) * AM.r, rz0 = AM.z + Math.cos(ang) * AM.r;
+          hx = rx0 + (heli[0] - rx0) * q;
+          hz = rz0 + (heli[2] - rz0) * q;
+          hy = AM.yTop + (heli[1] + 2.5 - AM.yTop) * q;
+        }
+        A.th = ((ang - r.k * Math.PI) % TAU + TAU) % TAU;
+        topG.rotation.y = A.th;
+        placeHook(rh, hx, hy, hz, ang);
+        rh.gm.color.setHex(Math.sin(r.t * 28) > 0 ? 0xffffff : 0xffd240);
+        placeOrbitHook(oh, dt);
+
+        const pull = smooth(Math.min(1, r.t / .25));
+        s.x = r.lx + (hx - r.lx) * pull;
+        s.y = r.ly + (hy - 1.9 - r.ly) * pull;
+        s.z = r.lz + (hz - r.lz) * pull;
+        r.px = s.x; r.py = s.y; r.pz = s.z;
+        s.vx = s.vy = s.vz = 0; s.w = 0; s.grounded = false; s.airT = 0; s.trick = null; s.vflip = null; s.drifting = false; s.chute = null;
+        const tyaw = p < .82 ? ang + Math.PI / 2 : Math.PI;
+        s.yaw += angDiff(tyaw, s.yaw) * Math.min(1, dt * 8);
+
+        A.sparkT += dt;
+        if (A.sparkT >= .05) {
+          A.sparkT = 0;
+          for (let j = 0; j < 2; j++) {
+            spawn(j ? 0xf2c230 : 0x40e0ff, V(hx + rnd(-1.6, 1.6), hy - .9, hz + rnd(-1.6, 1.6)), V(rnd(-3.5, 3.5), rnd(-4, 1.5), rnd(-3.5, 3.5)), rnd(.25, .45), rnd(.14, .24), { basic: true, g: 14 });
+          }
+        }
+
+        // Salto anticipado opcional con Espacio
+        if (((H.pressed && H.pressed.Space) || s.elevBail) && r.t > .5) {
+          if (H.pressed) H.pressed.Space = false;
+          if (s.elevBail) s.elevBail = false;
+          const tx = Math.cos(ang), tz = -Math.sin(ang);
+          s.vx = tx * 18; s.vz = tz * 18; s.vy = 14;
+          s.yaw = Math.atan2(s.vx, s.vz);
+          s.grounded = false; s.railCd = .35; s.trauma = Math.min(1, s.trauma + .3);
+          rh.rx = hx; rh.ry = hy; rh.rz = hz; rh.blend = 1;
+          A.ride = null; A.cd = 2.5;
+          pop('¡SALTO DEL ASCENSOR!', '#f2c230');
+          sfx('catapult', s.x, s.y, s.z);
+          return;
+        }
+
+        // Liberación en la cima: helipuerto central
+        if (p >= 1) {
+          s.x = heli[0]; s.y = heli[1] + .6; s.z = heli[2];
+          s.yaw = Math.PI; s.vx = 0; s.vz = -4; s.vy = 0;
+          s.grounded = true; s.railCd = .5; s.trauma = Math.min(1, s.trauma + .35);
+          rh.rx = hx; rh.ry = hy; rh.rz = hz; rh.blend = 1;
+          A.ride = null; A.cd = 4.0;
+          showTrick('¡CIMA CHONGQING!', addCombo('HELIPUERTO', 800));
+          sfx('catapult', s.x, s.y, s.z);
+          for (let j = 0; j < 24; j++) {
+            const a = j / 24 * TAU;
+            spawn(j % 2 ? 0xf2c230 : 0x40e0ff, V(heli[0] + Math.cos(a) * 2.5, heli[1] + .9, heli[2] + Math.sin(a) * 2.5), V(Math.cos(a) * rnd(5, 10), rnd(3, 8), Math.sin(a) * rnd(5, 10)), rnd(.4, .75), rnd(.18, .32), { basic: true, g: 12 });
+          }
+        }
+        return;
+      }
+
+      // Órbita continua de los dos ganchos y comprobación de enganche a ras de calle
+      A.th = (A.th + .62 * dt) % TAU;
+      topG.rotation.y = A.th;
+      for (const h of hooks) placeOrbitHook(h, dt);
+
+      if (live && A.cd <= 0 && !s.grind && !s.wall && !s.mag && !s.lip && s.y < 14) {
+        for (let k = 0; k < 2; k++) {
+          const h = hooks[k];
+          if (!h.rising || h.y >= 13.5) continue;
+          if (Math.hypot(s.x - h.x, s.z - h.z) < 7.2) {
+            const y0 = Math.max(AM.y0, h.y, s.y + 1.9);
+            A.ride = { k, t: 0, dur: 4.4, ang0: h.ang, y0, lx: s.x, ly: s.y, lz: s.z, px: s.x, py: s.y, pz: s.z };
+            h.blend = 0;
+            s.drifting = false; s.trick = null; s.vflip = null; s.manual = null; s.grounded = false; s.chute = null;
+            s.vx = s.vy = s.vz = 0; s.w = 0;
+            sfx('magGrab', s.x, s.y, s.z);
+            pop('¡ASCENSOR IMÁN → HELIPUERTO!', '#40e0ff');
+            addCombo('ASCENSOR', 400);
+            for (let j = 0; j < 18; j++) {
+              const a = j / 18 * TAU;
+              spawn(j % 2 ? 0xf2c230 : 0x40e0ff, V(h.x + Math.cos(a) * 2.2, h.y - .8, h.z + Math.sin(a) * 2.2), V(Math.cos(a) * rnd(4, 9), rnd(1, 6), Math.sin(a) * rnd(4, 9)), rnd(.35, .6), rnd(.16, .28), { basic: true, g: 14 });
+            }
+            break;
+          }
+        }
+      }
+    };
+
+    A.place();
+    return A;
+  })();
+
   // ---------- API para game.js ----------
   return {
     update(dt, live) {
@@ -281,6 +534,7 @@ export function makeLocuras2(H) {
       if (BRIDGE) BRIDGE.update(dt, live, s);
       WHALE.update(dt, live, s); BLIMP.update(dt); if (TRAIN) TRAIN.update(dt, live, s); if (TOWER) TOWER.update(dt);
       pinball(dt, live, s);
+      if (APEX_MAG) APEX_MAG.update(dt, live, s);
       if (live) carry(s);
     },
     water: (x, z) => z < -SOUTH_LIMIT - .2 || !!(BRIDGE && BRIDGE.water(x, z)),
@@ -289,10 +543,15 @@ export function makeLocuras2(H) {
       const m = [[BLIMP.g.position.x, BLIMP.g.position.z, '#f4f4e8']];
       if (WHALE.ph !== 'down') m.push([WHALE.x, WHALE.Z, '#8ad8f0']);
       if (TRAIN) m.push([TRAIN.cars[0].g.position.x, TRAIN.cars[0].g.position.z, '#3a8ae8']);
+      if (APEX_MAG) m.push([AM.x, AM.z, '#40e0ff']);
       return m;
     },
     // repetición: estado mínimo por frame y cómo pintarlo sin simular
-    snap(a) { a.push(BRIDGE ? BRIDGE.th : 0, WHALE.x, WHALE.y, WHALE.dir, WHALE.tt, BLIMP.s, BLIMP.yaw, TRAIN ? TRAIN.s : 0, TOWER ? TOWER.yaw : 0, FLIP ? FLIP.t : 0); },
+    snap(a) {
+      a.push(BRIDGE ? BRIDGE.th : 0, WHALE.x, WHALE.y, WHALE.dir, WHALE.tt, BLIMP.s, BLIMP.yaw, TRAIN ? TRAIN.s : 0, TOWER ? TOWER.yaw : 0, FLIP ? FLIP.t : 0);
+      if (APEX_MAG) a.push(APEX_MAG.th, APEX_MAG.hooks[0].x, APEX_MAG.hooks[0].y, APEX_MAG.hooks[0].z, APEX_MAG.hooks[1].x, APEX_MAG.hooks[1].y, APEX_MAG.hooks[1].z, APEX_MAG.ride ? APEX_MAG.ride.k + 1 : 0);
+      else a.push(0, 0, 0, 0, 0, 0, 0, 0);
+    },
     show(w, i) {
       if (BRIDGE) BRIDGE.set(w[i]);
       WHALE.x = w[i + 1]; WHALE.y = w[i + 2]; WHALE.dir = w[i + 3]; WHALE.tt = w[i + 4]; WHALE.place();
@@ -300,8 +559,10 @@ export function makeLocuras2(H) {
       if (TRAIN) { TRAIN.s = w[i + 7]; TRAIN.place(); }
       if (TOWER) { TOWER.yaw = w[i + 8]; TOWER.place(); }
       if (FLIP) FLIP.pose(w[i + 9] > 0 ? 1 : 0);
-      return i + 10;
+      if (APEX_MAG && w.length >= i + 18) APEX_MAG.show(w[i + 10], w[i + 11], w[i + 12], w[i + 13], w[i + 14], w[i + 15], w[i + 16], w[i + 17]);
+      return i + 18;
     },
-    BRIDGE, WHALE, BLIMP, TRAIN, TOWER, BUMPERS, FLIP,
+    ridingApex: () => !!(APEX_MAG && APEX_MAG.riding()),
+    BRIDGE, WHALE, BLIMP, TRAIN, TOWER, BUMPERS, FLIP, APEX_MAG,
   };
 }
