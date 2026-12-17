@@ -91,7 +91,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     if (on) {
       if (!canOpen() || PH) return;
       const d = camera.getWorldDirection(V(0, 0, 0));
-      FLY = { yaw: Math.atan2(-d.x, -d.z), pitch: Math.asin(clamp(d.y, -1, 1)), speed: 40 };
+      FLY = { yaw: Math.atan2(-d.x, -d.z), pitch: Math.asin(clamp(d.y, -1, 1)), speed: 115 };
       scene.fog.far = 4000; scene.fog.near = 1500; camera.far = 6000; camera.updateProjectionMatrix();
     } else {
       FLY = null;
@@ -104,13 +104,14 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
   }
 
   function flyCam(dt) {
-    const r = dt * 1.8;
+    const r = dt * 2.2;
     if (K.ArrowLeft) FLY.yaw += r;
     if (K.ArrowRight) FLY.yaw -= r;
-    if (K.ArrowUp) FLY.pitch += r * .7;
-    if (K.ArrowDown) FLY.pitch -= r * .7;
+    if (K.ArrowUp) FLY.pitch += r * .75;
+    if (K.ArrowDown) FLY.pitch -= r * .75;
     FLY.pitch = clamp(FLY.pitch, -1.55, 1.55);
-    const v = FLY.speed * (K.ShiftLeft || K.ShiftRight ? 4 : 1) * dt, sy = Math.sin(FLY.yaw), cy = Math.cos(FLY.yaw);
+    const mult = (K.ShiftLeft || K.ShiftRight) ? 4 : (K.AltLeft || K.AltRight) ? .25 : 1;
+    const v = FLY.speed * mult * dt, sy = Math.sin(FLY.yaw), cy = Math.cos(FLY.yaw);
     const f = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), s = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0), u = (K.KeyE || K.Space ? 1 : 0) - (K.KeyQ || K.ControlLeft ? 1 : 0);
     const cp = Math.cos(FLY.pitch), P = camera.position;
     P.x += (-sy * cp * f + cy * s) * v; P.z += (-cy * cp * f - sy * s) * v; P.y += (Math.sin(FLY.pitch) * f + u) * v;
@@ -133,7 +134,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
   for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, e => { if (PH) { PH.ptr.delete(e.pointerId); PH.pd = 0; } });
   canvas.addEventListener('wheel', e => {
     if (PH) PH.dist = clamp(PH.dist * (1 + Math.sign(e.deltaY) * .1), 2.5, 40);
-    if (FLY) FLY.speed = clamp(FLY.speed * (e.deltaY < 0 ? 1.2 : 1 / 1.2), 2, 600);
+    if (FLY) FLY.speed = clamp(FLY.speed * (e.deltaY < 0 ? 1.25 : 1 / 1.25), 5, 1600);
   }, { passive: true });
   canvas.addEventListener('click', () => { if (FLY && !document.pointerLockElement) canvas.requestPointerLock?.(); });
   addEventListener('mousemove', e => { if (!FLY || document.pointerLockElement !== canvas) return; FLY.yaw -= e.movementX * .0025; FLY.pitch = clamp(FLY.pitch - e.movementY * .0025, -1.55, 1.55); });

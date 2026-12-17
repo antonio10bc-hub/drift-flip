@@ -22,6 +22,8 @@ import { createRaceHud } from './race-hud.js';
 import { createModes } from './modes.js';
 import { createMinimap } from './minimap.js';
 import { createCityFx } from './city-fx.js';
+import { createCityHorizon } from './city-horizon.js';
+import { createCityVistas } from './city-vistas.js';
 THREE.ColorManagement.enabled = false;
 // el mundo se genera siempre igual: mientras se construye (ciudad, enlaces, relleno, carteles, letras, circuito) Math.random usa una semilla fija
 const RAND = Math.random, seeded = seed => { let a = seed | 0; const f = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.st = () => a; return f; };
@@ -270,51 +272,15 @@ world.add(dashM);
   }
 }
 buildRails();
-// silueta lejana escalonada: torres con retranqueo, bandas atmosféricas de ventanas, ventanas encendidas de noche y balizas rojas parpadeantes
-const skyBeacons = [], _skyWinData = [];
-{ const wrng = seeded(77319), wCols = [0xffe4a0, 0x9ce8ff, 0xffd088, 0xd8f4ff, 0xff8ec8];
-for (let i = 0; i < 90; i++) {
-  const a = i / 90 * TAU + rnd(-.03, .03), r = rnd(420, 540); if (Math.sin(a) < -.45) continue;   // al sur está el mar del puerto
-  const w = rnd(18, 40), h = rnd(40, 130), v = rnd(.68, .8), d = rnd(18, 40);
-  const gx = Math.cos(a) * r, gz = Math.sin(a) * r, ry = -a;
-  const g = new THREE.Group(); g.position.set(gx, 0, gz); g.rotation.y = ry; world.add(g);
-  const c1 = new THREE.Color(v, v + .02, v + .07).getHex(), c2 = new THREE.Color(v * .84, v * .87, v * .94).getHex();
-  const h1 = h * (.58 + (i % 3) * .1);
-  part(g, w, h1, d, c1, 0, h1 / 2, 0);
-  for (let y = 12; y < h1 - 6; y += 11) {
-    part(g, w + .3, 3.2, d + .3, c2, 0, y, 0, false);
-    if (wrng() < .52) _skyWinData.push([gx, y, gz, w + .65, 2.3, d + .65, ry, wCols[(wrng() * wCols.length) | 0]]);
-  }
-  if (h > 62) {
-    const w2 = w * .68, d2 = d * .68, h2 = h - h1;
-    part(g, w2, h2, d2, new THREE.Color(Math.min(1, v + .05), Math.min(1, v + .07), Math.min(1, v + .11)).getHex(), 0, h1 + h2 / 2, 0);
-    for (let y = h1 + 8; y < h - 5; y += 10) {
-      part(g, w2 + .3, 2.8, d2 + .3, c2, 0, y, 0, false);
-      if (wrng() < .58) _skyWinData.push([gx, y, gz, w2 + .65, 2.0, d2 + .65, ry, wCols[(wrng() * wCols.length) | 0]]);
-    }
-    if (h > 92) {
-      part(g, 1.4, 18, 1.4, c2, 0, h + 9, 0, false);
-      skyBeacons.push([gx, h + 18.5, gz]);                                                         // baliza roja parpadeante en los picos altos
-    }
-  }
-} }
-const SKY_WINS = (() => {
-  const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, fog: true });
-  const mesh = new THREE.InstancedMesh(BOX, m, Math.max(1, _skyWinData.length));
-  mesh.count = _skyWinData.length; mesh.userData.dyn = true; mesh.userData.noMini = true; mesh.visible = false;
-  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), eu = new THREE.Euler(), cl = new THREE.Color();
-  _skyWinData.forEach(([x, y, z, w, h, d, ry, col], idx) => {
-    p.set(x, y, z); q.setFromEuler(eu.set(0, ry, 0)); s.set(w, h, d);
-    mesh.setMatrixAt(idx, M.compose(p, q, s)); mesh.setColorAt(idx, cl.setHex(col));
-  });
-  mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  world.add(mesh);
-  return { mesh, m };
-})();
+// entorno exterior completo: metrópolis ortogonal en 3 cinturones + montañas vóxel de Chongqing + autopistas con tráfico + 2 puentes atirantados + bahía sur viva
+const HORIZON_CITY = createCityHorizon({ world, BOX, grad, seeded, WORLD, SOUTH_LIMIT });
+const VISTAS = createCityVistas({ world, BOX, grad, seeded, WORLD, SOUTH_LIMIT });
+const skyBeacons = [...HORIZON_CITY.skyBeacons, ...VISTAS.skyBeacons];
 // nubes vóxel estilizadas flotando sobre la ciudad (ocultas en el minimapa aéreo)
 const CLOUDS = (() => {
   const g = new THREE.Group(); g.userData.dyn = true; g.userData.noMini = true; world.add(g);
   const rng = seeded(88421), topM = new THREE.MeshBasicMaterial({ color: 0xf6f8fc, fog: true }), botM = new THREE.MeshBasicMaterial({ color: 0xd0dced, fog: true });
+  const sharedM = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, fog: true });
   const list = [];
   for (let i = 0; i < 20; i++) {
     const cg = new THREE.Group(); cg.userData.dyn = true; cg.userData.noMini = true;
@@ -324,10 +290,11 @@ const CLOUDS = (() => {
     part(cg, w * .48, h * .95, d * .64, 0, w * .18, h * .75, d * .08, false, topM);
     part(cg, w * .38, h * .65, d * .55, 0, -w * .28, h * .38, -d * .1, false, topM);
     bake(cg, { geo: BOX });
+    cg.traverse(o => { if (o.isMesh) { o.material = sharedM; o.userData.noMini = true; } });
     cg.position.set((rng() - .5) * 900, 145 + rng() * 65, (rng() - .5) * 900);
     g.add(cg); list.push({ cg, v: 2.2 + rng() * 2.8 });
   }
-  return { g, list, topM, botM };
+  return { g, list, topM, botM, mat: sharedM };
 })();
 // conos
 const cones = [];
@@ -601,10 +568,10 @@ const poolSync = () => { const m = new THREE.Matrix4(); LAMPS.forEach((o, i) => 
 poolSync();
 const poolStep = () => { if (pools.visible && LAMPS.some(o => o._pb !== o.broken)) poolSync(); };   // farola rota = sin charco
 let LIGHT_C = null, POP_ON = false, CITYFX = null; const _tint = new THREE.Color();   // último estilo de luces (para repintar al cambiar los faros en el taller)
-let _envT = performance.now() / 1000, _prevFlash = 0, _thunderT = 0;
+let _booted = false, _envT = performance.now() / 1000, _prevFlash = 0, _thunderT = 0;
 envTick = () => {
   const now = performance.now() / 1000, dt = Math.min(.05, Math.max(0, now - _envT)); _envT = now;
-  const allowCycle = typeof SEL !== 'undefined' && !SEL.on && !RACE.on && !isRP() && !PHOTO?.ph && garageEl.hidden && !GR.on && mapEl.hidden && setEl.hidden;
+  const allowCycle = _booted && !SEL.on && !RACE.on && !isRP() && !PHOTO?.ph && garageEl.hidden && !GR.on && mapEl.hidden && setEl.hidden;
   RND.tickSky(dt, now, allowCycle);
   const fl = RND.cycle?.flash || 0;
   if (fl > .45 && _prevFlash <= .45 && _thunderT <= 0) _thunderT = .55 + Math.random() * .9;
@@ -617,9 +584,23 @@ envTick = () => {
   const wu = CITY.water?.userData?.u;
   if (wu) wu.uTime.value = now;
   if (CLOUDS && cityWorld.visible) for (const cl of CLOUDS.list) { cl.cg.position.x += cl.v * dt; if (cl.cg.position.x > 470) cl.cg.position.x = -470; }
-  if (CITYFX && cityWorld.visible && !AIR.on && !RACE.on) {
-    const liveCity = running && !isRP() && garageEl.hidden && !PHOTO?.ph && mapEl.hidden;
-    CITYFX.update(dt, liveCity, running ? S : null, camera.position);
+  if (cityWorld.visible && !AIR.on && !RACE.on) {
+    HORIZON_CITY.update(dt, now);
+    VISTAS.update(dt, now);
+    // niebla atmosférica adaptada a la altura: desde 108 m (Torre Apex / Sky-Rails) deja ver el skyline exterior y las montañas sin cortes bruscos
+    if (LIGHT_C && !PHOTO?.fly && (!_booted || !SEL.on)) {
+      const fogA = clamp(LIGHT_C.fogAmt || 0, 0, 1);
+      const altBoost = clamp((camera.position.y - 22) * 2.5, 0, 260) * (1 - fogA);
+      const tgtFar = LIGHT_C.fog[2] + (1 - fogA) * 440 + altBoost;
+      const tgtNear = LIGHT_C.fog[1] + (1 - fogA) * 55;
+      scene.fog.near = tgtNear;
+      scene.fog.far = tgtFar;
+      if (wu) { wu.uFogNear.value = tgtNear; wu.uFogFar.value = tgtFar; }
+    }
+    if (CITYFX) {
+      const liveCity = running && !isRP() && garageEl.hidden && !PHOTO?.ph && mapEl.hidden;
+      CITYFX.update(dt, liveCity, running ? S : null, camera.position);
+    }
   }
 };
 const _wSky = new THREE.Color(), _wSun = new THREE.Color(), _wNight = new THREE.Color(), _wFog = new THREE.Color(), _wCity = new THREE.Color();
@@ -634,10 +615,19 @@ const applyLights = c => {
   const nightAmt = clamp(Math.max(night, c.lamp || 0, h / 2), 0, 1);
   TRAFFIC.setNight(nightAmt);
   if (CITYFX) CITYFX.setNight(nightAmt, night);
+  HORIZON_CITY.setNight(night, c);
+  VISTAS.setNight(night, c);
+  // niebla atmosférica ampliada para el skyline exterior y montañas (sin tocar NIEBLA ESPESA ni carreras)
+  if (!_booted || (!RACE.on && !AIR?.on && !PHOTO?.fly && !SEL.on)) {
+    const fogA = clamp(c.fogAmt || 0, 0, 1);
+    const altBoost = clamp((camera.position.y - 22) * 2.5, 0, 260) * (1 - fogA);
+    scene.fog.near = c.fog[1] + (1 - fogA) * 55;
+    scene.fog.far = c.fog[2] + (1 - fogA) * 440 + altBoost;
+  }
   // mar animado y nubes vóxel adaptados de forma continua a la hora del día y clima
   const wu = CITY.water?.userData?.u;
   if (wu) {
-    wu.uFogColor.value.setHex(c.fog[0]); wu.uFogNear.value = c.fog[1]; wu.uFogFar.value = c.fog[2];
+    wu.uFogColor.value.setHex(c.fog[0]); wu.uFogNear.value = scene.fog.near; wu.uFogFar.value = scene.fog.far;
     if (wu.uSunDir && c.sunDir) wu.uSunDir.value.set(...c.sunDir).normalize();
     if (wu.uMoonDir && c.moonDir) wu.uMoonDir.value.set(...c.moonDir).normalize();
     if (wu.uSunCol) wu.uSunCol.value.setRGB(...c.sky[3]);
@@ -648,11 +638,6 @@ const applyLights = c => {
     wu.uMid.value.setHex(0x2d7cb0).lerp(_wSky, .22).lerp(_wNight.setHex(0x162c52), night);
     wu.uLight.value.setHex(0x54a8d6).lerp(_wSun, .2).lerp(_wNight.setHex(0x284c7c), night);
     wu.uFoam.value.setHex(0xe2f6ff).lerp(_wSun, .25).lerp(_wNight.setHex(0x7ac8e8), night);
-  }
-  if (SKY_WINS) {
-    const sw = clamp((night - .12) / .75, 0, 1);
-    SKY_WINS.mesh.visible = sw > .02;
-    SKY_WINS.m.opacity = sw * sw * .78;
   }
   if (CLOUDS) {
     const storm = clamp(c.storm || 0, 0, 1), fogA = clamp(c.fogAmt || 0, 0, 1), fl = clamp(c.flash || 0, 0, 1);
@@ -677,6 +662,7 @@ const applyLights = c => {
       CLOUDS.topM.color.lerp(_wNight.setHex(0xc8dcff), fl * .45);
       CLOUDS.botM.color.lerp(_wNight.setHex(0x9ab4e8), fl * .38);
     }
+    if (CLOUDS.mat) CLOUDS.mat.color.copy(CLOUDS.topM.color);
   }
 };
 RND.setLights(applyLights);
@@ -985,7 +971,7 @@ const STATIC_T = { 'PASTEL DE MAÑANA': .11, 'NIEBLA ESPESA': .15, ACTUAL: .23, 
 let _skyClkKey = '';
 function updateSkyClock() {
   if (!elSkyC) return;
-  const hide = (typeof RACE !== 'undefined' && RACE.on) || (typeof SEL !== 'undefined' && SEL.on);
+  const hide = _booted && (RACE.on || SEL.on);
   if (elSkyC.hidden !== hide) elSkyC.hidden = hide;
   if (hide) return;
   const cyc = RND.cycle, dyn = cyc.active, lk = LOOKS[RND.getLook()]?.[0] || 'ACTUAL';
@@ -3086,6 +3072,7 @@ function frame(now) {
   if (ph && ph.snap) { ph.snap = false; PHOTO.savePhoto(); }
   requestAnimationFrame(frame);
 }
+_booted = true;
 requestAnimationFrame(frame);
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
   window.__dbg = { get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND };

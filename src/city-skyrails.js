@@ -247,7 +247,7 @@ export function createSkyRails(ctx) {
     const rawSource = (fx.rooftops && fx.rooftops.length > 0)
       ? fx.rooftops
       : boxes
-          .filter(b => b.h >= 22 && b.h <= 76 && b.hw >= 3.2 && b.hd >= 3.2 && !b.dyn && districtOf(b.x, b.z) === 'centro')
+          .filter(b => b.h >= 44 && b.h <= 90 && b.hw >= 3.2 && b.hd >= 3.2 && !b.dyn && districtOf(b.x, b.z) === 'centro')
           .map(b => ({ x: b.x, z: b.z, hw: b.hw, hd: b.hd, h: b.h, w: b.hw * 2, d: b.hd * 2, bx: b.x, bz: b.z, h1: b.h * 0.6 }));
 
     if (!rawSource.length) return;
@@ -255,7 +255,7 @@ export function createSkyRails(ctx) {
     // Filtrar azoteas jugables (excluir aguja Apex de 108 m, chimeneas estrechas, torres dinámicas o terrazas tapadas por pisos superiores)
     const candidates = [];
     for (const rf of rawSource) {
-      if (rf.h < 22 || rf.h > 76 || rf.hw < 3.2 || rf.hd < 3.2) continue;
+      if (rf.h < 44 || rf.h > 90 || rf.hw < 3.2 || rf.hd < 3.2) continue;
       if (districtOf(rf.x, rf.z) !== 'centro') continue;
       if (nearDynamicTower(rf.x, rf.z)) continue;
       if (APX && Math.hypot(Math.max(0, Math.abs(rf.x - APX.x) - rf.hw), Math.max(0, Math.abs(rf.z - APX.z) - rf.hd)) < APX.r + 6) continue;
@@ -370,8 +370,8 @@ export function createSkyRails(ctx) {
         ? (() => { const d = Math.hypot(nextRoof.x - R0.x, nextRoof.z - R0.z) || 1; return [(nextRoof.x - R0.x) / d, (nextRoof.z - R0.z) / d]; })()
         : [0, 1];
       const angles = Array.from({ length: 16 }, (_, i) => i * TAU / 16);
-      const dists = [34, 38, 42, 30, 46, 26];
-      const idealD = clamp(R0.h * 0.85, 28, 44);
+      const dists = [42, 46, 50, 38, 54, 34];
+      const idealD = clamp(R0.h * 0.78, 36, 52);
       let best = null;
 
       for (const ang of angles) {
@@ -403,9 +403,9 @@ export function createSkyRails(ctx) {
           }
           if (!pathClear(testPts, [R0])) continue;
 
-          // Preferir aproximación alineada, pendiente elegante (~45–52°) y torre inicial accesible (24..44 m)
+          // Preferir aproximación alineada, pendiente elegante y torre inicial accesible (50..64 m)
           const align = ux * dirToNext[0] + uz * dirToNext[1];
-          const score = align * 18 + (runClear ? 10 : 0) - Math.abs(d - idealD) * 0.45 - Math.max(0, R0.h - 42) * 0.65;
+          const score = align * 18 + (runClear ? 10 : 0) - Math.abs(d - idealD) * 0.45 - Math.max(0, R0.h - 58) * 0.65;
           if (!best || score > best.score) {
             best = { sx, sz, yaw: ang, ux, uz, ex, ez, e0, d, score };
           }
@@ -484,8 +484,8 @@ export function createSkyRails(ctx) {
       const pool = candidates.filter(r => !usedRoofs.has(r) && sector.filter(r));
       if (pool.length < 3) return null;
 
-      // Ordenar posibles azoteas iniciales prefiriendo alturas moderadas (24..44 m) para un ascenso fluido
-      const starts = [...pool].sort((a, b) => Math.abs(a.h - 34) - Math.abs(b.h - 34));
+      // Ordenar posibles azoteas iniciales prefiriendo alturas moderadas (50..62 m) para un ascenso fluido
+      const starts = [...pool].sort((a, b) => Math.abs(a.h - 55) - Math.abs(b.h - 55));
 
       const searchPass = (minDist, maxDist, maxDh, minTurnDot) => {
         let bestPlan = null;
@@ -626,7 +626,7 @@ export function createSkyRails(ctx) {
         liftPts.push([aEx + aUx * 2.2, aEz + aUz * 2.2, R0.h + 1.15]);
       }
       const liftRail = rail(liftPts, true, true);
-      liftRail.lift = 25;
+      liftRail.lift = 29;
       liftRail.metal = true;
       liftRail.label = '¡ASCENSO SKYLINE!';
       liftRail.comboName = 'SKYLINE';
@@ -655,7 +655,7 @@ export function createSkyRails(ctx) {
         // Raíl aéreo entre rascacielos (con r.lift >= 20 para garantizar subida fluida en saltos ascendentes)
         const hr = rail(hop.pts, true, true);
         hr.metal = true;
-        hr.lift = (B2.h - A.h > 22) ? 26 : 20;
+        hr.lift = (B2.h - A.h > 18) ? 27 : 21;
         hr.label = '¡SALTO RASCACIELOS!';
         hr.comboName = 'AZOTEA';
         hr.comboPts = 350;

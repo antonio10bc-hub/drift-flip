@@ -129,8 +129,10 @@ export function createChongqing(ctx) {
     }
   };
 
-  const buildSkyscraper = (x, z, w, d, h, useGlobalRng) => {
+  const buildSingleSkyscraper = (x, z, w, d, hRaw, useGlobalRng) => {
     const K = getK(), T = getT();
+    // Escala de alturas monumentales: mínimo 50 m (mitad de Apex 108 m / Hongyadong 90 m) hasta 86 m
+    const h = Math.max(50, Math.min(86, 36 + hRaw * .62));
     const [BX, BZ] = W(x, z);
     const R = rngOf(BX, BZ, h);
     let h1;
@@ -255,17 +257,49 @@ export function createChongqing(ctx) {
 
     dressGlassTier(x, z, w, d, 5, h1, 0, th.body);
 
-    // Segundo cuerpo retranqueado acristalado (exacto consumo de Math.random global solo si useGlobalRng; azotea transitable)
+    // Segundo cuerpo retranqueado acristalado, robusto y cuadradote (exacto consumo de Math.random global solo si useGlobalRng)
     let w2, d2, ox, oz;
     if (useGlobalRng) {
-      w2 = w * rnd(.55, .85); d2 = d * rnd(.55, .85); ox = (w - w2) / 2 * rnd(-1, 1); oz = (d - d2) / 2 * rnd(-1, 1);
+      const rw = rnd(.55, .85), rd = rnd(.55, .85), rxF = rnd(-1, 1), rzF = rnd(-1, 1);
       pick(BCOL);
+      w2 = w * (.72 + (rw - .55) * .6);
+      d2 = d * (.72 + (rd - .55) * .6);
+      ox = (w - w2) / 2 * rxF;
+      oz = (d - d2) / 2 * rzF;
     } else {
-      w2 = w * R.rnd(.58, .84); d2 = d * R.rnd(.58, .84); ox = (w - w2) / 2 * R.rnd(-1, 1); oz = (d - d2) / 2 * R.rnd(-1, 1);
+      w2 = w * R.rnd(.72, .90); d2 = d * R.rnd(.72, .90); ox = (w - w2) / 2 * R.rnd(-1, 1); oz = (d - d2) / 2 * R.rnd(-1, 1);
     }
+    const minTop = Math.min(10.0 / K, Math.min(w, d) * .94);
+    w2 = Math.max(w2, Math.min(w * .94, minTop));
+    d2 = Math.max(d2, Math.min(d * .94, minTop));
+    if (w2 > d2 * 1.38) w2 = Math.max(d2 * 1.38, minTop);
+    if (d2 > w2 * 1.38) d2 = Math.max(w2 * 1.38, minTop);
+    ox = clamp(ox, -(w - w2) / 2, (w - w2) / 2);
+    oz = clamp(oz, -(d - d2) / 2, (d - d2) / 2);
     solid(w2, h - h1, d2, th.top, x + ox, z + oz, h1, true, true);
     boxes.at(-1).top = true;
     dressGlassTier(x + ox, z + oz, w2, d2, h1 + 3, h, h1, th.top);
+
+    // Hombro arquitectónico escalonado (3er volumen) en torres gordas (>= 15.5 m) para romper el bloque simple de 2 cajas
+    if ((W1 >= 15.5 || D1 >= 15.5) && h - h1 >= 14 && R.next() < .64) {
+      const alongW = W1 >= D1;
+      const sideS = alongW ? (ox >= 0 ? -1 : 1) : (oz >= 0 ? -1 : 1);
+      const sw = alongW ? Math.max(w * .34, (w - w2) * .72 + w * .14) : w * R.rnd(.48, .72);
+      const sd = alongW ? d * R.rnd(.48, .72) : Math.max(d * .34, (d - d2) * .72 + d * .14);
+      const sx = alongW ? x + sideS * (w / 2 - sw / 2 - .15 / K) : x + (R.next() < .5 ? 1 : -1) * (w - sw) * .36;
+      const sz = alongW ? z + (R.next() < .5 ? 1 : -1) * (d - sd) * .36 : z + sideS * (d / 2 - sd / 2 - .15 / K);
+      const sh = (h - h1) * R.rnd(.38, .62);
+      const SW = sw * K, SD = sd * K, yMid = h1 + sh;
+      if (SW >= 4.5 && SD >= 4.5 && sh >= 6.5) {
+        decoR(SW, sh, SD, shade(th.body, 1.03), sx, h1 + sh / 2, sz, 0, true);
+        for (let y = h1 + 3.2; y < yMid - 1.5; y += 4.5) {
+          decoR(SW + .14, .7, SD + .14, th.spandrel, sx, y - 1.4, sz, 0, false);
+          decoR(SW + .06, 2.4, SD + .06, th.glass, sx, y + .2, sz, 0, false);
+        }
+        decoR(SW + .3, .38, SD + .3, th.trim, sx, yMid - .18, sz, 0, false);
+        wbDecoR(SW + .38, .22, SD + .38, th.neon2, sx, yMid - .2, sz, 0);
+      }
+    }
 
     const W2 = w2 * K, D2 = d2 * K, rx = x + ox, rz = z + oz;
 
@@ -298,9 +332,9 @@ export function createChongqing(ctx) {
       }
     }
 
-    // Fachadas LED animadas de pixel-art chino de cuerpo entero (hasta 85 torres, 12 programas 0..11, 2-3 caras + ambos cuerpos)
+    // Fachadas LED animadas de pixel-art chino de cuerpo entero (hasta 120 torres, 12 programas 0..11, 2-3 caras + ambos cuerpos)
     const ledFaces = [];
-    if ((h1 >= 12.0 || h >= 22.0) && ledTowerCount < 85) {
+    if ((h1 >= 12.0 || h >= 22.0) && ledTowerCount < 120) {
       const preferX = Math.abs(x) >= Math.abs(z);
       const sX = x >= 0 ? -1 : 1, sZ = z >= 0 ? -1 : 1;
       const candidates = [
@@ -391,52 +425,203 @@ export function createChongqing(ctx) {
       }
     }
 
-    // Remates modernos de azotea (limpios y despejados para permitir rodar y enlazar sky-rails)
+    // 8 remates arquitectónicos variados de azotea (solo ~13 % helipuerto; el resto coronas escultóricas, cuñas, arcos, jardines, cúpulas y halos)
     const roofType = R.next();
-    if (roofType < .42 && W2 >= 7.6 && D2 >= 7.6) {
-      // Helipuerto urbano rasante iluminado con H blanca y balizas de esquina
-      decoR(6.4, .12, 6.4, 0x2b3342, rx, h + .08, rz, 0, false);
-      decoR(5.5, .14, 5.5, 0x3b4556, rx, h + .1, rz, 0, false);
-      for (const s of [-1, 1]) decoR(.5, .16, 3.2, 0xf4f4ec, rx + s * (1.1 / K), h + .14, rz, 0, false);
-      decoR(2.2, .16, .5, 0xf4f4ec, rx, h + .14, rz, 0, false);
-      wbDecoR(6.2, .12, .22, th.neon, rx, h + .18, rz + 2.9 / K, 0);
-      wbDecoR(6.2, .12, .22, th.neon, rx, h + .18, rz - 2.9 / K, 0);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) decoR(.32, .22, .32, 0x38e8ff, rx + sx * (2.8 / K), h + .18, rz + sz * (2.8 / K), 0, false, true);
-    } else if (roofType < .74) {
-      // Corona arquitectónica acristalada en un extremo + aguja de titanio luminosa con baliza
-      const pw = Math.min(W2 * .38, 4.4), pd = Math.min(D2 * .36, 4.0), ph = R.rnd(2.0, 3.2);
-      const px = rx + w2 * .22, pz = rz - d2 * .22;
-      decoR(pw, ph, pd, th.top, px, h + ph / 2, pz, 0, true);
-      decoR(pw + .18, .28, pd + .18, th.mullion, px, h + ph + .1, pz, 0, false);
-      wbDecoR(pw + .22, .24, pd + .22, th.neon, px, h + ph + .04, pz, 0);
-      if (h > 34) {
-        const ah = R.rnd(6.0, 11.0);
-        decoR(.3, ah, .3, th.mullion, px, h + ph + ah / 2, pz, 0, false);
-        wbDecoR(.2, ah * .85, .2, th.neon, px, h + ph + ah / 2, pz, 0);
-        const [AX, AZ] = W(px, pz);
-        fx.beacons.push([AX, h + ph + ah + .3, AZ]);
+    const minTopW = Math.min(W2, D2);
+    if (roofType < .13 && W2 >= 7.6 && D2 >= 7.6) {
+      // 1. Helipuerto urbano rasante iluminado (proporcional al ancho de la torre)
+      const hp = clamp(minTopW * .6, 6.4, 11.4);
+      const hpIn = hp * .86;
+      const hBar = hp * .5, hOff = hp * .17;
+      decoR(hp, .12, hp, 0x2b3342, rx, h + .08, rz, 0, false);
+      decoR(hpIn, .14, hpIn, 0x3b4556, rx, h + .1, rz, 0, false);
+      for (const s of [-1, 1]) decoR(hp * .08, .16, hBar, 0xf4f4ec, rx + s * (hOff / K), h + .14, rz, 0, false);
+      decoR(hOff * 2, .16, hp * .08, 0xf4f4ec, rx, h + .14, rz, 0, false);
+      wbDecoR(hp - .2, .12, .22, th.neon, rx, h + .18, rz + (hp * .45) / K, 0);
+      wbDecoR(hp - .2, .12, .22, th.neon, rx, h + .18, rz - (hp * .45) / K, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) decoR(.34, .22, .34, 0x38e8ff, rx + sx * (hp * .44 / K), h + .18, rz + sz * (hp * .44 / K), 0, false, true);
+    } else if (roofType < .28) {
+      // 2. Corona piramidal escalonada (estilo Zigurat Art-Déco / Jin Mao con 3 cuerpos concéntricos + aguja)
+      let cy = h;
+      const tiers = [[.74, R.rnd(2.6, 3.8)], [.50, R.rnd(2.6, 3.8)], [.28, R.rnd(2.8, 4.2)]];
+      tiers.forEach(([frac, thH], ti) => {
+        const tw = Math.max(2.6, W2 * frac), td = Math.max(2.6, D2 * frac);
+        decoR(tw, thH, td, ti % 2 ? th.glass : th.top, rx, cy + thH / 2, rz, 0, true);
+        decoR(tw + .26, .34, td + .26, th.trim, rx, cy + thH - .14, rz, 0, false);
+        wbDecoR(tw + .34, .24, td + .34, ti === 1 ? th.neon2 : th.neon, rx, cy + thH - .12, rz, 0);
+        cy += thH;
+      });
+      const ah = R.rnd(8.0, 14.0);
+      decoR(.36, ah, .36, th.mullion, rx, cy + ah / 2, rz, 0, false);
+      wbDecoR(.24, ah * .86, .24, th.neon, rx, cy + ah / 2, rz, 0);
+      const [AX, AZ] = W(rx, rz);
+      fx.beacons.push([AX, cy + ah + .35, AZ]);
+    } else if (roofType < .43) {
+      // 3. Corona biselada / cuña inclinada acristalada (estilo Citigroup / hoja de cristal en diagonal)
+      const alongX = R.next() < .5;
+      const dir = R.next() < .5 ? 1 : -1;
+      const slices = 7;
+      const peakH = clamp(minTopW * .65, 7.2, 12.6);
+      const spanW = alongX ? W2 * .86 : D2 * .86;
+      const crossW = alongX ? D2 * .86 : W2 * .86;
+      const stepW = spanW / slices;
+      for (let i = 0; i < slices; i++) {
+        const f = (i + 1) / slices;
+        const sh = peakH * (.18 + .82 * f);
+        const u = (((i + .5) / slices) - .5) * spanW * dir;
+        const sx = alongX ? rx + u / K : rx, sz = alongX ? rz : rz + u / K;
+        const bw = alongX ? stepW + .08 : crossW, bd = alongX ? crossW : stepW + .08;
+        decoR(bw, sh, bd, i % 2 ? th.top : th.glass, sx, h + sh / 2, sz, 0, i === slices - 1);
+        decoR(bw + .14, .24, bd + .14, th.mullion, sx, h + sh + .06, sz, 0, false);
+        if (i === slices - 1 || i === Math.floor(slices / 2)) {
+          wbDecoR(bw + .2, .22, bd + .2, i === slices - 1 ? th.neon : th.neon2, sx, h + sh + .04, sz, 0);
+        }
       }
+      // Cresta luminosa en el borde alto de la cuña
+      const topU = (spanW * .5 - stepW * .35) * dir;
+      const tx = alongX ? rx + topU / K : rx, tz = alongX ? rz : rz + topU / K;
+      wbDecoR(alongX ? .32 : crossW + .3, .36, alongX ? crossW + .3 : .32, th.neon, tx, h + peakH + .28, tz, 0);
+      const [AX, AZ] = W(tx, tz);
+      fx.beacons.push([AX, h + peakH + .8, AZ]);
+    } else if (roofType < .58) {
+      // 4. Gran Arco Portal Aéreo ("Abrebotellas" / Chongqing Sky-Gate): dos pilonos laterales + puente corona hueco
+      const alongX = W2 >= D2;
+      const archH = clamp(minTopW * .66, 8.2, 13.5);
+      const span = alongX ? W2 : D2, depth = alongX ? D2 : W2;
+      const pilT = clamp(span * .21, 2.0, 4.0);
+      const pilD = depth * .82;
+      const off = (span / 2 - pilT / 2 - .35) / K;
+      for (const s of [-1, 1]) {
+        const px = alongX ? rx + s * off : rx, pz = alongX ? rz : rz + s * off;
+        decoR(alongX ? pilT : pilD, archH, alongX ? pilD : pilT, th.top, px, h + archH / 2, pz, 0, true);
+        decoR(alongX ? pilT + .16 : pilD + .16, .35, alongX ? pilD + .16 : pilT + .16, th.spandrel, px, h + archH * .5, pz, 0, false);
+        wbDecoR(alongX ? .26 : pilD + .22, archH - .8, alongX ? pilD + .22 : .26, th.neon, px, h + archH / 2, pz, 0);
+      }
+      // Viga-corona superior uniendo ambos pilonos (deja un portal abierto en el centro)
+      const beamH = clamp(archH * .24, 2.2, 3.4);
+      const beamY = h + archH + beamH / 2 - .2;
+      decoR(alongX ? span * .96 : pilD + .4, beamH, alongX ? pilD + .4 : span * .96, th.trim, rx, beamY, rz, 0, true);
+      decoR(alongX ? span * .98 : pilD + .56, .34, alongX ? pilD + .56 : span * .98, th.mullion, rx, beamY + beamH / 2 + .12, rz, 0, false);
+      wbDecoR(alongX ? span * .92 : pilD + .5, .28, alongX ? pilD + .5 : span * .92, th.neon2, rx, beamY - beamH / 2 - .06, rz, 0);
+      wbDecoR(alongX ? span * .98 : pilD + .56, .24, alongX ? pilD + .56 : span * .98, th.neon, rx, beamY + beamH / 2 + .06, rz, 0);
+      const [AX, AZ] = W(rx, rz);
+      fx.beacons.push([AX, beamY + beamH / 2 + .6, AZ]);
+    } else if (roofType < .70) {
+      // 5. Jardín de Altura (Sky-Garden Chongqing): jardineras, arbolado voxel en cubierta, pérgola cálida y pabellón linterna
+      const gW = W2 * .78, gD = D2 * .78;
+      decoR(gW, .22, gD, 0x3b5c42, rx, h + .14, rz, 0, false);
+      decoR(gW + .36, .38, .42, 0x464e5c, rx, h + .22, rz + (gD / 2) / K, 0, false);
+      decoR(gW + .36, .38, .42, 0x464e5c, rx, h + .22, rz - (gD / 2) / K, 0, false);
+      // Pabellón acristalado cálido en una esquina de la azotea
+      const pw = clamp(W2 * .38, 3.6, 6.8), pd = clamp(D2 * .38, 3.6, 6.8), ph = 3.2;
+      const px = rx - (W2 * .22) / K, pz = rz - (D2 * .22) / K;
+      decoR(pw, ph, pd, th.glass, px, h + ph / 2, pz, 0, true);
+      decoR(pw + .65, .36, pd + .65, 0x2c3240, px, h + ph + .16, pz, 0, true);
+      wbDecoR(pw - .2, ph * .62, pd - .2, 0xffd878, px, h + ph * .52, pz, 0);
+      wbDecoR(pw + .72, .2, pd + .72, th.neon2, px, h + ph + .08, pz, 0);
+      // Árboles voxel iluminados en la terraza opuesta
+      const treeCols = [0x3ca85c, 0x4ec26e, 0x2f8e52];
+      const spots = [[.24, .22], [.26, -.16], [-.12, .25], [.04, .24]];
+      const nT = minTopW >= 13 ? 4 : 3;
+      for (let i = 0; i < nT; i++) {
+        const [fx2, fz2] = spots[i];
+        const tx = rx + (W2 * fx2) / K, tz = rz + (D2 * fz2) / K;
+        decoR(.42, 1.5, .42, 0x6e4e38, tx, h + .85, tz, 0, false);
+        decoR(2.1, 1.9, 2.1, treeCols[i % 3], tx, h + 2.3, tz, 0, false);
+        decoR(1.3, 1.1, 1.3, 0x66d482, tx, h + 3.4, tz, 0, false);
+      }
+    } else if (roofType < .82) {
+      // 6. Tambor octogonal / cruciforme con Halo Neón flotante y aguja monumental
+      const core = clamp(minTopW * .48, 4.2, 8.8);
+      const cH = R.rnd(3.8, 5.8);
+      decoR(core, cH, core * .62, th.top, rx, h + cH / 2, rz, 0, true);
+      decoR(core * .62, cH, core, th.top, rx, h + cH / 2, rz, 0, true);
+      wbDecoR(core + .16, cH * .65, core * .64, th.neon, rx, h + cH * .52, rz, 0);
+      wbDecoR(core * .64, cH * .65, core + .16, th.neon, rx, h + cH * .52, rz, 0);
+      // Halo luminoso flotante sobre 4 pilares esbeltos
+      const haloW = clamp(W2 * .74, 6.0, 14.0), haloD = clamp(D2 * .74, 6.0, 14.0), haloY = h + cH + 2.4;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        decoR(.32, cH + 2.4, .32, th.mullion, rx + sx * (haloW * .46 / K), h + (cH + 2.4) / 2, rz + sz * (haloD * .46 / K), 0, false);
+      }
+      for (const s of [-1, 1]) {
+        decoR(haloW, .46, .55, th.trim, rx, haloY, rz + s * (haloD / 2 / K), 0, false);
+        wbDecoR(haloW + .12, .34, .62, th.neon2, rx, haloY, rz + s * (haloD / 2 / K), 0);
+        decoR(.55, .46, haloD, th.trim, rx + s * (haloW / 2 / K), haloY, rz, 0, false);
+        wbDecoR(.62, .34, haloD + .12, th.neon2, rx + s * (haloW / 2 / K), haloY, rz, 0);
+      }
+      const ah = R.rnd(10.5, 16.5);
+      decoR(.34, ah, .34, th.mullion, rx, h + cH + ah / 2, rz, 0, false);
+      wbDecoR(.22, ah * .88, .22, th.neon, rx, h + cH + ah / 2, rz, 0);
+      const [AX, AZ] = W(rx, rz);
+      fx.beacons.push([AX, h + cH + ah + .35, AZ]);
+    } else if (roofType < .91) {
+      // 7. Doble Ático Escalonado Asimétrico + Gran Marco Luminoso en Azotea + pérgola metálica
+      const p1w = clamp(W2 * .44, 3.8, 7.6), p1d = clamp(D2 * .44, 3.8, 7.6), p1h = R.rnd(2.8, 4.0);
+      const p2w = clamp(W2 * .40, 3.6, 7.0), p2d = clamp(D2 * .38, 3.4, 6.6), p2h = p1h + R.rnd(2.6, 4.2);
+      const x1 = rx - (W2 * .21) / K, z1 = rz + (D2 * .21) / K;
+      const x2 = rx + (W2 * .22) / K, z2 = rz - (D2 * .22) / K;
+      decoR(p1w, p1h, p1d, th.spandrel, x1, h + p1h / 2, z1, 0, true);
+      decoR(p1w + .24, .28, p1d + .24, th.trim, x1, h + p1h + .1, z1, 0, false);
+      wbDecoR(p1w + .26, .2, p1d + .26, th.neon2, x1, h + p1h - .1, z1, 0);
+      decoR(p2w, p2h, p2d, th.top, x2, h + p2h / 2, z2, 0, true);
+      decoR(p2w + .24, .3, p2d + .24, th.mullion, x2, h + p2h + .12, z2, 0, false);
+      wbDecoR(p2w + .28, .24, p2d + .28, th.neon, x2, h + p2h + .04, z2, 0);
+      // Marco de neón corporativo coronando el ático alto
+      const signW = clamp(p2w * .95, 3.4, 6.8), signH = 2.6;
+      const sy = h + p2h + signH / 2 + .6;
+      decoR(signW, signH, .34, 0x1a1e2a, x2, sy, z2, 0, true);
+      wbDecoR(signW - .32, signH - .36, .42, R.pick(CQ_NEON), x2, sy, z2, 0);
+      const [AX, AZ] = W(x2, z2);
+      fx.beacons.push([AX, sy + signH / 2 + .4, AZ]);
     } else {
-      // Cubierta técnica minimalista (núcleo esquinado + climatizadores compactos dejando libre la azotea)
-      const pw = Math.min(W2 * .34, 4.2), pd = Math.min(D2 * .34, 3.8), ph = R.rnd(1.8, 2.8);
-      const px = rx - w2 * .24, pz = rz + d2 * .24;
-      decoR(pw, ph, pd, th.spandrel, px, h + ph / 2, pz, 0, true);
-      decoR(pw + .2, .22, pd + .2, th.trim, px, h + ph + .08, pz, 0, false);
-      wbDecoR(pw + .16, .2, pd + .16, th.neon2, px, h + ph - .12, pz, 0);
-      if (W2 > 5.5 && D2 > 5.5) {
-        const ax2 = rx + w2 * .24, az2 = rz - d2 * .22;
-        decoR(1.5, .95, 1.8, 0xbec6d2, ax2, h + .5, az2, 0, true);
-        decoR(.95, .14, .95, 0x2a2e38, ax2, h + 1.02, az2, 0, false);
+      // 8. Atrio / Cúpula Acristalada con costillas de titanio oscuro (invernadero luminoso nocturno)
+      const domeH = clamp(minTopW * .42, 4.6, 8.2);
+      const steps = 4;
+      let cy = h;
+      const dW0 = W2 * .76, dD0 = D2 * .76;
+      for (let i = 0; i < steps; i++) {
+        const f = Math.cos((i / steps) * (Math.PI * .44));
+        const sh = domeH / steps;
+        const tw = Math.max(2.4, dW0 * f), td = Math.max(2.4, dD0 * f);
+        decoR(tw, sh, td, th.glass, rx, cy + sh / 2, rz, 0, i === 0);
+        wbDecoR(tw - .22, sh * .72, td - .22, i % 2 ? 0x8ef2ff : 0xffe49c, rx, cy + sh / 2, rz, 0);
+        // Costillas externas de titanio oscuro envolviendo la cúpula
+        decoR(tw + .28, .24, td + .28, 0x343c4c, rx, cy + sh, rz, 0, false);
+        cy += sh;
       }
-      if (h > 36) {
-        const ah = R.rnd(5.5, 10.5);
-        decoR(.28, ah * .55, .28, 0x7c889a, px, h + ph + ah * .275, pz, 0, false);
-        decoR(.14, ah * .55, .14, 0xa8b4c4, px, h + ph + ah * .75, pz, 0, false);
-        decoR(2.0, .14, .14, 0x7c889a, px, h + ph + ah * .55, pz, 0, false);
-        const [AX, AZ] = W(px, pz);
-        fx.beacons.push([AX, h + ph + ah + .32, AZ]);
-      }
+      // Arcos cruzados de remate sobre la cúpula
+      decoR(dW0 + .4, .34, .42, 0x343c4c, rx, h + domeH + .14, rz, 0, false);
+      decoR(.42, .34, dD0 + .4, 0x343c4c, rx, h + domeH + .14, rz, 0, false);
+      wbDecoR(dW0 * .48, .28, dD0 * .48, th.neon, rx, h + domeH + .18, rz, 0);
+      const [AX, AZ] = W(rx, rz);
+      fx.beacons.push([AX, h + domeH + .65, AZ]);
     }
+  };
+
+  // Wrapper inteligente: divide cualquier bloque demasiado fino y alargado en 2 rascacielos cuadradotes independientes
+  const buildSkyscraper = (x, z, w, d, h, useGlobalRng) => {
+    const K = getK();
+    const Ww = w * K, Dw = d * K;
+    const longW = Math.max(Ww, Dw), shortW = Math.min(Ww, Dw);
+    if (longW >= 20 && longW / Math.max(1, shortW) > 1.65) {
+      const gap = 3.6 / K;
+      const [BX, BZ] = W(x, z);
+      const Rsp = rngOf(BX, BZ, w * 13 + d * 29 + h);
+      const h2 = clamp(h + Rsp.rnd(-14, 16), 24, 82);
+      if (w >= d) {
+        const subW = (w - gap) / 2;
+        const off = subW / 2 + gap / 2;
+        buildSingleSkyscraper(x - off, z, subW, d, h, useGlobalRng);
+        buildSingleSkyscraper(x + off, z, subW, d, h2, false);
+      } else {
+        const subD = (d - gap) / 2;
+        const off = subD / 2 + gap / 2;
+        buildSingleSkyscraper(x, z - off, w, subD, h, useGlobalRng);
+        buildSingleSkyscraper(x, z + off, w, subD, h2, false);
+      }
+      return;
+    }
+    buildSingleSkyscraper(x, z, w, d, h, useGlobalRng);
   };
 
   const building = (x, z, w, d, h) => buildSkyscraper(x, z, w, d, h, true);
@@ -451,16 +636,18 @@ export function createChongqing(ctx) {
   // ==================== 2. PIEZAS DE CHONGQING (SKYBRIDGES, MERCADO NOCTURNO, ESCALINATAS, GRÚA) ====================
   const C = {
     choque: { t: 'S', f() {
-      building(-23, -2, 14, 52, rnd(30, 70)); building(24, 3, 12, 50, rnd(30, 70));
+      building(-21.0, 8, 23.0, 30, rnd(32, 72)); building(21.2, -5, 22.6, 30, rnd(32, 72));
+      denseTower(-23.0, -20, 19.0, 19, 30, 62); denseTower(23.2, 21, 18.6, 18, 30, 60);
       ramp(0, -26, 0, 8, 10, 3.4); crates(-6, 4, 3); crates(6, 10, 3); crates(0, 18, 2);
-      tree(-10, 14); tree(10, 24); lamp(-4, 27); lamp(9, 1);
+      tree(-8, 16); tree(8, 25); lamp(-4, 27); lamp(9, 1);
       // Skybridge iluminado estilo Raffles City cruzando entre ambas torres + farolillos rojos
       skybridge(-16, 18, 6, 16.5, 4.6, 0x38e8ff);
       lanternLine(-16, -12, 18, -12, 11.8, 1.3, 6);
       lanternLine(-16, 20, 18, 20, 12.0, 1.35, 6);
     } },
     pasillo: { t: 'S', f() {
-      building(-20, -4, 10, 46, rnd(30, 75)); building(21, 4, 10, 44, rnd(30, 75));
+      building(-21.2, -8, 22.6, 30, rnd(32, 75)); building(21.4, 9, 22.2, 29, rnd(32, 75));
+      denseTower(-23.0, 19, 19.0, 19, 34, 68); denseTower(23.2, -18, 18.6, 19, 32, 66);
       for (const z of [-12, 2, 16]) lanternLine(-15, z, 16, z, 12.0, 1.3, 6);
       // Doble skybridge escalonado Chongqing (dorado abajo + cian alto) enmarcando el cañón urbano
       skybridge(-15, 16, -6, 15.6, 4.2, 0xffbe42);
@@ -480,16 +667,17 @@ export function createChongqing(ctx) {
         wbDeco(3.3, .28, 3.3, col, px, 8.85, pz, 0);
         wbDeco(.34, 6.4, 3.28, col, px, 5.2, pz, 0);
       }
-      building(-25, 16, 12, 28, rnd(25, 60)); building(25, -14, 12, 28, rnd(25, 60));
-      denseTower(-25, -16, 12, 22, 30, 58); denseTower(25, 17, 12, 22, 32, 60);
+      building(-21.2, 15, 22.6, 28, rnd(28, 66)); building(21.2, -15, 22.6, 28, rnd(28, 66));
+      denseTower(-23.5, -16, 18, 23, 30, 58); denseTower(23.5, 16, 18, 23, 32, 60);
       // Pasarela aérea luminosa y pórtico neón cruzando la ese
       skybridge(-19, 19, 1, 13.8, 3.6, 0xffbe42);
       lanternLine(-19, -8, 19, -8, 11.2, 1.3, 6);
-      tree(-14, 20); tree(14, -20);
+      tree(-8, 23); tree(8, -23);
     } },
     subida: { t: 'S', f() {
-      building(-24, -4, 14, 44, rnd(30, 60)); ramp(0, -28, 0, 5, 6, 1.2);
-      denseTower(24.5, -14, 12.5, 22, 34, 62); denseTower(24.5, 13, 12.5, 22, 30, 56);
+      building(-18.5, -2, 28, 36, rnd(35, 70)); ramp(0, -28, 0, 5, 6, 1.2);
+      denseTower(-23.0, 24.0, 19, 15, 28, 56);
+      denseTower(21.5, -14, 22, 26, 34, 66); denseTower(21.5, 16, 22, 24, 30, 60);
       const [ex, ez] = Wr(12, 40), Hr = railNear(ring, ex, ez).h;
       const r = rail([[0, -16, 1.3], [0, 28, Hr - 3], ...arc(12, 28, 12, Math.PI, Math.PI / 2, Hr - 3, Hr, 8).slice(1)], true, true);
       r.link = ring; r.lift = 24;
@@ -500,14 +688,14 @@ export function createChongqing(ctx) {
         B.box(1.6, .4, 1.6, 0xf2c230, X, h, Z, 0, false);
         wbBox(.82, .26, .82, 0x38e8ff, X, Math.max(2, h - 1.2), Z, 0);
       }
-      lamp(10, -10); lamp(10, 10);
+      lamp(7, -10); lamp(7, 10);
     } },
     dobla: { t: 'S', f() { anchors.push({ type: 'bend', ...getT() }); } },
     giratoria: { t: 'S', f() {
       const [x, z] = W(-18, 2); anchors.push({ type: 'spin', x, z });
       boxes.push({ x, z, hw: 5.2, hd: 5.2, h: 46, floor: true }, { x, z, hw: 11.5, hd: 11.5, h: 0, floor: false });
-      ramp(4, -24, 0, 6, 6, 1.4); lamp(16, 12); lamp(16, -12);
-      denseTower(25.5, -14, 11, 20, 32, 58); denseTower(25.5, 14, 11, 20, 34, 62);
+      ramp(4, -24, 0, 6, 6, 1.4); lamp(11, 12); lamp(11, -12);
+      denseTower(23.2, -14, 18.6, 22, 32, 62); denseTower(23.2, 14, 18.6, 22, 34, 66);
     } },
     pinball: { t: 'T', noScatter: true, f() {
       const Pt = (d, r = 32) => { const a = d * Math.PI / 180; return [32 - r * Math.cos(a), -32 + r * Math.sin(a)]; };
@@ -525,15 +713,15 @@ export function createChongqing(ctx) {
         const [ax, az] = Pt(deg, 32);
         neonArch(ax, az, 29.5, 8.8, deg * Math.PI / 180, c1, c2);
       }
-      building(-22, 22, 18, 18, rnd(30, 60));
-      denseTower(-24.5, -18.5, 12, 17, 32, 58); denseTower(18.5, 24.5, 17, 12, 34, 62);
-      // Paneles pixel-neón arcade en las caras interiores de la torre de esquina (y >= 8 m)
+      building(-18.0, 18.0, 29, 29, rnd(35, 68));
+      denseTower(-23.5, -19.5, 18, 20, 32, 60); denseTower(19.5, 23.5, 20, 18, 34, 64);
+      // Paneles pixel-neón arcade en las caras interiores de la megatorre de esquina (y >= 8 m)
       for (let k = 0; k < 5; k++) {
         const col = k % 2 ? 0xff3890 : 0x38e8ff;
-        decoR(1.6, 1.6, .28, col, -28 + k * 3.1, 9.2 + (k % 2) * 1.8, 12.75, 0, false);
-        wbDecoR(1.5, 1.5, .34, col, -28 + k * 3.1, 9.2 + (k % 2) * 1.8, 12.72, 0);
-        decoR(.28, 1.6, 1.6, col, -12.75, 9.2 + ((k + 1) % 2) * 1.8, 16 + k * 3.1, 0, false);
-        wbDecoR(.34, 1.5, 1.5, col, -12.72, 9.2 + ((k + 1) % 2) * 1.8, 16 + k * 3.1, 0);
+        decoR(1.9, 1.9, .28, col, -26 + k * 4.4, 9.2 + (k % 2) * 1.8, 3.25, 0, false);
+        wbDecoR(1.8, 1.8, .34, col, -26 + k * 4.4, 9.2 + (k % 2) * 1.8, 3.22, 0);
+        decoR(.28, 1.9, 1.9, col, -3.25, 9.2 + ((k + 1) % 2) * 1.8, 9 + k * 4.4, 0, false);
+        wbDecoR(.34, 1.8, 1.8, col, -3.22, 9.2 + ((k + 1) % 2) * 1.8, 9 + k * 4.4, 0);
       }
     } },
     obras: { t: 'S', f() {
@@ -583,7 +771,7 @@ export function createChongqing(ctx) {
       decoR(1.4, 1.2, .7, 0xf2c230, cx + 17, 24.6, cz, 0, true);                                     // polipasto / gancho
       const [BX1, BZ1] = W(cx, cz), [BX2, BZ2] = W(cx + 28, cz);
       fx.beacons.push([BX1, MH + 3.5, BZ1], [BX2, 39.8, BZ2]);
-      denseTower(26, -12, 10, 24, 30, 56);
+      denseTower(25.2, -12, 14.6, 20, 30, 58);
     } },
     parking: { t: 'S', f() {
       const K = getK();
@@ -627,8 +815,8 @@ export function createChongqing(ctx) {
         deco(1.7, .22, .12, 0xfff0b8, 10, .85, z + 2.34, 0, false, true);
         deco(1.7, .22, .12, 0xd83a4a, 10, .85, z - 2.34, 0, false, true);
       }
-      denseTower(24.5, -13, 12.5, 24, 34, 64); denseTower(24.5, 15, 12.5, 22, 30, 58);
-      denseTower(-25.5, 2, 10, 30, 32, 56);
+      denseTower(23.0, -13, 19.0, 24, 34, 66); denseTower(23.0, 14, 19.0, 24, 30, 62);
+      denseTower(-25.8, 2, 13.4, 30, 32, 56);
     } },
     escaleras: { t: 'S', f() {
       platform(0, 4, 30, 16, 2.4); ramp(0, -14, 0, 9, 10, 2.4, 0, GR, false);
@@ -655,7 +843,8 @@ export function createChongqing(ctx) {
       deco(4.2, .52, 4.2, 0x282834, -9, 9.95, 4, 0, true);
       wbDeco(6.1, .24, 6.1, 0xffbe42, -9, 9.2, 4, 0);
       wbDeco(3.9, .22, 3.9, 0xffd860, -9, 10.22, 4, 0);
-      building(-27, 2, 8, 44, rnd(30, 60)); building(27, -2, 8, 44, rnd(30, 60));
+      building(-24.0, 4, 17.2, 28, rnd(30, 64)); building(24.0, -2, 17.2, 28, rnd(30, 64));
+      denseTower(-24.0, -20, 17.2, 17, 30, 58); denseTower(24.0, 21, 17.2, 17, 30, 58);
       // Gran skybridge iluminado uniendo ambas torres + doble línea de farolillos rojos
       skybridge(-23, 23, 4, 16.8, 4.4, 0xffbe42);
       for (const z of [-10, 12]) lanternLine(-23, z, 23, z, 12.6, 1.5, 7);
@@ -684,10 +873,10 @@ export function createChongqing(ctx) {
       }
       { const [FX, FZ] = W(17, -17); fx.fountains.push([FX, 4.7, FZ]); fx.plazas.push([FX - 4, FZ + 8]); }
       rail(arc(17, -17, 7, 0, TAU, 1, 1, 28)); rail(corner(40));
-      building(-22, 22, 18, 18, rnd(40, 75));
-      denseTower(-25, -19, 11.5, 18, 32, 60); denseTower(19.5, 25, 15, 11.5, 34, 62);
+      building(-17.5, 17.5, 30, 30, rnd(42, 78));
+      denseTower(-23.5, -19.5, 18, 20, 32, 62); denseTower(20.5, 23.5, 20, 18, 34, 64);
       lanternLine(-13, 13, 24, -10, 11.4, 1.4, 6);
-      tree(-6, 4); tree(4, 14); lamp(26, 12); lamp(-14, -14);
+      tree(-1, 2); tree(6, 12); lamp(26, 12); lamp(-14, -14);
     } },
     mercado: { t: 'T', f() {
       const K = getK();
@@ -729,8 +918,8 @@ export function createChongqing(ctx) {
         const [ax, az] = Pt(14, 32);
         neonArch(ax, az, 16, 8.2, 14 * Math.PI / 180, 0xe82e3c, 0xffbe42);
       }
-      building(-22, 22, 18, 18, rnd(30, 60));
-      denseTower(-25, -19, 11.5, 17, 30, 56); denseTower(18.5, 25, 16, 11.5, 32, 58);
+      building(-17.5, 17.5, 30, 30, rnd(38, 72));
+      denseTower(-23.5, -19.5, 18, 20, 30, 58); denseTower(19.5, 23.5, 20, 18, 32, 62);
       lanternLine(-14, 14, 16, -24, 10.6, 1.4, 7, false);
       lanternLine(-14, 20, 24, -14, 10.2, 1.3, 6, false);
       lanternLine(-12, 8, 22, -20, 9.8, 1.25, 6, false);
@@ -738,9 +927,9 @@ export function createChongqing(ctx) {
       drums(26, -24);
     } },
     esquina: { t: 'T', f() {
-      building(-21, 21, 22, 22, rnd(45, 85)); building(25, -25, 14, 14, rnd(20, 40));
-      denseTower(-24.5, -19, 12, 18, 34, 64); denseTower(19, 24.5, 18, 12, 34, 64);
-      ramp(-2, -22, -.3, 7, 8, 2.6); rail(corner(26)); lamp(-4, 2);
+      building(-15.0, 15.0, 35, 35, rnd(48, 85)); building(23.0, -23.0, 19, 19, rnd(24, 48));
+      denseTower(-23.5, -20.5, 18, 21, 34, 66); denseTower(20.5, 23.5, 21, 18, 34, 66);
+      ramp(-2, -22, -.3, 7, 8, 2.6); rail(corner(26)); lamp(6, -6);
       // Pasarela aérea diagonal / arco neón de esquina y guirnalda de farolillos entre las 2 torres
       const K = getK();
       const spanDiag = 42 * K;
@@ -757,12 +946,12 @@ export function createChongqing(ctx) {
       // Balaustradas rojas/doradas y luces rasantes en la terraza escalonada de la plaza
       deco(12.2, .26, .4, 0xc82e38, -14, 2.55, 12, 0, false);
       wbDeco(12.3, .18, 20.3, 0xffbe42, -14, 2.3, 2, 0);
-      building(-28.5, 4, 6, 30, rnd(25, 60)); building(4, 26.5, 40, 9, rnd(25, 60));
-      denseTower(25, -24.5, 13, 13, 30, 56); denseTower(-24.5, 25.5, 12, 11, 36, 66);
+      building(-26.8, -3, 13.2, 17, rnd(25, 60)); building(18.0, 23.5, 29, 18.4, rnd(30, 65));
+      denseTower(21.0, -21.0, 23, 23, 32, 62); denseTower(-22.5, 22.5, 20, 20, 36, 68);
       // Arco monumental Chongqing rojo y dorado enmarcando la plaza abierta + farolillos
       neonArch(10, 8, 13, 8.6, Math.PI / 4, 0xe82e3c, 0xffbe42);
       lanternLine(-24, 4, 4, 21, 11.6, 1.4, 6);
-      for (const [bx, bz] of [[2, -6], [14, -10], [18, 14]]) {
+      for (const [bx, bz] of [[2, -6], [10, -7], [18, 11]]) {
         decoR(.42, .65, .42, 0x2e3442, bx, .32, bz, 0, false);
         wbDecoR(.48, .28, .48, 0xffc450, bx, .52, bz, 0);
       }
@@ -1637,28 +1826,51 @@ export function createChongqing(ctx) {
       return true;
     };
 
-    // Recorrer manzanas perimetrales y bolsas despejadas del centro de Chongqing para densificar el skyline
+    // Recorrer manzanas perimetrales y bolsas despejadas del centro de Chongqing con variedad real de anchura (13.5..26 m)
     const skylineSpecs = [
-      // Bolsas perimetrales exteriores y esquinas de manzana (priorizando bordes del skyline)
-      { dx: -19.5, dz: -19.5, w: 10.5, d: 10.5 },
-      { dx:  19.5, dz: -19.5, w: 10.5, d: 10.5 },
-      { dx: -19.5, dz:  19.5, w: 10.5, d: 10.5 },
-      { dx:  19.5, dz:  19.5, w: 10.5, d: 10.5 },
-      { dx: -19.5, dz:   0.0, w: 10.0, d: 14.0 },
-      { dx:  19.5, dz:   0.0, w: 10.0, d: 14.0 },
-      { dx:   0.0, dz: -19.5, w: 14.0, d: 10.0 },
-      { dx:   0.0, dz:  19.5, w: 14.0, d: 10.0 },
-      { dx: -19.5, dz:  -9.5, w: 10.0, d: 11.5 },
-      { dx: -19.5, dz:   9.5, w: 10.0, d: 11.5 },
-      { dx:  19.5, dz:  -9.5, w: 10.0, d: 11.5 },
-      { dx:  19.5, dz:   9.5, w: 10.0, d: 11.5 },
-      { dx:  -9.5, dz:  19.5, w: 11.5, d: 10.0 },
-      { dx:   9.5, dz:  19.5, w: 11.5, d: 10.0 },
-      { dx:  -9.5, dz: -19.5, w: 11.5, d: 10.0 },
-      { dx:   9.5, dz: -19.5, w: 11.5, d: 10.0 },
+      // Super-megabloques corporativos (24..26 m) donde haya una esquina despejada
+      { dx: -13.2, dz: -13.2, w: 25.4, d: 25.4 },
+      { dx:  13.2, dz: -13.2, w: 25.4, d: 25.4 },
+      { dx: -13.2, dz:  13.2, w: 25.4, d: 25.4 },
+      { dx:  13.2, dz:  13.2, w: 25.4, d: 25.4 },
+      // Mega-torres corporativas muy anchas (19..23 m) donde haya bolsillo despejado
+      { dx: -14.8, dz: -14.8, w: 22.4, d: 22.4 },
+      { dx:  14.8, dz: -14.8, w: 22.4, d: 22.4 },
+      { dx: -14.8, dz:  14.8, w: 22.4, d: 22.4 },
+      { dx:  14.8, dz:  14.8, w: 22.4, d: 22.4 },
+      { dx: -16.0, dz: -16.0, w: 20.0, d: 19.0 },
+      { dx:  16.0, dz: -16.0, w: 19.0, d: 20.0 },
+      { dx: -16.0, dz:  16.0, w: 19.0, d: 20.0 },
+      { dx:  16.0, dz:  16.0, w: 20.0, d: 19.0 },
+      { dx: -17.0, dz:   0.0, w: 17.6, d: 22.0 },
+      { dx:  17.0, dz:   0.0, w: 17.6, d: 22.0 },
+      { dx:   0.0, dz: -17.0, w: 22.0, d: 17.6 },
+      { dx:   0.0, dz:  17.0, w: 22.0, d: 17.6 },
+      // Torres anchas intermedias (16..18 m)
+      { dx: -17.5, dz: -17.5, w: 17.0, d: 17.0 },
+      { dx:  17.5, dz: -17.5, w: 17.0, d: 17.0 },
+      { dx: -17.5, dz:  17.5, w: 17.0, d: 17.0 },
+      { dx:  17.5, dz:  17.5, w: 17.0, d: 17.0 },
+      { dx: -18.0, dz:   0.0, w: 15.5, d: 19.0 },
+      { dx:  18.0, dz:   0.0, w: 15.5, d: 19.0 },
+      { dx:   0.0, dz: -18.0, w: 19.0, d: 15.5 },
+      { dx:   0.0, dz:  18.0, w: 19.0, d: 15.5 },
+      // Torres cuadradotas estándar (13.5..14.5 m) para huecos perimetrales ajustados
+      { dx: -18.8, dz: -18.8, w: 14.2, d: 14.2 },
+      { dx:  18.8, dz: -18.8, w: 14.2, d: 14.2 },
+      { dx: -18.8, dz:  18.8, w: 14.2, d: 14.2 },
+      { dx:  18.8, dz:  18.8, w: 14.2, d: 14.2 },
+      { dx: -19.0, dz:  -9.5, w: 13.5, d: 14.5 },
+      { dx: -19.0, dz:   9.5, w: 13.5, d: 14.5 },
+      { dx:  19.0, dz:  -9.5, w: 13.5, d: 14.5 },
+      { dx:  19.0, dz:   9.5, w: 13.5, d: 14.5 },
+      { dx:  -9.5, dz:  19.0, w: 14.5, d: 13.5 },
+      { dx:   9.5, dz:  19.0, w: 14.5, d: 13.5 },
+      { dx:  -9.5, dz: -19.0, w: 14.5, d: 13.5 },
+      { dx:   9.5, dz: -19.0, w: 14.5, d: 13.5 },
     ];
     let addedSkyline = 0;
-    const MAX_SKYLINE = 36;
+    const MAX_SKYLINE = 44;
     for (const p of centroPieces) {
       if (addedSkyline >= MAX_SKYLINE) break;
       const [ci, cj] = p.cell;
@@ -1671,8 +1883,8 @@ export function createChongqing(ctx) {
         if (placedHere >= maxPerBlock || addedSkyline >= MAX_SKYLINE) break;
         const tx = p.cx + sp.dx, tz = p.cz + sp.dz;
         if (!canPlaceSkyTower(tx, tz, sp.w, sp.d)) continue;
-        const hLo = isOuter ? 42 : 30;
-        const hHi = isOuter ? 76 : 58;
+        const hLo = isOuter ? 42 : 26;
+        const hHi = isOuter ? 78 : 66;
         denseTower(tx, tz, sp.w, sp.d, hLo, hHi);
         placedHere++;
         addedSkyline++;
@@ -1718,7 +1930,7 @@ export function createChongqing(ctx) {
           // Inicio justo detrás del aro aéreo a r ≈ 26.2 m (totalmente fuera de la órbita imán) y y = 97.0 m
           const sx = hp.x + hUx * 1.2, sz = hp.z + hUz * 1.2, sy = 97.0;
           for (const rf of fx.rooftops) {
-            if (rf.h < 30 || rf.h > 62 || rf.hw < 2.6 || rf.hd < 2.6) continue;
+            if (rf.h < 46 || rf.h > 82 || rf.hw < 2.6 || rf.hd < 2.6) continue;
             if (districtOf(rf.x, rf.z) !== 'centro') continue;
             const dist = Math.hypot(rf.x - AM.x, rf.z - AM.z);
             if (dist < dMin || dist > dMax) continue;
@@ -1754,7 +1966,7 @@ export function createChongqing(ctx) {
 
             if (!zipPathClear(pts, rf)) continue;
 
-            const score = align * 35 - Math.abs(dist - 82) * 0.25 + (rf.hw + rf.hd) * 1.4 - Math.abs(rf.h - 46) * 0.25;
+            const score = align * 35 - Math.abs(dist - 82) * 0.25 + (rf.hw + rf.hd) * 1.4 - Math.abs(rf.h - 62) * 0.25;
             if (!best || score > best.score) best = { hp, rf, pts, ux, uz, sx, sz, sy, ex, ez, ey, score };
           }
         }
