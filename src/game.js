@@ -34,18 +34,23 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 // ---------- render retro, cielo, materiales y estilos de luz (src/render.js) ----------
 const canvas = document.getElementById('c');
-const RND = createRender({ canvas, onBeforeRender: () => skFlush(), getRace: () => RACE, onFiltSfx: () => AU.sfx('ui', 'click') });
+let envTick = null;
+const RND = createRender({ canvas, onBeforeRender: () => { skFlush(); envTick?.(); }, getRace: () => RACE, onFiltSfx: () => AU.sfx('ui', 'click') });
 const { gl, scene, camera, post, present, resize, toggleLines, IS_TOUCH, SUN_DIR, HORIZON, grad, BOX, HULL, RAILM, mat, glow, part, sky, sun, rim, hemi, LOOKS, NLOOK, DEF_LOOK, setLook, lookCtl, raceLook, homeLook, filtLook, nextFilt, resetFilt } = RND;
 
-// ---------- suelo ----------
-const TN = 32, td = new Uint8Array(TN * TN * 4);
+// ---------- suelo: losas de hormigón urbanas alineadas con la cuadrícula de 80 m ----------
+const TN = 128, td = new Uint8Array(TN * TN * 4);
 for (let y = 0; y < TN; y++) for (let x = 0; x < TN; x++) {
-  const tile = ((x >> 3) * 7 + (y >> 3) * 13) % 5, seam = (x & 7) === 0 || (y & 7) === 0;
-  let v = 138 + tile * 4 + (Math.random() * 6 | 0); if (seam) v -= 18;
-  const i = (y * TN + x) * 4; td[i] = v; td[i + 1] = v; td[i + 2] = v + 8; td[i + 3] = 255;
+  const gx = x >> 4, gy = y >> 4, tile = (gx * 7 + gy * 13) % 5;
+  const seam = (x & 15) === 0 || (y & 15) === 0, sub = (x & 7) === 0 || (y & 7) === 0;
+  const h = (((x * 374761393) ^ (y * 668265263)) >>> 0) % 9;
+  let v = 148 + tile * 3 + (h < 2 ? -4 : h > 7 ? 4 : 0);
+  if (sub) v -= 7;
+  if (seam) v -= 15;
+  const i = (y * TN + x) * 4; td[i] = v; td[i + 1] = v + 1; td[i + 2] = v + 7; td[i + 3] = 255;
 }
 const gtex = new THREE.DataTexture(td, TN, TN); gtex.wrapS = gtex.wrapT = THREE.RepeatWrapping;
-gtex.magFilter = THREE.NearestFilter; gtex.minFilter = THREE.NearestMipmapNearestFilter; gtex.generateMipmaps = true; gtex.repeat.set(70, 70); gtex.needsUpdate = true;
+gtex.magFilter = THREE.NearestFilter; gtex.minFilter = THREE.NearestMipmapNearestFilter; gtex.generateMipmaps = true; gtex.repeat.set(56, 56); gtex.needsUpdate = true;
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(2240, 2240), new THREE.MeshToonMaterial({ map: gtex, gradientMap: grad }));
 ground.rotation.x = -Math.PI / 2; scene.add(ground);
 let world = new THREE.Group(); scene.add(world);
@@ -221,27 +226,83 @@ const BWALL = (() => {
   scene.add(g); HOLO_M = m; return u;
 })();
 const nB0 = boxes.length; const CITY = buildCity({ world, scene, boxes, surfs, rails, grad, railPath, arcPts, ring: RING, railNear, seedAt }); seedAt('g:city'); RND.setWin(CITY.win); for (let i = nB0; i < boxes.length; i++) boxes[i].st = 1;   // st: caja del lote estático del mapa (la destrucción masiva sabe agujerearla)
-// rayas de calle discontinuas (pintura en el suelo de las calles)
-const dashes = []; for (const c of [-200, -120, -40, 40, 120, 200]) for (let t = -268; t < 268; t += 7) { dashes.push([c, t, 0]); dashes.push([t, c, 1]); }
+// rayas de calle discontinuas (evitan los pasos de cebra de cada cruce)
+const ST_CS = [-200, -120, -40, 40, 120, 200];
+const dashes = []; for (const c of ST_CS) for (let t = -268; t < 268; t += 7) {
+  if (ST_CS.some(o => Math.abs(t - o) < 15.5)) continue;
+  dashes.push([c, t, 0]); dashes.push([t, c, 1]);
+}
 const dashM = new THREE.InstancedMesh(BOX, mat(0xe8dca0), dashes.length);
 { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
   dashes.forEach(([a, b, k], i) => { p.set(a, .02, b); q.setFromEuler(new THREE.Euler(0, k ? Math.PI / 2 : 0, 0)); s.set(.35, .04, 3); dashM.setMatrixAt(i, m.compose(p, q, s)); }); }
 world.add(dashM);
-// carreteras asfaltadas por donde va el tráfico (negras, con líneas blancas): anillo exterior de doble sentido y anillo interior de un sentido
-for (const [hc, R, W, two] of [[203, 13, 14, true], [113, 9, 8, false]]) {
-  const strip = (h, r, w, y, c, dash) => { const P = ringPath(h, 1, r); if (!dash) for (const g of P.segs) part(world, w, .02, g.len + .3, c, g.ax + g.dx * g.len / 2, y, g.az + g.dz * g.len / 2, false).rotation.y = Math.atan2(g.dx, g.dz);
-    else for (let s0 = 0; s0 < P.len; s0 += 6) { const q = pathAt(P, s0); part(world, w, .02, 3, c, q.x, y, q.z, false).rotation.y = q.yaw; } };
-  strip(hc, R, W, .05, 0x2a2c33);                                                            // asfalto (tapa las rayas amarillas de la calle)
-  for (const k of [-1, 1]) strip(hc + k * (W / 2 - .5), R + k * (W / 2 - .5), .25, .065, 0xf4f4f0);   // bordes
-  if (two) strip(hc, R, .25, .065, 0xf4f4f0, true);                                            // línea central discontinua
+// carreteras asfaltadas por donde va el tráfico (cintas continuas sin picos en las curvas): anillo exterior e interior
+{
+  const roadRibbon = (h, r, w, y, c) => {
+    const P = ringPath(h, 1, r), segs = P.segs, n = segs.length;
+    const pos = new Float32Array((n + 1) * 6), nor = new Float32Array((n + 1) * 6), idx = new Uint16Array(n * 6);
+    for (let i = 0; i <= n; i++) {
+      const a = segs[(i - 1 + n) % n], b = segs[i % n];
+      const n1x = -a.dz, n1z = a.dx, n2x = -b.dz, n2z = b.dx;
+      let mx = n1x + n2x, mz = n1z + n2z; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
+      const sc = Math.min(1.5, 1 / Math.max(.5, mx * n2x + mz * n2z)) * (w / 2);
+      const px = b.ax, pz = b.az, o = i * 6;
+      pos[o] = px - mx * sc; pos[o + 1] = y; pos[o + 2] = pz - mz * sc;
+      pos[o + 3] = px + mx * sc; pos[o + 4] = y; pos[o + 5] = pz + mz * sc;
+      nor[o + 1] = nor[o + 4] = 1;
+      if (i < n) { const j = i * 6, v = i * 2; idx[j] = v; idx[j + 1] = v + 1; idx[j + 2] = v + 2; idx[j + 3] = v + 1; idx[j + 4] = v + 3; idx[j + 5] = v + 2; }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    const mesh = new THREE.Mesh(geo, mat(c)); mesh.userData.dyn = true; world.add(mesh);
+  };
+  for (const [hc, R, W, two] of [[203, 13, 14, true], [113, 9, 8, false]]) {
+    roadRibbon(hc, R, W + 1.4, .035, 0xb8bcc6);                                                 // bordillo/arcén continuo
+    roadRibbon(hc, R, W, .052, 0x2a2c33);                                                       // asfalto continuo sin cortes en curva
+    for (const k of [-1, 1]) roadRibbon(hc + k * (W / 2 - .5), R + k * (W / 2 - .5), .26, .068, 0xf4f4f0);   // bordes blancos
+    if (two) { const P = ringPath(hc, 1, R); for (let s0 = 0; s0 < P.len; s0 += 6) { const q = pathAt(P, s0); part(world, .25, .012, 3, 0xf4f4f0, q.x, .068, q.z, false).rotation.y = q.yaw; } }
+  }
 }
 buildRails();
-// silueta lejana
+// silueta lejana escalonada: torres con retranqueo, bandas atmosféricas de ventanas y balizas rojas en las agujas
 for (let i = 0; i < 90; i++) {
   const a = i / 90 * TAU + rnd(-.03, .03), r = rnd(420, 540); if (Math.sin(a) < -.45) continue;   // al sur está el mar del puerto
-  const w = rnd(18, 40), h = rnd(40, 130), v = rnd(.68, .8);
-  const b = part(world, w, h, rnd(18, 40), new THREE.Color(v, v + .02, v + .07).getHex(), Math.cos(a) * r, h / 2, Math.sin(a) * r); b.rotation.y = -a;
+  const w = rnd(18, 40), h = rnd(40, 130), v = rnd(.68, .8), d = rnd(18, 40);
+  const g = new THREE.Group(); g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); g.rotation.y = -a; world.add(g);
+  const c1 = new THREE.Color(v, v + .02, v + .07).getHex(), c2 = new THREE.Color(v * .84, v * .87, v * .94).getHex();
+  const h1 = h * (.58 + (i % 3) * .1);
+  part(g, w, h1, d, c1, 0, h1 / 2, 0);
+  for (let y = 12; y < h1 - 6; y += 11) part(g, w + .3, 3.2, d + .3, c2, 0, y, 0, false);
+  if (h > 62) {
+    const w2 = w * .68, d2 = d * .68, h2 = h - h1;
+    part(g, w2, h2, d2, new THREE.Color(Math.min(1, v + .05), Math.min(1, v + .07), Math.min(1, v + .11)).getHex(), 0, h1 + h2 / 2, 0);
+    for (let y = h1 + 8; y < h - 5; y += 10) part(g, w2 + .3, 2.8, d2 + .3, c2, 0, y, 0, false);
+    if (h > 92) {
+      part(g, 1.4, 18, 1.4, c2, 0, h + 9, 0, false);
+      part(g, 2.2, 2.2, 2.2, 0, 0, h + 18.5, 0, false, glow(0xff4050));                        // baliza roja en los picos altos
+    }
+  }
 }
+// nubes vóxel estilizadas flotando sobre la ciudad (ocultas en el minimapa aéreo)
+const CLOUDS = (() => {
+  const g = new THREE.Group(); g.userData.dyn = true; g.userData.noMini = true; world.add(g);
+  const rng = seeded(88421), topM = new THREE.MeshBasicMaterial({ color: 0xf6f8fc, fog: true }), botM = new THREE.MeshBasicMaterial({ color: 0xd0dced, fog: true });
+  const list = [];
+  for (let i = 0; i < 20; i++) {
+    const cg = new THREE.Group(); cg.userData.dyn = true; cg.userData.noMini = true;
+    const w = 26 + rng() * 32, d = 14 + rng() * 18, h = 5 + rng() * 4;
+    part(cg, w, h * .55, d, 0, 0, 0, 0, false, botM);
+    part(cg, w * .72, h * .8, d * .78, 0, -w * .1, h * .55, 0, false, topM);
+    part(cg, w * .48, h * .95, d * .64, 0, w * .18, h * .75, d * .08, false, topM);
+    part(cg, w * .38, h * .65, d * .55, 0, -w * .28, h * .38, -d * .1, false, topM);
+    bake(cg, { geo: BOX });
+    cg.position.set((rng() - .5) * 900, 145 + rng() * 65, (rng() - .5) * 900);
+    g.add(cg); list.push({ cg, v: 2.2 + rng() * 2.8 });
+  }
+  return { g, list, topM, botM };
+})();
 // conos
 const cones = [];
 function cone(x, z) {
@@ -302,9 +363,18 @@ const BENDS = CITY.anchors.filter(a => a.type === 'bend').map(a => {
     const face = f => { const lx = sd * (f + back) / 2; box.x = a.cx + lx * a.c; box.z = a.cz - lx * a.s; box.hw = (a.odd ? Wl : back - f) / 2; box.hd = (a.odd ? back - f : Wl) / 2; };
     face(dm);   // doblado, la pared retrocede 3 m: el coche llega al labio del tubo sin chocar
     const up = new THREE.Group(); up.position.set(sd * dm, Hc, 0); g.add(up);
-    part(up, back - dm, Hb - Hc, Wl, col, sd * (back - dm) / 2, (Hb - Hc) / 2, 0);
-    for (let y = 4; y < Hb - Hc - 3; y += 4.5) part(up, back - dm + .12, 1.4, Wl + .12, 0x3a4a6a, sd * (back - dm) / 2, y, 0, false);
-    part(up, (back - dm) * .5, 2.4, Wl * .4, 0x7e828e, sd * (back - dm) * .5, Hb - Hc + 1.2, 0);
+    const uw = back - dm, uh = Hb - Hc;
+    part(up, uw, uh, Wl, col, sd * uw / 2, uh / 2, 0);
+    for (let y = 4; y < uh - 3; y += 4.5) {
+      part(up, uw + .12, 1.5, Wl + .12, 0x2c4866, sd * uw / 2, y, 0, false);
+      part(up, uw + .18, 1.0, 4.2, 0x86cae6, sd * uw / 2, y + .06, ((y * 3) % 28) - 14, false);   // reflejo en cristal
+    }
+    for (const sz of [-Wl / 2 + .4, -12, 0, 12, Wl / 2 - .4]) part(up, uw + .24, uh, .55, si ? 0x8c8880 : 0x7e8492, sd * uw / 2, uh / 2, sz, false);   // pilastras y parteluces
+    part(up, uw + .4, .45, Wl + .4, 0x747886, sd * uw / 2, uh - .2, 0, false);                    // cornisa
+    part(up, uw * .5, 2.8, Wl * .4, 0x7e828e, sd * uw * .5, uh + 1.4, 0);
+    part(up, 2, 1.2, 2.4, 0xc4c8d0, sd * uw * .5, uh + .6, Wl * .28);                             // climatizador
+    part(up, .35, 8, .35, 0x6a7080, sd * uw * .5, uh + 6.8, 0, false);
+    part(up, .5, .5, .5, 0, sd * uw * .5, uh + 11, 0, false, glow(0xff3040));                     // baliza roja
     part(up, .5, .4, Wl + .1, RAIL, sd * .25, .2, 0, false);
     const slabs = [];
     for (let k = 0; k < N; k++) {
@@ -504,6 +574,14 @@ const poolSync = () => { const m = new THREE.Matrix4(); LAMPS.forEach((o, i) => 
 poolSync();
 const poolStep = () => { if (pools.visible && LAMPS.some(o => o._pb !== o.broken)) poolSync(); };   // farola rota = sin charco
 let LIGHT_C = null, POP_ON = false; const _tint = new THREE.Color();   // último estilo de luces (para repintar al cambiar los faros en el taller)
+let _envT = performance.now() / 1000;
+envTick = () => {
+  const now = performance.now() / 1000, dt = Math.min(.05, Math.max(0, now - _envT)); _envT = now;
+  const wu = CITY.water?.userData?.u;
+  if (wu) wu.uTime.value = now;
+  if (CLOUDS && cityWorld.visible) for (const cl of CLOUDS.list) { cl.cg.position.x += cl.v * dt; if (cl.cg.position.x > 470) cl.cg.position.x = -470; }
+};
+const _wSky = new THREE.Color(), _wSun = new THREE.Color();
 const applyLights = c => {
   const h = c.head[1]; LIGHT_C = c; POP_ON = h > 0; _tint.setHex(CAR.headTint);   // faros escamoteables: arriba cuando lucen
   headL.color.setHex(c.head[0]).multiply(_tint); headL.intensity = h;
@@ -511,6 +589,26 @@ const applyLights = c => {
   TAIL_REST = h > 0 ? 0xc81e30 : 0x9a1a28; if (tailM.color.getHex() !== TAIL_BRK) tailM.color.setHex(TAIL_REST);
   CITY.M.lamp.color.setScalar(.72 + .28 * c.lamp);   // bombilla apagada = amarillo mate
   poolM.opacity = .42 * c.lamp; pools.visible = c.lamp > 0; if (pools.visible) poolSync();
+  // mar animado y nubes adaptados a la hora del día / estilo activo
+  const wu = CITY.water?.userData?.u;
+  if (wu) {
+    wu.uFogColor.value.setHex(c.fog[0]); wu.uFogNear.value = c.fog[1]; wu.uFogFar.value = c.fog[2];
+    const night = c.win ? 1 : 0;
+    _wSky.setRGB(...c.sky[1]); _wSun.setRGB(...c.sky[3]);
+    if (night) {
+      wu.uDeep.value.setHex(0x0c1a34); wu.uMid.value.setHex(0x162c52); wu.uLight.value.setHex(0x284c7c); wu.uFoam.value.setHex(0x7ac8e8);
+    } else {
+      wu.uDeep.value.setHex(0x1d5b8e).lerp(_wSky, .18);
+      wu.uMid.value.setHex(0x2d7cb0).lerp(_wSky, .22);
+      wu.uLight.value.setHex(0x54a8d6).lerp(_wSun, .2);
+      wu.uFoam.value.setHex(0xe2f6ff).lerp(_wSun, .25);
+    }
+  }
+  if (CLOUDS) {
+    const night = c.win ? 1 : 0;
+    CLOUDS.topM.color.setRGB(...c.sky[0]).lerp(_wSun.setRGB(...c.sky[3]), night ? .12 : .55).multiplyScalar(night ? .52 : 1.02);
+    CLOUDS.botM.color.setRGB(...c.sky[1]).lerp(CLOUDS.topM.color, .35).multiplyScalar(night ? .45 : .92);
+  }
 };
 RND.setLights(applyLights);
 setLook(RND.getLook());
@@ -1127,10 +1225,21 @@ const CWALL = (() => {
   for (let i = 0; i < cl.length; i++) { const a = cl[Math.max(0, i - 1)], b = cl[Math.min(cl.length - 1, i + 1)], d = Math.hypot(b.x - a.x, b.z - a.z) || 1; cl[i].dx = (b.x - a.x) / d; cl[i].dz = (b.z - a.z) / d; cl[i].y = 0; }
   // en sentido horario visto desde arriba (oeste → norte → este) la izquierda (-dz, dx) mira hacia fuera: el coche va a la derecha (off < 0)
   for (let i = 0; i < cl.length; i += 2) {
-    const p = cl[i], yaw = Math.atan2(p.dx, p.dz), x = p.x - p.dz * .1, z = p.z + p.dx * .1;
-    const o = part(world, .8, 5, 2.3, (i >> 2) % 2 ? 0xd83a4a : 0xf4f4e8, x, 2.5, z, false); o.rotation.y = yaw;
-    const h = part(world, .89, 5.09, 2.39, 0, x, 2.5, z, false, HULL); h.rotation.y = yaw;
-    const g = part(world, .9, .16, 2.3, 0, x, 4.98, z, false, glow(0xf2c230)); g.rotation.y = yaw;
+    const p = cl[i], yaw = Math.atan2(p.dx, p.dz), x = p.x - p.dz * .1, z = p.z + p.dx * .1, red = (i >> 2) % 2, eps = red ? .015 : 0;
+    const o = part(world, .8 + eps, 5, 2.15, red ? 0xd83a4a : 0xf4f4e8, x, 2.5, z, false); o.rotation.y = yaw;
+    const h = part(world, .89 + eps, 5.09, 2.24, 0, x, 2.5, z, false, HULL); h.rotation.y = yaw;
+    const b = part(world, .92 + eps, .55, 2.18, 0x585c6a, x, .28, z, false); b.rotation.y = yaw;     // zócalo de hormigón
+    const g = part(world, .9 + eps, .16, 2.18, 0, x, 4.98, z, false, glow(0xf2c230)); g.rotation.y = yaw;
+    // mástiles con focos de estadio por detrás del muro (hacia fuera: nunca estorban al wallride)
+    if (i % 48 === 12) {
+      const fx = p.x - p.dz * 2.0, fz = p.z + p.dx * 2.0;
+      const fg = new THREE.Group(); fg.position.set(fx, 0, fz); fg.rotation.y = yaw; world.add(fg);
+      part(fg, .55, 11.5, .55, 0x383c48, 0, 5.75, 0);
+      part(fg, .9, .7, .9, 0x505666, 0, .35, 0, false);
+      part(fg, 1.8, .35, .45, 0x2c303a, .65, 11.4, 0, false);
+      part(fg, .65, .75, 2.4, 0x2c303a, 1.35, 11.3, 0);
+      part(fg, .18, .55, 2.1, 0, 1.72, 11.3, 0, false, glow(0xfff0c4));
+    }
   }
   const src = { cl, closed: false, off: -1.3, wsd: 1, ok: i => i > 1 && i < cl.length - 2, y: () => 0 };
   return { cl, src, W };
@@ -2358,12 +2467,57 @@ function audioFrame(dt) {
 var EX = null;
 // cartel rompible en el aire (los de la ciudad y los del aeropuerto): p = { x, y, z, yaw, sc?, col?, ci? }
 const SIGN_SC = [[0xd83a4a, 0xf4f4e8], [0x3a8ae8, 0xf2c230], [0x5ad06a, 0x0f0f1b], [0xe86a8a, 0xf4f4e8], [0xf2c230, 0x0f0f1b]];
+const SIGN_ADS = [
+  ['DRIFT FLIP', 'ドリフト・フリップ', '#d83a4a', '#f4f4e8', '#f2c230'],
+  ['TURBO 99', 'スーパーブースト', '#2570d8', '#f2c230', '#ffffff'],
+  ['TOUGE APEX', '峠ドリフト', '#38b860', '#0f0f1b', '#f4f4e8'],
+  ['RAMEN GO!', 'ラーメン横丁', '#e45a84', '#f8f4ec', '#0f0f1b'],
+  ['MEGA GRIND', 'メガグラインド', '#f2c230', '#0f0f1b', '#d83a4a'],
+];
+const SIGN_MATS = SIGN_ADS.map(([t1, t2, bg, fg, ac], idx) => {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+  const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.NoColorSpace;
+  const draw = () => {
+    const x = cv.getContext('2d');
+    x.fillStyle = bg; x.fillRect(0, 0, 256, 128);
+    // franjas diagonales estilo póster arcade japonés
+    x.fillStyle = ac; x.globalAlpha = .28;
+    for (let i = -2; i < 6; i++) { x.beginPath(); x.moveTo(i * 64, 0); x.lineTo(i * 64 + 26, 0); x.lineTo(i * 64 - 18, 128); x.lineTo(i * 64 - 44, 128); x.fill(); }
+    x.globalAlpha = 1;
+    // marco de tinta y banda inferior de contraste
+    x.strokeStyle = '#0f0f1b'; x.lineWidth = 8; x.strokeRect(4, 4, 248, 120);
+    x.fillStyle = idx === 2 || idx === 4 ? '#0f0f1b' : '#0f0f1b';
+    x.fillRect(10, 82, 236, 36);
+    x.fillStyle = ac; x.fillRect(10, 12, 236, 8);
+    // titular grande y subtítulo en katakana
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = "34px 'Dela Gothic One', sans-serif";
+    x.fillStyle = '#0f0f1b'; x.fillText(t1, 131, 55);
+    x.fillStyle = fg; x.fillText(t1, 128, 52);
+    x.font = "18px 'Dela Gothic One', sans-serif";
+    x.fillStyle = idx === 1 || idx === 4 ? '#f2c230' : '#f4f4e8';
+    x.fillText(t2, 128, 100);
+    tex.needsUpdate = true;
+  };
+  draw(); document.fonts?.ready.then(draw);
+  return new THREE.MeshBasicMaterial({ map: tex });
+});
 function makeSign(p, i, grp) {
   const k = p.sc || 1, ci = p.col ?? p.ci ?? i % SIGN_SC.length, g = new THREE.Group(), [c1, c2] = SIGN_SC[ci], gh = groundH(p.x, p.z, p.y), ph = p.y - gh - 1.2 * k;
-  part(g, 4.6 * k, 2.4 * k, .25 * k, c1, 0, 0, 0); part(g, 4.0 * k, .45 * k, .28 * k, c2, 0, .35 * k, 0, false); part(g, 2.6 * k, .3 * k, .28 * k, c2, 0, -.4 * k, 0, false);
-  for (const x of [-1.9 * k, 1.9 * k]) part(g, .16 * k, ph, .16 * k, 0x6a6a78, x, -1.2 * k - ph / 2, 0);
+  part(g, 4.6 * k, 2.4 * k, .25 * k, c1, 0, 0, 0);
+  part(g, 4.78 * k, .18 * k, .34 * k, 0x262834, 0, 1.26 * k, 0, false);                             // marco superior
+  part(g, 4.78 * k, .18 * k, .34 * k, 0x262834, 0, -1.26 * k, 0, false);                            // marco inferior
+  for (const sx of [-1.4 * k, 1.4 * k]) {                                                           // focos superiores
+    part(g, .32 * k, .16 * k, .65 * k, 0x262834, sx, 1.42 * k, .22 * k, false);
+    part(g, .26 * k, .12 * k, .2 * k, 0xfff0b8, sx, 1.32 * k, .48 * k, false, glow(0xfff0b8));
+  }
+  for (const x of [-1.9 * k, 1.9 * k]) part(g, .18 * k, ph, .18 * k, 0x525666, x, -1.2 * k - ph / 2, 0);
   g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw; g.userData.dyn = true; grp.add(g);
-  return { ...p, sc: k, ci, g, cols: [c1, c2], broken: false, t: 0, parts: partsOfGroup(g, HULL) };   // parts: sus cajas, para partirlo en placas al romperlo
+  const parts = partsOfGroup(g, HULL);   // sus cajas, para partirlo en placas al romperlo
+  // póster gráfico en ambas caras (añadido tras leer parts para que al romperse vuelen las placas vóxel limpias)
+  const sm = SIGN_MATS[ci % SIGN_MATS.length], geo = new THREE.PlaneGeometry(4.46 * k, 2.26 * k);
+  for (const sd of [1, -1]) { const pl = new THREE.Mesh(geo, sm); pl.position.z = sd * (.14 * k); if (sd < 0) pl.rotation.y = Math.PI; g.add(pl); }
+  return { ...p, sc: k, ci, g, cols: [c1, c2], broken: false, t: 0, parts };
 }
 // ================= LOCURAS 2 (src/locuras2.js): puente levadizo, ballena, dirigible, monorraíl, torre giratoria y barrio pinball =================
 seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors: CITY.anchors, addCombo, showTrick, pop,
