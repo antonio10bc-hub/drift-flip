@@ -231,8 +231,10 @@ const nB0 = boxes.length; const CITY = buildCity({ world, scene, boxes, surfs, r
 const ST_CS = [-200, -120, -40, 40, 120, 200];
 const dashes = []; for (const c of ST_CS) for (let t = -268; t < 268; t += 7) {
   if (ST_CS.some(o => Math.abs(t - o) < 15.5)) continue;
-  if (t >= -206) dashes.push([c, t, 0]);                                                            // no invadir la explanada continua del puerto
-  dashes.push([t, c, 1]);
+  const inParkV = Math.abs(c) < 107 && Math.abs(t) < 107, inParkH = Math.abs(t) < 107 && Math.abs(c) < 107;
+  const inIndV = c > 130 && t > 130, inIndH = t > 130 && c > 130;
+  if (t >= -206 && !inParkV && !inIndV) dashes.push([c, t, 0]);                                     // no invadir suelos unificados (puerto, parque, polígono)
+  if (!inParkH && !inIndH) dashes.push([t, c, 1]);
 }
 const dashM = new THREE.InstancedMesh(BOX, mat(0xe8dca0), dashes.length);
 { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
@@ -2531,7 +2533,7 @@ function makeSign(p, i, grp) {
 // ================= LOCURAS 2 (src/locuras2.js): puente levadizo, ballena, dirigible, monorraíl, torre giratoria y barrio pinball =================
 seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors: CITY.anchors, addCombo, showTrick, pop,
   sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S, waterMat: CITY.water.material });
-CITYFX = createCityFx({ world: cityWorld, fx: CITY.fx, skyBeacons, stadiumMasts: CWALL.stadiumMasts, LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), fmt });
+CITYFX = createCityFx({ world: cityWorld, fx: CITY.fx, skyBeacons, stadiumMasts: CWALL.stadiumMasts, LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), fmt, waterMat: CITY.water.material });
 if (LIGHT_C) CITYFX.setNight(clamp(Math.max(LIGHT_C.lamp || 0, (LIGHT_C.head?.[1] || 0) / 2), 0, 1));
 const inWater = (x, z) => MODES.active().waterAt(x, z);   // mar y canal del puerto · agua de los circuitos
 function extrasReset() { if (!EX) return; for (const s of [...EX.signs, ...AIR.signs]) if (s.broken) { s.broken = false; s.g.visible = true; } }

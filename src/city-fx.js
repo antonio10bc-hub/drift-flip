@@ -9,7 +9,7 @@ import * as THREE from 'three';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
-export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx, fmt }) {
+export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx, fmt, waterMat }) {
   const root = new THREE.Group();
   root.userData.dyn = true;
   root.userData.noMini = true;
@@ -145,6 +145,29 @@ export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LO
     return im;
   })() : null;
 
+  // ==================== 2b. SEMÁFOROS ANIMADOS (1 InstancedMesh: verde → ámbar → rojo) ====================
+  const tLights = fx.trafficLights || [];
+  const tlMesh = tLights.length ? (() => {
+    const m = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+    const im = new THREE.InstancedMesh(BOX, m, tLights.length);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    im.setColorAt(0, new THREE.Color(0x30e86a));
+    im.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    im.frustumCulled = false;
+    im.userData.noMini = true;
+    root.add(im);
+    return im;
+  })() : null;
+
+  // ==================== 2c. ESTANQUE ANIMADO DEL GRAN PARQUE CENTRAL ====================
+  if (fx.parkPond && waterMat) {
+    const pp = fx.parkPond;
+    const pond = new THREE.Mesh(new THREE.PlaneGeometry(pp.w, pp.d), waterMat);
+    pond.rotation.x = -Math.PI / 2;
+    pond.position.set(pp.x, .24, pp.z);
+    pond.userData.dyn = true;
+    world.add(pond);
+  }
   // ==================== 3. BOYAS DEL PUERTO ANIMADAS CON BALANCEO Y LUZ ====================
   const buoys = (fx.buoys || []).map(([bx, bz, bc], idx) => {
     const g = new THREE.Group();
@@ -425,6 +448,26 @@ export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LO
       beaconMesh.instanceColor.needsUpdate = true;
     }
 
+    // 1b. Semáforos ciclando verde → ámbar → rojo según fase
+    if (tlMesh) {
+      const cyc = now % 14;
+      for (let i = 0; i < tLights.length; i++) {
+        const [x, y, z, ph] = tLights[i];
+        const t = (cyc + (ph ? 7 : 0)) % 14;
+        const isGreen = t < 5.5, isAmber = t >= 5.5 && t < 7.0;
+        const dy = isGreen ? -.42 : isAmber ? 0 : .42;
+        _p.set(x, y + dy, z);
+        _sc.set(.44, .34, .44);
+        tlMesh.setMatrixAt(i, _m.compose(_p, _q, _sc));
+        if (isGreen) _col.setHex(0x32f078);
+        else if (isAmber) _col.setHex(0xffb824);
+        else _col.setHex(0xff2a3c);
+        tlMesh.setColorAt(i, _col);
+      }
+      tlMesh.instanceMatrix.needsUpdate = true;
+      tlMesh.instanceColor.needsUpdate = true;
+    }
+
     // 2. Boyas balanceándose en el puerto con luz parpadeante
     for (const b of buoys) {
       b.g.position.y = Math.sin(now * 2.0 + b.ph) * .22;
@@ -549,6 +592,13 @@ export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LO
           V(fx0 + rnd(-1.4, 1.4), fy0, fz0 + rnd(-1.4, 1.4)),
           V(rnd(-1.5, 1.5), rnd(3.5, 6.5), rnd(-1.5, 1.5)),
           rnd(.7, 1.3), rnd(.16, .28), { basic: true, drag: .5, amb: true });
+      }
+      for (const [sx0, sy0, sz0] of (fx.steam || [])) {
+        if (Math.hypot(sx0 - refX, sz0 - refZ) > 110 || Math.random() > .65) continue;
+        spawn(0xf4f6fc,
+          V(sx0 + rnd(-.4, .4), sy0, sz0 + rnd(-.4, .4)),
+          V(rnd(-.4, .6), rnd(1.8, 3.0), rnd(-.4, .4)),
+          rnd(1.3, 2.0), rnd(.32, .54), { grow: true, drag: .6, amb: true });
       }
     }
 

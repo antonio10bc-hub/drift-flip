@@ -2,6 +2,9 @@
 // Todo el decorado estático se fusiona en pocas mallas (color por vértice) para no disparar las llamadas de dibujo.
 import * as THREE from 'three';
 import { Batch, makeBrkApi, createRng } from './map-kit.js';
+import { createPark } from './city-park.js';
+import { createIndustrial } from './city-industrial.js';
+import { createChongqing } from './city-chongqing.js';
 export { Batch };
 
 const TAU = Math.PI * 2, rnd = (a = 0, b = 1) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -51,7 +54,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     lamp: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, fog: false }),   // bombillas de farola: el estilo las apaga (de día) o las enciende
   };
   const B = new Batch(), BR = new Batch(), WB = new Batch(), list = [], anchors = [], cones = [];
-  const fx = { chimneys: [], furnaces: [], fountains: [], sakuras: [], screens: [], beacons: [], buoys: [], plazas: [], lighthouse: null, portFloods: [] };
+  const fx = { chimneys: [], furnaces: [], fountains: [], sakuras: [], screens: [], beacons: [], buoys: [], plazas: [], lighthouse: null, portFloods: [], steam: [], trafficLights: [], parkPond: null };
   // ---- transformación local → mundo de la celda actual (escala K, desplazamiento j, giro en múltiplos de 90° y espejo en x) ----
   let T, K = K0;
   const setT = (cx, cz, rho, m, k = K0, j = JIT) => { K = k; T = { cx, cz, rho, m, c: Math.cos(rho), s: Math.sin(rho), odd: Math.round(rho / (Math.PI / 2)) & 1, jx: rnd(-j, j), jz: rnd(-j, j) }; };
@@ -221,188 +224,6 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       }
     }
   };
-  const building = (x, z, w, d, h) => {
-    pick(BCOL); const h1 = h * rnd(.45, .75);
-    const [BX, BZ] = W(x, z);
-    const R = rngOf(BX, BZ, h);
-    const th = R.pick(BTHEME);
-    const W1 = w * K, D1 = d * K;
-    const plinthC = shade(th.trim, .76), roofDeckC = shade(th.trim, .62), mullionsC = th.style === 'glass' ? th.trim : shade(th.body, .88);
-
-    // ---- cuerpo base ----
-    solid(w, h1, d, th.body, x, z);
-    // sombra de contacto y zócalo para asentar el edificio en la acera
-    decoR(W1 + .9, .03, D1 + .9, 0x4e5260, x, .025, z, 0, false);
-    decoR(W1 + .26, .62, D1 + .26, plinthC, x, .31, z, 0, false);
-    decoR(W1 + .42, .38, D1 + .42, th.trim, x, 4.25, z, 0, false);   // imposta de planta baja
-
-    // escaparates y portales en planta baja (rasantes ≤0,24 m para no estorbar el wallride)
-    const shopC = R.pick(SIGN_COLS);
-    for (const [fx, fz, len, ax] of [[0, d / 2, w, 1], [0, -d / 2, w, 1], [w / 2, 0, d, 0], [-w / 2, 0, d, 0]]) {
-      const L = len * K; if (L < 5.5) continue;
-      const bays = Math.max(1, Math.min(4, Math.floor((L - 1.6) / 5.2)));
-      const bayW = (L - 1.8) / bays;
-      for (let i = 0; i < bays; i++) {
-        const u = ((i + .5) / bays - .5) * (L - 1.8) / K;
-        const pW = bayW - .95; if (pW < 1.6) continue;
-        const ox1 = ax ? x + u : x + fx + Math.sign(fx) * (.07 / K), oz1 = ax ? z + fz + Math.sign(fz) * (.07 / K) : z + u;
-        decoR(ax ? pW : .08, 2.5, ax ? .08 : pW, shade(th.glass, .78), ox1, 1.9, oz1, 0, false);   // cristal escaparate
-        // reflejo diagonal en el escaparate
-        const gx1 = ax ? x + u - pW * .22 / K : x + fx + Math.sign(fx) * (.11 / K), gz1 = ax ? z + fz + Math.sign(fz) * (.11 / K) : z + u - pW * .22 / K;
-        decoR(ax ? pW * .22 : .04, 1.8, ax ? .04 : pW * .22, th.glint, gx1, 2.05, gz1, 0, false);
-        // luz cálida interior de tienda por la noche
-        const [LX, LZ] = W(ax ? x + u : x + fx + Math.sign(fx) * (.105 / K), ax ? z + fz + Math.sign(fz) * (.105 / K) : z + u);
-        WB.box(ax ? pW * .82 : .05, 1.9, ax ? .05 : pW * .82, i % 2 ? 0xffe4a0 : 0xffd288, LX, 1.85, LZ, T.rho, false, true);
-        // rótulo comercial y marquesina plana encima del escaparate
-        const sx1 = ax ? x + u : x + fx + Math.sign(fx) * (.13 / K), sz1 = ax ? z + fz + Math.sign(fz) * (.13 / K) : z + u;
-        decoR(ax ? pW + .3 : .14, .52, ax ? .14 : pW + .3, i === 0 ? shopC : th.accent, sx1, 3.55, sz1, 0, false);
-        const cx1 = ax ? x + u : x + fx + Math.sign(fx) * (.17 / K), cz1 = ax ? z + fz + Math.sign(fz) * (.17 / K) : z + u;
-        decoR(ax ? pW + .5 : .24, .16, ax ? .24 : pW + .5, 0xf2f0ea, cx1, 3.22, cz1, 0, false);
-      }
-    }
-
-    // función auxiliar: viste fachadas de un cuerpo (pilastras de esquina, parteluces, cornisas, reflejos y ventanas)
-    const dressTier = (tx, tz, tw, td, yStart, yTop, yBase, tierCol) => {
-      const TW = tw * K, TD = td * K, H = yTop - yBase;
-      const winH = th.style === 'glass' ? 1.7 : th.style === 'brick' ? 1.35 : 1.5;
-      let floorIdx = 0;
-      for (let y = yStart; y < yTop - (yBase === 0 ? 2 : 3); y += 4.5) {
-        decoR(TW + .1, winH, TD + .1, th.glass, tx, y, tz, 0, false);
-        if (th.style === 'brick' || th.style === 'tokyo') decoR(TW + .24, .2, TD + .24, th.trim, tx, y - winH / 2 - .1, tz, 0, false);   // alféizar
-        // destellos de reflejo de cielo en los cristales (como las lunas del coche)
-        if ((floorIdx + (yBase > 0 ? 1 : 0)) % 2 === 0) {
-          for (const [fx, fz, len, ax] of [[0, td / 2, tw, 1], [0, -td / 2, tw, 1], [tw / 2, 0, td, 0], [-tw / 2, 0, td, 0]]) {
-            const L = len * K; if (L < 5) continue;
-            const u = (R.rnd(-.32, .32) * (L - 2.4)) / K, gw = Math.min(2.2, L * .18);
-            const rx = ax ? tx + u : tx + fx + Math.sign(fx) * (.07 / K), rz = ax ? tz + fz + Math.sign(fz) * (.07 / K) : tz + u;
-            decoR(ax ? gw : .05, winH * .72, ax ? .05 : gw, th.glint, rx, y + .08, rz, 0, false);
-          }
-        }
-        litBand(tx, tz, tw, td, y);
-        floorIdx++;
-      }
-      // pilastras verticales en las 4 esquinas: dan profundidad real a las ventanas (ya no parecen cinta adhesiva)
-      const colY0 = yBase === 0 ? 4.4 : yBase, colH = yTop - colY0;
-      if (colH > 3) {
-        const cw = .65, cOffX = tw / 2 - (cw * .32) / K, cOffZ = td / 2 - (cw * .32) / K;
-        for (const sx of [-1, 1]) for (const sz of [-1, 1]) decoR(cw, colH, cw, th.style === 'brick' ? th.trim : tierCol, tx + sx * cOffX, colY0 + colH / 2, tz + sz * cOffZ, 0, false);
-        // parteluces verticales intermedios dividiendo las bandas en ventanales
-        const step = th.style === 'brutal' ? 3.8 : 5.2;
-        for (const [fx, fz, len, ax] of [[0, td / 2, tw, 1], [0, -td / 2, tw, 1], [tw / 2, 0, td, 0], [-tw / 2, 0, td, 0]]) {
-          const L = len * K, n = Math.floor((L - 2.4) / step);
-          for (let i = 1; i <= n; i++) {
-            const u = (i / (n + 1) - .5) * (L - 1.6) / K;
-            const mx = ax ? tx + u : tx + fx + Math.sign(fx) * (.06 / K), mz = ax ? tz + fz + Math.sign(fz) * (.06 / K) : tz + u;
-            decoR(ax ? .34 : .26, colH, ax ? .26 : .34, mullionsC, mx, colY0 + colH / 2, mz, 0, false);
-          }
-        }
-      }
-      // cornisa de coronación y peto de azotea
-      decoR(TW + .42, .44, TD + .42, th.trim, tx, yTop - .22, tz, 0, false);
-      if (th.style === 'modern' && H > 14) decoR(TW + .34, .45, TD + .34, th.accent, tx, yTop - .75, tz, 0, false);
-      // pretil perimetral + losa oscura de azotea (se ve genial desde arriba y en modo foto)
-      if (TW > 3 && TD > 3) {
-        const pw = .48, ph = .68;
-        decoR(TW - .6, .08, TD - .6, roofDeckC, tx, yTop + .04, tz, 0, false);
-        for (const s of [-1, 1]) {
-          decoR(TW, ph, pw, th.trim, tx, yTop + ph / 2, tz + s * (td / 2 - pw / 2 / K), 0, false);
-          decoR(pw, ph, TD - pw * 2, th.trim, tx + s * (tw / 2 - pw / 2 / K), yTop + ph / 2, tz, 0, false);
-        }
-      }
-    };
-
-    dressTier(x, z, w, d, 5, h1, 0, th.body);
-
-    // rótulos verticales luminosos estilo Tokio en altura (y > 8 m: nunca estorban al wallride)
-    if (h1 > 16 && (th.style === 'tokyo' || th.style === 'modern' || R.next() < .45)) {
-      const sh = Math.min(11, h1 - 9.5), sy = 8.2 + sh / 2;
-      const side = R.next() < .5 ? 1 : -1, alongX = W1 >= D1;
-      const sx = alongX ? x + side * (w / 2 + .65 / K) : x + (R.next() < .5 ? 1 : -1) * (w * .25);
-      const sz = alongX ? z + (R.next() < .5 ? 1 : -1) * (d * .25) : z + side * (d / 2 + .65 / K);
-      const bx = alongX ? x + side * (w / 2 + .3 / K) : sx, bz = alongX ? sz : z + side * (d / 2 + .3 / K);
-      const sc = R.pick(SIGN_COLS);
-      for (const dy of [-sh * .32, sh * .32]) decoR(alongX ? .65 : .18, .18, alongX ? .18 : .65, 0x2a2a36, bx, sy + dy, bz, 0, false);   // soportes
-      decoR(alongX ? .85 : .28, sh, alongX ? .28 : .85, INK, sx, sy, sz, 0, true);
-      decoR(alongX ? .72 : .32, sh - .4, alongX ? .32 : .72, sc, sx, sy, sz, 0, false);
-      // barras gráficas tipo caracteres verticales
-      const nGlyph = Math.max(3, Math.floor(sh / 1.9));
-      for (let g = 0; g < nGlyph; g++) {
-        const gy = sy - sh * .36 + (g / Math.max(1, nGlyph - 1)) * sh * .72;
-        decoR(alongX ? .46 : .36, .65, alongX ? .36 : .46, 0xf4f4ec, sx, gy, sz, 0, false);
-      }
-      const [SX, SZ] = W(sx, sz);
-      WB.box(alongX ? .76 : .38, sh - .3, alongX ? .38 : .76, sc, SX, sy, SZ, T.rho, false, true);   // brilla de noche
-    }
-
-    // ---- cuerpo alto retranqueado ----
-    const w2 = w * rnd(.55, .85), d2 = d * rnd(.55, .85), ox = (w - w2) / 2 * rnd(-1, 1), oz = (d - d2) / 2 * rnd(-1, 1);
-    pick(BCOL);
-    solid(w2, h - h1, d2, th.top, x + ox, z + oz, h1);
-    dressTier(x + ox, z + oz, w2, d2, h1 + 3, h, h1, th.top);
-
-    // ---- azotea rica: caseta, depósito de agua, antenas con baliza roja, climatizadores o helipuerto ----
-    const W2 = w2 * K, D2 = d2 * K, rx = x + ox, rz = z + oz;
-    const roofType = R.next();
-    if (roofType < .3 && W2 >= 8.5 && D2 >= 8.5) {
-      // helipuerto con H blanca y luces de esquina
-      decoR(6.2, .14, 6.2, 0x3c404c, rx, h + .1, rz, 0, false);
-      decoR(5.4, .16, 5.4, 0x4e5462, rx, h + .12, rz, 0, false);
-      for (const s of [-1, 1]) decoR(.55, .18, 3.2, 0xf4f4ec, rx + s * (1.1 / K), h + .15, rz, 0, false);
-      decoR(2.2, .18, .55, 0xf4f4ec, rx, h + .15, rz, 0, false);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) decoR(.32, .24, .32, 0xff5a3a, rx + sx * (2.6 / K), h + .2, rz + sz * (2.6 / K), 0, false, true);
-    } else {
-      // caseta técnica con rejillas de ventilación
-      const pw = Math.min(W2 * .48, 6.2), pd = Math.min(D2 * .42, 5.4), ph = R.rnd(2.2, 3.6);
-      const px = rx + w2 * .14, pz = rz - d2 * .1;
-      decoR(pw, ph, pd, shade(th.trim, .92), px, h + ph / 2, pz, 0, true);
-      decoR(pw + .24, .25, pd + .24, shade(th.trim, .72), px, h + ph + .1, pz, 0, false);
-      decoR(pw + .08, ph * .42, pd * .5, 0x2e323c, px, h + ph * .55, pz, 0, false);
-      // depósito de agua clásico sobre patas o pareja de unidades de aire acondicionado
-      const ax2 = rx - w2 * .2, az2 = rz + d2 * .18;
-      if (W2 > 5.5 && D2 > 5.5 && roofType < .66) {
-        const wtC = R.next() < .55 ? 0x9a6c48 : 0x7a8490;
-        for (const sx of [-.65, .65]) for (const sz of [-.65, .65]) decoR(.2, 2.2, .2, 0x3a3a46, ax2 + sx / K, h + 1.1, az2 + sz / K, 0, false);
-        decoR(2.1, 2.4, 2.1, wtC, ax2, h + 3.4, az2, 0, true);
-        for (const dy of [2.7, 3.4, 4.1]) decoR(2.18, .12, 2.18, 0x2a2a36, ax2, h + dy, az2, 0, false);
-        decoR(2.4, .45, 2.4, 0x4a4e5a, ax2, h + 4.8, az2, 0, false);
-        decoR(1.3, .55, 1.3, 0x4a4e5a, ax2, h + 5.25, az2, 0, false);
-      } else if (W2 > 4.5 && D2 > 4.5) {
-        for (const k of [-.9, .9]) {
-          decoR(1.35, 1.05, 1.6, 0xc4c8d0, ax2 + k / K, h + .55, az2, 0, true);
-          decoR(.9, .14, .9, 0x2a2e38, ax2 + k / K, h + 1.12, az2, 0, false);
-        }
-      }
-      // antena / mástil de comunicaciones con baliza roja parpadeante en edificios altos
-      if (h > 38) {
-        const ah = R.rnd(5.5, 11);
-        decoR(.34, ah * .55, .34, 0x6a7080, px, h + ph + ah * .275, pz, 0, false);
-        decoR(.16, ah * .55, .16, 0x8a90a0, px, h + ph + ah * .75, pz, 0, false);
-        decoR(2.2, .14, .14, 0x6a7080, px, h + ph + ah * .55, pz, 0, false);
-        decoR(.3, .22, .3, 0x3a2028, px, h + ph + ah + .05, pz, 0, false);
-        const [AX, AZ] = W(px, pz);
-        fx.beacons.push([AX, h + ph + ah + .32, AZ]);                                              // baliza parpadeante en city-fx.js
-      }
-    }
-    // pantallas gigantes tipo Shibuya en 4 rascacielos céntricos bien repartidos (y > 10 m: nunca estorba al wallride)
-    if (h1 >= 18 && fx.screens.length < 5 && Math.hypot(BX, BZ) > 75 && Math.hypot(BX, BZ) < 235 && !fx.screens.some(sc => Math.hypot(sc.x - BX, sc.z - BZ) < 125)) {
-      const faceX = Math.abs(x) >= Math.abs(z);
-      const span = faceX ? D1 : W1;
-      if (span >= 12.5) {
-        const side = faceX ? (x >= 0 ? -1 : 1) : (z >= 0 ? -1 : 1);
-        const lx = faceX ? x + side * (w / 2 + .28 / K) : x;
-        const lz = faceX ? z : z + side * (d / 2 + .28 / K);
-        const [SX, SZ] = W(lx, lz), [NX, NZ] = W(lx + (faceX ? side : 0), lz + (faceX ? 0 : side));
-        const yaw = Math.atan2(NX - SX, NZ - SZ);
-        const sw = Math.min(11.2, span - 2.6), sh = sw * .54, sy = Math.min(h1 - sh / 2 - 1.4, 14.5);
-        if (sy - sh / 2 >= 8.5) {
-          // marco metálico y soportes en la fachada
-          const bx = faceX ? x + side * (w / 2 + .12 / K) : x, bz = faceX ? z : z + side * (d / 2 + .12 / K);
-          decoR(faceX ? .32 : sw + .7, sh + .7, faceX ? sw + .7 : .32, 0x1a1c26, bx, sy, bz, 0, true);
-          fx.screens.push({ x: SX, y: sy, z: SZ, yaw, w: sw, h: sh });
-        }
-      }
-    }
-  };
   // puerto: contenedores (ax: a lo largo de x local)
   const CONT = [0xc8402e, 0x2e6ac8, 0x2ea88a, 0xe8902e, 0x8a3ab0, 0xd8c43a, 0x5a6a7a], CR = [0xc8402e, 0x2e6ac8, 0xe8902e, 0x2ea88a];
   const container = (x, y, z, c = pick(CONT), ribs = true, ax = false) => {
@@ -558,200 +379,24 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const arrow = (x, z, yaw) => { const fx = Math.sin(yaw), fz = Math.cos(yaw); for (const k of [-1, 1]) decoR(.5, .05, 2.6, 0xf2c230, x - fx * .7 + fz * k * 1.1, .04, z - fz * .7 - fx * k * 1.1, yaw - k * .6, false); };
   const corner = (r = 26) => arc(32, -32, r, Math.PI * .97, Math.PI * .53, 1.2, 1.2, 14);   // barra que sigue la curva de un giro
 
-  // ===================== PIEZAS =====================
-  // ---- PARQUE: el skatepark de siempre, ahora como cadena de piezas ----
-  const P = {
-    barras: { t: 'S', f() { ramp(0, -14, 0, 6, 7, 1.5); rail([[-7, -20, 1], [-5, 0, 1], [-8, 22, 1]]); rail([[7, -20, 1.3], [8, 22, 1.3]]); for (let i = 0; i < 6; i++) cone(i % 2 ? 2.5 : -2.5, 4 + i * 4); } },
-    hueco: { t: 'S', f() { ramp(0, -26, 0, 8, 10, 2.4); ramp(0, 26, Math.PI, 8, 10, 2.4); rail([[0, -10, 1.3], [0, 10, 1.3]]); rail(arc(-30, 0, 18, -.6, .6, 1, 1, 10)); } },
-    halfpipe: { t: 'S', f() {   // EL half pipe (el único del mapa): a tamaño real, paredes de 9,4 m, cubiertas con barra y rampas laterales para entrar desde arriba
-      K = 1; const R = 13, Hc = R - Math.sqrt(R * R - (R * .96) ** 2);
-      qp(6, 0, Math.PI / 2, 52, R); qp(-6, 0, -Math.PI / 2, 52, R);
-      for (const sd of [1, -1]) {
-        platform(sd * 23.7, 10, 4.5, 32, Hc);                                    // cubierta (prolonga la del labio)
-        ramp(sd * 23.7, -26, 0, 4.5, 20, Hc, 0, GR, false);                      // subida a la cubierta: desde arriba se entra en el tubo con velocidad
-        rail([[sd * 25, -4, Hc + 1], [sd * 25, 24, Hc + 1]]);                    // barra a lo largo de la cubierta
-      }
-    } },
-    mega: { t: 'S', f() { ramp(0, -29, 0, 12, 27, 9); ramp(0, 29, Math.PI, 16, 17, 6, 0, GR, false); rail([[-13, -12, 1.2], [-15, 4, 1.2], [-13, 18, 1.2]]); rail([[13, -12, 1.2], [13, 18, 1.2]]); } },
-    terrazas: { t: 'T', f() { ramp(0, -28, 0, 10, 14, 4, 0, GR, false); platform(0, -4, 20, 20, 4); rail([[-6, 2, 5.1], [8, 2, 5.1], [20, 3, 2.6], [29, 5, 1.2]]); rail([[-14, -16, 1.3], [-16, 0, 1.3], [-12, 14, 1.3]]); } },
-    piramide: { t: 'T', f() {   // funbox: sube, cruza la plataforma y salta hacia la salida; barra que baja por un costado
-      ramp(2, -17, 0, 8, 8, 2.6, 0, GR, false); platform(2, -2, 14, 14, 2.6); ramp(9, -2, Math.PI / 2, 8, 5, 1.4, 2.6);
-      rail([[-4.4, -7, 3.6], [-4.4, 5, 3.6], [-4.4, 16, 1.2]]); rail(corner(22)); for (let i = 0; i < 4; i++) cone(-14 + i * 3, 18);
-    } },
-    arco: { t: 'T', f() { ramp(0, -26, 0, 6, 6, 1.4); rail(arc(32, -32, 26, Math.PI * .97, Math.PI * .53, 1, 1.6, 18)); rail([[-14, -10, .9], [-12, 4, .9], [-15, 18, .9]]); solid(16, .45, 4, 0xc4c4cc, -4, 24); } },
-    escalera: { t: 'T', f() { ramp(0, -30, 0, 8, 8, 3, 0, GR, false); platform(0, -14, 20, 16, 3); ramp(4, -6, 0, 8, 7, 3, 3, GR, false); platform(4, 8, 18, 14, 6); rail([[9, 12, 7], [20, 12, 4], [29, 12, 1.2]]); rail([[-14, -20, 1.2], [-14, 14, 4]]); } },
-    aro: { t: 'T', f() { ramp(-12, -13, 0, 6, 18, 6, 0, GR, false); platform(-12, 12, 14, 14, 6); rail([[-6, 12, 6.6], [8, 12, 4], [28, 12, 1.2]]); rail(corner(24)); } },
+  // ===================== PIEZAS (módulos por barrio: parque, Chongqing, polígono y puerto) =====================
+  let spawn = null, PF = {}; const pieces = [];
+  const laneNear = (x, z, m = 3.6) => LANES.some(({ h }) => (Math.abs(Math.abs(x) - h) < m && Math.abs(z) <= h + m) || (Math.abs(Math.abs(z) - h) < m && Math.abs(x) <= h + m));
+  let footBusy = () => false;
+  const CANAL = { x0: -48, x1: -32, z0: -283, z1: -214, bz: -240, bw: 10, skip: '' };
+  const ctx = {
+    B, BR, WB, boxes, surfs, rails, list, anchors, cones, fx, pieces,
+    setT, getT: () => T, getK: () => K, setK: v => { K = v; }, W, Wr, WY, getPF: () => PF,
+    solid, decoR, deco, shadow, lanternLine, ramp, qp, rail, arc, platform, brk, tree, bush, lamp, crate, crates, drums, vaseTable, cone,
+    container, cblock, roof, chimney, arrow, corner, litBand,
+    GR, DK, CONT, CR, BCOL, BTHEME, SIGN_COLS, WINC, INK, IN, CELL, TAU,
+    rnd, pick, clamp, rngOf, shade, createRng, districtOf, ring, railNear, laneNear, CANAL,
+    footBusy: (...a) => footBusy(...a),
   };
-  // ---- CIUDAD: edificios grises que son paredes de wallride, saltos que acaban en cosas rompibles ----
-  const C = {
-    choque: { t: 'S', f() { building(-23, -2, 14, 52, rnd(30, 70)); building(24, 3, 12, 50, rnd(30, 70)); ramp(0, -26, 0, 8, 10, 3.4); crates(-6, 4, 3); crates(6, 10, 3); crates(0, 18, 2); tree(-10, 14); tree(10, 24); lamp(-4, 27); lamp(9, 1); } },
-    pasillo: { t: 'S', f() {
-      building(-20, -4, 10, 46, rnd(30, 75)); building(21, 4, 10, 44, rnd(30, 75));
-      for (const z of [-12, 2, 16]) lanternLine(-15, z, 16, z, 12.2, 1.3, 6);                        // farolillos japoneses cruzando el callejón
-      ramp(-6, -22, -.35, 6, 7, 2.2); ramp(6, 2, .35, 6, 7, 2.2); rail([[0, -14, 1.2], [-2, 6, 1.2], [1, 24, 1.2]]); lamp(-12, 26); lamp(12, 26);
-    } },
-    ese: { t: 'S', f() { rail(Array.from({ length: 25 }, (_, i) => { const z = -22 + i * 2; return [Math.sin(z / 9) * 6, z, 1.2 + i / 24 * .8]; })); ramp(-.4, -28.7, -.47, 8, 6, 1.6); solid(3, 9, 3, 0x8e8e9a, -12, -6); solid(3, 9, 3, 0x8e8e9a, 12, 8); building(-25, 16, 12, 28, rnd(25, 60)); building(25, -14, 12, 28, rnd(25, 60)); tree(-14, 20); tree(14, -20); } },
-    subida: { t: 'S', f() {   // ascensor a la barra infinita: barra con tracción que sube hasta el anillo del cielo
-      building(-24, -4, 14, 44, rnd(30, 60)); ramp(0, -28, 0, 5, 6, 1.2);
-      const [ex, ez] = Wr(12, 40), Hr = railNear(ring, ex, ez).h;
-      const r = rail([[0, -16, 1.3], [0, 28, Hr - 3], ...arc(12, 28, 12, Math.PI, Math.PI / 2, Hr - 3, Hr, 8).slice(1)], true, true);
-      r.link = ring; r.lift = 24;
-      for (const z of [-2, 12, 24]) { const h = 1.3 + (z + 16) / 44 * (Hr - 4.3) - .5, [X, Z] = Wr(0, z); boxes.push({ x: X, z: Z, hw: .35, hd: .35, h, floor: false }); B.box(.7, h, .7, 0x4a4a56, X, h / 2, Z); B.box(1.6, .4, 1.6, 0xf2c230, X, h, Z, 0, false); }
-      lamp(10, -10); lamp(10, 10);
-    } },
-    dobla: { t: 'S', f() { anchors.push({ type: 'bend', ...T }); } },
-    giratoria: { t: 'S', f() {   // torre giratoria (la monta src/locuras2.js): rascacielos que gira con una barra en espiral por fuera
-      const [x, z] = W(-18, 2); anchors.push({ type: 'spin', x, z });
-      boxes.push({ x, z, hw: 5.2, hd: 5.2, h: 46, floor: true }, { x, z, hw: 11.5, hd: 11.5, h: 0, floor: false });   // núcleo + reserva del barrido de la espiral
-      ramp(4, -24, 0, 6, 6, 1.4); lamp(16, 12); lamp(16, -12);
-    } },
-    pinball: { t: 'T', noScatter: true, f() {   // barrio pinball (lo anima src/locuras2.js): setas que rebotan y flippers a la salida
-      const Pt = (d, r = 32) => { const a = d * Math.PI / 180; return [32 - r * Math.cos(a), -32 + r * Math.sin(a)]; };
-      ramp(0, -26, 0, 7, 6, 1.8);                                   // lanzador
-      rail(corner(19)); rail(corner(45));                           // guías del pasillo (se grindan)
-      for (const [d, r] of [[22, 38], [33, 26], [47, 37], [60, 27], [72, 38]]) { const [X, Z] = W(...Pt(d, r)); anchors.push({ type: 'bumper', x: X, z: Z }); boxes.push({ x: X, z: Z, hw: 3.2, hd: 3.2, h: 0, floor: false }); }
-      { const [X, Z] = W(25, 0); anchors.push({ type: 'flippers', x: X, z: Z, yaw: WY(Math.PI / 2) }); boxes.push({ x: X, z: Z, hw: 7, hd: 7, h: 0, floor: false }); }
-      for (let d = 4; d < 90; d += 10) { const [x, z] = Pt(d); decoR(.8, .05, .8, d % 20 < 10 ? 0xff4fd8 : 0x40e0ff, x, .05, z, 0, false, true); }   // luces del pasillo
-      building(-22, 22, 18, 18, rnd(30, 60));
-    } },
-    obras: { t: 'S', f() {   // obra: andamio con viga-barra que baja a la calle, segundo andamio, conos y palés
-      ramp(-12, -24, 0, 7, 9, 4, 0, GR, false); platform(-12, -6, 10, 18, 4);
-      for (const x of [-16.6, -7.4]) { deco(.3, .3, 18.4, 0xe8b02e, x, 7, -6, 0, false); for (const z of [-14.6, 2.6]) deco(.4, 7, .4, 0xe8b02e, x, 3.5, z, 0, false); }   // tubos del andamio
-      rail([[-8, 2, 5.1], [6, 8, 5.1], [14, 18, 2.8], [16, 27, 1.2]]);   // viga: del andamio a la calle
-      ramp(14, -24, 0, 6, 8, 2.6, 0, DK, false); platform(14, -10, 8, 12, 2.6); deco(8.2, .5, 12.2, 0xe8b02e, 14, 2.1, -10, 0, false);
-      for (let i = 0; i < 5; i++) cone(4, -18 + i * 5); crates(-24, 18, 3); drums(22, 18);
-    } },
-    parking: { t: 'S', f() {   // aparcamiento de dos plantas: rampa a cada planta, barandilla de arriba = grind largo hasta la calle; coches aparcados abajo
-      ramp(-10, -30, 0, 10, 9, 4, 0, GR, false); platform(-10, -1, 16, 40, 4);
-      ramp(-10, -9, 0, 8, 9, 4, 4, DK, false); platform(-10, 9, 16, 18, 8);
-      for (const y of [1.6, 5.6]) {
-        decoR(16 * K + .14, .85, 40 * K + .14, 0x2c3c56, -10, y, -1, 0, false);   // huecos de la fachada
-        decoR(16 * K + .24, .18, 40 * K + .24, 0xd4d6de, -10, y - .5, -1, 0, false);   // vierteaguas
-      }
-      for (let z = -17; z <= 15; z += 8) for (const sx of [-1, 1]) decoR(.38, 4, .38, 0xc8cad2, -10 + sx * 8, 2, z, 0, false);   // pilares fachada
-      decoR(2.2, 1.4, .24, 0x2e6ac8, -10, 8.9, -20.9, 0, false, true);   // letrero P azul
-      decoR(.7, .9, .28, 0xf4f4ec, -10, 8.9, -20.95, 0, false, true);
-      rail([[-2.5, 1, 9.1], [-2.5, 16, 9.1], [4, 24, 5], [6, 30, 1.2]]);
-      ramp(-10, 19, 0, 10, 4, 1.4, 4);   // trampolín al final de la planta baja
-      ramp(10, -26, 0, 6, 6, 1.8);
-      for (const z of [-14, -6, 2, 10]) {
-        const cc = pick(CONT);
-        shadow(2.7 * K, 5.1 * K, 10, z);
-        solid(2.2, 1.4, 4.6, cc, 10, z);
-        deco(2.0, .55, 2.3, 0x283e5e, 10, 1.65, z - .3, 0, false);
-        deco(1.6, .12, 2.1, shade(cc, 1.1), 10, 1.96, z - .3, 0, false);
-        for (const sx of [-1.05, 1.05]) for (const sz of [-1.4, 1.4]) deco(.28, .65, .65, 0x1a1a24, 10 + sx, .35, z + sz, 0, false);
-        deco(1.7, .22, .12, 0xfff0b8, 10, .85, z + 2.34, 0, false, true);
-        deco(1.7, .22, .12, 0xd83a4a, 10, .85, z - 2.34, 0, false, true);
-      }   // salta por encima de los coches
-    } },
-    escaleras: { t: 'S', f() {   // escalinata: sube por la rampa y baja grindando las barandillas; bordillos a los lados de la plaza
-      platform(0, 4, 30, 16, 2.4); ramp(0, -14, 0, 9, 10, 2.4, 0, GR, false);
-      ramp(0, 24, Math.PI, 16, 12, 2.4, 0, [0xc4c4cc, 0x9a9aa4], false);
-      for (const x of [-7, 7]) rail([[x, 11, 3.4], [x, 24, 1.1]]);
-      for (const x of [-14.2, 14.2]) rail([[x, -3, 3.3], [x, 11, 3.3]]);
-      // pedestal + escultura cúbica moderna en la plaza
-      solid(3, 4, 3, 0xd8d0c0, -9, 4, 2.4);
-      deco(3.5, .4, 3.5, 0xb8b0a0, -9, 2.6, 4, 0, false);
-      deco(3.4, .35, 3.4, 0xe8e2d6, -9, 6.45, 4, 0, false);
-      deco(1.8, 1.8, 1.8, 0xd84654, -9, 7.6, 4, .4, true);
-      building(-27, 2, 8, 44, rnd(30, 60)); building(27, -2, 8, 44, rnd(30, 60));
-      for (const z of [-10, 12]) lanternLine(-23, z, 23, z, 12.6, 1.5, 7);
-      { const [PX, PZ] = W(6, -16); fx.plazas.push([PX, PZ]); }
-      lamp(-12, -18); lamp(12, -18);
-    } },
-    fuente: { t: 'T', f() {   // plaza con fuente: aro de barra alrededor del agua y barra larga que sigue la curva por fuera
-      ramp(0, -24, 0, 6, 6, 1.6);
-      shadow(6.2 * K, 6.2 * K, 17, -17);
-      solid(5, 1, 5, 0xd8d0c0, 17, -17);
-      deco(5.6, .28, 5.6, 0xb8b0a2, 17, .14, -17, 0, false);   // peldaño inferior
-      deco(5.3, .22, 5.3, 0xe8e2d6, 17, 1.02, -17, 0, false);   // borde labrado
-      deco(4.3, .2, 4.3, 0x58c2e8, 17, 1.08, -17, 0, false, true);   // lámina de agua
-      deco(2.2, .5, 2.2, 0xd8d0c0, 17, 1.35, -17, 0, false);
-      deco(1.1, 2.8, 1.1, 0xe4dcd0, 17, 2.6, -17);
-      deco(2.4, .32, 2.4, 0xd8d0c0, 17, 3.2, -17, 0, false);   // copa superior
-      deco(1.9, .18, 1.9, 0x8ad8f0, 17, 3.4, -17, 0, false, true);
-      deco(.45, 1.3, .45, 0xc8f2ff, 17, 4.4, -17, 0, false, true);   // chorro central + gotas
-      for (const [dx, dz] of [[.7, 0], [-.7, 0], [0, .7], [0, -.7]]) deco(.3, .3, .3, 0xe8faff, 17 + dx, 4.7, -17 + dz, 0, false, true);
-      { const [FX, FZ] = W(17, -17); fx.fountains.push([FX, 4.7, FZ]); fx.plazas.push([FX - 4, FZ + 8]); }
-      rail(arc(17, -17, 7, 0, TAU, 1, 1, 28)); rail(corner(40));
-      building(-22, 22, 18, 18, rnd(40, 75)); tree(-6, 4); tree(4, 14); lamp(26, 12); lamp(-14, -14);
-    } },
-    mercado: { t: 'T', f() {   // mercado: tejados de puestos en la curva unidos por una barra; trampolín al final
-      const Pt = (d, r = 32) => { const a = d * Math.PI / 180; return [32 - r * Math.cos(a), -32 + r * Math.sin(a)]; }, AW = [0xd83a4a, 0x3a8ae8, 0x5ad06a, 0xf2c230];
-      { const [x, z] = Pt(6); ramp(x, z, 6 * Math.PI / 180, 7, 8, 2.4, 0, GR, false); }
-      [30, 62].forEach((d, k) => {
-        const [x, z] = Pt(d); platform(x, z, 9, 9, 2.4);
-        deco(9.35, .5, 9.35, AW[k], x, 1.9, z, 0, false);
-        for (const s of [-3, 0, 3]) deco(1.4, .54, 9.42, 0xf4f4ec, x + s, 1.9, z, 0, false);   // toldo a rayas
-      });
-      rail(arc(32, -32, 32, Math.PI - 36 * Math.PI / 180, Math.PI - 56 * Math.PI / 180, 3.3, 3.3, 8));
-      { const [x, z] = Pt(68); ramp(x, z, 68 * Math.PI / 180, 7, 4, 1.2, 2.4); }
-      [15, 45, 75].forEach((d, k) => {
-        const [x, z] = Pt(d, 45), ac = AW[(k + 2) % 4];
-        shadow(4.6 * K, 3.6 * K, x, z);
-        solid(4, 2.6, 3, 0xd4ccbe, x, z);
-        deco(4.4, .45, 3.4, ac, x, 2.55, z, 0, false);
-        deco(1.6, .48, 3.46, 0xf4f4ec, x, 2.55, z, 0, false);   // franja blanca del toldo
-        deco(3.6, .95, 3.16, 0x3a4a64, x, 1.3, z, 0, false);    // mostrador
-        crate(x + 3, 0, z);
-      });
-      building(-22, 22, 18, 18, rnd(30, 60));
-      lanternLine(-14, 14, 16, -24, 10.6, 1.4, 7, true);                                            // banderines festivos sobre el mercado
-      lanternLine(-14, 20, 24, -14, 10.2, 1.3, 6, false);                                           // farolillos del mercado
-      { const [PX, PZ] = W(4, 4); fx.plazas.push([PX, PZ]); }
-      drums(26, -24);
-    } },
-    esquina: { t: 'T', f() { building(-21, 21, 22, 22, rnd(45, 85)); building(25, -25, 14, 14, rnd(20, 40)); ramp(-2, -22, -.3, 7, 8, 2.6); rail(corner(26)); lamp(-4, 2); } },
-    plaza: { t: 'T', f() { platform(-14, 2, 12, 20, 2.4); ramp(-14, -16, 0, 8, 8, 2.4, 0, GR, false); rail([[-8.6, -6, 3.4], [-8.6, 10, 3.4], [-4, 20, 1.2]]); building(-28.5, 4, 6, 30, rnd(25, 60)); building(4, 26.5, 40, 9, rnd(25, 60)); ramp(0, -24, 0, 8, 9, 2.8); tree(4, 6); tree(12, -4); tree(-2, 14); lamp(-4, -6); lamp(16, 8); const [PX, PZ] = W(6, 4); fx.plazas.push([PX, PZ]); } },
-  };
-  // ---- POLÍGONO: tejados unidos por saltos, torre con espiral y la grúa imán ----
-  const Q = {
-    tejados: { t: 'T', f() {   // tejado con pared de giro: subes, la pared te gira 90° y caes del tejado a la calle atravesando el cartel gigante
-      K = 1;
-      ramp(-3, -25, 0, 10, 10, 6, 0, [0x9a9a94, 0xe8c870], false); roof(0, -1, 32, 28, 6, 0xb8a070);   // subida y tejado (x ±16, z -15..13)
-      solid(20, 14, 4, 0xd83a4a, 0, 11, 6); const [ax, az] = Wr(0, 0), [bx, bz] = Wr(1, 0); boxes.at(-1).turn = [Math.round(bx - ax), Math.round(bz - az)];   // pared de giro (cara en z = 9)
-      for (const y of [9, 15]) decoR(20.1, .8, 4.1, 0xf4f4e8, 0, y, 11, 0, false);
-      for (const cx of [-7, -1, 5]) for (let k = -3; k <= 3; k++) decoR(.7, .7, .2, 0xf2c230, cx - Math.abs(k) * .5, 12 + k * .5, 8.88, 0, false, true);   // flechas: hacia el trampolín
-      const [sx, sz] = W(30, 5); anchors.push({ type: 'bigsign', x: sx, z: sz, y: 3.3, yaw: WY(Math.PI / 2) });   // cartel gigante en medio de la calle: se cae del tejado y se atraviesa (lo monta game.js)
-      PF.noLinkOut = true;   // la calle de salida queda libre para el cartel
-      chimney(-21, 20, 30); drums(-22, -22);
-    } },
-    torre: { t: 'T', f() {
-      solid(8, 22, 8, 0xd8d8d0, -12, 12); deco(8.2, 1.2, 8.2, 0xc83a2e, -12, 18, 12, 0, false); deco(8.6, .6, 8.6, 0x3a3a46, -12, 22.2, 12, 0, false);
-      { const r = rail([...arc(-12, 12, 8, 0, Math.PI * 5.5, 1.3, 20, 90), [8, 4, 11], [29, 4, 1.3]]), [hx, hz] = W(-12, 12); r.hub = { x: hx, z: hz, hw: 4 * K, r: 8 * K + 1 }; PF.exitAt = W(29, 4); }   // espiral sujeta a la torre con ménsulas
-      ramp(-4, -8, 0, 5, 5, 1.2); chimney(22, 24, 34); crates(20, -22);
-    } },
-    grua: { t: 'T', f() {   // la grúa (mástil, pluma y electroimán) la monta game.js en este ancla
-      ramp(0, -24, 0, 8, 9, 3.2, 0, [0x9a9a94, 0xe8c870]);
-      const [mx, mz] = W(-20, 17), [gx, gz] = W(0, -3); solid(3.2 / K, 34, 3.2 / K, 0xe8b02e, -20, 17); for (let y = 4; y < 34; y += 6) decoR(3.3, 1, 3.3, 0xc83a2e, -20, y, 17, 0, false);
-      for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; decoR(.5, .05, 2.2, 0xf2c230, Math.cos(a) * 7 / K, .04, -3 + Math.sin(a) * 7 / K, -a, false); }
-      anchors.push({ type: 'crane', mx, mz, gx, gz }); drums(18, -8); drums(22, 6);
-    } },
-    fabrica: { t: 'T', noScatter: true, f() {   // fábrica de jarrones de cristal: dos portones abiertos (entrada y salida) y todo lleno de jarrones que se rompen al pasar
-      K = 1; const WC = 0x7a8a9a, D = 22, DW = 7, DH = 9;
-      decoR(2 * D, .06, 2 * D, 0x9a968c, 0, .05, 0, 0, false);                                    // solera
-      const wall = (x, z, w, d) => { solid(w, 11, d, WC, x, z); };
-      wall(0, D, 2 * D + 2, 2); wall(-D, 0, 2, 2 * D);                                             // fondo y lateral cerrados
-      for (const k of [-1, 1]) { wall(k * (D + DW) / 2, -D, D - DW, 2); wall(D, k * (D + DW) / 2, 2, D - DW); }   // muros con hueco de portón
-      for (let a = -D + 3; a < D; a += 4) { decoR(.3, 10.6, .3, 0x5a6878, a, 5.3, D - 1.05, 0, false); decoR(.3, 10.6, .3, 0x5a6878, -D + 1.05, 5.3, a, 0, false); }   // nervios de chapa
-      for (const [x, z, w, d] of [[0, -D, 2 * DW + .4, 2], [D, 0, 2, 2 * DW + .4]]) decoR(w, 11 - DH, d, WC, x, (11 + DH) / 2, z, 0);   // dinteles
-      for (const k of [-1, 1]) {
-        for (const [x, z, w, d] of [[k * DW, -D, .5, 2.3], [D, k * DW, 2.3, .5]]) decoR(w, DH, d, 0xf2c230, x, DH / 2, z, 0, false, true);   // marcos
-        decoR(DW, DH - .4, .4, 0xe8902e, k * (DW * 1.5), DH / 2, -D - 1.3, 0); decoR(.4, DH - .4, DW, 0xe8902e, D + 1.3, DH / 2, k * (DW * 1.5), 0);   // portones abiertos (corridos a los lados)
-        for (let y = 1; y < DH; y += 2.5) { decoR(DW + .1, .3, .5, 0xb86a1e, k * (DW * 1.5), y, -D - 1.3, 0, false); decoR(.5, .3, DW + .1, 0xb86a1e, D + 1.3, y, k * (DW * 1.5), 0, false); }
-      }
-      for (let a = -D + 4; a < D; a += 6) { decoR(.5, .8, 2 * D + 2, 0x3a3a46, a, 11.3, 0, 0, false); decoR(3, .3, 2 * D + 2, 0x6a7280, a + 3, 11.75, 0, 0); }   // cerchas y tejado en dientes (deja ver dentro)
-      for (const [x, z, w, d] of [[0, -D - 1.05, 2 * D, .2], [D + 1.05, 0, .2, 2 * D], [0, D + 1.05, 2 * D, .2], [-D - 1.05, 0, .2, 2 * D]]) decoR(w, .9, d, 0x8ad8f0, x, 10.2, z, 0, false, true);   // ventanal corrido
-      // horno de vidrio en el rincón (fuera de la marcha), con chimenea
-      solid(8, 5, 8, 0x5a4a44, -16, 16); decoR(4, 2.2, .3, 0xff8a30, -16, 1.6, 11.9, 0, false, true); decoR(.3, 2.2, 4, 0xff8a30, -11.9, 1.6, 16, 0, false, true);
-      { const [FX, FZ] = W(-14, 14); fx.furnaces.push([FX, 2.2, FZ]); }
-      solid(3, 22, 3, 0xe8e4dc, -18, 18, 5); for (let y = 23; y > 13; y -= 4) decoR(3.14, 1.6, 3.14, 0xc83a2e, -18, y, 18, 0, false);
-      { const [CX, CZ] = W(-18, 18); fx.chimneys.push([CX, 27.4, CZ, .9]); }
-      // jarrones: mesas llenas por toda la nave (rompibles; se reponen al rato)
-      for (let x = -18; x <= 18; x += 4.5) for (let z = -15; z <= 19; z += 4.25) if (!(x < -9 && z > 9)) vaseTable(x + rnd(-.4, .4), z + rnd(-.3, .3));
-    } },
-  };
+  const parkMod = createPark(ctx);
+  const indMod = createIndustrial(ctx);
+  const cqMod = createChongqing(ctx);
+  const { P } = parkMod, { Q } = indMod, { C } = cqMod;
   // ---- PUERTO (escala 1, ya medido para ±26 m): terminal marítima realista de oeste a este + megacarguero de este a oeste ----
   const forklift = (x, z, ry = 0) => {   // carretilla elevadora portuaria amarilla (decorado fuera de la línea de marcha)
     shadow(2.2, 3.6, x, z, ry);
@@ -1094,19 +739,9 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     rnd(-.12, .12); for (let k = 0; k < 7; k++) { rnd(0, Math.PI * 2); rnd(4, 11); rnd(10, 20); rnd(.5, 1); rnd(0, 3); }   // conserva intacta la secuencia de Math.random
     const S = IN * 2;
     if (zone === 'parque') {
-      B.box(S + .8, .03, S + .8, 0xb8b8be, cx, .015, cz, 0, false);                                // bordillo del parque
-      B.box(S - .8, .038, S - .8, 0x56a452, cx, .019, cz, 0, false);                               // pradera verde
-      for (const [ox, oz] of [[-18, -18], [18, -18], [-18, 18], [18, 18]]) B.box(10, .042, 10, 0x68b85e, cx + ox, .021, cz + oz, 0, false);
-      B.box(S - 11.2, .046, S - 11.2, 0xd4d6de, cx, .023, cz, 0, false);                           // marco de hormigón del skatepark
-      B.box(S - 12.6, .052, S - 12.6, cols[0], cx, .026, cz, 0, false);                            // pista central limpia
+      parkMod.floorPark(cx, cz, cols);
     } else if (zone === 'poligono') {
-      B.box(S + .6, .03, S + .6, 0x6a6864, cx, .015, cz, 0, false);
-      B.box(S, .038, S, cols[0], cx, .019, cz, 0, false);
-      B.box(S - 4.4, .044, S - 4.4, cols[1], cx, .022, cz, 0, false);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        B.box(3.4, .05, .45, 0xd8b848, cx + sx * (IN - 2.4), .025, cz + sz * (IN - .9), 0, false);
-        B.box(.45, .05, 3.4, 0xd8b848, cx + sx * (IN - .9), .025, cz + sz * (IN - 2.4), 0, false);
-      }
+      indMod.floorIndustrial(cx, cz, cols);
     } else if (zone === 'puerto') {
       // losas de patio integradas (z = -262..-218) entre el cantil de grúas y el vial de servicio norte
       const Pd = 44;
@@ -1118,14 +753,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
         B.box(.42, .02, 4.2, 0xdcb848, cx + sx * (IN - 1.5), .028, cz + sz * (Pd / 2 - 3.3), 0, false);
       }
     } else {
-      // ciudad: bordillo oscuro de cuneta, acera clara de piedra y plaza interior embaldosada
-      B.box(S + 1.1, .028, S + 1.1, 0x686c7a, cx, .014, cz, 0, false);
-      B.box(S, .038, S, 0xd8d6ce, cx, .019, cz, 0, false);
-      B.box(S - 5.2, .046, S - 5.2, cols[0], cx, .023, cz, 0, false);
-      for (const p of [-11, 0, 11]) {
-        B.box(S - 6, .05, .22, 0xb2b6c2, cx, .025, cz + p, 0, false);                              // juntas arquitectónicas de la plaza
-        B.box(.22, .05, S - 6, 0xb2b6c2, cx + p, .025, cz, 0, false);
-      }
+      cqMod.floorCentro(cx, cz, cols);
     }
   }
   // relleno orgánico: árboles, arbustos, farolas o bidones al azar donde no estorban (son rompibles)
@@ -1142,7 +770,6 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       pick(kinds)(x, z); n++;
     }
   }
-  let spawn = null, PF = {}; const pieces = [];   // PF: datos que una pieza deja para las calles (exitAt: punto al que alinear el enlace de salida; noLinkOut: sin enlace)
   const place = (zone, c, yin, yout, idx = -1, n = 0) => {
     seedAt('p' + c);
     const d = ((yout - yin + Math.PI * 3) % (Math.PI * 2)) - Math.PI, turn = Math.abs(d) > .5, sea = c[1] === -4, port = zone === 'puerto';
@@ -1179,16 +806,15 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const pieceOf = c => pieces.find(p => p.cell[0] === c[0] && p.cell[1] === c[1]);
   // canal del puerto con puente levadizo (calle x = -40, del muelle hacia el norte); el paso del circuito que lo cruza no lleva enlace: lo cruza el puente
   seedAt('canal');
-  const CANAL = { x0: -48, x1: -32, z0: -283, z1: -214, bz: -240, bw: 10, skip: lk0([-1, -3], [0, -3]) };
+  CANAL.skip = lk0([-1, -3], [0, -3]);
   anchors.push({ type: 'canal', ...CANAL });
   const RES = [[CANAL.x0 - 4, CANAL.z0, CANAL.x1 + 4, CANAL.z1 + 2]];   // rectángulos reservados (las calles no ponen nada ahí)
   setT(0, 0, 0, 1, 1, 0);
   for (const x of [CANAL.x0 - .8, CANAL.x1 + .8]) for (const [a, b] of [[-279, CANAL.bz - CANAL.bw / 2 - 3], [CANAL.bz + CANAL.bw / 2 + 3, -217]]) rail([[x, a, 1], [x, b, 1]], false, true);   // barras en las orillas (cortadas en el puente)
   for (const x of [CANAL.x0 - .3, CANAL.x1 + .3]) B.box(.6, .25, CANAL.z1 - CANAL.z0, 0x6a6e76, x, .12, (CANAL.z0 + CANAL.z1) / 2, 0, false);   // bordillo del canal
   B.box(CANAL.x1 - CANAL.x0 + 1.2, .25, .6, 0x6a6e76, (CANAL.x0 + CANAL.x1) / 2, .12, CANAL.z1 + .3, 0, false);
-  const laneNear = (x, z, m = 3.6) => LANES.some(({ h }) => (Math.abs(Math.abs(x) - h) < m && Math.abs(z) <= h + m) || (Math.abs(Math.abs(z) - h) < m && Math.abs(x) <= h + m));
   // ¿choca un rectángulo (centro, giro, medias medidas lateral/longitudinal) con algo ya construido, con el carril del tráfico o con el borde?
-  function footBusy(cx, cz, rho, hw, hl, pad = .8) {
+  footBusy = function(cx, cz, rho, hw, hl, pad = .8) {
     const c = Math.cos(rho), s = Math.sin(rho), ex = Math.abs(c) * hw + Math.abs(s) * hl + 3, ez = Math.abs(s) * hw + Math.abs(c) * hl + 3;
     const x0 = cx - ex, x1 = cx + ex, z0 = cz - ez, z1 = cz + ez;
     const Bx = boxes.filter(b => b.x + b.hw > x0 && b.x - b.hw < x1 && b.z + b.hd > z0 && b.z - b.hd < z1);
@@ -1298,12 +924,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       B.box(1.5, .03, 1.5, 0x4a4e5c, p.x, .025, p.z, 0, false);                                     // sombra de contacto del pilar
       B.box(.9, TRK_H - .7, .9, 0x5a5e66, p.x, (TRK_H - .7) / 2, p.z);
     }
-    for (const sx of [1, -1]) {   // estaciones: andén a 7,5 m junto a la vía (desde ahí se salta al techo del tren) y rampa de subida
-      const x = sx * 123, hP = 7.5;
-      if (footBusy(x, -5, 0, 2.5, 22)) continue;
-      setT(x, 0, 0, 1, 1, 0); platform(0, 6, 4, 20, hP); ramp(0, -26, 0, 4, 22, hP, 0, GR, false);   // la rampa acaba justo en el borde del andén (z = -4)
-      decoR(.3, 2.6, 20, 0xd83a4a, -sx * 1.8, hP + 1.3, 6, 0, false); decoR(4.2, .3, 20.2, 0xf2c230, 0, hP + 2.7, 6, 0, false);   // marquesina
-    }
+    cqMod.buildMonorailStations(TRK_H);
   }
   for (const g of links.values()) if (lk(g.from, g.to) !== CANAL.skip) linkConn(g);
   const railPts = (P, o, a, b, h) => { const pts = []; for (let s = a; s < b; s += 3) pts.push([...P(o, s), h(s)]); pts.push([...P(o, b), h(b)]); return pts; };
@@ -1380,6 +1001,10 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       anchors.push({ type: 'parking', cls, x, z, rho, col, spots });
     }
   }
+  // barrios unificados (parque central, complejo industrial y centro Chongqing) — cada uno con su semilla pura
+  parkMod.buildParkUnified();
+  indMod.buildIndustrialUnified();
+  cqMod.buildChongqingUnified();
   // mobiliario callejero vivo (semilla propia al final para no mover nada): máquinas expendedoras (jihanki), hidrantes con géiser y terrazas de cafetería
   {
     const R = createRng(90421);
