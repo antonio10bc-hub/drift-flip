@@ -583,6 +583,9 @@ let LIGHT_C = null, POP_ON = false, CITYFX = null; const _tint = new THREE.Color
 let _envT = performance.now() / 1000;
 envTick = () => {
   const now = performance.now() / 1000, dt = Math.min(.05, Math.max(0, now - _envT)); _envT = now;
+  const allowCycle = typeof SEL !== 'undefined' && !SEL.on && !RACE.on && !isRP() && !PHOTO?.ph && garageEl.hidden && !GR.on && mapEl.hidden && setEl.hidden;
+  RND.tickSky(dt, now, allowCycle);
+  if (typeof updateSkyClock === 'function') updateSkyClock();
   const wu = CITY.water?.userData?.u;
   if (wu) wu.uTime.value = now;
   if (CLOUDS && cityWorld.visible) for (const cl of CLOUDS.list) { cl.cg.position.x += cl.v * dt; if (cl.cg.position.x > 470) cl.cg.position.x = -470; }
@@ -591,7 +594,7 @@ envTick = () => {
     CITYFX.update(dt, liveCity, running ? S : null, camera.position);
   }
 };
-const _wSky = new THREE.Color(), _wSun = new THREE.Color();
+const _wSky = new THREE.Color(), _wSun = new THREE.Color(), _wNight = new THREE.Color(), _wFog = new THREE.Color(), _wCity = new THREE.Color();
 const applyLights = c => {
   const h = c.head[1]; LIGHT_C = c; POP_ON = h > 0; _tint.setHex(CAR.headTint);   // faros escamoteables: arriba cuando lucen
   headL.color.setHex(c.head[0]).multiply(_tint); headL.intensity = h;
@@ -599,28 +602,43 @@ const applyLights = c => {
   TAIL_REST = h > 0 ? 0xc81e30 : 0x9a1a28; if (tailM.color.getHex() !== TAIL_BRK) tailM.color.setHex(TAIL_REST);
   CITY.M.lamp.color.setScalar(.72 + .28 * c.lamp);   // bombilla apagada = amarillo mate
   poolM.opacity = .42 * c.lamp; pools.visible = c.lamp > 0; if (pools.visible) poolSync();
-  const nightAmt = clamp(Math.max(c.lamp || 0, h / 2), 0, 1);
+  const night = c.night != null ? clamp(c.night, 0, 1) : (c.win ? 1 : 0);
+  const nightAmt = clamp(Math.max(night, c.lamp || 0, h / 2), 0, 1);
   TRAFFIC.setNight(nightAmt);
   if (CITYFX) CITYFX.setNight(nightAmt);
-  // mar animado y nubes adaptados a la hora del día / estilo activo
+  // mar animado y nubes vóxel adaptados de forma continua a la hora del día y clima
   const wu = CITY.water?.userData?.u;
   if (wu) {
     wu.uFogColor.value.setHex(c.fog[0]); wu.uFogNear.value = c.fog[1]; wu.uFogFar.value = c.fog[2];
-    const night = c.win ? 1 : 0;
     _wSky.setRGB(...c.sky[1]); _wSun.setRGB(...c.sky[3]);
-    if (night) {
-      wu.uDeep.value.setHex(0x0c1a34); wu.uMid.value.setHex(0x162c52); wu.uLight.value.setHex(0x284c7c); wu.uFoam.value.setHex(0x7ac8e8);
-    } else {
-      wu.uDeep.value.setHex(0x1d5b8e).lerp(_wSky, .18);
-      wu.uMid.value.setHex(0x2d7cb0).lerp(_wSky, .22);
-      wu.uLight.value.setHex(0x54a8d6).lerp(_wSun, .2);
-      wu.uFoam.value.setHex(0xe2f6ff).lerp(_wSun, .25);
-    }
+    wu.uDeep.value.setHex(0x1d5b8e).lerp(_wSky, .18).lerp(_wNight.setHex(0x0c1a34), night);
+    wu.uMid.value.setHex(0x2d7cb0).lerp(_wSky, .22).lerp(_wNight.setHex(0x162c52), night);
+    wu.uLight.value.setHex(0x54a8d6).lerp(_wSun, .2).lerp(_wNight.setHex(0x284c7c), night);
+    wu.uFoam.value.setHex(0xe2f6ff).lerp(_wSun, .25).lerp(_wNight.setHex(0x7ac8e8), night);
   }
   if (CLOUDS) {
-    const night = c.win ? 1 : 0;
-    CLOUDS.topM.color.setRGB(...c.sky[0]).lerp(_wSun.setRGB(...c.sky[3]), night ? .12 : .55).multiplyScalar(night ? .52 : 1.02);
-    CLOUDS.botM.color.setRGB(...c.sky[1]).lerp(CLOUDS.topM.color, .35).multiplyScalar(night ? .45 : .92);
+    const storm = clamp(c.storm || 0, 0, 1), fogA = clamp(c.fogAmt || 0, 0, 1), fl = clamp(c.flash || 0, 0, 1);
+    _wSky.setRGB(...c.sky[0]); _wSun.setRGB(...c.sky[3]); _wFog.setHex(c.fog[0]);
+    _wCity.setRGB(...(c.cityGlow || c.sky[0]));
+    // de día: nubes luminosas teñidas por el sol; de noche: silueta oscura azul noche con leve brillo urbano (nunca blancas)
+    CLOUDS.topM.color.copy(_wSky).lerp(_wSun, .52).multiplyScalar(.98);
+    _wNight.setRGB(...c.sky[1]).lerp(_wSky, .28).multiplyScalar(.42);
+    CLOUDS.topM.color.lerp(_wNight, night);
+    CLOUDS.botM.color.setRGB(...c.sky[1]).lerp(CLOUDS.topM.color, .4).multiplyScalar(.88);
+    _wNight.setRGB(...c.sky[2]).lerp(_wCity, .22).multiplyScalar(.34);
+    CLOUDS.botM.color.lerp(_wNight, night);
+    if (storm > .01) {
+      CLOUDS.topM.color.lerp(_wNight.setHex(0x242c3c), storm * .68);
+      CLOUDS.botM.color.lerp(_wNight.setHex(0x161c28), storm * .74);
+    }
+    if (fogA > .01) {
+      CLOUDS.topM.color.lerp(_wFog, fogA * .82);
+      CLOUDS.botM.color.lerp(_wFog, fogA * .88);
+    }
+    if (fl > .005) {
+      CLOUDS.topM.color.lerp(_wNight.setHex(0xc8dcff), fl * .45);
+      CLOUDS.botM.color.lerp(_wNight.setHex(0x9ab4e8), fl * .38);
+    }
   }
 };
 RND.setLights(applyLights);
@@ -920,6 +938,49 @@ const camPos = V(S.x - Math.sin(S.yaw) * 8, 4, S.z - Math.cos(S.yaw) * 8), camLo
 const $ = id => document.getElementById(id);
 const elTrick = $('trick'), elMult = $('mult'), elBal = $('bal'), elBalN = $('balN');
 const elSpd = $('spd'), elPts = $('ptsv'), elDrift = $('drift'), elPop = $('pop'), elCombo = $('combo'), elComboL = $('comboL'), elComboN = $('comboN');
+// reloj visual del ciclo día/noche (debajo de #spd, clic para adelantar +2 h)
+const elSkyC = $('skyc'), elSkyOrb = $('skyOrb'), elSkyBg = $('skyBg'), elSkyHr = $('skyHr'), elSkyPh = $('skyPh');
+const elSkyWxR = $('skyWxR'), elSkyWxF = $('skyWxF'), elSkyWxH = $('skyWxH');
+const STATIC_T = { 'PASTEL DE MAÑANA': .11, 'NIEBLA ESPESA': .15, ACTUAL: .23, 'MEDIODÍA DURO': .38, CALIMA: .44, 'GOLDEN HOUR': .55, 'HORA AZUL': .66, 'NOCHE NEÓN': .88, 'NOCTURNO LLUVIA': .90 };
+let _skyClkKey = '';
+function updateSkyClock() {
+  if (!elSkyC) return;
+  const hide = (typeof RACE !== 'undefined' && RACE.on) || (typeof SEL !== 'undefined' && SEL.on);
+  if (elSkyC.hidden !== hide) elSkyC.hidden = hide;
+  if (hide) return;
+  const cyc = RND.cycle, dyn = cyc.active, lk = LOOKS[RND.getLook()]?.[0] || 'ACTUAL';
+  const t = dyn ? cyc.time : (STATIC_T[lk] ?? .23);
+  const mins = Math.floor(((t - .88 + 1) % 1) * 1440);
+  const hh = String(Math.floor(mins / 60) % 24).padStart(2, '0'), mm = String(Math.floor((mins % 60) / 5) * 5).padStart(2, '0');
+  const ph = dyn ? cyc.phaseName : (lk === 'PASTEL DE MAÑANA' ? 'AMANECER' : lk === 'MEDIODÍA DURO' ? 'MEDIODÍA' : lk === 'NOCTURNO LLUVIA' ? 'TORMENTA' : lk === 'NIEBLA ESPESA' ? 'NIEBLA' : lk);
+  const deg = Math.round(((t - .38) * 360) * 2) / 2;
+  const c = LIGHT_C, rO = c && c.rain > .18 ? 1 : 0, fO = c && c.fogAmt > .42 ? 1 : 0, hO = c && c.haze > .42 ? 1 : 0;
+  const bg = c ? '#' + [0, 1, 2].map(i => Math.round(clamp(c.sky[1][i] * .65 + c.sky[0][i] * .35, 0, 1) * 255).toString(16).padStart(2, '0')).join('') : '#5ab2ec';
+  const key = `${hh}:${mm}|${ph}|${deg}|${rO}${fO}${hO}|${bg}`;
+  if (key === _skyClkKey) return;
+  _skyClkKey = key;
+  elSkyOrb.style.transform = `rotate(${deg}deg)`;
+  elSkyBg.setAttribute('fill', bg);
+  elSkyWxR.setAttribute('opacity', String(rO));
+  elSkyWxF.setAttribute('opacity', String(fO));
+  elSkyWxH.setAttribute('opacity', String(hO));
+  setTxt(elSkyHr, `${hh}:${mm}`);
+  setTxt(elSkyPh, ph);
+}
+if (elSkyC) elSkyC.addEventListener('click', e => {
+  e.stopPropagation(); elSkyC.blur();
+  if (!RND.cycle.active) {
+    const dynIdx = LOOKS.findIndex(l => l[1]?.dynamic);
+    if (dynIdx >= 0) {
+      while (RND.getBase() !== dynIdx) lookCtl.step(1);
+    }
+  } else {
+    RND.cycle.setTime(RND.cycle.time + 1 / 12);
+  }
+  updateSkyClock();
+  pop(RND.cycle.phaseName, '#fff');
+  AU.sfx('ui', 'click');
+});
 const elZn = $('zn'); let znT = 0;
 function zoneMsg(text) { elZn.textContent = text; elZn.classList.add('on'); clearTimeout(znT); znT = setTimeout(() => elZn.classList.remove('on'), 2500); }   // barrio/lugar: debajo del minimapa, sin tapar
 function pop(text, color = '#fff') { elPop.textContent = text; elPop.style.color = color; popT = 1.4; }
@@ -2540,7 +2601,7 @@ function makeSign(p, i, grp) {
 seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors: CITY.anchors, addCombo, showTrick, pop,
   sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S, waterMat: CITY.water.material, pressed });
 CITYFX = createCityFx({ world: cityWorld, fx: CITY.fx, skyBeacons, stadiumMasts: CWALL.stadiumMasts, LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), fmt, waterMat: CITY.water.material });
-if (LIGHT_C) CITYFX.setNight(clamp(Math.max(LIGHT_C.lamp || 0, (LIGHT_C.head?.[1] || 0) / 2), 0, 1));
+if (LIGHT_C) CITYFX.setNight(clamp(Math.max(LIGHT_C.night || 0, LIGHT_C.lamp || 0, (LIGHT_C.head?.[1] || 0) / 2), 0, 1));
 const inWater = (x, z) => MODES.active().waterAt(x, z);   // mar y canal del puerto · agua de los circuitos
 function extrasReset() { if (!EX) return; for (const s of [...EX.signs, ...AIR.signs]) if (s.broken) { s.broken = false; s.g.visible = true; } }
 seedAt('g:ex'); EX = (() => {
@@ -2964,7 +3025,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED };
+  window.__dbg = { get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {

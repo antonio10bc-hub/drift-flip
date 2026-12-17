@@ -35,6 +35,17 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; i
 #spd small { font-size: 12px; margin-left: 6px; color: var(--red); }
 #spd small::after { content: ' スピード'; font-size: 9px; }
 
+/* reloj visual del ciclo día/noche (debajo de la velocidad, alineado a la izquierda) */
+#skyc { left: max(16px, env(safe-area-inset-left, 0px)); top: calc(max(16px, env(safe-area-inset-top, 0px)) + 68px); display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 9px 7px; pointer-events: auto; cursor: pointer; text-align: left; font-family: var(--font); transition: transform .1s ease-out; }
+#skyc:hover { background: var(--ink); color: #fff; }
+#skyc:hover #skyHr { color: #fff; }
+#skyc:active { transform: translate(2px, 2px); }
+#skySvg { width: 34px; height: 34px; flex: 0 0 auto; display: block; }
+#skyOrb { transform-origin: 20px 20px; }
+#skyc .skt { display: flex; flex-direction: column; gap: 2px; line-height: 1; }
+#skyHr { font-weight: 400; font-size: 14px; color: var(--ink); letter-spacing: .04em; }
+#skyPh { font-style: normal; font-size: 9px; color: var(--red); letter-spacing: .04em; white-space: nowrap; }
+
 #pts { right: max(16px, env(safe-area-inset-right, 0px)); top: max(16px, env(safe-area-inset-top, 0px)); font-size: 24px; text-align: right; }
 #pts small { display: block; font-size: 11px; color: var(--red); margin-bottom: 4px; }
 #pts > small:first-child::after { content: ' ポイント'; font-size: 9px; }
@@ -476,6 +487,10 @@ body.replay #rcd, body.replay #rlb, body.replay #rend { display: none; }
   #combo .l { font-size: 11px; padding: 3px 7px; }
   #combo::before { display: none; }
   #spd { font-size: 22px; }
+  #skyc { top: calc(max(12px, env(safe-area-inset-top, 0px)) + 52px); padding: 4px 10px 7px 6px; gap: 6px; }
+  #skySvg { width: 28px; height: 28px; }
+  #skyHr { font-size: 12px; }
+  #skyPh { font-size: 8px; }
   #pts { font-size: 16px; padding: 6px 9px; }
   #pts small { font-size: 10px; }
   #mm { top: calc(max(12px, env(safe-area-inset-top, 0px)) + 74px); }
@@ -698,6 +713,10 @@ html.mob :is(#tc, #mm, #mega, #qk [data-key="KeyF"], #qk b, #pts small, #tbl, #s
 html.mob #spd { font-size: 18px; padding: 5px 8px 8px; left: max(10px, env(safe-area-inset-left, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); }
 html.mob #spd small { font-size: 9px; margin-left: 3px; }
 html.mob #spd small::after { content: none; }
+html.mob #skyc { left: max(10px, env(safe-area-inset-left, 0px)); top: calc(max(10px, env(safe-area-inset-top, 0px)) + 42px); padding: 3px 8px 6px 5px; gap: 5px; }
+html.mob #skySvg { width: 24px; height: 24px; }
+html.mob #skyHr { font-size: 11px; }
+html.mob #skyPh { display: none; }
 html.mob #pts { font-size: 18px; padding: 5px 8px 8px; right: max(10px, env(safe-area-inset-right, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); }
 html.mob #tb { width: 10px; height: 90px; left: max(10px, env(safe-area-inset-left, 0px)); bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 4px); border-width: 2px; box-shadow: 2px 2px 0 var(--red); }
 html.mob #combo { bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 70px); }

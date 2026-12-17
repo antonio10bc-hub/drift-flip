@@ -1,5 +1,8 @@
-// Drift Flip · Fachadas LED animadas estilo Chongqing (pixel-art chino nocturno en rascacielos).
-// Arquitectura: máximo 4 draw calls en total (una BufferGeometry fusionada por variante 0..3).
+// Drift Flip · Fachadas LED animadas estilo Chongqing (12 programas pixel-art distintos en ≤ 2 draw calls).
+// Arquitectura:
+//   - Mesh 0: Atlas 4×3 (384×576, 11 celdas activas para variantes 0..10) con inset UV de 1 texel (0 bleeding).
+//   - Mesh 1: Canvas dedicado (96×192) para variante 11 (emisión reactiva al COMBO en directo con pulso propio).
+//   - NormalBlending con respaldo LED negro-índigo translúcido (contraste total sobre torres de cristal claro).
 import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
@@ -9,9 +12,22 @@ const LO_W = 48;
 const LO_H = 96;
 const HI_W = 96;
 const HI_H = 192;
+
+const NUM_VARIANTS = 12;
+const COMBO_VARIANT = 11;
+const ATLAS_COLS = 4;
+const ATLAS_ROWS = 3;
+const ATLAS_W = HI_W * ATLAS_COLS; // 384
+const ATLAS_H = HI_H * ATLAS_ROWS; // 576
+const PAD_U = 1 / ATLAS_W;
+const PAD_V = 1 / ATLAS_H;
+
+// Variantes puramente gráficas (sin texto) que admiten espejo horizontal si phase > 0.5
+const FLIPPABLE_VARIANTS = new Set([1, 2, 5, 6, 7, 8, 10]);
+
 const CJK_FONT = '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Heiti SC", sans-serif';
 
-// Fuente pixel-art 5x7 hecha a mano para texto arcade ultra nítido (DRIFT, COMBO, ×N, 2099...)
+// Fuente pixel-art 5x7 hecha a mano para texto arcade ultra nítido
 const PX5 = {
   '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
   '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
@@ -55,8 +71,17 @@ const PX5 = {
   '-': ['00000', '00000', '00000', '11111', '00000', '00000', '00000'],
   '.': ['00000', '00000', '00000', '00000', '00000', '01100', '01100'],
   ',': ['00000', '00000', '00000', '00000', '00100', '00100', '01000'],
+  ':': ['00000', '00100', '00100', '00000', '00100', '00100', '00000'],
+  '°': ['01100', '10010', '01100', '00000', '00000', '00000', '00000'],
+  '*': ['00000', '00100', '10101', '01110', '10101', '00100', '00000'],
   ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000'],
 };
+
+function clearPanel(ctx, backing = 'rgba(6, 8, 18, 0.78)') {
+  ctx.clearRect(0, 0, LO_W, LO_H);
+  ctx.fillStyle = backing;
+  ctx.fillRect(0, 0, LO_W, LO_H);
+}
 
 function drawPxText(ctx, text, cx, cy, scale, color, haloColor) {
   const s = String(text).toUpperCase();
@@ -65,12 +90,20 @@ function drawPxText(ctx, text, cx, cy, scale, color, haloColor) {
   const totalW = s.length * (charW + gap) - gap;
   const x0 = Math.round(cx - totalW / 2);
   const y0 = Math.round(cy - (7 * scale) / 2);
+  drawPxTextLeft(ctx, s, x0, y0, scale, color, haloColor);
+}
+
+function drawPxTextLeft(ctx, text, x0, y0, scale, color, haloColor) {
+  const s = String(text).toUpperCase();
+  const charW = 5 * scale;
+  const gap = scale;
 
   if (haloColor) {
     ctx.fillStyle = haloColor;
     for (let ci = 0; ci < s.length; ci++) {
       const g = PX5[s[ci]] || PX5[' '];
       const gx = x0 + ci * (charW + gap);
+      if (gx + charW < -2 || gx > LO_W + 2) continue;
       for (let r = 0; r < 7; r++) {
         const row = g[r];
         for (let c = 0; c < 5; c++) {
@@ -87,12 +120,63 @@ function drawPxText(ctx, text, cx, cy, scale, color, haloColor) {
   for (let ci = 0; ci < s.length; ci++) {
     const g = PX5[s[ci]] || PX5[' '];
     const gx = x0 + ci * (charW + gap);
+    if (gx + charW < -2 || gx > LO_W + 2) continue;
     for (let r = 0; r < 7; r++) {
       const row = g[r];
       for (let c = 0; c < 5; c++) {
         if (row[c] === '1') ctx.fillRect(gx + c * scale, y0 + r * scale, scale, scale);
       }
     }
+  }
+}
+
+function drawSprite(ctx, rows, palette, x0, y0, scale = 1) {
+  const ix = Math.round(x0);
+  const iy = Math.round(y0);
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r];
+    for (let c = 0; c < row.length; c++) {
+      const ch = row[c];
+      if (ch === '.' || ch === ' ') continue;
+      const col = palette[ch];
+      if (!col) continue;
+      ctx.fillStyle = col;
+      ctx.fillRect(ix + c * scale, iy + r * scale, scale, scale);
+    }
+  }
+}
+
+function drawPixelDisc(ctx, cx, cy, r, color) {
+  ctx.fillStyle = color;
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+  const r2 = r * r;
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      if (dx * dx + dy * dy <= r2) {
+        ctx.fillRect(icx + dx, icy + dy, 1, 1);
+      }
+    }
+  }
+}
+
+function drawPixelLine(ctx, x0, y0, x1, y1, color, size = 1) {
+  let ix0 = Math.round(x0);
+  let iy0 = Math.round(y0);
+  const ix1 = Math.round(x1);
+  const iy1 = Math.round(y1);
+  const dx = Math.abs(ix1 - ix0);
+  const dy = Math.abs(iy1 - iy0);
+  const sx = ix0 < ix1 ? 1 : -1;
+  const sy = iy0 < iy1 ? 1 : -1;
+  let err = dx - dy;
+  ctx.fillStyle = color;
+  for (let step = 0; step < 256; step++) {
+    ctx.fillRect(ix0, iy0, size, size);
+    if (ix0 === ix1 && iy0 === iy1) break;
+    const e2 = err * 2;
+    if (e2 > -dy) { err -= dy; ix0 += sx; }
+    if (e2 < dx) { err += dx; iy0 += sy; }
   }
 }
 
@@ -103,7 +187,7 @@ let scratchCtx = null;
 
 function getPixelGlyph(ch, boxSize, coreColor, haloColor, topColor) {
   const key = `${ch}|${boxSize}|${coreColor}|${haloColor || ''}|${topColor || ''}`;
-  let cached = glyphCache.get(key);
+  const cached = glyphCache.get(key);
   if (cached) return cached;
 
   const pad = 2;
@@ -123,19 +207,23 @@ function getPixelGlyph(ch, boxSize, coreColor, haloColor, topColor) {
   sctx.font = `900 ${Math.round(boxSize * 0.88)}px ${CJK_FONT}`;
   sctx.fillText(ch, dim / 2, dim / 2 + 1);
 
-  const img = sctx.getImageData(0, 0, dim, dim).data;
+  const imgObj = sctx.getImageData ? sctx.getImageData(0, 0, dim, dim) : null;
+  const img = imgObj && imgObj.data ? imgObj.data : null;
   const mask = new Uint8Array(dim * dim);
   let minX = dim, minY = dim, maxX = -1, maxY = -1;
 
-  for (let y = 0; y < dim; y++) {
-    for (let x = 0; x < dim; x++) {
-      const a = img[(y * dim + x) * 4 + 3];
-      if (a >= 92) {
-        mask[y * dim + x] = 1;
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
+  if (img && img.length >= dim * dim * 4) {
+    const thresh = boxSize <= 12 ? 72 : 92;
+    for (let y = 0; y < dim; y++) {
+      for (let x = 0; x < dim; x++) {
+        const a = img[(y * dim + x) * 4 + 3];
+        if (a >= thresh) {
+          mask[y * dim + x] = 1;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
       }
     }
   }
@@ -148,23 +236,21 @@ function getPixelGlyph(ch, boxSize, coreColor, haloColor, topColor) {
   // Respaldo geométrico si el sistema no tuviera glifo CJK
   if (maxX < 0) {
     const m = Math.floor(dim / 2);
-    const r = Math.floor(boxSize * 0.36);
+    const r = Math.max(2, Math.floor(boxSize * 0.36));
     if (haloColor) {
       octx.fillStyle = haloColor;
       octx.fillRect(m - r - 1, m - r - 1, r * 2 + 2, r * 2 + 2);
     }
     octx.fillStyle = coreColor;
-    octx.fillRect(m - r + 2, m - r + 2, r * 2 - 4, r * 2 - 4);
+    octx.fillRect(m - r + 1, m - r + 1, Math.max(2, r * 2 - 2), Math.max(2, r * 2 - 2));
     glyphCache.set(key, out);
     return out;
   }
 
-  // Centrar exactamente la caja de tinta real dentro del sprite
   const ox = Math.round((dim - (maxX - minX + 1)) / 2) - minX;
   const oy = Math.round((dim - (maxY - minY + 1)) / 2) - minY;
   const midY = (minY + maxY) * 0.5;
 
-  // Halo neón saturado 1px (4-vecinos + esquinas suaves para activar el bloom de render.js)
   if (haloColor) {
     octx.fillStyle = haloColor;
     for (let y = minY; y <= maxY; y++) {
@@ -180,7 +266,6 @@ function getPixelGlyph(ch, boxSize, coreColor, haloColor, topColor) {
     }
   }
 
-  // Núcleo binario ultra nítido (con brillo superior opcional tipo LED degradado)
   for (let y = minY; y <= maxY; y++) {
     octx.fillStyle = topColor && y < midY ? topColor : coreColor;
     for (let x = minX; x <= maxX; x++) {
@@ -197,26 +282,23 @@ function drawGlyphCentered(ctx, ch, cx, cy, boxSize, coreColor, haloColor, topCo
   ctx.drawImage(sp, Math.round(cx - sp.width / 2), Math.round(cy - sp.height / 2));
 }
 
-// Máscara compartida de matriz LED arquitectónica (lamas horizontales y montantes cada 4px)
+// Máscara compartida de matriz LED arquitectónica (lamas horizontales y montantes sutiles cada 4px)
 function buildLouverMask() {
   const cv = document.createElement('canvas');
   cv.width = HI_W;
   cv.height = HI_H;
   const ctx = cv.getContext('2d');
-  // Lamas horizontales cada 4px (aspecto inconfundible de fachada LED de rascacielos)
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+  ctx.fillStyle = 'rgba(4, 6, 14, 0.36)';
   for (let y = 0; y < HI_H; y += 4) ctx.fillRect(0, y, HI_W, 1);
-  // Sub-línea LED sutil intermedia
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+  ctx.fillStyle = 'rgba(4, 6, 14, 0.16)';
   for (let y = 2; y < HI_H; y += 4) ctx.fillRect(0, y, HI_W, 1);
-  // Montantes verticales de muro cortina cada 4px
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+  ctx.fillStyle = 'rgba(4, 6, 14, 0.28)';
   for (let x = 0; x < HI_W; x += 4) ctx.fillRect(x, 0, 1, HI_H);
   return cv;
 }
 
-// Fusionar todos los quads de una misma variante en una única BufferGeometry (1 draw call)
-function buildMergedFacadeGeo(list) {
+// Fusionar fachadas en una única BufferGeometry (isAtlas=true → celdas 4×3 con inset 1 texel)
+function buildMergedFacadeGeo(list, isAtlas) {
   const n = list.length;
   const pos = new Float32Array(n * 4 * 3);
   const uv = new Float32Array(n * 4 * 2);
@@ -224,35 +306,59 @@ function buildMergedFacadeGeo(list) {
 
   for (let i = 0; i < n; i++) {
     const f = list[i];
-    const yaw = f.yaw || 0;
-    const hw = (f.w || 16) * 0.5;
-    const hh = (f.h || 32) * 0.5;
-    // PlaneGeometry(w, h) rotado en Y por yaw: right = (cos, 0, -sin), up = (0, 1, 0), normal = (sin, 0, cos)
+    const yaw = Number.isFinite(f.yaw) ? f.yaw : 0;
+    const w = Number.isFinite(f.w) && f.w > 0 ? f.w : 16;
+    const h = Number.isFinite(f.h) && f.h > 0 ? f.h : 32;
+    const x = Number.isFinite(f.x) ? f.x : 0;
+    const y = Number.isFinite(f.y) ? f.y : 0;
+    const z = Number.isFinite(f.z) ? f.z : 0;
+    const phase = Number.isFinite(f.phase) ? f.phase : 0;
+
+    const hw = w * 0.5;
+    const hh = h * 0.5;
     const rx = Math.cos(yaw) * hw;
     const rz = -Math.sin(yaw) * hw;
-    const x = f.x;
-    const y = f.y;
-    const z = f.z;
+
+    let uLeft = 0;
+    let uRight = 1;
+    let vBot = 0;
+    let vTop = 1;
+
+    if (isAtlas) {
+      const v = (((f.variant | 0) % NUM_VARIANTS) + NUM_VARIANTS) % NUM_VARIANTS;
+      const col = v % ATLAS_COLS;
+      const row = (v / ATLAS_COLS) | 0;
+      uLeft = col / ATLAS_COLS + PAD_U;
+      uRight = (col + 1) / ATLAS_COLS - PAD_U;
+      vTop = 1 - row / ATLAS_ROWS - PAD_V;
+      vBot = 1 - (row + 1) / ATLAS_ROWS + PAD_V;
+
+      if (FLIPPABLE_VARIANTS.has(v) && phase > 0.5) {
+        const tmp = uLeft;
+        uLeft = uRight;
+        uRight = tmp;
+      }
+    }
 
     const v0 = i * 4;
     const p0 = v0 * 3;
     const u0 = v0 * 2;
     const t0 = i * 6;
 
-    // 0: BL (u=0, v=0)
+    // 0: BL
     pos[p0] = x - rx;     pos[p0 + 1] = y - hh; pos[p0 + 2] = z - rz;
-    uv[u0] = 0;           uv[u0 + 1] = 0;
-    // 1: BR (u=1, v=0)
+    uv[u0] = uLeft;       uv[u0 + 1] = vBot;
+    // 1: BR
     pos[p0 + 3] = x + rx; pos[p0 + 4] = y - hh; pos[p0 + 5] = z + rz;
-    uv[u0 + 2] = 1;       uv[u0 + 3] = 0;
-    // 2: TR (u=1, v=1)
+    uv[u0 + 2] = uRight;  uv[u0 + 3] = vBot;
+    // 2: TR
     pos[p0 + 6] = x + rx; pos[p0 + 7] = y + hh; pos[p0 + 8] = z + rz;
-    uv[u0 + 4] = 1;       uv[u0 + 5] = 1;
-    // 3: TL (u=0, v=1)
+    uv[u0 + 4] = uRight;  uv[u0 + 5] = vTop;
+    // 3: TL
     pos[p0 + 9] = x - rx; pos[p0 + 10] = y + hh; pos[p0 + 11] = z - rz;
-    uv[u0 + 6] = 0;       uv[u0 + 7] = 1;
+    uv[u0 + 6] = uLeft;   uv[u0 + 7] = vTop;
 
-    // Triángulos CCW mirando hacia fuera (+normal): (BL, BR, TR) y (BL, TR, TL)
+    // Triángulos CCW mirando hacia fuera (+normal)
     idx[t0] = v0;     idx[t0 + 1] = v0 + 1; idx[t0 + 2] = v0 + 2;
     idx[t0 + 3] = v0; idx[t0 + 4] = v0 + 2; idx[t0 + 5] = v0 + 3;
   }
@@ -265,296 +371,1122 @@ function buildMergedFacadeGeo(list) {
   return geo;
 }
 
-// Dibujar un farolillo chino pixel-art (5x7)
-function drawPixelLantern(ctx, x, y, pulse) {
-  const ix = Math.round(x);
-  const iy = Math.round(y);
-  // Remate superior dorado
-  ctx.fillStyle = '#ffcc22';
-  ctx.fillRect(ix + 1, iy, 3, 1);
-  // Cuerpo rojo brillante
-  ctx.fillStyle = pulse ? '#ff2a3c' : '#e01028';
-  ctx.fillRect(ix, iy + 1, 5, 4);
-  // Núcleo dorado interior
-  ctx.fillStyle = pulse ? '#ffe878' : '#ffaa22';
-  ctx.fillRect(ix + 1, iy + 2, 3, 2);
-  // Base y borla colgante
-  ctx.fillStyle = '#ffcc22';
-  ctx.fillRect(ix + 1, iy + 5, 3, 1);
-  ctx.fillStyle = '#ff6a00';
-  ctx.fillRect(ix + 2, iy + 6, 1, 2);
-}
+// ============================================================================
+//  12 PROGRAMAS PIXEL-ART LED DISTINTOS PARA EL SKYLINE DE CHONGQING (0..11)
+// ============================================================================
 
-// ==================== RENDERIZADORES DE LAS 4 VARIANTES CHONGQING ====================
-
-// Variante 0 · Imperial Chongqing Carmesí y Oro (重庆 · 洪崖洞 · 山城)
+// --- 0 · Giant Vertical Chinese Neon Calligraphy (重庆 · 山城 · 洪崖洞) ---
 const V0_ITEMS = [
-  { ch: '重' }, { ch: '庆' }, { sep: 1 },
-  { ch: '洪' }, { ch: '崖' }, { ch: '洞' }, { sep: 1 },
-  { ch: '山' }, { ch: '城' }, { sep: 1 },
+  { ch: '重', c: 0 }, { ch: '庆', c: 0 }, { sep: 0 },
+  { ch: '山', c: 1 }, { ch: '城', c: 1 }, { sep: 1 },
+  { ch: '洪', c: 2 }, { ch: '崖', c: 2 }, { ch: '洞', c: 2 }, { sep: 2 },
 ];
 
 function drawVariant0(ctx, t) {
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, LO_W, LO_H);
+  clearPanel(ctx, 'rgba(8, 5, 20, 0.80)');
 
-  // Ondas carmesí pulsantes ascendentes
-  for (let y = 0; y < LO_H; y += 2) {
-    const w = Math.sin(y * 0.14 - t * 2.4) * 0.5 + 0.5;
-    const w2 = Math.sin(y * 0.06 + t * 1.1) * 0.5 + 0.5;
-    if (w > 0.35) {
-      const k = (w - 0.35) / 0.65;
-      const r = Math.round(58 + 130 * k * (0.65 + 0.35 * w2));
-      const g = Math.round(8 + 26 * k * k);
-      const b = Math.round(14 + 20 * k);
-      ctx.fillStyle = `rgb(${r},${g},${b})`;
-      ctx.fillRect(3, y, LO_W - 6, 2);
+  // Ondas verticales neón sutiles en el fondo (magenta / cian)
+  for (let y = 0; y < LO_H; y += 3) {
+    const w = Math.sin(y * 0.12 - t * 2.6) * 0.5 + 0.5;
+    if (w > 0.52) {
+      const k = (w - 0.52) / 0.48;
+      ctx.fillStyle = y % 6 === 0
+        ? `rgb(${Math.round(90 + 80 * k)}, 10, ${Math.round(85 + 65 * k)})`
+        : `rgb(10, ${Math.round(50 + 60 * k)}, ${Math.round(90 + 70 * k)})`;
+      ctx.fillRect(4, y, LO_W - 8, 2);
     }
   }
 
-  // Farolillos chinos pixel-art flotando hacia arriba
-  for (let i = 0; i < 4; i++) {
-    const lx = i % 2 === 0 ? 4 + (i * 3) % 5 : LO_W - 9 - (i * 2) % 4;
-    const ly = LO_H - (((t * (7 + i * 1.4) + i * 26) % (LO_H + 14)) - 7);
-    drawPixelLantern(ctx, lx, ly, Math.floor(t * 3 + i) % 2 === 0);
+  // Bordes laterales luminosos con persecución pixel-art en magenta, cian y oro
+  const railShift = Math.floor(t * 14) % 12;
+  for (let y = 2; y < LO_H - 2; y += 2) {
+    const k = (y + railShift) % 12;
+    ctx.fillStyle = k < 4 ? '#ff1ca8' : k < 8 ? '#00f0ff' : '#ffd430';
+    ctx.fillRect(1, y, 2, 2);
+    ctx.fillRect(LO_W - 3, y, 2, 2);
   }
-
-  // Rieles laterales dorados estilo celosía Hongyadong
-  const railShift = Math.floor(t * 10) % 8;
-  for (let y = 0; y < LO_H; y++) {
-    const on = ((y + railShift) & 7) < 5;
-    ctx.fillStyle = on ? '#ff9918' : '#7a1020';
-    ctx.fillRect(1, y, 2, 1);
-    ctx.fillRect(LO_W - 3, y, 2, 1);
-  }
-  // Remates de alero dorado arriba y abajo
-  ctx.fillStyle = '#ffcc28';
+  // Remates de esquina dorados y cian
+  ctx.fillStyle = '#ffd430';
   ctx.fillRect(1, 1, LO_W - 2, 2);
   ctx.fillRect(1, LO_H - 3, LO_W - 2, 2);
-  ctx.fillStyle = '#ff2038';
-  ctx.fillRect(3, 3, LO_W - 6, 1);
-  ctx.fillRect(3, LO_H - 4, LO_W - 6, 1);
+  ctx.fillStyle = '#00f0ff';
+  ctx.fillRect(3, 3, 7, 1); ctx.fillRect(LO_W - 10, 3, 7, 1);
+  ctx.fillRect(3, LO_H - 4, 7, 1); ctx.fillRect(LO_W - 10, LO_H - 4, 7, 1);
 
-  // Texto gigante chino desplazándose verticalmente: 重庆 · 洪崖洞 · 山城
+  // Caligrafía china gigante desplazándose: 重庆 · 山城 · 洪崖洞
   const step = 36;
   const totalH = V0_ITEMS.length * step;
-  const scroll = (t * 16) % totalH;
+  const scroll = (t * 17) % totalH;
 
   for (let i = 0; i < V0_ITEMS.length; i++) {
     let cy = i * step - scroll;
     while (cy < -step) cy += totalH;
     while (cy > LO_H + step) cy -= totalH;
-    if (cy < -24 || cy > LO_H + 24) continue;
+    if (cy < -22 || cy > LO_H + 22) continue;
 
     const item = V0_ITEMS[i];
-    if (item.sep) {
-      // Separador de nube/linterna dorada
+    if (item.sep !== undefined) {
       const iy = Math.round(cy);
-      ctx.fillStyle = '#ff2838';
-      ctx.fillRect(10, iy - 2, LO_W - 20, 5);
-      ctx.fillStyle = '#ffd848';
-      ctx.fillRect(13, iy - 1, LO_W - 26, 3);
-      ctx.fillStyle = '#fff8c8';
-      ctx.fillRect(21, iy - 1, 6, 3);
+      const barCol = item.sep === 0 ? '#ff1ca8' : item.sep === 1 ? '#00f0ff' : '#ffd430';
+      ctx.fillStyle = barCol;
+      ctx.fillRect(6, iy - 2, LO_W - 12, 1);
+      ctx.fillRect(6, iy + 2, LO_W - 12, 1);
+      ctx.fillStyle = '#fff6c8';
+      ctx.fillRect(19, iy - 1, 10, 3);
+      ctx.fillStyle = barCol;
+      ctx.fillRect(10, iy, 6, 1);
+      ctx.fillRect(LO_W - 16, iy, 6, 1);
+    } else if (item.c === 0) {
+      drawGlyphCentered(ctx, item.ch, LO_W / 2, cy, 34, '#ff40c0', '#ff0078', '#ffd8f4');
+    } else if (item.c === 1) {
+      drawGlyphCentered(ctx, item.ch, LO_W / 2, cy, 34, '#40f4ff', '#0098ff', '#e4ffff');
     } else {
-      drawGlyphCentered(ctx, item.ch, LO_W / 2, cy, 34, '#ffd440', '#ff1c34', '#fff7c8');
+      drawGlyphCentered(ctx, item.ch, LO_W / 2, cy, 34, '#ffd438', '#ff2838', '#fff8c8');
     }
   }
 }
 
-// Variante 1 · Cyberpunk Drift Cian y Magenta (漂移 · 极速 · 霓虹)
-const V1_ITEMS = [
-  { ch: '漂', c: 0 }, { ch: '移', c: 0 }, { sep: 'DRIFT', c: 1 },
-  { ch: '极', c: 1 }, { ch: '速', c: 1 }, { sep: 'TURBO', c: 0 },
-  { ch: '霓', c: 0 }, { ch: '虹', c: 1 }, { sep: 'NEON', c: 1 },
+// --- 1 · Neon Cyber Dragon (龙) ---
+const DRAGON_HEAD = [
+  '..Y...Y....Y...Y..',
+  '...Y.Y......Y.Y...',
+  '..OORYRYYYYRYROO..',
+  '.OORRRRRRRRRRRROO.',
+  '.ORRRGGRRRRGGROO..',
+  '.ORRRGGRRRRGGROO..',
+  'OORRRRRRRRRRRRRROO',
+  '..ORRRRROORRRRRO..',
+  '..OORRRRRRRRRROO..',
+  '...ORRWORROWROO...',
+  '...ORRRWWWWWRRO...',
+  '....OOORRRROOO....',
+  '.....Y.OOOO.Y.....',
 ];
+const DRAGON_PAL = {
+  R: '#ff1c2e',
+  O: '#ff7010',
+  Y: '#ffe438',
+  G: '#00ffaa',
+  W: '#fff8e0',
+};
 
 function drawVariant1(ctx, t) {
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, LO_W, LO_H);
+  clearPanel(ctx, 'rgba(12, 4, 8, 0.80)');
 
-  // Chevrones de velocidad descendiendo en neón (periodo 32 = 2×16 para alternar color sin parpadeo)
-  const chevShift = Math.floor(t * 22) % 32;
-  for (let row = -2; row < 9; row++) {
-    const y = row * 16 + chevShift - 16;
-    if (y > LO_H + 8 || y < -24) continue;
-    const alt = (row & 1) === 0;
-    ctx.fillStyle = alt ? '#004e7a' : '#580a5c';
-    for (let dx = 0; dx < 18; dx += 2) {
-      const yy = Math.round(y + dx * 0.5);
-      ctx.fillRect(LO_W / 2 - 2 - dx, yy, 2, 2);
-      ctx.fillRect(LO_W / 2 + dx, yy, 2, 2);
+  // Resplandor ascendente de brasas en el fondo
+  for (let i = 0; i < 16; i++) {
+    const sx = (i * 19 + Math.floor(Math.sin(t * 2 + i) * 4) + 48) % (LO_W - 4) + 2;
+    const sy = LO_H - 2 - (((t * (14 + (i % 5) * 4) + i * 17) % (LO_H - 4)));
+    ctx.fillStyle = i % 3 === 0 ? '#ffe848' : i % 2 === 0 ? '#ff6410' : '#ff1e30';
+    ctx.fillRect(Math.round(sx), Math.round(sy), i % 4 === 0 ? 2 : 1, 2);
+  }
+
+  // Cuerpo serpenteante del dragón subiendo toda la altura del rascacielos
+  for (let y = 92; y >= 22; y -= 2) {
+    const prog = (92 - y) / 70; // 0 cola .. 1 cuello
+    const sway = Math.sin(y * 0.115 - t * 3.8) * (10 + 4 * Math.sin(prog * Math.PI));
+    const cx = LO_W * 0.5 + sway;
+    const rad = Math.max(2, Math.round(2.2 + 4.4 * Math.sin(prog * Math.PI * 0.82 + 0.25)));
+
+    // Escamas exteriores carmesí
+    drawPixelDisc(ctx, cx, y, rad, '#d81024');
+    // Núcleo naranja fuego
+    if (rad >= 3) drawPixelDisc(ctx, cx, y, rad - 1, '#ff5e10');
+    // Escamas doradas alternas en el vientre
+    if (((y >> 1) + Math.floor(t * 10)) % 3 === 0) {
+      ctx.fillStyle = '#ffe038';
+      ctx.fillRect(Math.round(cx) - 1, y, 3, 2);
+    }
+    // Aletas dorsales brillantes
+    if (y % 6 === 0) {
+      const side = Math.cos(y * 0.115 - t * 3.8) >= 0 ? -1 : 1;
+      ctx.fillStyle = '#ffe848';
+      ctx.fillRect(Math.round(cx + side * (rad + 1)), y - 1, 2, 2);
+      ctx.fillStyle = '#ff2438';
+      ctx.fillRect(Math.round(cx + side * (rad + 2)), y, 2, 1);
     }
   }
 
-  // Barras de ecualizador neón en los laterales
-  for (let i = 0; i < 12; i++) {
-    const y = 6 + i * 7;
-    const lv = Math.floor(2 + Math.abs(Math.sin(t * 4.8 + i * 0.85)) * 7);
-    for (let b = 0; b < lv; b++) {
-      ctx.fillStyle = b > 5 ? '#ff24d0' : b > 2 ? '#8038ff' : '#00ecff';
-      ctx.fillRect(1 + b, y, 1, 4);
-      ctx.fillRect(LO_W - 2 - b, y, 1, 4);
+  // Garras doradas y perlas de energía flanqueando el cuerpo
+  for (let g = 0; g < 2; g++) {
+    const gy = g === 0 ? 48 : 74;
+    const gx = g === 0 ? 9 : LO_W - 14;
+    const pulse = Math.sin(t * 5 + g * 2) > 0;
+    ctx.fillStyle = '#ff6a10';
+    ctx.fillRect(gx, gy, 5, 2);
+    ctx.fillStyle = '#ffe038';
+    ctx.fillRect(gx, gy - 1, 1, 4);
+    ctx.fillRect(gx + 2, gy - 1, 1, 4);
+    ctx.fillRect(gx + 4, gy - 1, 1, 4);
+    // Perla mística esmeralda/oro
+    drawPixelDisc(ctx, gx + 2, gy - 5, 2, pulse ? '#00ffaa' : '#ffd838');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(gx + 2, gy - 6, 1, 1);
+  }
+
+  // Cabeza pixel-art del dragón en el tercio superior
+  const headX = Math.round(LO_W * 0.5 + Math.sin(20 * 0.115 - t * 3.8) * 6) - 9;
+  const headY = 12 + Math.round(Math.sin(t * 4.2) * 2);
+  drawSprite(ctx, DRAGON_HEAD, DRAGON_PAL, headX, headY, 1);
+
+  // Bigotes dorados ondeantes
+  const wx = Math.round(Math.sin(t * 6) * 2);
+  drawPixelLine(ctx, headX + 1, headY + 7, headX - 4, headY + 4 + wx, '#ffe438');
+  drawPixelLine(ctx, headX + 16, headY + 7, headX + 21, headY + 4 - wx, '#ffe438');
+
+  // Llamarada ascendente sobre la cabeza
+  for (let f = 0; f < 5; f++) {
+    const fx = headX + 4 + f * 2 + Math.round(Math.sin(t * 9 + f) * 1.5);
+    const fy = headY - 2 - Math.floor((t * 18 + f * 5) % 10);
+    if (fy >= 1) {
+      ctx.fillStyle = fy < headY - 6 ? '#ff2430' : fy < headY - 3 ? '#ff8814' : '#fff068';
+      ctx.fillRect(fx, fy, 2, 2);
     }
   }
 
-  // Ecualizador vertical en la base del edificio
-  for (let c = 0; c < 10; c++) {
-    const bh = Math.floor(4 + Math.abs(Math.sin(t * 5.6 + c * 0.9)) * 12);
-    const bx = 4 + c * 4;
-    for (let k = 0; k < bh; k += 2) {
-      ctx.fillStyle = k > 8 ? '#ff24d0' : '#00f0ff';
-      ctx.fillRect(bx, LO_H - 2 - k, 3, 1);
+  // Borde imperial superior e inferior en carmesí y oro
+  ctx.fillStyle = '#ff2230';
+  ctx.fillRect(1, 1, LO_W - 2, 2);
+  ctx.fillRect(1, LO_H - 3, LO_W - 2, 2);
+  ctx.fillStyle = '#ffe038';
+  ctx.fillRect(4, 2, LO_W - 8, 1);
+  ctx.fillRect(4, LO_H - 3, LO_W - 8, 1);
+}
+
+// --- 2 · Koi Fish & Lotus Pond (锦鲤) ---
+const LOTUS_SPRITE = [
+  '....PP....',
+  '..PPLLP...',
+  '.PPLYYLP..',
+  'PPLYYYYLP.',
+  '.GGPPPPGG.',
+  'GGGGGGGGGG',
+  '.GGGGGGGG.',
+];
+const LOTUS_PAL = {
+  P: '#ff349c',
+  L: '#ff90d4',
+  Y: '#ffe648',
+  G: '#00c878',
+};
+
+function drawKoi(ctx, phase, invertColor) {
+  // Recorrido en figura-8 vertical por todo el estanque
+  const segs = 10;
+  for (let s = segs - 1; s >= 0; s--) {
+    const u = phase - s * 0.11;
+    const x = LO_W * 0.5 + Math.sin(u) * 13.5;
+    const y = LO_H * 0.5 + Math.sin(u * 2) * 32;
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+
+    if (s === segs - 1) {
+      // Aleta caudal ondeando
+      const wag = Math.sin(phase * 9) * 2.2;
+      ctx.fillStyle = invertColor ? '#fff6e8' : '#ff8c28';
+      ctx.fillRect(ix - 2 + Math.round(wag), iy - 1, 4, 3);
+      ctx.fillStyle = invertColor ? '#ff4818' : '#ffe088';
+      ctx.fillRect(ix - 1 + Math.round(wag), iy, 2, 2);
+      continue;
     }
-  }
 
-  // Barrido láser cian descendente
-  const scanY = Math.floor((t * 38) % LO_H);
-  ctx.fillStyle = 'rgba(0, 240, 255, 0.35)';
-  ctx.fillRect(0, scanY, LO_W, 2);
+    const r = s <= 2 ? 3 : s <= 5 ? 2 : 1;
+    // Aletas pectorales en el segmento 2
+    if (s === 2) {
+      ctx.fillStyle = '#ffd8a8';
+      ctx.fillRect(ix - 5, iy, 2, 2);
+      ctx.fillRect(ix + 4, iy, 2, 2);
+    }
 
-  // Texto vertical gigante: 漂移 · 极速 · 霓虹
-  const step = 36;
-  const totalH = V1_ITEMS.length * step;
-  const scroll = (t * 19) % totalH;
-
-  for (let i = 0; i < V1_ITEMS.length; i++) {
-    let cy = i * step - scroll;
-    while (cy < -step) cy += totalH;
-    while (cy > LO_H + step) cy -= totalH;
-    if (cy < -24 || cy > LO_H + 24) continue;
-
-    const item = V1_ITEMS[i];
-    if (item.sep) {
-      const iy = Math.round(cy);
-      ctx.fillStyle = item.c ? '#ff1ec8' : '#00e8ff';
-      ctx.fillRect(5, iy - 6, LO_W - 10, 1);
-      ctx.fillRect(5, iy + 6, LO_W - 10, 1);
-      drawPxText(ctx, item.sep, LO_W / 2, iy, 1, '#ffffff', item.c ? '#ff1ec8' : '#00d8ff');
-    } else if (item.c === 0) {
-      drawGlyphCentered(ctx, item.ch, LO_W / 2, cy, 34, '#70f8ff', '#00a8ff', '#e4ffff');
-    } else {
-      drawGlyphCentered(ctx, item.ch, LO_W / 2, cy, 34, '#ff78e8', '#ff10b8', '#ffe4ff');
+    const isSpot = (s === 1 || s === 4 || s === 6);
+    const mainCol = invertColor ? (isSpot ? '#ff3c14' : '#fff8ee') : (isSpot ? '#fff8ee' : '#ff4c14');
+    const hiCol = invertColor ? '#ffe8b8' : '#ffaa28';
+    drawPixelDisc(ctx, ix, iy, r, mainCol);
+    if (r >= 2) {
+      ctx.fillStyle = hiCol;
+      ctx.fillRect(ix, iy - 1, 1, 1);
+    }
+    // Ojos del koi en la cabeza
+    if (s === 0) {
+      ctx.fillStyle = '#101424';
+      ctx.fillRect(ix - 2, iy - 1, 1, 1);
+      ctx.fillRect(ix + 2, iy - 1, 1, 1);
     }
   }
 }
 
-// Variante 2 · Ola Dorada del Río y Skyline 2099 (夜城 · 天空 · 重庆)
-const V2_ITEMS = [
-  { ch: '夜' }, { ch: '城' }, { sep: '2099' },
-  { ch: '天' }, { ch: '空' }, { sep: 'SKY' },
-  { ch: '重' }, { ch: '庆' }, { sep: 'CQ' },
+function drawVariant2(ctx, t) {
+  clearPanel(ctx, 'rgba(6, 14, 34, 0.82)');
+
+  // Ondas concéntricas de agua índigo/turquesa
+  const ripples = [
+    { x: 14, y: 24, o: 0.0 },
+    { x: 34, y: 54, o: 0.45 },
+    { x: 18, y: 80, o: 0.8 },
+  ];
+  for (let i = 0; i < ripples.length; i++) {
+    const rp = ripples[i];
+    const rad = ((t * 7 + rp.o * 20) % 20) + 3;
+    const steps = 20;
+    ctx.fillStyle = rad > 15 ? '#0a3a6a' : '#0088c8';
+    for (let k = 0; k < steps; k++) {
+      const a = (k / steps) * TAU;
+      const px = Math.round(rp.x + Math.cos(a) * rad);
+      const py = Math.round(rp.y + Math.sin(a) * rad * 0.72);
+      if (px >= 1 && px < LO_W - 1 && py >= 1 && py < LO_H - 1) {
+        ctx.fillRect(px, py, 1, 1);
+      }
+    }
+  }
+
+  // Flores de loto flotantes con hojas de jade
+  const bob = Math.round(Math.sin(t * 2.2));
+  drawSprite(ctx, LOTUS_SPRITE, LOTUS_PAL, 4, 10 + bob, 1);
+  drawSprite(ctx, LOTUS_SPRITE, LOTUS_PAL, 34, 44 - bob, 1);
+  drawSprite(ctx, LOTUS_SPRITE, LOTUS_PAL, 6, 78 + bob, 1);
+
+  // Dos carpas Koi nadando en figura-8 opuestas
+  drawKoi(ctx, t * 1.35, false);
+  drawKoi(ctx, t * 1.35 + Math.PI, true);
+
+  // Destellos de agua en superficie
+  for (let s = 0; s < 6; s++) {
+    if (Math.sin(t * 4.5 + s * 2.3) > 0.4) {
+      const sx = (s * 13 + 7) % (LO_W - 6) + 3;
+      const sy = (s * 23 + 9) % (LO_H - 8) + 4;
+      ctx.fillStyle = '#70f8ff';
+      ctx.fillRect(sx, sy, 2, 1);
+    }
+  }
+
+  // Marco sutil aguamarina
+  ctx.fillStyle = '#00d8c0';
+  ctx.fillRect(1, 1, LO_W - 2, 1);
+  ctx.fillRect(1, LO_H - 2, LO_W - 2, 1);
+}
+
+// --- 3 · Hanzi Digital Matrix Rain ---
+const MATRIX_CHARS = ['漂', '移', '极', '速', '夜', '城', '霓', '虹', '重', '庆', '光', '电'];
+const MATRIX_COLS = [
+  { x: 6, speed: 24, len: 7, off: 0, seed: 3 },
+  { x: 18, speed: 31, len: 6, off: 38, seed: 7 },
+  { x: 30, speed: 21, len: 8, off: 74, seed: 11 },
+  { x: 42, speed: 28, len: 7, off: 19, seed: 5 },
 ];
 
-function drawVariant2(ctx, t) {
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, LO_W, LO_H);
+function drawVariant3(ctx, t) {
+  clearPanel(ctx, 'rgba(3, 12, 8, 0.82)');
 
-  // Columnas de luz arquitectónicas sutiles en verde jade oscuro
-  for (let x = 6; x < LO_W; x += 12) {
-    const glow = Math.sin(t * 2.0 + x * 0.3) * 0.5 + 0.5;
-    ctx.fillStyle = `rgb(0, ${Math.round(28 + 38 * glow)}, ${Math.round(30 + 36 * glow)})`;
-    ctx.fillRect(x, 0, 2, LO_H);
+  // Rieles digitales sutiles entre columnas
+  ctx.fillStyle = '#072a18';
+  for (let x = 12; x < LO_W; x += 12) ctx.fillRect(x, 0, 1, LO_H);
+
+  // Destellos rápidos de código binario en los huecos
+  for (let b = 0; b < 8; b++) {
+    const bx = 12 * ((b % 3) + 1);
+    const by = Math.floor((t * (42 + b * 7) + b * 29) % LO_H);
+    ctx.fillStyle = '#00ff88';
+    ctx.fillRect(bx, by, 1, 3);
   }
 
-  // Cintas sinusoidales pixel-art ámbar dorado y jade (ríos Yangtsé y Jialing)
-  for (let band = 0; band < 4; band++) {
-    const baseY = 14 + band * 23;
-    const isGold = band % 2 === 0;
-    for (let x = 0; x < LO_W; x++) {
-      const wy = Math.round(
-        baseY +
-        Math.sin(x * 0.16 + t * (2.6 + band * 0.35) + band * 1.4) * 5.5 +
-        Math.cos(x * 0.09 - t * 1.8 + band) * 2.5
-      );
-      ctx.fillStyle = isGold ? '#9e4400' : '#006858';
-      ctx.fillRect(x, wy - 2, 1, 5);
-      ctx.fillStyle = isGold ? '#ffaa00' : '#00e898';
-      ctx.fillRect(x, wy - 1, 1, 3);
-      ctx.fillStyle = isGold ? '#fff098' : '#98ffdf';
-      ctx.fillRect(x, wy, 1, 1);
+  // 4 columnas nítidas de caracteres Hanzi cayendo en cascada Matrix
+  const stepY = 11;
+  const wrapH = LO_H + stepY * 8;
+  for (let c = 0; c < MATRIX_COLS.length; c++) {
+    const col = MATRIX_COLS[c];
+    const headY = ((t * col.speed + col.off) % wrapH) - stepY;
+    const headRow = Math.floor(headY / stepY);
+
+    for (let k = 0; k < col.len; k++) {
+      const rowIdx = headRow - k;
+      const cy = rowIdx * stepY + 6;
+      if (cy < -6 || cy > LO_H + 6) continue;
+
+      const chIdx = (((rowIdx * 3 + col.seed + Math.floor(t * 2 + c)) % MATRIX_CHARS.length) + MATRIX_CHARS.length) % MATRIX_CHARS.length;
+      const ch = MATRIX_CHARS[chIdx];
+
+      if (k === 0) {
+        drawGlyphCentered(ctx, ch, col.x, cy, 10, '#e8fff4', '#00ff88', '#ffffff');
+      } else if (k === 1) {
+        drawGlyphCentered(ctx, ch, col.x, cy, 10, '#38ffb0', '#00b868', '#a8ffe0');
+      } else if (k <= 3) {
+        drawGlyphCentered(ctx, ch, col.x, cy, 10, '#00d868', '#005a30');
+      } else {
+        drawGlyphCentered(ctx, ch, col.x, cy, 10, '#007840', null);
+      }
     }
   }
 
-  // Destellos estelares pixel-art parpadeando
-  for (let s = 0; s < 6; s++) {
-    const sx = (s * 17 + 7) % (LO_W - 6) + 3;
-    const sy = (s * 29 + 11) % (LO_H - 16) + 8;
-    const on = Math.sin(t * 4.2 + s * 2.1) > 0.35;
-    if (on) {
-      ctx.fillStyle = s % 2 ? '#00ffc0' : '#ffe060';
-      ctx.fillRect(sx - 1, sy, 3, 1);
-      ctx.fillRect(sx, sy - 1, 1, 3);
+  // Barrido horizontal cibernético verde-menta
+  const scanY = Math.floor((t * 32) % LO_H);
+  ctx.fillStyle = 'rgba(0, 255, 140, 0.25)';
+  ctx.fillRect(0, scanY, LO_W, 2);
+}
+
+// --- 4 · Pixel Drift Car & Turbo Gauge ---
+const DRIFT_CAR = [
+  '......BBBBBBBB........',
+  '....BBCCCCCCCCBB......',
+  '...RRRRRRRRRRRRRRYY...',
+  '..RRRRRCCCCCCRRRRRYY..',
+  '.RRRRRRRRRRRRRRRRRRW..',
+  'RRRRRRRRRRRRRRRRRRRRW.',
+  'KRRRRRKKRRRRRRKKRRRRW.',
+  '.KKKKKKKRRRRRRKKKKKK..',
+  '..KKKK..........KKKK..',
+];
+const DRIFT_CAR_PAL = {
+  R: '#ff223e',
+  B: '#102850',
+  C: '#48f4ff',
+  Y: '#ff9818',
+  W: '#fff8d0',
+  K: '#141824',
+};
+
+function drawVariant4(ctx, t) {
+  clearPanel(ctx, 'rgba(6, 10, 24, 0.82)');
+
+  // Banda superior de bandera a cuadros
+  const chkShift = Math.floor(t * 10) % 4;
+  for (let x = 0; x < LO_W; x += 2) {
+    const a = (((x >> 1) + chkShift) & 1) === 0;
+    ctx.fillStyle = a ? '#e8f4ff' : '#101830';
+    ctx.fillRect(x, 1, 2, 2);
+    ctx.fillStyle = a ? '#101830' : '#e8f4ff';
+    ctx.fillRect(x, 3, 2, 2);
+  }
+
+  // Titular pixel DRIFT
+  drawPxText(ctx, 'DRIFT', LO_W / 2, 11, 1, '#ffffff', '#00b8ff');
+  ctx.fillStyle = '#00ecff';
+  ctx.fillRect(3, 17, LO_W - 6, 1);
+
+  // Medidores gemelos de RPM y TURBO (centro)
+  const rpm = 0.45 + 0.55 * (Math.sin(t * 3.4) * 0.5 + 0.5);
+  const boost = 0.35 + 0.65 * (Math.sin(t * 4.8 + 1.1) * 0.5 + 0.5);
+
+  // Marco izquierdo RPM
+  ctx.fillStyle = '#122244';
+  ctx.fillRect(4, 21, 17, 26);
+  const rpmBars = Math.round(rpm * 11);
+  for (let b = 0; b < 11; b++) {
+    const by = 44 - b * 2;
+    if (b < rpmBars) {
+      ctx.fillStyle = b >= 9 ? '#ff1868' : b >= 6 ? '#ffaa14' : '#24ff88';
+      ctx.fillRect(6, by, 13, 1);
+    } else {
+      ctx.fillStyle = '#1c2a48';
+      ctx.fillRect(6, by, 13, 1);
     }
   }
 
-  // Franja superior e inferior Skyline 2099
-  ctx.fillStyle = '#003834';
-  ctx.fillRect(0, 0, LO_W, 10);
-  ctx.fillStyle = '#00e898';
-  ctx.fillRect(0, 10, LO_W, 1);
-  drawPxText(ctx, 'CQ 2099', LO_W / 2, 5, 1, '#ffe878', '#ff7800');
+  // Marco derecho BOOST
+  ctx.fillStyle = '#122244';
+  ctx.fillRect(27, 21, 17, 26);
+  const boostBars = Math.round(boost * 11);
+  for (let b = 0; b < 11; b++) {
+    const by = 44 - b * 2;
+    if (b < boostBars) {
+      ctx.fillStyle = b >= 8 ? '#ff24d0' : '#00ecff';
+      ctx.fillRect(29, by, 13, 1);
+    } else {
+      ctx.fillStyle = '#1c2a48';
+      ctx.fillRect(29, by, 13, 1);
+    }
+  }
 
-  ctx.fillStyle = '#381e00';
-  ctx.fillRect(0, LO_H - 10, LO_W, 10);
-  ctx.fillStyle = '#ffaa00';
-  ctx.fillRect(0, LO_H - 11, LO_W, 1);
-  drawPxText(ctx, 'SKYLINE', LO_W / 2, LO_H - 5, 1, '#98ffe0', '#00a878');
+  // Indicador TURBO pulsante
+  const hot = rpm > 0.82;
+  ctx.fillStyle = hot ? '#ff1868' : '#0e2854';
+  ctx.fillRect(4, 50, LO_W - 8, 10);
+  drawPxText(ctx, 'TURBO', LO_W / 2, 55, 1, hot ? '#fff480' : '#70f8ff', hot ? '#ff1048' : '#0070ff');
 
-  // Texto chino majestuoso en la franja central (entre y=12 y y=84)
+  // Asfalto con líneas de velocidad diagonales
+  ctx.fillStyle = '#0e1428';
+  ctx.fillRect(0, 64, LO_W, 32);
+  const roadShift = Math.floor(t * 28) % 12;
+  ctx.fillStyle = '#1e64ff';
+  for (let x = -12; x < LO_W + 12; x += 12) {
+    drawPixelLine(ctx, x - roadShift, 94, x + 10 - roadShift, 66, '#1a58d8');
+  }
+  ctx.fillStyle = '#00e8ff';
+  ctx.fillRect(0, 64, LO_W, 1);
+
+  // Humo de neumático y chispas doradas/azules detrás del coche
+  const carX = 18 + Math.round(Math.sin(t * 5.2) * 2);
+  const carY = 75 + Math.round(Math.sin(t * 8.4));
+  for (let s = 0; s < 5; s++) {
+    const age = (t * 2.6 + s * 0.22) % 1;
+    const sx = carX - 2 - age * 14;
+    const sy = carY + 6 - age * 6 + Math.sin(s * 3 + t * 5) * 1.5;
+    drawPixelDisc(ctx, sx, sy, age < 0.5 ? 2 : 1, age < 0.4 ? '#c0e8ff' : '#4070c8');
+  }
+  for (let p = 0; p < 7; p++) {
+    const age = (t * 4.0 + p * 0.17) % 1;
+    const px = Math.round(carX + 1 - age * 17);
+    const py = Math.round(carY + 8 - age * 9 + age * age * 8);
+    ctx.fillStyle = p % 2 === 0 ? '#ffe038' : '#00f4ff';
+    ctx.fillRect(px, py, 2, 1);
+  }
+
+  // Haz de faros delante del coche
+  ctx.fillStyle = 'rgba(0, 240, 255, 0.35)';
+  ctx.fillRect(carX + 21, carY + 4, 8, 3);
+
+  // Coche deportivo pixel-art derrapando
+  drawSprite(ctx, DRIFT_CAR, DRIFT_CAR_PAL, carX, carY, 1);
+}
+
+// --- 5 · Liziba Sky-Monorail (轻轨) ---
+function drawVariant5(ctx, t) {
+  clearPanel(ctx, 'rgba(8, 8, 24, 0.82)');
+
+  // Corona arquitectónica superior
+  ctx.fillStyle = '#9038ff';
+  ctx.fillRect(2, 2, LO_W - 4, 2);
+  ctx.fillStyle = '#00e4ff';
+  ctx.fillRect(6, 5, LO_W - 12, 1);
+  // Ventanas de rascacielos de fondo
+  for (let row = 0; row < 4; row++) {
+    const wy = 8 + row * 4;
+    for (let col = 0; col < 6; col++) {
+      const wx = 5 + col * 7;
+      ctx.fillStyle = ((row + col) % 3 === 0) ? '#ffb828' : '#264488';
+      ctx.fillRect(wx, wy, 4, 2);
+    }
+  }
+
+  // Puente elevado superior + lanzadera cian (izquierda <- derecha)
+  ctx.fillStyle = '#382078';
+  ctx.fillRect(0, 29, LO_W, 3);
+  ctx.fillStyle = '#00e8ff';
+  ctx.fillRect(0, 29, LO_W, 1);
+  const shutX = LO_W - (((t * 22) % (LO_W + 26)) - 4);
+  const sx = Math.round(shutX);
+  ctx.fillStyle = '#00f0ff';
+  ctx.fillRect(sx, 25, 18, 4);
+  ctx.fillStyle = '#fff8c8';
+  ctx.fillRect(sx + 2, 26, 3, 2);
+  ctx.fillRect(sx + 7, 26, 3, 2);
+  ctx.fillRect(sx + 12, 26, 3, 2);
+
+  // Arcos neón apilados estilo viaducto 8D Chongqing
+  for (let a = 0; a < 3; a++) {
+    const ax = 4 + a * 15;
+    ctx.fillStyle = '#9038ff';
+    ctx.fillRect(ax, 33, 2, 12);
+    ctx.fillRect(ax + 10, 33, 2, 12);
+    ctx.fillRect(ax + 2, 33, 8, 2);
+    ctx.fillStyle = '#ff38b8';
+    ctx.fillRect(ax + 3, 35, 6, 1);
+  }
+
+  // Portal central iluminado de la estación Liziba (el tren atraviesa el edificio)
+  ctx.fillStyle = '#180c30';
+  ctx.fillRect(0, 45, LO_W, 16);
+  // Arco del túnel en oro ámbar
+  ctx.fillStyle = '#ffaa18';
+  ctx.fillRect(10, 44, 28, 2);
+  ctx.fillRect(10, 44, 2, 16);
+  ctx.fillRect(36, 44, 2, 16);
+  ctx.fillStyle = '#ffe868';
+  ctx.fillRect(12, 45, 24, 1);
+
+  // Viga del monorraíl central
+  ctx.fillStyle = '#344878';
+  ctx.fillRect(0, 58, LO_W, 4);
+  ctx.fillStyle = '#ffaa18';
+  ctx.fillRect(0, 58, LO_W, 1);
+  // Pilares bajos con arcos luminosos
+  for (let p = 0; p < 3; p++) {
+    const px = 6 + p * 16;
+    ctx.fillStyle = '#5828c8';
+    ctx.fillRect(px, 62, 4, 16);
+    ctx.fillStyle = '#00e4ff';
+    ctx.fillRect(px + 1, 63, 2, 14);
+  }
+
+  // Tren monorraíl amarillo y cian deslizándose de izquierda a derecha
+  const trainLen = 34;
+  const tx = Math.round(((t * 28) % (LO_W + trainLen + 8)) - trainLen);
+  // Haz de luz delantero
+  ctx.fillStyle = 'rgba(255, 240, 150, 0.45)';
+  ctx.fillRect(tx + trainLen, 51, 8, 5);
+  // Carrocería principal amarillo vivo
+  ctx.fillStyle = '#ffe028';
+  ctx.fillRect(tx, 50, trainLen, 8);
+  // Franja techo cian + acento naranja
+  ctx.fillStyle = '#00f0ff';
+  ctx.fillRect(tx + 1, 50, trainLen - 2, 2);
+  ctx.fillStyle = '#ff6814';
+  ctx.fillRect(tx, 56, trainLen, 2);
+  // Ventanas iluminadas de los vagones
+  ctx.fillStyle = '#f0ffff';
+  for (let w = 2; w < trainLen - 4; w += 5) {
+    ctx.fillRect(tx + w, 52, 3, 3);
+  }
+  // Faro blanco en la nariz
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(tx + trainLen - 2, 53, 2, 2);
+
+  // Reflejos dorados y cian del río Jialing en la base
+  ctx.fillStyle = '#0a1434';
+  ctx.fillRect(0, 78, LO_W, 18);
+  for (let ry = 80; ry < LO_H - 1; ry += 3) {
+    const shift = Math.round(Math.sin(t * 3.5 + ry * 0.5) * 4);
+    ctx.fillStyle = ry % 6 === 0 ? '#ffaa18' : '#00e4ff';
+    ctx.fillRect(8 + shift, ry, 14, 1);
+    ctx.fillStyle = ry % 6 === 0 ? '#ff38b8' : '#ffe868';
+    ctx.fillRect(26 - shift, ry + 1, 12, 1);
+  }
+}
+
+// --- 6 · Lucky Maneki-Neko / Cyber Panda (招财) ---
+// Sprites 18×21 dibujados a escala 2 → 36×42 px gigantes y ultra nítidos
+const NEKO_BASE = [
+  '..YY..........YY..',
+  '.YPPY........YPPY.',
+  '.YPPYYYYYYYYYYPPY.',
+  '.YYYYYYYYYYYYYYYY.',
+  'YYYYYYYYYYYYYYYYYY',
+  'YYYKKYYYYYYYYKKYYY',
+  'YYKWWKYYYYYYKWWKYY',
+  'YYPKKYYYYYYYYKKPYY',
+  'YYYYYYYYRRYYYYYYYY',
+  '.YYYYYYKYYKYYYYYY.',
+  '..RRRRRRRRRRRRRR..',
+  '..RRRRRGGGGGRRRR..',
+  '.YYYYYYGYYGYYYYYY.',
+  'YYYYYYYYGGYYYYYYYY',
+  'YYYYYYGGGGGGYYYYYY',
+  'YYYYYYGYGGYGYYYYYY',
+  'YYYYYYGGGGGGYYYYYY',
+  '.YYYYYYYYYYYYYYYY.',
+  '..YYYYYYYYYYYYYY..',
+  '...YYYY....YYYY...',
+  '...YYYY....YYYY...',
+];
+const NEKO_PAL = {
+  Y: '#ffd838',
+  P: '#ff3478',
+  K: '#141220',
+  W: '#ffffff',
+  R: '#ff1c34',
+  G: '#ff9c14',
+};
+
+const PANDA_BASE = [
+  '..KKK........KKK..',
+  '.KKKKK......KKKKK.',
+  '.KKKKWWWWWWWWKKKK.',
+  '..KKWWWWWWWWWWKK..',
+  '.WWWWWWWWWWWWWWWW.',
+  '.WWCCCCCCCCCCCCWW.',
+  'WWCMMMMMMMMMMMMCWW',
+  'WWCCCCCCCCCCCCCCWW',
+  '.WWWWWWWWWWWWWWWW.',
+  '.WWWWWWKKKKWWWWWW.',
+  '..WWWWWWKKWWWWWW..',
+  '...WWWWWWWWWWWW...',
+  '..KKKKKKKKKKKKKK..',
+  '.KKKKWWWWWWWWKKKK.',
+  'KKKKWWWWWWWWWWKKKK',
+  'KKKKWWWWWWWWWWKKKK',
+  '.KKKWWWWWWWWWWKKK.',
+  '..KKWWWWWWWWWWKK..',
+  '...KKKK....KKKK...',
+  '...KKKK....KKKK...',
+];
+const PANDA_PAL = {
+  W: '#f4f8ff',
+  K: '#121626',
+  C: '#00f4ff',
+  M: '#ff24c8',
+};
+
+function drawCoin(ctx, cx, cy, phase) {
+  const ix = Math.round(cx);
+  const iy = Math.round(cy);
+  const thin = Math.abs(Math.cos(phase)) < 0.35;
+  ctx.fillStyle = '#ffd428';
+  if (thin) {
+    ctx.fillRect(ix, iy - 2, 2, 5);
+  } else {
+    ctx.fillRect(ix - 2, iy - 2, 5, 5);
+    ctx.fillStyle = '#ff8800';
+    ctx.fillRect(ix - 1, iy - 1, 3, 3);
+    ctx.fillStyle = '#180c18';
+    ctx.fillRect(ix, iy, 1, 1);
+  }
+}
+
+function drawVariant6(ctx, t) {
+  const showPanda = (t % 9.0) >= 4.5;
+  clearPanel(ctx, showPanda ? 'rgba(6, 12, 22, 0.82)' : 'rgba(20, 6, 10, 0.82)');
+
+  // Marco festivo rojo/oro (Neko) o cian/esmeralda (Panda)
+  ctx.fillStyle = showPanda ? '#00f0ff' : '#ff2238';
+  ctx.fillRect(1, 1, LO_W - 2, 2);
+  ctx.fillRect(1, LO_H - 3, LO_W - 2, 2);
+  ctx.fillStyle = showPanda ? '#24ff88' : '#ffd428';
+  ctx.fillRect(1, 3, 2, LO_H - 6);
+  ctx.fillRect(LO_W - 3, 3, 2, LO_H - 6);
+
+  // Monedas doradas flotando hacia arriba
+  for (let i = 0; i < 6; i++) {
+    const cx = 6 + ((i * 17) % (LO_W - 12));
+    const cy = LO_H - 4 - (((t * (10 + i * 2) + i * 16) % (LO_H - 8)));
+    drawCoin(ctx, cx, cy, t * 4 + i);
+  }
+
+  if (!showPanda) {
+    // Maneki-Neko gigante centrado + pata saludando arriba y abajo
+    const bx = 6;
+    const by = 27;
+    drawSprite(ctx, NEKO_BASE, NEKO_PAL, bx, by, 2);
+
+    const waveUp = Math.sin(t * 7.5) > 0;
+    const pawY = waveUp ? by + 16 : by + 24;
+    ctx.fillStyle = '#ffd838';
+    ctx.fillRect(bx - 3, pawY, 6, 10);
+    ctx.fillStyle = '#ff3478';
+    ctx.fillRect(bx - 2, pawY + 1, 4, 3);
+
+    // Destellos de buena suerte arriba y abajo
+    for (let s = 0; s < 4; s++) {
+      const sx = 9 + s * 10;
+      const sy = s % 2 === 0 ? 12 : 82;
+      if (Math.sin(t * 6 + s * 1.7) > 0) {
+        ctx.fillStyle = '#fff488';
+        ctx.fillRect(sx - 2, sy, 5, 1);
+        ctx.fillRect(sx, sy - 2, 1, 5);
+      }
+    }
+  } else {
+    // Bambú neón esmeralda en los laterales
+    for (let side = 0; side < 2; side++) {
+      const bx = side === 0 ? 4 : LO_W - 7;
+      for (let seg = 0; seg < 6; seg++) {
+        const sy = 10 + seg * 13;
+        ctx.fillStyle = '#00d878';
+        ctx.fillRect(bx, sy, 3, 10);
+        ctx.fillStyle = '#70ffb8';
+        ctx.fillRect(bx, sy + 10, 3, 2);
+      }
+    }
+
+    // Cyber Panda gigante con visor neón animado
+    const px = 6;
+    const py = 28 + Math.round(Math.sin(t * 4.5));
+    drawSprite(ctx, PANDA_BASE, PANDA_PAL, px, py, 2);
+
+    // Destello láser deslizándose por el visor del panda
+    const glintX = px + 6 + Math.floor((t * 28) % 24);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(glintX, py + 11, 4, 4);
+  }
+}
+
+// --- 7 · Chongqing Sky Lanterns & Fireworks (灯火) ---
+function drawSkyLantern(ctx, x, y, big, flicker) {
+  const ix = Math.round(x);
+  const iy = Math.round(y);
+  if (big) {
+    ctx.fillStyle = '#ff2230';
+    ctx.fillRect(ix + 1, iy, 5, 1);
+    ctx.fillRect(ix, iy + 1, 7, 5);
+    ctx.fillStyle = flicker ? '#ff9818' : '#ff6814';
+    ctx.fillRect(ix + 1, iy + 1, 5, 4);
+    ctx.fillStyle = flicker ? '#fff498' : '#ffd848';
+    ctx.fillRect(ix + 2, iy + 2, 3, 3);
+    ctx.fillStyle = '#cc5210';
+    ctx.fillRect(ix + 2, iy + 6, 3, 1);
+    ctx.fillStyle = '#fff8c0';
+    ctx.fillRect(ix + 3, iy + 7, 1, 1);
+  } else {
+    ctx.fillStyle = '#ff2a38';
+    ctx.fillRect(ix, iy, 5, 4);
+    ctx.fillStyle = flicker ? '#ffe868' : '#ffaa20';
+    ctx.fillRect(ix + 1, iy + 1, 3, 2);
+    ctx.fillStyle = '#ff7818';
+    ctx.fillRect(ix + 2, iy + 4, 1, 1);
+  }
+}
+
+const FW_PALETTES = [
+  ['#ffffff', '#ff28c8', '#a028ff'],
+  ['#ffffff', '#00f4ff', '#1888ff'],
+  ['#ffffff', '#ffe438', '#ff5418'],
+  ['#ffffff', '#48ff88', '#00d8c0'],
+];
+
+function drawVariant7(ctx, t) {
+  clearPanel(ctx, 'rgba(10, 6, 22, 0.82)');
+
+  // Estrellas parpadeando en el cielo nocturno
+  for (let s = 0; s < 12; s++) {
+    if (Math.sin(t * 3.2 + s * 2.7) > 0.25) {
+      const sx = (s * 17 + 5) % (LO_W - 4) + 2;
+      const sy = (s * 19 + 4) % 56 + 2;
+      ctx.fillStyle = s % 2 === 0 ? '#d8e8ff' : '#ffe8a8';
+      ctx.fillRect(sx, sy, 1, 1);
+    }
+  }
+
+  // 3 fuegos artificiales pixel-art escalonados
+  for (let f = 0; f < 3; f++) {
+    const period = 3.2 + f * 0.55;
+    const cycle = Math.floor((t + f * 1.15) / period);
+    const u = ((t + f * 1.15) % period) / period;
+    const fx = 10 + ((cycle * 13 + f * 15) % 28);
+    const fy = 16 + ((cycle * 11 + f * 13) % 34);
+    const pal = FW_PALETTES[(cycle + f) % FW_PALETTES.length];
+
+    if (u < 0.26) {
+      // Cohete subiendo
+      const p = u / 0.26;
+      const ry = Math.round(LO_H - 10 - (LO_H - 10 - fy) * p);
+      ctx.fillStyle = '#fff4b0';
+      ctx.fillRect(fx, ry, 2, 2);
+      ctx.fillStyle = pal[1];
+      ctx.fillRect(fx, ry + 2, 1, 4);
+    } else if (u < 0.86) {
+      // Estallido radial pixel-art de 12 rayos
+      const p = (u - 0.26) / 0.60;
+      const rad = 2 + p * 14;
+      const grav = p * p * 5;
+      const rays = 12;
+      for (let r = 0; r < rays; r++) {
+        const a = (r / rays) * TAU + f * 0.25;
+        const px = Math.round(fx + Math.cos(a) * rad);
+        const py = Math.round(fy + Math.sin(a) * rad + grav);
+        if (px >= 1 && px < LO_W - 1 && py >= 1 && py < LO_H - 8) {
+          ctx.fillStyle = p < 0.25 ? pal[0] : p < 0.65 ? pal[1] : pal[2];
+          ctx.fillRect(px, py, p < 0.55 ? 2 : 1, p < 0.55 ? 2 : 1);
+        }
+        // Chispas interiores
+        if (p < 0.7) {
+          const ix = Math.round(fx + Math.cos(a) * rad * 0.55);
+          const iy = Math.round(fy + Math.sin(a) * rad * 0.55 + grav * 0.5);
+          if (ix >= 1 && ix < LO_W - 1 && iy >= 1 && iy < LO_H - 8) {
+            ctx.fillStyle = pal[0];
+            ctx.fillRect(ix, iy, 1, 1);
+          }
+        }
+      }
+    }
+  }
+
+  // 5 farolillos chinos de papel flotando hacia arriba con balanceo suave
+  for (let i = 0; i < 5; i++) {
+    const big = i % 2 === 0;
+    const baseX = 5 + i * 9;
+    const lx = baseX + Math.sin(t * 1.4 + i * 1.8) * 3.5;
+    const ly = LO_H - 6 - (((t * (6.5 + i * 1.2) + i * 21) % (LO_H + 10)) - 6);
+    drawSkyLantern(ctx, lx, ly, big, Math.sin(t * 6 + i) > 0);
+  }
+
+  // Silueta sutil del skyline de Chongqing en la base
+  ctx.fillStyle = '#181034';
+  ctx.fillRect(0, 88, LO_W, 8);
+  ctx.fillRect(5, 84, 7, 12);
+  ctx.fillRect(18, 82, 9, 14);
+  ctx.fillRect(34, 85, 8, 11);
+  ctx.fillStyle = '#ffaa22';
+  ctx.fillRect(7, 86, 3, 1);
+  ctx.fillRect(20, 85, 5, 1);
+  ctx.fillRect(36, 87, 4, 1);
+}
+
+// --- 8 · Synthwave Sun & Audio Equalizer ---
+function drawVariant8(ctx, t) {
+  clearPanel(ctx, 'rgba(14, 5, 28, 0.82)');
+
+  // Estrellas synthwave en la zona superior
+  for (let s = 0; s < 8; s++) {
+    const sx = (s * 13 + 3) % (LO_W - 4) + 2;
+    const sy = 2 + ((s * 7) % 16);
+    ctx.fillStyle = s % 2 === 0 ? '#ff60d8' : '#70f8ff';
+    ctx.fillRect(sx, sy, 1, 1);
+  }
+
+  // Sol retro gigante con bandas horizontales animadas
+  const sunCx = LO_W * 0.5;
+  const sunCy = 25;
+  const sunR = 17;
+  const stripeScroll = (t * 6) % 4;
+  for (let dy = -sunR; dy <= sunR; dy++) {
+    const y = sunCy + dy;
+    // Ranuras horizontales en la mitad inferior del sol
+    if (dy > 2) {
+      const gapMod = (dy + stripeScroll) % 4;
+      const gapW = dy > 10 ? 1.8 : 1.1;
+      if (gapMod < gapW) continue;
+    }
+    const halfW = Math.floor(Math.sqrt(sunR * sunR - dy * dy));
+    const u = (dy + sunR) / (sunR * 2);
+    ctx.fillStyle = u < 0.26 ? '#fff248' : u < 0.52 ? '#ff9618' : u < 0.78 ? '#ff2c68' : '#ff14b8';
+    ctx.fillRect(sunCx - halfW, y, halfW * 2 + 1, 1);
+  }
+
+  // Línea de horizonte rosa neón
+  ctx.fillStyle = '#ff20b8';
+  ctx.fillRect(0, 45, LO_W, 2);
+  ctx.fillStyle = '#ffd8ff';
+  ctx.fillRect(6, 45, LO_W - 12, 1);
+
+  // Rejilla láser cian en perspectiva (y = 47..69)
+  ctx.fillStyle = '#0c0824';
+  ctx.fillRect(0, 47, LO_W, 23);
+  for (let k = -3; k <= 3; k++) {
+    const xTop = sunCx + k * 5;
+    const xBot = sunCx + k * 14;
+    drawPixelLine(ctx, xTop, 47, xBot, 69, '#00d8ff');
+  }
+  const gridPhase = (t * 1.4) % 1;
+  for (let r = 0; r < 5; r++) {
+    const p = (r + gridPhase) / 5;
+    const gy = Math.round(47 + p * p * 22);
+    ctx.fillStyle = gy > 60 ? '#40f8ff' : '#0098cc';
+    ctx.fillRect(0, gy, LO_W, 1);
+  }
+
+  // Ecualizador de espectro de 8 columnas en la zona inferior (y = 72..94)
+  ctx.fillStyle = '#140826';
+  ctx.fillRect(0, 70, LO_W, 26);
+  ctx.fillStyle = '#ff24c8';
+  ctx.fillRect(0, 70, LO_W, 1);
+
+  for (let c = 0; c < 8; c++) {
+    const v = 0.25 + 0.75 * (Math.sin(t * (4.4 + c * 0.45) + c * 1.1) * 0.5 + 0.5);
+    const bars = Math.max(1, Math.round(v * 7));
+    const bx = 4 + c * 5;
+    for (let b = 0; b < bars; b++) {
+      const by = 92 - b * 3;
+      ctx.fillStyle = b >= 5 ? '#ff24c8' : b >= 3 ? '#9838ff' : '#00eeff';
+      ctx.fillRect(bx, by, 4, 2);
+    }
+    // Tope pico flotante amarillo brillante
+    const peakY = 92 - bars * 3;
+    if (peakY >= 72) {
+      ctx.fillStyle = '#fff060';
+      ctx.fillRect(bx, peakY, 4, 1);
+    }
+  }
+}
+
+// --- 9 · Chongqing Cyber Clock & Telemetry (2099) ---
+const MARQUEE_STR = 'DRIFT FLIP * CHONGQING * 2099 * ';
+
+function drawVariant9(ctx, t) {
+  clearPanel(ctx, 'rgba(5, 10, 22, 0.84)');
+
+  // Esquinas HUD cian
+  ctx.fillStyle = '#00ecff';
+  ctx.fillRect(1, 1, 7, 1); ctx.fillRect(1, 1, 1, 7);
+  ctx.fillRect(LO_W - 8, 1, 7, 1); ctx.fillRect(LO_W - 2, 1, 1, 7);
+  ctx.fillRect(1, LO_H - 2, 7, 1); ctx.fillRect(1, LO_H - 8, 1, 7);
+  ctx.fillRect(LO_W - 8, LO_H - 2, 7, 1); ctx.fillRect(LO_W - 2, LO_H - 8, 1, 7);
+
+  // Encabezado 2099 + LED de estado verde parpadeante
+  drawPxText(ctx, '2099', LO_W / 2 - 2, 8, 1, '#ffe458', '#ff7810');
+  ctx.fillStyle = Math.floor(t * 3) % 2 === 0 ? '#38ff88' : '#0a4824';
+  ctx.fillRect(LO_W - 7, 6, 3, 3);
+  ctx.fillStyle = '#0088aa';
+  ctx.fillRect(3, 14, LO_W - 6, 1);
+
+  // Reloj digital gigante animado (HH:MM)
+  ctx.fillStyle = '#091a36';
+  ctx.fillRect(3, 17, LO_W - 6, 15);
+  ctx.fillStyle = '#00ecff';
+  ctx.fillRect(3, 17, LO_W - 6, 1);
+  ctx.fillRect(3, 31, LO_W - 6, 1);
+
+  const minsTotal = (22 * 60 + 48 + Math.floor(t * 0.5)) % (24 * 60);
+  const hh = String(Math.floor(minsTotal / 60)).padStart(2, '0');
+  const mm = String(minsTotal % 60).padStart(2, '0');
+  const sep = Math.floor(t * 2) % 2 === 0 ? ':' : ' ';
+  drawPxText(ctx, `${hh}${sep}${mm}`, LO_W / 2, 24, 1, '#e8ffff', '#00a8ff');
+
+  // Panel clima Chongqing: 重庆 24°C
+  drawGlyphCentered(ctx, '重', 10, 44, 12, '#ffd848', '#ff6410', '#fff8cc');
+  drawGlyphCentered(ctx, '庆', 21, 44, 12, '#ffd848', '#ff6410', '#fff8cc');
+  drawPxText(ctx, '24°C', 36, 44, 1, '#70fff0', '#0088aa');
+  ctx.fillStyle = '#0088aa';
+  ctx.fillRect(3, 53, LO_W - 6, 1);
+
+  // Osciloscopio / onda radar-latido en vivo (y = 57..76)
+  ctx.fillStyle = '#061822';
+  ctx.fillRect(3, 57, LO_W - 6, 20);
+  ctx.fillStyle = '#0c3040';
+  ctx.fillRect(3, 67, LO_W - 6, 1);
+  for (let gx = 10; gx < LO_W - 4; gx += 8) ctx.fillRect(gx, 57, 1, 20);
+
+  const sweepX = 4 + Math.floor((t * 26) % (LO_W - 8));
+  let prevY = 67;
+  for (let x = 4; x < LO_W - 4; x++) {
+    const phase = ((x - t * 22) % 20 + 20) % 20;
+    let dy = 0;
+    if (phase < 2) dy = -2;
+    else if (phase < 4) dy = 2;
+    else if (phase < 6) dy = -8;
+    else if (phase < 8) dy = 6;
+    else if (phase < 10) dy = -3;
+    const wy = 67 + dy;
+    const dist = ((sweepX - x) + (LO_W - 8)) % (LO_W - 8);
+    ctx.fillStyle = dist < 6 ? '#c8ffe0' : dist < 18 ? '#38ff88' : '#008858';
+    drawPixelLine(ctx, x - 1, prevY, x, wy, ctx.fillStyle);
+    prevY = wy;
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(sweepX, prevY - 1, 2, 2);
+
+  // Marquesina desplazándose horizontalmente: DRIFT FLIP * CHONGQING *
+  ctx.fillStyle = '#241404';
+  ctx.fillRect(3, 80, LO_W - 6, 11);
+  ctx.fillStyle = '#ffb820';
+  ctx.fillRect(3, 80, LO_W - 6, 1);
+  ctx.fillRect(3, 90, LO_W - 6, 1);
+
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, 11, LO_W, LO_H - 22);
+  ctx.rect(4, 81, LO_W - 8, 9);
   ctx.clip();
-
-  const step = 36;
-  const totalH = V2_ITEMS.length * step;
-  const scroll = (t * 14) % totalH;
-
-  for (let i = 0; i < V2_ITEMS.length; i++) {
-    let cy = i * step - scroll;
-    while (cy < -step) cy += totalH;
-    while (cy > LO_H + step) cy -= totalH;
-    if (cy < -18 || cy > LO_H + 18) continue;
-
-    const item = V2_ITEMS[i];
-    if (item.sep) {
-      drawPxText(ctx, item.sep, LO_W / 2, cy, 1, '#fff4b0', '#00b880');
-    } else {
-      drawGlyphCentered(ctx, item.ch, LO_W / 2, cy, 32, '#ffd850', '#ff6800', '#fff9cc');
-    }
-  }
+  const strW = MARQUEE_STR.length * 6;
+  const scrollX = Math.floor((t * 22) % strW);
+  drawPxTextLeft(ctx, MARQUEE_STR, 4 - scrollX, 82, 1, '#fff4b0', '#ff6800');
+  drawPxTextLeft(ctx, MARQUEE_STR, 4 - scrollX + strW, 82, 1, '#fff4b0', '#ff6800');
   ctx.restore();
 }
 
-// Variante 3 · MEGAFACHADA REACTIVA AL COMBO EN DIRECTO (狂飙 · DRIFT · 重庆  ⇄  ×N · 漂移 · COMBO)
-const V3_ITEMS = [
-  { ch: '狂', c: 0 }, { ch: '飙', c: 0 }, { sep: 'DRIFT' },
-  { ch: '重', c: 1 }, { ch: '庆', c: 1 }, { sep: 'TURBO' },
+// --- 10 · Neon Pagoda & Geometric Laser Tunnel ---
+function drawDiamond(ctx, cx, cy, rx, ry, color) {
+  drawPixelLine(ctx, cx, cy - ry, cx + rx, cy, color);
+  drawPixelLine(ctx, cx + rx, cy, cx, cy + ry, color);
+  drawPixelLine(ctx, cx, cy + ry, cx - rx, cy, color);
+  drawPixelLine(ctx, cx - rx, cy, cx, cy - ry, color);
+}
+
+function drawVariant10(ctx, t) {
+  clearPanel(ctx, 'rgba(10, 5, 22, 0.82)');
+
+  const cx = LO_W * 0.5;
+  const cy = LO_H * 0.5;
+  const ringCols = ['#a030ff', '#00f0ff', '#ff24b4'];
+
+  // Túnel láser geométrico de diamantes concéntricos expandiéndose
+  for (let i = 0; i < 6; i++) {
+    const u = ((t * 0.55 + i / 6) % 1);
+    const rx = Math.round(3 + u * 28);
+    const ry = Math.round(5 + u * 50);
+    drawDiamond(ctx, cx, cy, rx, ry, ringCols[i % 3]);
+  }
+
+  // Rieles láser laterales simétricos
+  const pulse = Math.floor(t * 8) % 2 === 0;
+  ctx.fillStyle = pulse ? '#00f0ff' : '#ff24b4';
+  ctx.fillRect(1, 4, 1, LO_H - 8);
+  ctx.fillRect(LO_W - 2, 4, 1, LO_H - 8);
+
+  // Silueta dorada de la Pagoda Hongyadong (3 niveles con aleros curvos)
+  // Aguja superior pulsante
+  ctx.fillStyle = pulse ? '#ffffff' : '#ffe868';
+  ctx.fillRect(cx, 17, 1, 6);
+  ctx.fillStyle = '#ffd230';
+  ctx.fillRect(cx - 1, 21, 3, 2);
+
+  // Nivel 1 (superior)
+  ctx.fillStyle = '#ff3040';
+  ctx.fillRect(cx - 8, 25, 17, 2);
+  ctx.fillStyle = '#ffd230';
+  ctx.fillRect(cx - 9, 24, 2, 2); ctx.fillRect(cx + 8, 24, 2, 2); // puntas curvas
+  ctx.fillRect(cx - 6, 23, 13, 2);
+  ctx.fillStyle = '#220c28';
+  ctx.fillRect(cx - 5, 27, 11, 8);
+  ctx.fillStyle = '#ffaa18';
+  ctx.fillRect(cx - 3, 29, 2, 4); ctx.fillRect(cx + 2, 29, 2, 4);
+
+  // Nivel 2 (medio)
+  ctx.fillStyle = '#ff3040';
+  ctx.fillRect(cx - 12, 37, 25, 2);
+  ctx.fillStyle = '#ffd230';
+  ctx.fillRect(cx - 13, 36, 2, 2); ctx.fillRect(cx + 12, 36, 2, 2);
+  ctx.fillRect(cx - 10, 35, 21, 2);
+  ctx.fillStyle = '#220c28';
+  ctx.fillRect(cx - 8, 39, 17, 11);
+  ctx.fillStyle = '#ffd848';
+  ctx.fillRect(cx - 6, 42, 3, 5);
+  ctx.fillRect(cx - 1, 42, 3, 5);
+  ctx.fillRect(cx + 4, 42, 3, 5);
+
+  // Nivel 3 (base principal)
+  ctx.fillStyle = '#ff3040';
+  ctx.fillRect(cx - 16, 52, 33, 3);
+  ctx.fillStyle = '#ffd230';
+  ctx.fillRect(cx - 17, 50, 2, 3); ctx.fillRect(cx + 16, 50, 2, 3);
+  ctx.fillRect(cx - 13, 50, 27, 2);
+  ctx.fillStyle = '#200a24';
+  ctx.fillRect(cx - 12, 55, 25, 18);
+  // Pilares carmesí y portal iluminado central
+  ctx.fillStyle = '#ff2840';
+  ctx.fillRect(cx - 12, 55, 2, 18);
+  ctx.fillRect(cx + 11, 55, 2, 18);
+  ctx.fillStyle = '#ffe868';
+  ctx.fillRect(cx - 4, 61, 9, 12);
+  ctx.fillStyle = '#fff8c8';
+  ctx.fillRect(cx - 2, 63, 5, 10);
+  // Ventanas laterales
+  ctx.fillStyle = '#ff9c18';
+  ctx.fillRect(cx - 9, 59, 3, 6);
+  ctx.fillRect(cx + 7, 59, 3, 6);
+
+  // Podio dorado luminoso
+  ctx.fillStyle = '#ffd230';
+  ctx.fillRect(cx - 15, 73, 31, 3);
+  ctx.fillStyle = '#00f0ff';
+  ctx.fillRect(cx - 17, 76, 35, 2);
+}
+
+// --- 11 · Live Combo Broadcast (COMBO ×N / 极速狂飙) ---
+const V11_ITEMS = [
+  { ch: '极', c: 0 }, { ch: '速', c: 0 }, { sep: 'DRIFT' },
+  { ch: '狂', c: 1 }, { ch: '飙', c: 1 }, { sep: 'MAX!' },
+  { ch: '漂', c: 0 }, { ch: '移', c: 1 }, { sep: 'TURBO' },
 ];
 
-function drawVariant3(ctx, t, comboMult, comboPts, fmt) {
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, LO_W, LO_H);
-
+function drawVariant11(ctx, t, comboMult, comboPts, fmt) {
   if (comboMult >= 3) {
     // === MODO ERUPCIÓN DE COMBO EN DIRECTO ===
-    const flash = Math.floor(t * 7.5) % 2 === 0;
+    const flash = Math.floor(t * 8.0) % 2 === 0;
+    clearPanel(ctx, flash ? 'rgba(24, 4, 20, 0.88)' : 'rgba(26, 12, 2, 0.88)');
 
-    // Rayos diagonales estroboscópicos oro y magenta por toda la torre
-    const shift = Math.floor(t * 36) % 12;
+    // Rayos diagonales estroboscópicos oro y magenta
+    const shift = Math.floor(t * 38) % 12;
     for (let y = 0; y < LO_H; y += 2) {
       for (let x = 0; x < LO_W; x += 2) {
         const band = ((x + y - shift) % 12 + 12) % 12;
         if (band < 4) {
-          ctx.fillStyle = flash ? '#5c0848' : '#5e3200';
+          ctx.fillStyle = flash ? '#740858' : '#783c00';
           ctx.fillRect(x, y, 2, 2);
         }
       }
     }
 
+    // Chispas explosivas detrás del multiplicador
+    for (let s = 0; s < 10; s++) {
+      const a = (s / 10) * TAU + t * 2.5;
+      const rad = 8 + ((t * 24 + s * 4) % 16);
+      const sx = Math.round(LO_W * 0.5 + Math.cos(a) * rad);
+      const sy = Math.round(31 + Math.sin(a) * rad * 0.8);
+      if (sx >= 2 && sx < LO_W - 2 && sy >= 14 && sy < 48) {
+        ctx.fillStyle = s % 2 === 0 ? '#ffe848' : '#ff24d0';
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+    }
+
     // Luces perimetrales persiguiéndose a toda velocidad
-    const chase = Math.floor(t * 16) % 4;
+    const chase = Math.floor(t * 18) % 4;
     for (let y = 0; y < LO_H; y += 2) {
       const hot = ((y >> 1) + chase) % 4 === 0;
       ctx.fillStyle = hot ? '#ffe840' : '#ff14b8';
@@ -568,12 +1500,12 @@ function drawVariant3(ctx, t, comboMult, comboPts, fmt) {
       ctx.fillRect(x, LO_H - 2, 2, 2);
     }
 
-    // Banda superior: COMBO parpadeante
+    // Banda superior COMBO parpadeante
     ctx.fillStyle = flash ? '#ff18b8' : '#ff9800';
     ctx.fillRect(3, 4, LO_W - 6, 11);
     drawPxText(ctx, 'COMBO', LO_W / 2, 10, 1, '#ffffff', '#680038');
 
-    // Multiplicador GIGANTE ×N en el tercio superior
+    // Multiplicador GIGANTE ×N
     const multStr = '×' + Math.min(99, Math.floor(comboMult));
     const mScale = multStr.length <= 2 ? 3 : 2;
     drawPxText(
@@ -583,17 +1515,17 @@ function drawVariant3(ctx, t, comboMult, comboPts, fmt) {
       30,
       mScale,
       flash ? '#fff480' : '#ffffff',
-      flash ? '#ff14b8' : '#ff8800'
+      flash ? '#ff14b8' : '#ff7800'
     );
 
     // Caracteres chinos gigantes 漂 移 pulsando al ritmo del combo
     const gCore = flash ? '#ff90f0' : '#ffe860';
-    const gHalo = flash ? '#ff10b0' : '#ff5500';
+    const gHalo = flash ? '#ff10b0' : '#ff4800';
     drawGlyphCentered(ctx, '漂', 14, 59, 22, gCore, gHalo, '#ffffff');
     drawGlyphCentered(ctx, '移', 34, 59, 22, gCore, gHalo, '#ffffff');
 
-    // Banda inferior: puntuación en directo o barra de energía del combo
-    ctx.fillStyle = flash ? '#300428' : '#321800';
+    // Banda inferior: puntuación formateada en directo
+    ctx.fillStyle = flash ? '#38042c' : '#3a1a00';
     ctx.fillRect(3, 75, LO_W - 6, 15);
     ctx.fillStyle = flash ? '#ffe840' : '#ff24d0';
     ctx.fillRect(3, 75, LO_W - 6, 1);
@@ -604,73 +1536,106 @@ function drawVariant3(ctx, t, comboMult, comboPts, fmt) {
     return;
   }
 
-  // === MODO NORMAL: CORAL Y TURQUESA CON ANILLOS NEÓN EXPANSIVOS ===
-  const cx = LO_W * 0.5;
-  const cy = LO_H * 0.5;
-  for (let rIdx = 0; rIdx < 4; rIdx++) {
-    const rad = ((t * 14 + rIdx * 12) % 48) + 3;
-    const isCoral = rIdx % 2 === 0;
-    ctx.fillStyle = isCoral ? '#c82048' : '#009e94';
-    const steps = Math.max(16, Math.round(rad * 2.4));
-    for (let k = 0; k < steps; k++) {
-      const a = (k / steps) * TAU;
-      const px = Math.round(cx + Math.cos(a) * rad * 0.72);
-      const py = Math.round(cy + Math.sin(a) * rad * 1.18);
+  // === MODO SHOWCASE ARCADE: CARMESÍ, ORO Y FUEGOS ARTIFICIALES ===
+  clearPanel(ctx, 'rgba(18, 4, 12, 0.82)');
+
+  // Fuegos artificiales dorados y carmesí en el fondo
+  for (let f = 0; f < 2; f++) {
+    const u = ((t * 0.55 + f * 0.5) % 1);
+    const fx = f === 0 ? 12 : 36;
+    const fy = f === 0 ? 24 : 70;
+    const rad = 2 + u * 13;
+    for (let r = 0; r < 8; r++) {
+      const a = (r / 8) * TAU;
+      const px = Math.round(fx + Math.cos(a) * rad);
+      const py = Math.round(fy + Math.sin(a) * rad);
       if (px >= 2 && px < LO_W - 2 && py >= 2 && py < LO_H - 2) {
+        ctx.fillStyle = u < 0.45 ? '#ffe858' : '#ff2850';
         ctx.fillRect(px, py, 2, 2);
       }
     }
   }
 
-  // Esquinas HUD luminosas en turquesa y coral
-  ctx.fillStyle = '#00f0d8';
-  ctx.fillRect(1, 1, 8, 2); ctx.fillRect(1, 1, 2, 8);
-  ctx.fillRect(LO_W - 9, 1, 8, 2); ctx.fillRect(LO_W - 3, 1, 2, 8);
-  ctx.fillStyle = '#ff3858';
-  ctx.fillRect(1, LO_H - 3, 8, 2); ctx.fillRect(1, LO_H - 9, 2, 8);
-  ctx.fillRect(LO_W - 9, LO_H - 3, 8, 2); ctx.fillRect(LO_W - 3, LO_H - 9, 2, 8);
+  // Luces arcade perimetrales carmesí y oro
+  const chase = Math.floor(t * 10) % 6;
+  for (let y = 0; y < LO_H; y += 2) {
+    ctx.fillStyle = ((y >> 1) + chase) % 6 < 3 ? '#ff2044' : '#ffd838';
+    ctx.fillRect(1, y, 2, 2);
+    ctx.fillRect(LO_W - 3, y, 2, 2);
+  }
+  ctx.fillStyle = '#ffd838';
+  ctx.fillRect(1, 1, LO_W - 2, 2);
+  ctx.fillRect(1, LO_H - 3, LO_W - 2, 2);
 
-  // Texto vertical: 狂飙 · DRIFT · 重庆
+  // Desplazamiento vertical gigante: 极速 · 狂飙 · 漂移
   const step = 36;
-  const totalH = V3_ITEMS.length * step;
-  const scroll = (t * 17) % totalH;
+  const totalH = V11_ITEMS.length * step;
+  const scroll = (t * 18) % totalH;
 
-  for (let i = 0; i < V3_ITEMS.length; i++) {
+  for (let i = 0; i < V11_ITEMS.length; i++) {
     let yPos = i * step - scroll;
     while (yPos < -step) yPos += totalH;
     while (yPos > LO_H + step) yPos -= totalH;
-    if (yPos < -24 || yPos > LO_H + 24) continue;
+    if (yPos < -22 || yPos > LO_H + 22) continue;
 
-    const item = V3_ITEMS[i];
+    const item = V11_ITEMS[i];
     if (item.sep) {
       const iy = Math.round(yPos);
-      ctx.fillStyle = '#003838';
+      ctx.fillStyle = '#400818';
       ctx.fillRect(4, iy - 6, LO_W - 8, 13);
-      ctx.fillStyle = '#00f0d8';
+      ctx.fillStyle = '#ffd838';
       ctx.fillRect(4, iy - 6, LO_W - 8, 1);
       ctx.fillRect(4, iy + 6, LO_W - 8, 1);
-      drawPxText(ctx, item.sep, LO_W / 2, iy, 1, '#fff4b8', '#ff2850');
+      drawPxText(ctx, item.sep, LO_W / 2, iy, 1, '#fff8c0', '#ff1848');
     } else if (item.c === 0) {
-      drawGlyphCentered(ctx, item.ch, LO_W / 2, yPos, 34, '#ff7888', '#ff1848', '#ffe4d0');
+      drawGlyphCentered(ctx, item.ch, LO_W / 2, yPos, 32, '#ffd840', '#ff1c38', '#fff8cc');
     } else {
-      drawGlyphCentered(ctx, item.ch, LO_W / 2, yPos, 34, '#70fff0', '#00c8b8', '#e8ffff');
+      drawGlyphCentered(ctx, item.ch, LO_W / 2, yPos, 32, '#ff68a8', '#ff1058', '#ffe4f0');
     }
   }
 }
+
+const ATLAS_DRAWERS = [
+  drawVariant0,
+  drawVariant1,
+  drawVariant2,
+  drawVariant3,
+  drawVariant4,
+  drawVariant5,
+  drawVariant6,
+  drawVariant7,
+  drawVariant8,
+  drawVariant9,
+  drawVariant10,
+];
 
 export function createLedFacades({ world, facades = [], fmt = n => String(n) }) {
   if (!world || !facades || !facades.length) {
     return { update() {}, setNight() {} };
   }
 
-  // Agrupar fachadas por variante (0..3) → máximo 4 draw calls totales
-  const buckets = [[], [], [], []];
+  // Separar fachadas: variantes 0..10 → Mesh 0 (Atlas 4×3); variante 11 → Mesh 1 (Combo en directo)
+  const atlasList = [];
+  const comboList = [];
+  const usedAtlasSet = new Set();
+
   for (let i = 0; i < facades.length; i++) {
     const f = facades[i];
     if (!f) continue;
-    const v = (((f.variant | 0) % 4) + 4) % 4;
-    buckets[v].push(f);
+    const v = (((f.variant | 0) % NUM_VARIANTS) + NUM_VARIANTS) % NUM_VARIANTS;
+    if (v === COMBO_VARIANT) {
+      comboList.push(f);
+    } else {
+      atlasList.push(f);
+      usedAtlasSet.add(v);
+    }
   }
+
+  if (!atlasList.length && !comboList.length) {
+    return { update() {}, setNight() {} };
+  }
+
+  const usedAtlasVariants = Array.from(usedAtlasSet).sort((a, b) => a - b);
 
   const root = new THREE.Group();
   root.userData.noMini = true;
@@ -678,35 +1643,39 @@ export function createLedFacades({ world, facades = [], fmt = n => String(n) }) 
   world.add(root);
 
   const louverMask = buildLouverMask();
-  const variants = [];
 
-  for (let v = 0; v < 4; v++) {
-    const list = buckets[v];
-    if (!list.length) continue;
+  // Lienzo low-res compartido (48×96) para renderizar cualquier programa antes de volcarlo
+  const loCv = document.createElement('canvas');
+  loCv.width = LO_W;
+  loCv.height = LO_H;
+  const loCtx = loCv.getContext('2d');
+  loCtx.imageSmoothingEnabled = false;
 
-    const loCv = document.createElement('canvas');
-    loCv.width = LO_W;
-    loCv.height = LO_H;
-    const loCtx = loCv.getContext('2d');
-    loCtx.imageSmoothingEnabled = false;
+  // --- Mesh 0: Atlas 4×3 (384×576) para variantes 0..10 ---
+  let atlasCv = null;
+  let atlasCtx = null;
+  let atlasTex = null;
+  let atlasMat = null;
+  let atlasMesh = null;
 
-    const hiCv = document.createElement('canvas');
-    hiCv.width = HI_W;
-    hiCv.height = HI_H;
-    const hiCtx = hiCv.getContext('2d');
-    hiCtx.imageSmoothingEnabled = false;
+  if (atlasList.length) {
+    atlasCv = document.createElement('canvas');
+    atlasCv.width = ATLAS_W;
+    atlasCv.height = ATLAS_H;
+    atlasCtx = atlasCv.getContext('2d');
+    atlasCtx.imageSmoothingEnabled = false;
 
-    const tex = new THREE.CanvasTexture(hiCv);
-    tex.magFilter = THREE.NearestFilter;
-    tex.minFilter = THREE.NearestFilter;
-    tex.generateMipmaps = false;
-    tex.colorSpace = THREE.NoColorSpace;
+    atlasTex = new THREE.CanvasTexture(atlasCv);
+    atlasTex.magFilter = THREE.NearestFilter;
+    atlasTex.minFilter = THREE.NearestFilter;
+    atlasTex.generateMipmaps = false;
+    atlasTex.colorSpace = THREE.NoColorSpace;
 
-    const mat = new THREE.MeshBasicMaterial({
-      map: tex,
+    atlasMat = new THREE.MeshBasicMaterial({
+      map: atlasTex,
       transparent: true,
       opacity: 0,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       depthWrite: false,
       fog: true,
       side: THREE.FrontSide,
@@ -715,44 +1684,99 @@ export function createLedFacades({ world, facades = [], fmt = n => String(n) }) 
       polygonOffsetUnits: -1,
     });
 
-    const geo = buildMergedFacadeGeo(list);
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.userData.noMini = true;
-    mesh.userData.dyn = true;
-    mesh.visible = false;
-    root.add(mesh);
-
-    variants.push({ v, loCv, loCtx, hiCv, hiCtx, tex, mat, mesh });
+    const atlasGeo = buildMergedFacadeGeo(atlasList, true);
+    atlasMesh = new THREE.Mesh(atlasGeo, atlasMat);
+    atlasMesh.userData.noMini = true;
+    atlasMesh.userData.dyn = true;
+    atlasMesh.visible = false;
+    root.add(atlasMesh);
   }
 
-  if (!variants.length) {
-    return { update() {}, setNight() {} };
+  // --- Mesh 1: Canvas dedicado (96×192) para variante 11 (COMBO en directo) ---
+  let comboCv = null;
+  let comboCtx = null;
+  let comboTex = null;
+  let comboMat = null;
+  let comboMesh = null;
+
+  if (comboList.length) {
+    comboCv = document.createElement('canvas');
+    comboCv.width = HI_W;
+    comboCv.height = HI_H;
+    comboCtx = comboCv.getContext('2d');
+    comboCtx.imageSmoothingEnabled = false;
+
+    comboTex = new THREE.CanvasTexture(comboCv);
+    comboTex.magFilter = THREE.NearestFilter;
+    comboTex.minFilter = THREE.NearestFilter;
+    comboTex.generateMipmaps = false;
+    comboTex.colorSpace = THREE.NoColorSpace;
+
+    comboMat = new THREE.MeshBasicMaterial({
+      map: comboTex,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.NormalBlending,
+      depthWrite: false,
+      fog: true,
+      side: THREE.FrontSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+
+    const comboGeo = buildMergedFacadeGeo(comboList, false);
+    comboMesh = new THREE.Mesh(comboGeo, comboMat);
+    comboMesh.userData.noMini = true;
+    comboMesh.userData.dyn = true;
+    comboMesh.visible = false;
+    root.add(comboMesh);
   }
 
   let nightK = 0;
   let baseOp = 0;
-  let acc = 0;
+  let atlasAcc = 0;
+  let comboAcc = 0;
+  let atlasCursor = 0;
   let clock = 0;
   let dirty = true;
   let lastComboMult = 0;
 
-  function renderAll(t, comboMult, comboPts) {
-    for (let i = 0; i < variants.length; i++) {
-      const slot = variants[i];
-      if (slot.v === 0) drawVariant0(slot.loCtx, t);
-      else if (slot.v === 1) drawVariant1(slot.loCtx, t);
-      else if (slot.v === 2) drawVariant2(slot.loCtx, t);
-      else drawVariant3(slot.loCtx, t, comboMult, comboPts, fmt);
+  function renderAtlasCell(v, t) {
+    const drawFn = ATLAS_DRAWERS[v];
+    if (!drawFn || !atlasCtx) return;
+    drawFn(loCtx, t);
 
-      slot.hiCtx.imageSmoothingEnabled = false;
-      slot.hiCtx.drawImage(slot.loCv, 0, 0, HI_W, HI_H);
-      slot.hiCtx.drawImage(louverMask, 0, 0);
-      slot.tex.needsUpdate = true;
+    const col = v % ATLAS_COLS;
+    const row = (v / ATLAS_COLS) | 0;
+    const dx = col * HI_W;
+    const dy = row * HI_H;
 
-      // En erupción de combo, la variante 3 brilla un poco más para destacar
-      if (slot.v === 3 && baseOp > 0) {
-        slot.mat.opacity = comboMult >= 3 ? Math.min(1, baseOp + 0.08) : baseOp;
+    atlasCtx.imageSmoothingEnabled = false;
+    atlasCtx.clearRect(dx, dy, HI_W, HI_H);
+    atlasCtx.drawImage(loCv, dx, dy, HI_W, HI_H);
+    atlasCtx.drawImage(louverMask, dx, dy);
+  }
+
+  function renderComboCell(t, comboMult, comboPts) {
+    if (!comboCtx) return;
+    drawVariant11(loCtx, t, comboMult, comboPts, fmt);
+    comboCtx.imageSmoothingEnabled = false;
+    comboCtx.clearRect(0, 0, HI_W, HI_H);
+    comboCtx.drawImage(loCv, 0, 0, HI_W, HI_H);
+    comboCtx.drawImage(louverMask, 0, 0);
+    comboTex.needsUpdate = true;
+  }
+
+  function renderAllImmediate(t, comboMult, comboPts) {
+    if (atlasMesh && usedAtlasVariants.length) {
+      for (let i = 0; i < usedAtlasVariants.length; i++) {
+        renderAtlasCell(usedAtlasVariants[i], t);
       }
+      atlasTex.needsUpdate = true;
+    }
+    if (comboMesh) {
+      renderComboCell(t, comboMult, comboPts);
     }
   }
 
@@ -763,33 +1787,41 @@ export function createLedFacades({ world, facades = [], fmt = n => String(n) }) 
 
     if (!on) {
       baseOp = 0;
-      for (let i = 0; i < variants.length; i++) {
-        variants[i].mat.opacity = 0;
-        variants[i].mesh.visible = false;
+      if (atlasMesh) {
+        atlasMat.opacity = 0;
+        atlasMesh.visible = false;
+      }
+      if (comboMesh) {
+        comboMat.opacity = 0;
+        comboMesh.visible = false;
       }
       return;
     }
 
-    // Golden Hour (~0.45 → ~0.25 sutil) hasta Hora Azul / Noche Neón / Lluvia (1.0 → 0.92 luminoso)
+    // Transición suave desde Golden Hour (~0.45 → ~0.27) hasta Hora Azul / Noche Neón (1.0 → 0.96)
     const u = clamp((nightK - 0.12) / 0.88, 0, 1);
-    baseOp = 0.14 + 0.78 * u * u;
+    baseOp = 0.16 + 0.80 * u * u;
 
-    for (let i = 0; i < variants.length; i++) {
-      const slot = variants[i];
-      slot.mat.opacity = (slot.v === 3 && lastComboMult >= 3) ? Math.min(1, baseOp + 0.08) : baseOp;
-      slot.mesh.visible = true;
+    if (atlasMesh) {
+      atlasMat.opacity = baseOp;
+      atlasMesh.visible = true;
+    }
+    if (comboMesh) {
+      comboMat.opacity = lastComboMult >= 3 ? Math.min(1, baseOp + 0.06) : baseOp;
+      comboMesh.visible = true;
     }
 
+    // Al entrar en la noche, dibujar las 12 celdas inmediatamente para que ninguna fachada aparezca vacía
     if (!prevVisible) {
-      dirty = true;
-      renderAll(clock, lastComboMult, 0);
       dirty = false;
-      acc = 0;
+      atlasAcc = 0;
+      comboAcc = 0;
+      renderAllImmediate(clock, lastComboMult, 0);
     }
   }
 
   function update(dt, now, S, live) {
-    if (nightK <= 0.15) return;
+    if (nightK <= 0.12) return;
 
     const stepDt = dt > 0 && dt < 0.5 ? dt : 0.016;
     clock += stepDt;
@@ -800,13 +1832,50 @@ export function createLedFacades({ world, facades = [], fmt = n => String(n) }) 
     const comboPts = inCombo ? (S.combo.pts || 0) * comboMult : 0;
     const comboChanged = comboMult !== lastComboMult;
 
-    acc += stepDt;
-    if (!dirty && !comboChanged && acc < 0.14) return;
+    if (dirty) {
+      dirty = false;
+      atlasAcc = 0;
+      comboAcc = 0;
+      lastComboMult = comboMult;
+      renderAllImmediate(t, comboMult, comboPts);
+      if (comboMesh && baseOp > 0) {
+        comboMat.opacity = comboMult >= 3 ? Math.min(1, baseOp + 0.06) : baseOp;
+      }
+      return;
+    }
 
-    acc = 0;
-    dirty = false;
-    lastComboMult = comboMult;
-    renderAll(t, comboMult, comboPts);
+    // Redibujado escalonado del Atlas (3-4 celdas cada 0.06 s en round-robin → ~6 FPS fluidos en las 11 torres)
+    if (atlasMesh && usedAtlasVariants.length) {
+      atlasAcc += stepDt;
+      if (atlasAcc >= 0.06) {
+        atlasAcc = 0;
+        const count = Math.min(4, usedAtlasVariants.length);
+        for (let i = 0; i < count; i++) {
+          const v = usedAtlasVariants[atlasCursor % usedAtlasVariants.length];
+          atlasCursor = (atlasCursor + 1) % usedAtlasVariants.length;
+          renderAtlasCell(v, t);
+        }
+        atlasTex.needsUpdate = true;
+      }
+    }
+
+    // Variante 11: redibujado inmediato al cambiar combo o cada 0.12 s (0.09 s en erupción)
+    if (comboMesh) {
+      comboAcc += stepDt;
+      const interval = comboMult >= 3 ? 0.09 : 0.12;
+      if (comboChanged || comboAcc >= interval) {
+        comboAcc = 0;
+        lastComboMult = comboMult;
+        renderComboCell(t, comboMult, comboPts);
+      }
+      if (baseOp > 0) {
+        comboMat.opacity = comboMult >= 3
+          ? Math.min(1, baseOp + 0.03 + 0.05 * (Math.sin(t * 14) * 0.5 + 0.5))
+          : baseOp;
+      }
+    } else if (comboChanged) {
+      lastComboMult = comboMult;
+    }
   }
 
   return { update, setNight };
