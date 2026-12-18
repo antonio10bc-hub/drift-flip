@@ -632,7 +632,7 @@ export const CLASES = {
     cuerpo: VEH_KEYS, capo: ['serie'], techo: ['coupe'], accesorio: ['ninguno'], retro: ['ninguno'], ventana: ['ninguna'], aleron: ['ninguno'], paraD: ['serie'], paraT: ['serie'], escape: ['doble'], faldones: ['serie'],
     pintura: ['auto', ...Object.keys(PAINTS)], techoC: ['auto'], vinilo: ['ninguno'], serLado: ['ninguna'], serCapo: ['ninguna'], serTecho: ['ninguna'], dorsal: ['ninguno'],
     faros: ['serie'], pilotos: ['serie'], extra: ['ninguna'], neon: ['ninguno', 'bajos'], cabina: ['serie'], colgante: ['ninguno'],
-    ruedas: ['serie', 'acero', 'cromo', 'tacos', 'blanca', 'plato', 'cinco', 'turbina', 'neon'], altura: ['serie', 'monster', 'ras', 'rally'] } },
+    ruedas: ['serie', 'acero', 'cromo', 'tacos', 'blanca', 'plato', 'cinco', 'turbina', 'neon', 'radios'], altura: ['serie', 'monster', 'ras', 'rally'] } },
 };
 // chasis de cada clase: deforma las piezas (mismas piezas, otra silueta) con tramos lineales por eje [valor de serie, valor en la clase]
 // y: suelo 0 · bajos .35 · cintura .77 · capó .96 · cristal 1.0-1.23 · techo 1.37 | z: trasera -2.2 · cabina -1.35..0.55 · morro 2.2 | x: costado .95
@@ -651,7 +651,7 @@ const pl = K => !K ? (v => v) : v => {   // tramos lineales con extrapolación p
 function chassis(cl, cuerpo) {
   let C = CHASIS[cl] || CHASIS.deportivo; if (cl === 'rarezas' && VEH[cuerpo]) C = { ...C, ...VEH[cuerpo].ch };
   const mx = pl(C.x), my = pl(C.y), mz = pl(C.z);
-  return { ws: C.ws, wx: C.wx || 1, wm: C.wm || C.ws * 1.2, vk: C.vk || 1, wz: C.wz, hide: C.hide, mx: v => Math.sign(v) * mx(Math.abs(v)), my, mz };
+  return { ws: C.ws, wx: C.wx || 1, wm: C.wm || C.ws * 1.2, vk: C.vk || 1, fw: C.fw ?? 1, fvk: C.fvk ?? 1, wz: C.wz, hide: C.hide, mx: v => Math.sign(v) * mx(Math.abs(v)), my, mz };
 }
 const CLS_KEYS = Object.keys(CLASES);
 // estilos de cada clase para el ALEATORIO: combinaciones con sentido (lo que no nombran queda casi siempre de serie)
@@ -706,6 +706,17 @@ const FACTORY = [
   ['GUARDACOSTAS', { clase: 'rarezas', cuerpo: 'anfibio', ruedas: 'tacos' }],
   ['ESCUADRÓN 5', { clase: 'rarezas', cuerpo: 'nave', faroC: 'xenon', estela: 'neon', neonC: 'cian' }],
   ['PARQUE 3', { clase: 'rarezas', cuerpo: 'bomberos', ruedas: 'acero' }],
+  ['AÑO NUEVO', { clase: 'rarezas', cuerpo: 'dragon', ruedas: 'radios' }],
+  ['PERISCOPIO', { clase: 'rarezas', cuerpo: 'submarino', ruedas: 'acero' }],
+  ['TRES BOLAS', { clase: 'rarezas', cuerpo: 'helados', ruedas: 'blanca' }],
+  ['PAGODA EXPRÉS', { clase: 'rarezas', cuerpo: 'tuktuk', ruedas: 'cromo', estela: 'neon', neonC: 'cian' }],
+  ['CRETÁCICO', { clase: 'rarezas', cuerpo: 'dino', ruedas: 'tacos', altura: 'rally' }],
+  ['REBAJAS', { clase: 'rarezas', cuerpo: 'carrito', ruedas: 'cromo' }],
+  ['SOBREMESA', { clase: 'rarezas', cuerpo: 'sofa', ruedas: 'cromo' }],
+  ['ESPUMA', { clase: 'rarezas', cuerpo: 'banera', ruedas: 'radios' }],
+  ['ROSSO CORSA', { clase: 'rarezas', cuerpo: 'berlinetta', ruedas: 'cinco', llantaC: 'plata' }],
+  ['CUARTO DE MILLA', { clase: 'rarezas', cuerpo: 'biturbo', ruedas: 'cinco', llantaC: 'grafito' }],
+  ['PUERTO DE MONTAÑA', { clase: 'rarezas', cuerpo: 'gtazul', ruedas: 'cinco', llantaC: 'oro' }],
 ].map(([name, cfg]) => ({ name, cfg: norm(cfg) }));
 const okIn = (cl, k, v) => { const l = (CLASES[cl] || CLASES.deportivo).p[k]; return !l || l.includes(v); };
 const misfit = (cl, c) => Object.keys(CLASES[cl].p).filter(k => !okIn(cl, k, c[k])).length;
@@ -931,7 +942,8 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
     kit.position.y = { serie: 0, ras: -.09, rally: .14, monster: .46 }[cfg.altura];
     const rimK = { bajo: 1.17, estirado: 1.1 }[cfg.neumatico] || 1, RC = cfg.llantaC === 'auto' ? null : PAINTS[cfg.llantaC].m;
     for (const w of wheels) {
-      w.piv.position.set(CH.mx(w.side * via), .36 * ws, CH.wz ? CH.wz[w.front ? 0 : 1] : CH.mz(w.z)); w.cam.scale.set(ws * wx, ws, ws); w.cam.rotation.z = w.side * camber;
+      const fk = w.front ? CH.fw : 1, fv = w.front ? CH.fvk : 1, r = ws * fk;   // rarezas: ruedas delanteras más pequeñas (carrito) o juntas en una sola (tuk-tuk)
+      w.piv.position.set(CH.mx(w.side * via * fv), .36 * r, CH.wz ? CH.wz[w.front ? 0 : 1] : CH.mz(w.z)); w.cam.scale.set(r * wx, r, r); w.cam.rotation.z = w.side * camber;
       if (CH.hide) continue;   // tanque (orugas) y nave (levita): sin ruedas a la vista
       const wp = (a, b, cc, col, x, y, z, hull = true, mm) => part(w.sp, a, b, cc, col, x, y, z, hull, mm);
       if (cfg.ruedas !== 'tacos') MODULES.neumatico.v[cfg.neumatico](wp);
@@ -965,7 +977,7 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
     if (M.tune) { const sum = ORDER.filter(q => MODULES[q].tune && q !== k).reduce((s, q) => s + +cfg[q], 0); if (sum + +v > TUNE_PTS) return false; }
     if (cfg[k] === v) return false;
     cfg = { ...cfg, [k]: v };
-    if (k === 'cuerpo' && cfg.clase === 'rarezas') cfg = inClass({ ...cfg, pintura: 'auto', acento: 'auto', ...VEH[v].set }, 'rarezas');   // otro vehículo: con su pintura y sus ruedas
+    if (k === 'cuerpo' && cfg.clase === 'rarezas') cfg = inClass({ ...cfg, pintura: 'auto', acento: 'auto', llantaC: 'auto', ...VEH[v].set }, 'rarezas');   // otro vehículo: con su pintura y sus ruedas
     build(); return true;
   }
   // aleatorio con criterio: casi siempre la pieza de serie en lo que afea, una sola serigrafía, sin tocar textos ni reglaje
@@ -1136,6 +1148,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     if (wait.size) requestAnimationFrame(pump); else pumping = false;
   };
   let sel = null, prevCfg = null, copied = false;   // tarjeta puesta y coche que llevabas antes de elegirla
+  const star = c => c.clase === 'rarezas' && VEH[c.cuerpo]?.real ? '<i class="star">★</i>' : '';   // deportivos de verdad (car-oddballs.js)
   const same = (a, b) => a.clase === b.clase && ORDER.every(k => a[k] === b[k]);
   const renderSub = () => {
     if (sel !== null && (!presets[sel] || !same(presets[sel].cfg, C.cfg))) sel = null;
@@ -1145,12 +1158,12 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
       + `<div class="fc"><button data-fc="all" class="${fcl === 'all' ? 'on' : ''}">TODOS</button>` + CLS_KEYS.map(c => `<button data-fc="${c}" class="${fcl === c ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '</div>'
       + '<div class="sv"><input id="gname" maxlength="18" placeholder="NOMBRE DEL COCHE ACTUAL" autocomplete="off"><button data-save="1">GUARDAR</button></div>'
       + `<div class="sv cd"><input id="gcode" placeholder="PEGA AQUÍ UN CÓDIGO DF-…" autocomplete="off" spellcheck="false"><button data-load="1">CARGAR</button><button data-copy="1">${copied ? '¡COPIADO!' : 'COPIAR EL MÍO'}</button></div>`
-      + (presets.some(p => okC(p.cfg)) ? '<div class="g">' + presets.map((p, i) => okC(p.cfg) ? `<div class="c${i === sel ? ' on' : ''}" data-pick="${i}"><img alt="" ${thumb(p.cfg)}><b class="cls">${CLASES[p.cfg.clase].label}</b>`
+      + (presets.some(p => okC(p.cfg)) ? '<div class="g">' + presets.map((p, i) => okC(p.cfg) ? `<div class="c${i === sel ? ' on' : ''}" data-pick="${i}"><img alt="" ${thumb(p.cfg)}><b class="cls">${CLASES[p.cfg.clase].label}</b>${star(p.cfg)}`
           + (i === ren ? `<input class="rn" data-rn="${i}" maxlength="18" value="${esc(p.name)}" autocomplete="off">` : `<span>${esc(p.name)}</span>`)
           + (i === delAsk ? `<div class="ac ask"><button data-delok="${i}">¿BORRAR?</button><button data-delno="1">NO</button></div></div>`
             : `<div class="ac"><button data-ren="${i}">✎</button><button data-cp="${i}">${i === cpd ? '¡COPIADO!' : 'CÓDIGO'}</button><button data-del="${i}">✕</button></div></div>`) : '').join('') + '</div>'
         : presets.length ? '<p>NINGUNO DE ESTA CLASE</p>' : '<p>AÚN NO HAS GUARDADO NINGUNO: MONTA UN COCHE Y PULSA GUARDAR</p>')
-      + '<h3>DE FÁBRICA</h3><div class="g">' + FACTORY.map((p, i) => !okC(p.cfg) ? '' : `<div class="c f${same(p.cfg, C.cfg) ? ' on' : ''}" data-fab="${i}"><img alt="" ${thumb(p.cfg)}><b class="cls">${CLASES[p.cfg.clase].label}</b><span>${esc(p.name)}</span></div>`).join('') + '</div>'
+      + '<h3>DE FÁBRICA</h3><div class="g">' + FACTORY.map((p, i) => !okC(p.cfg) ? '' : `<div class="c f${same(p.cfg, C.cfg) ? ' on' : ''}" data-fab="${i}"><img alt="" ${thumb(p.cfg)}><b class="cls">${CLASES[p.cfg.clase].label}</b>${star(p.cfg)}<span>${esc(p.name)}</span></div>`).join('') + '</div>'
       + '<p>CLIC EN UN COCHE PARA PONÉRTELO · OTRO CLIC PARA QUITARLO</p>';
     if (wait.size && !pumping) { pumping = true; requestAnimationFrame(pump); }
   };

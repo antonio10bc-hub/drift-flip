@@ -65,8 +65,8 @@ const CLASS_VOICE = { deportivo: 'v10', truck: 'diesel', rally: 'rally', clasico
 const HONK_CLS = { x: { f: [415, 525], w: 'sawtooth', bp: 480, d: .3 }, deportivo: { f: [560, 700], w: 'square', bp: 640, d: .22 }, truck: { f: [150, 190, 226], w: 'sawtooth', bp: 260, d: .6 }, rally: { f: [470, 590], w: 'sawtooth', bp: 520, d: .18 }, clasico: { f: [330, 415], w: 'triangle', bp: 380, d: .45 }, rarezas: { f: [780, 1040], w: 'square', bp: 900, d: .14 } };
 const CLASS_HORN = { deportivo: 'doble', truck: 'barco', rally: 'triple', clasico: 'cucaracha', rarezas: 'pato' };
 // rarezas: cada vehículo (CUERPO) con su motor y su claxon
-const VEH_VOICE = { bus: 'diesel', perrito: 'petardo', limusina: 'clasico', tanque: 'diesel', tren: 'diesel', anfibio: 'rally', nave: 'v10', bomberos: 'diesel' };
-const VEH_HORN = { bus: 'doble', perrito: 'pato', limusina: 'melodia', tanque: 'barco', tren: 'barco', anfibio: 'bocinita', nave: 'triple', bomberos: 'triple' };
+const VEH_VOICE = { bus: 'diesel', perrito: 'petardo', limusina: 'clasico', tanque: 'diesel', tren: 'diesel', anfibio: 'rally', nave: 'v10', bomberos: 'diesel', dragon: 'clasico', submarino: 'diesel', helados: 'petardo', tuktuk: 'petardo', dino: 'rally', carrito: 'v10', sofa: 'clasico', banera: 'petardo', berlinetta: 'v10', biturbo: 'rally', gtazul: 'rally' };
+const VEH_HORN = { bus: 'doble', perrito: 'pato', limusina: 'melodia', tanque: 'barco', tren: 'barco', anfibio: 'bocinita', nave: 'triple', bomberos: 'triple', dragon: 'melodia', submarino: 'barco', helados: 'melodia', tuktuk: 'bocinita', dino: 'barco', carrito: 'triple', sofa: 'cucaracha', banera: 'pato', berlinetta: 'doble', biturbo: 'doble', gtazul: 'doble' };
 const vehOf = c => c && c.clase === 'rarezas' ? c.cuerpo : null;
 const GEARS = [560, 330, 235, 180, 140, 112, 92];   // rpm por m/s en cada marcha
 // paisaje sonoro de los circuitos (race:id) y del aeropuerto (air:zona): peso de cada capa de ambiente y sucesos al azar (ev)

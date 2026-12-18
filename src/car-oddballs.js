@@ -1,13 +1,16 @@
-// RAREZAS: vehículos enteros que hacen de coche (autobús escolar, perrito caliente, limusina, tanque, tren, anfibio, nave y bomberos).
+// RAREZAS: vehículos enteros que hacen de coche (autobús escolar, perrito caliente, limusina, tanque, tren, anfibio, nave, bomberos,
+// carroza dragón, submarino, furgoneta de helados, tuk-tuk pagoda, buggy dinosaurio, carrito del súper, sofá y bañera)
+// y tres deportivos de verdad con más detalle (real: llevan estrella en su icono).
 // Solo se ven: la caja de colisión, la física y la conducción son las de cualquier coche, aunque el vehículo sea más largo o más ancho.
 // Cada uno es una variante del CUERPO de la clase RAREZAS; car.js no monta el resto de piezas de forma cuando la clase es esta.
 // draw(put, P, X): put(w, h, d, color, x, y, z, hull, mat) en metros del coche (+z morro, +x lado izquierdo, y = 0 suelo).
 // P: pintura (m principal, d sombra, a acento, gl luna). X: { head, tail } (faros y pilotos que se encienden), glow(color), blink.r/.b (destellos).
 // Devuelve { tips, ex }: puntas de las estelas de los trucos y salidas de la llama del turbo.
-// ch: ruedas de cada uno (ws radio, vk vía, wz posición de los ejes delantero y trasero; hide: sin ruedas a la vista).
+// ch: ruedas de cada uno (ws radio, vk vía, wz posición de los ejes delantero y trasero; fw y fvk: radio y vía de las de delante
+// respecto a las de detrás, fvk 0 junta las dos en una sola; hide: sin ruedas a la vista).
 // paint: su pintura de serie (PINTURA «DE SERIE»); set: piezas que se ponen al elegirlo.
 
-const DK = 0x1c1e2b, MET = 0x5e5a64, SILV = 0xb8bcc8, GREY = 0x8a8e9a, W = 0xf4f4ec, RED = 0xd83a4a, YEL = 0xf2c230, ARCH = 0x0c0c12, TRK = 0x2a2a30;
+const GOLD = 0xe8b840, DK = 0x1c1e2b, MET = 0x5e5a64, SILV = 0xb8bcc8, GREY = 0x8a8e9a, W = 0xf4f4ec, RED = 0xd83a4a, YEL = 0xf2c230, ARCH = 0x0c0c12, TRK = 0x2a2a30;
 const SS = [1, -1];
 
 // paso de rueda: hueco oscuro en el costado alrededor de la rueda (k: radio de la rueda / radio de serie)
@@ -202,6 +205,313 @@ export const VEH = {
       put(1.6, .08, .3, MET, 0, .55, -3.12); put(.12, .12, .3, MET, -.7, .4, -3.1);
       arch(put, 1.06, 1.95, 1.12); arch(put, 1.06, -1.75, 1.12);
       return { tips: [[.5, 2.24, -2.9], [-.5, 2.24, -2.9]], ex: [[-.7, .4, -3.28], [-.7, .4, -3.28]] };
+    } },
+
+  dragon: { label: 'CARROZA DRAGÓN', paint: { m: 0xc83a2a, d: 0x9a2a20, a: GOLD }, ch: { ws: 1, vk: 1.05, wz: [1.7, -1.7] }, set: { ruedas: 'radios' },
+    draw(put, P, X) {
+      const TEAL = 0x2a9a8a, WOOD = 0x6a3a24, LAMP = X.glow(0xff5a2a);
+      put(1.8, .14, 4.8, DK, 0, .36, -.3, false);
+      put(2.0, .45, 4.4, P.m, 0, .72, -.4);   // carroza
+      for (const s of SS) {
+        put(.03, .06, 4.4, P.a, s * 1.005, .95, -.4, false); put(.03, .12, 4.4, 0xf0d070, s * 1.005, .6, -.4, false);   // ribetes y vientre
+        for (let i = 0; i < 8; i++) put(.035, .1, .26, P.d, s * 1.006, .78, -2.3 + i * .5 + (i % 2) * .1, false);   // escamas
+        put(.1, .3, .3, TEAL, s * .72, 1.25, 2.05);   // aletas de la cara
+      }
+      for (const z of [.7, -.5]) { put(1.6, .2, .5, WOOD, 0, 1.05, z); put(1.6, .4, .1, WOOD, 0, 1.3, z - .25); }   // bancos
+      for (const s of SS) for (const z of [1.1, -1.1]) put(.1, 1.15, .1, P.m, s * .85, 1.52, z);   // pabellón: postes
+      put(2.1, .12, 2.6, P.a, 0, 2.15, 0); put(1.8, .18, 2.2, P.m, 0, 2.3, 0); put(1.2, .16, 1.6, P.m, 0, 2.47, 0); put(.5, .14, .9, P.a, 0, 2.62, 0); put(.12, .25, .12, P.a, 0, 2.8, 0);   // tejado
+      for (const s of SS) for (const z of [1.3, -1.3]) { put(.14, .14, .14, P.a, s * 1.07, 2.25, z); put(.02, .12, .02, DK, s * .95, 2.03, z * .85, false); put(.18, .24, .18, 0, s * .95, 1.85, z * .85, false, LAMP); put(.12, .04, .12, P.a, s * .95, 1.99, z * .85, false); }   // esquinas y farolillos
+      for (let i = 0; i < 9; i++) for (const z of [1.3, -1.3]) put(.06, .1, .04, P.a, -.96 + i * .24, 2.05, z, false);   // flecos
+      put(1.7, .5, 1.3, P.m, 0, 1.2, -1.95); put(1.2, .4, .6, P.m, 0, 1.6, -2.7); put(.8, .4, .5, P.m, 0, 2.0, -3.0); put(.5, .4, .4, P.m, 0, 2.35, -3.15);   // lomo y cola que sube
+      put(.1, .5, .5, P.a, 0, 2.75, -3.2); put(.1, .3, .3, 0xff8a20, 0, 3.0, -3.3);   // llama de la cola
+      for (const [y, z] of [[1.57, -1.5], [1.57, -1.95], [1.57, -2.4], [1.92, -2.75], [2.3, -3.05]]) put(.08, .24, .2, TEAL, 0, y, z);   // púas
+      put(1.4, .7, 1.1, P.m, 0, 1.25, 2.35); put(1.0, .35, .7, P.m, 0, 1.35, 3.2);   // cabeza y hocico
+      put(.9, .16, .8, P.d, 0, .88, 3.05); put(.86, .18, .6, 0x2a0a10, 0, 1.06, 3.1, false); put(.3, .04, .4, 0xe85a7a, 0, .975, 3.0, false);   // mandíbula, boca y lengua
+      for (const x of [-.35, -.12, .12, .35]) { put(.08, .1, .08, W, x, 1.12, 3.4, false); put(.08, .08, .08, W, x * .9, .99, 3.36, false); }   // dientes
+      put(.4, .2, .1, P.a, 0, .72, 3.1, false);   // barba
+      for (const s of SS) {
+        X.head(.14, .1, .06, s * .25, 1.4, 3.56);   // narices
+        put(.34, .14, .4, P.m, s * .45, 1.68, 2.55); put(.22, .12, .04, 0, s * .45, 1.6, 2.91, false, X.glow(0x50f0ff)); put(.04, .12, .22, 0, s * .705, 1.55, 2.6, false, X.glow(0x50f0ff));   // cejas y ojos
+        put(.1, .1, .5, P.a, s * .35, 1.8, 2.0); put(.1, .1, .3, P.a, s * .35, 1.95, 1.7); put(.08, .2, .08, P.a, s * .35, 2.05, 1.6);   // cuernos
+        put(.5, .04, .04, TEAL, s * .75, 1.3, 3.3, false); put(.04, .04, .4, TEAL, s * .98, 1.3, 3.5, false);   // bigotes
+        X.tail(.14, .14, .05, s * .6, .8, -2.62); put(.12, .12, .2, P.a, s * .5, .4, -2.66);
+      }
+      put(1.5, .3, .2, P.a, 0, 1.45, 1.75); put(.08, .2, .2, TEAL, 0, 1.7, 2.2);   // melena
+      put(2.0, .12, .12, P.a, 0, .5, -2.62);
+      arch(put, 1.005, 1.7, 1); arch(put, 1.005, -1.7, 1);
+      return { tips: [[.5, 1.45, -2.6], [-.5, 1.45, -2.6]], ex: [[.5, .4, -2.78], [-.5, .4, -2.78]] };
+    } },
+
+  submarino: { label: 'SUBMARINO', paint: { m: 0xf2b42a, d: 0xc8901c, a: 0x7a7e8a }, ch: { ws: 1.15, vk: 1.05, wz: [1.35, -1.35] }, set: { ruedas: 'acero' },
+    draw(put, P, X) {
+      const DOME = 0x9ad0ec;
+      put(1.6, .2, 3.8, DK, 0, .5, -.2, false);
+      put(2.0, 1.3, 4.0, P.m, 0, 1.35, -.2); put(1.7, .15, 3.6, P.m, 0, 2.07, -.2); put(1.6, .12, 3.6, P.m, 0, .64, -.2);   // casco
+      for (const z of [.9, -1.3]) put(2.04, 1.34, .12, P.a, 0, 1.35, z);   // bandas
+      put(2.04, 1.34, .1, P.a, 0, 1.35, 1.8); put(1.8, 1.1, .3, DOME, 0, 1.35, 1.95); put(1.6, .9, .25, DOME, 0, 1.35, 2.22); put(1.2, .6, .2, DOME, 0, 1.35, 2.44);   // cúpula de cristal
+      put(.3, .2, .02, W, .4, 1.6, 2.355, false); put(.14, .1, .02, W, .3, 1.5, 2.545, false);   // brillo
+      put(1.6, .2, .3, P.a, 0, .62, 1.95);
+      for (const s of SS) {
+        X.head(.18, .14, .06, s * .6, .62, 2.12);
+        put(.03, .1, 4.0, P.a, s * 1.005, .95, -.2, false);
+        for (const z of [.45, -.2, -.85]) { put(.04, .4, .4, P.a, s * 1.01, 1.45, z, false); put(.05, .28, .28, DOME, s * 1.015, 1.45, z, false); }   // ojos de buey
+        X.tail(.12, .12, .05, s * .55, .95, -2.61);
+      }
+      put(.8, .6, 1.2, P.m, 0, 2.45, -.4); put(.7, .08, 1.1, P.a, 0, 2.79, -.4); put(.5, .16, .04, DOME, 0, 2.55, .2, false); put(.36, .06, .36, P.a, 0, 2.82, -.65);   // torreta y escotilla
+      put(.1, .7, .1, P.a, .15, 3.1, -.1); put(.1, .1, .3, P.a, .15, 3.45, .05); put(.08, .08, .02, DOME, .15, 3.45, .21, false);   // periscopio
+      put(.03, .6, .03, DK, -.2, 3.1, -.7, false); put(.06, .06, .06, 0, -.2, 3.42, -.7, false, X.glow(0xff3030));   // antena
+      put(1.6, 1.0, .4, P.m, 0, 1.35, -2.4); put(1.1, .7, .4, P.m, 0, 1.35, -2.8); put(.6, .4, .3, P.m, 0, 1.35, -3.1);   // popa
+      put(.08, 1.6, .5, P.a, 0, 1.35, -2.9); put(2.0, .08, .5, P.a, 0, 1.35, -2.9);   // timones
+      put(.16, .16, .15, GOLD, 0, 1.35, -3.32); put(.1, .7, .04, GOLD, 0, 1.35, -3.4, false); put(.7, .1, .04, GOLD, 0, 1.35, -3.4, false);   // hélice
+      arch(put, 1.005, 1.35, 1.15); arch(put, 1.005, -1.35, 1.15);
+      return { tips: [[1.0, 1.35, -2.9], [-1.0, 1.35, -2.9]], ex: [[0, 1.35, -3.45], [0, 1.35, -3.45]] };
+    } },
+
+  helados: { label: 'HELADOS', paint: { m: 0xf0ead0, d: 0xc8c0a8, a: 0x8ac8e8 }, ch: { ws: 1, vk: 1.05, wz: [1.7, -1.6] }, set: { ruedas: 'blanca' },
+    draw(put, P, X) {
+      const PINK = 0xf0a0b8, MINT = 0x9ae0c0, VAN = 0xf8e08a, CONE = 0xd8a050, CONED = 0xb07a34;
+      put(1.8, .2, 5.2, DK, 0, .42, -.1, false);
+      put(2.1, 1.6, 3.2, P.m, 0, 1.45, -1.1);   // caja
+      put(2.0, 1.2, 1.3, P.m, 0, 1.25, 1.15); put(1.9, .1, 1.2, P.m, 0, 1.9, 1.1); put(1.8, .55, 1.0, P.m, 0, .95, 2.3);   // cabina y capó
+      put(1.7, .5, .04, P.gl, 0, 1.5, 1.81, false); put(1.0, .3, .04, SILV, 0, .9, 2.81); for (let i = 0; i < 3; i++) put(.9, .03, .045, DK, 0, .82 + i * .08, 2.815, false);
+      put(2.0, .16, .18, SILV, 0, .55, 2.85); put(2.0, .16, .16, SILV, 0, .55, -2.75); put(.12, .12, .2, MET, .6, .42, -2.78);
+      for (const s of SS) {
+        put(.04, .4, .7, P.gl, s * 1.005, 1.5, 1.2, false); put(.1, .2, .12, DK, s * 1.1, 1.45, 1.7);
+        put(.03, .16, 3.2, P.a, s * 1.055, .95, -1.1, false); put(.03, .1, 3.2, PINK, s * 1.055, 1.12, -1.1, false); put(.03, .16, 1.3, P.a, s * 1.005, .95, 1.15, false);   // franjas
+        put(.03, .14, 3.2, PINK, s * 1.056, 2.12, -1.1, false);
+        X.head(.2, .16, .06, s * .65, .95, 2.81); X.tail(.14, .24, .05, s * .85, 1.0, -2.72);
+      }
+      put(.03, .4, .2, CONE, 1.056, 1.35, -1.0, false); put(.03, .3, .36, PINK, 1.057, 1.7, -1.0, false); put(.03, .24, .3, MINT, 1.057, 1.95, -1.0, false);   // dibujo del helado (lado izquierdo)
+      put(.03, .7, 1.8, 0x3a2a2a, -1.055, 1.55, -1.0, false); put(.25, .06, 1.9, P.d, -1.15, 1.18, -1.0);   // ventanilla y mostrador (lado derecho)
+      for (let i = 0; i < 6; i++) put(.08, .12, .08, [PINK, MINT, VAN][i % 3], -1.12, 1.27, -1.75 + i * .3, false);
+      for (let i = 0; i < 8; i++) { const z = -1.84 + i * .24, c = i % 2 ? W : RED; put(.45, .05, .24, c, -1.28, 2.05, z); put(.04, .1, .24, c, -1.5, 1.98, z, false); }   // toldo
+      for (const [w, y, z] of [[1.0, 2.75, -.3], [.85, 2.72, -.9], [.68, 2.66, -1.5], [.5, 2.58, -2.1], [.3, 2.5, -2.6]]) {   // cucurucho tumbado en el techo
+        put(w, w, z < -2.5 ? .5 : .6, CONE, 0, y, z); put(w + .02, .04, .5, CONED, 0, y, z, false); put(.04, w + .02, .5, CONED, 0, y, z, false);
+      }
+      for (const s of SS) put(.1, .5, .1, SILV, s * .3, 2.2, 1.0);
+      put(1.3, 1.1, .6, PINK, 0, 2.85, .25); put(1.1, .95, .5, MINT, 0, 2.9, .8); put(.8, .75, .4, VAN, 0, 2.95, 1.22);   // bolas: fresa, menta y vainilla
+      put(.2, .25, .12, PINK, .35, 2.25, .55); put(.16, .2, .1, MINT, -.3, 2.4, 1.05);   // goterones
+      const SPR = [RED, 0x3a8ad8, YEL, 0x7a4ac8, 0x40c060];
+      for (let i = 0; i < 12; i++) { const [y, z, w] = i < 5 ? [3.41, .25, 1.1] : i < 9 ? [3.38, .8, .9] : [3.33, 1.22, .6]; put(.06, .03, .1, SPR[i % 5], ((i * 37) % 10 / 10 - .45) * w, y, z + ((i * 13) % 5 - 2) * .06, false); }   // virutas
+      arch(put, 1.005, 1.7, 1); arch(put, 1.055, -1.6, 1);
+      return { tips: [[1.05, 2.2, -2.6], [-1.05, 2.2, -2.6]], ex: [[.6, .42, -2.9], [.6, .42, -2.9]] };
+    } },
+
+  tuktuk: { label: 'TUK-TUK PAGODA', paint: { m: 0xa82a2a, d: 0x7a1c1c, a: GOLD }, ch: { ws: .95, vk: 1.05, fvk: 0, wz: [1.8, -1.2] }, set: { ruedas: 'cromo' },
+    draw(put, P, X) {
+      const ROOF = 0x24242c, WOOD = 0x6a3a24, LAMP = X.glow(0xff5a2a), JET = X.glow(0x50e8ff);
+      put(.4, .12, .7, P.m, 0, .78, 1.8); for (const s of SS) put(.06, .5, .06, SILV, s * .22, .55, 1.8, false);   // guardabarros y horquilla de la rueda de delante
+      put(1.2, .3, 1.0, P.m, 0, .75, .9); put(1.4, .9, .4, P.m, 0, 1.3, 1.3); put(1.3, .5, .04, P.gl, 0, 2.0, 1.3, false);   // morro y parabrisas
+      put(.34, .34, .06, SILV, 0, 1.3, 1.52); X.head(.26, .26, .06, 0, 1.3, 1.54);   // faro central
+      put(.8, .06, .06, SILV, 0, 1.8, 1.0); put(.06, .3, .06, SILV, 0, 1.65, 1.1, false); put(.5, .2, .4, WOOD, 0, 1.2, .5);   // manillar y asiento
+      put(1.9, .7, 2.3, P.m, 0, 1.0, -.75); put(1.5, .2, .6, WOOD, 0, 1.45, -1.2); put(1.5, .5, .12, WOOD, 0, 1.65, -1.5);   // caja de pasajeros y banco
+      for (const s of SS) {
+        put(.03, .06, 2.3, P.a, s * .955, 1.3, -.75, false); put(.03, .3, .3, P.a, s * .955, 1.0, -.75, false);
+        for (const z of [1.2, -1.8]) put(.1, 1.2, .1, P.m, s * .85, 1.9, z);   // postes
+        put(.34, .34, 1.2, SILV, s * 1.15, 1.05, -1.0); put(.36, .36, .08, DK, s * 1.15, 1.05, -.38); put(.24, .24, .06, 0, s * 1.15, 1.05, -1.63, false, JET); put(.2, .1, .3, GREY, s * 1.0, 1.05, -1.0);   // reactores
+        X.tail(.12, .12, .05, s * .7, 1.0, -1.91);
+        for (const z of [1.53, -2.13]) put(.14, .18, .14, P.a, s * 1.18, 2.62, z);   // esquinas levantadas
+        for (const z of [.98, -1.58]) put(.12, .14, .12, P.a, s * .88, 2.98, z);
+        for (const z of [1.35, -1.95]) { put(.02, .2, .02, DK, s * 1.02, 2.38, z, false); put(.16, .22, .16, 0, s * 1.02, 2.17, z, false, LAMP); put(.1, .04, .1, P.a, s * 1.02, 2.3, z, false); }   // farolillos
+      }
+      put(2.3, .12, 3.6, ROOF, 0, 2.55, -.3); put(2.34, .05, 3.64, P.a, 0, 2.48, -.3, false); put(1.9, .18, 3.1, ROOF, 0, 2.7, -.3);   // pagoda: primer piso
+      put(1.7, .1, 2.5, ROOF, 0, 2.9, -.3); put(1.74, .04, 2.54, P.a, 0, 2.84, -.3, false); put(1.3, .18, 2.0, ROOF, 0, 3.04, -.3);   // segundo
+      put(.9, .1, 1.4, ROOF, 0, 3.2, -.3); put(.5, .16, .8, ROOF, 0, 3.32, -.3); put(.14, .14, .14, P.a, 0, 3.47, -.3); put(.08, .3, .08, P.a, 0, 3.68, -.3); put(.12, .08, .12, P.a, 0, 3.85, -.3);   // remate
+      arch(put, .955, -1.2, .95);
+      return { tips: [[1.18, 2.62, -2.13], [-1.18, 2.62, -2.13]], ex: [[1.15, 1.05, -1.7], [-1.15, 1.05, -1.7]] };
+    } },
+
+  dino: { label: 'DINOBUGGY', paint: { m: 0x4a8a3a, d: 0x346a2a, a: 0xff7a20 }, ch: { ws: 1.25, vk: 1.12, wz: [1.6, -1.5] }, set: { ruedas: 'tacos' },
+    draw(put, P, X) {
+      const BONE = 0xf0e8d0;
+      put(1.4, .2, 4.4, GREY, 0, .6, -.1, false);
+      put(1.6, .55, 3.2, P.m, 0, 1.05, -.3); put(1.4, .4, .5, P.m, 0, .95, 1.55);   // casco blindado
+      put(.7, .4, .6, P.m, 0, 1.15, 1.9); put(.9, .5, .8, P.m, 0, 1.2, 2.5); put(.7, .35, .4, P.m, 0, 1.12, 3.05); put(.7, .12, .5, P.d, 0, .88, 2.85);   // cuello, cabeza, hocico y mandíbula
+      for (const x of [-.25, -.08, .08, .25]) put(.06, .08, .06, W, x, .98, 3.08, false);   // dientes
+      for (const s of SS) {
+        for (const z of [.8, -.3, -1.4]) { put(.1, .4, 1.0, P.d, s * .82, 1.05, z); for (const dz of [-.35, .35]) put(.02, .05, .05, GREY, s * .875, 1.15, z + dz, false); }   // placas del costado
+        put(.03, .12, 3.2, 0x8ac860, s * .805, .83, -.3, false);
+        put(.04, .12, .16, 0, s * .455, 1.32, 2.7, false, X.glow(0xffd020)); put(.2, .08, .2, P.d, s * .35, 1.5, 2.65);   // ojos
+        X.head(.12, .08, .05, s * .2, 1.2, 3.26);
+        for (const z of [.2, -.9]) put(.08, .9, .08, GREY, s * .65, 1.77, z); put(.08, .08, 1.2, GREY, s * .65, 2.2, -.35);   // jaula
+        put(.45, .3, .45, DK, s * .3, 1.45, -.4); put(.45, .5, .1, DK, s * .3, 1.7, -.65);   // asientos
+        put(.12, .12, .6, GREY, s * .5, .7, -2.0); X.tail(.12, .1, .05, s * .6, 1.05, -1.91);   // tubos y pilotos
+        for (const [z, h] of [[-1.1, .45], [-1.5, .55], [-1.9, .4]]) put(.08, h, .35, P.a, s * .25, 1.325 + h / 2, z + (s > 0 ? 0 : .2));   // placas del lomo
+        for (const z of [.7, 1.1]) put(.08, .3, .3, P.a, s * .2, 1.48, z);
+        put(.4, .06, .06, BONE, s * .4, 1.4, -3.15); put(.35, .06, .06, BONE, s * .35, 1.45, -3.4);   // púas de la cola
+      }
+      for (const z of [.2, -.9]) put(1.38, .08, .08, GREY, 0, 2.2, z);
+      put(.3, .3, .04, DK, .3, 1.6, .15, false);
+      put(.8, .4, .6, P.m, 0, 1.15, -2.2); put(.6, .32, .6, P.m, 0, 1.25, -2.75); put(.4, .24, .5, P.m, 0, 1.35, -3.25);   // cola
+      for (const z of [-2.3, -2.8]) put(.06, .25, .25, P.a, 0, 1.5, z);
+      return { tips: [[.25, 1.85, -1.5], [-.25, 1.85, -1.5]], ex: [[.5, .7, -2.32], [-.5, .7, -2.32]] };
+    } },
+
+  carrito: { label: 'CARRITO DEL SÚPER', paint: { m: 0xc8ccd4, d: 0x9a9ea8, a: RED }, ch: { ws: 1.3, vk: 1.15, fw: .4, fvk: .7, wz: [2.0, -1.3] }, set: { ruedas: 'cromo' },
+    draw(put, P, X) {
+      const z0 = -.4, z1 = 2.3, zc = (z0 + z1) / 2, L = z1 - z0;
+      for (const y of [.55, .8, 1.05, 1.3]) for (const s of SS) put(.04, .04, L, P.m, s * .8, y, zc, false);   // cesta de alambre: costados
+      for (const s of SS) for (let i = 0; i <= 12; i++) put(.03, 1.04, .03, P.m, s * .8, 1.07, z0 + i * L / 12, false);
+      for (const z of [z0, z1]) { for (const y of [.55, .8, 1.05, 1.3]) put(1.64, .04, .04, P.m, 0, y, z, false); for (let i = 0; i <= 8; i++) put(.03, 1.04, .03, P.m, -.8 + i * .2, 1.07, z, false); }   // delante y detrás
+      for (let i = 0; i <= 8; i++) put(.03, .03, L, P.m, -.8 + i * .2, .55, zc, false); for (let i = 0; i <= 8; i++) put(1.6, .03, .03, P.m, 0, .55, z0 + i * L / 8, false);   // fondo
+      for (const s of SS) { put(.08, .08, L + .1, P.m, s * .8, 1.6, zc); for (const z of [z1 + .02, z0 - .02]) put(.12, .12, .12, P.a, s * .8, 1.62, z); }   // borde y tapones rojos
+      for (const z of [z1 + .02, z0 - .02]) put(1.68, .08, .08, P.m, 0, 1.6, z);
+      for (const s of SS) { put(.06, .06, .4, P.m, s * .75, 1.7, -.6); put(.08, .08, 2.6, P.d, s * .6, .45, .9); put(.06, .3, .06, P.d, s * .708, .32, 2.0, false); put(.16, .16, .06, DK, s * .5, .75, 2.34, false); X.head(.12, .12, .05, s * .5, .75, 2.36); }
+      put(1.6, .12, .12, P.a, 0, 1.8, -.8); put(.3, .12, .02, W, 0, 1.8, -.865, false);   // asa
+      put(.6, .25, .6, P.a, 0, .7, .6); put(.6, .7, .15, P.a, 0, 1.05, .25); put(.4, .2, .12, P.a, 0, 1.5, .25);   // asiento de carreras
+      put(.05, .05, .5, GREY, 0, 1.0, 1.5, false); put(.35, .35, .04, DK, 0, 1.15, 1.3, false);   // volante
+      put(1.2, .1, 1.8, P.d, 0, .7, -1.2, false); put(1.8, .1, .1, DK, 0, .47, -1.3, false);   // bancada y eje
+      put(.8, .5, 1.0, 0x3a3a42, 0, 1.0, -1.2); for (const s of SS) put(.2, .15, .9, P.a, s * .3, 1.3, -1.2);   // V8 y tapas de balancines
+      put(.6, .35, .6, SILV, 0, 1.45, -1.2); put(.5, .3, .35, DK, 0, 1.75, -1.1); put(.4, .04, .25, SILV, 0, 1.92, -1.1, false); put(.5, .3, .06, DK, 0, 1.45, -.85);   // compresor y toma
+      for (const s of SS) { for (let i = 0; i < 4; i++) put(.35, .07, .07, SILV, s * .55, 1.0, -.85 - i * .22, false); put(.14, .14, .5, SILV, s * .72, .92, -1.85); }   // colectores
+      for (const s of SS) { put(.06, .8, .06, DK, s * .4, 1.6, -2.1); put(.04, .4, .7, P.a, s * 1.1, 2.0, -2.2); X.tail(.2, .06, .04, s * .7, 1.98, -2.51); }
+      put(2.2, .08, .6, P.a, 0, 2.05, -2.2);   // alerón
+      return { tips: [[1.1, 2.05, -2.2], [-1.1, 2.05, -2.2]], ex: [[.72, .92, -2.12], [-.72, .92, -2.12]] };
+    } },
+
+  sofa: { label: 'SOFÁ', paint: { m: 0xa84a3a, d: 0x8a3a2c, a: 0xc89a5a }, ch: { ws: .95, vk: 1, wz: [1.5, -1.5] }, set: { ruedas: 'cromo' },
+    draw(put, P, X) {
+      const WOOD = 0x8a5a30, CUSH = 0xb85a48;
+      put(2.0, .2, 4.6, 0x4a4a52, 0, .5, 0); put(2.1, .16, .2, SILV, 0, .5, 2.4); put(2.1, .16, .2, SILV, 0, .5, -2.4);   // plataforma y parachoques
+      put(1.4, .4, .3, P.m, 0, .8, 2.2);
+      for (const s of SS) {
+        put(.32, .3, 1.0, P.m, s * .9, .85, 1.5);   // aletas delanteras
+        put(.26, .24, .04, SILV, s * .5, .82, 2.355, false); X.head(.2, .18, .06, s * .5, .82, 2.36);
+        X.tail(.14, .1, .05, s * .75, .6, -2.31); put(.1, .1, .3, SILV, s * .5, .38, -2.3);
+        put(.25, .55, 1.6, P.m, s * .95, 1.0, -.8); put(.3, .12, 1.6, P.d, s * .95, 1.3, -.8);   // brazos
+        put(.86, .16, 1.2, CUSH, s * .45, 1.02, -.7); put(.86, .6, .12, CUSH, s * .45, 1.3, -1.33);   // cojines
+        for (const x of [.25, .65]) for (const y of [1.15, 1.45]) put(.05, .05, .03, P.d, s * x, y, -1.265, false);   // botones
+        for (let i = 0; i < 5; i++) put(.03, .08, .03, SILV, s * (.08 + i * .06), 1.45 + i * .08, 1.4, false);   // antena de cuernos
+      }
+      put(1.9, .35, 1.3, P.m, 0, .78, -.75); put(1.9, .9, .35, P.m, 0, 1.25, -1.55);   // sofá: asiento y respaldo
+      put(.4, .36, .12, 0xe0b040, .55, 1.25, -1.2);   // cojín
+      put(1.0, .8, .7, WOOD, 0, 1.0, 1.4); put(.7, .5, .04, 0, -.08, 1.05, 1.04, false, X.glow(0x60e0ff)); for (const y of [1.2, 1.0]) put(.08, .08, .04, DK, .38, y, 1.03, false);   // tele de madera mirando al sofá
+      for (const y of [.8, .95, 1.1]) put(.6, .04, .03, DK, 0, y, 1.76, false);
+      put(.05, .6, .05, GREY, .45, .9, .6); put(.4, .4, .04, DK, .45, 1.25, .55, false);   // volante
+      put(.3, .06, .3, P.a, -.85, .63, -1.95); put(.05, 1.7, .05, P.a, -.85, 1.45, -1.95); put(.5, .36, .5, 0, -.85, 2.4, -1.95, false, X.glow(0xffd890)); put(.3, .04, .3, P.a, -.85, 2.6, -1.95, false);   // lámpara de pie
+      put(.3, .4, .3, WOOD, .85, .8, -2.0); put(.08, .1, .08, W, .85, 1.05, -2.0, false);   // mesita y taza
+      return { tips: [[.95, 1.3, -1.6], [-.95, 1.3, -1.6]], ex: [[.5, .38, -2.47], [-.5, .38, -2.47]] };
+    } },
+
+  banera: { label: 'BAÑERA', paint: { m: 0xf4f4ee, d: 0xd0d0c8, a: GOLD }, ch: { ws: .95, vk: 1.08, wz: [1.5, -1.5] }, set: { ruedas: 'radios' },
+    draw(put, P, X) {
+      const FOAM = [0xd8f0fa, 0xb8e4f4, 0xffffff];
+      for (const s of SS) put(.1, .1, 4.0, GREY, s * .5, .45, 0);
+      for (const z of [1.5, -1.5]) put(1.1, .08, .08, GREY, 0, .45, z);
+      put(.2, .2, 1.2, SILV, 0, .35, -.6);   // silenciador
+      put(1.4, .2, 3.2, P.m, 0, .8, 0); put(1.6, .6, 3.6, P.m, 0, 1.2, 0); for (const z of [1.9, -1.9]) put(1.4, .5, .2, P.m, 0, 1.25, z);   // bañera
+      put(1.7, .1, 3.8, P.m, 0, 1.55, 0); for (const z of [2.0, -2.0]) put(1.5, .1, .2, P.m, 0, 1.55, z);   // borde
+      for (const s of SS) {
+        put(.03, .04, 3.8, P.a, s * .86, 1.52, 0, false);
+        for (const z of [.9, -.9]) { put(.2, .25, .2, P.a, s * .6, .62, z); put(.26, .06, .26, P.a, s * .6, .52, z); }   // patas de garra
+        put(.1, .1, .6, SILV, s * .3, .35, -2.1);   // escapes
+        X.head(.14, .14, .05, s * .45, 1.2, 2.01); X.tail(.14, .1, .05, s * .45, 1.2, -2.01);
+        put(.08, .1, .08, P.a, s * .15, 1.65, -1.85);   // grifos
+      }
+      for (const s of SS) put(1.72, .04, .03, P.a, 0, 1.52, s * 2.11, false);
+      for (const [x, z, w, i] of [[.4, .8, .5, 0], [-.3, .5, .6, 1], [.1, -.3, .55, 2], [-.45, -.6, .45, 0], [.45, -.9, .5, 1], [0, 1.3, .4, 2], [-.2, -1.4, .5, 0], [.3, .1, .4, 1], [-.4, 1.1, .35, 2]]) put(w, w * .6, w, FOAM[i], x, 1.6 + w * .3, z);   // espuma
+      put(.4, .3, .45, YEL, 0, 1.75, 1.85); put(.26, .26, .26, YEL, 0, 2.0, 2.0); put(.14, .06, .12, 0xff8a20, 0, 1.97, 2.18); put(.12, .12, .1, YEL, 0, 1.88, 1.6);   // patito
+      for (const s of SS) put(.03, .05, .05, DK, s * .13, 2.05, 2.05, false);
+      put(.05, .5, .05, GREY, .45, 1.75, 1.3); put(.36, .36, .04, DK, .45, 1.95, 1.2, false);   // volante
+      put(.06, 1.3, .06, P.a, 0, 2.1, -1.9); put(.06, .06, .4, P.a, 0, 2.75, -1.72); put(.3, .06, .3, P.a, 0, 2.72, -1.5);   // ducha
+      for (const [x, y, z] of [[.6, 2.3, .2], [-.5, 2.5, -.4], [.2, 2.8, -1.0], [-.15, 2.2, .9]]) put(.14, .14, .14, 0xe8f8ff, x, y, z, false);   // pompas
+      return { tips: [[.85, 1.6, -1.8], [-.85, 1.6, -1.8]], ex: [[.3, .35, -2.42], [-.3, .35, -2.42]] };
+    } },
+  // ★ deportivos de verdad: coches con mucho más detalle que las piezas genéricas (real: estrella en su icono del taller); sin logotipos ni nombres de marca
+  berlinetta: { label: 'BERLINETTA', real: true, paint: { m: 0xd8262a, d: 0xa81c22, a: DK }, ch: { ws: .95, vk: 1.04, wz: [1.35, -1.3] }, set: { ruedas: 'cinco', llantaC: 'plata' },
+    draw(put, P, X) {
+      const MESH = 0x24242a, LEX = 0x5a6a7a;
+      put(1.8, .12, 4.3, DK, 0, .24, 0, false);
+      put(1.96, .42, 4.3, P.m, 0, .46, -.05); put(1.9, .3, .2, P.m, 0, .45, 2.2);   // carrocería y morro en cuña
+      put(1.84, .06, 1.1, P.m, 0, .7, 1.6); put(1.86, .1, .85, P.m, 0, .72, .75);   // capó
+      put(1.9, .04, .14, DK, 0, .27, 2.24); put(1.3, .12, .04, DK, 0, .4, 2.305, false); put(1.1, .05, .04, DK, 0, .53, 2.305, false);   // labio y tomas de delante
+      for (const s of SS) {
+        put(.34, .12, 1.0, P.m, s * .82, .73, 1.35);   // aletas
+        put(.34, .14, .04, DK, s * .68, .56, 2.305, false); X.head(.26, .08, .05, s * .68, .56, 2.31); put(.12, .05, .03, 0, s * .68, .46, 2.31, false, X.glow(0xffa020));   // faros fijos e intermitentes
+        put(.3, .02, .32, 0xb81e24, s * .62, .735, 1.95, false);   // tapas de los faros escamoteables
+        put(.16, .02, .24, DK, s * .3, .735, 1.55, false); put(.08, .02, .12, DK, s * .3, .735, 1.72, false);   // NACA del capó
+        put(.06, .33, .24, P.m, s * .73, .88, -.13); put(.06, .22, .24, P.m, s * .73, .82, .11);   // montantes
+        put(.03, .28, .7, P.gl, s * .745, .95, -.65, false); put(.03, .16, .18, P.gl, s * .745, 1.0, -1.12, false);   // ventanillas
+        put(.04, .08, .04, P.m, s * .8, .86, .22); put(.14, .1, .16, P.m, s * .88, .92, .22);   // retrovisores
+        put(.36, .32, 1.9, P.m, s * .8, .83, -1.2);   // flancos que abrazan la cabina
+        put(.03, .03, 4.0, DK, s * .985, .42, -.05, false); put(.03, .3, .03, DK, s * .985, .52, .3, false); put(.03, .02, .5, DK, s * .985, .6, -.05, false);   // filo, puerta y raya
+        put(.03, .08, .4, DK, s * .985, .62, -.45, false); put(.03, .16, .32, DK, s * .985, .55, -.92, false); put(.015, .04, .16, DK, s * .98, .7, -.92, false);   // tomas laterales
+        for (let i = 0; i < 4; i++) put(.03, .18, .04, DK, s * .985, .74, -1.88 - i * .08, false);   // rendijas traseras
+        put(.12, .35, .4, P.m, s * .9, 1.12, -2.05);   // patas del alerón
+        X.tail(.14, .14, .05, s * .48, .66, -2.22); X.tail(.14, .14, .05, s * .74, .66, -2.22);   // pilotos redondos
+        put(.03, .02, .06, W, s * .985, .5, -1.6, false);
+      }
+      put(1.48, .44, 1.0, P.m, 0, .89, -.75); put(1.3, .06, .8, P.m, 0, 1.13, -.75);   // cabina y techo
+      put(1.44, .33, .24, P.gl, 0, .88, -.13); put(1.44, .22, .24, P.gl, 0, .82, .11); put(1.42, .11, .24, P.gl, 0, .77, .35);   // parabrisas
+      put(.55, .02, .03, DK, .18, .94, -.02, false);   // limpia
+      put(1.24, .3, 1.0, P.m, 0, .8, -1.7); put(1.1, .04, .85, LEX, 0, .95, -1.7, false); for (let i = 0; i < 6; i++) put(1.1, .03, .05, DK, 0, .975, -2.05 + i * .14, false);   // tapa del motor con lamas
+      put(1.96, .08, .45, P.m, 0, 1.32, -2.05); put(1.96, .06, .06, P.m, 0, 1.38, -2.25);   // alerón
+      put(1.8, .3, .04, MESH, 0, .62, -2.205, false); put(1.6, .1, .06, DK, 0, .32, -2.2);   // rejilla trasera y difusor
+      for (const x of [-.12, 0, .12]) put(.1, .1, .12, SILV, x, .42, -2.22);   // tres escapes
+      arch(put, .985, 1.35, .95); arch(put, .985, -1.3, .95);
+      return { tips: [[.98, 1.32, -2.05], [-.98, 1.32, -2.05]], ex: [[.12, .42, -2.32], [-.12, .42, -2.32]] };
+    } },
+
+  biturbo: { label: 'BITURBO', real: true, paint: { m: 0xf07a1e, d: 0xc85c12, a: DK }, ch: { ws: .95, vk: 1.02, wz: [1.4, -1.35] }, set: { ruedas: 'cinco', llantaC: 'grafito' },
+    draw(put, P, X) {
+      put(1.8, .12, 4.3, DK, 0, .24, 0, false);
+      put(1.96, .4, 4.3, P.m, 0, .47, 0); put(1.86, .3, .15, P.m, 0, .47, 2.22); put(1.6, .22, .1, P.m, 0, .46, 2.33);   // carrocería y morro redondeado
+      put(.8, .16, .04, DK, 0, .38, 2.385, false); put(.7, .12, .02, SILV, 0, .38, 2.39, false); for (let i = 0; i < 4; i++) put(.7, .015, .025, GREY, 0, .335 + i * .03, 2.395, false);   // intercooler
+      put(1.9, .04, .12, DK, 0, .26, 2.28);
+      put(1.84, .1, 1.5, P.m, 0, .72, 1.35); put(1.7, .06, .3, P.m, 0, .69, 2.1);   // capó
+      for (const s of SS) {
+        put(.24, .1, .04, DK, s * .62, .36, 2.3, false); put(.08, .06, .03, 0, s * .62, .45, 2.3, false, X.glow(0xffa020));   // tomas de los lados e intermitentes
+        put(.36, .16, .04, DK, s * .62, .66, 2.17, false); X.head(.3, .12, .06, s * .62, .66, 2.18);   // faros
+        put(.3, .1, 1.0, P.m, s * .84, .72, 1.4); put(.3, .12, 1.2, P.m, s * .84, .73, -1.4);   // aletas
+        put(.2, .02, .2, DK, s * .25, .775, 1.2, false); put(.12, .02, .12, DK, s * .25, .775, 1.38, false); put(.14, .02, .1, DK, s * .55, .775, 1.0, false);   // rejillas del capó
+        put(.06, .38, .25, P.m, s * .75, .98, 0); put(.06, .26, .25, P.m, s * .74, .88, .25);   // montantes
+        put(.03, .3, .95, P.gl, s * .785, 1.0, -.7, false); put(.035, .05, 1.0, DK, s * .787, .84, -.7, false);   // ventanilla larga
+        put(.04, .08, .04, P.m, s * .82, .84, .3); put(.14, .1, .16, P.m, s * .9, .9, .3);
+        put(.03, .3, .03, P.d, s * .985, .55, .55, false); put(.03, .03, .12, P.d, s * .985, .62, -.3, false); put(.03, .05, .1, 0, s * .985, .55, 1.95, false, X.glow(0xffa020));   // puerta, tirador y piloto lateral
+        put(.03, .05, 2.6, P.d, s * .985, .32, 0, false);
+        put(.06, .36, .25, P.m, s * .7, .97, -1.42); put(.06, .24, .25, P.m, s * .69, .9, -1.67);
+        put(.1, .32, .2, P.m, s * .82, .92, -2.0); put(.1, .2, .34, P.m, s * .86, 1.12, -2.05);   // patas del alerón de arco
+        X.tail(.22, .14, .05, s * .7, .6, -2.17); X.tail(.16, .12, .05, s * .4, .6, -2.17);   // pilotos redondos
+      }
+      put(1.56, .5, 1.2, P.m, 0, .95, -.7); put(1.4, .08, 1.1, P.m, 0, 1.24, -.75);   // cabina burbuja
+      put(1.5, .38, .25, P.gl, 0, .98, 0); put(1.48, .26, .25, P.gl, 0, .88, .25); put(1.46, .14, .25, P.gl, 0, .8, .48);   // parabrisas
+      put(.6, .02, .03, DK, .2, 1.0, .12, false);
+      put(1.42, .36, .25, P.gl, 0, .97, -1.42); put(1.4, .24, .25, P.gl, 0, .9, -1.67); put(1.36, .12, .25, P.gl, 0, .82, -1.92);   // luna trasera
+      put(1.88, .12, .3, P.m, 0, .73, -2.05); put(1.8, .06, .34, P.m, 0, 1.25, -2.05);   // maletero y alerón
+      put(1.8, .22, .04, 0x3a1414, 0, .6, -2.16, false); put(1.92, .16, .12, P.m, 0, .38, -2.18);   // franja de pilotos y paragolpes
+      put(.16, .16, .12, SILV, -.55, .32, -2.24); put(1.4, .06, .06, DK, 0, .28, -2.2);   // escape gordo
+      arch(put, .985, 1.4, .95); arch(put, .985, -1.35, .95);
+      return { tips: [[.9, 1.25, -2.05], [-.9, 1.25, -2.05]], ex: [[-.55, .32, -2.32], [-.55, .32, -2.32]] };
+    } },
+
+  gtazul: { label: 'COUPÉ GT', real: true, paint: { m: 0x2a5ac8, d: 0x1c3e98, a: GOLD }, ch: { ws: .96, vk: 1.02, wz: [1.42, -1.38] }, set: { ruedas: 'cinco', llantaC: 'oro' },
+    draw(put, P, X) {
+      put(1.8, .12, 4.4, DK, 0, .24, 0, false);
+      put(1.94, .44, 4.4, P.m, 0, .5, 0); put(1.9, .3, .12, P.m, 0, .44, 2.26);   // carrocería cuadrada y paragolpes
+      put(1.94, .04, .2, DK, 0, .27, 2.28); put(.9, .14, .02, SILV, 0, .4, 2.325, false); for (let i = 0; i < 4; i++) put(.9, .015, .025, GREY, 0, .35 + i * .033, 2.33, false);   // labio e intercooler
+      put(.7, .12, .04, DK, 0, .64, 2.205, false); put(.12, .04, .02, RED, 0, .64, 2.23, false);   // rejilla
+      put(1.86, .1, 1.55, P.m, 0, .77, 1.4); for (let i = 0; i < 4; i++) put(.07, .03, .5, DK, -.12 + i * .12, .825, 1.3, false);   // capó con rendijas
+      for (const s of SS) {
+        put(.46, .14, .04, DK, s * .64, .64, 2.205, false); X.head(.42, .1, .06, s * .64, .64, 2.21);   // faros alargados
+        put(.16, .08, .03, 0, s * .66, .42, 2.325, false, X.glow(0xfff0d0)); put(.18, .08, .03, DK, s * .66, .32, 2.325, false);   // antinieblas y tomas
+        put(.26, .08, 1.0, P.m, s * .86, .76, 1.42); put(.26, .08, 1.0, P.m, s * .86, .76, -1.38);   // aletas ensanchadas
+        put(.06, .36, .2, P.m, s * .77, 1.05, .35); put(.06, .2, .2, P.m, s * .76, .92, .55);   // montantes
+        put(.03, .3, .65, P.gl, s * .805, 1.05, -.15, false); put(.03, .26, .45, P.gl, s * .805, 1.05, -.9, false);   // ventanillas
+        put(.04, .08, .04, P.m, s * .84, .88, .4); put(.14, .1, .16, P.m, s * .92, .94, .4);
+        put(.03, .38, .03, P.d, s * .975, .56, .55, false); put(.03, .38, .03, P.d, s * .975, .56, -.62, false); put(.03, .03, .12, P.d, s * .975, .66, -.4, false);   // puerta y tirador
+        put(.03, .06, 2.4, DK, s * .975, .32, 0, false); put(.03, .04, .08, 0, s * .975, .58, 2.0, false, X.glow(0xffa020)); put(.03, .04, .08, 0, s * .975, .58, -2.0, false, X.glow(0xff3a2a));
+        put(.06, .3, .22, P.m, s * .73, 1.08, -1.46); put(.06, .16, .2, P.m, s * .72, .95, -1.66);
+        put(.1, .3, .14, P.m, s * .7, 1.0, -2.05); put(.04, .12, .32, P.m, s * .95, 1.16, -2.08);   // patas y derivas del alerón
+        X.tail(.18, .18, .05, s * .7, .68, -2.21); X.tail(.16, .16, .05, s * .45, .68, -2.21);   // cuatro pilotos redondos
+      }
+      put(1.6, .52, 1.6, P.m, 0, 1.02, -.55); put(1.5, .06, 1.3, P.m, 0, 1.3, -.6);   // cabina y techo
+      put(1.5, .36, .2, P.gl, 0, 1.05, .35); put(1.48, .2, .2, P.gl, 0, .92, .55); put(.6, .02, .03, DK, .2, 1.0, .5, false);   // parabrisas y limpia
+      put(1.44, .3, .22, P.gl, 0, 1.08, -1.46); put(1.42, .16, .2, P.gl, 0, .95, -1.66);   // luna trasera
+      put(1.88, .14, .5, P.m, 0, .79, -1.98);   // maletero
+      put(1.9, .06, .32, P.m, 0, 1.16, -2.08); put(1.9, .03, .08, DK, 0, 1.2, -2.2, false);   // alerón
+      put(1.92, .2, .12, P.m, 0, .4, -2.22); put(1.5, .06, .1, DK, 0, .28, -2.24); put(.16, .16, .12, 0x9a8a7a, -.6, .32, -2.28);   // paragolpes, difusor y escape de titanio
+      arch(put, .975, 1.42, .96); arch(put, .975, -1.38, .96);
+      return { tips: [[.95, 1.16, -2.08], [-.95, 1.16, -2.08]], ex: [[-.6, .32, -2.36], [-.6, .32, -2.36]] };
     } },
 };
 export const VEH_KEYS = Object.keys(VEH);

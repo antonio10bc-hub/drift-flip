@@ -331,6 +331,7 @@ body:has(#start:not([hidden])) :is(.hud, #tlines, #tflash, #rfl) { visibility: h
 #mycars .c span { display: block; padding: 4px 6px; text-align: left; color: var(--red); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #mycars .c.on span::after { content: ' ✓'; color: var(--ink); }
 #mycars .c .cls { position: absolute; top: 4px; left: 4px; padding: 1px 5px; font: 400 9px var(--font); background: var(--ink); color: #fff; }
+#mycars .c .star { position: absolute; top: 1px; right: 5px; font: 400 18px var(--font); font-style: normal; color: #ffc828; text-shadow: 1px 1px 0 var(--ink), -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink); }
 #mycars .c .ac { display: flex; gap: 4px; padding: 0 6px 6px; }
 #mycars .c .ac button { flex: 1; padding: 3px 0; font-size: 9px; border-width: 2px; }
 #mycars .c .ac:not(.ask) button:first-child, #mycars .c .ac:not(.ask) button:last-child { flex: 0 0 26px; }
