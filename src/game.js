@@ -1167,6 +1167,7 @@ function bankCombo() {
   const rec = total > BEST.combo && total >= 500; if (total > BEST.combo) BEST.combo = total; saveBest();
   pop((rec ? '¡RÉCORD! ' : '') + (c.mult > 1 ? 'COMBO x' + c.mult + '  ' : '') + '+' + fmt(total) + (RACE.on && total >= 120 ? ' · TURBO' : ''), rec ? '#ff1f3d' : '#fff'); AU.sfx('bank', total, rec);
   CITYFX?.onBank(total, c.mult);
+  if (!RACE.on && !AIR.on) DRONES?.onBank(total, c.mult);   // combo grande: tus puntos en el cielo de Hongyadong
   if (RACE.on && total >= 120) raceTurbo(total);
 }
 // circuitos: el combo cobrado se convierte en velocidad (más combo, más empujón y más turbo)
@@ -2803,7 +2804,7 @@ seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, 
 CITYFX = createCityFx({ world: cityWorld, fx: CITY.fx, skyBeacons, stadiumMasts: CWALL.stadiumMasts, LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), fmt, waterMat: CITY.water.material });
 if (LIGHT_C) CITYFX.setNight(clamp(Math.max(LIGHT_C.night || 0, LIGHT_C.lamp || 0, (LIGHT_C.head?.[1] || 0) / 2), 0, 1), LIGHT_C.night != null ? clamp(LIGHT_C.night, 0, 1) : (LIGHT_C.win ? 1 : 0));
 import('./drones.js').then(m => {   // espectáculo de drones sobre Hongyadong: se carga aparte y monta los coches cuando le tocan
-  DRONES = m.createDrones({ world: cityWorld, classes: Object.keys(CLASES), mkCar: cl => makeCar(part, { cfg: CLSCAR[cl] || { clase: cl, ...CLASES[cl].base }, persist: false }) });
+  DRONES = m.createDrones({ world: cityWorld, classes: Object.keys(CLASES), fmt, mine: () => CAR.cfg, cfgOf: cl => CLSCAR[cl] || { clase: cl, ...CLASES[cl].base }, mkCar: cfg => makeCar(part, { cfg, persist: false }) });
   if (LIGHT_C) DRONES.setNight(LIGHT_C.night != null ? clamp(LIGHT_C.night, 0, 1) : (LIGHT_C.win ? 1 : 0));
 });
 const inWater = (x, z) => MODES.active().waterAt(x, z);   // mar y canal del puerto · agua de los circuitos
