@@ -2215,7 +2215,7 @@ function buildRaceOnce(id) {
   if (RACE.R && RACE.id === id) return;
   if (RACE.R) {   // otro circuito: fuera el anterior (geometrías fusionadas, materiales, texturas y rivales)
     RACE.riv.dispose(); RACE.R.dispose?.();
-    raceGroup.traverse(o => { if (o.geometry && o.geometry !== BOX) o.geometry.dispose(); });
+    raceGroup.traverse(o => { if (o.geometry && o.geometry !== BOX) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
     raceGroup.clear(); RACE.R = null;
   }
   const def = CIRCUIT_BY_ID[id], T = TRACK[id];
@@ -2228,6 +2228,15 @@ function buildRaceOnce(id) {
   bake(raceGroup, { geo: BOX, chunk: 160 });   // los rivales y lo que se mueve van marcados como dinámicos
   Object.assign(RACE, { R, id, def, T, grip: def.grip ?? 1, rivCls: null });
   RACE.set = swapSets(city); world = cityWorld;
+  if (def.deco) loadDeco(def, R);
+}
+// decorado detallado del circuito (src/deco/<id>.js, DISENO.md §17.8): se carga aparte y se monta en cuanto llega, con sus colisiones
+function loadDeco(def, R) {
+  def.deco().then(m => {
+    if (RACE.R !== R) return;   // ya se cambió de circuito
+    const out = m.build(R, { group: raceGroup, M: CITY.M, anim: f => R.anim.push(f) });
+    if (out?.solids?.length) { if (RACE.on) { boxes.push(...out.solids); reindex(); } else RACE.set.b.push(...out.solids); }
+  }).catch(e => console.error('decorado ' + def.id, e));
 }
 function enterRace(id, cls = null) {
   MEGA?.restoreAll(); railRestoreAll();
@@ -2802,6 +2811,7 @@ seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, 
   sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S, waterMat: CITY.water.material, pressed });
 CITYFX = createCityFx({ world: cityWorld, fx: CITY.fx, skyBeacons, stadiumMasts: CWALL.stadiumMasts, LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), fmt, waterMat: CITY.water.material });
 if (LIGHT_C) CITYFX.setNight(clamp(Math.max(LIGHT_C.night || 0, LIGHT_C.lamp || 0, (LIGHT_C.head?.[1] || 0) / 2), 0, 1), LIGHT_C.night != null ? clamp(LIGHT_C.night, 0, 1) : (LIGHT_C.win ? 1 : 0));
+setTimeout(() => { for (const c of WORLD_CIRCUITS) c.deco?.().catch(() => {}); }, 4000);   // los decorados de los circuitos se bajan ya, sin prisa (así están al entrar)
 import('./drones.js').then(m => {   // espectáculo de drones sobre Hongyadong: se carga aparte y monta los coches cuando le tocan
   DRONES = m.createDrones({ world: cityWorld, classes: Object.keys(CLASES), fmt, mine: () => CAR.cfg, cfgOf: cl => CLSCAR[cl] || { clase: cl, ...CLASES[cl].base }, mkCar: cfg => makeCar(part, { cfg, persist: false }) });
   if (LIGHT_C) DRONES.setNight(LIGHT_C.night != null ? clamp(LIGHT_C.night, 0, 1) : (LIGHT_C.win ? 1 : 0));

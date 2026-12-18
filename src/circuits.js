@@ -63,7 +63,7 @@ const away = (K, x, z) => { const [, p] = K.dist(x, z), l = Math.hypot(x - p.x, 
 
 export const CIRCUITS = [
   // ================= 1 · COSTA AZUL =================
-  { id: 'costa', gold: 107, rivalK: 1.2, name: 'COSTA AZUL', kana: 'コートダジュール', lat: 42.6, lon: 6, look: 'MEDIODÍA DURO', gp: 'GP COSTA AZUL', tune: { fog: [0xc8e8f8, 170, 760], hemi: [0xe8f4ff, 0x4a7ab8, 1.15] },
+  { id: 'costa', deco: () => import('./deco/costa.js'), gold: 107, rivalK: 1.2, name: 'COSTA AZUL', kana: 'コートダジュール', lat: 42.6, lon: 6, look: 'MEDIODÍA DURO', gp: 'GP COSTA AZUL', tune: { fog: [0xc8e8f8, 170, 760], hemi: [0xe8f4ff, 0x4a7ab8, 1.15] },
     desc: 'CALLEJERO JUNTO AL PUERTO: TÚNEL CON WALLRIDE, HORQUILLA LENTA Y SALTOS DE YATE EN YATE.',
     col: { ground: 0xd8ccb0, road: 0x7a7a88, side: 0xe8dcc0, kerb: [0xd83a4a, 0xf4f4e8], water: 0x2a90c8 },
     auto: { pat: { kr: 2, rr: 1, fb: 1, bk: 1, wr: 1, dk: 1 }, deco: (K, p, sd, k) => { K.box(.2, 3, .2, 0xf4f4f4, p.x, 1.5, p.z, false); K.box(3, .3, 3, [0xd83a4a, 0xf2c230, 0x3a8ae8][k % 3], p.x, 3, p.z, false); K.box(1.6, .5, .8, 0xf4ecd8, p.x + 1.4, .25, p.z, false); } },   // sombrillas de playa
@@ -77,7 +77,7 @@ export const CIRCUITS = [
       for (const sd of [-1, 1]) K.open(S(K, 180, 124), S(K, 180, 36), sd);
       // paseo marítimo: barandilla blanca (muro bajo) con huecos al pantalán y a la salida de los yates; palmeras
       for (const [x0, x1] of [[-240, -112], [-68, 240]]) { box(x1 - x0, .8, .6, 0xf4f4ee, (x0 + x1) / 2, .4, 167.7); solid((x0 + x1) / 2, 167.7, x1 - x0, .6, .8); }
-      for (let x = -230; x < 240; x += 16) if (x < -125 || (x > -60 && x < 30) || x > 100) palm(K, x, 164.5, 7, true);
+      // las palmeras, farolas y sillas del paseo las pone src/deco/costa.js
       // pantalán y yates en fila: rampa de embarque, cuatro cubiertas con hueco y salto de vuelta a la calle
       solid(-95, 173, 30, 10, .6, { floor: true }); box(30, .6, 10, 0xb08a5a, -95, .3, 173);
       for (let x = -108; x < -80; x += 4) box(.5, 2, .5, 0x8a6a4a, x, -.4, 178.4, false);
@@ -104,23 +104,12 @@ export const CIRCUITS = [
       K.rail('railE', S(K, -60, -88), S(K, -60, -165), -4.5, 1, { wave: .7, waves: 1 });
       K.kick2('kickF', S(K, -110, -200) - 3, 1);
       K.rail('railG', S(K, -210, 64), S(K, -210, 112), 4.5, 1);
-      // casas de colores con tejado de teja, plazas con palmeras; el mar al sur
-      const PAL = [0xf2d0a0, 0xe8b090, 0xf4e4c0, 0xd89a7a, 0xf0c8c8, 0xc8d8b0, 0xf4ecd8];
-      K.fill((x0, x1, z0, z1, d) => {
-        if (z1 > 162) return;
-        const x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, dd = z1 - z0;
-        if (Math.random() < .12 && d < 60) { palm(K, x, z, 6 + Math.random() * 3, d < 30); return; }
-        const h = Math.round(d < 40 ? K.rnd(7, 16) : K.rnd(9, 24)), c = K.pick(PAL);
-        box(w, h, dd, c, x, h / 2, z); box(w + .6, .9, dd + .6, 0xc0603a, x, h + .45, z);
-        for (let y = 3; y < h - 1; y += 3.4) { box(w + .06, 1.3, dd * .5, 0x5a8a6a, x, y, z, false); box(w * .5, 1.3, dd + .06, 0x5a8a6a, x, y, z, false); }
-        for (let y = 5.6; y < h - 2; y += 3.4) if (hp(x, z, y) < .55) { box(w * .4, .2, dd + 1.6, 0xf4f4ee, x, y - .9, z, false); box(w * .4, .6, .1, 0x3a3a3a, x, y - .5, z + dd / 2 + .8, false); box(w * .4, .6, .1, 0x3a3a3a, x, y - .5, z - dd / 2 - .8, false); }   // balcones
-        if (d < 40) { const aw = [0xd83a4a, 0x2a90c8, 0xf2c230, 0x3a9a5a][hp(x, z, 5) * 4 | 0]; box(w * .8, .25, 1.6, aw, x, 2.9, z + dd / 2 + .8, false); box(w * .8, .25, 1.6, aw, x, 2.9, z - dd / 2 - .8, false); }   // toldos
-        if (hp(x, z, 6) < .3) { box(.15, 2.2, .15, 0xf4f4f4, x, h + 1.4, z, false); box(2.6, .25, 2.6, [0xd83a4a, 0xf2c230, 0x2a90c8][hp(x, z, 7) * 3 | 0], x, h + 2.5, z, false); }   // sombrilla en la azotea
-        if (d < 40) solid(x, z, w, dd, h);
-      });
+      // el pueblo (calles, casas, hoteles, villas, plazas, casino, iglesia, noria) lo dibuja src/deco/costa.js. Aquí solo se gasta el mismo
+      // azar que gastaba el relleno antiguo (por celda: una tirada, y dos más si era casa o una si era palmera) para que no cambien las montañas
+      // ni los rivales
+      K.fill((x0, x1, z0, z1, d) => { if (z1 > 162) return; if (Math.random() < .12 && d < 60) { Math.random(); return; } Math.random(); Math.random(); });
       far(K, 50, 380, 500, (x, z) => mountain(K, x, z, K.rnd(60, 120), K.rnd(60, 150), 0x8aa078), a => Math.sin(a) > -.1);
-      box(160, 4, 10, 0x9a9a9a, 180, 2, 236, false); box(6, 18, 6, 0xf4f4f4, 250, 9, 236); box(6.2, 4, 6.2, 0xd83a4a, 250, 14, 236, false); K.glowBox(4, 2, 4, 0xfff0a0, 250, 19, 236);
-      for (let i = 0; i < 14; i++) { const x = K.rnd(-240, 240), z = K.rnd(200, 260); box(6, 1.6, 2.4, 0xf8f8f4, x, .5, z); box(.15, 6, .15, 0xe8e8e0, x, 3.6, z, false); }
+      for (let i = 0; i < 28; i++) Math.random();   // los barcos fondeados y el faro también van en src/deco/costa.js (mismo azar que antes)
     } },
 
   // ================= 2 · TOKIO BAHÍA =================
@@ -480,9 +469,9 @@ export const CIRCUITS = [
 ];
 // ambiente de cada circuito (src/race-env.js, DISENO.md §17.7): suelo, nubes, pájaros, partículas, barcos y público
 const ENV = {
-  costa: { ground: { patch: [0xd0c4a6, 0xe2d6ba, 0xccbf9e, 0xd8c8a4], bits: [0x9a9a8a, 0x6a9a4a, 0xb8a888], size: [.3, .8], nb: 350 }, clouds: { col: 0xffffff, col2: 0xf0f4f8 },
+  costa: { clouds: { col: 0xffffff, col2: 0xf0f4f8 },
     birds: { col: [0xf4f4f0, 0xc8ccd4], flocks: 4, ground: 4, h: [22, 50] }, crowd: { roof: 0x1f3f8a },
-    boats: [{ axis: 'x', at: [235, 420], from: -620, to: 620, n: 7, kind: ['vela', 'vela', 'lancha', 'vela', 'carguero'], v: 4, col: [0xf4f4f0, 0x1f3f8a, 0xd83a4a] }] },
+    boats: [{ axis: 'x', at: [262, 420], from: -620, to: 620, n: 7, kind: ['vela', 'vela', 'lancha', 'vela', 'carguero'], v: 4, col: [0xf4f4f0, 0x1f3f8a, 0xd83a4a] }] },
   tokio: { ground: { patch: [0x34343f, 0x42424f, 0x2e3244, 0x3c3848], n: 200 }, motes: { kind: 'vapor', col: [0xff4fd8, 0x40e0ff, 0xf2e040], glow: true, n: 120, size: [.06, .12], box: 60, hh: 20 },
     boats: [{ axis: 'x', at: [270, 430], from: -600, to: 600, n: 5, kind: ['carguero', 'lancha', 'lancha'], v: 3, col: [0x2a2a3a, 0x3a3e58, 0xf4f4f0] }] },
   sabana: { ground: { patch: [0xc8a85a, 0xe2c272, 0xb89a50, 0xaaa052, 0xd0b068], bits: [0xc0a050, 0x9a9a48, 0xb8b060, 0x8a7a4a], size: [.4, 1.2], nb: 800 }, clouds: { col: 0xfff4e0, n: 8, y: [90, 140] },

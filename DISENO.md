@@ -229,6 +229,13 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
    - **Edificios como los de la ciudad**: bajo con escaparates (que brillan de noche), pilastras, cornisa y azotea con depósito, máquinas o antena con luz roja, elegidos por posición. Las montañas son escalonadas, más claras arriba y con nieve en la cima.
 
    Lo nuevo es decorado: no choca ni cambia la conducción, y el autotest de los nueve circuitos debe seguir igual.
+8. **Decorado detallado por circuito** (`src/deco/<id>.js`, con el kit `src/deco/kit.js`). Se carga aparte con `import()` (`deco` en la definición del circuito), se precarga a los pocos segundos de arrancar y se monta sobre el circuito ya hecho. Hay pocas reglas:
+   - Sale de su propio azar (`rngFor('<id>:deco')`) o de la posición, nunca de `Math.random`. Lo que deja de dibujar `circuits.js` sigue gastando el mismo azar que antes, para que no se muevan las montañas ni los rivales.
+   - No tapa la pista, las piezas, los atajos (`R.keep`) ni la tribuna y los pájaros del ambiente (`R.envKeep`).
+   - Lo que se puede tocar a menos de ~60 m de la pista devuelve su colisión (`solids`), que game.js suma al circuito (§14).
+   - Las piezas repetidas (ventanas, árboles, coches, farolas, gente) van como instancias (`Prefab`), con un tinte por copia para que no haya dos iguales. A más de ~105 m de la pista se dibujan en versión simple.
+   - Presupuesto: el circuito entero no pasa de los triángulos que dibuja la ciudad (~2,4 millones).
+   - Costa Azul es el primero: un pueblo de la Riviera en cuadrícula, con calles, manzanas, hoteles frente al mar, villas, plazas, el casino, la iglesia, la noria, el puerto deportivo, el faro y colinas con pueblos.
 
 ## 18. Circuitos: premiar el truco, no castigar el error
 

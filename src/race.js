@@ -131,7 +131,7 @@ function skirt(CL, off, depth = null, step = 2) {
 export function buildRace(def, TR, H) {
   const { group, part, kicker, slope, platform, qp, railPath, rails, surfs, M, grad, glow, tint } = H;
   const CL = TR.CL, N = CL.length, SIDE = def.side ?? 3.2, HWS = HW + SIDE;
-  const R = { def, T: TR, cl: CL, L: CL.L, startS: TR.startS, feats: [], solid: [], anim: [], hits: [], water: TR.water, pads: [], cuts: [], keep: [], busy: [], opens: [], kicks: [], hoops: [], HWS, lim: HWS - 1.05 };
+  const R = { def, T: TR, cl: CL, L: CL.L, startS: TR.startS, feats: [], solid: [], anim: [], hits: [], water: TR.water, pads: [], cuts: [], keep: [], envKeep: [], busy: [], opens: [], kicks: [], hoops: [], HWS, lim: HWS - 1.05 };
   const B = [], BH = [], GL = [];
   const box = (w, h, d, c, x, y, z, hull = true, ry = 0) => { B.push([w, h, d, c, x, y, z, ry]); if (hull) BH.push([w + .09, h + .09, d + .09, 0, x, y, z, ry]); };
   const glowBox = (w, h, d, c, x, y, z, ry = 0) => GL.push([w, h, d, c, x, y, z, ry]);

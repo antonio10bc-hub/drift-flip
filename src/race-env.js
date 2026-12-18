@@ -57,7 +57,7 @@ export function buildEnv(def, X) {
     for (let q = 0, tries = 0; q < (B.ground ?? 0) && tries < 60; tries++) {
       const sd = next() < .5 ? 1 : -1, s = rnd(0, R.L), p = K.P(s, sd * (HWS + rnd(4, 8)));
       if (p.y > .3 || !free(p.x, p.z, 2.5) || solidAt(p.x, p.z, 1.5) || Math.abs(s - R.startS) < 60) continue;
-      q++;
+      q++; R.envKeep.push([p.x, p.z, 5]);   // el decorado detallado (src/deco) no pone nada encima
       const n = 4 + (next() * 5 | 0);
       for (let k = 0; k < n; k++) { const hx = p.x + rnd(-2.5, 2.5), hz = p.z + rnd(-2.5, 2.5); birds.push({ m: 1, st: 0, hx, hz, yaw: rnd(0, TAU), fp: rnd(0, TAU), t: 0, p: new THREE.Vector3(hx, 0, hz), v: new THREE.Vector3() }); }
     }
@@ -158,6 +158,7 @@ export function buildEnv(def, X) {
     const sd = [-1, 1].find(okSide);
     if (sd) {
       const at = (u, off) => K.P(s0 + u, sd * off), c = at(0, 0), yaw = c.h, tier = 1.8;
+      for (let u = -U; u <= U; u += 8) { const q = at(u, HWS + 7); R.envKeep.push([q.x, q.z, 9]); }   // sitio de la tribuna: el decorado detallado lo deja libre
       for (let k = 0; k < rows; k++) { const p = at(0, HWS + 3.2 + k * tier), h = .9 + k * .9; box(tier, h, U * 2, 0x9a9ea8, p.x, h / 2, p.z, true, yaw); }
       const wall = at(0, HWS + 2.1); box(.4, 1.3, U * 2, 0xf4f4f0, wall.x, .65, wall.z, true, yaw);
       const SP = Cw.cols ?? [0xd83a4a, 0x2a2a36, 0xf2c230, 0x3a7ad8];
