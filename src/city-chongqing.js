@@ -1879,6 +1879,7 @@ export function createChongqing(ctx) {
       const [ci, cj] = p.cell;
       // Excluir celdas heroicas y edificio que se dobla
       if ((ci === 0 && cj === 2) || (ci === -2 && cj === 2) || (ci === -1 && cj === -2)) continue;
+      if (ctx.skipSky && ctx.skipSky.has(ci + ',' + cj)) continue;   // rascacielos singulares y urbanización: sin relleno de skyline
       const isOuter = Math.abs(ci) === 3 || cj === 3 || cj === -3;
       const maxPerBlock = isOuter ? 3 : 2;
       let placedHere = 0;
@@ -2022,5 +2023,5 @@ export function createChongqing(ctx) {
     }
   }
 
-  return { building, C, floorCentro, buildMonorailStations, buildChongqingUnified };
+  return { building, denseTower, C, floorCentro, buildMonorailStations, buildChongqingUnified };
 }

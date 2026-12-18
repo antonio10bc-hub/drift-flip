@@ -6,6 +6,7 @@ import { createPark } from './city-park.js';
 import { createIndustrial } from './city-industrial.js';
 import { createChongqing } from './city-chongqing.js';
 import { createSkyRails } from './city-skyrails.js';
+import { createTowers } from './city-towers.js';
 export { Batch };
 
 const TAU = Math.PI * 2, rnd = (a = 0, b = 1) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -397,6 +398,8 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const parkMod = createPark(ctx);
   const indMod = createIndustrial(ctx);
   const cqMod = createChongqing(ctx);
+  const towMod = createTowers(ctx, cqMod);   // rascacielos singulares y urbanización: sustituyen a genéricos de su celda
+  ctx.skipSky = new Set(Object.keys(towMod.ASSIGN));
   const skyMod = createSkyRails(ctx);
   const { P } = parkMod, { Q } = indMod, { C } = cqMod;
   // ---- PUERTO (escala 1, ya medido para ±26 m): terminal marítima realista de oeste a este + megacarguero de este a oeste ----
@@ -779,6 +782,8 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     const cx = c[0] * CELL, cz = c[1] * CELL; let entry;
     if (sea) entry = { x: cx + 14, z: cz + 8, yaw: -Math.PI / 2 }; else { const [x, z] = W(0, -30); entry = { x, z, yaw: yin }; }   // barcos: en cubierta, carril libre
     let pc = (ASSIGN[zone] || {})[c.join(',')]; const t = turn ? 'T' : 'S';
+    const tw = zone === 'centro' && towMod.ASSIGN[c.join(',')];
+    if (tw && tw.t === t && (!pc || pc.t !== t)) { rot[t]++; pc = tw; }   // ocupa el turno del genérico: el reparto de las demás celdas no cambia
     if (!pc || pc.t !== t) pc = zone === 'centro' ? ROT[t][rot[t]++ % ROT[t].length] : turn ? P.piramide : P.hueco;
     if (!sea) { floorBlob(FLOOR[zone], zone); K = .82; arrow(0, -30, 0); if (turn) arrow(30, 0, Math.PI / 2); else arrow(0, 30, 0); K = port ? 1 : K0; }
     const b0 = boxes.length, s0 = surfs.length, r0 = rails.length; PF = {};
