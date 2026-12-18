@@ -1,4 +1,6 @@
 // Drift Flip · CIUDAD / CENTRO estilo Chongqing: megaciudad vertical, terrazas Hongyadong, skybridges, estaciones Liziba y neones.
+// programas LED de las torres genéricas: 0..10 clásicos y 12..31 paneles pixel-art (src/led-panels/); el 11 es el de combo
+const LED_POOL = [...Array(11).keys(), ...Array.from({ length: 20 }, (_, k) => 12 + k)];
 export function createChongqing(ctx) {
   const {
     B, BR, WB, boxes, surfs, rails, anchors, fx, pieces,
@@ -344,7 +346,9 @@ export function createChongqing(ctx) {
         [!preferX, !preferX ? -sX : -sZ],
       ];
       const maxFaces = h >= 46 ? 3 : 2;
-      const variant = (ledTowerCount * 5 + Math.abs(Math.round(BX * .13 + BZ * .29))) % 12;
+      // un 1/12 son pantallas de combo (11) como siempre; el resto reparte los 11 programas clásicos y los 20 paneles pixel-art
+      const hv = ledTowerCount * 5 + Math.abs(Math.round(BX * .13 + BZ * .29));
+      const variant = hv % 12 === 11 ? 11 : LED_POOL[(hv * 7 + (hv / 12 | 0)) % LED_POOL.length];
       const phase = ((ledTowerCount * .37 + Math.abs(BX * .017 + BZ * .023)) % 1);
       let facesPlaced = 0;
       for (const [faceX, side] of candidates) {

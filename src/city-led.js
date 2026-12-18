@@ -1,7 +1,7 @@
-// Drift Flip · Fachadas LED animadas estilo Chongqing (17 programas pixel-art distintos en ≤ 2 draw calls).
+// Drift Flip · Fachadas LED animadas estilo Chongqing (32 programas pixel-art distintos en ≤ 2 draw calls).
 // Arquitectura:
-//   - Mesh 0: Atlas 4×5 (384×960, celdas activas para variantes 0..10 y 12..16) con inset UV de 1 texel (0 bleeding).
-//     Las 12..16 son paneles de rejilla 48×96 (src/city-led-grids.js): 重庆, 洪崖洞, 不夜城, dragón y gato de la suerte.
+//   - Mesh 0: Atlas 8×4 (768×768, celdas activas para variantes 0..10 y 12..31) con inset UV de 1 texel (0 bleeding).
+//     Las 12..31 son los 20 paneles de rejilla 48×96 de src/led-panels/ (dibujados por src/city-led-grids.js).
 //   - Mesh 1: Canvas dedicado (96×192) para variante 11 (emisión reactiva al COMBO en directo con pulso propio).
 //   - NormalBlending con respaldo LED negro-índigo translúcido (contraste total sobre torres de cristal claro).
 import * as THREE from 'three';
@@ -15,12 +15,12 @@ const LO_H = 96;
 const HI_W = 96;
 const HI_H = 192;
 
-const NUM_VARIANTS = 17;
+const NUM_VARIANTS = 32;
 const COMBO_VARIANT = 11;
-const ATLAS_COLS = 4;
-const ATLAS_ROWS = 5;
-const ATLAS_W = HI_W * ATLAS_COLS; // 384
-const ATLAS_H = HI_H * ATLAS_ROWS; // 960
+const ATLAS_COLS = 8;
+const ATLAS_ROWS = 4;
+const ATLAS_W = HI_W * ATLAS_COLS; // 768
+const ATLAS_H = HI_H * ATLAS_ROWS; // 768
 const PAD_U = 1 / ATLAS_W;
 const PAD_V = 1 / ATLAS_H;
 
@@ -299,7 +299,7 @@ function buildLouverMask() {
   return cv;
 }
 
-// Fusionar fachadas en una única BufferGeometry (isAtlas=true → celdas 4×5 con inset 1 texel)
+// Fusionar fachadas en una única BufferGeometry (isAtlas=true → celdas 8×4 con inset 1 texel)
 function buildMergedFacadeGeo(list, isAtlas) {
   const n = list.length;
   const pos = new Float32Array(n * 4 * 3);
@@ -1616,7 +1616,7 @@ const ATLAS_DRAWERS = [
   drawVariant9,
   drawVariant10,
   null, // 11 = combo (lienzo propio)
-  ...GRID_DRAWERS, // 12..16
+  ...GRID_DRAWERS, // 12..31
 ];
 
 export function createLedFacades({ world, facades = [], fmt = n => String(n) }) {
@@ -1624,7 +1624,7 @@ export function createLedFacades({ world, facades = [], fmt = n => String(n) }) 
     return { update() {}, setNight() {}, damageAt() {}, restoreAt() {}, restoreAll() {} };
   }
 
-  // Separar fachadas: variantes 0..10 y 12..16 → Mesh 0 (Atlas 4×5); variante 11 → Mesh 1 (Combo en directo)
+  // Separar fachadas: variantes 0..10 y 12..31 → Mesh 0 (Atlas 8×4); variante 11 → Mesh 1 (Combo en directo)
   const atlasList = [];
   const comboList = [];
   const usedAtlasSet = new Set();
@@ -1717,7 +1717,7 @@ export function createLedFacades({ world, facades = [], fmt = n => String(n) }) 
     }
   }
 
-  // --- Mesh 0: Atlas 4×5 (384×960) para variantes 0..10 y 12..16 ---
+  // --- Mesh 0: Atlas 8×4 (768×768) para variantes 0..10 y 12..31 ---
   let atlasCv = null;
   let atlasCtx = null;
   let atlasTex = null;
@@ -2038,12 +2038,12 @@ export function createLedFacades({ world, facades = [], fmt = n => String(n) }) 
       return;
     }
 
-    // Redibujado escalonado del Atlas (3-4 celdas cada 0.06 s en round-robin → ~6 FPS fluidos en las 11 torres)
+    // Redibujado escalonado del Atlas (hasta 10 celdas cada 0.06 s en round-robin → ~5 FPS por programa con los 31 en uso)
     if (atlasMesh && usedAtlasVariants.length) {
       atlasAcc += stepDt;
       if (atlasAcc >= 0.06) {
         atlasAcc = 0;
-        const count = Math.min(6, Math.max(4, Math.ceil(usedAtlasVariants.length / 3)), usedAtlasVariants.length);
+        const count = Math.min(10, Math.max(4, Math.ceil(usedAtlasVariants.length / 3)), usedAtlasVariants.length);
         for (let i = 0; i < count; i++) {
           const v = usedAtlasVariants[atlasCursor % usedAtlasVariants.length];
           atlasCursor = (atlasCursor + 1) % usedAtlasVariants.length;

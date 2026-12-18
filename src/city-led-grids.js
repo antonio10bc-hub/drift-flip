@@ -1,628 +1,193 @@
-// Drift Flip · Paneles LED pixel-art a partir de rejillas 48×96 (variantes 12..16 del atlas de city-led.js).
-// Formato de entrada (el que se pide a Gemini): 96 líneas × 48 caracteres, una letra por píxel, '.' = fondo,
-// y una leyenda letra → color hex. El marco (la letra de la fila 1, columna 2) se queda fijo y el contenido se
-// centra en vertical dentro de él. Encima se anima sin tocar el dibujo: una luz recorre el marco, el color
-// principal late y lo barre una franja clara, los acentos parpadean y cada panel puede tener extras propios.
-const W = 48, H = 96, TAU = Math.PI * 2;
-const rgb = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+// Drift Flip · Paneles LED pixel-art del barrio chino (variantes 12..31 del atlas de city-led.js).
+// Cada panel es un .txt de src/led-panels/ con el formato que se pide a Gemini: rejilla de 96 líneas × 48
+// caracteres (una letra por píxel, '.' = fondo), su leyenda «A = #rrggbb», y opcionalmente el texto chino
+// aparte y un sprite de animación con sus fotogramas. El número del panel (PANEL #NN) fija su variante: 11 + NN.
+// Para cambiar un panel basta con sustituir su .txt; lo que el .txt describe en prosa (dónde va el texto,
+// dónde y a qué ritmo se mueve el sprite) está traducido a mano en CFG.
+// Encima del dibujo, sin tocarlo: una franja clara barre el panel despacio, el texto late, algunos paneles
+// sin sprite hacen titilar un color, y todo lo encendido derrama un halo de neón a sus vecinos.
+const W = 48, H = 96;
+const CJK_FONT = '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Heiti SC", sans-serif';
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-// sprites de los extras ('.' = transparente; la letra se resuelve con la paleta del panel o la del extra)
-const FLAME = ['..ff..', '.ffff.', 'ffyyff', 'ffyyff', '.ffff.', '..ff..'];
-const CLOUD = ['..ccc...cc..', '.ccccc.cccc.', 'cccccccccccc', '..cc..ccc...'];
-const ARM_UP = [
-  '....BBBB....', '...BBBBBB...', '...BABBAB...', '...BBBBBB...', '....BBBB....', '....BBBB....',
-  '....BBBB....', '...BBBBB....', '..BBBBB.....', '..BBBB......', '.BBBB.......', '.BBBB.......',
-  'BBBB........', 'BBBB........', 'AAAA........', 'BBB.........',
-];
-const ARM_DOWN = [
-  '............', '............', '............', '.....BBBB...', '....BBBBBB..', '....BABBAB..',
-  '....BBBBBB..', '.....BBBB...', '....BBBBB...', '...BBBBB....', '..BBBBB.....', '.BBBB.......',
-  '.BBBB.......', 'BBBB........', 'AAAA........', 'BBB.........',
-];
-
-const DEFS = [
-  { // 12 · 重庆: texto vertical magenta con escuadras doradas y marco cian
-    main: 'D', accent: 'C', mode: 'blink',
-    pal: { B: 0x00f0ff, C: 0xffdf00, D: 0xff00aa },
-    rows: [
-    '................................................',
-    '..BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB..',
-    '..B..........................................B..',
-    '..B..CCCCCCCC......................CCCCCCCC..B..',
-    '..B..C....................................C..B..',
-    '..B..C....................................C..B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..............DDDDDDDDDDDDDD..............B..',
-    '..B..............DDDDDDDDDDDDDD..............B..',
-    '..B..............DD..........DD..............B..',
-    '..B..............DD..........DD..............B..',
-    '..B.........DDDDDDDDDDDDDDDDDDDDDDDD.........B..',
-    '..B.........DDDDDDDDDDDDDDDDDDDDDDDD.........B..',
-    '..B.........DD....................DD.........B..',
-    '..B.........DD....................DD.........B..',
-    '..B.........DD...DDDDDDDDDDDDDD...DD.........B..',
-    '..B.........DD...DDDDDDDDDDDDDD...DD.........B..',
-    '..B.........DD...DD..........DD...DD.........B..',
-    '..B.........DD...DD..........DD...DD.........B..',
-    '..B.........DD...DDDDDDDDDDDDDD...DD.........B..',
-    '..B.........DD...DDDDDDDDDDDDDD...DD.........B..',
-    '..B.........DD...DD..........DD...DD.........B..',
-    '..B.........DD...DD..........DD...DD.........B..',
-    '..B.........DD...DDDDDDDDDDDDDD...DD.........B..',
-    '..B.........DD...DDDDDDDDDDDDDD...DD.........B..',
-    '..B.........DD....................DD.........B..',
-    '..B.........DD....................DD.........B..',
-    '..B.........DDDDDDDDDDDDDDDDDDDDDDDD.........B..',
-    '..B.........DDDDDDDDDDDDDDDDDDDDDDDD.........B..',
-    '..B..............DD..........DD..............B..',
-    '..B..............DD..........DD..............B..',
-    '..B.......DDDDDDDDDDDDDDDDDDDDDDDDDDDD.......B..',
-    '..B.......DDDDDDDDDDDDDDDDDDDDDDDDDDDD.......B..',
-    '..B.......DD........................DD.......B..',
-    '..B.......DD........................DD.......B..',
-    '..B.......DDDDDDDDDDDDDDDDDDDDDDDDDDDD.......B..',
-    '..B.......DDDDDDDDDDDDDDDDDDDDDDDDDDDD.......B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..................DDDD....................B..',
-    '..B..................DDDD....................B..',
-    '..B..............DDDDDDDDDDDD................B..',
-    '..B..............DDDDDDDDDDDD................B..',
-    '..B.........DDDDDD..........DDDDDD...........B..',
-    '..B.........DDDDDD..........DDDDDD...........B..',
-    '..B.........DD..................DD...........B..',
-    '..B.........DD..................DD...........B..',
-    '..B.........DDDDDDDDDDDDDDDDDDDDDD...........B..',
-    '..B.........DDDDDDDDDDDDDDDDDDDDDD...........B..',
-    '..B.........DD..................DD...........B..',
-    '..B.........DD..................DD...........B..',
-    '..B.........DD..................DD...........B..',
-    '..B.........DD..................DD...........B..',
-    '..B.........DD..................DD...........B..',
-    '..B.........DD..................DD...........B..',
-    '..B.........DD..................DD...........B..',
-    '..B.........DD..................DD...........B..',
-    '..B.........DDDDDDDDDDDDDDDDDDDDDD...........B..',
-    '..B.........DDDDDDDDDDDDDDDDDDDDDD...........B..',
-    '..B.........DD..................DD...........B..',
-    '..B.........DD..................DD...........B..',
-    '..B.........DD..................DD...........B..',
-    '..B.........DD..................DD...........B..',
-    '..B......DDDD....................DDDD........B..',
-    '..B......DDDD....................DDDD........B..',
-    '..B....DDDD........................DDDD......B..',
-    '..B....DDDD........................DDDD......B..',
-    '..B..DDDD............................DDDD....B..',
-    '..B..DDDD............................DDDD....B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..C....................................C..B..',
-    '..B..C....................................C..B..',
-    '..B..CCCCCCCC......................CCCCCCCC..B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..B..........................................B..',
-    '..BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB..',
-    '................................................',
-  ],
-  },
-  { // 13 · 洪崖洞: aleros naranjas, farolillos amarillos y caracteres naranja fuego en marco rojo
-    main: 'D', accent: 'C', mode: 'flicker',
-    pal: { A: 0xff3b5c, B: 0xff8800, C: 0xffea00, D: 0xff5500 },
-    rows: [
-    '................................................',
-    '..AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA..',
-    '..A..........................................A..',
-    '..A..........BBBBBBBBBBBBBBBBBBBBBB..........A..',
-    '..A........BBBBBBBBBBBBBBBBBBBBBBBBBB........A..',
-    '..A......BBBB......................BBBB......A..',
-    '..A.....BB............................BB.....A..',
-    '..A....B................................B....A..',
-    '..A..BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB..A..',
-    '..A..BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB..A..',
-    '..A....CC..............................CC....A..',
-    '..A...CCCC...DDDDDDDDDDDDDDDDDDDDDD...CCCC...A..',
-    '..A...CCCC...DDDDDDDDDDDDDDDDDDDDDD...CCCC...A..',
-    '..A...CCCC...DD..................DD...CCCC...A..',
-    '..A...CCCC...DD..................DD...CCCC...A..',
-    '..A....CC....DD..DD..........DD..DD....CC....A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..CCCC....DD..DD..........DD..DD....CCCC..A..',
-    '..A.CCCCCC...DD..DDDDDDDDDDDDDD..DD...CCCCCC.A..',
-    '..A.CCCCCC...DD..DDDDDDDDDDDDDD..DD...CCCCCC.A..',
-    '..A.CCCCCC...DD..DD..........DD..DD...CCCCCC.A..',
-    '..A..CCCC....DD..DD..........DD..DD....CCCC..A..',
-    '..A...CC.....DD..DD..........DD..DD.....CC...A..',
-    '..A...CC.....DD..DD..........DD..DD.....CC...A..',
-    '..A...CC.....DD..DD..........DD..DD.....CC...A..',
-    '..A..........DD..................DD..........A..',
-    '..A..........DD..................DD..........A..',
-    '..A..........DDDDDDDDDDDDDDDDDDDDDD..........A..',
-    '..A..........DDDDDDDDDDDDDDDDDDDDDD..........A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........DD..................DD..........A..',
-    '..A..........DD..................DD..........A..',
-    '..A..........DD..DDDDDDDDDDDDDD..DD..........A..',
-    '..A..........DD..DDDDDDDDDDDDDD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DDDDDDDDDDDDDD..DD..........A..',
-    '..A..........DD..DDDDDDDDDDDDDD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DDDDDDDDDDDDDD..DD..........A..',
-    '..A..........DD..DDDDDDDDDDDDDD..DD..........A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........DD..................DD..........A..',
-    '..A..........DD..................DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..DD..........DD..DD..........A..',
-    '..A..........DD..................DD..........A..',
-    '..A..........DD..................DD..........A..',
-    '..A..........DDDDDDDDDDDDDDDDDDDDDD..........A..',
-    '..A..........DDDDDDDDDDDDDDDDDDDDDD..........A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..CCCC..............................CCCC..A..',
-    '..A.CCCCCC............................CCCCCC.A..',
-    '..A.CCCCCC............................CCCCCC.A..',
-    '..A.CCCCCC............................CCCCCC.A..',
-    '..A..CCCC..............................CCCC..A..',
-    '..A...CC................................CC...A..',
-    '..A...CC................................CC...A..',
-    '..A..BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB..A..',
-    '..A..BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB..A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..A..........................................A..',
-    '..AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA..',
-    '................................................',
-  ],
-  },
-  { // 14 · 不夜城 («la ciudad que no duerme»): caracteres cian con rayos amarillos y marco magenta
-    main: 'B', accent: 'A', mode: 'blink',
-    pal: { A: 0xffea00, B: 0x00f0ff, C: 0xff00aa },
-    rows: [
-    '................................................',
-    '..CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC..',
-    '..C..........................................C..',
-    '..C......AAAA......................AAAA......C..',
-    '..C.......AAAA....................AAAA.......C..',
-    '..C........AAAA..................AAAA........C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..............BBBBBBBBBBBBBB..............C..',
-    '..C..............BBBBBBBBBBBBBB..............C..',
-    '..C..............BB..........BB..............C..',
-    '..C..........BBBBBBBBBBBBBBBBBBBBBB..........C..',
-    '..C..........BBBBBBBBBBBBBBBBBBBBBB..........C..',
-    '..C..............BB..........BB..............C..',
-    '..C.........BBBBBBBBBBBBBBBBBBBBBBBB.........C..',
-    '..C.........BBBBBBBBBBBBBBBBBBBBBBBB.........C..',
-    '..C..........................................C..',
-    '..C....AAAA..........................AAAA....C..',
-    '..C.....AAAA........................AAAA.....C..',
-    '..C......AAAA......................AAAA......C..',
-    '..C..........................................C..',
-    '..C..............BBBBBBBBBBBBBB..............C..',
-    '..C..............BBBBBBBBBBBBBB..............C..',
-    '..C..............BB..........BB..............C..',
-    '..C..............BB..........BB..............C..',
-    '..C.......BBBBBBBBBBBBBBBBBBBBBBBBBBBB.......C..',
-    '..C.......BBBBBBBBBBBBBBBBBBBBBBBBBBBB.......C..',
-    '..C.......BB........................BB.......C..',
-    '..C.......BB.......BBBBBBBBBB.......BB.......C..',
-    '..C.......BB.......BBBBBBBBBB.......BB.......C..',
-    '..C.......BB.......BB......BB.......BB.......C..',
-    '..C.......BB.......BBBBBBBBBB.......BB.......C..',
-    '..C.......BB.......BBBBBBBBBB.......BB.......C..',
-    '..C.......BB........................BB.......C..',
-    '..C.......BBBBBBBBBBBBBBBBBBBBBBBBBBBB.......C..',
-    '..C.......BBBBBBBBBBBBBBBBBBBBBBBBBBBB.......C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C....AAAA..........................AAAA....C..',
-    '..C.....AAAA........................AAAA.....C..',
-    '..C......AAAA......................AAAA......C..',
-    '..C..........................................C..',
-    '..C..............BBBBBBBBBBBBBB..............C..',
-    '..C..............BBBBBBBBBBBBBB..............C..',
-    '..C..............BB..........BB..............C..',
-    '..C.........BBBBBBBBBBBBBBBBBBBBBBBB.........C..',
-    '..C.........BBBBBBBBBBBBBBBBBBBBBBBB.........C..',
-    '..C.........BB....................BB.........C..',
-    '..C.........BB....................BB.........C..',
-    '..C.........BB....BBBBBBBBBBBB....BB.........C..',
-    '..C.........BB....BBBBBBBBBBBB....BB.........C..',
-    '..C.........BB....BB........BB....BB.........C..',
-    '..C.........BB....BB........BB....BB.........C..',
-    '..C.........BB....BBBBBBBBBBBB....BB.........C..',
-    '..C.........BB....BBBBBBBBBBBB....BB.........C..',
-    '..C.........BB....................BB.........C..',
-    '..C.........BBBBBBBBBBBBBBBBBBBBBBBB.........C..',
-    '..C.........BBBBBBBBBBBBBBBBBBBBBBBB.........C..',
-    '..C..........................................C..',
-    '..C......AAAA......................AAAA......C..',
-    '..C.......AAAA....................AAAA.......C..',
-    '..C........AAAA..................AAAA........C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC..',
-    '................................................',
-  ],
-  },
-  { // 15 · Dragón: cuerpo rojo y escamas doradas entre nubes cian, con chispas de fuego que suben hasta la boca
-    main: 'B', accent: 'A', mode: 'none',
-    pal: { A: 0xff3b5c, B: 0xffea00, C: 0x00f0ff, D: 0xff007f },
-    extra: (put, t, sh, pal) => {
-      clouds(put, t, pal.C, [[8, 0], [80, 23]]);
-      const mouth = 12 + sh;
-      for (let k = 0; k < 3; k++) {
-        const p = (t * .32 + k / 3) % 1, y = 88 - p * (88 - mouth), x = 21 + Math.sin(p * 9 + k * 2.1) * 9;
-        const col = (((t / .2) | 0) + k) % 2 ? 0xffea00 : 0xff8800;
-        sprite(put, FLAME, x, y, { f: col, y: 0xfff6c0 }, p > .85 ? (1 - p) / .15 : 1);
-      }
-    },
-    rows: [
-    '................................................',
-    '..DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD..',
-    '..D..........................................D..',
-    '..D..........BBBBBBBBBBBBBBBBBBBBBB..........D..',
-    '..D........BBBBBBBBBBBBBBBBBBBBBBBBBB........D..',
-    '..D......BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB......D..',
-    '..D....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....D..',
-    '..D....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....D..',
-    '..D....BBBB..AAAA..BBBBBBBBBB..AAAA..BBBB....D..',
-    '..D....BBBB..AAAA..BBBBBBBBBB..AAAA..BBBB....D..',
-    '..D....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....D..',
-    '..D....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....D..',
-    '..D......BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB......D..',
-    '..D........BBBBBBBBBBBBBBBBBBBBBBBBBB........D..',
-    '..D..........BBBBBBBBBBBBBBBBBBBBBB..........D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D.............AAAAAAAAAAAAAAAAAA...........D..',
-    '..D...........AAAAAAAAAAAAAAAAAAAAAA.........D..',
-    '..D.........AAAAAAAAAAAAAAAAAAAAAAAAAA.......D..',
-    '..D.......AAAAAA..BBBBBBBBBBBBBB..AAAAAA.....D..',
-    '..D.......AAAAAA..BBBBBBBBBBBBBB..AAAAAA.....D..',
-    '..D.........AAAAAAAAAAAAAAAAAAAAAAAAAA.......D..',
-    '..D...........AAAAAAAAAAAAAAAAAAAAAA.........D..',
-    '..D.............AAAAAAAAAAAAAAAAAA...........D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..................AAAA....................D..',
-    '..D................AAAAAAAA..................D..',
-    '..D..............AAAAAAAAAAAA................D..',
-    '..D............AAAAAAAAAAAAAAAA..............D..',
-    '..D..........AAAAAAAAAAAAAAAAAAAA............D..',
-    '..D..........AAAAAAAAAAAAAAAAAAAA............D..',
-    '..D............AAAAAAAAAAAAAAAA..............D..',
-    '..D..............AAAAAAAAAAAA................D..',
-    '..D................AAAAAAAA..................D..',
-    '..D..................AAAA....................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D........BBBBBBBBBBBBBBBBBBBBBBBBBB........D..',
-    '..D......BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB......D..',
-    '..D....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....D..',
-    '..D....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....D..',
-    '..D....BBBB..........................BBBB....D..',
-    '..D....BBBB..........................BBBB....D..',
-    '..D....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....D..',
-    '..D....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....D..',
-    '..D......BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB......D..',
-    '..D........BBBBBBBBBBBBBBBBBBBBBBBBBB........D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..D..........................................D..',
-    '..DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD..',
-    '................................................',
-  ],
-  },
-  { // 16 · Gato de la suerte (招财猫): cuerpo dorado, orejas y collar rojos, moneda blanca y la pata saludando
-    main: 'B', accent: 'A', mode: 'none',
-    pal: { A: 0xff3b5c, B: 0xffea00, C: 0x00f0ff, D: 0xffffff },
-    extra: (put, t, sh, pal) => {
-      clouds(put, t, pal.C, [[10, 4], [78, 31]]);
-      sprite(put, ((t / .4) | 0) % 2 ? ARM_DOWN : ARM_UP, 33, 12 + sh, { A: pal.A, B: pal.B }, 1);
-    },
-    rows: [
-    '................................................',
-    '..CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..............BBBBBBBBBBBBBB..............C..',
-    '..C............BBBBBBBBBBBBBBBBBB............C..',
-    '..C..........BBBBBB..........BBBBBB..........C..',
-    '..C..........BBBB..............BBBB..........C..',
-    '..C..........BB..................BB..........C..',
-    '..C..........BB....AAAA....AAAA..BB..........C..',
-    '..C..........BB....AAAA....AAAA..BB..........C..',
-    '..C..........BB..................BB..........C..',
-    '..C............BB....BBBBBBBB....BB..........C..',
-    '..C............BB....BBBBBBBB....BB..........C..',
-    '..C..............BBBBBBBBBBBBBB..............C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C........BBBBBBBBBBBBBBBBBBBBBBBBBB........C..',
-    '..C......BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB......C..',
-    '..C....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....C..',
-    '..C....BBBB..........................BBBB....C..',
-    '..C....BBBB......DDDDDDDDDDDDDD......BBBB....C..',
-    '..C....BBBB......DDDDDDDDDDDDDD......BBBB....C..',
-    '..C....BBBB......DD..........DD......BBBB....C..',
-    '..C....BBBB......DD..........DD......BBBB....C..',
-    '..C....BBBB......DDDDDDDDDDDDDD......BBBB....C..',
-    '..C....BBBB......DDDDDDDDDDDDDD......BBBB....C..',
-    '..C....BBBB..........................BBBB....C..',
-    '..C....BBBB..........................BBBB....C..',
-    '..C....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....C..',
-    '..C....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....C..',
-    '..C......BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB......C..',
-    '..C........BBBBBBBBBBBBBBBBBBBBBBBBBB........C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..C..........................................C..',
-    '..CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC..',
-    '................................................',
-  ],
-  },
-];
-
-function sprite(put, rows, x0, y0, pal, b) {
-  const ix = Math.round(x0), iy = Math.round(y0);
-  for (let r = 0; r < rows.length; r++) for (let c = 0; c < rows[r].length; c++) {
-    const ch = rows[r][c]; if (ch === '.') continue;
-    put(ix + c, iy + r, pal[ch], b);
+// ---------- lectura de los .txt ----------
+const RAW = import.meta.glob('./led-panels/*.txt', { query: '?raw', import: 'default', eager: true });
+const hexOf = s => parseInt(s.slice(1), 16);
+function parsePanel(txt) {
+  const L = txt.split(/\r?\n/);
+  const id = +((txt.match(/PANEL #(\d+)/) || [])[1] || 0);
+  const grid = L.filter(l => /^[.A-Z]{48}$/.test(l)).slice(0, H);
+  const legend = (from, to) => {
+    const pal = {}; let on = false;
+    for (const l of L) {
+      if (l.startsWith(from)) { on = true; continue; }
+      if (!on) continue;
+      if (to && l.startsWith(to)) break;
+      const m = l.match(/^([A-Z]) = (#[0-9a-fA-F]{6})/);
+      if (m) pal[m[1]] = hexOf(m[2]); else if (Object.keys(pal).length && !l.trim()) break;
+    }
+    return pal;
+  };
+  const pal = legend('LEYENDA DE COLORES');
+  const spal = legend('Leyenda del sprite');
+  const frames = []; let cur = null;
+  for (const l of L) {
+    if (/^Fotograma \d+:/.test(l)) { cur = []; frames.push(cur); continue; }
+    if (cur && /^[.A-Z]+$/.test(l)) cur.push(l); else if (cur && cur.length) cur = null;
   }
+  return { id, grid, pal, spal, frames };
 }
-// nubes que cruzan despacio los huecos vacíos del panel: [fila, desfase]
-function clouds(put, t, col, list) {
-  for (const [y, off] of list) {
-    const x = ((t * 3 + off * 7) % 64) - 14;
-    sprite(put, CLOUD, x, y + Math.sin(t * .7 + off) * 1.5, { c: col }, .7);
+const PANELS = {};
+for (const txt of Object.values(RAW)) { const p = parsePanel(txt); if (p.id && p.grid.length === H) PANELS[p.id] = p; }
+
+// ---------- lo que cada .txt pide en prosa ----------
+// text: caracteres en vertical, repartidos entre las filas y0..y1 y centrados entre las columnas x0..x1
+// anim: instancias del sprite. x,y = esquina; seq = fotogramas, ms = cadencia; pause = segundos apagado tras
+//       la secuencia; t0 = desfase; bob = sube y baja; path = [x0,y0,x1,y1] recorrido en dur s (cycle = periodo);
+//       rand = fotograma al azar en cada paso; tl = [[fotograma, s], …] línea de tiempo; flipX / flipY = espejo
+// blink: letra de la rejilla que titila (paneles sin sprite)
+const CFG = {
+  1: { anim: [{ x: 4, y: 18, seq: [0, 1, 2, 1], ms: 180, bob: 2 }] },
+  2: { anim: [{ x: 34, y: 36, seq: [0, 1, 2, 1], ms: 220 }] },
+  3: { text: { s: '重庆', y0: 14, y1: 80, c: 0xff00aa }, anim: [{ x: 0, y: 44, seq: [0, 1], ms: 400 }, { x: 40, y: 44, seq: [0, 1], ms: 400 }] },
+  4: { text: { s: '洪崖洞', y0: 18, y1: 72, c: 0xff7b00 }, anim: [{ x: 4, y: 16, seq: [0, 1, 2, 1], ms: 300 }, { x: 36, y: 16, seq: [0, 1, 2, 1], ms: 300, t0: .45 }] },
+  5: { anim: [{ path: [26, 38, 0, 66], dur: 2.4, seq: [0, 1], ms: 250 }] },
+  6: { anim: [{ x: 18, y: 40, seq: [0, 1, 2], ms: 260 }] },
+  7: { text: { s: '福', y0: 36, y1: 52, x0: 16, x1: 31, c: 0xffea00 }, anim: [{ x: 18, y: 76, seq: [1, 0, 2, 0], ms: 320 }] },
+  8: { text: { s: '不夜城', y0: 14, y1: 80, c: 0x00f0ff }, anim: [{ x: 4, y: 12, seq: [0, 1, 2], ms: 140, pause: .5 }, { x: 34, y: 66, seq: [0, 1, 2], ms: 140, pause: .5, t0: .46 }] },
+  9: { anim: [{ x: 18, y: 16, seq: [0, 1, 2], ms: 240 }] },
+  10: { text: { s: '赛博朋克', y0: 12, y1: 82, c: 0x00f0ff }, anim: [{ path: [3, 84, 3, 10], dur: 1.8, cycle: 3.6, seq: [0, 1], ms: 120 }, { path: [37, 10, 37, 84], dur: 1.8, cycle: 3.6, t0: 1.8, seq: [0, 1], ms: 120, flipY: true }] },
+  11: { blink: 'E' },
+  12: { text: { s: '魔幻山城', y0: 10, y1: 68, x0: 8, x1: 33, c: 0x00ff66 }, blink: 'C' },
+  13: { anim: [{ x: 10, y: 24, tl: [[0, 2.2], [1, .09], [2, .09], [1, .09], [0, .09]] }] },
+  14: { text: { s: '未来世界', y0: 12, y1: 82, c: 0x00f0ff }, anim: [{ x: 4, y: 36, seq: [0, 1, 2, 3], ms: 160 }, { x: 36, y: 36, seq: [0, 1, 2, 3], ms: 160, flipX: true }] },
+  15: { anim: [{ path: [4, 76, 4, 16], dur: 3, seq: [0, 1, 2], ms: 200 }, { path: [34, 76, 34, 16], dur: 3, t0: 1.5, seq: [0, 1, 2], ms: 200 }] },
+  16: { text: { s: '吃火锅', y0: 14, y1: 78, c: 0xffea00, o: 0xff7b00 }, anim: [{ x: 4, y: 42, rand: true, ms: 150 }, { x: 36, y: 52, rand: true, ms: 150, t0: .07 }] },
+  17: { blink: 'C' },
+  18: { text: { s: '霓虹璀璨', y0: 12, y1: 82, c: 0xff00aa }, anim: [{ x: 2, y: 10, seq: [2, 0, 1, 0], ms: 220 }, { x: 36, y: 48, seq: [2, 0, 1, 0], ms: 220, t0: .3 }, { x: 2, y: 72, seq: [2, 0, 1, 0], ms: 220, t0: .6 }] },
+  19: { blink: 'D' },
+  20: { text: { s: '江湖重庆', y0: 14, y1: 82, c: 0xffea00 }, blink: 'C' },
+};
+
+// ---------- caracteres chinos reales, rasterizados con la fuente del sistema ----------
+const gCache = new Map();
+let gCv = null, gCtx = null;
+function glyph(ch, size) {
+  const key = ch + '|' + size;
+  if (gCache.has(key)) return gCache.get(key);
+  const dim = size * 2;
+  if (!gCv) { gCv = document.createElement('canvas'); gCtx = gCv.getContext('2d', { willReadFrequently: true }); }
+  if (gCv.width < dim) { gCv.width = gCv.height = dim; }
+  gCtx.clearRect(0, 0, dim, dim);
+  gCtx.fillStyle = '#fff'; gCtx.textAlign = 'center'; gCtx.textBaseline = 'middle';
+  gCtx.font = `900 ${size}px ${CJK_FONT}`;
+  gCtx.fillText(ch, dim / 2, dim / 2);
+  const d = gCtx.getImageData(0, 0, dim, dim).data;
+  let x0 = dim, y0 = dim, x1 = -1, y1 = -1;
+  const m = new Uint8Array(dim * dim);
+  for (let y = 0; y < dim; y++) for (let x = 0; x < dim; x++) if (d[(y * dim + x) * 4 + 3] >= 110) {
+    m[y * dim + x] = 1; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
   }
+  const g = x1 < 0 ? null : { dim, m, x0, y0, x1, y1 };
+  gCache.set(key, g);
+  return g;
 }
 
-function prep(def) {
-  const rows = def.rows.map(r => r.replace(/ /g, '.').padEnd(W, '.').slice(0, W));
-  const frame = rows[1][2];
-  let r0 = H, r1 = -1;
-  for (let y = 2; y <= 93; y++) for (let x = 3; x <= 44; x++) if (rows[y][x] !== '.') { r0 = Math.min(r0, y); r1 = Math.max(r1, y); }
-  const sh = r1 < 0 ? 0 : Math.round((2 + 93) / 2 - (r0 + r1) / 2);
+// ---------- dibujo ----------
+function prep(p) {
+  const cfg = CFG[p.id] || {};
   const grid = new Array(W * H).fill(null);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const ch = rows[y][x]; if (ch === '.') continue;
-    const onFrame = ch === frame && (y === 1 || y === 94 || x === 2 || x === 45);
-    const ty = onFrame ? y : y + sh;
-    if (!onFrame && (ty < 2 || ty > 93)) continue;
-    grid[ty * W + x] = ch;
-  }
-  const pal = {}; for (const k in def.pal) pal[k] = def.pal[k];
-  return { ...def, frame, sh, grid, pal, acc: new Float32Array(W * H * 3), lit: new Uint8Array(W * H), img: null };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const ch = p.grid[y][x]; if (ch !== '.') grid[y * W + x] = ch; }
+  return { ...p, cfg, gridC: grid, acc: new Float32Array(W * H * 3), lit: new Uint8Array(W * H), img: null, txt: null };
 }
 
-// posición a lo largo del marco (para la luz que lo recorre)
-const PER = 2 * (43 + 93);
-function perim(x, y) {
-  if (y === 1) return x - 2;
-  if (x === 45) return 43 + (y - 1);
-  if (y === 94) return 136 + (45 - x);
-  return 179 + (94 - y);
+// posiciones de los caracteres (una vez, cuando hay lienzo)
+function layoutText(P) {
+  const T = P.cfg.text; if (!T) return [];
+  const chars = Array.from(T.s), n = chars.length, x0 = T.x0 ?? 12, x1 = T.x1 ?? 35;
+  const slot = (T.y1 - T.y0 + 1) / n, size = Math.max(8, Math.floor(Math.min(slot - 1, x1 - x0 + 1)));
+  const out = [];
+  chars.forEach((ch, k) => {
+    const g = glyph(ch, size); if (!g) return;
+    const cx = (x0 + x1 + 1) / 2, cy = T.y0 + slot * (k + .5);
+    out.push({ g, ox: Math.round(cx - (g.x0 + g.x1 + 1) / 2), oy: Math.round(cy - (g.y0 + g.y1 + 1) / 2) });
+  });
+  return out;
+}
+
+function frameAt(a, t, nF) {
+  const tt = t + (a.t0 || 0);
+  if (a.tl) {
+    const tot = a.tl.reduce((s, e) => s + e[1], 0); let u = tt % tot;
+    for (const [f, d] of a.tl) { if (u < d) return f; u -= d; }
+    return a.tl[0][0];
+  }
+  if (a.rand) return Math.floor(hash(Math.floor(tt * 1000 / a.ms), a.x || 0) * nF) % nF;
+  const seq = a.seq || [0], per = seq.length * a.ms / 1000 + (a.pause || 0), u = tt % per;
+  const i = Math.floor(u * 1000 / a.ms);
+  return i < seq.length ? seq[i] : -1;
 }
 
 function draw(P, ctx, t) {
-  const { acc, lit, grid } = P;
+  const { acc, lit, gridC, pal, cfg } = P;
   acc.fill(0); lit.fill(0);
-  const add = (i, c, k) => { acc[i * 3] += ((c >> 16) & 255) * k; acc[i * 3 + 1] += ((c >> 8) & 255) * k; acc[i * 3 + 2] += (c & 255) * k; };
-  const put = (x, y, c, b) => {
-    if (c == null || x < 3 || x > 44 || y < 2 || y > 93) return;
-    const i = y * W + x;
-    acc[i * 3] = ((c >> 16) & 255) * b; acc[i * 3 + 1] = ((c >> 8) & 255) * b; acc[i * 3 + 2] = (c & 255) * b; lit[i] = 1;
-  };
-  const head = (t * 55) % PER, pulse = .86 + .14 * Math.sin(t * 2.2), scan = ((t * 24) % 130) - 18;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const ch = grid[y * W + x]; if (!ch) continue;
-    let c = P.pal[ch], b = .95, wh = 0;
-    if (ch === P.frame && (y === 1 || y === 94 || x === 2 || x === 45)) {
-      const s = perim(x, y);
-      let d = Math.abs(s - head) % PER; d = Math.min(d, PER - d);
-      let d2 = Math.abs(s - (head + PER / 2) % PER); d2 = Math.min(d2, PER - d2);
-      const k = Math.max(0, 1 - Math.min(d, d2) / 12);
-      b = .62 + .38 * k; wh = .55 * k * k;
-    } else if (ch === P.main) {
-      b = pulse; wh = .45 * Math.max(0, 1 - Math.abs(y - scan) / 4);
-    } else if (ch === P.accent && P.mode !== 'none') {
-      const h = hash(x >> 2, y >> 2);
-      if (P.mode === 'blink') b = Math.sin(t * 3.2 + h * TAU) > -.35 ? 1 : .3;
-      else b = .7 + .3 * Math.sin(t * 9 + h * 40) * Math.sin(t * 5.3 + h * 17);
+  const set = (i, c, b) => { acc[i * 3] = ((c >> 16) & 255) * b; acc[i * 3 + 1] = ((c >> 8) & 255) * b; acc[i * 3 + 2] = (c & 255) * b; lit[i] = 1; };
+  const mix = (c, w) => { const k = 1 - w; return (((((c >> 16) & 255) * k + 255 * w) | 0) << 16) | (((((c >> 8) & 255) * k + 255 * w) | 0) << 8) | (((c & 255) * k + 255 * w) | 0); };
+  const scan = ((t * 16) % 140) - 22;
+  // rejilla
+  for (let y = 0; y < H; y++) {
+    const wb = .22 * Math.max(0, 1 - Math.abs(y - scan) / 5);
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x, ch = gridC[i]; if (!ch) continue;
+      let b = .92;
+      if (ch === cfg.blink) b = Math.sin(t * 3.4 + hash(x >> 2, y >> 2) * 6.283) > -.3 ? 1 : .35;
+      set(i, wb > 0 ? mix(pal[ch] ?? 0xffffff, wb) : (pal[ch] ?? 0xffffff), b);
     }
-    const i = y * W + x;
-    if (wh > 0) { const k = 1 - wh; c = (((((c >> 16) & 255) * k + 255 * wh) | 0) << 16) | (((((c >> 8) & 255) * k + 255 * wh) | 0) << 8) | (((c & 255) * k + 255 * wh) | 0); }
-    add(i, c, b); lit[i] = 1;
   }
-  if (P.extra) P.extra(put, t, P.sh, P.pal);
+  // texto: contorno oscuro de su color (o el que pida el .txt) y núcleo que late y se aclara con la franja
+  if (cfg.text) {
+    if (!P.txt) P.txt = layoutText(P);
+    const T = cfg.text, oc = T.o ?? (((((T.c >> 16) & 255) * .3) << 16) | ((((T.c >> 8) & 255) * .3) << 8) | ((T.c & 255) * .3)), pulse = .86 + .14 * Math.sin(t * 2.2);
+    for (const { g, ox, oy } of P.txt) {
+      for (let pass = 0; pass < 2; pass++) for (let gy = g.y0 - 1; gy <= g.y1 + 1; gy++) for (let gx = g.x0 - 1; gx <= g.x1 + 1; gx++) {
+        const x = ox + gx, y = oy + gy; if (x < 0 || y < 0 || x >= W || y >= H) continue;
+        const on = gx >= 0 && gy >= 0 && gx < g.dim && gy < g.dim && g.m[gy * g.dim + gx];
+        if (pass === 0 && !on) {
+          let near = false;
+          for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) { const u = gx + dx, v = gy + dy; if (u >= 0 && v >= 0 && u < g.dim && v < g.dim && g.m[v * g.dim + u]) { near = true; break; } }
+          if (near) set(y * W + x, oc, 1);
+        } else if (pass === 1 && on) {
+          const wb = .5 * Math.max(0, 1 - Math.abs(y - scan) / 4);
+          set(y * W + x, wb > 0 ? mix(T.c, wb) : T.c, pulse);
+        }
+      }
+    }
+  }
+  // sprites animados
+  if (cfg.anim && P.frames.length) {
+    const nF = P.frames.length;
+    for (const a of cfg.anim) {
+      let x = a.x || 0, y = a.y || 0;
+      if (a.path) {
+        const cyc = a.cycle || a.dur, u = (t + (a.t0 || 0)) % cyc; if (u > a.dur) continue;
+        const k = u / a.dur; x = a.path[0] + (a.path[2] - a.path[0]) * k; y = a.path[1] + (a.path[3] - a.path[1]) * k;
+      }
+      if (a.bob) y += Math.sin(t * 2.6) * a.bob;
+      const f = frameAt(a, t, nF); if (f < 0 || !P.frames[f]) continue;
+      const rows = P.frames[f], ix = Math.round(x), iy = Math.round(y), h = rows.length;
+      for (let r = 0; r < h; r++) {
+        const row = rows[a.flipY ? h - 1 - r : r], w = row.length;
+        for (let c = 0; c < w; c++) {
+          const ch = row[a.flipX ? w - 1 - c : c]; if (ch === '.') continue;
+          const X = ix + c, Y = iy + r; if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+          set(Y * W + X, P.spal[ch] ?? pal[ch] ?? 0xffffff, 1);
+        }
+      }
+    }
+  }
+  // volcado con halo de neón
   if (!P.img) P.img = ctx.createImageData(W, H);
   const d = P.img.data;
-  // halo de neón: cada píxel encendido derrama un poco de su color a los vecinos
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
     let r = 0, g = 0, bl = 0;
@@ -631,7 +196,7 @@ function draw(P, ctx, t) {
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
         const j = yy * W + xx; if (!lit[j]) continue;
-        const k = dx && dy ? .1 : .2;
+        const k = dx && dy ? .08 : .17;
         r += acc[j * 3] * k; g += acc[j * 3 + 1] * k; bl += acc[j * 3 + 2] * k;
       }
     }
@@ -642,5 +207,10 @@ function draw(P, ctx, t) {
   ctx.putImageData(P.img, 0, 0);
 }
 
-// Dibujantes en el orden de las variantes 12..16 (cada uno pinta el lienzo low-res 48×96 entero)
-export const GRID_DRAWERS = DEFS.map(def => { let P = null; return (ctx, t) => draw(P || (P = prep(def)), ctx, t); });
+export const GRID_FIRST = 12, GRID_COUNT = 20;
+// Dibujantes de las variantes 12..31 (panel NN → variante 11 + NN); si falta un .txt, su celda queda vacía
+export const GRID_DRAWERS = Array.from({ length: GRID_COUNT }, (_, k) => {
+  const p = PANELS[k + 1]; if (!p) return null;
+  let P = null;
+  return (ctx, t) => draw(P || (P = prep(p)), ctx, t);
+});
