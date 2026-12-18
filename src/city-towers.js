@@ -583,6 +583,7 @@ export function createTowers(ctx, cq) {
     }
     // rótulo vertical rojo y blanco en una cara
     if (o.sign) { const [sx, sz] = o.sign; decoR(.4, 9, 1.4, CN.red, cx + sx, h * .55, cz + sz, 0, false); for (let k = 0; k < 4; k++) decoR(.45, .9, 1, 0xf4f0e8, cx + sx, h * .55 - 3.4 + k * 2.2, cz + sz, 0, false); wb(.5, 8.6, 1.2, 0xff6070, cx + sx, h * .55, cz + sz); }
+    cnNight(cx, cz, w, d, h);
     decoR(w + .4, .9, d + .4, 0x9a9aa2, cx, h + .45, cz, 0, false);                                            // pretil
     if (o.pagoda) {
       eave(cx, cz, w, d, h + 1.2);
@@ -600,6 +601,32 @@ export function createTowers(ctx, cq) {
       decoR(3, 3.4, 3, 0xc8c8cc, cx + w / 4, h + 2.6, cz + d / 4, 0, true);                                   // caseta / depósito
       if (o.tanks) for (const k of [-1.6, 1.6]) { decoR(2.4, 3, 2.4, 0xd8dade, cx - w / 4 + k, h + 3.4, cz + d / 4, 0, true); decoR(1.6, .5, 1.6, 0xb0b2b8, cx - w / 4 + k, h + 5.1, cz + d / 4, 0, false); }
     }
+  }
+  // neón del barrio: de día son rótulos oscuros con canto de color; de noche brillan (lote WB, solo visible de noche)
+  const NEON = [0xff3b5c, 0xff8a2a, 0x38e8ff, 0xff4fd8, 0xffd23a, 0xff3b30];
+  function cnNight(cx, cz, w, d, h) {
+    const [X0, Z0] = W(cx, cz), Rn = rngOf(X0, Z0, 113);   // azar propio: no cambia las ventanas
+    const faces = [[0, d / 2, w, 1], [0, -d / 2, w, 1], [w / 2, 0, d, 0], [-w / 2, 0, d, 0]];
+    // rótulos verticales con caracteres (dos o tres por torre, en caras distintas y alturas distintas)
+    const nS = 2 + (Rn.next() < .5 ? 1 : 0);
+    for (let i = 0; i < nS; i++) {
+      const [fu, fv, L, ax] = faces[(i + (Rn.next() * 4 | 0)) % 4], col = Rn.pick(NEON);
+      const a = (Rn.next() - .5) * (L - 3), sH = 6 + Rn.next() * 6, y = 10 + Rn.next() * Math.max(1, h - sH - 16) + sH / 2;
+      const off = .45, px = ax ? cx + a : cx + fu + Math.sign(fu) * off, pz = ax ? cz + fv + Math.sign(fv) * off : cz + a;
+      decoR(ax ? 1.5 : .35, sH, ax ? .35 : 1.5, 0x1c1d24, px, y, pz, 0, false);
+      decoR(ax ? 1.7 : .3, .25, ax ? .3 : 1.7, col, px, y + sH / 2, pz, 0, false); decoR(ax ? 1.7 : .3, .25, ax ? .3 : 1.7, col, px, y - sH / 2, pz, 0, false);
+      wb(ax ? 1.6 : .4, sH + .2, ax ? .4 : 1.6, col, px, y, pz);
+      for (let k = 0; k < Math.floor(sH / 1.6); k++) wb(ax ? .9 : .45, .9, ax ? .45 : .9, 0xfff4e0, px + (ax ? 0 : Math.sign(fu) * .05), y - sH / 2 + 1 + k * 1.6, pz + (ax ? Math.sign(fv) * .05 : 0));
+    }
+    // cinta de neón sobre los soportales y marco de neón en la cornisa
+    const cb = Rn.pick(NEON);
+    wb(w + .9, .22, d + .9, cb, cx, 7.55, cz);
+    for (const [fu, fv, L, ax] of faces) wb(ax ? L + .5 : .14, .18, ax ? .14 : L + .5, 0xffbe38, cx + fu + Math.sign(fu) * .25, h - .2, cz + fv + Math.sign(fv) * .25);
+    // un cartel horizontal en lo alto de una cara (rojo o dorado), con su soporte
+    { const [fu, fv, L, ax] = faces[Rn.next() * 4 | 0], col = Rn.next() < .5 ? 0xff3b30 : 0xffbe38;
+      const px = cx + fu + Math.sign(fu) * .6, pz = cz + fv + Math.sign(fv) * .6, sw = Math.min(L - 2, 7);
+      decoR(ax ? sw : .3, 1.6, ax ? .3 : sw, 0x1c1d24, px, h - 3, pz, 0, false);
+      wb(ax ? sw + .1 : .36, 1.2, ax ? .36 : sw + .1, col, px, h - 3, pz); }
   }
   // pasarela cubierta con arcos (marco rojo, techo de vidrio en arco escalonado) entre dos edificios; en alto es losa
   function cnBridge(x, z, w, d, y0, ax = w >= d) {   // ax: true si une edificios a lo largo de x
@@ -741,5 +768,69 @@ export function createTowers(ctx, cq) {
     '-2,3': HY.calle, '-3,3': HY.galerias, '-3,2': HY.escalinata,
     '-3,0': S1.torreX, '-3,-2': S1.inclinada, '1,3': S1.escalonada, '0,-2': S1.artdeco, '2,1': S1.gemelas,
   };
-  return { ASSIGN };
+  // =================== AL FINAL DE LA CIUDAD (después de calles, mobiliario y sky-rails: no mueve nada) ===================
+  // En coordenadas de mundo. Las pasarelas y la ruta van por encima de las calles (anomalía declarada en DISENO, §2).
+  function late() {
+    const T = getT(), saved = { ...T }, k0 = getK();
+    Object.assign(T, { cx: 0, cz: 0, rho: 0, m: 1, c: 1, s: 0, odd: 0, jx: 0, jz: 0 }); setK(1);
+
+    // ---- pasarelas rojas cubiertas sobre la calle (barrio chino): techo pisable con dos barras de borde ----
+    // (caras medidas de las torres: casa de la escalera de [-3,2] ↔ torre de la pagoda de [-3,3]; base de la pagoda
+    //  protagonista de [-2,2] ↔ torre de la calle de los farolillos de [-2,3]; todas sobre la calle z = 200)
+    const crossBridge = (x, z0, z1, y0) => {
+      const L = z1 - z0, zc = (z0 + z1) / 2, top = y0 + 4.5;
+      cnBridge(x, zc, 4.6, L, y0, false);
+      boxes.at(-1).h = top;                                                                                  // todo el cajón choca y su techo se pisa
+      decoR(3.4, .12, L - .4, 0x8a2a30, x, top + .02, zc, 0, false);
+      for (const sx of [-1.9, 1.9]) {
+        rail([[x + sx, z0 + 1.2, top + 1.1], [x + sx, z1 - 1.2, top + 1.1]], true);
+        for (let z = z0 + 2; z < z1 - 1; z += 3) decoR(.16, 1.1, .16, CN.gold, x + sx, top + .55, z, 0, false);
+      }
+      lanternLine(x - 2.3, z0 + 3, x - 2.3, z1 - 3, y0 - .3, 1.6, 5); lanternLine(x + 2.3, z0 + 3, x + 2.3, z1 - 3, y0 - .3, 1.6, 5);
+    };
+    crossBridge(-260, 184, 215, 18); crossBridge(-260, 184, 215, 38);
+    crossBridge(-153.5, 181, 215, 12);                                                                       // por debajo de la galería en espiral de la pagoda (pasa a 24–36 m)
+
+    // ---- ruta de jardín (urbanización): una barra colgante que va de jardín en jardín por las cuatro celdas, en el
+    // orden del circuito ([3,-1] → [2,-1] → [2,0] → [3,0]): sale de la terraza jardín de la apilada, sube con nitro,
+    // cruza la calle por debajo de la barra infinita, pasa sobre la piscina y baja alineada con la salida de [3,0] ----
+    const path = [];
+    const line = (x0, z0, x1, z1) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 3)); for (let i = path.length ? 1 : 0; i <= n; i++) path.push([x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n]); };
+    const bend = (cx, cz, r, a0, a1) => { const n = 7; for (let i = 1; i <= n; i++) { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; path.push([cx + r * Math.cos(a), cz + r * Math.sin(a)]); } };
+    line(253, -92, 253, -88); bend(245, -88, 8, 0, 90);
+    line(245, -80, 166, -80); bend(166, -72, 8, -90, -180);
+    line(158, -72, 158, -8); bend(168, -8, 10, 180, 90);
+    line(168, 2, 224, 2); bend(224, 12, 10, -90, 0);
+    line(234, 12, 234, 24);
+    const cum = [0]; for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+    const sClimb = cum[path.findIndex(([x, z]) => x <= 245.01 && z >= -80.01)], sTop = sClimb + 45, sLow = cum[path.findIndex(([x, z]) => x >= 213.99 && z >= 1.99)], sEnd = cum.at(-1);
+    const hAt = s => s <= 4 ? 6 + .05 * s
+      : s <= sClimb ? 6.2 + (s - 4) / (sClimb - 4) * 3                                                         // ya sube en la curva: cruza alta la barra de la terraza
+      : s <= sClimb + 19 ? 9.2 + (s - sClimb) / 19 * 9.3
+      : s <= sTop ? 18.5 + (s - sClimb - 19) / (sTop - sClimb - 19) * 1.5
+      : s <= sLow ? 20 - (s - sTop) / (sLow - sTop) * 11
+      : 9 - (s - sLow) / (sEnd - sLow) * 7.8;
+    const pts = path.map(([x, z], i) => [x, z, +hAt(cum[i]).toFixed(2)]);
+    const gr = rail(pts, true); gr.label = '¡RUTA JARDÍN!'; gr.comboName = 'RUTA JARDÍN'; gr.comboPts = 300;
+    gr.boosts = [{ a: sClimb - 3, b: sClimb + 20 }];                                                          // nitro en la subida (no en la bajada final)
+    // bandejas de jardín colgadas bajo la barra cada ~9 m (con flores) y tres columnas-jardinera donde hay suelo libre
+    for (let i = 8; i < pts.length - 4; i += 3) {
+      const [x, z, h] = pts[i], [x2, z2] = pts[i + 1], ry = Math.atan2(x2 - x, z2 - z);
+      decoR(.06, .8, .06, 0x3a3e46, x, h - .5, z, 0, false);
+      decoR(1.1, .35, 1.6, 0xdcd6c8, x, h - 1.05, z, ry, false);
+      decoR(.9, .3, 1.4, i % 2 ? 0x5aa84e : 0x6cbc5c, x, h - .78, z, ry, false);
+      decoR(.5, .4, .5, i % 6 === 2 ? 0xf2a8c8 : 0x4e9a44, x, h - .5, z, ry + .5, false);
+    }
+    for (const [x, z] of [[238, -80], [166.5, -80.5], [158, -10]]) {
+      let i = 0, bd = 1e9; pts.forEach(([px, pz], j) => { const dd = Math.hypot(px - x, pz - z); if (dd < bd) { bd = dd; i = j; } });
+      const h = pts[i][2] - 1.4;
+      solid(.8, h, .8, 0xeceae4, x, z);
+      decoR(1.8, .8, 1.8, 0xdcd6c8, x, h + .1, z, 0, true); decoR(1.6, .3, 1.6, 0x5aa84e, x, h + .55, z, 0, false);
+      for (const s2 of [-1, 1]) decoR(.12, h * .8, .3, 0x4e9a44, x + s2 * .45, h * .45, z, 0, false);   // hiedra
+    }
+
+    Object.assign(T, saved); setK(k0);
+  }
+
+  return { ASSIGN, late };
 }

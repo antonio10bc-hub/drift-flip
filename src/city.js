@@ -1327,6 +1327,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const water = new THREE.Mesh(new THREE.PlaneGeometry(2240, 820), waterMat);
   water.rotation.x = -Math.PI / 2; water.position.set(0, .14, -283 - 410); water.userData.u = waterU; scene.add(water);
 
+  towMod.late();   // pasarelas sobre la calle del barrio chino y ruta de jardín: lo último, para no mover nada
   for (const m of B.statMeshes(M)) world.add(m);
   const win = new THREE.Mesh(Batch.geo(WB.g), M.win); win.visible = false; world.add(win);
   const brkApi = makeBrkApi(BR, list, M, world);
