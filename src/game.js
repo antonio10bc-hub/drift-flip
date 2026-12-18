@@ -19,6 +19,7 @@ import { createParticles, SMOKE_COLS as smokeCols } from './particles.js';
 import { createReplay } from './replay.js';
 import { createPhoto } from './photo.js';
 import { createAutotest } from './autotest.js';
+import { createLeaps } from './leap.js';
 import { createRaceHud } from './race-hud.js';
 import { createModes } from './modes.js';
 import { createMinimap } from './minimap.js';
@@ -1580,6 +1581,8 @@ function step(dt) {
     } else if (!r.closed && (g.t <= 0 || g.t >= r.len)) { S.vx += r.vx || 0; S.vz += r.vz || 0; S.lastRail = S.skipRail = r; S.grind = null; S.vy = 3.5 + Math.max(0, S.vy); S.railCd = .05; AU.sfx('grindOff'); }   // al acabarse: otra barra justo delante (otro vagón, otro tramo) se puede coger ya
   } else if (S.hop) {
     hopStep(dt);
+  } else if (S.leap) {
+    LEAP.car(dt);   // salto de fe (src/leap.js): sin control hasta el final
   } else if (S.mag) {
     magStep(dt);
   } else if (apexRide) {
@@ -1825,6 +1828,7 @@ function step(dt) {
   let tR = 0, tP = 0, tY = 0;
   if (S.trick) { const p = S.trick.done ? 1 : clamp(S.trick.t / S.trick.T.dur, 0, 1), e = (1 - (1 - p) ** 2.4) * TAU, T = S.trick.T; tR = (T.roll || 0) * e; tP = (T.pitch || 0) * e; tY = (T.yaw || 0) * e; }
   tilt.rotation.set(S.pitch - S.surfP + tP, tY, S.lean + S.surfR + tR + S.wallRoll);
+  if (S.leap) LEAP.tilt(tilt);
   body.scale.set(1 + S.comp * .5, 1 - S.comp, 1 + S.comp * .25); body.position.y = -S.comp * .2;
   { const CF = CAR.fx; body.rotation.set(S.pitch * Math.max(.45, CF.roll) * .7, 0, S.lean * Math.max(.4, CF.roll));   // la carrocería se mece sobre las ruedas
     if (CF.bob && S.grounded) body.position.y += Math.abs(Math.sin(simT * 13)) * CF.bob * clamp(spd / 20, 0, 1); }
@@ -1869,6 +1873,7 @@ function step(dt) {
   camPos.lerp(camAt(S.camOcc), Math.min(1, dt * 7)); camPos.y = Math.max(camPos.y, groundH(camPos.x, camPos.z, camPos.y) + 1.2);
   pullIn(look, camPos);
   camLook.lerp(V(S.x + fx * 3, S.y + 1.1, S.z + fz * 3), Math.min(1, dt * 10));
+  if (S.leap) LEAP.cam(camPos, camLook, dt);   // salto de fe: cámara de cine mientras te lleva
   const tr = S.trauma * S.trauma * SET.shake / 100;
   camera.position.copy(camPos).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(tr * .6));
   camera.lookAt(camLook); camera.rotateZ(rnd(-1, 1) * tr * .05 + (S.trick && S.trick.T.roll && !S.trick.done ? -S.trick.T.roll * Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) * .08 : 0));
@@ -2125,7 +2130,7 @@ const guide = new THREE.Group(); for (const k of [-1, 1]) { const b = new THREE.
 guide.visible = false; scene.add(guide);
 function placeAt(e) {   // teletransporte limpio a una entrada (parado, mirando hacia la pieza)
   S.x = e.x; S.z = e.z; S.yaw = e.yaw; S.y = groundH(e.x, e.z, e.y ?? 1); S.vx = S.vz = S.vy = S.w = 0;
-  S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = S.mag = S.skipRail = S.hop = null; S.cat = S.slam = S.elevBail = false; S.chute = S.apex = null; S.chK = S.chV = 0;
+  S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = S.mag = S.skipRail = S.hop = null; S.cat = S.slam = S.elevBail = false; S.chute = S.apex = null; S.chK = S.chV = 0; S.leap = null;
   S.airYaw = S.airT = S.wallRoll = S.pitch = S.lean = 0; S.drifting = false; S.driftT = S.driftScore = 0; S.trauma = .3; S.camRef = S.y; S.camOcc = 0; S.railCd = .3;
   elBal.hidden = true; setTxt(elDrift, ''); skLast[0] = skLast[1] = null;
   camYaw.v = e.yaw; camPos.set(S.x - Math.sin(e.yaw) * 8, S.y + 4, S.z - Math.cos(e.yaw) * 8); camLook.set(S.x + Math.sin(e.yaw) * 3, S.y + 1.1, S.z + Math.cos(e.yaw) * 3); teleported = true; AU.teleport();
@@ -2369,6 +2374,7 @@ function raceEdge(dt) {
 function raceIdx(prev) {
   const CL = RACE.T.CL, n = CL.length;
   if (RACE.resc) return RACE.resc.i;
+  if (S.leap) return LEAP.idx();
   const g = S.grind, ref = g && g.r.cutRef;
   if (ref) { const c = ref.c, f = clamp((ref.off + clamp(g.t, 0, g.r.len)) / c.len, 0, 1), d = ((c.s1 - c.s0) % n + n) % n; RACE.cutI = Math.round(c.s0 + d * f) % n; RACE.cutT = simT; return RACE.cutI; }
   const j = RACE.T.near(S.x, S.z, prev);
@@ -2477,7 +2483,7 @@ function raceStep(dt, real = dt) {
       } else AU.sfx('turbo', 1);
     }
   }
-  if (RACE.resc) rescueStep(dt); else { raceEdge(dt); cutWallEdge(); }
+  if (RACE.resc) rescueStep(dt); else if (!LEAP.race(dt)) { raceEdge(dt); cutWallEdge(); }   // salto de fe: ni barrera ni rescates
   {   // atajos con mecánica propia: su nombre al entrar; en el puente colgante (wind), ráfagas de lado que se anuncian con jirones de niebla
     const ch = RACE.resc ? null : cutHere(); RACE.gust = 0;
     if (ch && ch.c.name && ch.f > .02 && ch.f < .5 && RACE.cutIn !== ch.c) { RACE.cutIn = ch.c; pop('¡' + ch.c.name + '!', '#f2c230'); }
@@ -2497,7 +2503,7 @@ function raceStep(dt, real = dt) {
   }
   for (const r of RACE.riv.list) if (r.warnNew) { r.warnNew = false; if (Math.hypot(r.x - S.x, r.z - S.z) < 14) pop('¡CUIDADO: ' + r.name + '!', r.def.col); }   // BRASA avisa antes de echarse encima
   RACE.hitCd = Math.max(0, RACE.hitCd - dt); RACE.padCd = Math.max(0, RACE.padCd - dt);
-  const hit = RACE.riv.collide(S, !!(S.grind || S.wall || S.lip || S.mag || RACE.resc));
+  const hit = RACE.riv.collide(S, !!(S.grind || S.wall || S.lip || S.mag || RACE.resc || S.leap));
   if (hit) {   // choque con un rival: más suave (poca cámara lenta, empujón corto) y con mucho más efecto
     RACE.slow = .28; S.trauma = Math.min(1, S.trauma + hit.J / 28); S.w += rnd(-1, 1) * hit.J * .03; S.compV += hit.J * .05;
     const p = V(hit.x, hit.y, hit.z), rc = hexNum(hit.r.def.col), mine = sparkColor(CAR.cfg, 0, CAR.neonHex);
@@ -2507,7 +2513,7 @@ function raceStep(dt, real = dt) {
     dustRing(hit.x, hit.y - .6, hit.z, 10, 7, .55); RHUD.flash(hit.r.def.col);
     AU.sfx('crash', clamp(hit.J / 16, .35, 1)); pop('¡CHOQUE CON ' + hit.r.name + '!', hit.r.def.col); score += Math.round(hit.J * 10);
   }
-  if (RACE.hitCd <= 0) for (const f of R.hits) {   // animales del circuito (ñus, hipopótamos): te lanzan por los aires, nunca te frenan
+  if (RACE.hitCd <= 0 && !S.leap) for (const f of R.hits) {   // animales del circuito (ñus, hipopótamos): te lanzan por los aires, nunca te frenan
     const h = f(S); if (!h) continue;
     RACE.hitCd = .5; RACE.slow = .12; S.trauma = Math.min(1, S.trauma + .3);
     if (S.grounded || S.vy < 4) { S.grounded = false; S.manual = null; if (S.drifting) endDrift(true); S.vy = h.launch || 11; S.y += .15; S.apex = null; }
@@ -2603,6 +2609,7 @@ function raceStep(dt, real = dt) {
   RHUD.step(dt);
 }
 // ---- interfaz de carrera y minimapa (src/race-hud.js) + piloto automático / ?autotest (src/autotest.js) ----
+const LEAP = createLeaps({ RACE, getS: () => S, G, pop: (t, c) => pop(t, c), showTrick: (n, p) => showTrick(n, p), addCombo: (n, p) => addCombo(n, p), sfx: (n, ...a) => AU.sfx(n, ...a), spawn: (...a) => spawn(...a), endDrift: ok => endDrift(ok), groundH: (x, z, y) => groundH(x, z, y), camPos, camLook, actorCtx: () => ({ M: CITY.M, group: raceGroup }) });
 const { AUTO, ATS } = createAutotest({ RACE, WORLD_CIRCUITS, K, getS: () => S, getSimT: () => simT, clearHitstop: () => { hitstop = 0; }, angDiff, medalTimes, MEDAL, raceProg, raceRespawn, raceSlow, step, record: dt => REPLAY.record(dt), raceStep, updParts, enterRace, placeAt, cutHere });
 const { RHUD, drawRaceMini } = createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S, TAU });
 // menú CIRCUITOS (TAB): los 9 circuitos con su trazado y récords; en el mapa de la ciudad va a la derecha del mapa

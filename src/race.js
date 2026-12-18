@@ -131,7 +131,7 @@ function skirt(CL, off, depth = null, step = 2) {
 export function buildRace(def, TR, H) {
   const { group, part, kicker, slope, platform, qp, railPath, rails, surfs, M, grad, glow, tint } = H;
   const CL = TR.CL, N = CL.length, SIDE = def.side ?? 3.2, HWS = HW + SIDE;
-  const R = { def, T: TR, cl: CL, L: CL.L, startS: TR.startS, feats: [], solid: [], anim: [], hits: [], water: TR.water, pads: [], cuts: [], keep: [], envKeep: [], lots: {}, busy: [], opens: [], kicks: [], hoops: [], HWS, lim: HWS - 1.05 };
+  const R = { def, T: TR, cl: CL, L: CL.L, startS: TR.startS, feats: [], solid: [], anim: [], hits: [], water: TR.water, pads: [], cuts: [], leaps: [], keep: [], envKeep: [], lots: {}, busy: [], opens: [], kicks: [], hoops: [], HWS, lim: HWS - 1.05 };
   let B = [], BH = [], GL = [];
   // decorado sencillo que un decorado detallado (src/deco/<id>.js) sustituye: K.lo(f) dibuja f en un lote aparte (R.lo) que se esconde al
   // llegar el detallado (si no llegara, se sigue viendo); K.lot(tipo, datos) apunta la pieza para redibujarla con detalle en su sitio
@@ -441,6 +441,63 @@ export function buildRace(def, TR, H) {
       R.cuts.push(ct);
       return ct;
     },
+    // salto de fe (DISENO.md §18.5): bastión fuera de la barrera con una rampa que te lanza hacia una diana (la perla del dragón…).
+    // Se elige: el bastión está abierto a la pista y saltárselo no cuesta nada. A la velocidad justa (o.v m/s, lo dice el cartel) y bien
+    // alineado aciertas: el personaje del circuito (o.actor, src/leaps/<actor>.js) te lleva sin control hasta s1. Si no, vuelves a la pista
+    // más adelante sin rescate (src/leap.js). Pasillo, aberturas y semillas como el atajo de antes (mismo K.keep y K.busy): no se mueve nada.
+    leap(id, a, b, o = {}) {
+      const s0 = TR.sAt(a[0], a[1]), s1 = TR.sAt(b[0], b[1]), A0 = P(s0), B0 = P(s1);
+      const side = o.side ?? ((B0.x - A0.x) * -A0.dz + (B0.z - A0.z) * A0.dx >= 0 ? 1 : -1), side1 = o.side1 ?? ((A0.x - B0.x) * -B0.dz + (A0.z - B0.z) * B0.dx >= 0 ? 1 : -1);
+      const L = cutLine(s0, s1, side * (o.off ?? HW + .5), side1 * (o.off1 ?? HW + .5), o.k ?? .4, o.k1 ?? o.k ?? .4);
+      for (const p of L) p.y = A0.y + (B0.y - A0.y) * smooth(p.s / L.L);
+      const stone = o.stone ?? C.skirt ?? 0x9a8a70, sA = s0 + (o.at ?? 8), sB = sA + (o.bl ?? 40), bw = o.bw ?? 9, o0 = HWS, o1 = HWS + bw;
+      // bastión: losa en cuesta como la pista, con parapeto almenado por fuera y en las dos puntas (por la pista está abierto)
+      { const pa = P(sA, side * (o0 + o1) / 2), pb = P(sB, side * (o0 + o1) / 2), d = Math.hypot(pb.x - pa.x, pb.z - pa.z); slope(pa.x, pa.z, Math.atan2(pb.x - pa.x, pb.z - pa.z), bw, d, pb.y - pa.y, pa.y); tint(stone); }
+      const wallAt = (x, z, y, h, k) => { box(1, 1.5, 1.2, stone, x, y + .55, z, true, h); if (k % 2 === 0) box(1, .8, 1, stone, x, y + 1.7, z, true, h); solid(x, z, 1.2, 1.2, y + 1.3); };
+      for (let s = sA, k = 0; s <= sB; s += 1.1, k++) { const p = P(s, side * (o1 - .5)); wallAt(p.x, p.z, p.y, p.h, k); }
+      for (const s of [sA, sB]) for (let u = o0 + .6, k = 0; u < o1; u += 1.1, k++) { const p = P(s, side * u); wallAt(p.x, p.z, p.y, p.h + Math.PI / 2, k); }
+      K.open(Math.floor(sA) + 1, Math.ceil(sB) - 1, side);
+      // rampa girada hacia fuera (o.ang) a o.rs m del principio del bastión
+      const ang = o.ang ?? .32, rw = o.rw ?? 5, rL = o.rL ?? 7, rH = o.rH ?? 3, q = P(sA + (o.rs ?? 14), side * (o0 + (o.ro ?? 3.2))), [qx, qz] = lat(q);
+      const dx = q.dx * Math.cos(ang) + side * qx * Math.sin(ang), dz = q.dz * Math.cos(ang) + side * qz * Math.sin(ang), yaw = Math.atan2(dx, dz);
+      kicker(q.x, q.z, yaw, rw, rL, rH, q.y, true); tint(o.ramp ?? 0xc0302a); mark(q.x, q.z, yaw, rw, rL, rH, q.y);
+      const lip = { x: q.x + dx * rL, z: q.z + dz * rL, y: q.y + rH, dx, dz, yaw }, th = Math.atan2(rH, rL), v = o.v ?? 36, D = o.D ?? 30;
+      const vh = v * Math.cos(th), vy = v * Math.sin(th), tD = D / vh, tg = { x: lip.x + dx * D, z: lip.z + dz * D, y: lip.y + vy * tD - G * tD * tD / 2, r: o.r ?? 3.2 };
+      // luz que dice si la línea es buena (src/leap.js la colorea: verde acierto, rojo muy rápido, azul muy lento, ámbar mal apuntado)
+      const lampM = ownM(new THREE.MeshBasicMaterial({ color: 0x303038, fog: false })), dyn = K.dyn();
+      for (const sd of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.3, .18, rL), lampM); m.position.set(q.x + dx * rL / 2 - dz * sd * (rw / 2 + .1), q.y + rH / 2 + .15, q.z + dz * rL / 2 + dx * sd * (rw / 2 + .1)); m.rotation.order = 'YXZ'; m.rotation.set(-th, yaw, 0); dyn.add(m); }
+      // cartel a la entrada del bastión: «¿ATAJO?» y la velocidad justa, con la luz encima
+      { const p = P(sA + 3, side * (o0 + bw / 2)), y = p.y, g = new THREE.Group(); g.position.set(p.x, y, p.z); g.rotation.y = p.h + Math.PI; group.add(g);   // pórtico sobre la entrada del bastión
+        for (const sd of [-1, 1]) part(g, .4, 6.2, .4, 0x2a1a14, sd * (bw / 2 - .7), 3.1, 0);
+        part(g, bw - 1, .4, .4, 0x2a1a14, 0, 6.1, 0);
+        const cv = document.createElement('canvas'); cv.width = 256; cv.height = 160; const x = cv.getContext('2d');
+        const draw = () => { x.fillStyle = o.signBg ?? '#7a1a14'; x.fillRect(0, 0, 256, 160); x.strokeStyle = '#f2c230'; x.lineWidth = 8; x.strokeRect(4, 4, 248, 152); x.fillStyle = '#f2c230'; x.textAlign = 'center'; x.font = "44px 'Dela Gothic One', sans-serif"; x.fillText('¿ATAJO?', 128, 66); x.font = "34px 'Dela Gothic One', sans-serif"; x.fillStyle = '#fff'; x.fillText(Math.round(v * 3.6) + ' KM/H', 128, 124); tex.needsUpdate = true; };
+        const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; ownedTex.push(tex); draw(); document.fonts?.ready.then(draw);
+        const sm = ownM(new THREE.MeshBasicMaterial({ map: tex }));
+        for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.9), sm); m.position.set(0, 7.8, s * .2); if (s < 0) m.rotation.y = Math.PI; g.add(m); }
+        part(g, 4.9, 3.2, .3, 0x2a1a14, 0, 7.8, 0, false);
+        const lm = new THREE.Mesh(new THREE.SphereGeometry(.6, 12, 8), lampM); lm.position.set(p.x, y + 10, p.z); dyn.add(lm); }
+      // la diana (perla): la mueve y la enseña src/leap.js
+      const pearl = K.dyn(tg.x, tg.y, tg.z);
+      pearl.add(new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), ownM(new THREE.MeshBasicMaterial({ color: o.pearl ?? 0xfff2c8, fog: false }))));
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(tg.r, .18, 6, 28), ownM(new THREE.MeshBasicMaterial({ color: 0xf2c230, fog: false, transparent: true, opacity: .8 }))); pearl.add(halo);
+      const lp = { id, s0, s1, side, path: L, len: L.L, lip, th, v, D, tg, rL, pearl, halo, lampM, actor: o.actor, name: o.name, carry: o.carry ?? 3.2, lift: o.lift ?? 16, turns: o.turns ?? 2.5, land: o.land ?? 45, sR: TR.sAt(lip.x, lip.z) };
+      R.leaps.push(lp);
+      if (R.leaps.length === 1) R.anim.push((t, dt, list) => R.leapCtl?.tick(t, dt, list));
+      K.keep(L.filter((p, i) => i % 4 === 0).map(p => [p.x, p.z]), o.keep ?? 16);
+      K.busy(s0 - 24, s0 + 22); K.busy(s1 - 30, s1 + 14);
+      if (o.was) {   // lo que el tablero de antes (o.was m de ancho) ocupaba en la pista para el relleno automático: si no, cambian sus elementos y los rivales
+        const n = L.length, on = (x, z) => { const i = TR.near(x, z); return Math.hypot(CL[i].x - x, CL[i].z - z) < HWS + 2 ? i : -1; };
+        for (let i = 0; i < n - 1; i += 3) {
+          const a = L[i], b = L[Math.min(i + 3, n - 1)], ext = .6 + Math.abs(a.k) * o.was * 2, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, Ls = d + ext * 2, x0 = a.x - dx / d * ext, z0 = a.z - dz / d * ext, ss = [];
+          for (const u of [0, Ls]) { const j = on(x0 + dx / d * u, z0 + dz / d * u); if (j >= 0) ss.push(j); }
+          if (!ss.length) continue;
+          let lo = 0, hi = 0; for (const q of ss) { const e = ((q - ss[0] + N * 1.5) % N) - N / 2; lo = Math.min(lo, e); hi = Math.max(hi, e); }
+          K.busy(ss[0] + lo - 22, ss[0] + hi + 26);
+        }
+      }
+      return lp;
+    },
     distRect(x0, x1, z0, z1) { let m = 1e9, bp = null; for (let i = 0; i < N; i += 3) { const p = CL[i], dx = Math.max(x0 - p.x, 0, p.x - x1), dz = Math.max(z0 - p.z, 0, p.z - z1), d = dx * dx + dz * dz; if (d < m) { m = d; bp = p; } } return [Math.sqrt(m), bp]; },
     far(n, r0, r1, f) { for (let i = 0; i < n; i++) { const a = i / n * TAU + rnd(-.03, .03); f(Math.cos(a) * rnd(r0, r1), Math.sin(a) * rnd(r0, r1), a); } },
     rnd, pick: a => a[Math.random() * a.length | 0],
@@ -664,8 +721,9 @@ export function makeRivals(R, H) {
     list.forEach((r, i) => {
       const back = Math.round(7 + i * 6.5), q = R.cl[((TR.startS - back) % TR.N + TR.N) % TR.N], rt = r.route;
       let bi = 0, bd = 1e18; for (let j = 0; j < rt.length; j++) { const d = (rt[j].x - q.x) ** 2 + (rt[j].z - q.z) ** 2; if (d < bd) { bd = d; bi = j; } }
-      r.s = r.s0 = rt[bi].s; r.p0 = -back; r.v = 0; r.boost = 0; place(r); show(r);
+      r.s = r.s0 = rt[bi].s; r.p0 = -back; r.v = 0; r.boost = 0; r.leap = null; r.lpTry = null; place(r); show(r);
     });
+    R.leapCtl?.reset();
   }
   // progreso en metros de pista desde la salida (para la clasificación)
   const prog = r => r.p0 + (r.s - r.s0) * R.L / r.route.L;
@@ -675,6 +733,7 @@ export function makeRivals(R, H) {
   // me: { x, z, p (progreso del jugador), on (carrera en marcha) }
   function update(dt, me) {
     for (const r of list) {
+      if (R.leapCtl && R.leapCtl.rival(r, dt, me)) continue;   // salto de fe (src/leap.js): mientras dura, lo mueve él
       const rt = r.route; r.cd = Math.max(0, r.cd - dt); r.boost = Math.max(0, (r.boost || 0) - dt);
       let { a, b, t, i } = at(r, r.s);
       // goma elástica suave: el que va detrás del jugador aprieta (hasta +13 %), el que va delante afloja (hasta −7 %); así la escalera siempre está viva
@@ -734,7 +793,7 @@ export function makeRivals(R, H) {
     }
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {   // entre rivales: se apartan al tocarse
       const p = list[i], q = list[j], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
-      if (d > 3.4 || Math.abs(p.y - q.y) > 1.6 || d < 1e-3) continue;
+      if (d > 3.4 || Math.abs(p.y - q.y) > 1.6 || d < 1e-3 || p.leap || q.leap) continue;
       const nx = dx / d, nz = dz / d;
       for (const [o, k] of [[p, -1], [q, 1]]) { const A = at(o, o.s).a; o.offV += (nx * -A.dz + nz * A.dx) * k * 5; }
       const back = ((q.s - p.s) % p.route.L + p.route.L) % p.route.L < p.route.L / 2 ? p : q; back.v *= .97;
@@ -749,7 +808,7 @@ export function makeRivals(R, H) {
     let hit = null;
     for (const r of list) {
       const dx = S.x - r.x, dz = S.z - r.z, d = Math.hypot(dx, dz);
-      if (d > 3.5 || Math.abs(S.y - r.y) > 1.7 || busy) continue;
+      if (d > 3.5 || Math.abs(S.y - r.y) > 1.7 || busy || r.leap) continue;
       const nx = d > 1e-3 ? dx / d : 1, nz = d > 1e-3 ? dz / d : 0, vn = (S.vx - r.vx) * nx + (S.vz - r.vz) * nz;
       S.x += nx * (3.5 - d) * .8; S.z += nz * (3.5 - d) * .8;   // nunca se atraviesan
       if (vn >= -1.5) continue;

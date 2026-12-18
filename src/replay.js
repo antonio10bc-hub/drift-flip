@@ -139,7 +139,7 @@ export function createReplay({ REC, FXL, canvas, camera, sky, post, pressed, V, 
   const FI = new Array(18), WI = [];
   function lerpWorld(A, B, a) {   // solo carrera: rivales (posición y giros); lo demás, el fotograma de antes
     if (!A || !B || !A.race || !B.race || A.length !== B.length) return A;
-    WI.length = A.length; WI.race = true;
+    WI.length = A.length; WI.race = true; WI.lp = a < .5 ? A.lp : B.lp;   // salto de fe: el personaje (src/leap.js)
     for (let k = 0; k < A.length; k++) { const d = B[k] - A[k]; WI[k] = Math.abs(d) < 3 ? A[k] + d * a : A[k]; }
     return WI;
   }

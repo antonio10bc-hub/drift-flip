@@ -14,7 +14,7 @@ export function createAutotest({ RACE, WORLD_CIRCUITS, K, getS, getSimT, clearHi
         circuito: RACE.def.name, puesto: d ? d.place : '—', total: d ? +d.total.toFixed(1) : 'SIN TERMINAR',
         oro: medalTimes(RACE.T)[0], medalla: d ? MEDAL[d.medal] || '—' : '—', vuelta: RACE.best ? +RACE.best.toFixed(1) : '—',
         vueltas: st.laps.join(' / '), margen: Math.round(raceProg() - Math.max(...RACE.riv.list.map(q => RACE.riv.prog(q)))),
-        rescates: st.resc.length, golpes: st.hits, wallrides: st.walls, atascos: st.stuck, rebufos: st.draft, donde: st.resc.join(' | '),
+        rescates: st.resc.length, golpes: st.hits, wallrides: st.walls, atascos: st.stuck, rebufos: st.draft, saltos: (RACE.R.leaps || []).map(l => (l.stats?.hit || 0) + ' aciertos, ' + (l.stats?.miss || 0) + ' fallos').join(' · '), donde: st.resc.join(' | '),
       };
       this.rows.push(r); console.log('[AUTO]', JSON.stringify(r)); return r;
     },
@@ -39,7 +39,7 @@ export function createAutotest({ RACE, WORLD_CIRCUITS, K, getS, getSimT, clearHi
   };
 
   const ATS = {
-    run: false, q: [], cur: null, cuts: [],
+    run: false, q: [], cur: null, cuts: [], leaps: [],
     tick(drive) {
       const dt = 1 / 60; clearHitstop(); if (drive) drive(dt);
       const sd = raceSlow(dt); step(sd); record(sd); raceStep(sd, dt);
@@ -64,13 +64,14 @@ export function createAutotest({ RACE, WORLD_CIRCUITS, K, getS, getSimT, clearHi
       let c, t0, got = false, end = false, resc = false, fMax = 0, skip = false;
       return {
         init() {
-          enterRace(id); RACE.cd = 0; RACE.go = RACE.clk || 0; c = RACE.R.cuts[ci]; skip = vk > 1 && c.bob;
+          enterRace(id); RACE.cd = 0; RACE.go = RACE.clk || 0; c = RACE.R.cuts[ci]; if (!c) return; skip = vk > 1 && c.bob;
           let b = 12; while (b < 40 && Math.abs(RACE.T.at(c.s0 - b - 1).k) < .008) b++;
           const p = RACE.T.pt(c.s0 - b, c.path ? Math.sign(c.off0) * 6 : c.off0);
           placeAt({ x: p.x, z: p.z, yaw: p.h, y: p.y + .6 });
           const S = getS(); S.boost = 0; S.boostL = 0; RACE.draft = 0; S.vx = p.dx * 34 * vk; S.vz = p.dz * 34 * vk; t0 = getSimT();
         },
         step() {
+          if (!c) return true;   // este circuito tiene salto de fe (ATS.leap)
           if (skip) { const r = { circuito: RACE.def.name, atajo: c.name || c.id, tipo: c.kind, entrada: Math.round(34 * vk), omitido: 'cestas que se mueven: a turbo se vuela por encima (a propósito)' }; ATS.cuts.push(r); console.log('[AUTO-ATAJO]', JSON.stringify(r)); return true; }
           ATS.tick(() => {
             const S = getS();
@@ -101,16 +102,51 @@ export function createAutotest({ RACE, WORLD_CIRCUITS, K, getS, getSimT, clearHi
         },
       };
     },
+    // salto de fe (src/leap.js): 'pista' sin saltar, 'acierta' a la velocidad del cartel, 'falla' 8 m/s más rápido.
+    // s: tiempo hasta 20 m después de s1 (pista y acierto); sCae: hasta 10 m después de donde cae el que falla (pista y fallo)
+    leap(id, li, mode) {
+      let lp, t0, took = false, res = null, resc = false, v = 0, tL = null;
+      const keys = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space'];
+      return {
+        init() {
+          enterRace(id); RACE.cd = 0; RACE.go = RACE.clk || 0; lp = RACE.R.leaps[li]; if (!lp) return;
+          const S = getS(), d = lp.lip, back = lp.rL + 30; let x, z, yaw;
+          if (mode === 'pista') { const p = RACE.T.pt(lp.sR - 32, 0); x = p.x; z = p.z; yaw = p.h; } else { x = d.x - d.dx * back; z = d.z - d.dz * back; yaw = d.yaw; }
+          placeAt({ x, z, yaw, y: RACE.T.CL[RACE.T.near(x, z)].y + .6 });
+          v = mode === 'falla' ? lp.v + 8 : lp.v; S.boost = 0; S.boostL = 0; RACE.draft = 0; S.vx = Math.sin(yaw) * v; S.vz = Math.cos(yaw) * v; t0 = getSimT(); AUTO.start();
+        },
+        step() {
+          if (!lp) return true;
+          const S = getS();
+          ATS.tick(dt => {
+            if (mode === 'pista' || took || S.leap) { AUTO.drive(dt); return; }
+            for (const k of keys) K[k] = false;
+            const sp = Math.hypot(S.vx, S.vz); if (sp < v - .3) K.KeyW = true; else if (sp > v + .8) K.KeyS = true;
+            if (S.grounded) { const err = angDiff(Math.atan2(lp.lip.x - S.x, lp.lip.z - S.z), S.yaw); if (err > .01) K.KeyA = true; else if (err < -.01) K.KeyD = true; }
+          });
+          if (S.leap) { took = true; if (S.leap.ph === 'carry') res = 'acierto'; else if (S.leap.ph === 'miss') res = 'fallo'; }
+          if (RACE.resc) resc = true;
+          const N = RACE.T.N, d = ((RACE.idx - (lp.s1 + 20)) % N + N) % N, t = getSimT() - t0, dl = ((RACE.idx - (lp.sR + lp.land + 10)) % N + N) % N;
+          if (tL == null && !S.leap && dl < 100) tL = t;   // 10 m después de donde cae el que falla
+          if ((!S.leap && (d < 200 || (mode === 'falla' && tL != null))) || t > 30) {
+            AUTO.stop();
+            const r = { circuito: RACE.def.name, salto: lp.name, prueba: mode, entrada: Math.round(v * 3.6) + ' km/h', resultado: mode === 'pista' ? (took ? 'saltó sin querer' : 'pista') : res || 'no saltó', s: mode === 'falla' ? null : +t.toFixed(2), sCae: tL == null ? null : +tL.toFixed(2), rescate: resc || AUTO.st.resc.length > 0, llega: d < 200, donde: AUTO.st.resc.join(' | ') + (resc ? ' ' + (AUTO.lastResc || '') : '') };
+            ATS.leaps.push(r); console.log('[AUTO-SALTO]', JSON.stringify(r)); return true;
+          }
+          return false;
+        },
+      };
+    },
     begin() {
       const only = (location.search.match(/autotest=([\w,]+)/) || [])[1]?.split(',');
       const cutsOnly = /[?&]atajos/.test(location.search);
-      for (const c of WORLD_CIRCUITS) { if (only && !only.includes(c.id)) continue; if (!cutsOnly) this.q.push(this.race(c.id)); this.q.push(this.cut(c.id, 0)); this.q.push(this.cut(c.id, 0, 1.3)); }
+      for (const c of WORLD_CIRCUITS) { if (only && !only.includes(c.id)) continue; if (!cutsOnly) this.q.push(this.race(c.id)); this.q.push(this.cut(c.id, 0)); this.q.push(this.cut(c.id, 0, 1.3)); for (const m of ['pista', 'acierta', 'falla']) this.q.push(this.leap(c.id, 0, m)); }
       this.run = true;
     },
     frame() {
       const t0 = performance.now();
       while (performance.now() - t0 < 45) {
-        if (!this.cur) { this.cur = this.q.shift(); if (!this.cur) { this.run = false; window.__autotest = { done: true, races: AUTO.rows, cuts: this.cuts }; console.table(AUTO.rows); console.table(this.cuts); return; } this.cur.init(); }
+        if (!this.cur) { this.cur = this.q.shift(); if (!this.cur) { this.run = false; window.__autotest = { done: true, races: AUTO.rows, cuts: this.cuts, leaps: this.leaps }; console.table(AUTO.rows); console.table(this.cuts); console.table(this.leaps); return; } this.cur.init(); }
         if (this.cur.step()) this.cur = null;
       }
     },

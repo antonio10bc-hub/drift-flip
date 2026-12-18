@@ -104,7 +104,7 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, T
           const c = r.C.car, t = r.C.tilt;
           a.push(c.position.x, c.position.y, c.position.z, c.rotation.y, t.rotation.x, t.rotation.y, t.rotation.z, r.sh.position.x, r.sh.position.y, r.sh.position.z);
         }
-        a.race = true;
+        a.race = true; a.lp = RACE.R?.leapCtl?.snap() || null;   // salto de fe: el personaje (src/leap.js)
         return a;
       },
       applyWorld(w) {
@@ -116,6 +116,7 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, T
           r.C.tilt.rotation.set(w[o + 4], w[o + 5], w[o + 6]);
           r.sh.position.set(w[o + 7], w[o + 8], w[o + 9]);
         });
+        if (w.lp) RACE.R?.leapCtl?.show(w.lp);
       },
       updateWorld() {},   // los rivales y animaciones del circuito se actualizan en el bloque de carrera con rdt
       audioEnv() {

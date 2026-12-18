@@ -456,8 +456,9 @@ export const CIRCUITS = [
       const { box, solid, CL } = K, N = CL.length, HWS = K.HWS;
       const gapS = [[180, 100, 14], [-92, -130, 12]].map(([x, z, l]) => [S(K, x, z), l]);
       const towers = [[60, -210, 'x'], [-210, 110, 'z']].map(([x, z, ax]) => ({ x, z, ax, s: S(K, x, z) }));
-      // atajo: PUENTE COLGANTE. Tablones estrechos colgados sobre el vacío entre farolillos: el viento empuja de lado a ráfagas (lo anuncian la niebla y los farolillos)
-      K.cut('atajo', [118, -105], [-7, -210], { kind: 'deck', name: 'PUENTE COLGANTE', w: 7, off: 11, k: .15, k1: .35, wind: 11, prof: t => -6 * Math.sin(Math.PI * Math.min(1, t / .66)), thick: .5, pillar: false, col: { road: 0x8a6a4a, side: 0x5a4030, edge: 0xff4a32 }, de: 9, deco: (K, p, k) => { for (const sd of [-1, 1]) { const x = p.x - p.dz * sd * 3.6, z = p.z + p.dx * sd * 3.6; K.box(.25, 2.2, .25, 0x3a2418, x, p.y + .6, z, false); K.box(.08, .08, 9.2, 0xa89070, x, p.y + 1.5, z, false, p.h); if ((k % 2 === 1) === (sd > 0)) K.glowBox(.7, .9, .7, 0xff4a32, x, p.y + 1.1, z); } } });   // postes con cuerda y farolillos
+      // atajo: SALTO DE FE al dragón (DISENO.md §18.5). Bastión a la derecha al salir de la curva; a 130 km/h y bien alineado caes en la perla
+      // y el dragón te lleva con tirabuzones y fuego hasta la recta de abajo. Mismo pasillo que el puente colgante de antes (no se mueve nada)
+      K.leap('atajo', [118, -105], [-7, -210], { off: 11, k: .15, k1: .35, keep: 16, was: 7, actor: 'dragon', name: 'DRAGÓN', combo: 'DRAGÓN', stone: 0xa89880, ramp: 0xb02a20, signBg: '#7a1a14' });
       // tramos rotos: salto obligatorio antes de cada hueco, con acelerador delante (no hay forma de quedarse corto)
       gapS.forEach(([s, l], i) => { K.pad(s - l / 2 - 25, { v: 38 }); K.kick('roto' + i, s - l / 2 - 9, 0, K.HW * 2 - 1, 7, 2.6, { all: true }); });   // de lado a lado: nadie la esquiva sin querer
       // torres: muros a los lados (paso por debajo) y tejado-losa encima con salto en el carril izquierdo para atajar por arriba
