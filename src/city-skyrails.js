@@ -626,7 +626,7 @@ export function createSkyRails(ctx) {
         liftPts.push([aEx + aUx * 2.2, aEz + aUz * 2.2, R0.h + 1.15]);
       }
       const liftRail = rail(liftPts, true, true);
-      liftRail.lift = 29;
+      liftRail.lift = 19;
       liftRail.metal = true;
       liftRail.label = '¡ASCENSO SKYLINE!';
       liftRail.comboName = 'SKYLINE';

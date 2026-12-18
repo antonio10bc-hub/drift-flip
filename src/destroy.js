@@ -329,7 +329,7 @@ export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBr
     }
     dirty = true; rebuild();
     const value = collapse ? 2400000 : small ? Math.round((15000 + V * 900) / 1000) * 1000 : fresh ? 180000 : 35000;
-    return { slow: !fresh ? .03 : small ? clamp(.06 + V / 150, .06, .3) : clamp(.25 + sp * .006, .25, .4), small, R, fresh, collapse, value };
+    return { slow: !fresh ? .015 : small ? clamp(.03 + V / 260, .03, .14) : clamp(.12 + sp * .003, .12, .20), small, R, fresh, collapse, value };
   }
   function merge(a, b) {
     if (a === b) return; const i = scars.indexOf(b); if (i >= 0) scars.splice(i, 1);
