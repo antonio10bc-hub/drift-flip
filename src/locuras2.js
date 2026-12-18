@@ -281,10 +281,12 @@ export function makeLocuras2(H) {
   const AM = anchors.find(a => a.type === 'apexMag');
   const APEX_MAG = AM && (() => {
     const heli = AM.helipad || [AM.x, AM.yTop - 1.4, AM.z];
-    const boomLen = AM.r * 2 + 4, boomLocalY = 3.2, trackY = AM.yTop + 2.8 + boomLocalY - .9;
+    // la corona va alta (AM.crownY, sobre el bastidor de la torre) para dejar despejada la vista desde el helipuerto
+    const crownY = AM.crownY || AM.yTop + 2.8;
+    const boomLen = AM.r * 2 + 4, boomLocalY = 3.2, trackY = crownY + boomLocalY - .9;
 
     // 1) Corona grúa giratoria en la cumbre de la torre Apex
-    const topG = dynGroup(AM.x, AM.yTop + 2.8, AM.z);
+    const topG = dynGroup(AM.x, crownY, AM.z);
     for (const r of [0, Math.PI / 4]) {
       turn(part(topG, 6.2, .8, 6.2, 0x222630, 0, .2, 0), r);                                         // anillo giratorio de acero oscuro
       turn(part(topG, 6.4, .28, 6.4, 0x40e0ff, 0, .65, 0, false, glow(0x40e0ff)), r);                // collar de neón cian

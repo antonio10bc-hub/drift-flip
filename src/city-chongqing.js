@@ -1087,11 +1087,11 @@ export function createChongqing(ctx) {
         const [CX, CZ] = W(ax + sx * 10.1, az + sz * 10.1);
         fx.beacons.push([CX, 108.7, CZ]);
       }
-      // 4 rampas de salto BASE-JUMP desde la cumbre de 108 m apuntando N / S / E / O
-      skyRamp(ax, az + 4.6, 0, 6.2, 6.0, 2.6, 108.0, [0x3c485e, 0x4e5d78], 0x38e8ff);
-      skyRamp(ax, az - 4.6, Math.PI, 6.2, 6.0, 2.6, 108.0, [0x3c485e, 0x4e5d78], 0x38e8ff);
-      skyRamp(ax + 4.6, az, Math.PI / 2, 6.2, 6.0, 2.6, 108.0, [0x3c485e, 0x4e5d78], 0xffcc48);
-      skyRamp(ax - 4.6, az, -Math.PI / 2, 6.2, 6.0, 2.6, 108.0, [0x3c485e, 0x4e5d78], 0xffcc48);
+      // 4 rampas de salto BASE-JUMP desde la cumbre de 108 m apuntando N / S / E / O: bajas y pegadas al borde, dejan el centro despejado
+      skyRamp(ax, az + 6.4, 0, 5.2, 4.2, 1.4, 108.0, [0x3c485e, 0x4e5d78], 0x38e8ff);
+      skyRamp(ax, az - 6.4, Math.PI, 5.2, 4.2, 1.4, 108.0, [0x3c485e, 0x4e5d78], 0x38e8ff);
+      skyRamp(ax + 6.4, az, Math.PI / 2, 5.2, 4.2, 1.4, 108.0, [0x3c485e, 0x4e5d78], 0xffcc48);
+      skyRamp(ax - 6.4, az, -Math.PI / 2, 5.2, 4.2, 1.4, 108.0, [0x3c485e, 0x4e5d78], 0xffcc48);
       // 4 aros aéreos de combo gigantes alineados con cada rampa base-jump (r = 25 m, fuera de la órbita imán r = 18.5 m)
       for (const [hx0, hz0, hyaw, col] of [
         [ax, az - 25, Math.PI, 0x38e8ff],
@@ -1103,19 +1103,22 @@ export function createChongqing(ctx) {
         anchors.push({ type: 'apexHoop', x: HX, y: 104.5, z: HZ, yaw: WY(hyaw), r: 6.8, col });
       }
 
-      // 5. Aguja de comunicaciones, radar y baliza aérea en esquina exterior (y = 108..124.5 m)
-      const spx = ax - 8.2, spz = az + 8.2;
-      decoR(2.2, 3.2, 2.2, 0x2a3446, spx, 109.6, spz, 0, true);
-      decoR(1.1, 6.4, 1.1, 0x7c92ac, spx, 114.4, spz, 0, true);
-      decoR(.42, 7.2, .42, 0xd8e4f0, spx, 120.9, spz, 0, false);
-      decoR(4.2, .32, .32, 0xc8d6e4, spx, 117.4, spz, .4, false);
-      decoR(2.6, .24, .24, 0xc8d6e4, spx, 120.4, spz, -.35, false);
-      wbDecoR(.48, 13.5, .48, 0x38e8ff, spx, 117.2, spz, 0);
-      wbDecoR(1.4, .36, 1.4, 0xffcc48, spx, 111.2, spz, 0);
-      {
-        const [SPX, SPZ] = W(spx, spz);
-        fx.beacons.push([SPX, 124.8, SPZ]);
+      // 5. Bastidor de la corona del ascensor imán: 4 mástiles finos en las aletas de esquina (y = 108..124.6 m), aspa y cubo central.
+      //    La corona giratoria y su pluma van encima (y = 126.2 m), así la vista desde el helipuerto queda limpia.
+      const CROWN_Y = 126.2, FR = 124.6;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        decoR(.62, FR - 107.6, .62, 0x2a3242, ax + sx * 10.18, (FR + 107.6) / 2, az + sz * 10.18, 0, false);
+        wbDecoR(.22, FR - 109, .22, 0x38e8ff, ax + sx * 10.5, (FR + 109) / 2, az + sz * 10.5, 0);
+        const [BX, BZ] = W(ax + sx * 10.18, az + sz * 10.18);
+        fx.beacons.push([BX, FR + .6, BZ]);
       }
+      for (const r of [Math.PI / 4, -Math.PI / 4]) decoR(29.6, .55, .55, 0x2a3242, ax, FR, az, r, false);   // aspa diagonal
+      for (const s of [-1, 1]) {
+        decoR(20.9, .42, .42, 0x3a4456, ax, FR - .1, az + s * 10.18, 0, false);
+        decoR(.42, .42, 20.9, 0x3a4456, ax + s * 10.18, FR - .1, az, 0, false);
+      }
+      decoR(4.4, 1.4, 4.4, 0x222832, ax, FR + .5, az, 0, true);
+      wbDecoR(4.6, .26, 4.6, 0xffcc48, ax, FR + 1.1, az, 0);
 
       // 6. Anillo luminoso de recogida del ascensor magnético en la plaza (r = 18..19 m)
       for (let i = 0; i < 36; i++) {
@@ -1133,7 +1136,7 @@ export function createChongqing(ctx) {
         wbDecoR(3.6 - k * .6, .08, .62, k === 1 ? 0xffcc48 : 0x38e8ff, px, .06, pz, -Math.PI / 4);
       }
       // Registro del ancla exacta del ascensor magnético para locuras2.js
-      anchors.push({ type: 'apexMag', x: AX, z: AZ, r: 18.5, y0: 3.4, yTop: 109.4, helipad: [AX, 108.0, AZ] });
+      anchors.push({ type: 'apexMag', x: AX, z: AZ, r: 18.5, y0: 3.4, yTop: 109.4, helipad: [AX, 108.0, AZ], crownY: CROWN_Y });
 
       // Farolas y plaza registrada
       lamp(17, -17); lamp(-19, -14); lamp(15, 17);
