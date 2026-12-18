@@ -583,10 +583,10 @@ export function createTowers(ctx, cq) {
     }
     // rótulo vertical rojo y blanco en una cara
     if (o.sign) { const [sx, sz] = o.sign; decoR(.4, 9, 1.4, CN.red, cx + sx, h * .55, cz + sz, 0, false); for (let k = 0; k < 4; k++) decoR(.45, .9, 1, 0xf4f0e8, cx + sx, h * .55 - 3.4 + k * 2.2, cz + sz, 0, false); wb(.5, 8.6, 1.2, 0xff6070, cx + sx, h * .55, cz + sz); }
-    // pantallas LED pixel-art (o.led = [cara, variante, y0, y1, desplazamiento a lo largo de la cara] o lista de ellas;
+    // pantallas LED pixel-art (o.led = [cara, variante, y0, y1, desplazamiento a lo largo de la cara, grupo del espectáculo] o lista;
     // caras: +z, −z, +x, −x; variante 11 + nº del panel de src/led-panels/), cada una con su bastidor
     const leds = o.led ? (Array.isArray(o.led[0]) ? o.led : [o.led]) : [];
-    for (const [fi, variant, y0, y1, sh = 0] of leds) {
+    for (const [fi, variant, y0, y1, sh = 0, show] of leds) {
       const [fu, fv, L, ax] = [[0, d / 2, w, 1], [0, -d / 2, w, 1], [w / 2, 0, d, 0], [-w / 2, 0, d, 0]][fi];
       const ph = y1 - y0, pw = Math.min(L - 3, ph / 2), ym = (y0 + y1) / 2, nx = ax ? 0 : Math.sign(fu), nz = ax ? Math.sign(fv) : 0;
       const bx = cx + fu + nx * .3 + (ax ? sh : 0), bz = cz + fv + nz * .3 + (ax ? 0 : sh);
@@ -596,7 +596,7 @@ export function createTowers(ctx, cq) {
         decoR(ax ? .2 : .16, ph + 1, ax ? .16 : .2, CN.gold, bx + (ax ? s * (pw / 2 + .45) : 0), ym, bz + (ax ? 0 : s * (pw / 2 + .45)), 0, false, true);
       }
       const lx = bx + nx * .1, lz = bz + nz * .1, [FX, FZ] = W(lx, lz), [NX, NZ] = W(lx + nx, lz + nz);
-      fx.ledFacades.push({ x: FX, y: ym, z: FZ, yaw: Math.atan2(NX - FX, NZ - FZ), w: pw * getK(), h: ph, variant, phase: 0 });
+      fx.ledFacades.push({ x: FX, y: ym, z: FZ, yaw: Math.atan2(NX - FX, NZ - FZ), w: pw * getK(), h: ph, variant, phase: 0, show });
     }
     cnNight(cx, cz, w, d, h, leds.map(l => l[0]));
     decoR(w + .4, .9, d + .4, 0x9a9aa2, cx, h + .45, cz, 0, false);                                            // pretil
@@ -705,12 +705,12 @@ export function createTowers(ctx, cq) {
       const close = handMade(), [BX, BZ] = W(0, 0), R = rngOf(BX, BZ, 83);
       paifang(0, -20, 17, 0, 7.5);
       // dos hileras de torres pegadas a cada lado de la calle (callejones de 2 m entre ellas) y pasarelas a dos alturas
-      cnTower(-19.5, -21, 12, 10, 54, R, { tanks: true, led: [2, 18, 30, 44] });                       // linterna 福
-      cnTower(-19.5, -6, 12, 16, 64, R, { pagoda: true, led: [[2, 15, 24, 46], [3, 21, 26, 50]] });   // 洪崖洞 hacia la calle, 赛博朋克 detrás
-      cnTower(-19.5, 15, 12, 20, 57, R, { led: [2, 20, 30, 50, -3] });                              // olla picante (apartada de la pasarela)
-      cnTower(19.5, -19, 12, 14, 58, R, { led: [3, 27, 26, 48] });                                  // 吃火锅
-      cnTower(19.5, 4, 12, 16, 62, R, { tanks: true, led: [[3, 14, 24, 46], [2, 25, 26, 50]] });     // 重庆 hacia la calle, 未来世界 detrás
-      cnTower(19.5, 21, 12, 10, 54, R, { pagoda: true, led: [3, 17, 34, 48] });                      // carpas koi
+      cnTower(-19.5, -21, 12, 10, 54, R, { tanks: true, led: [2, 18, 30, 44, 0, 'calle'] });                       // linterna 福
+      cnTower(-19.5, -6, 12, 16, 64, R, { pagoda: true, led: [[2, 15, 24, 46, 0, 'calle'], [3, 21, 26, 50]] });   // 洪崖洞 hacia la calle, 赛博朋克 detrás
+      cnTower(-19.5, 15, 12, 20, 57, R, { led: [2, 20, 30, 50, -3, 'calle'] });                              // olla picante (apartada de la pasarela)
+      cnTower(19.5, -19, 12, 14, 58, R, { led: [3, 27, 26, 48, 0, 'calle'] });                                  // 吃火锅
+      cnTower(19.5, 4, 12, 16, 62, R, { tanks: true, led: [[3, 14, 24, 46, 0, 'calle'], [2, 25, 26, 50]] });     // 重庆 hacia la calle, 未来世界 detrás
+      cnTower(19.5, 21, 12, 10, 54, R, { pagoda: true, led: [3, 17, 34, 48, 0, 'calle'] });                      // carpas koi
       cnBridge(0, -1, 27, 4, 16);
       cnBridge(0, 20, 27, 4, 28);
       // puente rojo arqueado sobre la recta: subida, meseta y bajada, con barandillas que se grindan
@@ -726,11 +726,11 @@ export function createTowers(ctx, cq) {
     // [-3,3] Plaza de las galerías: terraza de té con barra de bajada, pórtico sobre el giro y dos torres unidas por una pasarela
     galerias: { t: 'T', noScatter: true, f() {
       const close = handMade(), [BX, BZ] = W(-12, 12), R = rngOf(BX, BZ, 89);
-      cnTower(-17, 6, 16, 16, 66, R, { pagoda: true, sign: [8.3, 0], led: [[1, 12, 24, 48], [3, 31, 26, 50]] });   // dragón hacia la entrada, 江湖重庆 detrás
+      cnTower(-17, 6, 16, 16, 66, R, { pagoda: true, sign: [8.3, 0], led: [[1, 12, 24, 48, 0, 'galerias'], [3, 31, 26, 50]] });   // dragón hacia la entrada, 江湖重庆 detrás
       cnTower(-17, 21, 16, 9, 56, R, { tanks: true, led: [0, 28, 24, 48] });                         // ciudad nocturna
-      cnTower(4, 11, 12, 14, 60, R, { led: [1, 19, 28, 46] });                                       // 不夜城 hacia la curva
+      cnTower(4, 11, 12, 14, 60, R, { led: [1, 19, 28, 46, 0, 'galerias'] });                                       // 不夜城 hacia la curva
       cnTower(4, 22.5, 12, 7, 54, R, { led: [0, 30, 26, 44] });                                       // flor de loto
-      cnTower(19, 18, 12, 16, 58, R, { pagoda: true, sign: [-6.3, 0], led: [[1, 13, 30, 48], [0, 16, 26, 48]] });   // gato de la suerte y monorraíl
+      cnTower(19, 18, 12, 16, 58, R, { pagoda: true, sign: [-6.3, 0], led: [[1, 13, 30, 48, 0, 'galerias'], [0, 16, 26, 48]] });   // gato de la suerte y monorraíl
       cnBridge(-5.5, 8, 7, 4, 14);
       cnBridge(11.5, 14, 3, 4, 24, true);
       // terraza de té (3 m) con balaustrada roja: rampa desde la entrada y barra de bajada hacia la curva

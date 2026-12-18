@@ -649,5 +649,6 @@ export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LO
     damageLed: (R, isCollapse) => ledFacades?.damageAt?.(R, isCollapse),
     restoreLed: R => ledFacades?.restoreAt?.(R),
     restoreAllLed: () => ledFacades?.restoreAll?.(),
+    led: ledFacades,
   };
 }

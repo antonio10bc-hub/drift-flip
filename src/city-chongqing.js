@@ -346,9 +346,17 @@ export function createChongqing(ctx) {
         [!preferX, !preferX ? -sX : -sZ],
       ];
       const maxFaces = h >= 46 ? 3 : 2;
-      // un 1/12 son pantallas de combo (11) como siempre; el resto reparte los 11 programas clásicos y los 20 paneles pixel-art
+      // un 1/12 son pantallas de combo (11) como siempre; el resto reparte los 11 programas clásicos y los 20 paneles pixel-art,
+      // saltando los que ya luce alguna torre a menos de 140 m (sin azar: no cambia nada más del mapa)
       const hv = ledTowerCount * 5 + Math.abs(Math.round(BX * .13 + BZ * .29));
-      const variant = hv % 12 === 11 ? 11 : LED_POOL[(hv * 7 + (hv / 12 | 0)) % LED_POOL.length];
+      let variant = 11;
+      if (hv % 12 !== 11) {
+        const near = new Set();
+        for (const f of fx.ledFacades) if (Math.abs(f.x - BX) < 140 && Math.abs(f.z - BZ) < 140 && Math.hypot(f.x - BX, f.z - BZ) < 140) near.add(f.variant);
+        const i0 = (hv * 7 + (hv / 12 | 0)) % LED_POOL.length;
+        variant = LED_POOL[i0];
+        for (let k = 0; k < LED_POOL.length; k++) { const v = LED_POOL[(i0 + k * 13) % LED_POOL.length]; if (!near.has(v)) { variant = v; break; } }
+      }
       const phase = ((ledTowerCount * .37 + Math.abs(BX * .017 + BZ * .023)) % 1);
       let facesPlaced = 0;
       for (const [faceX, side] of candidates) {
