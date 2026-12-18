@@ -3053,7 +3053,7 @@ SEL.card = (I, i, nope) => {
   {   // cartel del récord en el cielo del globo
     const r = RACE.rec[I.id] || {}, cups = Object.keys(CLASES).map(cl => RACE.rec[I.id + '|' + cl]?.medal).filter(Boolean);
     const cupTxt = cups.length ? ' · COPAS ' + cups.length + '/5' : '';   // medallas de las copas de clase
-    const sg = !CIRCUIT_BY_ID[I.id] ? { top: 'PASEO LIBRE', big: '49 PIEZAS', sub: 'SIN CRONO · 4 ZONAS', col: '#f2c230' }
+    const sg = !CIRCUIT_BY_ID[I.id] ? { top: 'PASEO LIBRE', big: '54 PIEZAS', sub: 'SIN CRONO · 4 ZONAS', col: '#f2c230' }
       : r.medal ? { top: 'MEDALLA DE ' + MEDAL[r.medal], big: fmtT(r.total), sub: (r.place ? ordinal(r.place) + ' PUESTO' : '') + (r.lap != null ? ' · VUELTA ' + fmtT(r.lap) : ''), col: MEDAL_C[r.medal] }
       : r.total != null ? { top: 'SIN MEDALLA', big: fmtT(r.total), sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#8a8aa0' }
       : { top: 'SIN CORRER', big: 'A ESTRENAR', sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#0f0f1b' };
