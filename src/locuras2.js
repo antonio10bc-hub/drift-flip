@@ -220,6 +220,20 @@ export function makeLocuras2(H) {
     for (let k = 0; k <= N; k++) { const a = k / N * turns * TAU, h = 1.2 + (Ht - 3.2) * k / N; pts.push([Math.cos(a) * RS, h, Math.sin(a) * RS]); }
     { const a = turns * TAU, tx = -Math.sin(a), tz = Math.cos(a), [x, y, z] = pts[N]; pts.push([x + tx * 5, y, z + tz * 5]); }   // última recta: sale disparado
     const rail = moverRail(g, pts, { lift: 22, noVel: true, label: '¡TORRE GIRATORIA!', comboName: 'TORRE', comboPts: 300 });
+    // espiral turbo: nitro azul al arrancar y en la última vuelta; al final, salto potente (si sales mirando al hueco de la torre art déco, te deja dentro)
+    rail.boosts = [{ a: rail.len * .04, b: rail.len * .2 }, { a: rail.len * .68, b: rail.len - .6 }];
+    const HOLE = anchors.find(a => a.type === 'hole');
+    rail.kick = { v: 36, vy: 13, minSpd: 30, name: '¡TURBO-SALTO!', combo: 'TURBO-SALTO', hitName: '¡AL AGUJERO!', hitCombo: 'AL AGUJERO',
+      target: HOLE && { x: HOLE.x, y: HOLE.y, z: HOLE.z }, cone: .56, range: 95 };
+    { const dash = [glow(0x00d8ff), glow(0x62f4ff)], cum = [0];   // rayas de nitro sobre la barra (giran con la torre)
+      for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][2] - pts[k - 1][2]));
+      let n = 0;
+      for (const b of rail.boosts) for (let t = b.a; t < b.b; t += 1.5, n++) {
+        let k = 1; while (k < pts.length - 1 && cum[k] < t) k++;
+        const [x0, y0, z0] = pts[k - 1], [x1, y1, z1] = pts[k], f = (t - cum[k - 1]) / (cum[k] - cum[k - 1] || 1);
+        turn(part(g, .44, .44, .9, n % 2 ? 0x62f4ff : 0x00d8ff, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, z0 + (z1 - z0) * f, false, dash[n % 2]), Math.atan2(x1 - x0, z1 - z0));
+      }
+    }
     for (let k = 0; k <= N; k += 6) { const [x, y, z] = pts[k], ax = x * (R + .2) / RS, az = z * (R + .2) / RS; turn(part(g, .25, .25, Math.hypot(x - ax, z - az) + .2, 0x4a4a56, (x + ax) / 2, y - .35, (z + az) / 2, false), Math.atan2(x - ax, z - az)); }   // ménsulas
     bake(g, { geo: BOX });
     const T = { g, rail, yaw: 0 };

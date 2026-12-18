@@ -1572,6 +1572,8 @@ function step(dt) {
       const L = r.link, n = railNear(L, S.x, S.z), q2 = railAt(L, n.s); g.r = L; g.t = n.s; g.dir = Math.sign(S.vx * q2.dx + S.vz * q2.dz) || 1;
       pop(r.linkName || 'BARRA INFINITA', '#fff'); addCombo(r.linkCombo || 'CIELO', 300); AU.sfx('sky');
     } else if (r.brk && r.brk.length && railBroken(r, g.t)) { S.vx += r.vx || 0; S.vz += r.vz || 0; S.lastRail = r; S.grind = null; S.vy = 3.5 + Math.max(0, S.vy); S.railCd = .3; AU.sfx('grindOff'); pop('¡BARRA ROTA!', '#ff1f3d');   // tramo roto: te caes de la barra
+    } else if (r.kick && g.dir > 0 && g.t >= r.len && g.spd >= r.kick.minSpd) {   // final con nitro (torre giratoria): salto potente, y si sales mirando a su objetivo te deja dentro
+      railKick(r);
     } else if (!r.closed && (g.t <= 0 || g.t >= r.len)) { S.vx += r.vx || 0; S.vz += r.vz || 0; S.lastRail = S.skipRail = r; S.grind = null; S.vy = 3.5 + Math.max(0, S.vy); S.railCd = .05; AU.sfx('grindOff'); }   // al acabarse: otra barra justo delante (otro vagón, otro tramo) se puede coger ya
   } else if (S.hop) {
     hopStep(dt);
@@ -2018,6 +2020,21 @@ const KICK_SK = {
   wall: ['radial-gradient(circle,#f2c23000 30%,#ffd040bb)', [0xffffff, 0xf2c230, 0xff9a20]],
   rail: ['radial-gradient(circle,#00d8ff00 28%,#00aaffcc)', [0xffffff, 0x70f8ff, 0x00b8ff]],
 };
+// salto potente al acabar una barra con nitro (r.kick: v, vy, minSpd y opcionalmente target {x,y,z}, cone y range):
+// si sales mirando al objetivo (dentro del cono), el salto se corrige hacia él y cae justo allí
+function railKick(r) {
+  const K = r.kick, sp = Math.hypot(S.vx, S.vz) || 1, T = K.target;
+  let dx = S.vx / sp, dz = S.vz / sp, vh = Math.max(sp, K.v), vy = K.vy, hit = false;
+  if (T) {
+    const tx = T.x - S.x, tz = T.z - S.z, D = Math.hypot(tx, tz) || 1;
+    if ((tx * dx + tz * dz) / D > Math.cos(K.cone) && D < K.range) { dx = tx / D; dz = tz / D; vh = K.v; const t = D / vh; vy = (T.y - S.y + G * t * t / 2) / t; hit = true; }
+  }
+  S.lastRail = S.skipRail = r; S.grind = null; S.railCd = .4;
+  S.yaw = Math.atan2(dx, dz); turboKick(1, 'rail');
+  S.vx = dx * vh; S.vz = dz * vh; S.vy = vy; S.w = 0; if (hit) S.chuteCut = true;
+  S.boost = Math.max(S.boost, .8); S.boostL = 1; S.trauma = Math.min(1, S.trauma + .4); AU.sfx('railBoost');
+  pop(hit ? K.hitName : K.name, '#38e8ff'); showTrick(hit ? K.hitName : K.name, addCombo(hit ? K.hitCombo : K.combo, hit ? 600 : 300));
+}
 function turboKick(lv, sk) {   // golpe de turbo: empujón inmediato + destello + anillo de chispas
   const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), sp0 = Math.hypot(S.vx, S.vz);
   const k = (lv === 2 ? 11 : 7) * (RACE.on ? clamp(1 - Math.max(0, sp0 - 48) / 22, .25, 1) : 1);

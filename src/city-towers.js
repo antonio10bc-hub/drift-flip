@@ -494,6 +494,7 @@ export function createTowers(ctx, cq) {
       const close = handMade(), [BX, BZ] = W(0, 5), R = rngOf(BX, BZ, 67);
       ramp(0, -27, 0, 6, 6, 1.6);
       decoTower(R);
+      { const [x, z] = W(0, 5); anchors.push({ type: 'hole', x, z, y: 44.4 }); }                                // suelo del hueco (44 m): destino del turbo-salto de la torre giratoria
       for (const x of [-4.4, 4.4]) rail([[x, -5, 1.3], [x, 15, 1.3]]);
       for (const x of [-11, 11]) { planter(x, -16, 4, 2.4); lamp(x, 24); }
       sakuraB(-18, -20, .9); sakuraB(18, -20, .95);
