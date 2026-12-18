@@ -208,7 +208,7 @@ export function build(R, { group, M, anim }) {
       if (!lod) for (const f of [.3, .62, .9]) { const a = Sd / 2 * f; P(s * a, yAt(a) + .24, L + .66, .07, .14, TILE2, false, s * ang); }
     }
     P(0, H + .12 + rise + .14, L + .8, .3, .5, TILE2, true, 0);
-    P(0, H + rise * .26, L - .1, rise * .52, Sd * .64, wall, false, 0); P(0, H + rise * .7, L - .1, rise * .4, Sd * .3, wall, false, 0);
+    P(0, H + rise * .16, L - .1, rise * .32, Sd * .62, wall, false, 0); P(0, H + rise * .47, L - .1, rise * .3, Sd * .28, wall, false, 0);   // hastial escalonado, siempre por debajo de las tejas
     if (!lod) for (let k = 0; k < 1 + (hp(cx, cz, 21) < .5 ? 1 : 0); k++) {
       const u = (hp(cx, cz, 22 + k) - .5) * (L - 3), a = (k ? 1 : -1) * Sd * .18, [x, z] = alongX ? [cx + u, cz + a] : [cx + a, cz + u], y = H + rise * .7 + .9;
       B.box(.8, 1.9, .8, shade(wall, .9), x, y, z); B.box(1.1, .2, 1.1, shade(wall, .75), x, y + 1, z, 0, false); B.box(.3, .4, .3, 0xb05a3a, x + .15, y + 1.3, z, 0, false);

@@ -206,7 +206,7 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 
    | Circuito | Estilo | Ajuste |
    |---|---|---|
-   | Costa Azul | Mediodía duro | Niebla de mar clara |
+   | Costa Azul | Mediodía duro | Niebla de mar clara; sol a ~45° y rebote cálido del suelo para que las fachadas del pueblo no queden en sombra |
    | Tokio Bahía | Noche neón | Asfalto mojado que refleja el neón y farolas rosas |
    | Sabana | Calima | Polvo dorado y sol alto |
    | Río | Hora azul | Farolas de sodio |
@@ -231,11 +231,25 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
    Lo nuevo es decorado: no choca ni cambia la conducción, y el autotest de los nueve circuitos debe seguir igual.
 8. **Decorado detallado por circuito** (`src/deco/<id>.js`, con el kit `src/deco/kit.js`). Se carga aparte con `import()` (`deco` en la definición del circuito), se precarga a los pocos segundos de arrancar y se monta sobre el circuito ya hecho. Hay pocas reglas:
    - Sale de su propio azar (`rngFor('<id>:deco')`) o de la posición, nunca de `Math.random`. Lo que deja de dibujar `circuits.js` sigue gastando el mismo azar que antes, para que no se muevan las montañas ni los rivales.
+   - Lo que el detallado redibuja, `circuits.js` lo sigue dibujando en sencillo dentro de `K.lo(() => …)` (un lote aparte, `R.lo`, que se esconde cuando llega el detallado) y lo apunta con `K.lot(tipo, datos)` en `R.lots`: el detallado pone su versión en el mismo sitio, con el mismo tamaño y sin tocar sus colisiones. Las piezas comunes (árboles de cada clima, rocas, animales, mobiliario, ventanas, tejados y la torre de ciudad con detalle) están en `src/deco/lib.js`.
    - No tapa la pista, las piezas, los atajos (`R.keep`) ni la tribuna y los pájaros del ambiente (`R.envKeep`).
    - Lo que se puede tocar a menos de ~60 m de la pista devuelve su colisión (`solids`), que game.js suma al circuito (§14).
    - Las piezas repetidas (ventanas, árboles, coches, farolas, gente) van como instancias (`Prefab`), con un tinte por copia para que no haya dos iguales. A más de ~105 m de la pista se dibujan en versión simple.
    - Presupuesto: el circuito entero no pasa de los triángulos que dibuja la ciudad (~2,4 millones).
-   - Costa Azul es el primero: un pueblo de la Riviera en cuadrícula, con calles, manzanas, hoteles frente al mar, villas, plazas, el casino, la iglesia, la noria, el puerto deportivo, el faro y colinas con pueblos.
+   - Luz: con un pueblo lleno de fachadas, un sol casi vertical deja todas las paredes en el tono oscuro. El `tune` del circuito baja el sol a ~45°, añade un tono intermedio (`grad`) y da al suelo un rebote cálido.
+   - Lo que hay en cada circuito:
+
+     | Circuito | Decorado detallado |
+     |---|---|
+     | Costa Azul | Pueblo de la Riviera en cuadrícula: calles, manzanas, hoteles frente al mar, villas, plazas, el casino, la iglesia, la noria, el puerto deportivo, el faro y colinas con pueblos |
+     | Tokio Bahía | Torres con plantas, forjados, ventanas encendidas y apagadas, retranqueos, azoteas (depósito, máquinas, helipuerto, antena, valla de neón) y letrero vertical; pantallas gigantes que cambian de color; calle de puestos de comida con farolillos y gente |
+     | Sabana | Acacias, baobabs, termiteros y rocas partidas; hierba seca y matas; elefantes y cebras; un poblado de chozas con cerca de espinos; un campamento de safari con porche, tiendas y todoterrenos |
+     | Río | Favela con ventanas con reja (muchas encendidas), depósitos azules, varillas, otra planta, tendederos y antenas; torres blancas con balcones; paseo con palmeras, sombrillas, hamacas, quioscos y gente |
+     | Capadocia | Chimeneas de hadas con vetas, sombrero de basalto, ventanas y puertas de cueva y palomares; viñas; álamos y albaricoqueros; un peñón-castillo excavado con casas de piedra; globos inflándose en el suelo |
+     | Yucatán | Selva de varias alturas (ceibas, cocoteros, lianas) con helechos, plataneras y matas; estelas talladas con antorcha; ruinas cubiertas de selva |
+     | Sídney | Torres de muro cortina y de retícula, con zócalo y azotea con jardín; el horizonte con franjas de ventanas; eucaliptos y jacarandas; parques con caminos, bancos, farolas y gente |
+     | Everest | Abetos nevados; albergues de piedra con tejado de chapa de color, ventanas encendidas y leña; estupas, muros de piedras pintadas, banderas de oración, yaks, rocas y hielo; un campamento de tiendas y un monasterio con tejado dorado |
+     | Gran Muralla | Pinos de copas planas, caquis, bambú y abetos; aldeas de casas de patio con tejado de puntas levantadas y farolillos; una pagoda de siete pisos; altares, bancales, rocas y hierba |
 
 ## 18. Circuitos: premiar el truco, no castigar el error
 

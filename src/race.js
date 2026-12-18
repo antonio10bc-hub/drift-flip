@@ -131,8 +131,11 @@ function skirt(CL, off, depth = null, step = 2) {
 export function buildRace(def, TR, H) {
   const { group, part, kicker, slope, platform, qp, railPath, rails, surfs, M, grad, glow, tint } = H;
   const CL = TR.CL, N = CL.length, SIDE = def.side ?? 3.2, HWS = HW + SIDE;
-  const R = { def, T: TR, cl: CL, L: CL.L, startS: TR.startS, feats: [], solid: [], anim: [], hits: [], water: TR.water, pads: [], cuts: [], keep: [], envKeep: [], busy: [], opens: [], kicks: [], hoops: [], HWS, lim: HWS - 1.05 };
-  const B = [], BH = [], GL = [];
+  const R = { def, T: TR, cl: CL, L: CL.L, startS: TR.startS, feats: [], solid: [], anim: [], hits: [], water: TR.water, pads: [], cuts: [], keep: [], envKeep: [], lots: {}, busy: [], opens: [], kicks: [], hoops: [], HWS, lim: HWS - 1.05 };
+  let B = [], BH = [], GL = [];
+  // decorado sencillo que un decorado detallado (src/deco/<id>.js) sustituye: K.lo(f) dibuja f en un lote aparte (R.lo) que se esconde al
+  // llegar el detallado (si no llegara, se sigue viendo); K.lot(tipo, datos) apunta la pieza para redibujarla con detalle en su sitio
+  const B0 = B, BH0_ = BH, GL0 = GL, LB = [], LBH = [], LGL = [];
   const box = (w, h, d, c, x, y, z, hull = true, ry = 0) => { B.push([w, h, d, c, x, y, z, ry]); if (hull) BH.push([w + .09, h + .09, d + .09, 0, x, y, z, ry]); };
   const glowBox = (w, h, d, c, x, y, z, ry = 0) => GL.push([w, h, d, c, x, y, z, ry]);
   const solid = (x, z, w, d, h, o = {}) => { const b = { x, z, hw: w / 2, hd: d / 2, h, floor: false, ...o }; R.solid.push(b); return b; };
@@ -286,6 +289,8 @@ export function buildRace(def, TR, H) {
     kicker(x, z, yaw, w, L, H, b = 0, lip = true) { kicker(x, z, yaw, w, L, H, b, lip); if (kc) tint(kc); mark(x, z, yaw, w, L, H, b); },
     dist(x, z) { const i = TR.near(x, z); return [Math.hypot(CL[i].x - x, CL[i].z - z), CL[i]]; },
     anim(f) { R.anim.push(f); },
+    lo(f) { B = LB; BH = LBH; GL = LGL; try { return f(); } finally { B = B0; BH = BH0_; GL = GL0; } },
+    lot(kind, o) { (R.lots[kind] ||= []).push(o); return o; },
     hit(f) { R.hits.push(f); },
     dyn(x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); g.userData.dyn = true; group.add(g); return g; },
     // relleno del entorno: manzanas de 16 m (u 8 m pegadas a la pista) hasta ±272; cell(x0, x1, z0, z1, d, p) decide qué va en cada una.
@@ -565,8 +570,11 @@ export function buildRace(def, TR, H) {
 
   buildEnv(def, { box, K, R, group, part, ownM, grad });   // ambiente del sitio (src/race-env.js): suelo, nubes, pájaros, partículas, barcos y público
 
+  const glowM = ownM(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
   add(batchGeo(B), M.toon); add(batchGeo(BH, false), M.hull);
-  if (GL.length) add(batchGeo(GL), ownM(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })));
+  if (GL.length) add(batchGeo(GL), glowM);
+  R.lo = [];
+  if (LB.length) R.lo.push(add(batchGeo(LB), M.toon)); if (LBH.length) R.lo.push(add(batchGeo(LBH, false), M.hull)); if (LGL.length) R.lo.push(add(batchGeo(LGL), glowM));
   R.dispose = () => { for (const m of ownedMats) m.dispose(); for (const t of ownedTex) t.dispose(); ownedMats.length = ownedTex.length = 0; };
   return R;
 }

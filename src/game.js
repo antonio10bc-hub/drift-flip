@@ -2235,6 +2235,7 @@ function loadDeco(def, R) {
   def.deco().then(m => {
     if (RACE.R !== R) return;   // ya se cambió de circuito
     const out = m.build(R, { group: raceGroup, M: CITY.M, anim: f => R.anim.push(f) });
+    for (const o of R.lo || []) o.visible = false;   // el dibujo sencillo de las piezas que el detallado redibuja
     if (out?.solids?.length) { if (RACE.on) { boxes.push(...out.solids); reindex(); } else RACE.set.b.push(...out.solids); }
   }).catch(e => console.error('decorado ' + def.id, e));
 }
