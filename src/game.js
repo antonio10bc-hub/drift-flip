@@ -9,6 +9,7 @@ import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js'
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js';
 import { makeSelector, ISLANDS } from './selector.js';
 import { bake } from './bake.js';
+import { occScan, occGrid } from './cam-occ.js';
 import { createDebris, createMega, partsOfGroup, partOfEntry } from './destroy.js';
 import { makeLocuras2 } from './locuras2.js';
 import { Grid, Ring, boxAABB, surfAABB, railAABB, brkAABB } from './grid.js';
@@ -1986,6 +1987,28 @@ function segHit(a, b, pad = .4) {   // fracción del recorrido a→b libre hasta
   }
   return best;
 }
+// repetición (src/replay.js): cajas de colisión estáticas (lo que se mueve no está, en la repetición, donde dice su caja) y lo que
+// se ve sin colisión (src/cam-occ.js: edificios lejos de la pista, árboles, decorado), en el rectángulo [x0, x1] × [z0, z1]
+const qO = [];
+// se recorre la primera vez que hace falta (al abrir la repetición en ese mapa), no al cargarlo; null = hay que recorrerlo
+let OCC_CITY = null;
+const occNow = () => RACE.on ? (RACE.occ ||= occGrid(occScan(raceGroup))) : AIR.on ? (AIR.occ ||= occGrid(occScan(airGroup))) : (OCC_CITY ||= occGrid(occScan(cityWorld)));
+function camVis(x0, z0, x1, z1) {
+  camBoxes.length = 0;
+  for (const b of GB.range(x0, z0, x1, z1, qB3)) if (b.h > 1 && (!b.dyn || (b.h > 8 && b.hw > 1.5 && b.hd > 1.5))) camBoxes.push(b);   // de lo que se mueve, solo lo grande (edificio que se dobla, torre que gira)
+  const og = occNow();
+  if (og) for (const b of og.range(x0, z0, x1, z1, qO)) camBoxes.push(b);
+}
+// ¿algo pequeño o plano (banco, toldo, letrero, público) delante del objetivo? Solo en los últimos `r` m hasta la cámara: a lo
+// lejos no tapa el coche, pero pegado a la cámara llena la pantalla
+const _cc = new THREE.Vector3();
+function camClose(car, cam, r = 4) {
+  const og = occNow(); if (!og) return false;
+  const d = car.distanceTo(cam); _cc.copy(car).sub(cam).multiplyScalar(Math.min(1, r / Math.max(d, .01))).add(cam);
+  camBoxes.length = 0;
+  for (const b of og.small.range(Math.min(_cc.x, cam.x) - .5, Math.min(_cc.z, cam.z) - .5, Math.max(_cc.x, cam.x) + .5, Math.max(_cc.z, cam.z) + .5, qO)) camBoxes.push(b);
+  return camBoxes.length > 0 && segHit(_cc, cam, .25) < 1;
+}
 function pullIn(from, cam) {   // acerca la cámara al coche si algo se interpone (nunca a menos de 1,5 m)
   const h = segHit(from, cam); if (h >= 1) return;
   const d = from.distanceTo(cam); cam.sub(from).multiplyScalar(Math.max(h * .92, Math.min(1, 1.5 / Math.max(d, .01)))).add(from);
@@ -2226,7 +2249,7 @@ function buildRaceOnce(id) {
   RACE.riv = makeRivals(R, { group: raceGroup, makeCar, part, groundH, railAt, spawn, dust: (x, y, z) => dustRing(x, y, z, 12, 6, .5), sfx: (n, ...a) => { if (n === 'honk') AU.sfx('honk', ...a); } });
   Math.random = RAND;
   bake(raceGroup, { geo: BOX, chunk: 160 });   // los rivales y lo que se mueve van marcados como dinámicos
-  Object.assign(RACE, { R, id, def, T, grip: def.grip ?? 1, rivCls: null });
+  Object.assign(RACE, { R, id, def, T, grip: def.grip ?? 1, rivCls: null, occ: null });
   RACE.set = swapSets(city); world = cityWorld;
   if (def.deco) loadDeco(def, R);
 }
@@ -2237,6 +2260,7 @@ function loadDeco(def, R) {
     const out = m.build(R, { group: raceGroup, M: CITY.M, anim: f => R.anim.push(f) });
     for (const o of R.lo || []) o.visible = false;   // el dibujo sencillo de las piezas que el detallado redibuja
     if (out?.solids?.length) { if (RACE.on) { boxes.push(...out.solids); reindex(); } else RACE.set.b.push(...out.solids); }
+    RACE.occ = null;   // la cámara de la repetición vuelve a mirar lo que se ve (con el decorado y sin el dibujo sencillo)
   }).catch(e => console.error('decorado ' + def.id, e));
 }
 function enterRace(id, cls = null) {
@@ -2722,7 +2746,7 @@ function garageStep(dt) {
 }
 // ---------- repetición y exportación a vídeo (src/replay.js) ----------
 REPLAY = createReplay({
-  REC, FXL, canvas, camera, sky, post, pressed, V, clamp, rnd, TAU, groundH, camNear, segHit, pullIn,
+  REC, FXL, canvas, camera, sky, post, pressed, V, clamp, rnd, TAU, groundH, camVis, camClose, segHit,
   clearParts, spawn, frac: DEB.frac, skSet, ZERO, getBrk: () => MODES.active().brk,
   worldSnap: () => MODES.active().snapWorld(),
   applyWorld: w => MODES.active().applyWorld(w),
@@ -3244,7 +3268,7 @@ function frame(now) {
 _booted = true;
 requestAnimationFrame(frame);
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {

@@ -201,7 +201,7 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 
 1. **Voxel toon con contorno de tinta**, render pixelado a baja resolución y paleta pastel de mañana por defecto.
 2. **Los estilos solo son horas del día y tiempo atmosférico** (los estilos artísticos se quitaron).
-3. **El decorado estático se fusiona en pocas mallas** (`Batch`) y los rompibles van en su propio lote. Todo lo que se mueve también se graba en la repetición.
+3. **El decorado estático se fusiona en pocas mallas** (`Batch`) y los rompibles van en su propio lote. Todo lo que se mueve también se graba en la repetición. La cámara de la repetición esquiva lo que se ve, tenga colisión o no (`src/cam-occ.js` lo saca de las mallas al abrir la repetición): lo que se mueve tiene que ir en un grupo con `userData.dyn`, o la cámara lo tomará por fijo donde estaba.
 4. **Cada circuito usa un estilo de la ciudad, y entre los nueve están los nueve estilos** (ninguno se repite y no hay estilos solo de circuito). El estilo se ajusta al sitio con `tune` (niebla, cielo, sol y luz del cielo del color del lugar) sin cambiar de nombre:
 
    | Circuito | Estilo | Ajuste |
