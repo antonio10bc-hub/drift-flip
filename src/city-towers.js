@@ -100,7 +100,7 @@ export function createTowers(ctx, cq) {
 
   // =================== URBANIZACIÓN JARDÍN (celdas [3,-1], [2,-1], [2,0] y [3,0]) ===================
   // Barrio residencial: casi todo son torres con jardineras repetidas en variantes (apiladas y retorcidas, grandes,
-  // medianas y estrechas) y solo dos genéricos (una torre y un bloque bajo).
+  // y medianas, nunca por debajo del 80 % de la mayor) y solo dos torres genéricas; suelo de césped fuera de la marcha.
   // Juego: jardines elevados (terrazas con barra de bajada), voladizos por debajo de los que se pasa,
   // salto sobre la piscina y saltos que acaban en maceteros y cerezos rompibles.
   const RES = { white: 0xefeeea, warm: 0xe6e3dc, dark: 0x30343e, core: 0xbcbcc2, glass: 0xa6c8e8, mull: 0x24282f, teal: 0x8fd0d8 };
@@ -191,23 +191,21 @@ export function createTowers(ctx, cq) {
     return yT + 14;
   }
 
-  // edificio residencial bajo (6 plantas) con balcones y jardineras: el genérico de la urbanización
-  function lowResidence(cx, cz, w, d, h, R, dark = false) {
-    const body = dark ? RES.dark : RES.warm;
-    block(cx, cz, w, d, 0, h, body, { glass: RES.glass, mull: dark ? 0x1c2026 : 0xcfd2d8, fl: 3.3, band: .55, col: 2.2, lit: .3, R, skip: .4 });
-    for (let y = 3.3; y < h - 1; y += 3.3) {                                                                  // balcones corridos
-      decoR(w + 1.4, .25, d + 1.4, dark ? 0x3e4350 : 0xf6f5f2, cx, y, cz, 0, false);
-      decoR(w + 1.5, .7, .1, 0xa8d8ee, cx, y + .5, cz + d / 2 + .7, 0, false);
-      decoR(w + 1.5, .7, .1, 0xa8d8ee, cx, y + .5, cz - d / 2 - .7, 0, false);
+  // suelo de la urbanización: losetas de césped en dos verdes (franjas de corte) fuera de la línea de marcha, y los maceteros
+  // de la acera; la calzada de la curva o de la recta sigue en piedra
+  function lawn(turn) {
+    const G = [0x86c06a, 0x7ab660], E = 2.9;
+    for (let x = -24.65; x <= 24.7; x += E) for (let z = -24.65; z <= 24.7; z += E) {
+      const r = Math.hypot(x - 32, z + 32);
+      if (turn ? r > 22.5 && r < 41.5 : Math.abs(x) < 9) continue;
+      decoR(E + .02, .02, E + .02, G[Math.round((x + z) / E) & 1], x, .046, z, 0, false);
     }
-    decoR(w + 1, .5, d + 1, dark ? 0x3e4350 : 0xf6f5f2, cx, h + .25, cz, 0, true);
-    planter(cx - w / 4, cz, w / 3, d / 3, h + .5, .5);
   }
-
   const U = {
     // [3,-1] Torre apilada: se sube a la terraza jardín del vestíbulo y la barra baja en diagonal hasta la salida
     apilada: { t: 'T', noScatter: true, f() {
       const close = handMade(), [BX, BZ] = W(-12, 12), R = rngOf(BX, BZ, 31);
+      lawn(true);
       ramp(0, -26, 0, 7, 6, 1.8);                                                                             // entrada de siempre
       stackedTower(-12, 13, R);
       // terraza jardín (5 m) delante de la torre: se sube por la rampa izquierda, la barra baja hacia la salida
@@ -215,15 +213,16 @@ export function createTowers(ctx, cq) {
       gardenDeck(-13, -9, 16, 12, 5, 'w');
       rail([[-6.4, -14, 6.2], [-6.4, -5, 6.2], [-1, 1.5, 5.4], [9, 5, 3.2], [17, 6.5, 1.2]]);
       // voladizo de la torre: por debajo del primer bloque oscuro se pasa (losa a 5,2 m)
-      stackedTower(-21.2, -20, R, { s: .4, n: 3, lh: 8.4 });                                                  // hermana estrecha
-      twistedTower(17, 17, R, { s: .65, n: 11 });                                                             // retorcida pequeña
-      sakuraB(23, -23, .9);
+      twistedTower(16, 16, R, { s: .8, n: 14, twist: 2 });                                                    // retorcida mediana (60 m)
+      planter(-24, -24, 3.4, 3.4); planter(-24, -18, 3.4, 3.4);
+      sakuraB(-20, -24, .95); sakuraB(23, -23, .9);
       lamp(-24, -6); lamp(-2, 24);
       close();
     } },
     // [2,-1] Torre retorcida: plaza de cerezos; salto desde la jardinera central a los cerezos rompibles
     retorcida: { t: 'T', noScatter: true, f() {
       const close = handMade(), [BX, BZ] = W(-12, 12), R = rngOf(BX, BZ, 37);
+      lawn(true);
       twistedTower(-12, 12, R);
       // jardinera-cajón en la curva: rampa de subida, meseta con césped y salto de salida hacia los cerezos
       { const [x, z] = Pt(8); ramp(x, z, tan(8), 7, 7, 1.8, 0, [0xb8bcc4, 0xc6cad0], true); }
@@ -235,17 +234,18 @@ export function createTowers(ctx, cq) {
       // corro de cerezos alrededor de la torre (fuera de la marcha)
       for (const [x, z] of [[-25, -6], [-14, -6], [4, 14], [4, 24]]) sakuraB(x, z, .95);
       planter(-4, -3, 7, 2.2);
-      stackedTower(18, 18, R, { s: .62, n: 4, lh: 9 });
-      stackedTower(-18, -18, R, { s: .55, n: 3, lh: 9.6 });
+      stackedTower(16.5, 16.5, R, { s: .8, n: 5, lh: 9.8 });                                                 // apiladas medianas (58 m)
+      stackedTower(-15.8, -16.5, R, { s: .8, n: 5, lh: 10.2 });
       lamp(-8, -22); lamp(6, 24);
       close();
     } },
     // [2,0] Club de la urbanización: piscina que se salta (trampolín y rampa de caída), dos torres de jardineras y uno de los dos genéricos
     piscina: { t: 'T', noScatter: true, f() {
       const close = handMade(), [BX, BZ] = W(-12, 12), R = rngOf(BX, BZ, 41);
+      lawn(true);
       twistedTower(-13.5, 13.5, R, { s: .92, n: 14, twist: -3.2 });
-      stackedTower(-18, -16, R, { s: .55, n: 4, lh: 8.6 });
-      denseTower(19, 19, 12, 12, 40, 48);                                                                     // uno de los dos genéricos del barrio
+      stackedTower(-15.8, -16, R, { s: .8, n: 5, lh: 9.8 });
+      denseTower(17, 17, 15, 15, 56, 62);                                                                     // uno de los dos genéricos del barrio
       // piscina del club sobre la curva: el trampolín de la entrada la salta en línea recta
       const [kx, kz] = Pt(24); ramp(kx, kz, tan(24), 7, 6, 2.2);
       const px = 8, pz = -6.5;
@@ -255,20 +255,21 @@ export function createTowers(ctx, cq) {
       // caseta del club con tumbonas en la esquina interior
       solid(6, 3.2, 5, RES.white, 21, -21); decoR(7, .4, 6, 0x4cc4e8, 21, 3.4, -21, 0, true);
       for (const k of [0, 1, 2]) decoR(1, .45, 2.2, k % 2 ? 0xf2c230 : 0xf4f4f0, 14 + k * 1.6, .25, -25, 0, false);
-      sakuraB(4, 24, .95); sakuraB(5, 15, .9); sakuraB(10, 8, 1);
+      sakuraB(4, 24, .95); sakuraB(4, 14, .9); sakuraB(3, 5, 1);
       planter(-6, -4, 7, 2.2); planter(-4, 2, 2.2, 4);
-      lamp(24, -14); lamp(-8, -14);
+      lamp(24, -14); lamp(-4, -14);
       close();
     } },
     // [3,0] Paseo de los cerezos: dos barras curvas (dentro y fuera) entre maceteros, dos torres de jardineras y el otro genérico
     paseo: { t: 'T', noScatter: true, f() {
       const close = handMade(), [BX, BZ] = W(-12, 12), R = rngOf(BX, BZ, 43);
+      lawn(true);
       ramp(0, -26, 0, 7, 6, 1.8);
-      stackedTower(-13, 13, R, { n: 4, lh: 11.4 });
-      twistedTower(18, 18, R, { s: .62, n: 12, twist: 4.4 });
-      lowResidence(-21, -19, 8, 10, 9.9, R, true);                                                            // el otro genérico del barrio
+      twistedTower(-12, 12, R, { n: 15, twist: -3.6 });                                                       // retorcida grande (63 m)
+      stackedTower(16.5, 16.5, R, { s: .82, n: 5, lh: 10 });
+      denseTower(-17, -17, 14, 14, 55, 60);                                                                   // el otro genérico del barrio
       rail(corner(22)); rail(corner(42));                                                                     // dos barras: por dentro o por fuera
-      for (const [d, r] of [[20, 47], [62, 47]]) { const [x, z] = Pt(d, r); sakuraB(x, z, .9); }
+      { const [x, z] = Pt(62, 47); sakuraB(x, z, .9); }
       for (const d of [30, 55]) { const [x, z] = Pt(d, 15); planter(x, z, 2.4, 2.4); }
       lamp(-6, -6); lamp(-10, -8);
       close();
@@ -661,12 +662,12 @@ export function createTowers(ctx, cq) {
       const close = handMade(), [BX, BZ] = W(0, 0), R = rngOf(BX, BZ, 83);
       paifang(0, -20, 17, 0, 7.5);
       // dos hileras de torres pegadas a cada lado de la calle (callejones de 2 m entre ellas) y pasarelas a dos alturas
-      cnTower(-19.5, -21, 12, 10, 38, R, { tanks: true });
-      cnTower(-19.5, -6, 12, 16, 62, R, { pagoda: true, sign: [6.3, 2] });
-      cnTower(-19.5, 15, 12, 20, 50, R, { sign: [6.3, -2] });
-      cnTower(19.5, -19, 12, 14, 44, R, { sign: [-6.3, 2] });
-      cnTower(19.5, 4, 12, 16, 56, R, { tanks: true, sign: [-6.3, -4] });
-      cnTower(19.5, 21, 12, 10, 34, R, { pagoda: true });
+      cnTower(-19.5, -21, 12, 10, 54, R, { tanks: true });
+      cnTower(-19.5, -6, 12, 16, 64, R, { pagoda: true, sign: [6.3, 2] });
+      cnTower(-19.5, 15, 12, 20, 57, R, { sign: [6.3, -2] });
+      cnTower(19.5, -19, 12, 14, 58, R, { sign: [-6.3, 2] });
+      cnTower(19.5, 4, 12, 16, 62, R, { tanks: true, sign: [-6.3, -4] });
+      cnTower(19.5, 21, 12, 10, 54, R, { pagoda: true });
       cnBridge(0, -1, 27, 4, 16);
       cnBridge(0, 20, 27, 4, 28);
       // puente rojo arqueado sobre la recta: subida, meseta y bajada, con barandillas que se grindan
@@ -683,11 +684,10 @@ export function createTowers(ctx, cq) {
     galerias: { t: 'T', noScatter: true, f() {
       const close = handMade(), [BX, BZ] = W(-12, 12), R = rngOf(BX, BZ, 89);
       cnTower(-17, 6, 16, 16, 66, R, { pagoda: true, sign: [8.3, 0] });
-      cnTower(-17, 21, 16, 9, 42, R, { tanks: true });
-      cnTower(4, 11, 12, 14, 52, R, { sign: [0, -7.3] });
-      cnTower(4, 22.5, 12, 7, 32, R, {});
-      cnTower(19, 18, 12, 16, 46, R, { pagoda: true, sign: [-6.3, 0] });
-      cnTower(22, -22, 6, 6, 26, R, { awn: false });                                                           // torre estrecha en la esquina de dentro
+      cnTower(-17, 21, 16, 9, 56, R, { tanks: true });
+      cnTower(4, 11, 12, 14, 60, R, { sign: [0, -7.3] });
+      cnTower(4, 22.5, 12, 7, 54, R, {});
+      cnTower(19, 18, 12, 16, 58, R, { pagoda: true, sign: [-6.3, 0] });
       cnBridge(-5.5, 8, 7, 4, 14);
       cnBridge(11.5, 14, 3, 4, 24, true);
       // terraza de té (3 m) con balaustrada roja: rampa desde la entrada y barra de bajada hacia la curva
@@ -699,29 +699,30 @@ export function createTowers(ctx, cq) {
       rail(corner(24));
       { const [x, z] = Pt(45); paifang(x, z, 19, tan(45), 8); }
       lanternLine(-9, -2, 10, 3, 9, 1.2, 5);
+      sakuraB(22, -22, .9);
       lamp(-4, -22);
       close();
     } },
-    // [-3,2] Escalinata roja: puente rojo arqueado sobre el giro, galerías rojas bajas, casa de la escalera y torre con pagoda
+    // [-3,2] Escalinata roja: puente rojo arqueado sobre el giro, torre de las galerías, torre de la escalera y torre con pagoda
     escalinata: { t: 'T', noScatter: true, f() {
       const close = handMade(), [BX, BZ] = W(-14, 12), R = rngOf(BX, BZ, 97);
-      cnTower(-14, 12, 18, 18, 58, R, { pagoda: true, sign: [9.3, -3] });
-      cnTower(3, 19, 10, 12, 40, R, { tanks: true, sign: [5.3, -2] });
-      cnTower(-21, -4, 10, 10, 36, R, { sign: [5.3, 0] });
-      cnTower(22, -22, 6, 6, 24, R, { awn: false });                                                           // torre estrecha en la esquina de dentro
-      // galerías rojas de tres plantas con soportales en arco y tejado negro
+      cnTower(-14, 12, 18, 18, 64, R, { pagoda: true, sign: [9.3, -3] });
+      cnTower(3, 19, 10, 12, 56, R, { tanks: true, sign: [5.3, -2] });
+      cnTower(-21, -4, 10, 10, 54, R, { sign: [5.3, 0] });
+      // torre de las galerías: tres plantas de galerías rojas con soportales en arco como zócalo y torre negra encima
+      cnTower(18, 20, 12, 10, 55, R, { awn: false, sign: [-6.3, 0] });
       { const gx = 18, gz = 20, gw = 12, gd = 10, gh = 11;
-        solid(gw, gh, gd, CN.black, gx, gz, 0, true, true); top();
         for (let y = 3.6; y < gh; y += 3.6) { decoR(gw + 1.6, .35, gd + 1.6, CN.red, gx, y, gz, 0, false); decoR(gw + 1.7, .8, .15, CN.red, gx, y + .6, gz - gd / 2 - .8, 0, false); wb(gw - 1, 1.8, gd + .1, 0xffd47a, gx, y + 1.6, gz); }
         for (let k = -2; k <= 2; k++) decoR(.6, 3.4, .6, CN.red, gx + k * 2.6, 1.7, gz - gd / 2 - .5, 0, false);
-        eave(gx, gz, gw, gd, gh + .6);
+        eave(gx, gz, gw, gd, gh + .6, false);
       }
       // casa de la escalera (beige, escalera exterior en zigzag)
       { const sx = -20, sz = -18;
-        block(sx, sz, 10, 12, 0, 14, CN.beige, { glass: 0x5a6a7a, mull: 0xc8bca6, fl: 3.5, band: .4, col: 2.5, lit: .3, R });
+        block(sx, sz, 10, 12, 0, 54, CN.beige, { glass: 0x5a6a7a, mull: 0xc8bca6, fl: 3.5, band: .4, col: 2.5, lit: .3, R });
+        for (let y = 17.5; y < 52; y += 10.5) decoR(10.8, .6, 12.8, CN.red, sx, y, sz, 0, false);           // bandas rojas cada tres plantas
         for (let k = 0; k < 4; k++) decoR(1.6, .3, 6, 0xc8bca6, sx + 5.9, 1.6 + k * 3.4, sz + (k % 2 ? 2 : -2), 0, false);
         for (let k = 0; k < 4; k++) decoR(.15, 1, 6, 0x8a8478, sx + 6.7, 2.4 + k * 3.4, sz + (k % 2 ? 2 : -2), 0, false);
-        decoR(4, 3, 3, 0xe4e0d8, sx - 2, 15.5, sz + 2, 0, true);
+        decoR(4, 3, 3, 0xe4e0d8, sx - 2, 55.5, sz + 2, 0, true); eave(sx, sz, 10, 12, 54.6, false);
       }
       cnBridge(-21, -10.5, 4, 3, 10, false); cnBridge(-19, 2, 4, 2, 22, false);                                               // pasarelas: escalera → torre baja → torre de la pagoda
       cnBridge(-3.5, 17, 3, 4, 18, true);
