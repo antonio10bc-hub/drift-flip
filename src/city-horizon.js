@@ -178,8 +178,19 @@ export function createCityHorizon({
     return true;
   }
 
+  // detrás del barrio Hongyadong (esquina x < 0, z > 0) el horizonte toma su estilo: cuerpos negros, bandas rojas y oro, neón rojo
+  // (solo cambia el color, no el azar: el resto del horizonte sigue idéntico)
+  const CN_BODY = [0x26282f, 0x2c2e36, 0x31333c], CN_BAND = [0xc8323a, 0xe8b23c, 0x8c8c94];
+  const inCN = (x, z) => x < -150 && z > 150 && Math.hypot(x + 250, z - 250) < 360;
+  const lum = c => ((c >> 16) & 255) * .3 + ((c >> 8) & 255) * .59 + (c & 255) * .11;
+  const cnTint = (x, y, z, h, col) => {
+    const k = Math.abs(Math.round(x * 3.1 + z * 1.7 + y * .7)) % 3;
+    if (h <= 1.8 && y > 4) return CN_BAND[k];
+    return lum(col) > 120 ? CN_BODY[k] : col;
+  };
   function addSolid(x, y, z, w, h, d, col, ry = 0, isGround = false) {
     if (!isValidBox(x, y, z, w, h, d, ry, isGround)) return false;
+    if (!isGround && y > 1 && inCN(x, z)) col = cnTint(x, y, z, h, col);
     solids.push(x, y, z, w, h, d, ry, col);
     return true;
   }
@@ -192,6 +203,7 @@ export function createCityHorizon({
 
   function addNeon(x, y, z, w, h, d, col, ry = 0) {
     if (!isValidBox(x, y, z, w, h, d, ry, false)) return false;
+    if (inCN(x, z)) col = Math.abs(Math.round(x + z)) % 3 ? 0xff3b30 : 0xffbe38;
     neons.push(x, y, z, w, h, d, ry, col);
     return true;
   }

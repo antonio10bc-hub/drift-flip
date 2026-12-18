@@ -690,7 +690,11 @@ export function createChongqing(ctx) {
       }
       lamp(7, -10); lamp(7, 10);
     } },
-    dobla: { t: 'S', f() { anchors.push({ type: 'bend', ...getT() }); } },
+    dobla: { t: 'S', f() {   // [-1,-2] (antes el edificio que se dobla): tres rascacielos genéricos a los lados de la calle
+      denseTower(-21.5, -14, 21, 26, 46, 72); denseTower(-21.5, 19, 21, 20, 34, 56);
+      denseTower(22, 2, 22, 44, 52, 82);
+      ramp(-4, -26, 0, 6, 6, 1.4); lamp(-11, 30); lamp(11, -30);
+    } },
     giratoria: { t: 'S', f() {
       const [x, z] = W(-18, 2); anchors.push({ type: 'spin', x, z });
       boxes.push({ x, z, hw: 5.2, hd: 5.2, h: 46, floor: true }, { x, z, hw: 11.5, hd: 11.5, h: 0, floor: false });
@@ -1877,7 +1881,7 @@ export function createChongqing(ctx) {
     for (const p of centroPieces) {
       if (addedSkyline >= MAX_SKYLINE) break;
       const [ci, cj] = p.cell;
-      // Excluir celdas heroicas y edificio que se dobla
+      // Excluir celdas heroicas y la de los tres rascacielos de [-1,-2]
       if ((ci === 0 && cj === 2) || (ci === -2 && cj === 2) || (ci === -1 && cj === -2)) continue;
       if (ctx.skipSky && ctx.skipSky.has(ci + ',' + cj)) continue;   // rascacielos singulares y urbanización: sin relleno de skyline
       const isOuter = Math.abs(ci) === 3 || cj === 3 || cj === -3;
