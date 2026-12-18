@@ -812,7 +812,6 @@ function classFx(dt, spd, thr, slide) {
   if (cl === 'deportivo' && CFX.thr && !thr && spd > 15) CFX.al = .25;   // antidesfase al soltar gas: llamaradas azules durante un cuarto de segundo
   if (CFX.al > 0) { CFX.al -= dt; if (cl === 'deportivo') for (let i = 0; i < 3; i++) spawn([0xffffff, 0x8ad8f0, 0x3a8af0][i % 3], ex(), V(-fx * rnd(3, 6), rnd(0, 1), -fz * rnd(3, 6)), .25, .22, { basic: true }); }
   if (cl === 'clasico' && thr && S.grounded && spd < 10 && Math.random() < .15) spawn(0x9a9aa4, ex(), V(rnd(-.4, .4) - fx, rnd(.6, 1.2), rnd(-.4, .4) - fz), 1.2, .35, { drag: 1, grow: true });   // humito de carburador
-  if (CAR.cfg.escape === 'burbujas' && Math.random() < dt * 8) spawn(0xd8f4ff, ex(), V(rnd(-1, 1) - fx * 1.5, rnd(.5, 1.5), rnd(-1, 1) - fz * 1.5), rnd(1.5, 2.5), rnd(.15, .3), { g: -.6, drag: 1.2, basic: true });
   CFX.thr = thr;
 }
 function confetti(n = 30) { if (CAR.cfg.clase !== 'rarezas') return; const p = car.position; for (let i = 0; i < n; i++) spawn(new THREE.Color().setHSL(Math.random(), .95, .6).getHex(), V(p.x, p.y + 1.4, p.z), V(rnd(-5, 5), rnd(4, 9), rnd(-5, 5)), rnd(.9, 1.5), .12, { g: 9, drag: .8, basic: true }); }

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { bake, disposeBaked } from './bake.js';
 import { MOB } from './mobile.js';
+import { VEH, VEH_KEYS } from './car-oddballs.js';
 
 const DK = 0x1c1e2b, GL = 0x26305a, CY = 0x8ad8f0, MET = 0x5e5a64, CARB = 0x2c2c36, W = 0xf4f4ec, TIRE = 0x24242e;
 const GOLD = 0xe8c870, RED = 0xd83a4a, SILV = 0xb8bcc8, YEL = 0xf2c230;
@@ -221,11 +222,7 @@ const MODULES = {
       put(1.82, .2, 1.5, P.m, 0, .86, 1.35); put(1.5, .14, .9, P.d, 0, .98, .8);
       put(.06, .1, .12, SILV, 0, 1.01, 1.98); put(.04, .06, .22, GOLD, 0, 1.08, 2.0, false); put(.16, .02, .06, GOLD, 0, 1.1, 1.94, false);
     },
-    cuernos: (g, P, put) => {   // cuernos de toro en el morro
-      put(1.82, .2, 1.5, P.m, 0, .86, 1.35); put(1.5, .14, .9, P.d, 0, .98, .8);
-      for (const s of [1, -1]) { for (const [x, y, z, w] of [[.56, 1.0, 1.85, .14], [.68, 1.06, 1.9, .12], [.8, 1.15, 1.94, .1]]) put(w, w, w, 0xf0e6c8, s * x, y, z); put(.07, .1, .07, DK, s * .86, 1.25, 1.96); }
-    },
-  }, n: { toma: 'TOMA DE AIRE', compresor: 'COMPRESOR', v8: 'MOTOR V8', shaker: 'TOMA SHAKER', figura: 'FIGURA CROMADA', cuernos: 'CUERNOS' } },
+  }, n: { toma: 'TOMA DE AIRE', compresor: 'COMPRESOR', v8: 'MOTOR V8', shaker: 'TOMA SHAKER', figura: 'FIGURA CROMADA' } },
   techo: { label: 'TECHO', v: {
     coupe: (g, P, put) => { put(1.62, .46, 1.9, P.gl, 0, 1.0, -.4); put(1.4, .1, .5, P.cy, 0, 1.1, .45, false); put(1.48, .14, 1.3, P.m, 0, 1.3, -.5); },
     targa: (g, P, put) => { put(1.62, .46, 1.9, P.gl, 0, 1.0, -.4); put(1.4, .1, .5, P.cy, 0, 1.1, .45, false); put(1.48, .14, .6, DK, 0, 1.3, -.15); put(1.48, .16, .5, P.m, 0, 1.3, -.88); },
@@ -261,31 +258,7 @@ const MODULES = {
     antena: (g, P, put, c, X) => { if (X.top == null) return; put(.03, .7, .03, DK, .55, X.top + .35, -1.05, false); put(.08, .08, .08, RED, .55, X.top + .72, -1.05); },
     rueda: (g, P, put, c, X) => { if (X.top == null) return; put(.7, .18, .7, TIRE, 0, X.top + .09, -.6); put(.36, .19, .36, SILV, 0, X.top + .1, -.6, false); },
     snorkel: (g, P, put) => { put(.12, .44, .12, DK, .98, .78, .9); put(.12, .6, .12, DK, .98, 1.2, .66); put(.16, .12, .26, DK, .98, 1.52, .74); put(.12, .08, .02, 0x101018, .98, 1.52, .875, false); },
-    pato: (g, P, put, c, X) => {   // pato de goma gigante
-      if (X.top == null) return; const y = X.top;
-      put(.52, .3, .64, YEL, 0, y + .15, -.6); put(.22, .14, .16, YEL, 0, y + .3, -.98); put(.32, .3, .3, YEL, 0, y + .44, -.36);
-      put(.18, .08, .16, 0xff8a20, 0, y + .42, -.14); for (const s of [1, -1]) put(.05, .06, .04, DK, s * .1, y + .5, -.21, false);
-    },
-    sirena: (g, P, put, c, X) => {
-      if (X.top == null) return; const y = X.top;
-      put(1.0, .08, .26, DK, 0, y + .04, -.4); put(.42, .14, .2, 0, .26, y + .15, -.4, false, BL.r); put(.42, .14, .2, 0, -.26, y + .15, -.4, false, BL.b); put(.12, .12, .2, SILV, 0, y + .14, -.4, false);
-    },
-    cono: (g, P, put, c, X) => {
-      if (X.top == null) return; const y = X.top, O = 0xff7a20;
-      put(.5, .06, .5, O, 0, y + .03, -.5); put(.36, .2, .36, O, 0, y + .16, -.5); put(.27, .16, .27, W, 0, y + .34, -.5); put(.19, .16, .19, O, 0, y + .5, -.5); put(.11, .1, .11, O, 0, y + .63, -.5);
-    },
-    helice: (g, P, put, c, X) => {
-      if (X.top == null) return; const y = X.top;
-      put(.06, .3, .06, DK, 0, y + .15, -.5); put(.14, .1, .14, RED, 0, y + .33, -.5);   // las palas giran: las monta build() en su grupo
-    },
-    pizza: (g, P, put, c, X) => {   // cartel de reparto con una porción
-      if (X.top == null) return; const y = X.top;
-      put(.06, .08, .5, DK, 0, y + .04, -.5, false); put(.12, .44, 1.0, W, 0, y + .3, -.5);
-      for (const s of [1, -1]) { const x = s * .065; put(.02, .06, .7, 0xc88a3a, x, y + .44, -.5, false);
-        for (let i = 0; i < 4; i++) put(.02, .06, .56 - i * .14, YEL, x, y + .38 - i * .06, -.5, false);
-        for (const [dy, dz] of [[.36, -.65], [.31, -.4], [.24, -.52]]) put(.025, .05, .07, RED, x, y + dy, dz, false); }
-    },
-  }, n: { naca: 'TOMA NACA', aleta: 'ALETA DE TIBURÓN', skate: 'MONOPATÍN', surf: 'TABLA DE SURF', rueda: 'RUEDA DE REPUESTO', pato: 'PATO DE GOMA', sirena: 'SIRENA', cono: 'CONO', helice: 'HÉLICE', pizza: 'CARTEL DE PIZZA' } },
+  }, n: { naca: 'TOMA NACA', aleta: 'ALETA DE TIBURÓN', skate: 'MONOPATÍN', surf: 'TABLA DE SURF', rueda: 'RUEDA DE REPUESTO' } },
   retro: { label: 'RETROVISORES', v: {
     serie: (g, P, put, c, X) => { for (const s of [1, -1]) { put(.16, .1, .14, DK, s * .98, X.my - .06, .3); put(.14, .04, .05, DK, s * .86, X.my - .07, .3, false); } },
     aero: (g, P, put, c, X) => { for (const s of [1, -1]) { put(.16, .04, .06, DK, s * .86, X.my - .08, .32, false); put(.2, .07, .1, CARB, s * 1.0, X.my - .04, .3); } },
@@ -356,11 +329,7 @@ const MODULES = {
       put(.5, .2, .2, DK, 0, .4, 2.52); put(.06, .1, .06, RED, 0, .3, 2.64, false);
     },
     cromo: (g, P, put) => { put(2.04, .18, .3, SILV, 0, .36, 2.18); for (const s of [1, -1]) put(.14, .22, .12, SILV, s * .5, .4, 2.36); },
-    bigote: (g, P, put) => {
-      put(1.98, .14, .32, DK, 0, .34, 2.14);
-      for (const s of [1, -1]) { put(.46, .1, .06, DK, s * .25, .5, 2.23); put(.14, .1, .06, DK, s * .52, .56, 2.23, false); put(.08, .1, .06, DK, s * .6, .64, 2.23, false); }
-    },
-  }, n: { labio: 'LABIO', faros: 'FAROS DE RALLY', bullbar: 'DEFENSA', kaido: 'MORRO KAIDO', cabrestante: 'CABRESTANTE', cromo: 'CROMADO', bigote: 'BIGOTE' } },
+  }, n: { labio: 'LABIO', faros: 'FAROS DE RALLY', bullbar: 'DEFENSA', kaido: 'MORRO KAIDO', cabrestante: 'CABRESTANTE', cromo: 'CROMADO' } },
   paraT: { label: 'PARACHOQUES TRAS.', v: {
     serie: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); },
     difusor: (g, P, put) => { put(1.98, .16, .3, DK, 0, .44, -2.16); put(1.6, .06, .4, CARB, 0, .3, -2.2); for (const x of [-.6, -.2, .2, .6]) put(.05, .16, .4, CARB, x, .32, -2.2, false); },
@@ -419,11 +388,7 @@ const MODULES = {
     mono: (g, P, put, c, R) => { put(.36, .5, .5, R ?? P.m, 0, 0, 0, false); put(.37, .1, .1, DK, 0, 0, 0, false); },
     turbina: (g, P, put, c, R) => { put(.36, .52, .52, R ?? W, 0, 0, 0, false); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; put(.37, .06, .1, DK, 0, Math.sin(a) * .17, Math.cos(a) * .17, false); } put(.38, .1, .1, DK, 0, 0, 0, false); },
     aero: (g, P, put, c, R) => { put(.37, .56, .56, R ?? W, 0, 0, 0, false); put(.375, .12, .12, DK, 0, 0, 0, false); },
-    donut: (g, P, put, c, R) => {   // rosquilla con glaseado y virutas
-      put(.36, .56, .56, 0xd8a050, 0, 0, 0, false); put(.37, .46, .46, R ?? 0xf08ab8, 0, 0, 0, false); put(.38, .16, .16, 0x5a3a24, 0, 0, 0, false);
-      for (const [y, z, col] of [[.16, .05, YEL], [-.1, .16, 0x4ac8e8], [.05, -.17, W], [-.17, -.06, 0x9ad83a], [.12, -.12, RED]]) put(.38, .04, .08, col, 0, y, z, false);
-    },
-  }, n: { donut: 'ROSQUILLA', radios: 'CUATRO RADIOS', plato: 'PLATO', neon: 'NEÓN', blanca: 'BANDA BLANCA', malla: 'MALLA', tacos: 'TACOS (TODO)', cinco: 'CINCO RADIOS', multi: 'MULTIRRADIO', labio: 'LABIO HONDO', acero: 'DE CHAPA', mono: 'MONOBLOQUE', turbina: 'TURBINA', aero: 'TAPA AERO' } },
+  }, n: { radios: 'CUATRO RADIOS', plato: 'PLATO', neon: 'NEÓN', blanca: 'BANDA BLANCA', malla: 'MALLA', tacos: 'TACOS (TODO)', cinco: 'CINCO RADIOS', multi: 'MULTIRRADIO', labio: 'LABIO HONDO', acero: 'DE CHAPA', mono: 'MONOBLOQUE', turbina: 'TURBINA', aero: 'TAPA AERO' } },
   neumatico: { label: 'NEUMÁTICOS', v: {
     serie: (put) => put(.34, .72, .72, TIRE, 0, 0, 0),
     bajo: (put) => put(.34, .72, .72, TIRE, 0, 0, 0),
@@ -437,7 +402,7 @@ const MODULES = {
   altura: { label: 'ALTURA', v: ['serie', 'ras', 'rally', 'monster'], n: { ras: 'A RAS', monster: 'MONSTRUO' } },
   caida: { label: 'CAÍDA DE RUEDA', v: ['serie', 'leve', 'fuerte', 'extrema'] },
   via: { label: 'ANCHO DE VÍA', v: ['serie', 'metida', 'fuera'], n: { metida: 'METIDAS', fuera: 'HACIA FUERA' } },
-  pintura: { label: 'PINTURA', color: true, v: Object.keys(PAINTS) },
+  pintura: { label: 'PINTURA', color: true, v: [...Object.keys(PAINTS), 'auto'], n: { auto: 'DE SERIE' } },   // DE SERIE: la de la clase (en las rarezas, la de cada vehículo)
   acabado: { label: 'ACABADO', v: Object.keys(FIN), n: { metal: 'METALIZADO', perla: 'PERLADO', oxido: 'ÓXIDO' } },
   techoC: { label: 'COLOR TECHO', color: true, v: ['auto', ...Object.keys(PAINTS)] },
   acento: { label: 'COLOR ACENTO', color: true, v: ['auto', ...Object.keys(PAINTS)] },
@@ -497,7 +462,7 @@ const MODULES = {
 };
 // ---------- piezas propias de cada clase (se suman a MODULES; CLASES decide dónde valen) ----------
 const ADD = (k, v, n = {}) => { Object.assign(MODULES[k].v, v); MODULES[k].n = Object.assign(MODULES[k].n || {}, n); };
-const BR = 0x6a4a2a, WOOD = 0x9a6a3a, BUN = 0xd8a050, FIRE = [0xffe070, 0xff8a20, RED];
+const BR = 0x6a4a2a, WOOD = 0x9a6a3a, FIRE = [0xffe070, 0xff8a20, RED];
 const coupeGlass = (P, put) => { put(1.62, .46, 1.9, P.gl, 0, 1.0, -.4); put(1.4, .1, .5, P.cy, 0, 1.1, .45, false); };
 const hood = (P, put) => { put(1.82, .2, 1.5, P.m, 0, .86, 1.35); put(1.5, .14, .9, P.d, 0, .98, .8); };
 ADD('cuerpo', {
@@ -520,22 +485,14 @@ ADD('cuerpo', {
     put(1.9, .42, 4.4, P.m, 0, .56, 0); put(1.86, .5, 1.3, P.m, 0, 1.0, -1.5); put(1.5, .3, .9, P.gl, 0, 1.12, -1.3);
     for (const s of [1, -1]) { put(.02, .3, 3.0, WOOD, s * .958, .56, -.4, false); for (const y of [.4, .72]) put(.025, .04, 3.0, 0xe8d8b0, s * .962, y, -.4, false); put(.025, .3, .04, 0xe8d8b0, s * .962, .56, -.4, false); }
   },
-  tarta: (g, P, put) => {   // tarta de cumpleaños en la trasera, con velas encendidas
-    put(1.9, .42, 4.4, P.m, 0, .56, 0);
-    put(1.8, .2, 1.0, 0xf0e0c8, 0, .87, -1.6); put(1.84, .05, 1.04, 0xf08ab8, 0, .97, -1.6); put(1.3, .18, .7, 0xf0e0c8, 0, 1.08, -1.65); put(1.34, .05, .74, 0xf08ab8, 0, 1.18, -1.65);
-    for (const x of [-.36, 0, .36]) { put(.06, .16, .06, 0x8ac8f0, x, 1.28, -1.65, false); put(.06, .07, .06, 0, x, 1.39, -1.65, false, glowM(0xffb020)); }
-  },
-}, { camion: 'CAMIÓN DE REPARTO', woodie: 'FAMILIAR DE MADERA', tarta: 'TARTA' });
+}, { camion: 'CAMIÓN DE REPARTO', woodie: 'FAMILIAR DE MADERA' });
+ADD('cuerpo', Object.fromEntries(VEH_KEYS.map(k => [k, null])), Object.fromEntries(VEH_KEYS.map(k => [k, VEH[k].label])));   // rarezas: vehículos enteros (los dibuja car-oddballs.js)
 ADD('capo', {
   rendijas: (g, P, put) => { hood(P, put); for (const s of [1, -1]) for (let i = 0; i < 4; i++) put(.36, .02, .06, DK, s * .45, .965, 1.4 + i * .14, false); },
   abultado: (g, P, put) => { hood(P, put); put(.9, .14, 1.3, P.m, 0, 1.03, 1.3); for (const s of [1, -1]) put(.2, .03, .5, DK, s * .25, 1.1, 1.5, false); },
   rally: (g, P, put) => { hood(P, put); put(.5, .12, .5, DK, 0, 1.03, 1.6); put(.4, .06, .02, 0x101018, 0, 1.05, 1.86, false); for (const s of [1, -1]) put(.3, .02, .4, DK, s * .56, .965, 1.5, false); },
   doble: (g, P, put) => { hood(P, put); for (const s of [1, -1]) { put(.4, .12, .5, P.d, s * .4, 1.03, 1.45); put(.3, .06, .02, 0x101018, s * .4, 1.05, 1.71, false); } },
-  barbacoa: (g, P, put) => {
-    hood(P, put); put(.7, .24, .5, DK, 0, 1.17, 1.4); put(.66, .02, .46, MET, 0, 1.3, 1.4, false);
-    for (const z of [1.3, 1.5]) put(.5, .06, .08, 0xa0402a, 0, 1.33, z, false); put(.04, .3, .04, DK, .3, 1.44, 1.2, false);
-  },
-}, { rendijas: 'RENDIJAS', abultado: 'ABULTADO', rally: 'RALLY', doble: 'DOBLE TOMA', barbacoa: 'BARBACOA' });
+}, { rendijas: 'RENDIJAS', abultado: 'ABULTADO', rally: 'RALLY', doble: 'DOBLE TOMA' });
 ADD('techo', {
   alto: (g, P, put) => { put(1.62, .62, 1.9, P.gl, 0, 1.08, -.4); put(1.4, .14, .5, P.cy, 0, 1.18, .45, false); put(1.48, .2, 1.3, P.m, 0, 1.47, -.5); },
   vinilo: (g, P, put) => { coupeGlass(P, put); put(1.5, .15, 1.32, 0x24242c, 0, 1.3, -.5); put(1.52, .02, .03, 0x3a3a44, 0, 1.38, -.5, false); },
@@ -550,18 +507,7 @@ ADD('accesorio', {
     for (const s of [1, -1]) put(.04, .04, .9, SILV, s * .6, 1.03, -1.65, false); for (const z of [-2.05, -1.25]) put(1.24, .04, .04, SILV, 0, 1.03, z, false);
     put(.8, .24, .5, 0x7a5034, 0, 1.15, -1.65); put(.82, .02, .06, GOLD, 0, 1.28, -1.65, false);
   },
-  sombrero: (g, P, put, c, X) => { if (X.top == null) return; const y = X.top; put(1.0, .05, 1.0, DK, 0, y + .03, -.5); put(.6, .6, .6, DK, 0, y + .35, -.5); put(.62, .1, .62, RED, 0, y + .12, -.5); },
-  hamburguesa: (g, P, put, c, X) => {
-    if (X.top == null) return; const y = X.top;
-    put(.9, .18, .9, BUN, 0, y + .09, -.5); put(.94, .1, .94, 0x5a3a24, 0, y + .23, -.5); put(.98, .04, .98, 0x6ab84a, 0, y + .3, -.5); put(.92, .04, .92, YEL, 0, y + .34, -.5);
-    put(.86, .24, .86, BUN, 0, y + .48, -.5); put(.6, .08, .6, BUN, 0, y + .64, -.5); for (const [x, z] of [[-.2, -.4], [.15, -.6], [.05, -.3], [-.1, -.7]]) put(.06, .03, .04, W, x, y + .69, z, false);
-  },
-  ovni: (g, P, put, c, X) => {
-    if (X.top == null) return; const y = X.top;
-    put(.06, .3, .06, DK, 0, y + .15, -.5); put(1.3, .1, 1.3, SILV, 0, y + .35, -.5); put(.9, .06, .9, MET, 0, y + .28, -.5); put(.6, .22, .6, 0x8ad8f0, 0, y + .5, -.5);
-    for (const [x, z] of [[.6, 0], [-.6, 0], [0, .6], [0, -.6]]) put(.1, .06, .1, 0, x, y + .35, -.5 + z, false, glowM(0x50ff80));
-  },
-}, { tienda: 'TIENDA DE TECHO', kayak: 'KAYAK', escotilla: 'ESCOTILLA', airbox: 'TOMA DE TECHO', maletero: 'MALETA EN BACA', sombrero: 'CHISTERA', hamburguesa: 'HAMBURGUESA', ovni: 'OVNI' });
+}, { tienda: 'TIENDA DE TECHO', kayak: 'KAYAK', escotilla: 'ESCOTILLA', airbox: 'TOMA DE TECHO', maletero: 'MALETA EN BACA' });
 ADD('ventana', {
   rejillas: (g, P, put, c, X) => { if (!X.cab) return; for (const s of [1, -1]) { for (let z = -1.15; z < .5; z += .25) put(.02, .42, .02, MET, s * .825, 1.0, z, false); for (const y of [.88, 1.0, 1.12]) put(.02, .02, 1.7, MET, s * .825, y, -.4, false); } },
 }, { rejillas: 'REJILLAS ANTIPIEDRAS' });
@@ -581,50 +527,37 @@ ADD('aleron', {
     put(1.9, .06, .44, CARB, 0, 1.42, -1.95); put(1.9, .04, .2, P.a, 0, 1.5, -2.15);
     return { tips: [[.97, 1.44, -1.97], [-.97, 1.44, -1.97]] };
   },
-  sofa: (g, P, put) => {
-    const C = 0x8a4ad8; put(1.6, .2, .5, C, 0, 1.1, -1.85); put(1.6, .4, .16, C, 0, 1.3, -2.1); for (const s of [1, -1]) put(.16, .3, .6, 0x6a34a8, s * .8, 1.15, -1.88);
-    for (const s of [1, -1]) put(.5, .08, .4, 0xb89ae8, s * .38, 1.22, -1.82, false);
-    return { tips: [[.82, 1.3, -1.9], [-.82, 1.3, -1.9]] };
-  },
-}, { wrc: 'WRC', activo: 'ACTIVO', sofa: 'SOFÁ' });
+}, { wrc: 'WRC', activo: 'ACTIVO' });
 ADD('paraD', {
   pala: (g, P, put) => { put(1.98, .14, .32, DK, 0, .34, 2.14); put(2.3, .5, .12, YEL, 0, .46, 2.6); put(2.3, .08, .2, DK, 0, .22, 2.66); for (const s of [1, -1]) put(.1, .1, .4, MET, s * .6, .4, 2.38); },
   guarda: (g, P, put) => { put(1.98, .14, .32, DK, 0, .34, 2.14); for (const y of [.32, .9]) put(1.9, .08, .08, MET, 0, y, 2.42); for (const x of [-.9, -.6, -.3, 0, .3, .6, .9]) put(.06, .58, .06, MET, x, .61, 2.42, false); },
   protector: (g, P, put) => { put(1.98, .14, .32, DK, 0, .36, 2.14); put(1.6, .06, .6, SILV, 0, .26, 2.0); for (const s of [1, -1]) { for (const y of [.68, .74, .8]) put(.56, .02, .02, MET, s * .58, y, 2.27, false); for (const x of [.3, .86]) put(.02, .16, .08, MET, s * x, .74, 2.24, false); } },
   aero: (g, P, put) => { put(1.98, .14, .32, DK, 0, .36, 2.14); put(2.1, .04, .4, CARB, 0, .27, 2.25); for (const s of [1, -1]) put(.5, .22, .04, 0x101018, s * .6, .48, 2.22, false); put(.5, .16, .04, 0x101018, 0, .46, 2.22, false); },
   dientes: (g, P, put) => { put(2.04, .18, .3, SILV, 0, .36, 2.18); put(1.2, .26, .04, SILV, 0, .6, 2.22); for (let x = -.5; x <= .51; x += .125) put(.06, .2, .06, SILV, x, .6, 2.24, false); },
-  lengua: (g, P, put) => { put(1.98, .14, .32, DK, 0, .34, 2.14); put(.6, .08, .04, 0x101018, 0, .5, 2.22, false); put(.34, .04, .5, 0xf06a8a, 0, .44, 2.42); put(.04, .045, .3, 0xd84a6a, 0, .445, 2.42, false); },
-}, { pala: 'PALA QUITANIEVES', guarda: 'DEFENSA INTEGRAL', protector: 'PROTECTOR Y REJILLAS', aero: 'TOMAS GRANDES', dientes: 'PARRILLA DE DIENTES', lengua: 'LENGUA FUERA' });
+}, { pala: 'PALA QUITANIEVES', guarda: 'DEFENSA INTEGRAL', protector: 'PROTECTOR Y REJILLAS', aero: 'TOMAS GRANDES', dientes: 'PARRILLA DE DIENTES' });
 ADD('paraT', {
   enganche: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); put(.2, .12, .4, DK, 0, .34, -2.4); put(.12, .12, .12, SILV, 0, .44, -2.56, false); for (const s of [1, -1]) put(.03, .12, .03, SILV, s * .12, .28, -2.5, false); },
   cinta: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); put(.12, .06, .3, RED, -.55, .3, -2.36); put(.12, .2, .04, RED, -.55, .22, -2.5, false); },
   f1: (g, P, put) => { put(1.98, .16, .3, DK, 0, .44, -2.16); put(1.6, .06, .4, CARB, 0, .3, -2.2); for (const x of [-.5, 0, .5]) put(.05, .16, .4, CARB, x, .3, -2.2, false); put(.16, .1, .02, 0, 0, .3, -2.41, false, glowM(RED)); },
   continental: (g, P, put) => { put(2.04, .18, .3, SILV, 0, .4, -2.18); put(.7, .7, .24, P.m, 0, .86, -2.42); put(.46, .46, .25, SILV, 0, .86, -2.42, false); put(.6, .06, .3, SILV, 0, .5, -2.38); },
-  latas: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); for (const x of [-.6, -.2, .2, .6]) { put(.02, .02, .8, W, x, .32, -2.6, false); put(.12, .16, .12, SILV, x, .24, -3.02); } },
-  cola: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); put(.1, .1, .3, 0xc8a070, 0, .8, -2.34); put(.1, .32, .1, 0xc8a070, 0, 1.0, -2.46); put(.14, .14, .14, W, 0, 1.2, -2.5); },
-}, { enganche: 'BOLA DE REMOLQUE', cinta: 'CINTA DE REMOLQUE', f1: 'DIFUSOR CON LUZ', continental: 'KIT CONTINENTAL', latas: 'RECIÉN CASADOS', cola: 'COLA DE PERRO' });
+}, { enganche: 'BOLA DE REMOLQUE', cinta: 'CINTA DE REMOLQUE', f1: 'DIFUSOR CON LUZ', continental: 'KIT CONTINENTAL' });
 ADD('escape', {
   bajo: (g, P, put) => { put(.12, .12, .5, MET, -.9, .3, -.6); put(.1, .1, .02, DK, -.9, .3, -.86, false); return { ex: [[-.9, .3, -.9], [-.9, .3, -.9]] }; },
   turbo: (g, P, put) => { put(.3, .3, .3, MET, -.6, .36, -2.3); put(.22, .22, .04, DK, -.6, .36, -2.46, false); return { ex: [[-.6, .36, -2.5], [-.6, .36, -2.5]] }; },
   trapecio: (g, P, put) => { put(.7, .16, .14, MET, 0, .36, -2.28); put(.6, .08, .02, DK, 0, .36, -2.36, false); return { ex: [[.2, .36, -2.44], [-.2, .36, -2.44]] }; },
   gemelo: (g, P, put) => { for (const s of [1, -1]) { put(.14, .14, .44, SILV, s * .7, .32, -2.3); put(.1, .1, .02, DK, s * .7, .32, -2.53, false); } return { ex: [[.7, .32, -2.56], [-.7, .32, -2.56]] }; },
-  trompeta: (g, P, put) => { put(.14, .14, .4, GOLD, -.5, .42, -2.36); put(.36, .36, .08, GOLD, -.5, .48, -2.6); put(.26, .26, .02, DK, -.5, .48, -2.645, false); return { ex: [[-.5, .48, -2.66], [-.5, .48, -2.66]] }; },
-  burbujas: (g, P, put) => { put(.3, .2, .2, 0x4ac8e8, .5, .42, -2.3); for (const [x, y, z, r] of [[.5, .62, -2.5, .14], [.36, .82, -2.66, .1], [.6, .98, -2.8, .08]]) put(r, r, r, 0xd8f4ff, x, y, z, false); return { ex: [[.5, .45, -2.45], [.5, .45, -2.45]] }; },
-}, { bajo: 'LATERAL BAJO', turbo: 'TURBO GORDO', trapecio: 'TRAPECIO', gemelo: 'GEMELOS CROMADOS', trompeta: 'TROMPETA', burbujas: 'MÁQUINA DE POMPAS' });
+}, { bajo: 'LATERAL BAJO', turbo: 'TURBO GORDO', trapecio: 'TRAPECIO', gemelo: 'GEMELOS CROMADOS' });
 ADD('faldones', {
   estribos: (g, P, put) => { put(1.96, .12, 2.5, DK, 0, .36, 0); for (const s of [1, -1]) put(.3, .06, 2.2, MET, s * 1.08, .42, 0); },
   barro: (g, P, put) => { put(1.96, .12, 2.5, BR, 0, .36, 0); for (const s of [1, -1]) for (const z of [-.8, -.2, .5, 1.0]) put(.03, .1, .26, 0x5a3a24, s * .97, .46, z, false); },
   cromo: (g, P, put) => { put(1.96, .12, 2.5, DK, 0, .36, 0); for (const s of [1, -1]) put(.03, .08, 3.6, SILV, s * .99, .42, 0, false); },
-  flecos: (g, P, put) => { put(1.96, .12, 2.5, DK, 0, .36, 0); let i = 0; for (const s of [1, -1]) for (let z = -1.2; z <= 1.21; z += .2) put(.02, .14, .06, [RED, YEL, 0x4ac8e8][i++ % 3], s * .99, .26, z, false); },
-}, { estribos: 'ESTRIBOS', barro: 'CON BARRO', cromo: 'CROMADOS', flecos: 'FLECOS' });
+}, { estribos: 'ESTRIBOS', barro: 'CON BARRO', cromo: 'CROMADOS' });
 ADD('ruedas', {
   beadlock: (g, P, put, c, R) => { put(.36, .5, .5, R ?? DK, 0, 0, 0, false); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; put(.38, .04, .04, SILV, 0, Math.sin(a) * .22, Math.cos(a) * .22, false); } put(.37, .14, .14, SILV, 0, 0, 0, false); },
   grava: (g, P, put, c, R) => { put(.36, .5, .5, R ?? W, 0, 0, 0, false); spokes(put, 6, DK, [.15], .09, .375); put(.38, .1, .1, DK, 0, 0, 0, false); },
   cromo: (g, P, put, c, R) => { put(.36, .52, .52, R ?? SILV, 0, 0, 0, false); put(.37, .3, .3, 0xe8ecf0, 0, 0, 0, false); put(.38, .06, .36, GOLD, 0, 0, 0, false); put(.38, .36, .06, GOLD, 0, 0, 0, false); },
   centrolock: (g, P, put, c, R) => { put(.36, .5, .5, 0x34343e, 0, 0, 0, false); spokes(put, 10, R ?? SILV, [.1, .18], .05); put(.38, .12, .12, RED, 0, 0, 0, false); },
-  pizza: (g, P, put) => { put(.36, .56, .56, BUN, 0, 0, 0, false); put(.37, .46, .46, 0xf0c050, 0, 0, 0, false); for (const [y, z] of [[.12, .1], [-.12, .08], [.02, -.15], [-.14, -.12]]) put(.38, .1, .1, RED, 0, y, z, false); put(.375, .46, .02, 0xc88a3a, 0, 0, 0, false); },
-  ojo: (g, P, put) => { put(.36, .56, .56, W, 0, 0, 0, false); put(.37, .26, .26, 0x3a6ad8, 0, .04, .04, false); put(.38, .12, .12, DK, 0, .04, .04, false); put(.385, .05, .05, W, 0, .09, .09, false); },
-}, { beadlock: 'BEADLOCK', grava: 'DE GRAVA', cromo: 'CROMO CON HÉLICE', centrolock: 'TUERCA CENTRAL', pizza: 'PIZZA', ojo: 'OJOS' });
+}, { beadlock: 'BEADLOCK', grava: 'DE GRAVA', cromo: 'CROMO CON HÉLICE', centrolock: 'TUERCA CENTRAL' });
 ADD('vinilo', {
   lineas: (g, P, put) => { for (const s of [1, -1]) { put(.03, .03, 4.2, P.a, s * .96, .66, 0, false); put(.03, .03, 4.2, RED, s * .96, .61, 0, false); } for (const x of [-.12, .12]) put(.06, .02, 1.5, P.a, x, .97, 1.35, false); },
   damero: (g, P, put) => { for (const s of [1, -1]) for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) if ((i + j) % 2) put(.03, .12, .2, W, s * .962, .48 + j * .12, -2.0 + i * .2, false); for (const s of [1, -1]) put(.03, .36, 1.0, DK, s * .96, .6, -1.6, false); },
@@ -643,16 +576,8 @@ ADD('vinilo', {
     for (const s of [1, -1]) for (let i = 0; i < 6; i++) { const len = 1.7 - Math.abs(i - 2.5) * .34 + i * .02; put(.04 + i * .002, .06, len, FIRE[i % 3], s * .96, .42 + i * .06, 2.12 - len / 2 + i * .004, false); }
     for (let i = 0; i < 5; i++) { const len = .6 + (i % 2) * .4; put(.16, .02, len, FIRE[i % 3], -.6 + i * .3, .97, 2.08 - len / 2, false); }
   },
-  lunares: (g, P, put, c) => {
-    for (const s of [1, -1]) for (const [y, z] of [[.6, 1.8], [.48, 1.1], [.64, .4], [.5, -.3], [.62, -1.0], [.48, -1.7]]) put(.03, .16, .16, P.a, s * .96, y, z, false);
-    for (const [x, z] of [[-.5, 1.8], [.4, 1.5], [-.1, 1.1], [.5, .9], [-.6, -1.4], [.3, -1.8]]) if (z > -1 || !/pickup|camion/.test(c.cuerpo)) put(.16, .02, .16, P.a, x, .97, z, false);
-  },
-  vacas: (g, P, put) => {
-    for (const s of [1, -1]) for (const [y, z, h, d] of [[.56, 1.6, .24, .5], [.6, .3, .3, .4], [.5, -.9, .2, .6], [.62, -1.8, .2, .3]]) { put(.03, h, d, DK, s * .96, y, z, false); put(.03, h * .5, d * .5, DK, s * .96, y + h * .4, z + d * .45, false); }
-    for (const [x, z] of [[-.4, 1.6], [.4, 1.2], [0, -1.6]]) put(.4, .02, .3, DK, x, .97, z, false);
-  },
-}, { lineas: 'LÍNEAS', damero: 'DAMERO', wrc: 'WRC', camo: 'CAMUFLAJE', barro: 'BARRO', pinstripe: 'PINSTRIPE', llamas50: 'LLAMAS HOT ROD', lunares: 'LUNARES', vacas: 'VACA' });
-MODULES.extra.v.push('balizas', 'pod', 'spot', 'discoteca'); Object.assign(MODULES.extra.n, { balizas: 'BALIZAS ÁMBAR', pod: 'FAROS EN EL CAPÓ', spot: 'FOCO CROMADO', discoteca: 'BOLA DE DISCOTECA' });
+}, { lineas: 'LÍNEAS', damero: 'DAMERO', wrc: 'WRC', camo: 'CAMUFLAJE', barro: 'BARRO', pinstripe: 'PINSTRIPE', llamas50: 'LLAMAS HOT ROD' });
+MODULES.extra.v.push('balizas', 'pod', 'spot'); Object.assign(MODULES.extra.n, { balizas: 'BALIZAS ÁMBAR', pod: 'FAROS EN EL CAPÓ', spot: 'FOCO CROMADO' });
 // las listas simples pasan a { valor: null }
 for (const M of Object.values(MODULES)) if (Array.isArray(M.v)) M.v = Object.fromEntries(M.v.map(k => [k, null]));
 const TUNE_PTS = 6;
@@ -703,12 +628,11 @@ export const CLASES = {
     paraD: ['cromo', 'dientes', 'tubo', 'serie', 'labio'], paraT: ['cromo', 'continental', 'tubo', 'serie', 'ancho'], escape: ['gemelo', 'doble', 'lateral', 'zoomies', 'ovalado', 'cuadruple'], faldones: ['cromo', 'serie', 'tubos', 'bicolor', 'ninguno'],
     ruedas: ['blanca', 'cromo', 'radios', 'malla', 'tapacubos', 'cinco', 'plato', 'acero'], neumatico: ['letras', 'serie', 'bajo'], altura: ['serie', 'ras', 'rally'], extra: ['ninguna', 'spot', 'antiniebla'],
     vinilo: [...VIN, 'pinstripe', 'llamas50'] } },
-  rarezas: { label: 'RAREZAS', base: { pintura: 'rosa', acento: 'blanco', vinilo: 'lunares' }, p: {
-    cuerpo: ['furgo', 'tarta', 'cuna', 'shooting', 'pickup', 'serie'], capo: ['cuernos', 'barbacoa', 'v8', 'compresor', 'serie'], techo: ['burbuja', 'coupe', 'baca', 'alto', 'descapotable', 'targa'],
-    accesorio: ['pato', 'sombrero', 'hamburguesa', 'ovni', 'sirena', 'cono', 'helice', 'pizza', 'skate', 'surf', 'ninguno'], ventana: ANY, aleron: ['ninguno', 'sofa', 'gigante', 'cisne', 'neon', 'techo'],
-    paraD: ['bigote', 'lengua', 'kaido', 'bullbar', 'serie'], paraT: ['cola', 'latas', 'anilla', 'gancho', 'faldillas', 'serie'], escape: ['trompeta', 'burbujas', 'takeyari', 'zoomies', 'lateral', 'doble'], faldones: ['flecos', 'neon', 'ninguno', 'tubos'],
-    ruedas: ['donut', 'ojo', 'pizza', 'turbina', 'neon', 'plato', 'tacos'], neumatico: ANY, altura: ['serie', 'monster', 'ras', 'rally'], extra: ['discoteca', 'cejas', 'barra', 'ninguna'],
-    vinilo: [...VIN, 'lunares', 'vacas'] } },
+  rarezas: { label: 'RAREZAS', base: { pintura: 'auto', acento: 'auto', vinilo: 'ninguno' }, p: {   // vehículos enteros (car-oddballs.js): el CUERPO elige cuál; el resto de piezas de forma no se monta
+    cuerpo: VEH_KEYS, capo: ['serie'], techo: ['coupe'], accesorio: ['ninguno'], retro: ['ninguno'], ventana: ['ninguna'], aleron: ['ninguno'], paraD: ['serie'], paraT: ['serie'], escape: ['doble'], faldones: ['serie'],
+    pintura: ['auto', ...Object.keys(PAINTS)], techoC: ['auto'], vinilo: ['ninguno'], serLado: ['ninguna'], serCapo: ['ninguna'], serTecho: ['ninguna'], dorsal: ['ninguno'],
+    faros: ['serie'], pilotos: ['serie'], extra: ['ninguna'], neon: ['ninguno', 'bajos'], cabina: ['serie'], colgante: ['ninguno'],
+    ruedas: ['serie', 'acero', 'cromo', 'tacos', 'blanca', 'plato', 'cinco', 'turbina', 'neon'], altura: ['serie', 'monster', 'ras', 'rally'] } },
 };
 // chasis de cada clase: deforma las piezas (mismas piezas, otra silueta) con tramos lineales por eje [valor de serie, valor en la clase]
 // y: suelo 0 · bajos .35 · cintura .77 · capó .96 · cristal 1.0-1.23 · techo 1.37 | z: trasera -2.2 · cabina -1.35..0.55 · morro 2.2 | x: costado .95
@@ -718,13 +642,17 @@ const CHASIS = {
   truck: { ws: 1.22, wx: 1, wm: 1.34, x: [[0, 0], [.95, 1.02]], y: [[0, 0], [.27, .52], [.77, 1.08], [1.0, 1.34], [1.4, 1.8], [2.5, 2.9]], z: [[-2.4, -2.4], [-1.35, -1.2], [.55, .78], [2.4, 2.4]] },   // alto, ruedas enormes, cabina adelantada
   rally: { ws: .94, wx: .8, wm: 1.06, x: [[0, 0], [.95, .97]], y: [[0, 0], [.35, .46], [.77, .88], [1.0, 1.12], [1.4, 1.58], [2.5, 2.7]], z: [[-2.4, -2.05], [-1.35, -1.3], [.55, .42], [2.4, 2.1]] },   // compacto, subido, voladizos cortos
   clasico: { ws: .86, wx: .8, wm: .97, x: [[0, 0], [.95, 1.02]], y: [[0, 0], [.35, .38], [.77, .84], [1.0, 1.04], [1.4, 1.38], [2.5, 2.45]], z: [[-2.4, -2.45], [-1.35, -1.5], [.55, .05], [2.4, 2.45]] },   // largo, capó largo y techo algo bajo
-  rarezas: { ws: 1.04, wx: .85, vk: .93, wm: 1.18, x: [[0, 0], [.95, .95]], y: [[0, 0], [.35, .36], [.77, .8], [1.0, 1.1], [1.4, 1.76], [2.5, 2.9]], z: [[-2.4, -1.8], [-1.35, -1.12], [.55, .55], [2.4, 1.8]] },   // cabezón de dibujo: corto, alto y ruedas gordas
+  rarezas: { ws: 1, wx: 1, x: [[0, 0], [1, 1]], y: [[0, 0], [1, 1]], z: [[0, 0], [1, 1]] },   // sin deformar: cada vehículo se dibuja a su tamaño y lleva sus ruedas (VEH[…].ch)
 };
 const pl = K => !K ? (v => v) : v => {   // tramos lineales con extrapolación por los extremos
   let i = 0; while (i < K.length - 2 && v > K[i + 1][0]) i++;
   const [a, A] = K[i], [b, B] = K[i + 1]; return A + (v - a) * (B - A) / (b - a);
 };
-function chassis(cl) { const C = CHASIS[cl] || CHASIS.deportivo, mx = pl(C.x), my = pl(C.y), mz = pl(C.z); return { ws: C.ws, wx: C.wx || 1, wm: C.wm || C.ws, vk: C.vk || 1, mx: v => Math.sign(v) * mx(Math.abs(v)), my, mz }; }
+function chassis(cl, cuerpo) {
+  let C = CHASIS[cl] || CHASIS.deportivo; if (cl === 'rarezas' && VEH[cuerpo]) C = { ...C, ...VEH[cuerpo].ch };
+  const mx = pl(C.x), my = pl(C.y), mz = pl(C.z);
+  return { ws: C.ws, wx: C.wx || 1, wm: C.wm || C.ws * 1.2, vk: C.vk || 1, wz: C.wz, hide: C.hide, mx: v => Math.sign(v) * mx(Math.abs(v)), my, mz };
+}
 const CLS_KEYS = Object.keys(CLASES);
 // estilos de cada clase para el ALEATORIO: combinaciones con sentido (lo que no nombran queda casi siempre de serie)
 const STYLES = {
@@ -750,12 +678,7 @@ const STYLES = {
     ['MUSCLE', { cuerpo: ['muscle'], capo: ['shaker', 'v8', 'doble', 'compresor'], ruedas: ['cinco', 'radios', 'acero'], aleron: ['pato', 'ninguno'], escape: ['lateral', 'zoomies', 'doble'], vinilo: ['franjas', 'bicolor', 'ninguno'] }],
     ['HOT ROD', { cuerpo: ['muscle', 'aletas'], capo: ['v8', 'compresor'], techo: ['descapotable', 'vinilo'], vinilo: ['llamas50'], ruedas: ['cromo', 'malla'], altura: ['ras'], escape: ['lateral', 'zoomies'] }],
   ],
-  rarezas: [
-    ['COMIDA', { cuerpo: ['furgo'], accesorio: ['hamburguesa', 'pizza'], ruedas: ['pizza', 'donut'], capo: ['barbacoa'], paraD: ['bigote', 'lengua'], escape: ['trompeta'] }],
-    ['FIESTA', { cuerpo: ['tarta'], accesorio: ['sombrero', 'helice'], extra: ['discoteca'], ruedas: ['donut'], paraT: ['latas'], escape: ['burbujas'], vinilo: ['lunares'], faldones: ['flecos'] }],
-    ['BICHO', { ruedas: ['ojo'], paraD: ['lengua', 'bigote'], capo: ['cuernos'], paraT: ['cola'], vinilo: ['vacas', 'lunares'], accesorio: ['ovni', 'pato', 'sombrero'] }],
-    ['EMERGENCIAS', { cuerpo: ['furgo', 'shooting'], accesorio: ['sirena', 'cono'], paraD: ['bullbar'], vinilo: ['bicolor', 'franjas'], extra: ['barra'] }],
-  ],
+  rarezas: VEH_KEYS.map(v => [VEH[v].label, { cuerpo: [v], pintura: ['auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'rosa', 'morado', 'cian', 'oro'], ...Object.fromEntries(Object.entries(VEH[v].set).map(([k, x]) => [k, [x]])) }]),   // cada vehículo, casi siempre con su pintura
 };
 export const CLS_TAG = { deportivo: 'BAJO, DURO Y RÁPIDO', truck: 'GRANDE, ALTO Y RUIDOSO', rally: 'BARRO, GRAVA Y SALTOS', clasico: 'CROMO Y V8 DE LOS 50', rarezas: 'NI PREGUNTES' };
 // coches de fábrica: ejemplos de lo que da de sí cada clase (MIS COCHES · DE FÁBRICA)
@@ -775,9 +698,14 @@ const FACTORY = [
   ['CRUCERO 57', { clase: 'clasico', pintura: 'celeste', cuerpo: 'aletas', paraD: 'dientes', paraT: 'continental', ruedas: 'blanca', faldones: 'cromo', escape: 'gemelo', capo: 'figura', vinilo: 'pinstripe', extra: 'spot' }],
   ['HOT ROD', { clase: 'clasico', pintura: 'negro', cuerpo: 'muscle', capo: 'v8', vinilo: 'llamas50', ruedas: 'cromo', escape: 'lateral', techo: 'descapotable', paraD: 'cromo', altura: 'ras' }],
   ['FAMILIAR', { clase: 'clasico', pintura: 'verde', cuerpo: 'woodie', accesorio: 'maletero', ruedas: 'tapacubos', paraD: 'cromo', paraT: 'cromo', techo: 'vinilo' }],
-  ['CUMPLEAÑOS', { clase: 'rarezas', pintura: 'rosa', cuerpo: 'tarta', accesorio: 'sombrero', ruedas: 'donut', paraT: 'latas', escape: 'burbujas', extra: 'discoteca', vinilo: 'lunares', paraD: 'lengua' }],
-  ['COMIDA RÁPIDA', { clase: 'rarezas', pintura: 'rojo', acento: 'amarillo', cuerpo: 'furgo', accesorio: 'hamburguesa', ruedas: 'pizza', capo: 'barbacoa', paraD: 'bigote', escape: 'trompeta', vinilo: 'ninguno', banda: 'MUY RICO' }],
-  ['ABDUCIDO', { clase: 'rarezas', pintura: 'blanco', vinilo: 'vacas', cuerpo: 'cuna', accesorio: 'ovni', ruedas: 'ojo', capo: 'cuernos', aleron: 'sofa', paraT: 'cola', faldones: 'flecos', neon: 'bajos', neonC: 'verde' }],
+  ['RUTA ESCOLAR', { clase: 'rarezas', cuerpo: 'bus', ruedas: 'acero' }],
+  ['MOSTAZA', { clase: 'rarezas', cuerpo: 'perrito', ruedas: 'serie', neon: 'bajos', neonC: 'ambar' }],
+  ['ALFOMBRA ROJA', { clase: 'rarezas', cuerpo: 'limusina', ruedas: 'cromo', faroC: 'xenon', acabado: 'metal' }],
+  ['RETIRADA', { clase: 'rarezas', cuerpo: 'tanque', altura: 'serie' }],
+  ['ÚLTIMO TREN', { clase: 'rarezas', cuerpo: 'tren', ruedas: 'acero' }],
+  ['GUARDACOSTAS', { clase: 'rarezas', cuerpo: 'anfibio', ruedas: 'tacos' }],
+  ['ESCUADRÓN 5', { clase: 'rarezas', cuerpo: 'nave', faroC: 'xenon', estela: 'neon', neonC: 'cian' }],
+  ['PARQUE 3', { clase: 'rarezas', cuerpo: 'bomberos', ruedas: 'acero' }],
 ].map(([name, cfg]) => ({ name, cfg: norm(cfg) }));
 const okIn = (cl, k, v) => { const l = (CLASES[cl] || CLASES.deportivo).p[k]; return !l || l.includes(v); };
 const misfit = (cl, c) => Object.keys(CLASES[cl].p).filter(k => !okIn(cl, k, c[k])).length;
@@ -800,6 +728,7 @@ function lockOf(k, v, pr) { const L = LOCKS[k + ':' + v]; if (!L) return null; p
 export function norm(o) {
   const c = { ...DEFAULT }; if (!o || typeof o !== 'object') return c;
   for (const k of ORDER) { const M = MODULES[k]; if (M.text) { if (typeof o[k] === 'string') c[k] = clean(o[k], M.text); } else if (o[k] in M.v) c[k] = o[k]; }
+  if (o.clase in CLASES) for (const [k, v] of Object.entries(CLASES[o.clase].base)) if (!(o[k] in MODULES[k].v)) c[k] = v;   // lo que no trae: lo de serie de su clase (una rareza sin pintura sale con la de su vehículo, no naranja)
   inClass(c, o.clase in CLASES ? o.clase : nearest(c));   // coche de antes de las clases o de OG: pasa a la clase más cercana
   if (MODULES.tDer.tune && (+c.tDer) + (+c.tGir) + (+c.tTur) > TUNE_PTS) c.tDer = c.tGir = c.tTur = '2';
   return c;
@@ -829,7 +758,6 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
   const neonM = new THREE.MeshBasicMaterial({ color: 0x40e0ff, vertexColors: true });   // todo el neón del coche: game.js anima su color
   const discM = new THREE.MeshBasicMaterial({ color: 0x3a3a44 });   // discos de freno: se ponen al rojo al frenar
   const blinkM = { r: new THREE.MeshBasicMaterial({ color: 0xff2a3a }), b: new THREE.MeshBasicMaterial({ color: 0x2a6aff }), a: new THREE.MeshBasicMaterial({ color: 0xffb020 }) };
-  const spinG = new THREE.Group(); spinG.userData.dyn = true; kit.add(spinG);   // hélice del techo
   const marker = () => { const o = new THREE.Object3D(); kit.add(o); return o; };
   const tipL = marker(), tipR = marker(), exL = marker(), exR = marker();
   const wheels = [];
@@ -846,9 +774,10 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
   const R = { neonHex: 0x40e0ff, headTint: 0xffffff, tune: { drift: 1, spin: 1, turbo: 1 } };
   function build() {
     disposeBaked(baked); baked = [];   // libera las mallas fusionadas del montaje anterior (si no, cada cambio de pieza deja geometría en la GPU)
-    mods.clear(); neonG.clear(); popG.clear(); popG.position.y = 0; spinG.clear();
+    mods.clear(); neonG.clear(); popG.clear(); popG.position.y = 0;
     for (const w of wheels) { w.sp.clear(); w.cam.clear(); w.cam.add(w.sp); }
-    const base = PAINTS[cfg.pintura], fin = FIN[cfg.acabado] ? cfg.acabado : null, L = LUNAS[cfg.lunas];
+    const veh = cfg.clase === 'rarezas' ? VEH[cfg.cuerpo] : null;   // rareza: un vehículo entero en lugar de las piezas
+    const base = cfg.pintura !== 'auto' ? PAINTS[cfg.pintura] : veh ? veh.paint : PAINTS[CLASES[cfg.clase].base.pintura] || PAINTS.naranja, fin = FIN[cfg.acabado] ? cfg.acabado : null, L = LUNAS[cfg.lunas];
     let m = base.m, d = base.d; if (fin === 'carbono') { m = 0x2e2e38; d = 0x24242c; }
     if (fin) { m = lighten(m, FIN[fin].l); d = lighten(d, FIN[fin].l); }
     const P = { m, d, a: cfg.acento === 'auto' ? base.a : PAINTS[cfg.acento].m, gl: L.gl, cy: L.cy };
@@ -857,7 +786,7 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
     const paint = new Set([P.m, P.d, PR.m, PR.d]);
     R.neonHex = NEONS[cfg.neonC]; R.headTint = FAROS[cfg.faroC];
     const tv = k => +cfg[k] - 2; R.tune = { drift: 1 - .14 * tv('tDer'), spin: 1 + .07 * tv('tGir'), turbo: 1 + .15 * tv('tTur') };
-    const CH = chassis(cfg.clase);
+    const CH = chassis(cfg.clase, cfg.cuerpo);
     const warp = (w, h, dd, x, y, z) => { const x0 = CH.mx(x - w / 2), x1 = CH.mx(x + w / 2), y0 = CH.my(y - h / 2), y1 = CH.my(y + h / 2), z0 = CH.mz(z - dd / 2), z1 = CH.mz(z + dd / 2); return [x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; };
     const wpt = p => [CH.mx(p[0]), CH.my(p[1]), CH.mz(p[2])];
     const mk = g => (w0, h0, d0, c, x0, y0, z0, hull = true, mm) => {
@@ -881,85 +810,81 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
     const X = { top: { coupe: 1.37, targa: 1.38, ventilado: 1.37, baca: 1.71, burbuja: 1.41, alto: 1.57, vinilo: 1.38, fastback: 1.37 }[cfg.techo] ?? null, cab,
       my: { muscle: 1.02, rally: 1.04, cuna: .96 }[cfg.cuerpo] ?? .98, neon: R.neonHex };
     pts = {};
-    const SHAPES = ['cuerpo', 'capo', 'techo', 'accesorio', 'retro', 'ventana', 'aleron', 'paraD', 'paraT', 'escape', 'faldones', 'vinilo'];
-    for (const k of SHAPES) { const f = MODULES[k].v[cfg[k]]; if (f) Object.assign(pts, f(mods, k === 'techo' ? PR : P, put, cfg, X) || {}); }
+    const sx = cfg.cuerpo === 'muscle' ? .99 : .965;   // costado de la carrocería (serigrafías, pasos de rueda, neón)
+    if (veh) pts = veh.draw(put, P, { head, tail, glow: glowM, blink: BL });   // rareza: el vehículo trae sus luces y sus puntos de estela y turbo
+    else {
+      const SHAPES = ['cuerpo', 'capo', 'techo', 'accesorio', 'retro', 'ventana', 'aleron', 'paraD', 'paraT', 'escape', 'faldones', 'vinilo'];
+      for (const k of SHAPES) { const f = MODULES[k].v[cfg[k]]; if (f) Object.assign(pts, f(mods, k === 'techo' ? PR : P, put, cfg, X) || {}); }
 
-    if (cfg.accesorio === 'helice' && X.top != null) {   // palas en su grupo, con el eje en el buje
-      const [, , , hx, hy, hz] = warp(0, 0, 0, 0, X.top + .36, -.5); spinG.position.set(hx, hy, hz);
-      for (const [a, b] of [[1.5, .14], [.14, 1.5]]) { const [w, h, dd] = warp(a, .03, b, 0, X.top + .36, -.5); part(spinG, w, h, dd, P.a, 0, 0, 0, false); }
-    }
-    // ---- firma de la clase: siempre puesta, para reconocerla de un vistazo ----
-    switch (cfg.clase) {
-      case 'deportivo':   // tomas laterales, labio y aletas del difusor en carbono
-        for (const s of [1, -1]) { put(.04, .16, .5, 0x101018, s * .955, .58, -.85, false); for (const y of [.54, .6]) put(.05, .02, .5, CARB, s * .96, y, -.85, false); }
-        put(1.9, .04, .16, CARB, 0, .27, 2.22, false); for (const x of [-.6, -.3, .3, .6]) put(.04, .12, .3, CARB, x, .28, -2.2, false); break;
-      case 'truck':   // aletines de goma y bajos a la vista (largueros, ejes y diferenciales)
-        for (const z of [1.4, -1.4]) for (const s of [1, -1]) { put(.16, .1, 1.2, DK, s * 1.0, .82, z); for (const dz of [-.6, .6]) put(.16, .28, .1, DK, s * 1.0, .66, z + dz, false); }
-        for (const s of [1, -1]) put(.12, .12, 3.6, DK, s * .5, .28, 0, false);
-        for (const z of [1.4, -1.4]) { put(1.5, .08, .08, MET, 0, .3, z, false); put(.4, .22, .3, MET, 0, .3, z, false); } break;
-      case 'rally':   // faldillas en las cuatro ruedas y cubrecárter de aluminio
-        for (const z of [1.4, -1.4]) for (const s of [1, -1]) { put(.34, .3, .03, RED, s * .86, .3, z - .62, false); put(.3, .05, .035, W, s * .86, .38, z - .62, false); }
-        put(1.2, .04, .9, SILV, 0, .3, 1.7, false); break;
-      case 'clasico':   // moldura cromada de cintura y marcos de ventanilla
-        for (const s of [1, -1]) { put(.02, .04, 4.3, SILV, s * .965, .7, 0, false); if (cab) put(.02, .03, 1.9, SILV, s * .825, 1.235, -.4, false); }
-        put(1.0, .03, .02, SILV, 0, .62, 2.215, false); break;
-      case 'rarezas':   // ojos saltones encima del capó
-        for (const s of [1, -1]) { put(.34, .34, .12, W, s * .45, 1.12, 1.95); put(.14, .14, .04, DK, s * .45 + s * .06, 1.08, 2.02, false); put(.05, .05, .02, W, s * .45 + s * .09, 1.11, 2.045, false); } break;
-    }
-
-    // ---- serigrafías ----
-    const pal = { a: P.a, k: DK, w: W, r: RED, y: YEL, o: 0xff8a20, c: 0x4ac8e8, p: 0xf08ab8, g: 0x5ab84a, m: P.m };
-    const sx = cfg.cuerpo === 'muscle' ? .99 : .965;
-    if (cfg.serLado !== 'ninguna') {
-      const s = cfg.serLado;
-      if (s === 'tiburon') stamp(put, SPR.tiburon, pal, [0, .5, 2.215], 'x', 'y', .07);
-      else {
-        const dz = cfg.dorsal !== 'ninguno' && s !== 'ajedrez';   // con dorsal: la serigrafía, más pequeña, en la mitad delantera
-        const rows = SPR[s], px = s === 'ajedrez' ? .08 : dz ? .045 : .06, y = s === 'ajedrez' ? .46 : .56, txt = s === 'kana';
-        for (const side of [1, -1]) stamp(put, rows, pal, [side * sx, y, dz ? .3 : -.05], txt && side < 0 ? 'z' : '-z', 'y', px);
+      // ---- firma de la clase: siempre puesta, para reconocerla de un vistazo ----
+      switch (cfg.clase) {
+        case 'deportivo':   // tomas laterales, labio y aletas del difusor en carbono
+          for (const s of [1, -1]) { put(.04, .16, .5, 0x101018, s * .955, .58, -.85, false); for (const y of [.54, .6]) put(.05, .02, .5, CARB, s * .96, y, -.85, false); }
+          put(1.9, .04, .16, CARB, 0, .27, 2.22, false); for (const x of [-.6, -.3, .3, .6]) put(.04, .12, .3, CARB, x, .28, -2.2, false); break;
+        case 'truck':   // aletines de goma y bajos a la vista (largueros, ejes y diferenciales)
+          for (const z of [1.4, -1.4]) for (const s of [1, -1]) { put(.16, .1, 1.2, DK, s * 1.0, .82, z); for (const dz of [-.6, .6]) put(.16, .28, .1, DK, s * 1.0, .66, z + dz, false); }
+          for (const s of [1, -1]) put(.12, .12, 3.6, DK, s * .5, .28, 0, false);
+          for (const z of [1.4, -1.4]) { put(1.5, .08, .08, MET, 0, .3, z, false); put(.4, .22, .3, MET, 0, .3, z, false); } break;
+        case 'rally':   // faldillas en las cuatro ruedas y cubrecárter de aluminio
+          for (const z of [1.4, -1.4]) for (const s of [1, -1]) { put(.34, .3, .03, RED, s * .86, .3, z - .62, false); put(.3, .05, .035, W, s * .86, .38, z - .62, false); }
+          put(1.2, .04, .9, SILV, 0, .3, 1.7, false); break;
+        case 'clasico':   // moldura cromada de cintura y marcos de ventanilla
+          for (const s of [1, -1]) { put(.02, .04, 4.3, SILV, s * .965, .7, 0, false); if (cab) put(.02, .03, 1.9, SILV, s * .825, 1.235, -.4, false); }
+          put(1.0, .03, .02, SILV, 0, .62, 2.215, false); break;
       }
-    }
-    if (cfg.serCapo !== 'ninguna') {
-      const s = cfg.serCapo, rows = TOP[s], px = s === 'novato' ? .06 : s === 'calavera' ? .08 : .07;
-      const o = s === 'novato' ? [.55, .965, 1.85] : [0, .965, s === 'sol' ? 1.62 : 1.68];
-      stamp(put, rows, pal, o, '-x', 'z', px);
-    }
-    const num = cfg.dorsal !== 'ninguno' ? cfg.dorsal : '7';
-    if (cfg.serTecho !== 'ninguna' && X.top != null) {
-      const s = cfg.serTecho, rows = s === 'dorsal' ? roundel(num) : TOP[s];
-      stamp(put, rows, pal, [0, X.top + .01, -.5], '-x', 'z', s === 'dorsal' ? .08 : .09);
-    }
-    if (cfg.dorsal !== 'ninguno') for (const side of [1, -1]) stamp(put, roundel(cfg.dorsal), pal, [side * (sx + .005), .56, cfg.serLado !== 'ninguna' && cfg.serLado !== 'ajedrez' && cfg.serLado !== 'tiburon' ? -.56 : -.2], side > 0 ? '-z' : 'z', 'y', .045);
-    if (cfg.banda) { const rows = textRows(cfg.banda, 'w', 'k'), px = Math.min(.026, 1.5 / rows[0].length); stamp(put, rows, pal, cab ? [0, 1.14, .56] : [0, 1.13, .47], 'x', 'y', px); }
-    if (cfg.placa) { const rows = textRows(cfg.placa, 'k', 'w'); stamp(put, rows, pal, [0, .6, -2.215], '-x', 'y', Math.min(.022, .62 / rows[0].length)); }
 
-    // ---- faros, pilotos y luces extra ----
-    switch (cfg.faros) {
-      case 'redondos': for (const s of [1, -1]) for (const x of [.42, .72]) { put(.22, .22, .08, DK, s * x, .7, 2.19, false); head(.16, .16, .1, s * x, .7, 2.2); } break;
-      case 'tira': put(1.6, .1, .08, DK, 0, .76, 2.19, false); head(1.5, .05, .1, 0, .76, 2.2); break;
-      case 'angel': for (const s of [1, -1]) { const x = s * .58; put(.36, .22, .08, DK, x, .72, 2.19, false); head(.12, .1, .1, x, .72, 2.2); for (const [w, h, dx, dy] of [[.34, .03, 0, .1], [.34, .03, 0, -.1], [.03, .2, .16, 0], [.03, .2, -.16, 0]]) head(w, h, .02, x + dx, .72 + dy, 2.235); } break;
-      case 'cuadruple': for (const x of [-.72, -.35, .35, .72]) head(.16, .12, .1, x, .72, 2.2); break;
-      case 'enfado': for (const s of [1, -1]) { head(.5, .1, .1, s * .58, .72, 2.2); put(.22, .05, .12, DK, s * .42, .78, 2.21, false); put(.22, .05, .12, DK, s * .66, .8, 2.21, false); put(.14, .05, .12, DK, s * .82, .82, 2.21, false); } break;
-      case 'escamoteables': { const pp = mk(popG), ph = light(headM, popG);   // se levantan de noche (game.js mueve popG)
-        for (const s of [1, -1]) { pp(.46, .08, .36, P.m, s * .58, 1.0, 1.95); pp(.44, .16, .3, DK, s * .58, .9, 1.95, false); ph(.36, .1, .02, s * .58, .92, 2.11); } break; }
-      default: head(.5, .14, .1, .58, .74, 2.2); head(.5, .14, .1, -.58, .74, 2.2);
-    }
-    switch (cfg.pilotos) {
-      case 'redondos': put(1.7, .12, .06, DK, 0, .8, -2.2, false); for (const x of [-.68, -.35, .35, .68]) tail(.18, .16, .08, x, .8, -2.21); break;
-      case 'tira': tail(1.8, .05, .08, 0, .74, -2.21); break;
-      case 'separados': for (const s of [1, -1]) tail(.5, .16, .08, s * .6, .8, -2.21); break;
-      case 'led': put(1.76, .12, .06, DK, 0, .8, -2.2, false); for (let i = 0; i < 7; i++) tail(.18, .08, .08, -.72 + i * .24, .8, -2.21); break;
-      default: tail(1.7, .14, .08, 0, .8, -2.21);   // luz de freno: cambia de color, no se fusiona
-    }
-    switch (cfg.extra) {
-      case 'barra': if (X.top != null) { put(1.3, .1, .14, DK, 0, X.top + .08, .02); head(1.2, .06, .02, 0, X.top + .08, .1); } else { put(1.3, .1, .14, DK, 0, .44, 2.36); head(1.2, .06, .02, 0, .44, 2.44); } break;
-      case 'focos': { const y = X.top != null ? X.top + .14 : 1.04, z = X.top != null ? .12 : 2.0; for (const x of [-.54, -.18, .18, .54]) { put(.24, .22, .1, DK, x, y, z); head(.18, .16, .02, x, y, z + .06); } break; }
-      case 'antiniebla': for (const s of [1, -1]) { put(.24, .13, .06, DK, s * .6, .42, 2.3, false); put(.18, .1, .02, 0, s * .6, .42, 2.335, false, glowM(0xffd040)); } break;
-      case 'cejas': for (const s of [1, -1]) put(.5, .03, .04, 0, s * .58, .84, 2.22, false, NEON); break;
-      case 'balizas': { const y = X.top != null ? X.top : 1.0, z = X.top != null ? -.1 : 1.7; for (const s of [1, -1]) { put(.2, .06, .2, DK, s * .55, y + .03, z); put(.16, .14, .16, 0, s * .55, y + .13, z, false, BL.a); } break; }
-      case 'pod': put(1.4, .22, .16, DK, 0, 1.06, 1.98); for (const x of [-.5, -.17, .17, .5]) head(.26, .16, .02, x, 1.06, 2.07); break;
-      case 'spot': put(.1, .1, .16, SILV, -.98, 1.0, .62); put(.04, .2, .04, SILV, -.98, .86, .6, false); head(.08, .08, .02, -.98, 1.0, .71); break;
-      case 'discoteca': if (X.top != null) { const y = X.top; put(.04, .2, .04, DK, 0, y + .1, -.5, false); put(.34, .34, .34, SILV, 0, y + .37, -.5); put(.36, .06, .36, 0, 0, y + .37, -.5, false, NEON); put(.06, .36, .36, 0, 0, y + .37, -.5, false, NEON); } break;
+      // ---- serigrafías ----
+      const pal = { a: P.a, k: DK, w: W, r: RED, y: YEL, o: 0xff8a20, c: 0x4ac8e8, p: 0xf08ab8, g: 0x5ab84a, m: P.m };
+      if (cfg.serLado !== 'ninguna') {
+        const s = cfg.serLado;
+        if (s === 'tiburon') stamp(put, SPR.tiburon, pal, [0, .5, 2.215], 'x', 'y', .07);
+        else {
+          const dz = cfg.dorsal !== 'ninguno' && s !== 'ajedrez';   // con dorsal: la serigrafía, más pequeña, en la mitad delantera
+          const rows = SPR[s], px = s === 'ajedrez' ? .08 : dz ? .045 : .06, y = s === 'ajedrez' ? .46 : .56, txt = s === 'kana';
+          for (const side of [1, -1]) stamp(put, rows, pal, [side * sx, y, dz ? .3 : -.05], txt && side < 0 ? 'z' : '-z', 'y', px);
+        }
+      }
+      if (cfg.serCapo !== 'ninguna') {
+        const s = cfg.serCapo, rows = TOP[s], px = s === 'novato' ? .06 : s === 'calavera' ? .08 : .07;
+        const o = s === 'novato' ? [.55, .965, 1.85] : [0, .965, s === 'sol' ? 1.62 : 1.68];
+        stamp(put, rows, pal, o, '-x', 'z', px);
+      }
+      const num = cfg.dorsal !== 'ninguno' ? cfg.dorsal : '7';
+      if (cfg.serTecho !== 'ninguna' && X.top != null) {
+        const s = cfg.serTecho, rows = s === 'dorsal' ? roundel(num) : TOP[s];
+        stamp(put, rows, pal, [0, X.top + .01, -.5], '-x', 'z', s === 'dorsal' ? .08 : .09);
+      }
+      if (cfg.dorsal !== 'ninguno') for (const side of [1, -1]) stamp(put, roundel(cfg.dorsal), pal, [side * (sx + .005), .56, cfg.serLado !== 'ninguna' && cfg.serLado !== 'ajedrez' && cfg.serLado !== 'tiburon' ? -.56 : -.2], side > 0 ? '-z' : 'z', 'y', .045);
+      if (cfg.banda) { const rows = textRows(cfg.banda, 'w', 'k'), px = Math.min(.026, 1.5 / rows[0].length); stamp(put, rows, pal, cab ? [0, 1.14, .56] : [0, 1.13, .47], 'x', 'y', px); }
+      if (cfg.placa) { const rows = textRows(cfg.placa, 'k', 'w'); stamp(put, rows, pal, [0, .6, -2.215], '-x', 'y', Math.min(.022, .62 / rows[0].length)); }
+
+      // ---- faros, pilotos y luces extra ----
+      switch (cfg.faros) {
+        case 'redondos': for (const s of [1, -1]) for (const x of [.42, .72]) { put(.22, .22, .08, DK, s * x, .7, 2.19, false); head(.16, .16, .1, s * x, .7, 2.2); } break;
+        case 'tira': put(1.6, .1, .08, DK, 0, .76, 2.19, false); head(1.5, .05, .1, 0, .76, 2.2); break;
+        case 'angel': for (const s of [1, -1]) { const x = s * .58; put(.36, .22, .08, DK, x, .72, 2.19, false); head(.12, .1, .1, x, .72, 2.2); for (const [w, h, dx, dy] of [[.34, .03, 0, .1], [.34, .03, 0, -.1], [.03, .2, .16, 0], [.03, .2, -.16, 0]]) head(w, h, .02, x + dx, .72 + dy, 2.235); } break;
+        case 'cuadruple': for (const x of [-.72, -.35, .35, .72]) head(.16, .12, .1, x, .72, 2.2); break;
+        case 'enfado': for (const s of [1, -1]) { head(.5, .1, .1, s * .58, .72, 2.2); put(.22, .05, .12, DK, s * .42, .78, 2.21, false); put(.22, .05, .12, DK, s * .66, .8, 2.21, false); put(.14, .05, .12, DK, s * .82, .82, 2.21, false); } break;
+        case 'escamoteables': { const pp = mk(popG), ph = light(headM, popG);   // se levantan de noche (game.js mueve popG)
+          for (const s of [1, -1]) { pp(.46, .08, .36, P.m, s * .58, 1.0, 1.95); pp(.44, .16, .3, DK, s * .58, .9, 1.95, false); ph(.36, .1, .02, s * .58, .92, 2.11); } break; }
+        default: head(.5, .14, .1, .58, .74, 2.2); head(.5, .14, .1, -.58, .74, 2.2);
+      }
+      switch (cfg.pilotos) {
+        case 'redondos': put(1.7, .12, .06, DK, 0, .8, -2.2, false); for (const x of [-.68, -.35, .35, .68]) tail(.18, .16, .08, x, .8, -2.21); break;
+        case 'tira': tail(1.8, .05, .08, 0, .74, -2.21); break;
+        case 'separados': for (const s of [1, -1]) tail(.5, .16, .08, s * .6, .8, -2.21); break;
+        case 'led': put(1.76, .12, .06, DK, 0, .8, -2.2, false); for (let i = 0; i < 7; i++) tail(.18, .08, .08, -.72 + i * .24, .8, -2.21); break;
+        default: tail(1.7, .14, .08, 0, .8, -2.21);   // luz de freno: cambia de color, no se fusiona
+      }
+      switch (cfg.extra) {
+        case 'barra': if (X.top != null) { put(1.3, .1, .14, DK, 0, X.top + .08, .02); head(1.2, .06, .02, 0, X.top + .08, .1); } else { put(1.3, .1, .14, DK, 0, .44, 2.36); head(1.2, .06, .02, 0, .44, 2.44); } break;
+        case 'focos': { const y = X.top != null ? X.top + .14 : 1.04, z = X.top != null ? .12 : 2.0; for (const x of [-.54, -.18, .18, .54]) { put(.24, .22, .1, DK, x, y, z); head(.18, .16, .02, x, y, z + .06); } break; }
+        case 'antiniebla': for (const s of [1, -1]) { put(.24, .13, .06, DK, s * .6, .42, 2.3, false); put(.18, .1, .02, 0, s * .6, .42, 2.335, false, glowM(0xffd040)); } break;
+        case 'cejas': for (const s of [1, -1]) put(.5, .03, .04, 0, s * .58, .84, 2.22, false, NEON); break;
+        case 'balizas': { const y = X.top != null ? X.top : 1.0, z = X.top != null ? -.1 : 1.7; for (const s of [1, -1]) { put(.2, .06, .2, DK, s * .55, y + .03, z); put(.16, .14, .16, 0, s * .55, y + .13, z, false, BL.a); } break; }
+        case 'pod': put(1.4, .22, .16, DK, 0, 1.06, 1.98); for (const x of [-.5, -.17, .17, .5]) head(.26, .16, .02, x, 1.06, 2.07); break;
+        case 'spot': put(.1, .1, .16, SILV, -.98, 1.0, .62); put(.04, .2, .04, SILV, -.98, .86, .6, false); head(.08, .08, .02, -.98, 1.0, .71); break;
+      }
     }
     // ---- halos: uno por grupo de luces de cada lado (izquierda, centro, derecha) ----
     R.halo = { h: [], t: [], r: [] };
@@ -976,34 +901,38 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
         }
       }
     }
-    // ---- pasos de rueda: hueco oscuro en el costado alrededor de cada rueda ----
-    if (cfg.altura !== 'monster') for (const z of [1.4, -1.4]) for (const s of [1, -1]) for (const [h, d, y] of [[.3, .96, .5], [.08, .8, .69], [.06, .52, .76]]) put(.02, h, d, 0x0c0c12, s * (sx + .006), y, z, false);   // en arco
-    // ---- neón ----
-    const nz = cfg.neon;
-    if (nz === 'faldones' || nz === 'completo') { for (const s of [1, -1]) put(.06, .04, 2.6, 0, s * .9, .27, 0, false, NEON); put(1.6, .04, .06, 0, 0, .27, 1.3, false, NEON); }
-    if (nz === 'pasos' || nz === 'completo') for (const z of [1.4, -1.4]) for (const s of [1, -1]) { const x = s * (sx + .016); put(.03, .04, .84, 0, x, .76, z, false, NEON); for (const dz of [-.42, .42]) put(.03, .36, .04, 0, x, .58, z + dz, false, NEON); }
-    if ((nz === 'ventanas' || nz === 'completo') && cab) for (const s of [1, -1]) { const x = s * .825; put(.03, .03, 1.9, 0, x, .79, -.4, false, NEON); put(.03, .03, 1.9, 0, x, 1.21, -.4, false, NEON); put(.03, .42, .03, 0, x, 1.0, .53, false, NEON); put(.03, .42, .03, 0, x, 1.0, -1.33, false, NEON); }
-    if (nz === 'rejilla' || nz === 'completo') { put(1.0, .034, .02, 0, 0, .62, 2.228, false, NEON); put(1.0, .034, .02, 0, 0, .5, 2.228, false, NEON); for (const s of [1, -1]) put(.03, .15, .02, 0, s * .5, .56, 2.228, false, NEON); }
+    if (!veh) {
+      // ---- pasos de rueda: hueco oscuro en el costado alrededor de cada rueda ----
+      if (cfg.altura !== 'monster') for (const z of [1.4, -1.4]) for (const s of [1, -1]) for (const [h, d, y] of [[.3, .96, .5], [.08, .8, .69], [.06, .52, .76]]) put(.02, h, d, 0x0c0c12, s * (sx + .006), y, z, false);   // en arco
+      // ---- neón ----
+      const nz = cfg.neon;
+      if (nz === 'faldones' || nz === 'completo') { for (const s of [1, -1]) put(.06, .04, 2.6, 0, s * .9, .27, 0, false, NEON); put(1.6, .04, .06, 0, 0, .27, 1.3, false, NEON); }
+      if (nz === 'pasos' || nz === 'completo') for (const z of [1.4, -1.4]) for (const s of [1, -1]) { const x = s * (sx + .016); put(.03, .04, .84, 0, x, .76, z, false, NEON); for (const dz of [-.42, .42]) put(.03, .36, .04, 0, x, .58, z + dz, false, NEON); }
+      if ((nz === 'ventanas' || nz === 'completo') && cab) for (const s of [1, -1]) { const x = s * .825; put(.03, .03, 1.9, 0, x, .79, -.4, false, NEON); put(.03, .03, 1.9, 0, x, 1.21, -.4, false, NEON); put(.03, .42, .03, 0, x, 1.0, .53, false, NEON); put(.03, .42, .03, 0, x, 1.0, -1.33, false, NEON); }
+      if (nz === 'rejilla' || nz === 'completo') { put(1.0, .034, .02, 0, 0, .62, 2.228, false, NEON); put(1.0, .034, .02, 0, 0, .5, 2.228, false, NEON); for (const s of [1, -1]) put(.03, .15, .02, 0, s * .5, .56, 2.228, false, NEON); }
 
-    // ---- interior (se ve con lunas claras o descapotable) y detalles ----
-    const ci = cfg.cabina;
-    if (ci === 'baquets' || ci === 'completo') for (const s of [1, -1]) { put(.54, .16, .54, P.a, s * .4, .85, -.5); put(.54, .54, .16, P.a, s * .4, 1.03, -.79); put(.3, .1, .06, DK, s * .4, 1.2, -.86, false); }
-    if (ci === 'jaula' || ci === 'completo') { for (const z of [-1.1, .3]) { for (const s of [1, -1]) put(.05, .4, .05, MET, s * .7, 1.0, z, false); put(1.4, .05, .05, MET, 0, 1.2, z, false); } for (const s of [1, -1]) put(.05, .05, 1.4, MET, s * .7, 1.2, -.4, false); }
-    if (ci === 'piloto' || ci === 'completo') { put(.36, .3, .26, DK, -.4, .96, -.5); put(.26, .26, .28, P.a, -.4, 1.2, -.48); put(.2, .08, .02, 0x101018, -.4, 1.2, -.33, false); put(.28, .28, .04, DK, -.4, 1.0, -.08, false); put(.05, .05, .5, DK, -.4, .96, .18, false); }
-    switch (cfg.colgante) {
-      case 'dados': put(.02, .12, .02, DK, -.2, 1.12, .57, false); for (const [x, y] of [[-.24, 1.03], [-.15, 1.0]]) { put(.08, .08, .08, W, x, y, .58, false); put(.02, .02, .01, DK, x, y, .625, false); } break;
-      case 'muneco': put(.08, .1, .08, RED, .35, 1.1, .62, false); put(.14, .14, .14, 0xf0c8a0, .35, 1.22, .62, false); put(.04, .03, .01, DK, .35, 1.24, .695, false); break;
-      case 'ambientador': put(.02, .1, .02, DK, -.1, 1.13, .57, false); put(.1, .16, .02, 0x3a9a5a, -.1, 1.01, .58, false); put(.04, .04, .021, 0x2a7444, -.1, 1.03, .585, false); break;
+      // ---- interior (se ve con lunas claras o descapotable) y detalles ----
+      const ci = cfg.cabina;
+      if (ci === 'baquets' || ci === 'completo') for (const s of [1, -1]) { put(.54, .16, .54, P.a, s * .4, .85, -.5); put(.54, .54, .16, P.a, s * .4, 1.03, -.79); put(.3, .1, .06, DK, s * .4, 1.2, -.86, false); }
+      if (ci === 'jaula' || ci === 'completo') { for (const z of [-1.1, .3]) { for (const s of [1, -1]) put(.05, .4, .05, MET, s * .7, 1.0, z, false); put(1.4, .05, .05, MET, 0, 1.2, z, false); } for (const s of [1, -1]) put(.05, .05, 1.4, MET, s * .7, 1.2, -.4, false); }
+      if (ci === 'piloto' || ci === 'completo') { put(.36, .3, .26, DK, -.4, .96, -.5); put(.26, .26, .28, P.a, -.4, 1.2, -.48); put(.2, .08, .02, 0x101018, -.4, 1.2, -.33, false); put(.28, .28, .04, DK, -.4, 1.0, -.08, false); put(.05, .05, .5, DK, -.4, .96, .18, false); }
+      switch (cfg.colgante) {
+        case 'dados': put(.02, .12, .02, DK, -.2, 1.12, .57, false); for (const [x, y] of [[-.24, 1.03], [-.15, 1.0]]) { put(.08, .08, .08, W, x, y, .58, false); put(.02, .02, .01, DK, x, y, .625, false); } break;
+        case 'muneco': put(.08, .1, .08, RED, .35, 1.1, .62, false); put(.14, .14, .14, 0xf0c8a0, .35, 1.22, .62, false); put(.04, .03, .01, DK, .35, 1.24, .695, false); break;
+        case 'ambientador': put(.02, .1, .02, DK, -.1, 1.13, .57, false); put(.1, .16, .02, 0x3a9a5a, -.1, 1.01, .58, false); put(.04, .04, .021, 0x2a7444, -.1, 1.03, .585, false); break;
+      }
+      if (fin === 'oxido') for (const [x, y, z, w, h, dd] of [[.96, .5, 1.1, .02, .14, .3], [-.96, .62, -.7, .02, .1, .4], [.96, .66, -1.6, .02, .12, .22], [.3, .97, 1.8, .3, .02, .2], [-.4, .97, 1.2, .24, .02, .3], [-.96, .46, .6, .02, .12, .2]])
+        put(w, h, dd, 0x8a4a2a, x, y, z, false);
+
     }
-    if (fin === 'oxido') for (const [x, y, z, w, h, dd] of [[.96, .5, 1.1, .02, .14, .3], [-.96, .62, -.7, .02, .1, .4], [.96, .66, -1.6, .02, .12, .22], [.3, .97, 1.8, .3, .02, .2], [-.4, .97, 1.2, .24, .02, .3], [-.96, .46, .6, .02, .12, .2]])
-      put(w, h, dd, 0x8a4a2a, x, y, z, false);
 
     // ---- ruedas: neumático + llanta en la parte que gira; pinzas y disco en la que no ----
     const mon = cfg.altura === 'monster', ws = mon ? 1.5 * CH.wm : CH.ws, wx = mon ? 1 : CH.wx, via = { serie: .88, metida: .8, fuera: .98 }[cfg.via] * (mon ? 1 : CH.vk), camber = { serie: 0, leve: .08, fuerte: .18, extrema: .32 }[cfg.caida];
     kit.position.y = { serie: 0, ras: -.09, rally: .14, monster: .46 }[cfg.altura];
     const rimK = { bajo: 1.17, estirado: 1.1 }[cfg.neumatico] || 1, RC = cfg.llantaC === 'auto' ? null : PAINTS[cfg.llantaC].m;
     for (const w of wheels) {
-      w.piv.position.set(CH.mx(w.side * via), .36 * ws, CH.mz(w.z)); w.cam.scale.set(ws * wx, ws, ws); w.cam.rotation.z = w.side * camber;
+      w.piv.position.set(CH.mx(w.side * via), .36 * ws, CH.wz ? CH.wz[w.front ? 0 : 1] : CH.mz(w.z)); w.cam.scale.set(ws * wx, ws, ws); w.cam.rotation.z = w.side * camber;
+      if (CH.hide) continue;   // tanque (orugas) y nave (levita): sin ruedas a la vista
       const wp = (a, b, cc, col, x, y, z, hull = true, mm) => part(w.sp, a, b, cc, col, x, y, z, hull, mm);
       if (cfg.ruedas !== 'tacos') MODULES.neumatico.v[cfg.neumatico](wp);
       const rp2 = rimK === 1 ? wp : (a, b, cc, col, x, y, z, hull, mm) => wp(a, b * rimK, cc * rimK, col, x, y * rimK, z * rimK, hull, mm);
@@ -1035,7 +964,9 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
     else if (!(v in M.v) || lockOf(k, v) || !okIn(cfg.clase, k, v)) return false;
     if (M.tune) { const sum = ORDER.filter(q => MODULES[q].tune && q !== k).reduce((s, q) => s + +cfg[q], 0); if (sum + +v > TUNE_PTS) return false; }
     if (cfg[k] === v) return false;
-    cfg = { ...cfg, [k]: v }; build(); return true;
+    cfg = { ...cfg, [k]: v };
+    if (k === 'cuerpo' && cfg.clase === 'rarezas') cfg = inClass({ ...cfg, pintura: 'auto', acento: 'auto', ...VEH[v].set }, 'rarezas');   // otro vehículo: con su pintura y sus ruedas
+    build(); return true;
   }
   // aleatorio con criterio: casi siempre la pieza de serie en lo que afea, una sola serigrafía, sin tocar textos ni reglaje
   const KEEP = { techoC: .75, acento: .7, llantaC: .7, pinzaC: .5, acabado: .7, lunas: .75, neon: .6, neonModo: .6, altura: .7, caida: .7, via: .7, humo: .6, chispas: .7, llama: .7, estela: .7,
@@ -1061,8 +992,7 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
     car, tilt, inner, body, kit, wheels, tailM, headM, neonM, discM, tipL, tipR, exL, exR,
     dispose() { disposeBaked(baked); baked = []; tailM.dispose(); headM.dispose(); neonM.dispose(); discM.dispose(); for (const m of Object.values(blinkM)) m.dispose(); },
     get fx() { return CLASS_FX[cfg.clase] || CLASS_FX.deportivo; },
-    tick(t, dt) {   // hélice y luces que parpadean (sirena roja/azul alterna, balizas a destellos)
-      spinG.rotation.y += dt * 22;
+    tick(t, dt) {   // luces que parpadean (sirena roja/azul alterna, balizas a destellos)
       const ph = (t * 3) % 1, on = ph < .5; blinkM.r.color.setHex(on ? 0xff2a3a : 0x3a0a10); blinkM.b.color.setHex(on ? 0x0a1030 : 0x2a6aff);
       blinkM.a.color.setHex((t * 2.2) % 1 < .35 ? 0xffc040 : 0x4a3010);
     },
@@ -1086,7 +1016,7 @@ export const CLASS_FX = {
   truck: { k: 70, c: 5, roll: .9, bob: .012, cam: { d: 1.22, h: 1.35, l: 1.45 } },
   rally: { k: 150, c: 9, roll: .4, bob: .008, cam: { d: 1.04, h: 1.08, l: 1.1 } },
   clasico: { k: 90, c: 5.5, roll: .65, bob: 0, cam: { d: 1.06, h: .95, l: 1 } },
-  rarezas: { k: 75, c: 3.5, roll: .8, bob: .05, cam: { d: 1.08, h: 1.15, l: 1.25 } },
+  rarezas: { k: 75, c: 3.5, roll: .8, bob: .05, cam: { d: 1.22, h: 1.3, l: 1.3 } },   // vehículos largos y altos: la cámara se aleja
 };
 export function flamePal(cfg, def) { return FLAME[cfg.llama] || def; }
 
@@ -1143,8 +1073,10 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const savePresets = () => { try { localStorage.setItem('driftflip.presets', JSON.stringify(presets)); } catch {} };
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const hex = c => '#' + c.toString(16).padStart(6, '0');
-  let tab = 0, row = 0, pv = null, styleMsg = '', styleT = 0, fcl = 'all', ren = -1, cpd = -1, delAsk = -1, delT = 0, helpOn = true; const hist = [];
-  try { helpOn = localStorage.getItem('driftflip.ayudaTaller') !== '0'; } catch {}
+  let tab = 0, row = 0, pv = null, styleMsg = '', styleT = 0, fcl = 'all', ren = -1, cpd = -1, delAsk = -1, delT = 0, helpOn = false; const hist = [];
+  try { helpOn = localStorage.getItem('driftflip.ayudaTaller') === '1'; } catch {}   // plegada hasta que la abras
+  // filas de la pestaña: fuera las que la clase deja en una sola pieza (en las rarezas, casi todo lo de forma) y los textos de las rarezas
+  const rowKeys = () => { const cl = C.cfg.clase; return TABS[tab][1].filter(k => !(MODULES[k].text ? cl === 'rarezas' : (CLASES[cl].p[k]?.length ?? 2) < 2)); };
   const setTab = i => { tab = i; row = 0; sfx('click'); hooks.tab && hooks.tab(i); };   // la cámara enfoca la zona de la pestaña
   const saved = () => presets.some(p => same(p.cfg, C.cfg));
   // vista previa al pasar el ratón por ◀ ▶ o por una muestra de color: se monta sin guardar y vuelve al salir
@@ -1163,7 +1095,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const undo = () => { if (!hist.length) return; C.load(JSON.parse(hist.pop())); sfx('del'); changed(); };
   const render = () => {
     if (!pv) markTried(C.cfg);
-    const keys = TABS[tab][1], used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0);
+    const keys = rowKeys(), used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0); row = Math.max(0, Math.min(row, keys.length - 1));
     const cl = C.cfg.clase;
     if (MOB) {   // móvil: solo las clases arriba y ALEATORIO abajo (sin pestañas, MIS COCHES ni vista previa)
       el.innerHTML = '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '<button data-x="1" aria-label="CERRAR">✕</button></div>'
@@ -1182,7 +1114,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
           : `<button data-k="${k}" data-v="${v}" class="${C.cfg[k] === v ? 'on' : ''}" title="${nameOf(k, v)}" style="background:${hex(sw[v])}"></button>`).join('') + '</div></div>'; }
         const ks = Object.keys(M.v).filter(v => okIn(cl, k, v));
         return `<div class="r${s}"><span class="nm">${M.label}</span><button data-k="${k}" data-d="-1">◀</button><span class="v">${nameOf(k, C.cfg[k])}</span><button data-k="${k}" data-d="1">▶</button><span class="n">${ks.indexOf(C.cfg[k]) + 1}/${ks.length}</span></div>`;
-      }).join('')
+      }).join('') + (keys.length ? '' : '<p>ESTE VEHÍCULO NO LLEVA PIEZAS DE ESTA PESTAÑA</p>')
       + `<div class="pz"><span>PIEZAS PROBADAS DE ${CLASES[cl].label}</span><b>${triedN(cl)}/${TRY_TOTAL[cl]}</b><i style="width:${Math.round(triedN(cl) / TRY_TOTAL[cl] * 100)}%"></i></div>`
       + (keys.includes('tDer') ? `<p>PUESTA A PUNTO: ${TUNE_PTS - used} PUNTOS LIBRES · SUBIR UNO OBLIGA A BAJAR OTRO</p>` : '')
       + (keys.includes('cabina') && C.cfg.lunas !== 'claras' && C.cfg.techo !== 'descapotable' && !['serie'].includes(C.cfg.cabina) ? '<p>EL INTERIOR SE VE CON LUNAS CLARAS O DESCAPOTABLE</p>' : '')
@@ -1276,7 +1208,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     else if (d.cl) selCls(d.cl);
     else if (d.r) { push(); const st = C.random(); sfx('rnd'); changed(); if (st) { styleMsg = 'ESTILO ' + st; clearTimeout(styleT); styleT = setTimeout(() => { styleMsg = ''; render(); }, 2200); } }
     else if (d.u) undo();
-    else if (d.k) { row = Math.max(0, TABS[tab][1].indexOf(d.k)); if (d.v) apply(d.k, d.v); else if (MODULES[d.k].tune) apply(d.k, String(+C.cfg[d.k] + +d.d)); else cyc(d.k, +d.d); }
+    else if (d.k) { row = Math.max(0, rowKeys().indexOf(d.k)); if (d.v) apply(d.k, d.v); else if (MODULES[d.k].tune) apply(d.k, String(+C.cfg[d.k] + +d.d)); else cyc(d.k, +d.d); }
     render(); if (!sub.hidden) renderSub(); b.blur();
   };
   el.addEventListener('click', onClick);
@@ -1285,16 +1217,17 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     if (e.code === 'KeyG') { toggle(el.hidden || el.classList.contains('out')); return; }
     if (el.hidden) return;
     unpv();   // con el ratón encima de una muestra, el teclado cambiaba el coche de vista previa y al salir se perdía el cambio
-    const keys = TABS[tab][1], k = keys[row], M = MODULES[k];
+    const keys = rowKeys(), k = keys[row], M = MODULES[k];
     const dg = e.code.match(/^Digit([1-8])$/);
     if (e.shiftKey && (dg || e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {   // MAYÚS + 1-5 o ←→: clase
       e.preventDefault(); const i = CLS_KEYS.indexOf(C.cfg.clase), n = CLS_KEYS.length;
       const to = dg ? +dg[1] - 1 : (i + (e.code === 'ArrowLeft' ? -1 : 1) + n) % n; if (to < n) selCls(CLS_KEYS[to]);
     }
     else if (dg) setTab(+dg[1] - 1);
-    else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { e.preventDefault(); row = (row + (e.code === 'ArrowUp' ? -1 : 1) + keys.length) % keys.length; sfx('click'); }
+    else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { e.preventDefault(); if (keys.length) row = (row + (e.code === 'ArrowUp' ? -1 : 1) + keys.length) % keys.length; sfx('click'); }
     else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
       e.preventDefault(); const dir = e.code === 'ArrowLeft' ? -1 : 1;
+      if (!M) return;
       if (M.text) { el.querySelector(`input[data-t="${k}"]`)?.focus(); return; }
       if (M.tune) apply(k, String(+C.cfg[k] + dir)); else cyc(k, dir);
     }
