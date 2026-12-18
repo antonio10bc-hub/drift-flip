@@ -672,7 +672,7 @@ pools.userData.dyn = true; pools.frustumCulled = false; pools.visible = false; c
 const poolSync = () => { const m = new THREE.Matrix4(); LAMPS.forEach((o, i) => { m.makeTranslation(o.x, .08, o.z); if (o.broken) m.makeScale(0, 0, 0); pools.setMatrixAt(i, m); o._pb = o.broken; }); pools.instanceMatrix.needsUpdate = true; };
 poolSync();
 const poolStep = () => { if (pools.visible && LAMPS.some(o => o._pb !== o.broken)) poolSync(); };   // farola rota = sin charco
-let LIGHT_C = null, POP_ON = false, CITYFX = null; const _tint = new THREE.Color();   // último estilo de luces (para repintar al cambiar los faros en el taller)
+let LIGHT_C = null, POP_ON = false, CITYFX = null, DRONES = null; const _tint = new THREE.Color();   // último estilo de luces (para repintar al cambiar los faros en el taller)
 let _booted = false, _envT = performance.now() / 1000, _prevFlash = 0, _thunderT = 0;
 envTick = () => {
   const now = performance.now() / 1000, dt = Math.min(.05, Math.max(0, now - _envT)); _envT = now;
@@ -692,6 +692,7 @@ envTick = () => {
   if (cityWorld.visible && !AIR.on && !RACE.on) {
     HORIZON_CITY.update(dt, now);
     VISTAS.update(dt, now);
+    DRONES?.update(dt, camera.position);
     // niebla atmosférica adaptada a la altura: desde 108 m (Torre Apex / Sky-Rails) deja ver el skyline exterior y las montañas sin cortes bruscos
     if (LIGHT_C && !PHOTO?.fly && (!_booted || !SEL.on)) {
       const fogA = clamp(LIGHT_C.fogAmt || 0, 0, 1);
@@ -720,6 +721,7 @@ const applyLights = c => {
   const nightAmt = clamp(Math.max(night, c.lamp || 0, h / 2), 0, 1);
   TRAFFIC.setNight(nightAmt);
   if (CITYFX) CITYFX.setNight(nightAmt, night);
+  DRONES?.setNight(night);
   HORIZON_CITY.setNight(night, c);
   VISTAS.setNight(night, c);
   // niebla atmosférica ampliada para el skyline exterior y montañas (sin tocar NIEBLA ESPESA ni carreras)
@@ -2800,6 +2802,10 @@ seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, 
   sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S, waterMat: CITY.water.material, pressed });
 CITYFX = createCityFx({ world: cityWorld, fx: CITY.fx, skyBeacons, stadiumMasts: CWALL.stadiumMasts, LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), fmt, waterMat: CITY.water.material });
 if (LIGHT_C) CITYFX.setNight(clamp(Math.max(LIGHT_C.night || 0, LIGHT_C.lamp || 0, (LIGHT_C.head?.[1] || 0) / 2), 0, 1), LIGHT_C.night != null ? clamp(LIGHT_C.night, 0, 1) : (LIGHT_C.win ? 1 : 0));
+import('./drones.js').then(m => {   // espectáculo de drones sobre Hongyadong: se carga aparte y monta los coches cuando le tocan
+  DRONES = m.createDrones({ world: cityWorld, classes: Object.keys(CLASES), mkCar: cl => makeCar(part, { cfg: CLSCAR[cl] || { clase: cl, ...CLASES[cl].base }, persist: false }) });
+  if (LIGHT_C) DRONES.setNight(LIGHT_C.night != null ? clamp(LIGHT_C.night, 0, 1) : (LIGHT_C.win ? 1 : 0));
+});
 const inWater = (x, z) => MODES.active().waterAt(x, z);   // mar y canal del puerto · agua de los circuitos
 function extrasReset() { if (!EX) return; for (const s of [...EX.signs, ...AIR.signs]) if (s.broken) { s.broken = false; s.g.visible = true; } }
 seedAt('g:ex'); EX = (() => {
@@ -3227,7 +3233,7 @@ function frame(now) {
 _booted = true;
 requestAnimationFrame(frame);
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; } };
+  window.__dbg = { get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {
