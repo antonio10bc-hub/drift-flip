@@ -2,6 +2,7 @@
 // - En reposo (no elegido): anillo pintado en los vóxeles del globo + rombo de luz pequeño (beacon).
 // - Al elegirlo: la maqueta (bloque geológico en capas, monumento, mini-circuito y cochecito) se proyecta como holograma (src/holo.js).
 import * as THREE from 'three';
+import { cityModel } from './marks-city.js';
 
 const TAU = Math.PI * 2;
 // tema geológico de cada maqueta: [superficie, acento, subsuelo, roca, agua (si tiene bahía/costa/cenote)]
@@ -30,15 +31,6 @@ export function makeMarks({ bx, dyn, bake, BOX, glow, anim, TRACK }) {
 
   // ---------- monumentos icónicos ----------
   const LM = {
-    ciudad(m) {
-      for (const [x, z, w, h, c] of [[-1.2, -.5, .9, 3.4, 0x9aa0ac], [0, -.8, 1.1, 5, 0x8e96a4], [1.1, -.3, .8, 2.8, 0xd8a8b8], [-.4, .7, .8, 2, 0xe8d8b0], [.8, .8, .7, 1.5, 0xa8a49c]]) {
-        tb(m, w, h, w, c, x, h / 2, z);
-        for (let y = .6; y < h - .3; y += .6) fl(m, w + .04, .14, w + .04, 0x3a4a6a, x, y, z);
-      }
-      const ring = dyn(m, 0, 3.2, 0);
-      for (let k = 0; k < 28; k++) { const a = k / 28 * TAU, a2 = (k + 1) / 28 * TAU, Rr = 2.3; gl(ring, .16, .16, Rr * (a2 - a) + .03, 0xf2c230, Math.cos(a) * Rr, Math.sin(a * 3) * .25, Math.sin(a) * Rr, -a); }
-      bake(ring, { geo: BOX }); anim.push(t => { ring.rotation.y = t * .35; });
-    },
     costa(m) {
       for (let k = 0; k < 6; k++) tb(m, .8 - k * .05, .6, .8 - k * .05, k % 2 ? 0xd83a4a : 0xf4f4ee, -.7, .3 + k * .6, -.5);
       tb(m, .9, .5, .9, 0x3a3a46, -.7, 3.85, -.5); gl(m, .6, .4, .6, 0xfff0a0, -.7, 3.85, -.5); tb(m, .7, .3, .7, 0xd83a4a, -.7, 4.25, -.5);
@@ -91,7 +83,6 @@ export function makeMarks({ bx, dyn, bake, BOX, glow, anim, TRACK }) {
   };
 
   function trace(id, S, cb) {
-    if (id === 'ciudad') { const P = []; for (let k = 0; k < 64; k++) { const a = k / 64 * TAU, c = Math.cos(a), s = Math.sin(a); P.push([Math.sign(c) * Math.pow(Math.abs(c), .4) * S / 2, Math.sign(s) * Math.pow(Math.abs(s), .4) * S * .4]); } return P; }
     const CL = TRACK[id].CL; let mx = 1; for (const p of CL) mx = Math.max(mx, Math.abs(p.x), Math.abs(p.z));
     const P = []; for (let i = 0; i < CL.length; i += cb || 6) P.push([CL[i].x / mx * S / 2, CL[i].z / mx * S / 2]); return P;
   }
@@ -115,8 +106,10 @@ export function makeMarks({ bx, dyn, bake, BOX, glow, anim, TRACK }) {
   }
 
   // ---------- maqueta: isla flotante de columnas (contorno irregular, costa, estratos) + monumento + mini-circuito + estela ----------
+  // devuelve su tamaño para el holograma: radio de la isla y alturas de lo más hondo de la roca a lo más alto
   function site(m, id) {
     const [top, acc, subC, rock, water] = THEME[id];
+    if (id === 'ciudad') return cityModel(m, { bx, dyn, bake, BOX, glow, anim, acc });   // la ciudad entera en miniatura, el doble de grande (src/marks-city.js)
     // isla flotante de columnas: contorno irregular, costa con orilla, estratos que se estrechan hacia abajo como un trozo de tierra arrancado
     const C = .6, h = (x, z, k) => Math.sin(x * 1.7 + k) * Math.cos(z * 1.3 - k * .7) + .5 * Math.sin(x * 3.1 - z * 2.3 + k * 1.9);
     const k0 = id.length * 1.37, foam = id === 'tokio' ? 0x4a5064 : 0xf0e4bc;
@@ -174,6 +167,7 @@ export function makeMarks({ bx, dyn, bake, BOX, glow, anim, TRACK }) {
         trail[k].position.set(tx + (tx2 - tx) * te, .22, tz + (tz2 - tz) * te);
       }
     });
+    return { R: 4.55, BOT: -4.2, TOP: 7.6 };
   }
 
   return { beacon, site };

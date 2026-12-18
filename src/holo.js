@@ -55,7 +55,8 @@ const CONE_M = () => new THREE.ShaderMaterial({
 });
 
 // body: la maqueta ya fusionada (bake) · g: el grupo del sitio en el globo (y = normal) · acc: color del sitio
-export function makeHolo(body, g, acc) {
+// dims: radio de la isla y alturas de la maqueta (de lo más hondo de la roca a lo más alto), como las devuelve src/marks.js
+export function makeHolo(body, g, acc, { R = 4.55, BOT = -4.2, TOP = 7.6 } = {}) {
   const U = {
     uO: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uX: { value: new THREE.Vector3() }, uZ: { value: new THREE.Vector3() },
     uT: { value: 0 }, uRev: { value: -99 }, uA: { value: 0 },
@@ -63,9 +64,9 @@ export function makeHolo(body, g, acc) {
   };
   const M = mats(U);
   body.traverse(o => { if (o.isMesh) { o.material = M[o.material.side === THREE.BackSide ? 'hull' : o.material.isMeshBasicMaterial ? 'glow' : 'front']; o.renderOrder = 3; } });
-  const cone = new THREE.Mesh(new THREE.CylinderGeometry(3.3, .3, 1, 28, 1, true), CONE_M()); cone.visible = false; cone.renderOrder = 2; g.add(cone);
+  const S = .74;   // escala de la maqueta
+  const cone = new THREE.Mesh(new THREE.CylinderGeometry(R * S * .98, .3, 1, 28, 1, true), CONE_M()); cone.visible = false; cone.renderOrder = 2; g.add(cone);
   cone.material.uniforms.uC.value.set(acc);
-  const S = .74, BOT = -4.2, TOP = 7.6;   // escala de la maqueta y su altura (de la roca a lo más alto de los monumentos)
   let lift = 0;
   const q = new THREE.Quaternion();
   // on: elegido · t: segundos desde que se eligió · time: reloj del menú

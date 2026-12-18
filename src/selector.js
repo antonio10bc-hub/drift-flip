@@ -15,7 +15,7 @@ const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = 
 const east = I => ((I.lon + 40) % 360 + 360) % 360;
 export const ISLANDS = [
   { id: 'ciudad', lat: 30, lon: -40, name: 'CIUDAD', kana: 'シティ', play: true, pos: [-40, 0, 0], w: 50, d: 44,
-    desc: 'LA CIUDAD-SKATEPARK: PARQUE, CIUDAD, POLÍGONO Y PUERTO. BARRA INFINITA, GRÚA IMÁN, BALLENA Y EL GRAN BICHO.', stats: '49 PIEZAS · 4 ZONAS' },
+    desc: 'LA CIUDAD-SKATEPARK: PARQUE, RASCACIELOS, BARRIO HONGYADONG, JARDÍN, POLÍGONO Y PUERTO. BARRA INFINITA, MONORRAÍL, GRÚA IMÁN, BALLENA, GRAN BICHO Y DRONES.', stats: '49 PIEZAS · 4 ZONAS' },
   ...CIRCUITS.map(c => ({ id: c.id, lat: c.lat, lon: c.lon, name: c.name, kana: c.kana, play: true, w: 34, d: 34, circuit: true,
     desc: c.desc, stats: (TRACK[c.id].L / 1000).toFixed(1).replace('.', ',') + ' KM · 3 VUELTAS · 4 RIVALES' })).sort((a, b) => east(a) - east(b) || b.lat - a.lat),
 ];
@@ -43,7 +43,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     q.life = 2.4; q.vy = vy; q.s = s; parts.push(q); return q;
   }
   // ---------- el globo: la Tierra de verdad en vóxeles (src/earth.js): mares someros junto a la costa, playas, biomas, cordilleras con nieve y polos ----------
-  // La ciudad es una isla en mitad del Atlántico.
+  // La ciudad es una isla en mitad del Atlántico, el doble de grande que el anillo de un circuito.
   const D2R = Math.PI / 180, GR = 58, VS = .5;   // medio vóxel: el doble de cubos por lado que antes, superficie más lisa (la máscara de tierra es de medio grado, justo un vóxel)
   const dirOf = (lat, lon) => new THREE.Vector3(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon));
   const spots = ISLANDS.map(I => dirOf(I.lat * D2R, I.lon * D2R));
@@ -57,7 +57,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   // anillo de cada sitio pintado en los propios vóxeles del globo (se funde con el terreno); cambia de color al pasar por encima o elegirlo
   const RING = [.041, .052], CORE = .012, rings = ISLANDS.map(() => ({ cells: [], st: -1 }));
   {
-    const cellM = new Map(), v = new THREE.Vector3(), BASE_A = .06, GR2 = GR * GR, RIN2 = (GR - VS * 1.05) ** 2, nSpots = spots.length;   // solo se recorre la cáscara esférica
+    const cellM = new Map(), v = new THREE.Vector3(), BASE_A = .12, GR2 = GR * GR, RIN2 = (GR - VS * 1.05) ** 2, nSpots = spots.length;   // solo se recorre la cáscara esférica
     // celdas en la rejilla de VS (índices enteros) → color; lo que se apila encima también cae en la rejilla, así se pueden quitar las caras tapadas
     const KEY = (i, j, k) => ((i + 256) * 512 + (j + 256)) * 512 + (k + 256);
     const put = (x, y, z, c) => { const key = KEY(Math.round(x / VS), Math.round(y / VS), Math.round(z / VS)); cellM.set(key, c); return key; };
@@ -84,7 +84,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
         if (ang < .07 && up > 1) { up = 1; if (h) top = h >= 3 ? 0xf4f6fa : 0x9a8460; }   // bajo cada sitio el terreno se allana: las montañas no tapan el monumento ni su circuito
         if (site === 'ciudad' && ang > BASE_A * .9 && ang < BASE_A * 1.25) { c = 0xf0e0a8; up = 0; top = null; }   // playa de la isla
       }
-      const inRing = ang > RING[0] && ang < RING[1], inCore = ang < CORE;
+      const rs = site === 'ciudad' ? 2 : 1, inRing = ang > RING[0] * rs && ang < RING[1] * rs, inCore = ang < CORE * rs;   // en la isla de la ciudad, el anillo también al doble
       if (inRing || inCore) { up = Math.min(up, land ? 1 : 0); if (up) top = c; }
       let kTop = put(x, y, z, c);
       for (let k = 1; k <= up; k++) kTop = put(x + v.x * VS * k, y + v.y * VS * k, z + v.z * VS * k, k === up ? top : land ? 0x8a7a5a : 0xdde8f0);
@@ -165,9 +165,9 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     const Z = new THREE.Vector3(Math.sin(la) * Math.sin(lo), -Math.cos(la), Math.sin(la) * Math.cos(lo)).normalize(), X = new THREE.Vector3().crossVectors(p, Z);   // +z del sitio: hacia el sur (abajo en pantalla)
     g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, p, Z)); g.position.copy(p).multiplyScalar(GR + VS * 1.5);
     const beacon = new THREE.Group(); g.add(beacon); MRK.beacon(beacon, I.id); bake(beacon, { geo: BOX });
-    const body = new THREE.Group(); body.visible = false; g.add(body); MRK.site(body, I.id); bake(body, { geo: BOX });
-    const holo = makeHolo(body, g, THEME[I.id][1]);
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(10, 8, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 2.5; hit.userData.i = i; g.add(hit);
+    const body = new THREE.Group(); body.visible = false; g.add(body); const dims = MRK.site(body, I.id); bake(body, { geo: BOX });
+    const holo = makeHolo(body, g, THEME[I.id][1], dims), hs = Math.max(1, dims.R / 6.5);   // la ciudad, más grande: también se toca en más sitio
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(10 * hs, 8 * hs, 10 * hs), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 2.5 * hs; hit.userData.i = i; g.add(hit);
     return { I, g, beacon, body, holo, hit, popT: 0 };
   });
 
