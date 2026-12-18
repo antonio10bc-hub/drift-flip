@@ -1,15 +1,15 @@
 // Drift Flip · espectáculo de drones sobre el barrio Hongyadong (la esquina negra y roja, más allá del muro noroeste).
 // Una sola figura enorme en el cielo que cambia cada HOLD + MORPH segundos: dragón y gato (los paneles pixel-art
-// de src/led-panels/, un dron por píxel) alternando con los coches de las cinco clases del taller (puntos sacados
-// de la superficie del modelo 3D real, el de la clase que tengas guardado en el taller).
+// de src/led-panels/ inflados en 3D: más gruesos en el centro que en el borde) alternando con los coches de las cinco
+// clases del taller (la superficie del modelo 3D real en vóxeles, el de la clase que tengas guardado en el taller).
 // Todo es un único THREE.Points: el paso de una figura a otra, el vuelo en arco, el giro de los coches y la ondulación
 // del dragón los calcula el shader, así que por frame solo cambian unos uniformes (una llamada de dibujo, sin CPU).
 import * as THREE from 'three';
 import { panelGrid } from './city-led-grids.js';
 
-const N = 1600;                                  // drones
-const CX = -340, CY = 235, CZ = 340;             // centro de la figura (fuera del mapa, tras la esquina de Hongyadong)
-const FIG_H = 250, CAR_L = 270, CAR_COLS = 72;   // alto de los animales, largo de los coches (m) y drones a lo largo de un coche
+const N = 5000;                                  // drones
+const CX = -245, CY = 255, CZ = 245;             // centro de la figura: sobre la esquina del barrio Hongyadong (celda [-3,3])
+const FIG_H = 180, CAR_L = 195, CAR_COLS = 48;   // alto de los animales, largo de los coches (m) y vóxeles a lo largo de un coche
 const HOLD = 9, MORPH = 3.5;                     // segundos quieta y segundos de vuelo entre figuras
 const ANIMALS = [{ id: 1, wave: 7 }, { id: 2, skip: 'D', wave: 0 }];   // dragón (ondula) y gato de la suerte (sin el marco)
 
@@ -32,13 +32,26 @@ function animalShape({ id, skip = '', wave }) {
   if (!cells.length) return null;
   let r0 = 1e9, r1 = -1e9, c0 = 1e9, c1 = -1e9;
   for (const [c, r] of cells) { r0 = Math.min(r0, r); r1 = Math.max(r1, r); c0 = Math.min(c0, c); c1 = Math.max(c1, c); }
-  const S = FIG_H / (r1 - r0 + 1), L = Math.max(1, Math.min(3, Math.floor(N / cells.length))), rnd = rngOf(id * 977);
-  const P = [], C = [];
-  for (const [c, r, col] of cells) for (let l = 0; l < L; l++) {   // si sobran drones, capas en profundidad: la figura tiene grosor
-    P.push([(c - (c0 + c1) / 2) * S + (rnd() - .5) * .6, ((r0 + r1) / 2 - r) * S + (rnd() - .5) * .6, (l - (L - 1) / 2) * 3.2 + (rnd() - .5) * .8]);
-    C.push(col);
+  // inflado: cada píxel toma un grosor según su distancia al borde de la silueta (como un globo), y solo se
+  // ponen drones en la piel (delante, detrás y los costados); el interior queda hueco
+  const S = FIG_H / (r1 - r0 + 1), key = (c, r) => r * 64 + c, col = new Map(), dist = new Map(), q = [];
+  for (const [c, r, k] of cells) col.set(key(c, r), k);
+  for (const [c, r] of cells) if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => !col.has(key(c + dc, r + dr)))) { dist.set(key(c, r), 1); q.push([c, r]); }
+  for (let i = 0; i < q.length; i++) {
+    const [c, r] = q[i], d = dist.get(key(c, r));
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = key(c + dc, r + dr); if (col.has(n) && !dist.has(n)) { dist.set(n, d + 1); q.push([c + dc, r + dr]); } }
   }
-  return { P, C, spin: 0, osc: 0, wave };
+  const h = (c, r) => col.has(key(c, r)) ? Math.round(1.3 * Math.sqrt(dist.get(key(c, r)))) : -1, rnd = rngOf(id * 977);
+  const P = [], C = [];
+  for (const [c, r, k] of cells) {
+    const hh = h(c, r);
+    for (let z = -hh; z <= hh; z++) {
+      if (Math.abs(z) < hh && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dc, dr]) => h(c + dc, r + dr) >= Math.abs(z))) continue;   // por dentro: no se ve
+      P.push([(c - (c0 + c1) / 2) * S + (rnd() - .5) * .6, ((r0 + r1) / 2 - r) * S + (rnd() - .5) * .6, z * S + (rnd() - .5) * .6]);
+      C.push(k);
+    }
+  }
+  return { P, C, spin: 0, spd: 0, osc: .75, wave };   // se balancea de lado a lado para que se vea el volumen
 }
 
 function carShape(C3) {   // C3: coche de makeCar ya montado; se muestrea su superficie, triángulo a triángulo según su área
@@ -58,47 +71,47 @@ function carShape(C3) {   // C3: coche de makeCar ya montado; se muestrea su sup
     }
   });
   if (!tris.length) return null;
-  // muestreo denso de la superficie y perfil lateral en rejilla: cada celda toma el color de lo más cercano a ti
-  // (el lado izquierdo del coche); así se lee como un dibujo de puntos, igual que los animales, y no como una nube
-  const rnd = rngOf(tris.length * 131), M = 40000, raw = [];
+  // muestreo denso de la superficie y vóxeles: un dron en cada cubo de la rejilla que toca la carrocería, con el
+  // color de la muestra más cercana a su centro (así no se mezclan los colores de dos piezas vecinas)
+  const rnd = rngOf(tris.length * 131), M = 60000, raw = [];
   for (let i = 0; i < M; i++) {
     const u = (i + rnd()) / M * tot; let lo = 0, hi = tris.length - 1;   // estratificado: cubre todo el coche sin huecos
     while (lo < hi) { const m = (lo + hi) >> 1; if (tris[m].acc < u) lo = m + 1; else hi = m; }
     const t = tris[lo]; let s = rnd(), q = rnd(); if (s + q > 1) { s = 1 - s; q = 1 - q; }
     raw.push({ p: [0, 1, 2].map(j => t.a[j] + (t.b[j] - t.a[j]) * s + (t.c[j] - t.a[j]) * q), k: t.k });
   }
-  let z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9;
-  for (const { p } of raw) { z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
-  const cell = (z1 - z0) / CAR_COLS, cols = CAR_COLS + 1, rows = Math.floor((y1 - y0) / cell) + 1, best = new Map();
+  const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+  for (const { p } of raw) for (let j = 0; j < 3; j++) { mn[j] = Math.min(mn[j], p[j]); mx[j] = Math.max(mx[j], p[j]); }
+  const cell = (mx[2] - mn[2]) / CAR_COLS, vox = new Map();
   for (const r of raw) {
-    const key = Math.min(rows - 1, Math.floor((y1 - r.p[1]) / cell)) * cols + Math.min(cols - 1, Math.floor((r.p[2] - z0) / cell)), b = best.get(key);
-    if (!b || r.p[0] < b.p[0]) best.set(key, r);
+    const ix = [0, 1, 2].map(j => Math.floor((r.p[j] - mn[j]) / cell)), key = (ix[1] * 256 + ix[0]) * 256 + ix[2];
+    const d = ix.reduce((a, v, j) => a + ((v + .5) * cell + mn[j] - r.p[j]) ** 2, 0), b = vox.get(key);
+    if (!b || d < b.d) vox.set(key, { ix, d, k: r.k });
   }
-  const S = CAR_L / (z1 - z0), L = Math.max(1, Math.min(2, Math.floor(N / best.size))), P = [], C = [];
-  for (const [key, r] of best) {   // el contorno brilla entero y el relleno algo menos: la silueta se lee de lejos
-    const edge = [-1, 1, -cols, cols].some(d => !best.has(key + d)) || key % cols === 0 || key % cols === cols - 1, k = edge ? r.k : r.k.map(v => v * .62);
-    for (let l = 0; l < L; l++) {
-      P.push([((key % cols) - (cols - 1) / 2) * cell * S, ((rows - 1) / 2 - Math.floor(key / cols)) * cell * S * 1.15, (l - (L - 1) / 2) * 3.2]);
-      C.push(k);
-    }
+  const S = CAR_L / (mx[2] - mn[2]), mid = [0, 1, 2].map(j => ((mx[j] - mn[j]) / cell - 1) / 2), P = [], C = [];
+  for (const { ix, k } of vox.values()) {   // largo del coche a lo ancho de la figura (morro a la derecha), ancho hacia ti
+    P.push([(ix[2] - mid[2]) * cell * S, (ix[1] - mid[1]) * cell * S * 1.15, -(ix[0] - mid[0]) * cell * S]);
+    C.push(k);
   }
-  return { P, C, spin: 0, osc: .3, wave: 0 };   // de perfil, morro a la derecha, y se balancea un poco
+  return { P, C, spin: -.5, spd: .2, osc: 0, wave: 0, pitch: .62 };   // da vueltas despacio en una plataforma giratoria inclinada hacia ti (desde abajo solo se verían los bajos)
 }
 
 // ---------- shader: un dron = un punto con su posición en la figura de salida (A) y en la de llegada (B) ----------
 const VERT = `
 attribute vec3 aA, aB; attribute vec4 aCA, aCB; attribute float aR;
-uniform float uT, uTime, uWaveA, uWaveB, uSpinA, uSpinB, uOscA, uOscB, uYaw, uTilt, uVH, uSize;
+uniform float uT, uTime, uWaveA, uWaveB, uSpinA, uSpinB, uSpdA, uSpdB, uOscA, uOscB, uPitchA, uPitchB, uYaw, uTilt, uVH, uSize;
 uniform vec3 uCenter;
 varying vec4 vC; varying float vTw;
-vec3 pose(vec3 p, float wave, float spin, float osc) {
+vec3 pose(vec3 p, float wave, float spin, float spd, float osc, float pitch) {
   p.x += sin(p.y * .045 - uTime * 1.7) * wave;   // el dragón nada
-  float a = spin + sin(uTime * .32) * osc, c = cos(a), s = sin(a);
-  return vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
+  float a = spin + uTime * spd + sin(uTime * .32) * osc, c = cos(a), s = sin(a);
+  p = vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
+  c = cos(pitch); s = sin(pitch); return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);   // inclinada hacia ti: se ve el techo
 }
 void main() {
   float d = aR * .45, e = clamp((uT - d) / .55, 0., 1.); e = e * e * (3. - 2. * e);
-  vec3 p = mix(pose(aA, uWaveA, uSpinA, uOscA), pose(aB, uWaveB, uSpinB, uOscB), e);
+  vec3 p = mix(pose(aA, uWaveA, uSpinA, uSpdA, uOscA, uPitchA), pose(aB, uWaveB, uSpinB, uSpdB, uOscB, uPitchB), e);
+  float dep = clamp(.68 + p.z / 110., .38, 1.);   // lo de detrás, más apagado: se lee el volumen
   float arc = sin(3.14159 * e);
   p += vec3((aR - .5) * 40., 18. + aR * 22., 30.) * arc;                     // vuelan en arco, no en línea recta
   p.y += sin(uTime * .8 + aR * 6.28) * .5 + sin(uTime * .45) * 2.5;          // flotan
@@ -107,7 +120,7 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(p + uCenter, 1.);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = clamp(uSize * uVH * projectionMatrix[1][1] * .5 / -mv.z, 2.2, 48.);
-  vC = mix(aCA, aCB, e); vC.rgb = mix(vC.rgb, vec3(1.), arc * .35);           // en vuelo, más blancos
+  vC = mix(aCA, aCB, e); vC.rgb = mix(vC.rgb * dep, vec3(1.), arc * .35);           // en vuelo, más blancos
   vTw = .85 + .15 * sin(uTime * 7. + aR * 61.);
 }`;
 const FRAG = `
@@ -125,17 +138,20 @@ export function createDrones({ world, mkCar, classes }) {
   const geo = new THREE.BufferGeometry();
   const aA = new Float32Array(N * 3), aB = new Float32Array(N * 3), aCA = new Float32Array(N * 4), aCB = new Float32Array(N * 4), aR = new Float32Array(N);
   const rnd = rngOf(4242);
-  for (let i = 0; i < N; i++) {   // salida: rejilla plana en el suelo de la figura, apagada
-    aR[i] = rnd();
-    const c = i % 40, r = i / 40 | 0;
-    aB[i * 3] = (c - 19.5) * 4; aB[i * 3 + 1] = -FIG_H * .55; aB[i * 3 + 2] = (r - 19.5) * 4;
-    aCB.set([1, 1, 1, 0], i * 4);
+  for (let i = 0; i < N; i++) aR[i] = rnd();
+  function launch() {   // salida: rejilla plana bajo la figura, apagada (de aquí despegan al hacerse de noche)
+    for (let i = 0; i < N; i++) {
+      const c = i % 70, r = i / 70 | 0;
+      aB[i * 3] = (c - 34.5) * 4; aB[i * 3 + 1] = -FIG_H * .55; aB[i * 3 + 2] = (r - 35.5) * 4;
+      aCB.set([1, 1, 1, 0], i * 4);
+    }
   }
+  launch();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));   // sin uso: la posición sale de aA/aB
   for (const [k, a, n] of [['aA', aA, 3], ['aB', aB, 3], ['aCA', aCA, 4], ['aCB', aCB, 4], ['aR', aR, 1]]) geo.setAttribute(k, new THREE.BufferAttribute(a, n));
   const U = {
-    uT: { value: 1 }, uTime: { value: 0 }, uWaveA: { value: 0 }, uWaveB: { value: 0 }, uSpinA: { value: 0 }, uSpinB: { value: 0 }, uOscA: { value: 0 }, uOscB: { value: 0 },
-    uYaw: { value: 0 }, uTilt: { value: 0 }, uVH: { value: 720 }, uSize: { value: 4.2 }, uNight: { value: 0 }, uCenter: { value: new THREE.Vector3(CX, CY, CZ) },
+    uT: { value: 1 }, uTime: { value: 0 }, uWaveA: { value: 0 }, uWaveB: { value: 0 }, uSpinA: { value: 0 }, uSpinB: { value: 0 }, uSpdA: { value: 0 }, uSpdB: { value: 0 }, uPitchA: { value: 0 }, uPitchB: { value: 0 }, uOscA: { value: 0 }, uOscB: { value: 0 },
+    uYaw: { value: 0 }, uTilt: { value: 0 }, uVH: { value: 720 }, uSize: { value: 3.1 }, uNight: { value: 0 }, uCenter: { value: new THREE.Vector3(CX, CY, CZ) },
   };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: false });
   const pts = new THREE.Points(geo, mat);
@@ -158,7 +174,7 @@ export function createDrones({ world, mkCar, classes }) {
   }
   function setTarget(s) {   // la llegada actual pasa a ser la salida, y la figura nueva es la llegada
     aA.set(aB); aCA.set(aCB);
-    U.uWaveA.value = U.uWaveB.value; U.uSpinA.value = U.uSpinB.value; U.uOscA.value = U.uOscB.value;
+    U.uWaveA.value = U.uWaveB.value; U.uSpinA.value = U.uSpinB.value; U.uSpdA.value = U.uSpdB.value; U.uPitchA.value = U.uPitchB.value; U.uOscA.value = U.uOscB.value;
     const order = s.P.map((p, i) => i).sort((a, b) => s.P[b][1] - s.P[a][1] || s.P[a][0] - s.P[b][0]);   // de arriba abajo: cada dron vuela a la misma altura relativa
     const k = order.length;
     for (let i = 0; i < N; i++) {
@@ -166,13 +182,14 @@ export function createDrones({ world, mkCar, classes }) {
       aB[i * 3] = p[0] + (on ? 0 : (aR[i] - .5) * 3); aB[i * 3 + 1] = p[1]; aB[i * 3 + 2] = p[2] + (on ? 0 : (aR[i] - .5) * 3);
       aCB[i * 4] = c[0]; aCB[i * 4 + 1] = c[1]; aCB[i * 4 + 2] = c[2]; aCB[i * 4 + 3] = on ? 1 : 0;   // los que sobran se apagan
     }
-    U.uWaveB.value = s.wave; U.uSpinB.value = s.spin; U.uOscB.value = s.osc;
+    U.uWaveB.value = s.wave; U.uSpinB.value = s.spin; U.uSpdB.value = s.spd; U.uPitchB.value = s.pitch || 0; U.uOscB.value = s.osc;
     for (const k of ['aA', 'aB', 'aCA', 'aCB']) geo.attributes[k].needsUpdate = true;
     U.uT.value = 0;
   }
 
   let k = -1, tNext = 1.5, clock = 0, yaw = null;
   function update(dt, cam) {
+    if (!root.visible) return;   // de día no hay espectáculo: ni se dibuja ni se calcula
     clock += dt; U.uTime.value = clock;
     if (clock >= tNext) {
       let s = null; for (let n = 0; n < 4 && !s; n++) s = shape(seq(++k));   // una figura que no se pueda montar se salta
@@ -186,5 +203,15 @@ export function createDrones({ world, mkCar, classes }) {
     U.uYaw.value = yaw;
     U.uTilt.value = Math.max(-1, Math.min(1, Math.atan2(CY - cam.y, Math.hypot(dx, dz)))) * .7;
   }
-  return { update, setNight: k => { U.uNight.value = Math.max(0, Math.min(1, k)); }, root };
+  function setNight(n) {   // solo de noche, con el mismo umbral que las pantallas LED (city-led.js)
+    const on = n > .42;
+    if (on && !root.visible) {   // al hacerse de noche despegan otra vez desde el suelo
+      launch(); U.uWaveB.value = U.uSpinB.value = U.uSpdB.value = U.uOscB.value = U.uPitchB.value = 0; U.uT.value = 1;
+      for (const a of ['aB', 'aCB']) geo.attributes[a].needsUpdate = true;
+      tNext = clock + 1.5;
+    }
+    root.visible = on; U.uNight.value = Math.max(0, Math.min(1, (n - .42) / .58));
+  }
+  root.visible = false;
+  return { update, setNight, root };
 }
