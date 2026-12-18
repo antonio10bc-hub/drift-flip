@@ -32,6 +32,16 @@ La idea de fondo: **el coche es un skate y la ciudad es un skatepark.** Cada cos
 2. **Parque en el centro, zonas temáticas alrededor.** Las celdas que no forman parte de ningún circuito apuntan hacia la vecina del circuito más cercana (`spurs`), así que nunca hay piezas muertas.
 3. **Los elementos únicos son únicos:** solo hay un half pipe, una barra infinita y un jefe. Si algo es especial, no se copia en otra parte del mapa: se crea otra cosa especial.
 4. **Rascacielos singulares** ([src/city-towers.js](src/city-towers.js)): uno de cada diseño y ninguno más alto que la Apex (helipuerto a 108 m, corona del ascensor a ~130 m). Cada uno sustituye al genérico de su celda **ocupando su turno del reparto** (`ROT`), así no cambia ninguna otra celda; va medido a mano a K = 1, sin desplazamiento, y su celda no recibe relleno de skyline (`skipSky`). Abajo juega como cualquier pieza de la ciudad (paredes de wallride, terrazas a media altura, barras de bajada hacia la salida); lo alto es skyline.
+
+   | Celda | Torre | Altura | Juego |
+   |---|---|---|---|
+   | [-3,0] | Torre X (riostras blancas en X) | 98 m | Dos barras en arco por el giro, por dentro o por fuera |
+   | [-3,-2] | Torre inclinada (tejado de cristal en gradas) | 84 m | Rampa de cristal a la terraza de 7 m: salto sobre la curva o barra de bajada |
+   | [1,3] | Torre escalonada (dos antenas rojas) | 90 m | Tres terrazas en escalera (2, 4 y 6 m), salto a la salida y pared de giro |
+   | [0,-2] | Torre art déco (hueco rojo escalonado) | 92 m | La calle la atraviesa por un pórtico, con barras en las dos paredes |
+   | [2,1] | Torres gemelas (pasarela alta y helipuerto) | 80 y 64 m | Se pasa bajo la pasarela baja; dos terrazas paralelas con barra de bajada |
+
+   Si una torre nueva ocupa azoteas por las que pasaba un circuito de Sky-Rails, ese circuito se recalcula solo sobre las azoteas nuevas.
 5. **Urbanización Jardín** (celdas [3,-1], [2,-1], [2,0] y [3,0]): barrio residencial con la torre de bloques apilados y la torre retorcida de cerezos, más genéricos. Su juego: terrazas jardín con barra de bajada, voladizos por debajo de los que se pasa, salto sobre la piscina y cerezos y maceteros rompibles.
 
 ## 3. Circuitos: entrada → salida

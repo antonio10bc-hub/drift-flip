@@ -267,7 +267,261 @@ export function createTowers(ctx, cq) {
     } },
   };
 
+  // =================== RASCACIELOS SINGULARES (uno de cada) ===================
+  // pared de giro (roja y blanca, flechas amarillas): te gira 90° hacia +x local, hacia donde sigue la pieza
+  function turnWall(x, z, w, d, y0, h) {
+    solid(w, h, d, 0xd83a4a, x, z, y0, true, false);
+    const b = boxes.at(-1), [ax, az] = W(0, 0), [bx, bz] = W(1, 0); b.turn = [Math.round(bx - ax), Math.round(bz - az)];
+    for (const y of [y0 + h * .3, y0 + h * .7]) decoR(w + .1, .5, d + .1, 0xf4f4e8, x, y, z, 0, false);
+    for (const c of [-w / 4, w / 4]) for (let k = -2; k <= 2; k++) decoR(.6, .6, .2, 0xf2c230, x + c - Math.abs(k) * .45, y0 + h / 2 + k * .45, z - d / 2 - .1, 0, false, true);
+  }
+  // barra en arco (sube a media curva y baja): sigue el giro a radio r
+  const archRail = (r, hMid = 3.6) => rail([...arc(32, -32, r, Math.PI * .97, Math.PI * .75, 1.2, hMid, 8), ...arc(32, -32, r, Math.PI * .75, Math.PI * .53, hMid, 1.2, 8).slice(1)]);
+  // aspa escalonada en píxeles sobre una cara (como las riostras en X de la torre)
+  function xFace(cx, cz, w, d, y0, y1, col, step = 1.9) {
+    const H = y1 - y0, n = Math.max(6, Math.round(H / step));
+    for (const [fu, fv, L, ax] of [[0, d / 2, w, 1], [0, -d / 2, w, 1], [w / 2, 0, d, 0], [-w / 2, 0, d, 0]]) {
+      const Le = L - 1.6, bw = Le / n + .55, bh = H / n + .55;
+      for (let k = 0; k < n; k++) {
+        const t = (k + .5) / n, u = (t - .5) * Le, y = y0 + t * H;
+        for (const s of [1, -1]) {
+          const px = ax ? cx + s * u : cx + fu + Math.sign(fu) * .22, pz = ax ? cz + fv + Math.sign(fv) * .22 : cz + s * u;
+          decoR(ax ? bw : .42, bh, ax ? .42 : bw, col, px, y, pz, 0, false);
+        }
+      }
+    }
+  }
+  // marco de cantos (pilares de esquina y vigas de borde) de un volumen
+  function edgeFrame(cx, cz, w, d, y0, y1, col, t = 1.1) {
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) decoR(t, y1 - y0, t, col, cx + sx * (w / 2 - t / 2 + .25), (y0 + y1) / 2, cz + sz * (d / 2 - t / 2 + .25), 0, false);
+    for (const y of [y0 + .5, y1 - .5]) decoR(w + .55, 1, d + .55, col, cx, y, cz, 0, false);
+  }
+
+  // --- Torre X: tres cuerpos de vidrio azul petróleo con riostras blancas en X y corona abierta (98 m) ---
+  function xTower(cx, cz, R) {
+    const TEAL = 0x2c627c, LINE = 0x4b8ea8, WHITE = 0xf2f4f6;
+    const tiers = [[24, 0, 42], [20, 42, 72], [16, 72, 92]];
+    for (const [S, y0, y1] of tiers) {
+      block(cx, cz, S, S, y0, y1, TEAL, { glass: LINE, mull: 0x3c7a94, fl: 3.5, band: .16, col: 3, lit: .12, R, skip: y0 ? 0 : 4.5 });
+      edgeFrame(cx, cz, S, S, y0, y1, WHITE);
+      xFace(cx, cz, S, S, y0 + 1, y1 - 1, WHITE);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) decoR(.8, .8, .8, 0xe8b440, cx + sx * (S / 2 + .2), y1 + .3, cz + sz * (S / 2 + .2), 0, false, true);   // remates dorados
+      if (y0 > 0) for (const s of [-1, 1]) {                                                                   // lucernarios en el retranqueo
+        decoR(S * .45, 1.4, 2.2, 0xa8e0f4, cx, y0 + .7, cz + s * (S / 2 + 2.6), 0, true);
+        decoR(2.2, 1.4, S * .45, 0xa8e0f4, cx + s * (S / 2 + 2.6), y0 + .7, cz, 0, true);
+      }
+    }
+    // vestíbulo: marquesinas blancas en las cuatro caras
+    for (const s of [-1, 1]) { decoR(7, .6, 2.6, WHITE, cx, 4.2, cz + s * 13.2, 0, true); decoR(2.6, .6, 7, WHITE, cx + s * 13.2, 4.2, cz, 0, true); }
+    // corona abierta (92..98 m): pilares, anillos y caja de vidrio dentro
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) decoR(1, 6, 1, WHITE, cx + sx * 7.5, 95, cz + sz * 7.5, 0, true);
+    for (const y of [95, 97.6]) { for (const s of [-1, 1]) { decoR(16, .8, 1, WHITE, cx, y, cz + s * 7.5, 0, false); decoR(1, .8, 16, WHITE, cx + s * 7.5, y, cz, 0, false); } }
+    for (const s of [-1, 1]) for (const k of [-2.5, 2.5]) { decoR(.5, 6, .5, WHITE, cx + k, 95, cz + s * 7.5, 0, false); decoR(.5, 6, .5, WHITE, cx + s * 7.5, 95, cz + k, 0, false); }
+    decoR(6, 2.6, 6, 0xa8e0f4, cx, 93.3, cz, 0, true); wb(5.6, 2, 5.6, 0xd8f4ff, cx, 93.3, cz);
+    antenna(cx + 2.5, 92, cz - 2.5, 11, .45);
+  }
+
+  // --- Torre inclinada: azul marino con tejado de cristal escalonado hacia la calle, mirador y letrero amarillo (84 m) ---
+  function slantTower(cx, cz, w, d, R) {
+    const NAVY = 0x2a4c7c, WH = 0xeef0f2;
+    block(cx, cz, w + 2, d + 2, 0, 6, WH, { glass: 0x24426e, mull: 0xd8dce4, fl: 6, band: .7, col: 3, lit: .3, R });
+    block(cx, cz, w, d, 6, 66, WH, { glass: NAVY, mull: 0x1e3a62, fl: 3.6, band: .84, col: 2, lit: .2, R });
+    // tejado: escalones de cristal que suben de la cara de la calle (z-) a la trasera (z+)
+    const N = 7, sh = 2.4;
+    for (let i = 0; i < N; i++) {
+      const dd = d - i * d / N, zc = cz + d / 2 - dd / 2, y = 66 + i * sh;
+      decoR(w, sh, dd, i % 2 ? 0x3a6aa4 : 0x4476b0, cx, y + sh / 2, zc, 0, true);
+      decoR(w + .3, .35, .5, WH, cx, y + sh - .1, cz - d / 2 + i * d / N + .2, 0, false);               // canto blanco de cada escalón
+      if (i < N - 1) for (const s of [-1, 1]) decoR(.4, sh, dd, WH, cx + s * (w / 2 + .1), y + sh / 2, zc, 0, false);
+    }
+    const yT = 66 + N * sh, dT = d / N;
+    decoR(w + .4, .6, dT + .4, WH, cx, yT + .3, cz + d / 2 - dT / 2, 0, true);
+    for (const k of [-1, 1]) {                                                                                 // antenas parabólicas
+      decoR(.6, 1.6, .6, 0xc8ccd2, cx + k * 4, yT + 1.4, cz + d / 2 - 1.4, 0, false);
+      decoR(2.6, 2.6, .5, 0xf0f0ee, cx + k * 4, yT + 3, cz + d / 2 - 1.6, .3 * k, true);
+    }
+    antenna(cx - w / 2 + 2, yT + .6, cz + d / 2 - 1.2, 6, .4);
+    // mirador de vidrio en voladizo en la esquina de la calle (y = 34..40 m)
+    const mx = cx + w / 2 - 3, mz = cz - d / 2 + 2.5;
+    decoR(7, 6, 6, 0x9ae8f2, mx + .9, 37, mz - .9, 0, true);
+    decoR(7.4, .5, 6.4, 0x3a4250, mx + .9, 40.2, mz - .9, 0, false); decoR(7.4, .5, 6.4, 0x3a4250, mx + .9, 33.8, mz - .9, 0, false);
+    wb(6.6, 5, 5.6, 0xc8f8ff, mx + .9, 37, mz - .9);
+    // letrero amarillo luminoso en la fachada de la calle
+    decoR(6, 1.6, .5, 0xf2d230, cx + w / 4, 58, cz - d / 2 - .3, 0, false, true); wb(6.2, 1.8, .4, 0xfff070, cx + w / 4, 58, cz - d / 2 - .35);
+  }
+
+  // --- Torre escalonada: tres cuerpos con pilastras, corona en gradas y dos antenas rojas (90 m) ---
+  function stepTower(cx, cz, R) {
+    const BODY = 0xe8e6ee, GL = 0xb4cce6, PIER = 0xf4f2f6;
+    block(cx, cz, 24, 24, 0, 36, BODY, { glass: GL, mull: PIER, piers: PIER, fl: 3.6, band: .6, col: 2.4, lit: .25, R, skip: 4.4 });
+    decoR(24.6, 4.4, 24.6, 0xb8d0ea, cx, 2.2, cz, 0, false);                                                  // planta baja acristalada
+    decoR(25, .8, 25, PIER, cx, 4.6, cz, 0, false);
+    const c2x = cx - 2, c2z = cz + 2;
+    block(c2x, c2z, 18, 18, 36, 64, BODY, { glass: GL, mull: PIER, piers: PIER, fl: 3.6, band: .6, col: 2.2, lit: .25, R });
+    decoR(18.8, .8, 18.8, PIER, c2x, 64.2, c2z, 0, false); decoR(24.8, .8, 24.8, PIER, cx, 36.2, cz, 0, false);
+    const c3x = cx - 3, c3z = cz + 3;
+    block(c3x, c3z, 12, 12, 64, 84, BODY, { glass: GL, mull: PIER, piers: PIER, fl: 3.6, band: .6, col: 2, lit: .3, R });
+    decoR(10, 3, 10, PIER, c3x, 85.5, c3z, 0, true); decoR(7, 2.4, 7, PIER, c3x, 88.2, c3z, 0, true);          // corona en gradas
+    for (const [k, h] of [[-1.6, 10], [1.8, 7]]) {
+      decoR(1, 3, 1, 0x8a8e98, c3x + k, 90.9, c3z, 0, false);
+      decoR(.4, h, .4, 0xd8dce4, c3x + k, 92.4 + h / 2, c3z, 0, false);
+      for (let y = 93; y < 92 + h; y += 2.4) decoR(.6, .5, .6, 0xd83a3a, c3x + k, y, c3z, 0, false, true);
+      const [X, Z] = W(c3x + k, c3z); fx.beacons.push([X, 92.6 + h, Z]);
+    }
+    // tira de neón cian vertical en la arista del segundo cuerpo
+    decoR(.7, 20, .7, 0x38e8ff, c2x + 9.3, 50, c2z - 9.3, 0, false, true); wb(.8, 20, .8, 0x70f4ff, c2x + 9.4, 50, c2z - 9.4);
+  }
+
+  // --- Torre art déco: fuste blanco con el hueco escalonado rojo y la calle que la atraviesa por un pórtico (92 m) ---
+  function decoTower(R) {
+    const BODY = 0xe4e6f0, PIER = 0xf2f2f8, GL = 0xbac6e2, RED = 0xe0503a, zc = 5, D = 22;
+    const fo = { glass: GL, mull: PIER, piers: PIER, fl: 3.6, band: .55, col: 2, lit: .25, R };
+    block(-10, zc, 8, D, 0, 84, BODY, fo); block(10, zc, 8, D, 0, 84, BODY, fo);                             // alas (paredes del pórtico)
+    block(0, zc, 12, D, 10, 44, BODY, fo);                                                                    // sobre el pórtico (losa a 10 m)
+    block(0, zc, 12, D, 64, 84, BODY, fo);                                                                    // sobre el hueco
+    // gradas del hueco (rellenan las esquinas del arco escalonado)
+    for (const [hw, y0, y1] of [[5, 58, 60], [4, 60, 62], [2, 62, 64]]) for (const s of [-1, 1]) decoR(6 - hw, y1 - y0, D, BODY, s * (hw + (6 - hw) / 2), (y0 + y1) / 2, zc, 0, false);
+    // contrafuertes laterales escalonados y zócalo en gradas
+    for (const s of [-1, 1]) {
+      solid(3, 52, 16, PIER, s * 15.5, zc, 0, true, true); top();
+      decoR(3.2, 6, 12, PIER, s * 15.5, 55, zc, 0, true);
+      solid(5, 8, 26, BODY, s * 19.5, zc, 0, true, true); top();
+      solid(4, 4, 28, PIER, s * 24, zc, 0, true, true); top();
+      for (const y of [2.2, 6.2]) decoR(5.2, 1.2, 26.2, GL, s * 19.5, y, zc, 0, false);
+    }
+    // corona: retranqueo con pretil, linterna y dos antenas con baliza roja
+    decoR(22, 4, 16, BODY, 0, 86, zc, 0, true); decoR(22.6, .6, 16.6, PIER, 0, 88.2, zc, 0, false);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) decoR(.6, 1.2, .6, 0xe04040, sx * 11, 89, zc + sz * 8, 0, false, true);
+    decoR(10, 4, 8, BODY, 0, 90, zc, 0, true);
+    for (const k of [-2.5, 2.5]) antenna(k, 92, zc, 9, .45);
+    // marcos rojos escalonados (pórtico y hueco) en las dos fachadas
+    const frame = (zf, yb, yr, steps, base = true) => {
+      const T = .7, pts = [[6, yr], ...steps];
+      for (const s of [-1, 1]) decoR(T, yr - yb, T, RED, s * 6.3, (yb + yr) / 2, zf, 0, false);
+      let [hw0, y0] = pts[0];
+      for (let i = 1; i < pts.length; i++) {
+        const [hw, y] = pts[i];
+        for (const s of [-1, 1]) { decoR(T, y - y0 + T, T, RED, s * (hw0 + .3), (y0 + y) / 2, zf, 0, false); decoR(hw0 - hw + T, T, T, RED, s * ((hw0 + hw) / 2 + .3), y, zf, 0, false); }
+        hw0 = hw; y0 = y;
+      }
+      decoR(hw0 * 2 + T, T, T, RED, 0, y0 + .3, zf, 0, false);
+      if (base) decoR(12.6, T, T, RED, 0, yb - .3, zf, 0, false);
+    };
+    for (const zf of [zc - D / 2 - .4, zc + D / 2 + .4]) {
+      frame(zf, 44, 58, [[5, 60], [4, 62], [2, 64]]);
+      frame(zf, .3, 7, [[5, 8.2], [3.5, 9.4]], false);
+    }
+    // techo del pórtico iluminado
+    for (let z = -4; z <= 14; z += 4.5) { decoR(10, .2, 1.2, 0xfff4d8, 0, 9.85, z, 0, false, true); }
+  }
+
+  // --- Torres gemelas: piedra y vidrio turquesa, pasarela alta con franja roja y helipuerto (80 y 64 m) ---
+  function twinTower(cx, cz, w, d, yTop, R, heli) {
+    const STONE = 0xd6cdbd, GL = 0x34b0d6, PIL = 0xc8bfae;
+    const fo = { glass: GL, mull: PIL, fl: 3.2, band: .5, col: 2.6, lit: .25, R };
+    const yMid = Math.round(yTop * .62);
+    block(cx, cz, w, d, 8, yMid, STONE, fo);
+    for (const sx of [-1, 1]) decoR(1.6, yMid - 8, d + .6, PIL, cx + sx * (w / 2 + .1), (yMid + 8) / 2, cz, 0, false);   // pilastras laterales
+    block(cx, cz, w - 2, d - 3, yMid, yTop, STONE, { ...fo, col: 2.4 });
+    for (let y = 11; y < yTop; y += 3.2) decoR((y < yMid ? w : w - 2) + 1.2, .5, (y < yMid ? d : d - 3) + 1.2, STONE, cx, y + 1.3, cz, 0, false);   // cornisas corridas
+    decoR(w - .6, .8, d - 2.6, PIL, cx, yTop + .4, cz, 0, true);
+    if (heli) {
+      decoR(w - 2.4, .5, w - 2.4, 0x2a2e38, cx, yTop + 1, cz, 0, true);
+      decoR(w - 3.6, .1, w - 3.6, 0xf4f4f0, cx, yTop + 1.28, cz, 0, false);
+      decoR(w - 4.4, .12, w - 4.4, 0x2a2e38, cx, yTop + 1.32, cz, 0, false);
+      for (const s of [-1, 1]) decoR(.9, .14, 4.4, 0xf4f4f0, cx + s * 1.4, yTop + 1.36, cz, 0, false);
+      decoR(2.8, .14, .8, 0xf4f4f0, cx, yTop + 1.36, cz, 0, false);
+      const [X, Z] = W(cx, cz); fx.beacons.push([X, yTop + 2, Z]);
+    } else {
+      for (const k of [-2, 2]) { decoR(3, 3.4, 3, 0xc4beb2, cx + k, yTop + 2.5, cz + 2, 0, true); decoR(3.4, .6, 3.4, 0x9a948a, cx + k, yTop + 4.4, cz + 2, 0, false); }
+      antenna(cx - 3, yTop + .8, cz - 4, 5, .35);
+    }
+  }
+  // podio oscuro de las gemelas con portones de garaje
+  function twinPodium(cx, cz, w, d, h, R) {
+    block(cx, cz, w, d, 0, h, 0x3c4048, { glass: 0x5a7a9a, mull: 0x2c3036, fl: 4, band: .35, col: 3, lit: .3, R });
+    decoR(w + .4, .6, d + .4, 0x4c5058, cx, h - .3, cz, 0, false);
+  }
+
+  const S1 = {
+    // [-3,0] Torre X: dos barras en arco que siguen el giro (por dentro o por fuera), con riostras en X de soporte
+    torreX: { t: 'T', noScatter: true, f() {
+      const close = handMade(), [BX, BZ] = W(-12, 12), R = rngOf(BX, BZ, 53);
+      ramp(0, -26, 0, 7, 6, 1.8);
+      xTower(-12, 12, R);
+      archRail(23); archRail(41, 4);
+      for (const [r, hm] of [[23, 3.6], [41, 4]]) {                                                             // riostra en X bajo lo alto de cada arco
+        const [x, z] = Pt(45, r);
+        for (let k = 0; k < 5; k++) for (const s of [-1, 1]) decoR(.5, .8, .5, 0xf2f4f6, x + s * (k - 2) * .55 * .707, .5 + k * (hm - 1) / 5, z + s * (k - 2) * .55 * .707, tan(45), false);
+      }
+      sakuraB(22, -22, .9); planter(-22, -18, 6, 2.4); planter(18, 20, 2.4, 6);
+      lamp(-14, -20); lamp(14, 14);
+      close();
+    } },
+    // [-3,-2] Torre inclinada: rampa de cristal a la terraza (7 m); desde ahí, salto sobre la curva o barra de bajada
+    inclinada: { t: 'T', noScatter: true, f() {
+      const close = handMade(), [BX, BZ] = W(-14, 14), R = rngOf(BX, BZ, 59);
+      slantTower(-14, 14.5, 18, 16, R);
+      ramp(-13, -27, 0, 8, 15, 7, 0, [0x4476b0, 0x3a6aa4], true);
+      platform(-13, -3.5, 22, 17, 7);
+      decoR(20.6, .06, 15.6, 0x34507a, -13, 7.06, -3.5, 0, false);
+      ramp(-5.5, -4, Math.PI / 2, 6, 3.5, 1.4, 7);                                                              // salto hacia la salida
+      rail([[-14, 3.4, 8.2], [-6, 3.4, 8.2], [1, 2, 5.6], [12, -1, 1.2]]);                                     // o barra de bajada
+      rail(corner(24));
+      sakuraB(22, -22, .95); planter(-24, -24, 2.4, 6);
+      lamp(-20, -20); lamp(16, 16);
+      close();
+    } },
+    // [1,3] Torre escalonada: tres terrazas en escalera (2, 4 y 6 m) y salto desde la última hacia la salida
+    escalonada: { t: 'T', noScatter: true, f() {
+      const close = handMade(), [BX, BZ] = W(-13, 14), R = rngOf(BX, BZ, 61);
+      stepTower(-13, 14, R);
+      ramp(-14, -27, 0, 6, 7, 2, 0, [0xd8d6de, 0xe4e2ea], true);
+      platform(-14, -16, 10, 8, 2);
+      ramp(-14, -18, 0, 6, 6, 2, 2, [0xd8d6de, 0xe4e2ea], true);
+      platform(-14, -8, 10, 8, 4);
+      ramp(-14, -10, 0, 6, 6, 2, 4, [0xd8d6de, 0xe4e2ea], true);
+      platform(-14, -1, 10, 6, 6);
+      ramp(-12, -2, Math.PI / 2, 4, 3, 1.2, 6);                                                                  // salto hacia la salida
+      turnWall(-14, 1.6, 10, .8, 6, 4);                                                                          // si sigues recto, la pared te gira
+      rail(corner(24));
+      sakuraB(22, -22, .9); planter(-23, -24, 4, 2.4);
+      lamp(-4, -20); lamp(16, 18);
+      close();
+    } },
+    // [0,-2] Torre art déco: la calle atraviesa el rascacielos por un pórtico escalonado, con barras en las dos paredes
+    artdeco: { t: 'S', noScatter: true, f() {
+      const close = handMade(), [BX, BZ] = W(0, 5), R = rngOf(BX, BZ, 67);
+      ramp(0, -27, 0, 6, 6, 1.6);
+      decoTower(R);
+      for (const x of [-4.4, 4.4]) rail([[x, -5, 1.3], [x, 15, 1.3]]);
+      for (const x of [-11, 11]) { planter(x, -16, 4, 2.4); lamp(x, 24); }
+      sakuraB(-18, -20, .9); sakuraB(18, -20, .95);
+      close();
+    } },
+    // [2,1] Torres gemelas: se pasa por debajo de la pasarela baja; dos terrazas paralelas (izquierda o derecha) con barra de bajada
+    gemelas: { t: 'S', noScatter: true, f() {
+      const close = handMade(), [BX, BZ] = W(0, 0), R = rngOf(BX, BZ, 71);
+      twinPodium(-20, 0, 12, 28, 8, R); twinPodium(20, 6, 12, 32, 8, R);
+      twinTower(-20, 0, 12, 16, 80, R, true);
+      twinTower(20, 8, 12, 16, 64, R, false);
+      glassBridge(0, 4, 28, 4, 34, 4, 0xc8bfae, 0x34b0d6, 0xd83a3a);                                            // pasarela alta
+      for (const s of [-1, 1]) {
+        ramp(s * 11, -26, 0, 6, 14, 5, 0, [0x8a8e96, 0x9a9ea6], true);
+        platform(s * 11, 0, 6, 24, 5);
+        rail([[s * 11, -10, 6.2], [s * 11, 11, 6.2], [s * 10.6, 18, 3.6], [s * 10.2, 25, 1.2]]);
+      }
+      glassBridge(0, 0, 16, 6, 3.9, 1.1, 0x4c5058, 0x9ad8ee, null);                                             // pasarela baja (por debajo se pasa)
+      for (const s of [-1, 1]) decoR(16, 1, .12, 0x9ad8ee, 0, 5.5, s * 2.9, 0, false);
+      lamp(-18, -22); lamp(18, -22);
+      close();
+    } },
+  };
+
   // celdas que ocupa este módulo (city.js las sustituye y el anillo de skyline no las rellena)
-  const ASSIGN = { '3,-1': U.apilada, '2,-1': U.retorcida, '2,0': U.piscina, '3,0': U.paseo };
+  const ASSIGN = {
+    '3,-1': U.apilada, '2,-1': U.retorcida, '2,0': U.piscina, '3,0': U.paseo,
+    '-3,0': S1.torreX, '-3,-2': S1.inclinada, '1,3': S1.escalonada, '0,-2': S1.artdeco, '2,1': S1.gemelas,
+  };
   return { ASSIGN };
 }
