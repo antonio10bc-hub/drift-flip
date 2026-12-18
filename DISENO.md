@@ -43,6 +43,7 @@ La idea de fondo: **el coche es un skate y la ciudad es un skatepark.** Cada cos
 
    Si una torre nueva ocupa azoteas por las que pasaba un circuito de Sky-Rails, ese circuito se recalcula solo sobre las azoteas nuevas.
 5. **Urbanización Jardín** (celdas [3,-1], [2,-1], [2,0] y [3,0]): barrio residencial con la torre de bloques apilados y la torre retorcida de cerezos, más genéricos. Su juego: terrazas jardín con barra de bajada, voladizos por debajo de los que se pasa, salto sobre la piscina y cerezos y maceteros rompibles.
+6. **Barrio Hongyadong** (celdas [-2,3], [-3,3] y [-3,2], alrededor de la pagoda negra y roja de [-2,2], que es la protagonista y la más alta del barrio): el resto son variantes de su estilo. Torres negras con forjados grises y ventanas cálidas, zócalo de soportales rojo y oro con toldos, coronas de pagoda, pasarelas cubiertas con arcos entre torres (siempre dentro de la celda, nunca sobre la calle), pórticos ceremoniales con pilares que chocan, puestos con vapor y farolillos. Su juego: puente rojo arqueado con dos barandillas que se grindan (en la recta y en el giro), terraza de té con barra de bajada hacia la curva, pórtico sobre el giro que se cruza por debajo y fachadas de wallride.
 
 ## 3. Circuitos: entrada → salida
 

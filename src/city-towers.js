@@ -4,7 +4,7 @@
 export function createTowers(ctx, cq) {
   const {
     B, WB, boxes, fx, anchors, setK, getK, getT, W, WY,
-    solid, decoR, ramp, rail, arc, platform, brk, tree, bush, lamp, crates, corner,
+    solid, decoR, ramp, rail, arc, platform, brk, tree, bush, lamp, crates, corner, lanternLine,
     rngOf, TAU,
   } = ctx;
   const { denseTower } = cq;
@@ -518,9 +518,204 @@ export function createTowers(ctx, cq) {
     } },
   };
 
+  // =================== BARRIO HONGYADONG (celdas [-2,3], [-3,3] y [-3,2], alrededor de la pagoda de [-2,2]) ===================
+  // La pagoda negra y roja manda; el resto son variantes de su estilo: torres negras con bandas grises, zócalo rojo y oro,
+  // aleros de teja negra, pasarelas cubiertas con arcos entre edificios, pórticos ceremoniales, puestos y el puente rojo arqueado.
+  const CN = { black: 0x26282f, band: 0x8c8c94, red: 0xc8323a, gold: 0xe8b23c, tile: 0x1c1d24, stone: 0xb8b0a2, beige: 0xd8cdb8, win: 0xd8b45a };
+  const lantern = (x, y, z, s = 1) => {
+    decoR(.06, .4 * s, .06, 0x1e202c, x, y + .45 * s, z, 0, false);
+    decoR(.6 * s, .7 * s, .6 * s, 0xe0323a, x, y, z, 0, false);
+    decoR(.44 * s, .1 * s, .44 * s, CN.gold, x, y - .4 * s, z, 0, false);
+    wb(.66 * s, .6 * s, .66 * s, 0xff5442, x, y, z);
+  };
+  // alero de pagoda: teja negra en dos escalones, canto dorado, banda roja y esquinas levantadas
+  function eave(cx, cz, w, d, y, lan = true) {
+    decoR(w + .5, .7, d + .5, CN.red, cx, y - .45, cz, 0, false);
+    decoR(w + 3.2, .6, d + 3.2, CN.tile, cx, y + .2, cz, 0, true);
+    decoR(w + 3.3, .16, d + 3.3, CN.gold, cx, y - .1, cz, 0, false, true);
+    decoR(w + 1.8, .55, d + 1.8, CN.tile, cx, y + .7, cz, 0, true);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) decoR(.7, .7, .7, CN.gold, cx + sx * (w / 2 + 1.7), y + .55, cz + sz * (d / 2 + 1.7), 0, false, true);
+    if (lan) for (const sx of [-1, 1]) for (const sz of [-1, 1]) lantern(cx + sx * (w / 2 + 1), y - 1.4, cz + sz * (d / 2 + 1), .8);
+  }
+  // torre negra de bandas grises con zócalo rojo y oro, ventanas cálidas y azotea con máquinas (o corona de pagoda)
+  function cnTower(cx, cz, w, d, h, R, o = {}) {
+    solid(w, h, d, CN.black, cx, cz, 0, true, true); top();
+    // zócalo: soportales oscuros entre pilares rojos, banda dorada y toldos
+    decoR(w + .3, 1.2, d + .3, CN.red, cx, 6.2, cz, 0, false);
+    decoR(w + .5, .4, d + .5, CN.gold, cx, 7, cz, 0, false, true);
+    for (const [fu, fv, L, ax] of [[0, d / 2, w, 1], [0, -d / 2, w, 1], [w / 2, 0, d, 0], [-w / 2, 0, d, 0]]) {
+      const n = Math.max(2, Math.round(L / 3.4));
+      for (let i = 0; i <= n; i++) {
+        const a = (i / n - .5) * (L - .6), px = ax ? cx + a : cx + fu + Math.sign(fu) * .2, pz = ax ? cz + fv + Math.sign(fv) * .2 : cz + a;
+        decoR(ax ? .6 : .4, 5.6, ax ? .4 : .6, CN.red, px, 2.8, pz, 0, false);
+      }
+      for (let i = 0; i < n; i++) {
+        const a = ((i + .5) / n - .5) * (L - .6), px = ax ? cx + a : cx + fu + Math.sign(fu) * .12, pz = ax ? cz + fv + Math.sign(fv) * .12 : cz + a;
+        wb(ax ? L / n - 1.4 : .06, 2.4, ax ? .06 : L / n - 1.4, 0xffd47a, px, 1.6, pz);
+        if (i % 2 === 0 && o.awn !== false) {
+          const ox = ax ? 0 : Math.sign(fu) * 1, oz = ax ? Math.sign(fv) * 1 : 0;
+          decoR(ax ? L / n - 1 : 1.8, .3, ax ? 1.8 : L / n - 1, i % 4 ? 0xf2c230 : CN.red, px + ox, 4.1, pz + oz, 0, false);
+        }
+      }
+    }
+    // plantas: forjados grises corridos y ventanas pequeñas cálidas
+    for (let y = 9; y < h - 1.5; y += 3.6) {
+      decoR(w + .5, .55, d + .5, CN.band, cx, y + 2.9, cz, 0, false);
+      for (const [fu, fv, L, ax] of [[0, d / 2, w, 1], [0, -d / 2, w, 1], [w / 2, 0, d, 0], [-w / 2, 0, d, 0]]) {
+        const n = Math.max(2, Math.floor(L / 2.6));
+        for (let i = 0; i < n; i++) {
+          if (R.next() < .25) continue;
+          const a = ((i + .5) / n - .5) * (L - 1), px = ax ? cx + a : cx + fu + Math.sign(fu) * .08, pz = ax ? cz + fv + Math.sign(fv) * .08 : cz + a;
+          decoR(ax ? .9 : .1, 1.3, ax ? .1 : .9, CN.win, px, y + 1.3, pz, 0, false);
+          if (R.next() < .45) wb(ax ? .95 : .06, 1.35, ax ? .06 : .95, R.pick(WIN), px + (ax ? 0 : Math.sign(fu) * .05), y + 1.3, pz + (ax ? Math.sign(fv) * .05 : 0));
+        }
+      }
+    }
+    // rótulo vertical rojo y blanco en una cara
+    if (o.sign) { const [sx, sz] = o.sign; decoR(.4, 9, 1.4, CN.red, cx + sx, h * .55, cz + sz, 0, false); for (let k = 0; k < 4; k++) decoR(.45, .9, 1, 0xf4f0e8, cx + sx, h * .55 - 3.4 + k * 2.2, cz + sz, 0, false); wb(.5, 8.6, 1.2, 0xff6070, cx + sx, h * .55, cz + sz); }
+    decoR(w + .4, .9, d + .4, 0x9a9aa2, cx, h + .45, cz, 0, false);                                            // pretil
+    if (o.pagoda) {
+      eave(cx, cz, w, d, h + 1.2);
+      solid(w * .6, 5, d * .6, CN.black, cx, cz, h + 1.2, true, true); top();
+      wb(w * .6 + .1, 1.4, .1, 0xffc860, cx, h + 2.6, cz + d * .3 + .06); wb(w * .6 + .1, 1.4, .1, 0xffc860, cx, h + 2.6, cz - d * .3 - .06);
+      decoR(w * .6 + .3, 1, d * .6 + .3, CN.red, cx, h + 4.2, cz, 0, false);
+      eave(cx, cz, w * .6, d * .6, h + 6.6, false);
+      decoR(1, 3.6, 1, CN.gold, cx, h + 9, cz, 0, false, true);
+      const [X, Z] = W(cx, cz); fx.beacons.push([X, h + 11, Z]);
+    } else {
+      for (const [ux, uz] of [[-w / 4, -d / 4], [w / 5, -d / 4], [-w / 4, d / 5]]) {                       // máquinas de aire
+        decoR(2.6, 1.6, 2, 0xe4e4e8, cx + ux, h + 1.7, cz + uz, 0, true);
+        decoR(1, .1, 1, 0x3a3c44, cx + ux - .6, h + 2.55, cz + uz, 0, false); decoR(1, .1, 1, 0x3a3c44, cx + ux + .6, h + 2.55, cz + uz, 0, false);
+      }
+      decoR(3, 3.4, 3, 0xc8c8cc, cx + w / 4, h + 2.6, cz + d / 4, 0, true);                                   // caseta / depósito
+      if (o.tanks) for (const k of [-1.6, 1.6]) { decoR(2.4, 3, 2.4, 0xd8dade, cx - w / 4 + k, h + 3.4, cz + d / 4, 0, true); decoR(1.6, .5, 1.6, 0xb0b2b8, cx - w / 4 + k, h + 5.1, cz + d / 4, 0, false); }
+    }
+  }
+  // pasarela cubierta con arcos (marco rojo, techo de vidrio en arco escalonado) entre dos edificios; en alto es losa
+  function cnBridge(x, z, w, d, y0) {
+    const ax = w >= d, L = ax ? w : d, Wd = ax ? d : w;
+    solid(w, .8, d, 0x4a4c54, x, z, y0, true, true); hang(y0);
+    decoR(ax ? w : Wd + .3, .5, ax ? Wd + .3 : w, CN.red, x, y0 - .2, z, 0, false);
+    const n = Math.max(2, Math.round(L / 3));
+    for (let i = 0; i <= n; i++) {                                                                              // costillas rojas en arco
+      const u = (i / n - .5) * (L - .3), px = ax ? x + u : x, pz = ax ? z : z + u;
+      for (const s of [-1, 1]) decoR(.35, 2.6, .35, CN.red, px + (ax ? 0 : s * (Wd / 2 - .2)), y0 + 2.1, pz + (ax ? s * (Wd / 2 - .2) : 0), 0, false);
+      decoR(ax ? .3 : Wd - .4, .4, ax ? Wd - .4 : .3, CN.red, px, y0 + 3.6, pz, 0, false);
+    }
+    decoR(ax ? L : Wd - .2, .5, ax ? Wd - .2 : L, 0x9fd0e0, x, y0 + 3.5, z, 0, false);                       // techo de vidrio en arco
+    decoR(ax ? L : Wd * .6, .5, ax ? Wd * .6 : L, 0xb8e2ee, x, y0 + 3.95, z, 0, false);
+    decoR(ax ? L + .1 : .2, .3, ax ? .2 : L + .1, CN.gold, x, y0 + 4.25, z, 0, false, true);
+    for (const s of [-1, 1]) {                                                                                  // ventanales en arco
+      decoR(ax ? L - .4 : .1, 2, ax ? .1 : L - .4, 0x8cc4d8, x + (ax ? 0 : s * (Wd / 2 - .2)), y0 + 1.9, z + (ax ? s * (Wd / 2 - .2) : 0), 0, false);
+    }
+    wb(ax ? L - .8 : Wd - .8, 1.6, ax ? Wd - .8 : L - .8, 0xffe0a0, x, y0 + 1.9, z);
+    for (let i = 0; i < n; i += 2) { const u = ((i + .5) / n - .5) * L; lantern(ax ? x + u : x, y0 - 1.1, ax ? z : z + u, .7); }
+  }
+  // pórtico ceremonial (paifang): pilares rojos, dintel con placa dorada y tejadillo negro; se pasa por debajo
+  function paifang(x, z, span, ry, h = 7) {
+    const cs = Math.cos(ry), sn = Math.sin(ry);
+    for (const s of [-1, 1]) {
+      const px = x + s * span / 2 * cs, pz = z - s * span / 2 * sn;
+      decoR(1.3, .8, 1.3, CN.stone, px, .4, pz, ry, true);
+      solid(.9, h, .9, CN.red, px, pz);                                                                         // pilar con choque
+      lantern(x + s * (span / 2 - 1.8) * cs, h - 1.5, z - s * (span / 2 - 1.8) * sn, .8);
+    }
+    decoR(span + 1.6, .9, .9, CN.red, x, h - .2, z, ry, true);
+    decoR(span * .4, 1.2, .5, CN.gold, x, h - 1.4, z, ry, false, true);
+    decoR(span + 3.4, .55, 2.2, CN.tile, x, h + .6, z, ry, true);
+    decoR(span + 3.5, .14, 2.3, CN.gold, x, h + .35, z, ry, false, true);
+    decoR(span + 1.4, .5, 1.4, CN.tile, x, h + 1.1, z, ry, true);
+    wb(span * .4 + .1, 1, .4, 0xffd060, x, h - 1.4, z, ry);
+  }
+  // puesto callejero con toldo amarillo o rojo y vapor
+  function stall(x, z, ry, k) {
+    solid(3.2, 2.2, 2.4, 0x3b3540, x, z);
+    decoR(3.6, .3, 3, k % 2 ? 0xf2c230 : CN.red, x, 2.5, z, ry, false);
+    wb(2.8, .8, 2.5, 0xffd474, x, 1.4, z, ry);
+    const [SX, SZ] = W(x, z); fx.steam.push([SX, 2.8, SZ]);
+  }
+  // puente rojo arqueado sobre el giro: rampa, meseta y bajada, con dos barandillas que se grindan
+  function redBridgeArc(d0 = 30, d1 = 62, H = 1.6) {
+    const mid = (d0 + d1) / 2, L = 5;   // cada rampa abarca ~9° del giro (5 m a r = 32)
+    { const [x, z] = Pt(d0); ramp(x, z, tan(d0), 7, L, H, 0, [0xb83038, 0xc8424a], true); }
+    for (const dm of [mid - 3.5, mid + 3.5]) { const [x, z] = Pt(dm); solid(7, H, 7, 0xb83038, x, z, 0, true, true); top(); decoR(7.2, .2, 7.2, 0x8a6a4a, x, H + .02, z, 0, false); }
+    { const [x, z] = Pt(d1); ramp(x, z, tan(d1) + Math.PI, 7, L, H, 0, [0xb83038, 0xc8424a], true); }
+    const a = d => Math.PI - tan(d), dU = d0 + 9, dD = d1 - 9;
+    for (const r of [28.4, 35.6]) {
+      rail([...arc(32, -32, r, a(d0 + 1), a(dU), 1.3, H + 1.3, 4), ...arc(32, -32, r, a(dU), a(dD), H + 1.3, H + 1.3, 5).slice(1), ...arc(32, -32, r, a(dD), a(d1 - 1), H + 1.3, 1.3, 4).slice(1)]);
+    }
+  }
+
+  const HY = {
+    // [-2,3] Calle de los farolillos: pórtico de entrada, puente rojo en recta, puestos y pasarela cubierta entre dos torres
+    calle: { t: 'S', noScatter: true, f() {
+      const close = handMade(), [BX, BZ] = W(0, 0), R = rngOf(BX, BZ, 83);
+      paifang(0, -20, 17, 0, 7.5);
+      cnTower(-18, -8, 14, 18, 52, R, { pagoda: true, sign: [7.3, 2] });
+      cnTower(18, 6, 14, 18, 44, R, { tanks: true, sign: [-7.3, -4] });
+      cnBridge(0, -1, 22, 4, 16);
+      // puente rojo arqueado sobre la recta: subida, meseta y bajada, con barandillas que se grindan
+      ramp(0, 5, 0, 7, 5, 1.6, 0, [0xb83038, 0xc8424a], true);
+      solid(7, 1.6, 3, 0xb83038, 0, 11.5, 0, true, true); top();
+      ramp(0, 18, Math.PI, 7, 5, 1.6, 0, [0xb83038, 0xc8424a], true);
+      for (const x of [-3.8, 3.8]) rail([[x, 5.4, 1.3], [x, 10, 2.9], [x, 13, 2.9], [x, 17.6, 1.3]]);
+      for (const [x, z, k] of [[-12, 8, 0], [-12, 14, 1], [-12, 20, 0], [12, 19, 1], [12, 24, 0]]) stall(x, z, 0, k);
+      lanternLine(-11, -12, 11, -2, 10, 1.2, 6); lanternLine(-11, 22, 11, 22, 9.5, 1.2, 6);
+      lamp(-9, -26); lamp(9, -26);
+      close();
+    } },
+    // [-3,3] Plaza de las galerías: terraza de té con barra de bajada, pórtico sobre el giro y dos torres unidas por una pasarela
+    galerias: { t: 'T', noScatter: true, f() {
+      const close = handMade(), [BX, BZ] = W(-12, 12), R = rngOf(BX, BZ, 89);
+      cnTower(-17, 6, 16, 16, 58, R, { pagoda: true, sign: [8.3, 0] });
+      cnTower(4, 10, 12, 14, 40, R, { sign: [0, -7.3] });
+      cnBridge(-5.5, 8, 7, 4, 14);
+      // terraza de té (3 m) con balaustrada roja: rampa desde la entrada y barra de bajada hacia la curva
+      ramp(-16, -26, 0, 7, 7, 3, 0, [0xb83038, 0xc8424a], true);
+      platform(-16, -14, 14, 10, 3);
+      decoR(14.2, .5, .4, CN.red, -16, 3.25, -9.2, 0, false); decoR(.4, .5, 10.2, CN.red, -22.9, 3.25, -14, 0, false);
+      for (const x of [-21, -16, -11]) lantern(x, 6.5, -9.6, .9);
+      rail([[-10, -17, 4.2], [-4, -17, 4.2], [4, -14.5, 2.2], [10, -12, 1.2]]);
+      rail(corner(24));
+      { const [x, z] = Pt(45); paifang(x, z, 19, tan(45), 8); }
+      sakuraB(22, -22, .9); stall(-24, -2, 0, 1); stall(14, 22, 0, 0);
+      lanternLine(-9, -2, 10, 2, 9, 1.2, 5);
+      lamp(-4, -22); lamp(16, 14);
+      close();
+    } },
+    // [-3,2] Escalinata roja: puente rojo arqueado sobre el giro, galerías rojas bajas, casa de la escalera y torre con pagoda
+    escalinata: { t: 'T', noScatter: true, f() {
+      const close = handMade(), [BX, BZ] = W(-14, 12), R = rngOf(BX, BZ, 97);
+      cnTower(-14, 12, 18, 18, 46, R, { pagoda: true, sign: [9.3, -3] });
+      // galerías rojas de tres plantas con soportales en arco y tejado negro
+      { const gx = 18, gz = 20, gw = 12, gd = 10, gh = 11;
+        solid(gw, gh, gd, CN.black, gx, gz, 0, true, true); top();
+        for (let y = 3.6; y < gh; y += 3.6) { decoR(gw + 1.6, .35, gd + 1.6, CN.red, gx, y, gz, 0, false); decoR(gw + 1.7, .8, .15, CN.red, gx, y + .6, gz - gd / 2 - .8, 0, false); wb(gw - 1, 1.8, gd + .1, 0xffd47a, gx, y + 1.6, gz); }
+        for (let k = -2; k <= 2; k++) decoR(.6, 3.4, .6, CN.red, gx + k * 2.6, 1.7, gz - gd / 2 - .5, 0, false);
+        eave(gx, gz, gw, gd, gh + .6);
+      }
+      // casa de la escalera (beige, escalera exterior en zigzag)
+      { const sx = -20, sz = -18;
+        block(sx, sz, 10, 12, 0, 14, CN.beige, { glass: 0x5a6a7a, mull: 0xc8bca6, fl: 3.5, band: .4, col: 2.5, lit: .3, R });
+        for (let k = 0; k < 4; k++) decoR(1.6, .3, 6, 0xc8bca6, sx + 5.9, 1.6 + k * 3.4, sz + (k % 2 ? 2 : -2), 0, false);
+        for (let k = 0; k < 4; k++) decoR(.15, 1, 6, 0x8a8478, sx + 6.7, 2.4 + k * 3.4, sz + (k % 2 ? 2 : -2), 0, false);
+        decoR(4, 3, 3, 0xe4e0d8, sx - 2, 15.5, sz + 2, 0, true);
+      }
+      cnBridge(-19, -4.5, 4, 15, 10);                                                                            // pasarela de la escalera a la torre
+      redBridgeArc(30, 62, 1.6);
+      rail(corner(22));
+      for (const [x, z, k] of [[-4, -16, 0], [6, 22, 1]]) stall(x, z, 0, k);
+      lanternLine(-6, -10, 12, 12, 9, 1.4, 6);
+      sakuraB(23, -23, .9);
+      lamp(-8, -24); lamp(24, 8);
+      close();
+    } },
+  };
+
   // celdas que ocupa este módulo (city.js las sustituye y el anillo de skyline no las rellena)
   const ASSIGN = {
     '3,-1': U.apilada, '2,-1': U.retorcida, '2,0': U.piscina, '3,0': U.paseo,
+    '-2,3': HY.calle, '-3,3': HY.galerias, '-3,2': HY.escalinata,
     '-3,0': S1.torreX, '-3,-2': S1.inclinada, '1,3': S1.escalonada, '0,-2': S1.artdeco, '2,1': S1.gemelas,
   };
   return { ASSIGN };
