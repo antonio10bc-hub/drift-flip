@@ -2,6 +2,7 @@
 // alturas, huecos sobre el agua o el vacío, asfalto, pianos, meta, elementos de juego a lo largo de la pista y 4 rivales IA.
 // Cada circuito es una escena aparte del mapa abierto: game.js intercambia cajas/rampas/barras al entrar y salir.
 import * as THREE from 'three';
+import { buildEnv } from './race-env.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;
@@ -561,6 +562,8 @@ export function buildRace(def, TR, H) {
       pools.forEach(([x, y, z], k) => { o.position.set(x, y, z); o.updateMatrix(); im.setMatrixAt(k, o.matrix); }); im.renderOrder = 5; group.add(im);
     }
   }
+
+  buildEnv(def, { box, K, R, group, part, ownM, grad });   // ambiente del sitio (src/race-env.js): suelo, nubes, pájaros, partículas, barcos y público
 
   add(batchGeo(B), M.toon); add(batchGeo(BH, false), M.hull);
   if (GL.length) add(batchGeo(GL), ownM(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })));

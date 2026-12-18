@@ -24,15 +24,37 @@ function pine(K, x, z, h, snow, near) {
   for (let k = 0; k < 3; k++) { const w = h * (.55 - k * .14); K.box(w, h * .28, w, 0x2a5a3a, x, h * (.38 + k * .22), z); if (snow) K.box(w * .8, .3, w * .8, 0xf4f8fc, x, h * (.52 + k * .22), z, false); }
   if (near) K.solid(x, z, .8, .8, h);
 }
-function tower(K, x, z, w, h, c, win, glowWin) {   // edificio con franjas de ventanas
+function tower(K, x, z, w, h, c, win, glowWin) {   // edificio con franjas de ventanas (y lo de la ciudad: zócalo con escaparates, pilastras y azotea con detalle)
   K.box(w, h, w, c, x, h / 2, z);
   for (let y = 4; y < h - 2; y += 4) {
     if (glowWin) { if (Math.random() < .7) K.glowBox(w + .08, 1, w * .7, glowWin[Math.random() * glowWin.length | 0], x, y, z); if (Math.random() < .7) K.glowBox(w * .7, 1, w + .08, glowWin[Math.random() * glowWin.length | 0], x, y, z); }
     else { K.box(w + .06, 1.1, w * .8, win, x, y, z, false); K.box(w * .8, 1.1, w + .06, win, x, y, z, false); }
   }
+  dress(K, x, z, w, w, h, c, !!glowWin);
+}
+// detalle de los edificios (sin tocar el azar del circuito: sale de la posición): zócalo más oscuro con escaparates, pilastras en las esquinas,
+// cornisa y en la azotea un depósito de agua, máquinas de aire o una antena con luz roja
+const hp = (x, z, k = 0) => { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+const shade = (c, f) => (Math.min(255, (c >> 16 & 255) * f) << 16) | (Math.min(255, (c >> 8 & 255) * f) << 8) | Math.min(255, (c & 255) * f);
+function dress(K, x, z, w, d, h, c, night) {
+  if (h < 6) return;
+  K.box(w + .3, 3.4, d + .3, shade(c, .72), x, 1.7, z);
+  const shop = night ? [0xffd890, 0xff9ad8, 0x8ad8f0][hp(x, z, 1) * 3 | 0] : 0x3a5a6a;
+  (night ? K.glowBox : (bw, bh, bd, bc, bx, by, bz) => K.box(bw, bh, bd, bc, bx, by, bz, false))(w + .36, 1.5, d * .7, shop, x, 1.6, z);
+  (night ? K.glowBox : (bw, bh, bd, bc, bx, by, bz) => K.box(bw, bh, bd, bc, bx, by, bz, false))(w * .7, 1.5, d + .36, shop, x, 1.6, z);
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) K.box(.6, h - 3.4, .6, shade(c, 1.12), x + sx * w / 2, 3.4 + (h - 3.4) / 2, z + sz * d / 2, false);
+  K.box(w + .5, .7, d + .5, shade(c, .85), x, h + .1, z);
+  const r = hp(x, z, 2);
+  if (r < .35) { K.box(2.4, 2.6, 2.4, 0x8a6a4a, x + w * .2, h + 2.6, z - d * .2); for (const [sx, sz] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) K.box(.2, 1.3, .2, 0x4a4a52, x + w * .2 + sx * .9, h + .9, z - d * .2 + sz * .9, false); }
+  else if (r < .7) for (let k = 0; k < 3; k++) K.box(1.6, 1, 1.2, 0xb8bcc4, x - w * .25 + k * 1.9, h + .9, z + d * .2, false);
+  else if (h > 22) { K.box(.3, 7, .3, 0xc8ccd4, x, h + 3.9, z, false); K.glowBox(.6, .6, .6, 0xff3030, x, h + 7.6, z); }
 }
 function far(K, n, r0, r1, f, skip) { for (let i = 0; i < n; i++) { const a = i / n * TAU + K.rnd(-.03, .03); if (skip && skip(a)) continue; f(Math.cos(a) * K.rnd(r0, r1), Math.sin(a) * K.rnd(r0, r1), a); } }
-function mountain(K, x, z, w, h, c, snow) { for (let k = 0; k < 5; k++) { const s = w * (1 - k * .18); K.box(s, h / 5, s * .8, k > 2 && snow ? snow : c, x, h / 10 + k * h / 5, z, false); } }
+// monte escalonado como los de las vistas de la ciudad: siete gradas que se estrechan y se desplazan un poco, más oscuro abajo y más claro arriba
+// (y nieve en las tres de arriba si la tiene)
+function mountain(K, x, z, w, h, c, snow) {
+  for (let k = 0; k < 7; k++) { const s = w * (1 - k * .125), j = w * .05; K.box(s, h / 7, s * (.74 + .1 * hp(x, z, k)), k > 3 && snow ? snow : shade(c, .8 + k * .06), x + (hp(z, x, k) - .5) * j, h / 14 + k * h / 7, z + (hp(x, z, k + 9) - .5) * j, false); }
+}
 const S = (K, x, z) => K.T.sAt(x, z);
 // lado de la pista más cercana a un punto (para poner los soportes de un atajo junto a la barra y no debajo)
 // perfiles de los atajos: sm suaviza; ramp sube de 0 a 1 en la primera fracción a de la línea y baja en la última
@@ -91,6 +113,9 @@ export const CIRCUITS = [
         const h = Math.round(d < 40 ? K.rnd(7, 16) : K.rnd(9, 24)), c = K.pick(PAL);
         box(w, h, dd, c, x, h / 2, z); box(w + .6, .9, dd + .6, 0xc0603a, x, h + .45, z);
         for (let y = 3; y < h - 1; y += 3.4) { box(w + .06, 1.3, dd * .5, 0x5a8a6a, x, y, z, false); box(w * .5, 1.3, dd + .06, 0x5a8a6a, x, y, z, false); }
+        for (let y = 5.6; y < h - 2; y += 3.4) if (hp(x, z, y) < .55) { box(w * .4, .2, dd + 1.6, 0xf4f4ee, x, y - .9, z, false); box(w * .4, .6, .1, 0x3a3a3a, x, y - .5, z + dd / 2 + .8, false); box(w * .4, .6, .1, 0x3a3a3a, x, y - .5, z - dd / 2 - .8, false); }   // balcones
+        if (d < 40) { const aw = [0xd83a4a, 0x2a90c8, 0xf2c230, 0x3a9a5a][hp(x, z, 5) * 4 | 0]; box(w * .8, .25, 1.6, aw, x, 2.9, z + dd / 2 + .8, false); box(w * .8, .25, 1.6, aw, x, 2.9, z - dd / 2 - .8, false); }   // toldos
+        if (hp(x, z, 6) < .3) { box(.15, 2.2, .15, 0xf4f4f4, x, h + 1.4, z, false); box(2.6, .25, 2.6, [0xd83a4a, 0xf2c230, 0x2a90c8][hp(x, z, 7) * 3 | 0], x, h + 2.5, z, false); }   // sombrilla en la azotea
         if (d < 40) solid(x, z, w, dd, h);
       });
       far(K, 50, 380, 500, (x, z) => mountain(K, x, z, K.rnd(60, 120), K.rnd(60, 150), 0x8aa078), a => Math.sin(a) > -.1);
@@ -241,7 +266,7 @@ export const CIRCUITS = [
         const base = Math.max(0, p.y - 5);
         if (base > 0) { box(w, base, dd, 0x5a8a4a, x, base / 2, z, false); }
         if (z0 > 100 && base < 1) { const h = Math.round(K.rnd(14, 40)); tower(K, x, z, w - 1.5, h, 0xf0ece0, 0x6a8aa8); if (d < 40) solid(x, z, w - 1.5, dd - 1.5, h); return; }
-        for (let k = 0; k < 2; k++) { const hw = K.rnd(4, 6.5), hh = K.rnd(3, 6), hx = x + K.rnd(-3, 3), hz = z + K.rnd(-3, 3); box(hw, hh, hw, K.pick(FAV), hx, base + hh / 2, hz); if (d < 30 && base < 1) solid(hx, hz, hw, hw, hh); }
+        for (let k = 0; k < 2; k++) { const hw = K.rnd(4, 6.5), hh = K.rnd(3, 6), hx = x + K.rnd(-3, 3), hz = z + K.rnd(-3, 3); box(hw, hh, hw, K.pick(FAV), hx, base + hh / 2, hz); if (hp(hx, hz) < .45) box(1.2, 1, 1.2, 0x2a6ac8, hx + hw * .2, base + hh + .5, hz - hw * .2); if (hp(hz, hx) < .5) box(hw * .5, .8, .12, 0x3a3a46, hx, base + hh * .55, hz + hw / 2 + .06, false); if (d < 30 && base < 1) solid(hx, hz, hw, hw, hh); }   // depósito de agua y ventana
       });
       for (const [x, z, s] of [[110, 330, 1], [180, 360, .7]]) { for (let k = 0; k < 6; k++) { const w = (60 - k * 9) * s; box(w, 18 * s, w * .9, 0x6a7a5a, x, 9 * s + k * 18 * s, z, false); } }
       far(K, 40, 380, 500, (x, z) => mountain(K, x, z, K.rnd(60, 110), K.rnd(60, 130), 0x4a7a4a), a => Math.sin(a) > .3);
@@ -453,5 +478,30 @@ export const CIRCUITS = [
       far(K, 46, 330, 460, (x, z) => mountain(K, x, z, K.rnd(70, 140), K.rnd(60, 140), 0x7a9a7a));
     } },
 ];
+// ambiente de cada circuito (src/race-env.js, DISENO.md §17.7): suelo, nubes, pájaros, partículas, barcos y público
+const ENV = {
+  costa: { ground: { patch: [0xd0c4a6, 0xe2d6ba, 0xccbf9e, 0xd8c8a4], bits: [0x9a9a8a, 0x6a9a4a, 0xb8a888], size: [.3, .8], nb: 350 }, clouds: { col: 0xffffff, col2: 0xf0f4f8 },
+    birds: { col: [0xf4f4f0, 0xc8ccd4], flocks: 4, ground: 4, h: [22, 50] }, crowd: { roof: 0x1f3f8a },
+    boats: [{ axis: 'x', at: [235, 420], from: -620, to: 620, n: 7, kind: ['vela', 'vela', 'lancha', 'vela', 'carguero'], v: 4, col: [0xf4f4f0, 0x1f3f8a, 0xd83a4a] }] },
+  tokio: { ground: { patch: [0x34343f, 0x42424f, 0x2e3244, 0x3c3848], n: 200 }, motes: { kind: 'vapor', col: [0xff4fd8, 0x40e0ff, 0xf2e040], glow: true, n: 120, size: [.06, .12], box: 60, hh: 20 },
+    boats: [{ axis: 'x', at: [270, 430], from: -600, to: 600, n: 5, kind: ['carguero', 'lancha', 'lancha'], v: 3, col: [0x2a2a3a, 0x3a3e58, 0xf4f4f0] }] },
+  sabana: { ground: { patch: [0xc8a85a, 0xe2c272, 0xb89a50, 0xaaa052, 0xd0b068], bits: [0xc0a050, 0x9a9a48, 0xb8b060, 0x8a7a4a], size: [.4, 1.2], nb: 800 }, clouds: { col: 0xfff4e0, n: 8, y: [90, 140] },
+    birds: { col: [0x3a2e28, 0x2a2420], flocks: 3, h: [40, 80], size: 1.8 }, motes: { kind: 'polvo', col: [0xe8c890, 0xd8b070, 0xf0dca8], n: 140, size: [.06, .14], op: .55, wind: [1, .3] }, crowd: { roof: 0xe8902e } },
+  rio: { ground: { patch: [0x5e8e44, 0x76a652, 0x6a9248, 0x82ae5a], bits: [0xf2c230, 0xe85a8a, 0xffffff, 0x4a8a3a], size: [.2, .5], nb: 500 }, clouds: { col: 0xf8d8e8, col2: 0xe8c8e0, n: 10 },
+    birds: { col: [0x2a2a30, 0x1e1e24], flocks: 3, h: [35, 70], size: 1.5 }, crowd: { roof: 0x2a9a4a, cols: [0x2a9a4a, 0xf2c230, 0x3a7ad8] },
+    boats: [{ axis: 'x', at: [238, 290], from: -620, to: 620, n: 4, kind: ['vela', 'lancha', 'vela'], v: 3 }, { axis: 'x', at: [410, 470], from: -620, to: 620, n: 3, kind: ['carguero', 'vela'], v: 2.5, col: [0x2a3a5a, 0xf4f4f0] }] },
+  capadocia: { ground: { patch: [0xe0bc94, 0xf0d4b0, 0xd8b48a, 0xeccca6], bits: [0xc8a07a, 0xb08860, 0x8a9a5a], size: [.3, .9], nb: 500 }, clouds: { col: 0xffffff, col2: 0xf8f0f0, n: 12 },
+    birds: { col: [0xb8bcc8, 0x8a90a0], flocks: 4, ground: 5, h: [20, 50] }, motes: { kind: 'polvo', col: [0xf4e0c8, 0xe8d0b0], n: 80, op: .4 }, crowd: { roof: 0xd83a4a } },
+  yucatan: { ground: { patch: [0x3e7e32, 0x56963e, 0x427a3a, 0x2f6a2c], bits: [0x2a6a2a, 0x5a9a3a, 0x8a7a5a, 0xd83a4a], size: [.4, 1.1], nb: 700 }, clouds: { col: 0x4a5a5a, col2: 0x3a4848, n: 12, y: [55, 90] },
+    birds: { col: [0xd83a3a, 0x3a7ad8], flocks: 3, h: [20, 40], size: 1.2 }, motes: { kind: 'luciernagas', col: [0xd8ff6a, 0xfff08a], glow: true, n: 90, size: [.08, .14], ground: true, hh: 5, box: 60 }, crowd: { roof: 0x3ad08a } },
+  sidney: { ground: { patch: [0x8ea870, 0xa6bc84, 0x92aa74], bits: [0x6a9a4a, 0xf4f4f0, 0xe8c040], size: [.2, .5], nb: 400 }, clouds: { col: 0xffffff },
+    birds: { col: [0xf4f4f0, 0xc8ccd4], flocks: 3, ground: 4 }, crowd: { roof: 0x2a7ab8 },
+    boats: [{ axis: 'z', at: [-110, 60], from: -640, to: -270, n: 6, kind: ['vela', 'vela', 'lancha', 'vela'], v: 3, col: [0xf4f4f0, 0x1f3f8a] }] },
+  alpes: { ground: { patch: [0xe4eaf2, 0xf8fafe, 0xdce2ee, 0xc8d0dc], bits: [0x8a8e9a, 0x6a7080, 0xf4f8fc], size: [.4, 1.4], nb: 500 }, clouds: { col: 0xffe8ec, col2: 0xf8d8e0, n: 12, y: [60, 110] },
+    birds: { col: [0x1e1e24, 0x2a2a30], flocks: 2, h: [40, 80] }, motes: { kind: 'nieve', col: [0xffffff, 0xf4f0f8], n: 220, size: [.1, .2], op: .9, wind: [1.2, .5] }, crowd: { roof: 0x3a7ad8 } },
+  muralla: { ground: { patch: [0x6a9a50, 0x84b46a, 0x729e56, 0x5e8e48], bits: [0x5a8a3a, 0xe890b0, 0xf4f4f0], size: [.2, .5], nb: 400 },
+    birds: { col: [0x1e1e24, 0x2a2a30], flocks: 3, ground: 3, h: [25, 50] }, motes: { kind: 'petalos', col: [0xf8b8cc, 0xf4c8d8, 0xffffff], n: 110, size: [.18, .28], op: .9, wind: [.8, .3] }, crowd: { roof: 0xc8342a, cols: [0xc8342a, 0xf2c230] } },
+};
+for (const c of CIRCUITS) c.env = ENV[c.id];
 export const CIRCUIT_BY_ID = Object.fromEntries(CIRCUITS.map(c => [c.id, c]));
 export const TRACK = Object.fromEntries(CIRCUITS.map(c => [c.id, makeTrack(c)]));

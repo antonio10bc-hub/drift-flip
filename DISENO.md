@@ -220,6 +220,15 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 
 5. **El asfalto de los circuitos es claro**, de gris medio para arriba, como el suelo de la ciudad: la pista es lo que más se ve y nunca debe ser una mancha oscura, ni de noche. Las cintas del suelo (`ribbon`) miran hacia arriba (con `DoubleSide`, una cara de espaldas recibe solo la luz del suelo y se ve oscura).
 6. **De noche, farolas** (`lamps`) cada ~30 m, alternando lados, con brazo sobre la pista y charco de luz en el asfalto, del color del sitio (o farolillos colgados: `lantern`).
+7. **Los circuitos tienen el mismo nivel de detalle que la ciudad.** Cada uno declara su ambiente en `env` (en `src/circuits.js`) y `src/race-env.js` lo monta con su propia semilla (`id:ambiente`), sin gastar el azar del circuito, así que no mueve nada de lo que ya había:
+   - **Suelo con vida**: manchas de otro tono y matas o piedras sueltas, nunca sobre la pista ni el agua.
+   - **Cielo y fauna**: nubes vóxel que giran despacio y pájaros del sitio (gaviotas, buitres, fragatas, palomas, guacamayos, chovas, cuervos). Los que están posados junto a la pista echan a volar cuando pasa un coche (tú o un rival) y vuelven a posarse, como las palomas de la ciudad.
+   - **Partículas alrededor de la cámara**, según el sitio: nieve, pétalos, polvo, luciérnagas o vapor de neón.
+   - **Barcos** en el agua (veleros, ferris, lanchas, cargueros) por calles que no cruzan la pista.
+   - **Tribuna con público** en la recta de salida, en el lado libre (sin agua, sin piezas ni atajos): gradas, vallas con anuncios, techo del color del sitio y gente que se mueve.
+   - **Edificios como los de la ciudad**: bajo con escaparates (que brillan de noche), pilastras, cornisa y azotea con depósito, máquinas o antena con luz roja, elegidos por posición. Las montañas son escalonadas, más claras arriba y con nieve en la cima.
+
+   Lo nuevo es decorado: no choca ni cambia la conducción, y el autotest de los nueve circuitos debe seguir igual.
 
 ## 18. Circuitos: premiar el truco, no castigar el error
 

@@ -3219,7 +3219,7 @@ function frame(now) {
   if (md.isRace && !rp && !ph && !(hitstop > 0) && mapEl.hidden && setEl.hidden && running && garageEl.hidden && !GR.on) {
     const rdt = RACE.slow > 0 ? dt * .3 : dt; RACE.t += rdt;
     if (RACE.cd <= 0) RACE.riv.update(rdt, { x: S.x, z: S.z, p: raceProg(), on: RACE.go !== null && !RACE.done });
-    for (const f of RACE.R.anim) f(RACE.t, rdt, RACE.riv.list);   // lo que se mueve en el circuito (hipopótamos, ñus, globos, tranvía…)
+    for (const f of RACE.R.anim) f(RACE.t, rdt, RACE.riv.list, S, camera);   // lo que se mueve en el circuito (hipopótamos, ñus, globos, tranvía…)
   }
   { const pdt = ph || (hitstop > 0 && !rp) || (rp && REPLAY.state.pause) ? 0 : RACE.slow > 0 || MSLOW.t > 0 ? dt * .3 : dt; updParts(pdt); DEB.update(pdt); }
   carFx(dt);
