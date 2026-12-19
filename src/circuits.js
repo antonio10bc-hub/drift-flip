@@ -97,9 +97,10 @@ export const CIRCUITS = [
       K.route('yates', [[-150, 150], [-122, 160], [-104, 174, 1], [-80, 174, 1], [-62, 174, 1], [-30, 174, 1], [0, 174, 1], [30, 174, 1], [44, 172, 1], [64, 160, 1], [92, 151]]);
       K.rail('muelle', S(K, -176, 150), S(K, -150, 150), -4.5, 1);
       // túnel: muros de wallride a los dos lados, techo y luces; saltitos laterales a la entrada para subir a la pared
-      for (const sx of [-1, 1]) { solid(180 + sx * 13.4, 80, 4, 92, 7); box(4, 7, 92, 0xd8c8a8, 180 + sx * 13.4, 3.5, 80); }
-      box(31, 1.2, 92, 0xc8b898, 180, 7.6, 80, true); box(31.2, 3, 2, 0xe8d8b8, 180, 7.6, 126, true); box(31.2, 3, 2, 0xe8d8b8, 180, 7.6, 34, true);
-      for (let z = 40; z <= 120; z += 10) K.glowBox(1, .2, 4, 0xffe8b0, 180, 6.95, z);
+      // techo a 13 m: a 7, al subir por la pared el coche se metía en él
+      for (const sx of [-1, 1]) { solid(180 + sx * 13.4, 80, 4, 92, 13); box(4, 13, 92, 0xd8c8a8, 180 + sx * 13.4, 6.5, 80); }
+      box(31, 1.2, 92, 0xc8b898, 180, 13.6, 80, true); box(31.2, 3, 2, 0xe8d8b8, 180, 13.6, 126, true); box(31.2, 3, 2, 0xe8d8b8, 180, 13.6, 34, true);
+      for (let z = 40; z <= 120; z += 10) K.glowBox(1, .2, 4, 0xffe8b0, 180, 12.95, z);
       for (const sx of [-1, 1]) K.kicker(180 + sx * 5, 116, Math.PI - sx * .35, 4, 5, 1.4);
       K.kick('kickB', S(K, 110, -70), 0, 9, 7, 2.2);
       K.rail('railC', S(K, 80, -150), S(K, 80, -92), 4.5, 1.1, { wave: .6, waves: 2 });
@@ -132,7 +133,11 @@ export const CIRCUITS = [
       K.kick('kickA', S(K, 210, 140), 0, 9, 7, 2.2);
       // parking: plantas a los lados de la bajada (losas) con pilares, letreros P y una barra que baja con la pista
       for (const sx of [-1, 1]) {
-        for (const y of [3.5, 7, 10.5]) { solid(90 + sx * 18, -128, 14, 112, y, { floor: true, y0: y - .6 }); box(14, .6, 112, 0x8a8a96, 90 + sx * 18, y - .3, -128); glowBox(14, .15, .3, NEON[(y / 3.5 + sx + 2) % 5], 90 + sx * 18, y + .1, -71.8); }
+        for (const y of [3.5, 7, 10.5]) {
+          // la planta de arriba, al oeste, abierta sobre el bastión del salto de fe: si no, hacía de techo sobre la rampa
+          for (const [z0, z1] of sx < 0 && y > 10 ? [[-184, -140], [-88, -72]] : [[-184, -72]]) { const zc = (z0 + z1) / 2, dz = z1 - z0; solid(90 + sx * 18, zc, 14, dz, y, { floor: true, y0: y - .6 }); box(14, .6, dz, 0x8a8a96, 90 + sx * 18, y - .3, zc); }
+          glowBox(14, .15, .3, NEON[(y / 3.5 + sx + 2) % 5], 90 + sx * 18, y + .1, -71.8);
+        }
         for (let z = -180; z <= -76; z += 13) box(.8, 10.5, .8, 0x6a6a78, 90 + sx * 24.5, 5.25, z, false);
       }
       for (const sx of [-1, 1]) { glowBox(.4, 6, 4, 0x40e0ff, 90 + sx * 25.5, 14, -100); glowBox(.5, 2.6, 2.6, 0xf4f4f8, 90 + sx * 25.8, 14, -100); }
@@ -336,8 +341,8 @@ export const CIRCUITS = [
     build(K) {
       const { box, solid } = K;
       // atajo: LIANAS. Tres lianas por encima de la selva que te dejan en lo alto de la pirámide; de una a otra se salta en arco (¡LIANA!)
-      K.leap('atajo', [97, -14], [-83, -200], { keepRail: {}, actor: 'leaves', name: 'SELVA', combo: 'SELVA', occ: [[568, 622]], stone: 0x7a7a5a, ramp: 0x3a8a3a, signBg: '#1a4a2a', pearl: 0xfff0a0,
-        seq: { T: 2.8, pts: [{ f: .28, dy: 2.5, h: 5, spin: [1, 0], ev: 'leaf' }, { f: .55, dy: 4, h: 5, spin: [0, 1], ev: 'leaf' }, { f: .8, dy: 3.5, h: 5, spin: [1, 0], ev: 'leaf' }], end: { h: 5 } },
+      K.leap('atajo', [97, -14], [-83, -200], { keepRail: {}, at: 20, ang: .62, actor: 'leaves', name: 'SELVA', combo: 'SELVA', occ: [[568, 622]], stone: 0x7a7a5a, ramp: 0x3a8a3a, signBg: '#1a4a2a', pearl: 0xfff0a0,
+        seq: { T: 2.2, pts: [{ f: .28, dy: 2.5, h: 5, spin: [1, 0], ev: 'leaf' }, { f: .55, dy: 4, h: 5, spin: [0, 1], ev: 'leaf' }, { f: .8, dy: 3.5, h: 5, spin: [1, 0], ev: 'leaf' }], end: { h: 5 } },
         snd: { hit: 'leaf', leaf: 'leaf', rel: 'toucan' }, fx: { hit: [0x3a9a3a, 0x7ad04a, 0xffd040], leaf: [0x3a9a3a, 0x7ad04a, 0x2a6a2a] } });   // salto de fe: hojas gigantes y tucanes
       // cenote: salto obligatorio por encima del pozo de agua, con acelerador delante (no hay forma de quedarse corto)
       K.pad(S(K, -63, 194) - 14, { v: 34 });
