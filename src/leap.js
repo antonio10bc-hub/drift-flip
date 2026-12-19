@@ -4,6 +4,9 @@
 //   vueltas y fuego, hasta el final del atajo (s1). Allí te suelta lanzado por la pista: ¡ATAJO!
 // · Fallas: das tumbos de vuelta a la pista un poco más adelante. Sin rescate: ni se pierde el combo ni sale «fuera de pista».
 // · Los rivales también lo intentan (unos aciertan y otros no), solo si el personaje está libre y tú no vienes detrás.
+// Recorridos: 'helix' (el dragón: curva con subida y tirabuzón) o una secuencia de tramos (lp.seq) por puntos del pasillo del atajo:
+//   botes (parábolas de verdad, con giros del coche), rectas (subir con la cesta, bajar por el cuello de la jirafa, cabalgar la estampida)…
+//   y cada personaje pone encima lo suyo (hojas, globos, tambores, yates, la garra…). Un tiempo total (seq.T) los ajusta a lo que ahorra el atajo.
 // Todo sale de funciones del tiempo (vuelo, recorrido del personaje, pose del coche): la repetición lo vuelve a poner con un par de números.
 import * as THREE from 'three';
 
@@ -14,13 +17,13 @@ const LAMP = { off: 0x303038, ok: 0x3aff6a, fast: 0xff2a2a, slow: 0x3a8aff, aim:
 const NECK = 4, HANG = 1.5, EXIT_T = 1.4, BACK_T = 1.2, MISS_T = 1.15, RELEASE_V = 38, MISS_V = 24;
 
 export function createLeaps(H) {
-  const { RACE, getS, G, pop, showTrick, addCombo, sfx, spawn, endDrift, actorCtx } = H;
+  const { RACE, getS, G, pop, showTrick, addCombo, sfx, spawn, endDrift, actorCtx, groundH } = H;
   const _v = new THREE.Vector3();
   let R = null, LS = [];
   const cam = { p: new THREE.Vector3(), l: new THREE.Vector3() };
 
   // ---- recorrido del personaje: de la diana a la pista en s1 (curva con subida y tirabuzón) y la salida por encima, en metros ----
-  function prep(lp) {
+  function prepHelix(lp) {
     const TR = R.T, CL = TR.CL, N = CL.length, q = CL[((lp.s1 % N) + N) % N], A = lp.tg;
     const Pd = { x: q.x, y: q.y + HANG + 1.1, z: q.z }, ch = Math.hypot(Pd.x - A.x, Pd.z - A.z);
     const Q = [[A.x, A.z], [A.x + lp.lip.dx * ch * .45, A.z + lp.lip.dz * ch * .45], [Pd.x - q.dx * ch * .3, Pd.z - q.dz * ch * .3], [Pd.x, Pd.z]];
@@ -38,8 +41,61 @@ export function createLeaps(H) {
     for (let e = 1; e <= 90; e++) pos.push([Pd.x + q.dx * e, Pd.y + e * .55 + (e / 30) ** 2 * 6, Pd.z + q.dz * e]);   // salida: sigue por la pista y sube hacia la niebla
     const acc = [0]; for (let i = 1; i < pos.length; i++) acc.push(acc[i - 1] + Math.hypot(pos[i][0] - pos[i - 1][0], pos[i][1] - pos[i - 1][1], pos[i][2] - pos[i - 1][2]));
     const bacc = [0]; for (let i = 1; i < base.length; i++) bacc.push(bacc[i - 1] + Math.hypot(base[i][0] - base[i - 1][0], base[i][2] - base[i - 1][2]));
-    return { pos, acc, Lc: acc[nc - 1], base, nc, q, Pd };
+    const C = { pos, acc, Lc: acc[nc - 1], base, nc, q, Pd, T: lp.carry, helix: true };
+    C.car = t => { const p = along(C, carryA({ lp, C }, t)); return [p[0], p[1] - HANG, p[2]]; };
+    C.spin = t => [0, smooth(clamp(t / lp.carry * 1.15, 0, 1)) * TAU * 3];
+    C.camAt = t => { const k = clamp(carryA({ lp, C }, t) / C.Lc, 0, 1), i = Math.min(base.length - 2, Math.floor(k * (base.length - 1))); return [base[i], base[i + 1]]; };
+    C.ev = [];
+    return C;
   }
+  // ---- secuencia por tramos (lp.seq): puntos del pasillo entre la diana y la pista en s1 ----
+  // seq.pts: [{ f (0..1 a lo largo del pasillo desde la diana), dy (altura sobre la recta diana→pista), lo (desvío lateral), up (subir en el sitio),
+  //   h (bote: altura de la parábola sobre el extremo más alto), v (recta a v m/s), wob (rebotes de la recta), spin [vueltas de morro, de lado], hold (s quieto) }]
+  // seq.end: el último tramo hasta la pista. seq.T: duración total (se estira o encoge todo por igual)
+  function prepSeq(lp) {
+    const TR = R.T, CL = TR.CL, N = CL.length, q = CL[((lp.s1 % N) + N) % N], A = lp.tg, Q = lp.seq, PL = lp.path;
+    const Pd = [q.x, q.y + .55, q.z];
+    let sT = 0, bd = 1e18; for (const p of PL) { const d = (p.x - A.x) ** 2 + (p.z - A.z) ** 2; if (d < bd) { bd = d; sT = p.s; } }
+    const pathAt = s => { let i = 0; while (i < PL.length - 2 && PL[i + 1].s < s) i++; const a = PL[i], b = PL[i + 1], u = clamp((s - a.s) / ((b.s - a.s) || 1), 0, 1); return [a.x + (b.x - a.x) * u, a.z + (b.z - a.z) * u, a.dx, a.dz]; };
+    const K = [[A.x, A.y - .6, A.z]], segs = [];
+    for (const k of [...(Q.pts || []), { ...(Q.end || {}), end: true }]) {
+      const pr = K.at(-1); let p;
+      if (k.end) p = Pd;
+      else if (k.up != null) p = [pr[0], pr[1] + k.up, pr[2]];
+      else {
+        const [x, z, dx, dz] = pathAt(sT + k.f * (PL.L - sT)), lo = k.lo || 0, x2 = x - dz * lo, z2 = z + dx * lo;
+        // ga: a tantos metros del suelo; gd: a la altura de la diana sobre su suelo (la bolsa del canguro); si no, sobre la recta de la diana a la pista
+        p = [x2, k.ga != null ? groundH(x2, z2) + k.ga : k.gd != null ? groundH(x2, z2) + (A.y - groundH(A.x, A.z)) + k.gd : A.y + (Pd[1] - A.y) * k.f + (k.dy || 0), z2];
+      }
+      const d = Math.hypot(p[0] - pr[0], p[1] - pr[1], p[2] - pr[2]);
+      let T, ya = 0, vy0 = 0;
+      if (k.v) T = Math.max(.15, d / k.v);
+      else { ya = Math.max(pr[1], p[1]) + (k.h ?? 4); vy0 = Math.sqrt(2 * G * (ya - pr[1])); T = vy0 / G + Math.sqrt(2 * (ya - p[1]) / G); }
+      segs.push({ a: pr, b: p, T, vy0, line: !!k.v, wob: k.wob || 0, nb: k.nb || 4, ease: k.ease, spin: k.spin || [0, 0], hold: k.hold || 0, k, i: segs.length });
+      K.push(p);
+    }
+    let raw = 0; for (const g of segs) { g.t0 = raw + g.hold; raw = g.t0 + g.T; }
+    const W = Q.T ? Q.T / raw : 1;   // estira el tiempo: todo dura Q.T
+    for (const g of segs) { g.t0 *= W; g.T *= W; g.hold *= W; }
+    for (let i = 0; i < segs.length; i++) { const g = segs[i], dx = g.b[0] - g.a[0], dz = g.b[2] - g.a[2]; g.yaw = Math.hypot(dx, dz) > 1 ? Math.atan2(dx, dz) : null; }
+    for (let i = segs.length - 1; i >= 0; i--) if (segs[i].yaw == null) segs[i].yaw = segs[i + 1]?.yaw ?? lp.lip.yaw;
+    const T = W * raw;
+    const segAt = t => { let i = 0; while (i < segs.length - 1 && t >= segs[i].t0 + segs[i].T) i++; return segs[i]; };
+    const C = { T, K, segs, q, Pd: { x: Pd[0], y: Pd[1], z: Pd[2] }, segAt, W };
+    C.u = t => { const g = segAt(t); return [g, clamp((t - g.t0) / g.T, 0, 1)]; };
+    C.car = t => {
+      const [g, u] = C.u(t), a = g.a, b = g.b;
+      if (g.line) { const e = g.ease ? smooth(u) : u, w = g.wob ? Math.abs(Math.sin(Math.PI * u * g.nb)) * g.wob : 0; return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e + w, a[2] + (b[2] - a[2]) * e]; }
+      const tt = u * g.T / W; return [a[0] + (b[0] - a[0]) * u, a[1] + g.vy0 * tt - G * tt * tt / 2, a[2] + (b[2] - a[2]) * u];
+    };
+    C.spin = t => { const [g, u] = C.u(t), e = smooth(u); return [g.spin[0] * TAU * e, g.spin[1] * TAU * e]; };
+    C.camAt = t => { const p = C.car(t), n = C.car(t + .3); return [p, n]; };
+    C.ev = segs.map(g => ({ t: g.t0 + g.T, i: g.i, at: g.b, kind: g.k.ev || (g.k.end ? 'end' : 'hop') }));
+    C.ev.unshift(...segs.filter(g => g.hold > 0 || g.k.go).map(g => ({ t: g.t0, i: g.i, at: g.a, kind: g.k.go || 'go' })));
+    C.ev.sort((a, b) => a.t - b.t);
+    return C;
+  }
+  const prep = lp => lp.seq ? prepSeq(lp) : prepHelix(lp);
   const lerp3 = (P, i, f) => { const a = P[i], b = P[Math.min(P.length - 1, i + 1)]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; };
   function along(C, a) {   // punto del recorrido a a metros (más allá del final sigue recto)
     const { pos, acc } = C, n = pos.length;
@@ -71,8 +127,8 @@ export function createLeaps(H) {
     R.leapCtl = ctl;
     for (const lp of R.leaps) {
       const L = { lp, C: null, m: 'idle', t: 0, owner: null, actor: null, lastU: -1e9, lamp: 'off' };
-      L.C = prep(lp); LS.push(L);
-      if (lp.actor) import(`./leaps/${lp.actor}.js`).then(mod => { if (RACE.R && RACE.R.leaps === R.leaps && R.leaps.includes(lp)) { L.actor = mod.build({ ...actorCtx(), lp }); render(L, stateOf(L)); } }).catch(e => console.warn('leap actor', e));
+      L.C = prep(lp); if (lp.seq) lp.carry = L.C.T; LS.push(L);
+      if (lp.actor) import(`./leaps/${lp.actor}.js`).then(mod => { if (RACE.R && RACE.R.leaps === R.leaps && R.leaps.includes(lp)) { L.actor = mod.build({ ...actorCtx(), lp, C: L.C, groundH: (x, z) => groundH(x, z, 1e4), water: R.T.rawWater }); render(L, stateOf(L)); } }).catch(e => console.warn('leap actor', e));
     }
   }
   const ownerT = L => L.owner === 'me' ? (getS().leap?.L === L ? getS().leap.t : null) : L.owner?.leap?.L === L ? L.owner.leap.t : null;
@@ -87,17 +143,18 @@ export function createLeaps(H) {
     lp.pearl.visible = idle;
     if (idle) { lp.halo.rotation.set(Math.PI / 2 + Math.sin(st.clk * .7) * .3, st.clk * 1.3, 0); lp.pearl.children[0].scale.setScalar(1 + Math.sin(st.clk * 5) * .08); }
     if (!L.actor) return;
-    const vis = !(st.m === 'exit' && st.t > EXIT_T);
-    const open = st.m === 'idle' ? .75 + Math.sin(st.clk * 2.3) * .15 : st.m === 'carry' ? .25 : .5;
-    let fire = 0;
-    if (st.m === 'carry') { const k = st.t / lp.carry; fire = Math.max(0, Math.sin(k * Math.PI * 3)) ** 2 * (k > .12 ? 1 : 0); }
-    if (st.m === 'exit') fire = clamp(1 - st.t / .7, 0, 1);
-    L.actor.pose({ at: spineFn(L, st), vis, open, fire, clk: st.clk, mode: st.m, t: st.t });
+    const C = L.C, o = { vis: !(st.m === 'exit' && st.t > EXIT_T), clk: st.clk, mode: st.m, t: st.t, lp, C };
+    if (C.helix) {   // el dragón: su columna, la boca y el fuego
+      o.at = spineFn(L, st); o.open = st.m === 'idle' ? .75 + Math.sin(st.clk * 2.3) * .15 : st.m === 'carry' ? .25 : .5; o.fire = 0;
+      if (st.m === 'carry') { const k = st.t / lp.carry; o.fire = Math.max(0, Math.sin(k * Math.PI * 3)) ** 2 * (k > .12 ? 1 : 0); }
+      if (st.m === 'exit') o.fire = clamp(1 - st.t / .7, 0, 1);
+    } else if (st.m === 'carry') { const [g, u] = C.u(st.t); o.car = carryPose({ L }, st.t); o.seg = g.i; o.u = u; o.k = clamp(st.t / C.T, 0, 1); }
+    L.actor.pose(o);
   }
   function tick(t, dt) {
     sync();
     for (const L of LS) {
-      if (L.m === 'exit') { L.t += dt; if (L.t > EXIT_T) { const h = spineFn(L, { m: 'exit', t: EXIT_T, clk: RACE.t })(0); for (let k = 0; k < 30; k++) spawn(k % 2 ? 0xf4f0e8 : 0xd8d0c4, _v.set(h[0], h[1], h[2]).clone(), new THREE.Vector3((Math.random() - .5) * 16, (Math.random() - .5) * 10, (Math.random() - .5) * 16), 1.2, Math.random() * .6 + .6, { basic: true, drag: 2 }); L.m = 'back'; L.t = 0; } }
+      if (L.m === 'exit') { L.t += dt; if (L.t > EXIT_T && !L.C.helix) { L.m = 'back'; L.t = 0; } else if (L.t > EXIT_T) { const h = spineFn(L, { m: 'exit', t: EXIT_T, clk: RACE.t })(0); for (let k = 0; k < 30; k++) spawn(k % 2 ? 0xf4f0e8 : 0xd8d0c4, _v.set(h[0], h[1], h[2]).clone(), new THREE.Vector3((Math.random() - .5) * 16, (Math.random() - .5) * 10, (Math.random() - .5) * 16), 1.2, Math.random() * .6 + .6, { basic: true, drag: 2 }); L.m = 'back'; L.t = 0; } }
       else if (L.m === 'back') { L.t += dt; if (L.t > BACK_T) { L.m = 'idle'; L.t = 0; } }
       render(L, stateOf(L));
     }
@@ -129,8 +186,9 @@ export function createLeaps(H) {
         const u = clamp(((lp.tg.x - a[0]) * ax + (lp.tg.y - .6 - a[1]) * ay + (lp.tg.z - a[2]) * az) / l2, 0, 1);
         if (Math.hypot(a[0] + ax * u - lp.tg.x, a[1] + ay * u + .6 - lp.tg.y, a[2] + az * u - lp.tg.z) < lp.tg.r) {
           Q.ph = 'carry'; Q.t = 0; L.m = 'carry'; L.t = 0; L.owner = who; (lp.stats ||= { hit: 0, miss: 0 }).hit++;
-          sfx('roar', lp.tg.x, lp.tg.y, lp.tg.z);
-          for (let k = 0; k < 40; k++) spawn([0xfff2c8, 0xf2c230, 0xff6a20][k % 3], new THREE.Vector3(lp.tg.x, lp.tg.y, lp.tg.z), new THREE.Vector3((Math.random() - .5) * 26, (Math.random() - .5) * 20, (Math.random() - .5) * 26), .7, Math.random() * .3 + .25, { basic: true });
+          sfx(lp.snd?.hit ?? 'dragon', lp.tg.x, lp.tg.y, lp.tg.z);
+          const fc = lp.fx?.hit ?? [0xfff2c8, 0xf2c230, 0xff6a20];
+          for (let k = 0; k < 40; k++) spawn(fc[k % fc.length], new THREE.Vector3(lp.tg.x, lp.tg.y, lp.tg.z), new THREE.Vector3((Math.random() - .5) * 26, (Math.random() - .5) * 20, (Math.random() - .5) * 26), .7, Math.random() * .3 + .25, { basic: true });
           return carryPose(Q, 0);
         }
       }
@@ -147,12 +205,26 @@ export function createLeaps(H) {
       const vy = F.vy - G * Q.t;
       return { x: b[0], y: b[1], z: b[2], yaw: F.h, rx: -Math.atan2(vy, F.vh) * .7, rz: 0, vx: F.vx, vy, vz: F.vz };
     }
-    if (Q.ph === 'carry') { if (Q.t >= lp.carry) { Q.ph = 'done'; L.m = 'exit'; L.t = 0; L.owner = null; return { ...carryPose(Q, lp.carry), done: 'hit' }; } return carryPose(Q, Q.t); }
+    if (Q.ph === 'carry') {
+      for (const ev of L.C.ev) if (ev.t > Q.t - dt && ev.t <= Q.t && ev.t < lp.carry) evFx(lp, ev);
+      if (Q.t >= lp.carry) { const e = L.C.car(lp.carry); evFx(lp, { kind: 'end', at: e }); Q.ph = 'done'; L.m = 'exit'; L.t = 0; L.owner = null; return { ...carryPose(Q, lp.carry), done: 'hit' }; } return carryPose(Q, Q.t); }
     if (Q.ph === 'miss') { if (Q.t >= MISS_T) { Q.ph = 'done'; return { ...missPose(Q, MISS_T), done: 'miss' }; } return missPose(Q, Q.t); }
     return null;
   }
+  // un momento de la secuencia (cada bote, la salida, el final): su sonido y su lluvia de partículas
+  function evFx(lp, ev) {
+    const sn = lp.snd?.[ev.kind], [x, y, z] = ev.at; if (sn) sfx(sn, x, y, z);
+    const fc = lp.fx?.[ev.kind]; if (fc) for (let k = 0; k < 26; k++) spawn(fc[k % fc.length], new THREE.Vector3(x, y, z), new THREE.Vector3((Math.random() - .5) * 18, Math.random() * 12, (Math.random() - .5) * 18), .6, Math.random() * .3 + .3, { basic: true });
+  }
   function carryPose(Q, t) {
-    const L = Q.L, a = carryA(L, t), p = along(L.C, a), n = along(L.C, a + 1.5), dx = n[0] - p[0], dy = n[1] - p[1], dz = n[2] - p[2], hl = Math.hypot(dx, dz) || 1e-3;
+    const L = Q.L, C = L.C;
+    if (!C.helix) {   // secuencia: posición del recorrido, rumbo del tramo (enlazado con el anterior) y los giros del coche
+      const p = C.car(t), n = C.car(t + .04), vx = (n[0] - p[0]) / .04, vy = (n[1] - p[1]) / .04, vz = (n[2] - p[2]) / .04, [g, u] = C.u(t), sp = C.spin(t);
+      const py = g.i ? C.segs[g.i - 1].yaw : L.lp.lip.yaw, yaw = py + angDiff(g.yaw, py) * smooth(clamp(u * 3, 0, 1));
+      const sw = g.k.sw ? Math.sin(t * 4.2) * g.k.sw * Math.sin(Math.PI * u) : 0;
+      return { x: p[0], y: p[1], z: p[2], yaw, rx: -Math.atan2(vy, Math.max(4, Math.hypot(vx, vz))) * .5 + sp[0], rz: sp[1] + sw, vx, vy, vz };
+    }
+    const a = carryA(L, t), p = along(L.C, a), n = along(L.C, a + 1.5), dx = n[0] - p[0], dy = n[1] - p[1], dz = n[2] - p[2], hl = Math.hypot(dx, dz) || 1e-3;
     const k = t / L.lp.carry, spd = (L.C.Lc / L.lp.carry) * (1.25 - .5 * k);
     return { x: p[0], y: p[1] - HANG, z: p[2], yaw: Math.atan2(dx, dz), rx: -Math.atan2(dy, hl), rz: smooth(clamp(k * 1.15, 0, 1)) * TAU * 3, vx: dx / 1.5 * spd, vy: dy / 1.5 * spd, vz: dz / 1.5 * spd };
   }
@@ -194,7 +266,7 @@ export function createLeaps(H) {
     if (was === 'fly' && Q.ph === 'carry') { cam.p.copy(H.camPos); cam.l.copy(H.camLook); pop('¡' + (Q.L.lp.name || 'ATAJO') + '!', '#f2c230'); RACE.slow = .3; }
     if (p.done === 'hit') {   // te suelta lanzado por la pista en s1
       const q = Q.L.C.q; S.leap = null; S.yaw = q.h; S.vx = q.dx * RELEASE_V; S.vz = q.dz * RELEASE_V; S.vy = -1; S.boost = Math.max(S.boost, .9); S.apex = null;
-      sfx('fire', S.x, S.y, S.z); showTrick('¡ATAJO!', addCombo(Q.L.lp.combo || 'ATAJO', 1000));
+      sfx(Q.L.lp.snd?.rel ?? 'fire', S.x, S.y, S.z); showTrick('¡ATAJO!', addCombo(Q.L.lp.combo || 'ATAJO', 1000));
     } else if (p.done === 'miss') {
       const M = Q.M; S.leap = null; S.yaw = M.h1; S.vx = M.q.dx * MISS_V; S.vz = M.q.dz * MISS_V; S.vy = -2; S.apex = null;
       pop('¡CASI!', '#fff'); sfx('land');
@@ -203,6 +275,12 @@ export function createLeaps(H) {
   function tiltPose(tilt) { const p = me.pose; if (p) tilt.rotation.set(p.rx, 0, p.rz); }
   function camPose(camPos, camLook, dt) {   // cámara de cine mientras te lleva: de lado, siguiendo la curva sin el tirabuzón
     const Q = getS().leap; if (!Q || Q.ph !== 'carry') return;
+    if (!Q.L.C.helix) {   // secuencia: de lado respecto a la dirección general (de la diana a la pista), algo adelantada y por encima
+      const L = Q.L, lp = L.lp, C = L.C, p = me.pose, ex = C.Pd.x - lp.tg.x, ez = C.Pd.z - lp.tg.z, el = Math.hypot(ex, ez) || 1, fx = ex / el, fz = ez / el, sd = -lp.side, cd = lp.camD ?? 26;
+      cam.p.lerp(_v.set(p.x + fx * 6 - fz * sd * cd, p.y + (lp.camH ?? 8), p.z + fz * 6 + fx * sd * cd), Math.min(1, dt * 2.2));
+      cam.l.lerp(_v.set(p.x, p.y, p.z), Math.min(1, dt * 7));
+      camPos.copy(cam.p); camLook.copy(cam.l); return;
+    }
     const L = Q.L, C = L.C, k = clamp(carryA(L, Q.t) / C.Lc, 0, 1), i = Math.min(C.base.length - 2, Math.floor(k * (C.base.length - 1))), b = C.base[i], b2 = C.base[i + 1];
     const tx = b2[0] - b[0], tz = b2[2] - b[2], tl = Math.hypot(tx, tz) || 1, fx = tx / tl, fz = tz / tl, sd = -L.lp.side, p = me.pose;
     cam.p.lerp(_v.set(b[0] + fx * 5 - fz * sd * 24, b[1] + 7, b[2] + fz * 5 + fx * sd * 24), Math.min(1, dt * 2.4));   // de lado y algo adelantada: el cuerpo, que va detrás, no tapa el coche

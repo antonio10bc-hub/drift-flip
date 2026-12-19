@@ -110,19 +110,21 @@ export function createAutotest({ RACE, WORLD_CIRCUITS, K, getS, getSimT, clearHi
       return {
         init() {
           enterRace(id); RACE.cd = 0; RACE.go = RACE.clk || 0; lp = RACE.R.leaps[li]; if (!lp) return;
-          const S = getS(), d = lp.lip, back = lp.rL + 30; let x, z, yaw;
-          if (mode === 'pista') { const p = RACE.T.pt(lp.sR - 32, 0); x = p.x; z = p.z; yaw = p.h; } else { x = d.x - d.dx * back; z = d.z - d.dz * back; yaw = d.yaw; }
+          const S = getS(), d = lp.lip, back = lp.rL + 14; let x, z, yaw;
+          // pista: por el centro; si no, en la línea de la rampa a 14 m de su pie (aún en la pista, frente a la abertura del bastión)
+          if (mode === 'pista') { const p = RACE.T.pt(lp.sR - 20, 0); x = p.x; z = p.z; yaw = p.h; } else { x = d.x - d.dx * back; z = d.z - d.dz * back; yaw = d.yaw; }
           placeAt({ x, z, yaw, y: RACE.T.CL[RACE.T.near(x, z)].y + .6 });
           v = mode === 'falla' ? lp.v + 8 : lp.v; S.boost = 0; S.boostL = 0; RACE.draft = 0; S.vx = Math.sin(yaw) * v; S.vz = Math.cos(yaw) * v; t0 = getSimT(); AUTO.start();
         },
         step() {
           if (!lp) return true;
-          const S = getS();
+          const S = getS(), dl0 = lp.lip;
           ATS.tick(dt => {
             if (mode === 'pista' || took || S.leap) { AUTO.drive(dt); return; }
             for (const k of keys) K[k] = false;
             const sp = Math.hypot(S.vx, S.vz); if (sp < v - .3) K.KeyW = true; else if (sp > v + .8) K.KeyS = true;
-            if (S.grounded) { const err = angDiff(Math.atan2(lp.lip.x - S.x, lp.lip.z - S.z), S.yaw); if (err > .01) K.KeyA = true; else if (err < -.01) K.KeyD = true; }
+            const d = dl0, ax = d.x + d.dx * 60, az = d.z + d.dz * 60;   // mira lejos, en la línea de la rampa: de cerca daba bandazos
+            if (S.grounded) { const err = angDiff(Math.atan2(ax - S.x, az - S.z), S.yaw); if (err > .01) K.KeyA = true; else if (err < -.01) K.KeyD = true; }
           });
           if (S.leap) { took = true; if (S.leap.ph === 'carry') res = 'acierto'; else if (S.leap.ph === 'miss') res = 'fallo'; }
           if (RACE.resc) resc = true;

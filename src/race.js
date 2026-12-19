@@ -452,17 +452,18 @@ export function buildRace(def, TR, H) {
       for (const p of L) p.y = A0.y + (B0.y - A0.y) * smooth(p.s / L.L);
       const stone = o.stone ?? C.skirt ?? 0x9a8a70, sA = s0 + (o.at ?? 8), sB = sA + (o.bl ?? 40), bw = o.bw ?? 9, o0 = HWS, o1 = HWS + bw;
       // bastión: losa en cuesta como la pista, con parapeto almenado por fuera y en las dos puntas (por la pista está abierto)
-      { const pa = P(sA, side * (o0 + o1) / 2), pb = P(sB, side * (o0 + o1) / 2), d = Math.hypot(pb.x - pa.x, pb.z - pa.z); slope(pa.x, pa.z, Math.atan2(pb.x - pa.x, pb.z - pa.z), bw, d, pb.y - pa.y, pa.y); tint(stone); }
+      { const pa = P(sA, side * (o0 + o1) / 2), pb = P(sB, side * (o0 + o1) / 2), d = Math.hypot(pb.x - pa.x, pb.z - pa.z); slope(pa.x, pa.z, Math.atan2(pb.x - pa.x, pb.z - pa.z), bw, d, pb.y - pa.y, pa.y + .06); tint(stone); }   // 6 cm por encima: a ras de suelo se peleaba con él
       const wallAt = (x, z, y, h, k) => { box(1, 1.5, 1.2, stone, x, y + .55, z, true, h); if (k % 2 === 0) box(1, .8, 1, stone, x, y + 1.7, z, true, h); solid(x, z, 1.2, 1.2, y + 1.3); };
       for (let s = sA, k = 0; s <= sB; s += 1.1, k++) { const p = P(s, side * (o1 - .5)); wallAt(p.x, p.z, p.y, p.h, k); }
       for (const s of [sA, sB]) for (let u = o0 + .6, k = 0; u < o1; u += 1.1, k++) { const p = P(s, side * u); wallAt(p.x, p.z, p.y, p.h + Math.PI / 2, k); }
+      for (let s = sA + 3; s < sB; s += 9) for (const u of [o0 + 1.2, o1 - 1.2]) { const p = P(s, side * u); if (p.y > 2.5) box(1.4, p.y - .3, 1.4, stone, p.x, (p.y - .3) / 2, p.z, true, p.h); }   // pilares si la pista va en alto
       K.open(Math.floor(sA) + 1, Math.ceil(sB) - 1, side);
       // rampa girada hacia fuera (o.ang) a o.rs m del principio del bastión
       const ang = o.ang ?? .32, rw = o.rw ?? 5, rL = o.rL ?? 7, rH = o.rH ?? 3, q = P(sA + (o.rs ?? 14), side * (o0 + (o.ro ?? 3.2))), [qx, qz] = lat(q);
       const dx = q.dx * Math.cos(ang) + side * qx * Math.sin(ang), dz = q.dz * Math.cos(ang) + side * qz * Math.sin(ang), yaw = Math.atan2(dx, dz);
       kicker(q.x, q.z, yaw, rw, rL, rH, q.y, true); tint(o.ramp ?? 0xc0302a); mark(q.x, q.z, yaw, rw, rL, rH, q.y);
       const lip = { x: q.x + dx * rL, z: q.z + dz * rL, y: q.y + rH, dx, dz, yaw }, th = Math.atan2(rH, rL), v = o.v ?? 36, D = o.D ?? 30;
-      const vh = v * Math.cos(th), vy = v * Math.sin(th), tD = D / vh, tg = { x: lip.x + dx * D, z: lip.z + dz * D, y: lip.y + vy * tD - G * tD * tD / 2, r: o.r ?? 3.2 };
+      const vh = v * Math.cos(th), vy = v * Math.sin(th), tD = D / vh, tg = { x: lip.x + dx * D, z: lip.z + dz * D, y: lip.y + vy * tD - G * tD * tD / 2, r: o.r ?? 3.2 * Math.min(1, D / 30) };   // más cerca, diana más pequeña: el margen de velocidad y de ángulo es el mismo
       // luz que dice si la línea es buena (src/leap.js la colorea: verde acierto, rojo muy rápido, azul muy lento, ámbar mal apuntado)
       const lampM = ownM(new THREE.MeshBasicMaterial({ color: 0x303038, fog: false })), dyn = K.dyn();
       for (const sd of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.3, .18, rL), lampM); m.position.set(q.x + dx * rL / 2 - dz * sd * (rw / 2 + .1), q.y + rH / 2 + .15, q.z + dz * rL / 2 + dx * sd * (rw / 2 + .1)); m.rotation.order = 'YXZ'; m.rotation.set(-th, yaw, 0); dyn.add(m); }
@@ -481,11 +482,18 @@ export function buildRace(def, TR, H) {
       const pearl = K.dyn(tg.x, tg.y, tg.z);
       pearl.add(new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), ownM(new THREE.MeshBasicMaterial({ color: o.pearl ?? 0xfff2c8, fog: false }))));
       const halo = new THREE.Mesh(new THREE.TorusGeometry(tg.r, .18, 6, 28), ownM(new THREE.MeshBasicMaterial({ color: 0xf2c230, fog: false, transparent: true, opacity: .8 }))); pearl.add(halo);
-      const lp = { id, s0, s1, side, path: L, len: L.L, lip, th, v, D, tg, rL, pearl, halo, lampM, actor: o.actor, name: o.name, carry: o.carry ?? 3.2, lift: o.lift ?? 16, turns: o.turns ?? 2.5, land: o.land ?? 45, sR: TR.sAt(lip.x, lip.z) };
+      const lp = { id, s0, s1, side, path: L, len: L.L, lip, th, v, D, tg, rL, pearl, halo, lampM, actor: o.actor, name: o.name, combo: o.combo, carry: o.carry ?? 3.2, lift: o.lift ?? 16, turns: o.turns ?? 2.5, land: o.land ?? 45, sR: TR.sAt(lip.x, lip.z),
+        seq: o.seq, snd: o.snd, fx: o.fx, camD: o.camD, camH: o.camH, look: o.look };   // seq: secuencia por tramos (src/leap.js); snd/fx: sonido y partículas de cada momento; look: colores del personaje
       R.leaps.push(lp);
       if (R.leaps.length === 1) R.anim.push((t, dt, list) => R.leapCtl?.tick(t, dt, list));
-      K.keep(L.filter((p, i) => i % 4 === 0).map(p => [p.x, p.z]), o.keep ?? 16);
+      if (o.keepRail) {   // el atajo de antes era una barra: su pasillo (los mismos puntos que K.cut) para que el decorado no se mueva
+        const off0 = side * (o.keepRail.off ?? 4.5), A = P(s0 + 16, off0), B = P(s1, o.keepRail.off1 ?? 0), ch = Math.hypot(B.x - A.x, B.z - A.z), c = ch * (o.keepRail.k ?? .4), n = Math.max(8, Math.ceil(ch * 1.2 / 3)), pts = [];
+        const P0 = [A.x, A.z], P1 = [A.x + A.dx * c, A.z + A.dz * c], P2 = [B.x - B.dx * c, B.z - B.dz * c], P3 = [B.x, B.z];
+        for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t, bz = k => u * u * u * P0[k] + 3 * u * u * t * P1[k] + 3 * u * t * t * P2[k] + t * t * t * P3[k]; pts.push([bz(0), bz(1)]); }
+        K.keep(pts, o.keep ?? 16);
+      } else K.keep(L.filter((p, i) => i % 4 === 0).map(p => [p.x, p.z]), o.keep ?? 16);
       K.busy(s0 - 24, s0 + 22); K.busy(s1 - 30, s1 + 14);
+      for (const [a, b] of o.occ || []) K.busy(a, b);   // lo que el atajo de antes ocupaba en la pista (medido): el relleno automático y los rivales no cambian
       if (o.was) {   // lo que el tablero de antes (o.was m de ancho) ocupaba en la pista para el relleno automático: si no, cambian sus elementos y los rivales
         const n = L.length, on = (x, z) => { const i = TR.near(x, z); return Math.hypot(CL[i].x - x, CL[i].z - z) < HWS + 2 ? i : -1; };
         for (let i = 0; i < n - 1; i += 3) {
