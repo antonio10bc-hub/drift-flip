@@ -682,7 +682,7 @@ const STYLES = {
 };
 export const CLS_TAG = { deportivo: 'BAJO, DURO Y RÁPIDO', truck: 'GRANDE, ALTO Y RUIDOSO', rally: 'BARRO, GRAVA Y SALTOS', clasico: 'CROMO Y V8 DE LOS 50', rarezas: 'NI PREGUNTES' };
 // coches de fábrica: ejemplos de lo que da de sí cada clase (MIS COCHES · DE FÁBRICA)
-const FACTORY = [
+export const FACTORY = [
   ['ARCO NARANJA', { clase: 'deportivo', dorsal: 'ninguno', pintura: 'naranja', cuerpo: 'curvas', techo: 'burbuja', capo: 'serie', aleron: 'arco', paraD: 'labio', paraT: 'serie', escape: 'ovalado', ruedas: 'cinco', neumatico: 'bajo', altura: 'ras', pilotos: 'redondos', faros: 'serie', vinilo: 'ninguno', acabado: 'metal' }],
   ['BAYSIDE', { clase: 'deportivo', dorsal: 'ninguno', pintura: 'azul', cuerpo: 'caja', techo: 'coupe', capo: 'toma', aleron: 'gt', paraD: 'splitter', paraT: 'difusor', escape: 'titanio', ruedas: 'multi', neumatico: 'bajo', altura: 'ras', pilotos: 'redondos', faros: 'enfado', vinilo: 'ninguno', acabado: 'perla' }],
   ['SOMBRA', { clase: 'deportivo', dorsal: 'ninguno', pintura: 'negro', cuerpo: 'caja', techo: 'coupe', capo: 'carbono', aleron: 'pato', paraD: 'aero', paraT: 'difusor', escape: 'doble', ruedas: 'centrolock', neumatico: 'bajo', altura: 'ras', pilotos: 'redondos', faros: 'escamoteables', faroC: 'blanco', lunas: 'oscuras', vinilo: 'ninguno', acabado: 'brillo' }],
@@ -724,6 +724,7 @@ const nearest = c => CLS_KEYS.reduce((b, cl) => misfit(cl, c) < misfit(b, c) ? c
 function inClass(c, cl) { c.clase = cl; for (const [k, l] of Object.entries(CLASES[cl].p)) if (l && !l.includes(c[k])) c[k] = l[0]; return c; }   // ajusta lo que no encaje a la pieza de serie de la clase
 DEFAULT.clase = 'deportivo';
 const nameOf = (k, v) => (MODULES[k].n && MODULES[k].n[v]) || String(v).toUpperCase();
+export const partName = nameOf;   // nombre visible de una pieza (modo creador)
 
 // desbloqueos: letras D-R-I-F-T-F-L-I-P recogidas y zonas con récord (lo que ya guarda el juego)
 const LOCKS = {};   // 15-dic (usuario): ninguna pieza bloqueada; el sistema se queda por si vuelve

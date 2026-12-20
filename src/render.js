@@ -136,9 +136,13 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     quad.material = post; gl.setRenderTarget(graded); gl.render(postScene, postCam);
     quad.material = blit; gl.setRenderTarget(null); gl.render(postScene, postCam);
   }
+  // salida fija (modo creador): el lienzo mide lo que el vídeo (1080×1920 o 1920×1080) y no la ventana; lines, las líneas del
+  // render bajo, para que cada píxel del juego sean justo 2×2 del vídeo
+  let OUT = null;
+  function setOut(o) { OUT = o; resize(); }
   function resize() {
-    const w = innerWidth, h = innerHeight; gl.setSize(w, h, false);
-    const th = Math.min(LINES, h), tw = Math.round(th * w / h);
+    const w = OUT ? OUT.w : innerWidth, h = OUT ? OUT.h : innerHeight; gl.setSize(w, h, false);
+    const th = Math.min(OUT ? OUT.lines : LINES, h), tw = Math.round(th * w / h);
     target.setSize(tw, th); graded.setSize(tw, th); post.uniforms.uTex.value.set(1 / tw, 1 / th);
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
@@ -720,10 +724,11 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
   const homeLook = () => { const R = getRace?.(); return R && R.on ? raceLook(R.def) : BASE; };
   const filtLook = () => FILT < 0 ? homeLook() : FILT;
   const resetFilt = () => { FILT = -1; };
-  const nextFilt = () => {
-    let n = FILT + 1;
-    while (n < NLOOK && LOOKS[n][1].dynamic) n++;
-    FILT = n >= NLOOK ? -1 : n;
+  const nextFilt = (d = 1) => {   // d = -1: hacia atrás (modo creador, Mayús+Y)
+    let n = FILT + d;
+    if (n < -1) n = NLOOK - 1;
+    while (n >= 0 && n < NLOOK && LOOKS[n][1].dynamic) n += d;
+    FILT = n >= NLOOK || n < 0 ? -1 : n;
     setLook(filtLook());
     onFiltSfx?.();
   };
@@ -741,6 +746,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     gl, scene, camera, post, present, resize, toggleLines, IS_TOUCH, SUN_DIR, HORIZON,
     grad, BOX, HULL, RAILM, mat, glow, part, sky, sun, rim, hemi,
     LOOKS, NLOOK, DEF_LOOK, setLook, lookCtl, raceLook, homeLook, filtLook, nextFilt, resetFilt,
+    filtName: () => FILT < 0 ? 'NATURAL' : LOOKS[FILT][0], setOut,
     tickSky, cycle,
     setWin: w => { WIN = w; },
     setLights: fn => { LIGHTS = fn; },

@@ -173,29 +173,29 @@ body.touch #map > div { max-height: 94vh; overflow: auto; box-sizing: border-box
 body.replay #tc, body:has(#start:not([hidden])) #tc { display: none !important; }
 
 /* ===== Botones unificados y foco accesible ===== */
-#ph button, #set button, #garage button, #mycars button, #circ button { border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--red); transition: transform .1s ease-out, box-shadow .1s ease-out, background-color .15s ease; min-height: 36px; }
+#ph button, #set button, #crp button, #garage button, #mycars button, #circ button { border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--red); transition: transform .1s ease-out, box-shadow .1s ease-out, background-color .15s ease; min-height: 36px; }
 #set button, #ph button[data-a=snap], #circ button.ex { box-shadow: 3px 3px 0 var(--ink); }
 #garage .r button, #garage .pr button, #mycars .c .ac button { min-height: 0; box-shadow: 2px 2px 0 var(--red); }
 #garage .tb button, #garage .hd button, #garage .tu button, #garage .ft button { min-height: 0; }
-#ph button:active, #set button:active, #garage button:active, #mycars button:active, #circ button:active { transform: translate(3px, 3px); box-shadow: 0 0 0 transparent; }
+#ph button:active, #set button:active, #crp button:active, #garage button:active, #mycars button:active, #circ button:active { transform: translate(3px, 3px); box-shadow: 0 0 0 transparent; }
 #garage .r button:active, #garage .pr button:active { transform: translate(2px, 2px); }
 button:focus-visible, input:focus-visible, [data-z]:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
 #set button:focus-visible, #ph button[data-a=snap]:focus-visible, #circ button.ex:focus-visible { outline-color: var(--ink); }
 #set input[type=range]:focus-visible { outline-offset: 4px; }
 
 /* ===== Paneles modales (#start, #map, #set) ===== */
-#start, #map, #set { position: fixed; inset: 0; display: grid; place-items: center; font-family: var(--font); background: radial-gradient(circle, rgba(0, 0, 0, .35) 1.3px, transparent 1.8px) 0 0 / 8px 8px, rgba(255, 255, 255, .35); }
+#start, #map, #set, #crp { position: fixed; inset: 0; display: grid; place-items: center; font-family: var(--font); background: radial-gradient(circle, rgba(0, 0, 0, .35) 1.3px, transparent 1.8px) 0 0 / 8px 8px, rgba(255, 255, 255, .35); }
 #start { cursor: pointer; overflow: auto; }
 #map { z-index: 5; }
 #set { z-index: 6; }
 
-#start > div, #map > div, #set > div { position: relative; background: var(--paper); color: var(--ink); border: 4px solid var(--ink); box-shadow: 10px 10px 0 var(--red); box-sizing: border-box; }
+#start > div, #map > div, #set > div, #crp > div { position: relative; background: var(--paper); color: var(--ink); border: 4px solid var(--ink); box-shadow: 10px 10px 0 var(--red); box-sizing: border-box; }
 #start > div { width: min(560px, 96vw); padding: 14px 18px; margin: auto; }
 #map > div { padding: 14px 16px; max-width: 96vw; max-height: 94vh; overflow: auto; }
 #set > div { padding: 18px 22px; width: min(1180px, 96vw); max-height: 94vh; overflow: auto; }
 
 #start > div::before { content: '走り屋 \2014  TOUGE SPEC \2014  峠'; display: block; margin: -14px -18px 10px; padding: 5px 10px; background: var(--ink); color: #fff; font-size: 10px; letter-spacing: .35em; text-align: center; white-space: nowrap; overflow: hidden; }
-#start > div::after, #map > div::after, #set > div::after { content: ''; display: block; height: 10px; margin: 14px -16px -14px; background: repeating-linear-gradient(-45deg, var(--red) 0 10px, var(--paper) 10px 20px); border-top: 3px solid var(--ink); }
+#start > div::after, #map > div::after, #set > div::after, #crp > div::after { content: ''; display: block; height: 10px; margin: 14px -16px -14px; background: repeating-linear-gradient(-45deg, var(--red) 0 10px, var(--paper) 10px 20px); border-top: 3px solid var(--ink); }
 #start > div::after { margin: 12px -18px -14px; height: 8px; }
 
 #start h1 { position: relative; font: 400 clamp(26px, 4vw, 44px)/1.1 var(--font); color: var(--ink); margin: 0; text-align: center; transform: skewX(-10deg); text-shadow: 5px 5px 0 var(--red); }
@@ -203,7 +203,7 @@ button:focus-visible, input:focus-visible, [data-z]:focus-visible { outline: 3px
 #start h1::after { content: 'ドリフト・フリップ'; display: block; font-size: 11px; color: var(--red); text-shadow: none; letter-spacing: .2em; margin-top: 2px; }
 #start .tag { font-size: 11px; text-align: center; margin: 4px 0 10px; color: var(--red); }
 
-#start h2, #map h2, #set h2 { font: 400 13px/1 var(--font); margin: 0 0 10px; padding: 5px 8px; display: inline-block; color: #fff; background: var(--ink); transform: skewX(-10deg); }
+#start h2, #map h2, #set h2, #crp h2 { font: 400 13px/1 var(--font); margin: 0 0 10px; padding: 5px 8px; display: inline-block; color: #fff; background: var(--ink); transform: skewX(-10deg); }
 #start h2 { margin-bottom: 8px; }
 #start h2 i { font-style: normal; color: var(--red); margin-right: 6px; }
 #start .grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
@@ -753,3 +753,36 @@ html.mob #garage.out .ft { animation: gInB .2s ease-in reverse forwards; }
 @media (orientation: landscape) and (pointer: coarse) { html.mob #rot { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--ink); color: #fff; font: 400 18px var(--font); text-align: center; padding: 20px; } }
 html.mob #selopt button.hl { --h: 60px; }
 html.mob #selopt button.hl b { font-size: 16px; }
+
+/* ===== Modo creador (J, src/creator.js) =====
+   #crc es lo que se graba (el juego con su formato, la marca y el HUD de vídeo), encajado en la ventana con bandas; el lienzo del
+   juego sigue debajo, transparente. Lo que no sale en el vídeo (HUD de siempre, destellos de HTML) se esconde: lo que ves es lo que se graba. */
+#crc { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #0f0f1b; pointer-events: none; image-rendering: auto; }
+body.creator #c { opacity: 0; }
+body.creator .hud:not(#garage):not(#mycars):not(#circ), body.creator #tflash, body.creator #tlines, body.creator #rp .bar { display: none !important; }
+#crs { position: fixed; left: 14px; top: 50%; transform: translateY(-50%); z-index: 4; font-family: var(--font); color: #fff; font-size: 11px; line-height: 1.3; pointer-events: none;
+  -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; max-width: calc((100vw - 56.25vh) / 2 - 20px); min-width: 170px; transition: opacity .4s; }
+#crs.dim { opacity: .35; }
+#crs p { margin: 0 0 7px; }
+#crs i { display: block; font-style: normal; font-size: 9px; color: var(--red-soft); }
+#crs small { font-size: 9px; color: var(--grey-2); }
+#crs .hi span { color: var(--rail); }
+#crs .rc { font-size: 14px; color: #fff; }
+#crs .rc.on { color: var(--red); animation: blink 1s steps(2) infinite; }
+#crs .kh { font-size: 9px; color: var(--grey-2); }
+#crp { z-index: 6; }
+#crp > div { padding: 18px 22px; width: min(760px, 96vw); max-height: 94vh; overflow: auto; overflow-x: hidden; }
+#crp .sub { font-size: 10px; line-height: 1.5; margin: 0 0 6px; color: var(--grey); }
+#crp h3 { font: 400 11px/1 var(--font); margin: 14px 0 7px; color: var(--red); }
+#crp h3 small { color: var(--grey); margin-left: 6px; }
+#crp .ch { display: flex; flex-wrap: wrap; gap: 7px; }
+#crp button { font: 400 11px/1.2 var(--font); background: var(--paper); color: var(--ink); padding: 7px 10px; cursor: pointer; text-align: left; }
+#crp button small { display: block; font-size: 8px; color: var(--grey); margin-top: 3px; }
+#crp button.on { background: var(--ink); color: #fff; }
+#crp button.on small { color: var(--grey-2); }
+#crp .ks { display: flex; flex-wrap: wrap; gap: 5px; }
+#crp .ks span { border: 2px solid var(--ink); padding: 4px 6px; font-size: 10px; white-space: nowrap; }
+#crp .ks b { font-weight: 400; color: var(--red); }
+#crp .sb { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+#crp .sb .go { background: var(--red); color: #fff; }
+#crp .sb b { font-weight: 400; background: var(--ink); color: #fff; padding: 1px 5px; margin-right: 4px; }

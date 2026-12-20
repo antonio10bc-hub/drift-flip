@@ -818,7 +818,7 @@ function classFx(dt, spd, thr, slide) {
 }
 function confetti(n = 30) { if (CAR.cfg.clase !== 'rarezas') return; const p = car.position; for (let i = 0; i < n; i++) spawn(new THREE.Color().setHSL(Math.random(), .95, .6).getHex(), V(p.x, p.y + 1.4, p.z), V(rnd(-5, 5), rnd(4, 9), rnd(-5, 5)), rnd(.9, 1.5), .12, { g: 9, drag: .8, basic: true }); }
 function carChanged() {
-  AU.setCar(CAR.cfg); if (LIGHT_C) applyLights(LIGHT_C); rememberCar();
+  AU.setCar(CAR.cfg); if (LIGHT_C) applyLights(LIGHT_C); rememberCar(); CREATOR?.mine();   // modo creador: este pasa a ser «tu coche» (al salir vuelve este)
   if (RACE.on && RACE.cls && CAR.cfg.clase !== RACE.cls) { RACE.cls = null; zoneMsg('CARRERA LIBRE'); }   // cambiar de clase en plena copa la convierte en libre
 }   // voz del motor y color de faros del coche recién montado
 // paracaídas: cuelga del coche (solo gira con el rumbo, no con los trucos); se abre a media caída en los saltos muy altos
@@ -888,7 +888,11 @@ shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 
 // ---------- partículas instanciadas y marcas de neumático (src/particles.js) ----------
 const REC = new Ring(), FXL = new Ring(); let simT = 0;   // FXL: efectos grabados (partículas, marcas, roturas)
-let REPLAY = null, PHOTO = null;
+let REPLAY = null, PHOTO = null, CREATOR = null;   // CREATOR: modo creador (J, src/creator.js), cargado al abrirlo
+// cantidad de cada efecto del coche (el modo creador la sube o la baja; 1 = lo normal). fxN(k, n): cuántas partículas toca sacar
+// cuando lo normal serían n (con decimales: la parte que sobra se sortea, así 0,6 sale el 60 % de las veces)
+const FXK = { humo: 1, chispas: 1, llama: 1, estela: 1 };
+const fxN = (k, n) => { const v = n * FXK[k]; return (v | 0) + (Math.random() < v % 1 ? 1 : 0); };
 const isRP = () => !!(REPLAY && REPLAY.state);
 const PARTS = createParticles({ scene, BOX, grad, V, rnd, TAU, isReplay: isRP, getSimT: () => simT, onFx: e => FXL.push(e) });
 const { spawn, clearParts: clearP0, updParts, dustRing, skid, skSet, skFlush, skidSeg, clearSkids, skLast, ZERO } = PARTS;
@@ -1377,7 +1381,7 @@ function wallStep(dt) {
   S.yaw += angDiff(Math.atan2(w.tx, w.tz), S.yaw) * Math.min(1, dt * 12);
   if (S.combo) S.combo.pts += (100 + w.spd * 2) * dt;
   const wp = V(S.x - w.n[0] * .8, S.y + .7, S.z - w.n[1] * .8);
-  for (let i = 0; i < 2; i++) spawn(sparkColor(CAR.cfg, i, CAR.neonHex), wp, V(-S.vx * .2 + w.n[0] * 3 + rnd(-2, 2), rnd(-2, 3), -S.vz * .2 + w.n[1] * 3 + rnd(-2, 2)), .3, .13, { g: 18, basic: true });
+  for (let i = 0, n = fxN('chispas', 2); i < n; i++) spawn(sparkColor(CAR.cfg, i, CAR.neonHex), wp, V(-S.vx * .2 + w.n[0] * 3 + rnd(-2, 2), rnd(-2, 3), -S.vz * .2 + w.n[1] * 3 + rnd(-2, 2)), .3, .13, { g: 18, basic: true });
   if (pressed.Space) exitWall(true);
   else if (Math.abs(a) > w.half - .5 || w.t > 2 || S.y > w.top(a) - .8 || (w.t > .3 && S.y < groundH(S.x, S.z, S.y + .6) + .4)) exitWall(false);
 }
@@ -1437,7 +1441,7 @@ function trackWallStep(dt) {
   S.yaw += angDiff(Math.atan2(tx, tz), S.yaw) * Math.min(1, dt * 12);
   if (S.combo) S.combo.pts += (100 + w.spd * 2) * dt;
   const wp = V(S.x - w.n[0] * .9, S.y + .7, S.z - w.n[1] * .9);
-  for (let k = 0; k < 2; k++) spawn(sparkColor(CAR.cfg, k, CAR.neonHex), wp, V(-S.vx * .2 + w.n[0] * 3 + rnd(-2, 2), rnd(-2, 3), -S.vz * .2 + w.n[1] * 3 + rnd(-2, 2)), .3, .13, { g: 18, basic: true });
+  for (let k = 0, n = fxN('chispas', 2); k < n; k++) spawn(sparkColor(CAR.cfg, k, CAR.neonHex), wp, V(-S.vx * .2 + w.n[0] * 3 + rnd(-2, 2), rnd(-2, 3), -S.vz * .2 + w.n[1] * 3 + rnd(-2, 2)), .3, .13, { g: 18, basic: true });
   if (pressed.Space) exitWall(true);
   else if (!src.ok(i) || (!src.long && (w.t > 2.2 || S.y > gy + 4.4 || (w.t > .3 && S.y < gy + .35)))) exitWall(false);
 }
@@ -1562,7 +1566,7 @@ function step(dt) {
     if (inBoost) {
       for (let i = 0; i < 5; i++) spawn(i % 3 === 0 ? 0xffffff : i % 2 ? 0x70f8ff : 0x00d4ff, cp, V(-S.vx * .35 + rnd(-4, 4), rnd(1.5, 6), -S.vz * .35 + rnd(-4, 4)), .32, .16, { g: 18, basic: true });
     } else {
-      for (let i = 0; i < 3; i++) spawn(sparkColor(CAR.cfg, i, CAR.neonHex), cp, V(-S.vx * .25 + rnd(-3, 3), rnd(1, 5), -S.vz * .25 + rnd(-3, 3)), .35, .13, { g: 22, basic: true });
+      for (let i = 0, n = fxN('chispas', 3); i < n; i++) spawn(sparkColor(CAR.cfg, i, CAR.neonHex), cp, V(-S.vx * .25 + rnd(-3, 3), rnd(1, 5), -S.vz * .25 + rnd(-3, 3)), .35, .13, { g: 22, basic: true });
     }
     const ck = ((r.np || r.cut) && !r.metal && !r.boss && !r.moving ? .5 : 1) * (inBoost ? .45 : 1);   // cables y tramos nitro: equilibrio más estable
     if (balStep(g, dt, sIn, ck * (1 + g.time * .1 * ck + Math.min(g.spd, 75) / 60))) {   // perdió el equilibrio: cae hacia ese lado
@@ -1749,12 +1753,13 @@ function step(dt) {
     }
     if (slide) {
       skidSeg(k, wp);
-      if (Math.random() < .62 * (burn ? .9 : clamp(slip * 2.5 + (hb ? .4 : 0), .25, 1))) spawn(wetVfx > .45 ? 0xaad4ec : smokeColor(CAR.cfg, smokeCols), wp.clone().setY(wp.y + .3), V(S.vx * .15 + rnd(-1.5, 1.5), rnd(1, 2.4), S.vz * .15 + rnd(-1.5, 1.5)), rnd(.5, .85), rnd(.38, .7), { drag: 1.5, grow: true });
+      for (let n = fxN('humo', .62 * (burn ? .9 : clamp(slip * 2.5 + (hb ? .4 : 0), .25, 1))); n > 0; n--) spawn(wetVfx > .45 ? 0xaad4ec : smokeColor(CAR.cfg, smokeCols), wp.clone().setY(wp.y + .3), V(S.vx * .15 + rnd(-1.5, 1.5), rnd(1, 2.4), S.vz * .15 + rnd(-1.5, 1.5)), rnd(.5, .85), rnd(.38, .7), { drag: 1.5, grow: true });
       if (lvl) for (let i = 0; i < 2; i++) spawn(lvl === 2 ? (i ? 0xffb030 : 0xff6a20) : (i ? 0x8ad8f0 : 0x3a8af0), wp.clone().setY(wp.y + .15), V(-fx * 6 + rnd(-3, 3), rnd(2, 6), -fz * 6 + rnd(-3, 3)), .3, .14, { g: 20, basic: true });
     } else skLast[k] = null;
   }
-  if (S.boost > 0) for (const ex of [exL, exR]) { const p = ex.getWorldPosition(V()), pal = flamePal(CAR.cfg, S.boostL === 1 ? [0xffffff, 0x8ad8f0, 0x3a8af0] : [0xffffff, 0xffe070, 0xff8a20]); for (let i = 0; i < (S.boostL ? 5 : 2); i++) spawn(pal[Math.random() * 3 | 0], p, V(-fx * 10 + rnd(-1, 1), rnd(0, 1.5), -fz * 10 + rnd(-1, 1)), .18, rnd(.25, .45), { basic: true }); }
-  if (CAR.cfg.estela !== 'no' && spd > 18 && (S.drifting || S.grind || !S.grounded)) for (const k of [1, -1]) spawn(CAR.cfg.estela === 'neon' ? CAR.neonM.color.getHex() : 0xff3040, toWorld(k * .62, .8, -2.25), V(), .28, .15, { basic: true });   // estelas de luz desde los pilotos
+  const fl = S.boost > 0 ? (S.boostL ? 5 : 2) : FXK.llama > 1 && thr && spd > 6 ? .7 * (FXK.llama - 1) : 0;   // con MÁS o MUCHO, también al acelerar sin turbo
+  if (fl) for (const ex of [exL, exR]) { const p = ex.getWorldPosition(V()), pal = flamePal(CAR.cfg, S.boostL === 1 ? [0xffffff, 0x8ad8f0, 0x3a8af0] : [0xffffff, 0xffe070, 0xff8a20]); for (let i = fxN('llama', fl); i > 0; i--) spawn(pal[Math.random() * 3 | 0], p, V(-fx * 10 + rnd(-1, 1), rnd(0, 1.5), -fz * 10 + rnd(-1, 1)), .18, rnd(.25, .45), { basic: true }); }
+  if (CAR.cfg.estela !== 'no' && (FXK.estela > 1 ? spd > 8 : spd > 18 && (S.drifting || S.grind || !S.grounded))) for (const k of [1, -1]) for (let n = fxN('estela', 1); n > 0; n--) spawn(CAR.cfg.estela === 'neon' ? CAR.neonM.color.getHex() : 0xff3040, toWorld(k * .62, .8, -2.25), V(), .28, .15, { basic: true });   // estelas de luz desde los pilotos
   classFx(dt, spd, thr, slide);
   if (!S.grounded && !S.grind && (S.trick || S.vflip)) for (const tp of [tipL, tipR]) spawn(S.trick ? 0xf4f4ff : 0x8ad8f0, tp.getWorldPosition(V()), V(), .35, .22, { basic: true });
   if (spd > 26) { const n = (spd - 26) * .12; for (let i = 0; i < n; i++) { const a = rnd(0, TAU), r = rnd(2.5, 6);
@@ -2668,6 +2673,10 @@ function engineStart() { if (!AU.muted && !AU.started && AU.ctx) { AU.started = 
 try { if (localStorage.getItem('driftflip.sonido') === '1') { AU.setMuted(false); sndLabel(); } } catch (e) {}
 addEventListener('keydown', e => {
   if (PHOTO?.ph) return;
+  if (running && !SEL.on && garageEl.hidden && !GR.on && mapEl.hidden && setEl.hidden && e.target.tagName !== 'INPUT') {   // modo creador (J): sus teclas van primero
+    if (e.code === 'KeyJ' && !e.repeat) { openCreator(); return; }
+    if (CREATOR?.on && CREATOR.key(e)) { e.preventDefault(); return; }
+  }
   if (e.code === 'KeyC' && e.target.tagName !== 'INPUT' && garageEl.hidden && !GR.on && mapEl.hidden) { toggleSet(); return; }
   if (!setEl.hidden) { if (e.code === 'Escape') toggleSet(false); if (e.code !== 'KeyM') return; }   // con ajustes abiertos solo vale M (sonido)
   if (isRP() && !PHOTO?.ph && e.target.tagName !== 'INPUT') {   // repetición: pausa y fotograma a fotograma
@@ -2753,7 +2762,7 @@ function garageStep(dt) {
 }
 // ---------- repetición y exportación a vídeo (src/replay.js) ----------
 REPLAY = createReplay({
-  REC, FXL, canvas, camera, sky, post, pressed, V, clamp, rnd, TAU, groundH, camVis, camClose, segHit,
+  getCreator: () => CREATOR, REC, FXL, canvas, camera, sky, post, pressed, V, clamp, rnd, TAU, groundH, camVis, camClose, segHit,
   clearParts, spawn, frac: DEB.frac, skSet, ZERO, getBrk: () => MODES.active().brk,
   worldSnap: () => MODES.active().snapWorld(),
   applyWorld: w => MODES.active().applyWorld(w),
@@ -2765,7 +2774,7 @@ REPLAY = createReplay({
 const _cd = new THREE.Vector3();
 function audioFrame(dt) {
   const garage = !garageEl.hidden || GR.on, fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
-  const paused = !isRP() && (!mapEl.hidden || !setEl.hidden || !!PHOTO.ph);   // mapa, ajustes o foto: el juego se para y su sonido también
+  const paused = !isRP() && (!mapEl.hidden || !setEl.hidden || !!PHOTO.ph || !!CREATOR?.paused);   // mapa, ajustes o foto: el juego se para y su sonido también
   const spd = paused ? 0 : Math.hypot(S.vx, S.vz);
   const tk = !S.grounded && !S.grind && S.trick && !S.trick.done ? Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) : GR.trick ? .6 : 0;
   const bm = S.grind || S.manual || S.lip;
@@ -2999,6 +3008,37 @@ PHOTO = createPhoto({
   stepTime: () => { resetFilt(); stepSkyTime(1 / 16); },
   timeLabel: skyTimeLabel,
 });
+// ---------- modo creador (J): grabar vídeos para redes mientras juegas (src/creator.js, cargado aparte la primera vez) ----------
+let crLoad = null;
+function openCreator() {
+  if (CREATOR) { CREATOR.toggle(); return; }
+  crLoad ??= import('./creator.js').then(m => {
+    const raceBox = $('race'), cdBox = $('rcd');
+    const carSet = () => { AU.setCar(CAR.cfg); if (LIGHT_C) applyLights(LIGHT_C); };
+    CREATOR = m.createCreator({
+      glCanvas: canvas, setOut: RND.setOut, AU, CAR, FXK, clamp, isRP, replay: () => REPLAY,
+      filt: d => nextFilt(d), filtName: RND.filtName, resetLook: () => { resetFilt(); setLook(homeLook()); },
+      // sin guardar ni tocar tu coche de cada clase; en una copa, otra clase la vuelve libre (sin aviso: saldría en el vídeo)
+      loadCar: (cfg, random) => { if (random) CAR.random(true); else CAR.load(cfg, true); carSet(); if (RACE.on && RACE.cls && CAR.cfg.clase !== RACE.cls) RACE.cls = null; },
+      restoreCar: cfg => { CAR.load(cfg); carSet(); },   // guarda: el aleatorio pudo dejar otro en driftflip.car
+      swapFx: () => {   // al cambiar de coche: nube de humo y un «puf»
+        const p = car.position; AU.sfx('puff', p.x, p.y, p.z); if (isRP()) return;
+        for (let i = 0; i < 28; i++) spawn(smokeCols[i % 3], V(p.x + rnd(-1.6, 1.6), p.y + rnd(.2, 1.8), p.z + rnd(-2.2, 2.2)), V(rnd(-4, 4), rnd(1, 3.5), rnd(-4, 4)), rnd(.45, .8), rnd(.5, .95), { drag: 2.2, grow: true });
+      },
+      clearKeys: () => { for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; },
+      hud: () => ({   // lo que enseña el HUD de siempre, para dibujarlo en el vídeo
+        spd: elSpd._v || 0, pts: elPts._t || '0',
+        drift: elDrift._t ? [elDrift._t, elDrift._s?.color || '#fff'] : null,
+        pop: popT > 0 && elPop.textContent ? { t: elPop.textContent, c: elPop.style.color || '#fff', o: clamp(popT * 2, 0, 1), k: 1 + Math.max(0, popT - 1.1) * 1.5, dy: -(1.4 - Math.max(0, popT)) * 20 } : null,
+        trick: trickT > 0 && elTrick.firstChild ? { t: elTrick.firstChild.nodeValue, s: elTrick.querySelector('small')?.textContent || '', o: clamp(trickT * 2.5, 0, 1), k: 1 + Math.max(0, trickT - 1) * 2.5 } : null,
+        combo: S.combo ? { l: elComboL._t || '', n: elComboN._t || '', m: elMult._t || '' } : null,
+        race: RACE.on && !raceBox.hidden ? `${$('rPos').textContent}${$('rSuf').textContent} ${raceBox.querySelector('.rp small').textContent} · ${raceBox.querySelector('.rl').textContent} · ${$('rTime').textContent}` : '',
+        cd: RACE.on && !cdBox.hidden ? $('rcdN').textContent : '',
+      }),
+    });
+    CREATOR.toggle();
+  }).catch(() => { crLoad = null; });
+}
 // botones de la repetición (móvil): ◀ ▶ fotograma a fotograma (mantener = avanza seguido), pausa y foto de ese instante
 {
   const rpc = $('rpc'); let hold = null;
@@ -3235,7 +3275,7 @@ function frame(now) {
     else if (rp) { physAcc = 0; prevP.ok = false; REPLAY.replayStep(dt); }
     else if (fly) { physAcc = 0; PHOTO.flyCam(dt); }   // modo volar (debug): coche congelado, cámara libre
     else if (hitstop > 0 && garageEl.hidden && !GR.on) { physAcc = 0; hitstop -= dt; }   // hitstop: todo congelado un instante
-    else if (!mapEl.hidden || !setEl.hidden) { physAcc = 0; /* mapa o ajustes abiertos: pausa */ }
+    else if (!mapEl.hidden || !setEl.hidden || CREATOR?.paused) { physAcc = 0; /* mapa, ajustes o panel del modo creador abiertos: pausa */ }
     else if ((!garageEl.hidden || GR.on) && garageStep(dt)) { physAcc = 0; prevP.ok = false; }
     else {
       if (teleported) { teleported = false; syncPrevPose(); }
@@ -3269,6 +3309,7 @@ function frame(now) {
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
   { const pA = .5 + .5 * Math.sin(now * .009), pB = 1 - pA; BOOST_M_A.color.copy(_bc1).lerp(_bc2, pA); BOOST_M_B.color.copy(_bc1).lerp(_bc2, pB); }
   present();
+  CREATOR?.compose(dt);   // modo creador: el fotograma con su formato, la marca y el HUD de vídeo (lo que se graba)
   if (ph && ph.snap) { ph.snap = false; PHOTO.savePhoto(); }
   requestAnimationFrame(frame);
 }

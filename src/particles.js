@@ -1,7 +1,7 @@
-// Drift Flip · Partículas instanciadas (hasta 900 cajas en 2 draw calls) y marcas de neumático con subida parcial a GPU.
+// Drift Flip · Partículas instanciadas (hasta 1500 cajas en 2 draw calls) y marcas de neumático con subida parcial a GPU.
 import * as THREE from 'three';
 
-const PMAX = 900;
+const PMAX = 1500;   // el modo creador puede subir el humo y las chispas (×3,5)
 const SKN = 3000;
 export const SMOKE_COLS = [0xffffff, 0xf4f6fa, 0xe8ecf2];
 

@@ -4,7 +4,8 @@
 // se ve, src/cam-occ.js) y se alternan planos cercanos, medios y lejanos. Cada toma es una función suave del tiempo
 // (posición del coche promediada y rumbo de su velocidad, no del morro): nada tiembla, y la pausa, el fotograma a
 // fotograma y el vídeo ven exactamente lo mismo.
-export function createReplay({ REC, FXL, canvas, camera, sky, post, pressed, V, clamp, rnd, TAU, groundH, camVis, camClose, segHit, clearParts, spawn, frac, skSet, ZERO, getBrk, worldSnap, applyWorld, getCarNodes, tailSet, TAIL_BRK, chuteVis, getS, getSimT, addSimT, AU, homeLook, setLook, resetFilt, syncPrevPose, $ }) {
+import { startRec } from './rec.js';
+export function createReplay({ getCreator, REC, FXL, canvas, camera, sky, post, pressed, V, clamp, rnd, TAU, groundH, camVis, camClose, segHit, clearParts, spawn, frac, skSet, ZERO, getBrk, worldSnap, applyWorld, getCarNodes, tailSet, TAIL_BRK, chuteVis, getS, getSimT, addSimT, AU, homeLook, setLook, resetFilt, syncPrevPose, $ }) {
   let RP = null, VREC = null;
 
   function fxPlay(e, on = true) {
@@ -313,28 +314,17 @@ export function createReplay({ REC, FXL, canvas, camera, sky, post, pressed, V, 
   }
   function recVideo() {
     if (!RP || VREC) return;
-    if (!window.MediaRecorder || !canvas.captureStream) { $('rpl').textContent = '● TU NAVEGADOR NO PUEDE GRABAR'; return; }
-    AU.init();
-    const vs = canvas.captureStream(30), as = AU.recStream(), st = new MediaStream([...vs.getVideoTracks(), ...(as ? as.getAudioTracks() : [])]);
-    const mt = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
-    let mr; try { mr = new MediaRecorder(st, mt ? { mimeType: mt, videoBitsPerSecond: 8e6 } : {}); } catch (e) { $('rpl').textContent = '● NO SE PUDO GRABAR'; return; }
-    const ch = [], rec = VREC = { mr, end: REC.last()[0], cancel: false };
-    mr.ondataavailable = e => { if (e.data.size) ch.push(e.data); };
-    mr.onstop = () => {
-      vs.getTracks().forEach(t => t.stop());
-      if (rec.cancel || !ch.length) return;
-      const type = (mr.mimeType || mt || 'video/webm').split(';')[0], ext = type.includes('mp4') ? 'mp4' : 'webm', d = new Date(), p2 = n => String(n).padStart(2, '0');
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(ch, { type }));
-      a.download = `drift-flip-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.${ext}`;
-      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    };
+    const cr = getCreator?.(), on = cr && cr.on;   // modo creador: su lienzo (formato fijo, marca y HUD) a 60 fps
+    if (on && cr.rec) return;
+    const r = startRec(on ? cr.canvas : canvas, on ? { fps: 60, bps: 16e6, AU, tag: cr.tag } : { fps: 30, bps: 8e6, AU });
+    if (typeof r === 'string') { $('rpl').textContent = '● ' + r; return; }
+    VREC = { r, end: REC.last()[0] };
     RP.t = REC.first()[0]; RP.S = null; RP.farT = RP.t; RP.pause = false; fxRewind();
-    mr.start(250); AU.sfx('ui', 'save'); rpLabel();
+    AU.sfx('ui', 'save'); rpLabel();
   }
   function stopVideo(cancel) {
     if (!VREC) return;
-    VREC.cancel = cancel;
-    if (VREC.mr.state !== 'inactive') VREC.mr.stop();
+    VREC.r.stop(cancel);
     VREC = null;
     if (RP) rpLabel();
   }
@@ -342,7 +332,7 @@ export function createReplay({ REC, FXL, canvas, camera, sky, post, pressed, V, 
     if (RP) {
       stopVideo(true); clearParts();
       for (let i = RP.fi; i < FXL.length; i++) if (FXL.at(i)[1] !== 'p' && FXL.at(i)[1] !== 'd') fxPlay(FXL.at(i));
-      RP = null; resetFilt(); setLook(homeLook()); AU.sfx('replayOut');
+      RP = null; if (!getCreator?.()?.on) { resetFilt(); setLook(homeLook()); } AU.sfx('replayOut');   // en el modo creador el clima elegido se queda
       document.body.classList.remove('replay'); $('rp').hidden = true;
       for (const k in pressed) pressed[k] = false;
       if (REC.length) applyRec(REC.last());
@@ -353,11 +343,11 @@ export function createReplay({ REC, FXL, canvas, camera, sky, post, pressed, V, 
     prep();
     RP = { t: REC.first()[0], S: null, prev: null, farT: REC.first()[0], blk: 0, lift: 0, pin: 1, cutF: true, dt: 0, fi: 0, pause: false };
     fxRewind(); document.body.classList.add('replay'); $('rp').hidden = false;
-    rpLabel(); resetFilt(); setLook(homeLook()); AU.sfx('replayIn');
+    rpLabel(); if (!getCreator?.()?.on) { resetFilt(); setLook(homeLook()); } AU.sfx('replayIn');
   }
 
   return {
-    get state() { return RP; },
+    get state() { return RP; }, get recording() { return !!VREC; },
     record, replayStep, toggleReplay, recVideo, stopVideo, rpLabel, setPause, stepBy,
   };
 }
