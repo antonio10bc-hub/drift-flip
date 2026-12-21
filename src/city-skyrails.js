@@ -337,6 +337,14 @@ export function createSkyRails(ctx) {
       return surf;
     };
 
+    // La barra empieza al pie del trampolín de la azotea y pasa por encima de él: subiendo te engancha sola y,
+    // si llegas en sentido contrario, te deja en la azotea en vez de contra el canto del trampolín
+    const overKicker = (pts, R, ux, uz, u0, L, H) => {
+      const at = (u, h) => [R.x + ux * u, R.z + uz * u, h], uE = (pts[0][0] - R.x) * ux + (pts[0][1] - R.z) * uz, top = R.h + H + 0.85;
+      const out = [at(u0 + L * 0.12, R.h + 0.9), at(u0 + L * 0.5, R.h + H * 0.5 + 0.9), at(Math.min(u0 + L, uE - 0.2), top)];
+      return [...out, ...pts.map(([x, z, h], i) => i < 3 ? [x, z, Math.max(h, top - i * 0.35)] : [x, z, h])];
+    };
+
     // Generar puntos de arco suave entre azoteas A y B
     const buildHopPts = (A, B2, extraArch = 0) => {
       const dx = B2.x - A.x, dz = B2.z - A.z;
@@ -653,7 +661,9 @@ export function createSkyRails(ctx) {
         const hYaw = Math.atan2(hop.ux, hop.uz);
 
         // Raíl aéreo entre rascacielos (con r.lift >= 20 para garantizar subida fluida en saltos ascendentes)
-        const hr = rail(hop.pts, true, true);
+        const kLen = clamp(hop.eA * 0.65, 3.4, 5.2);
+        const kStart = Math.max(-hop.eA + 1.2, hop.eA - kLen - 0.8);
+        const hr = rail(overKicker(hop.pts, A, hop.ux, hop.uz, kStart, kLen, 1.25), true, true);
         hr.metal = true;
         hr.lift = (B2.h - A.h > 18) ? 27 : 21;
         hr.label = '¡SALTO RASCACIELOS!';
@@ -661,9 +671,7 @@ export function createSkyRails(ctx) {
         hr.comboPts = 350;
 
         // Rampa de lanzamiento limpia sobre la azotea A alineada con el raíl hacia B
-        const kLen = clamp(hop.eA * 0.65, 3.4, 5.2);
         const kWid = clamp(Math.min(A.hw, A.hd) * 1.05, 3.2, 4.4);
-        const kStart = Math.max(-hop.eA + 1.2, hop.eA - kLen - 0.8);
         const kx = A.x + hop.ux * kStart, kz = A.z + hop.uz * kStart;
         roofKicker(kx, kz, hYaw, kWid, kLen, 1.25, A.h, sector.primary);
 
@@ -724,7 +732,7 @@ export function createSkyRails(ctx) {
         if (Math.abs(outX) < 258 && Math.abs(outZ) < 258 && !laneNear(outX, outZ, 4.6) && !nearMonorail(outX, outZ, 4.2) && !footBusy(outX, outZ, eYaw, 1.5, 2.5, 0.5)) {
           dropPts.push([outX, outZ, 1.3]);
         }
-        const dropRail = rail(dropPts, true, true);
+        const dropRail = rail(overKicker(dropPts, Rk, ux, uz, dStart, dLen, 2.2), true, true);
         dropRail.metal = true;
         dropRail.label = '¡CAÍDA SKYLINE!';
         dropRail.comboName = 'DESCENSO';

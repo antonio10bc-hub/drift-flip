@@ -7,7 +7,7 @@ export function createChongqing(ctx) {
     setT, getT, getK, setK, W, Wr, WY, getPF,
     solid, decoR, deco, shadow, lanternLine, ramp, rail, arc, platform, brk, tree, bush, lamp, crate, crates, drums, cone, litBand, corner,
     GR, DK, CONT, BCOL, BTHEME, SIGN_COLS, WINC, INK, IN, CELL, TAU,
-    rnd, pick, clamp, rngOf, shade, createRng, footBusy, laneNear, ring, railNear, districtOf, CANAL,
+    rnd, pick, clamp, rngOf, shade, createRng, footBusy, laneNear, nearLink, ring, railNear, districtOf, CANAL,
   } = ctx;
 
   // Helpers seguros para el lote nocturno WB (solo WB.g se renderiza en M.win → glow=true siempre)
@@ -704,7 +704,7 @@ export function createChongqing(ctx) {
       const r = rail([[0, -16, 1.3], [0, 28, Hr - 3], ...arc(12, 28, 12, Math.PI, Math.PI / 2, Hr - 3, Hr, 8).slice(1)], true, true);
       r.link = ring; r.lift = 24;
       for (const z of [-2, 12, 24]) {
-        const h = 1.3 + (z + 16) / 44 * (Hr - 4.3) - .5, [X, Z] = Wr(0, z);
+        const [X, Z] = Wr(0, z), h = railNear(r, X, Z).h - .6;
         boxes.push({ x: X, z: Z, hw: .35, hd: .35, h, floor: false });
         B.box(.7, h, .7, 0x383e4c, X, h / 2, Z);
         B.box(1.6, .4, 1.6, 0xf2c230, X, h, Z, 0, false);
@@ -848,7 +848,7 @@ export function createChongqing(ctx) {
       platform(0, 4, 30, 16, 2.4); ramp(0, -14, 0, 9, 10, 2.4, 0, GR, false);
       ramp(0, 24, Math.PI, 16, 12, 2.4, 0, [0xb8bac4, 0x8e929e], false);
       for (const x of [-7, 7]) rail([[x, 11, 3.4], [x, 24, 1.1]]);
-      for (const x of [-14.2, 14.2]) rail([[x, -3, 3.3], [x, 11, 3.3]]);
+      for (const sx of [-1, 1]) rail([[sx * 14.2, -3, 3.3], [sx * 14.2, 4, 3.3], [sx * 13.2, 8, 3.3], [sx * 11.4, 11, 3.3]]);   // la punta mete el coche en la escalinata: de frente hay una torre
       // Luces rasantes doradas en los peldaños de la gran escalinata + balaustrada roja/dorada
       for (let i = 0; i < 6; i++) {
         const z = 13.5 + i * 1.9, y = 2.15 - i * .36;
@@ -898,7 +898,7 @@ export function createChongqing(ctx) {
         wbDecoR(.48, .3, .48, 0xffc450, bx, .52, bz, 0);
       }
       { const [FX, FZ] = W(17, -17); fx.fountains.push([FX, 4.7, FZ]); fx.plazas.push([FX - 4, FZ + 8]); }
-      rail(arc(17, -17, 7, 0, TAU, 1, 1, 28)); rail(corner(40));
+      rail([[9.6, -28, 1.1], [9.6, -22, 1.2], ...arc(17, -17, 7.4, Math.PI, Math.PI / 2, 1.3, 1.6, 8), [20, -9.5, 1.4], [22.5, -9.3, 1.1]]); rail(corner(40));   // rodea la fuente y sigue hacia la salida
       building(-17.5, 17.5, 30, 30, rnd(42, 78));
       denseTower(-23.5, -19.5, 18, 20, 32, 62); denseTower(20.5, 23.5, 20, 18, 34, 64);
       lanternLine(-13, 13, 24, -10, 11.4, 1.4, 6);
@@ -908,7 +908,7 @@ export function createChongqing(ctx) {
       const K = getK();
       const Pt = (d, r = 32) => { const a = d * Math.PI / 180; return [32 - r * Math.cos(a), -32 + r * Math.sin(a)]; };
       const AW = [0xc82e38, 0xdca432, 0xd83a4a, 0xe87a28];
-      { const [x, z] = Pt(6); ramp(x, z, 6 * Math.PI / 180, 7, 8, 2.4, 0, GR, false); }
+      { const [x, z] = Pt(6); ramp(x, z, 18 * Math.PI / 180, 7, 8, 2.4, 0, GR, false); }
       // Plataformas de mercado nocturno Hongyadong con molduras carmesí y brillo dorado
       [30, 62].forEach((d, k) => {
         const [x, z] = Pt(d); platform(x, z, 9, 9, 2.4);
@@ -917,7 +917,7 @@ export function createChongqing(ctx) {
         wbDeco(9.45, .22, 9.45, 0xffbe42, x, 2.12, z, 0);
       });
       rail(arc(32, -32, 32, Math.PI - 36 * Math.PI / 180, Math.PI - 56 * Math.PI / 180, 3.3, 3.3, 8));
-      { const [x, z] = Pt(68); ramp(x, z, 68 * Math.PI / 180, 7, 4, 1.2, 2.4); }
+      { const [x, z] = Pt(68); ramp(x, z, 82 * Math.PI / 180, 7, 4, 1.2, 2.4); }
       // Puestos de comida callejera del Mercado Nocturno Chongqing (con vapor en fx.steam y farolillos!)
       [15, 45, 75].forEach((d, k) => {
         const [x, z] = Pt(d, 45), ac = AW[(k + 2) % 4];
@@ -955,7 +955,7 @@ export function createChongqing(ctx) {
     esquina: { t: 'T', f() {
       building(-15.0, 15.0, 35, 35, rnd(48, 85)); building(23.0, -23.0, 19, 19, rnd(24, 48));
       denseTower(-23.5, -20.5, 18, 21, 34, 66); denseTower(20.5, 23.5, 21, 18, 34, 66);
-      ramp(-2, -22, -.3, 7, 8, 2.6); rail(corner(26)); lamp(6, -6);
+      ramp(-3, -23, .7, 7, 7, 1.8); rail(corner(26)); lamp(6, -6);
       // Pasarela aérea diagonal / arco neón de esquina y guirnalda de farolillos entre las 2 torres
       const K = getK();
       const spanDiag = 42 * K;
@@ -968,7 +968,7 @@ export function createChongqing(ctx) {
     } },
     plaza: { t: 'T', f() {
       platform(-14, 2, 12, 20, 2.4); ramp(-14, -16, 0, 8, 8, 2.4, 0, GR, false);
-      rail([[-8.6, -6, 3.4], [-8.6, 10, 3.4], [-4, 20, 1.2]]);
+      rail([[-14, -6.5, 3.5], [-13.6, -3, 3.5], [-12, .6, 3.5], [-9, 3.2, 3.5], [-5, 4.4, 2.9], [4, 4.6, 1.2]]);   // recoge la rampa y gira hacia la salida (de frente solo hay fachada)
       // Balaustradas rojas/doradas y luces rasantes en la terraza escalonada de la plaza
       deco(12.2, .26, .4, 0xc82e38, -14, 2.55, 12, 0, false);
       wbDeco(12.3, .18, 20.3, 0xffbe42, -14, 2.3, 2, 0);
@@ -990,7 +990,7 @@ export function createChongqing(ctx) {
     apex: { t: 'T', noScatter: true, f() {
       const Pt = (d, r = 32) => { const a = d * Math.PI / 180; return [32 - r * Math.cos(a), -32 + r * Math.sin(a)]; };
       // Flujo limpio de curva del circuito centro (escala estándar K = 0.75)
-      ramp(0, -25, 0, 7.5, 7, 2.0);
+      ramp(3, -26, .42, 7.5, 7, 2.0);   // girada hacia la salida: de frente está la torre
       rail(corner(24));
       for (let d = 10; d <= 82; d += 12) {
         const [gx, gz] = Pt(d, 32);
@@ -1174,8 +1174,8 @@ export function createChongqing(ctx) {
     hongyadong: { t: 'T', noScatter: true, f() {
       const Pt = (d, r = 32) => { const a = d * Math.PI / 180; return [32 - r * Math.cos(a), -32 + r * Math.sin(a)]; };
       // Flujo limpio de curva del circuito centro (escala estándar K = 0.75)
-      ramp(0, -25, 0, 7.5, 7, 2.0);
-      rail(corner(24));
+      ramp(3, -26, .42, 7.5, 7, 2.0);   // girada hacia la salida: de frente está la torre
+      rail(arc(32, -32, 24, Math.PI * .97, Math.PI * .65, 1.2, 1.2, 12));   // acaba antes del paso: deja sitio para encarar la rampa de la calle
       for (let d = 10; d <= 82; d += 12) {
         const [gx, gz] = Pt(d, 32);
         decoR(1.1, .04, 1.1, d % 24 < 12 ? 0xd82834 : 0xffbe38, gx, .045, gz, d * Math.PI / 180, false, true);
@@ -1662,7 +1662,7 @@ export function createChongqing(ctx) {
       for (const [mx, mz] of cands) {
         if (placed || districtOf(mx, mz) !== 'centro' || inCanal(mx, mz)) continue;
         for (const ry of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-          if (laneNear(mx, mz, 5.5) || footBusy(mx, mz, ry, 2.8, 4.4, .9)) continue;
+          if (laneNear(mx, mz, 5.5) || nearLink(mx, mz, 32, 13) || footBusy(mx, mz, ry, 2.8, 4.4, .9)) continue;
           // Marco de piedra y escalera descendente hacia el metro iluminado
           putRot(B, mx, mz, ry, 4.6, .08, 7.6, 0x4c5260, 0, .04, 0, false);
           for (let s = 0; s < 5; s++) {
@@ -1714,7 +1714,7 @@ export function createChongqing(ctx) {
       if (busPlaced.length >= 8) break;
       if (inCanal(bx, bz) || districtOf(bx, bz) !== 'centro') continue;
       if (busPlaced.some(([px, pz]) => Math.hypot(px - bx, pz - bz) < 68)) continue;
-      if (laneNear(bx, bz, 5.1) || footBusy(bx, bz, ry, 1.5, 3.6, .85)) continue;
+      if (laneNear(bx, bz, 5.1) || nearLink(bx, bz) || footBusy(bx, bz, ry, 1.5, 3.6, .85)) continue;
 
       const adCol = R.pick(CQ_NEON);
       // Marco de acero oscuro + fondo acristalado + marquesina superior

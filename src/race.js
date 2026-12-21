@@ -227,6 +227,7 @@ export function buildRace(def, TR, H) {
   const K = {
     box, glowBox, solid, add, toon, part, group, glow, P, HW, HWS, CL, T: TR, R, M,
     kick(id, s, off, w, L, H, o = {}) {   // salto alineado con la pista
+      if (o.all && w >= HW * 2 - 1) w = HWS * 2 - .6;   // de barrera a barrera: por el arcén se rozaba la rampa y se caía al hueco
       const p = P(s, off), yaw = p.h + (o.yaw || 0); kicker(p.x, p.z, yaw, w, L, H, p.y + (o.b || 0)); if (kc) tint(kc);
       mark(p.x, p.z, yaw, w, L, H, p.y + (o.b || 0), !!o.all); if (o.all) beacons(s + L / 2);
       return id ? feat(id, { x: p.x, z: p.z, yaw, L }, o.all) : null;
@@ -342,12 +343,14 @@ export function buildRace(def, TR, H) {
     funbox(id, s, off, w = 7, H = 1.2, top = 8) {
       // en cuesta, la meseta va a la altura del punto más alto y cada rampa sube lo que le falta (si no, la rampa del otro lado empieza más alta y es un muro)
       const a = P(s, off), b = P(s + 5, off), c = P(s + 10 + top, off), e = P(s + 5 + top, off), yt = Math.max(a.y, b.y, c.y, e.y) + H;
-      slope(a.x, a.z, a.h, w, 5, yt - a.y, a.y); if (kc) tint(kc);
+      // la subida es más ancha que la meseta: tapa el canto de las rampas de los lados, que de frente eran un muro
+      const lado = sd => { const l = Math.min(2.5, HWS - .3 - (sd * off + w / 2)); return l < 1 ? 0 : l; }, sl = lado(1), sr = lado(-1), a2 = P(s, off + (sl - sr) / 2);
+      slope(a2.x, a2.z, a2.h, w + sl + sr, 5, yt - a.y, a.y); if (kc) tint(kc);
       kicker(b.x, b.z, b.h, w, top, 0, yt, false); if (kc) tint(kc);
       slope(c.x, c.z, c.h + Math.PI, w, 5, yt - c.y, c.y); if (kc) tint(kc);
       for (const sd of [-1, 1]) { const q = P(s + 5 + top / 2, off + sd * (w / 2 + .05)); glowBox(.14, .14, top, 0xf2c230, q.x, yt + .02, q.z, q.h); }
       // por los lados también se sube: una rampa corta a cada lado de la meseta (si no, el canto de la meseta es un muro)
-      for (const sd of [-1, 1]) { const Ls = Math.min(2.5, HWS - .3 - (sd * off + w / 2)); if (Ls < 1) continue; const m = P(s + 5 + top / 2, off + sd * (w / 2 + Ls)), yaw = m.h + sd * Math.PI / 2; slope(m.x, m.z, yaw, top, Ls, yt - m.y, m.y); if (kc) tint(kc); }
+      for (const sd of [-1, 1]) { const Ls = sd > 0 ? sl : sr; if (!Ls) continue; const m = P(s + 5 + top / 2, off + sd * (w / 2 + Ls)), yaw = m.h + sd * Math.PI / 2; slope(m.x, m.z, yaw, top, Ls, yt - m.y, m.y); if (kc) tint(kc); }
       return id ? feat(id, { x: a.x, z: a.z, yaw: a.h, L: top + 10 }) : null;
     },
     // atajo con mecánica propia (DISENO.md §18.5): sale por un hueco de la barrera junto a s0 y vuelve en s1 por su propia línea (un punto por metro).
@@ -439,7 +442,7 @@ export function buildRace(def, TR, H) {
       { const pa = P(sA, side * (o0 + o1) / 2), pb = P(sB, side * (o0 + o1) / 2), d = Math.hypot(pb.x - pa.x, pb.z - pa.z); slope(pa.x, pa.z, Math.atan2(pb.x - pa.x, pb.z - pa.z), bw, d, pb.y - pa.y, pa.y + .06); tint(stone); }   // 6 cm por encima: a ras de suelo se peleaba con él
       const wallAt = (x, z, y, h, k) => { box(1, 1.5, 1.2, stone, x, y + .55, z, true, h); if (k % 2 === 0) box(1, .8, 1, stone, x, y + 1.7, z, true, h); solid(x, z, 1.2, 1.2, y + 1.3); };
       for (let s = sA, k = 0; s <= sB; s += 1.1, k++) { const p = P(s, side * (o1 - .5)); wallAt(p.x, p.z, p.y, p.h, k); }
-      for (const s of [sA, sB]) for (let u = o0 + .6, k = 0; u < o1; u += 1.1, k++) { const p = P(s, side * u); wallAt(p.x, p.z, p.y, p.h + Math.PI / 2, k); }
+      for (const s of [sA, sB]) for (let u = o0 + 1.6, k = 0; u < o1; u += 1.1, k++) { const p = P(s, side * u); wallAt(p.x, p.z, p.y, p.h + Math.PI / 2, k); }
       for (let s = sA + 3; s < sB; s += 9) for (const u of [o0 + 1.2, o1 - 1.2]) { const p = P(s, side * u); if (p.y > 2.5) box(1.4, p.y - .3, 1.4, stone, p.x, (p.y - .3) / 2, p.z, true, p.h); }   // pilares si la pista va en alto
       K.open(Math.floor(sA) + 1, Math.ceil(sB) - 1, side);
       // rampa girada hacia fuera (o.ang) a o.rs m del principio del bastión
@@ -574,7 +577,9 @@ export function buildRace(def, TR, H) {
       else { const o = sd * (HWS + .3); box(.6, BH0 + .4, L, bcol, p.x + lx * o, p.y + (BH0 - .4) / 2, p.z + lz * o, true, p.h); if (bc.merlon && i % 6 === 0) { const o2 = sd * (HWS + .5); box(.3, .9, 1.4, bcol, p.x + lx * o2, p.y + BH0 + .45, p.z + lz * o2, true, p.h); } }
     }
     // barra encima del parapeto, por tramos (no en las curvas cerradas por dentro, ni en huecos ni aberturas)
-    const ok = i => e[i] === 1 && !CL[i].gap && !(Math.sign(CL[i].k) !== sd && Math.abs(CL[i].k) > 1 / (HWS + 16));
+    // la barra se corta 34 m antes de un hueco: si llegas despacio subido a ella, caes a tiempo de coger el acelerador y la rampa, y no al hueco
+    const gapNear = i => { for (let d = 0; d <= 34; d++) if (CL[md(i + d)].gap) return true; return false; };
+    const ok = i => e[i] === 1 && !gapNear(i) && !(Math.sign(CL[i].k) !== sd && Math.abs(CL[i].k) > 1 / (HWS + 16));
     let i0 = 0; while (i0 < N && ok(i0)) i0++;   // empieza en un corte para no partir un tramo en el nodo 0
     for (let k = 1; k <= N;) {
       const i = md(i0 + k); if (!ok(i)) { k++; continue; }

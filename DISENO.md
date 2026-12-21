@@ -74,6 +74,10 @@ Esta es la regla que más se ha repetido en los cambios por zonas.
    - `PF.noLinkOut` deja la calle libre cuando el final de la pieza es el espectáculo (por ejemplo, caer del tejado atravesando el cartel gigante).
 3. **Hay que poder encadenar sin parar:** el combo se cobra tras casi medio segundo en suelo plano, así que la distancia entre elementos de la línea principal debe dejar enlazar con un derrape, un manual o un salto.
 4. **Las rampas que suben a una plataforma llegan arriba sin que el morro choque**, y las barras bajan a ras de lo que hay debajo en sus últimos 3,5 m. Llegar de frente a algo nunca debe ser chocar con su punta.
+5. **Final limpio siempre.** Toda barra o rampa acaba con sitio para caer y corregir: delante de la salida, entre 14 m (despacio) y 26 m (rápido) sin muros. Si sube a un edificio, arriba hay salida: salto, bajada u otra barra; nunca su fachada. Caerse a mitad deja el coche rodando y cerca de otra entrada.
+   - [src/flow.js](src/flow.js) desvía al construir la ciudad los últimos metros de las barras cuya salida da a un muro. Es una red de seguridad: lo primero es colocar bien la pieza. Una barra que deba quedarse recta lleva `.straight = true`.
+   - Los pasos entre celdas prefieren el sitio con 14 m libres detrás (`clearFirst`), y si de una celda suelta se sale contra una torre, no se pone nada.
+   - **Se comprueba solo**: `?autotest=ciudad` ([src/flow-test.js](src/flow-test.js)) lanza un coche por cada barra y rampa a varias velocidades y lista los choques (`[FLUJO]`; `fallos` en el sentido de la marcha, `contramarcha` al revés). Hoy da 17 y 26, casi todos a velocidad extrema o muy lenta: un cambio del mapa no debe subirlos.
 
 ## 5. Calles: nunca suelo muerto
 
@@ -96,7 +100,8 @@ Gran parte de los cambios de la v=54 a la v=63 fueron **quitar**: postes que for
 1. **Nada en la línea de marcha, en las entradas ni en las zonas de caída** de saltos, cables y catapultas. El relleno al azar ya deja libre la línea de marcha. Lo que se coloca a mano debe respetarla igual.
 2. **Los soportes no deben tapar:** barras sujetas con ménsulas a la pared, o un poste de cada tres. Nunca una jaula.
 3. **El decorado no jugable va a un rincón** (el horno de la fábrica, las chimeneas).
-4. **Cada elemento debe ganarse su sitio.** Si un enlace, un cartel o un obstáculo no lleva a nada mejor, se quita.
+4. **Cada elemento debe ganarse su sitio.** Si un enlace, un cartel o un obstáculo no lleva a nada mejor, se quita. Pero antes de quitar una barra o una rampa se intenta girar, acortar o enlazar: mejor quedarse corto quitando.
+5. **El mobiliario de calle no va en los pasos entre celdas** (`nearLink`: marquesinas, bocas de metro): ahí se entra o se sale de una pieza.
 
 ## 8. Superficies: lo que tocas se puede usar
 
@@ -280,6 +285,9 @@ Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta 
    - La barrera **desvía, no frena**: te deja en el borde y te endereza hacia la marcha, con chispas si llegas fuerte.
    - **Solo se abre donde una ruta sale de la pista** (ramal, tejado, pantalán) o donde el circuito lo pide (`K.open`).
 2. **Ningún muro de frente**: nada sólido dentro de la pista sin una rampa o un cajón que lo convierta en truco.
+   - Rozar el costado de una rampa o de una barra casi en paralelo hace resbalar, no para el coche; llegar de frente a la punta de una barra tampoco es un choque. Vale también en la ciudad.
+   - La rampa de entrada de un cajón cubre también sus rampas laterales, y las rampas obligatorias van de barrera a barrera: no hay hueco por el que caer sin querer.
+   - La barra de la barrera se corta 34 m antes de un hueco, para que nadie llegue a él grindando sin rampa.
 3. **Relleno automático cada ~35 m** (los cajones tienen rampa también por los lados, y en cuesta la meseta va a la altura del punto más alto para que ninguna rampa empiece por encima de ella y haga de muro): en las rectas que el circuito deja libres se reparten rampas con barra, barras dobles, cajones (`funbox`), saltos con acelerador, barras onduladas, **rampas dobles** (elegir la pequeña o la grande) y **barra alta y baja** (una baja en un carril y una rampa a otra alta en el otro). No se rellenan la meta, las curvas, los huecos, los momentos del circuito ni los pasillos de los atajos (`K.keep`).
    - Cada circuito reparte a su manera (`auto.pat`: peso de cada tipo; Tokio más barras, Sabana y Everest más saltos, Río más cajones) y viste el relleno con una pieza suya junto a la barrera, por fuera (`auto.deco`: sombrillas, letreros de neón, termiteros, casitas, chimeneas de hadas, estelas con antorcha, velas, muñecos de nieve, farolillos). Nunca en una abertura ni sobre el vacío.
    - El relleno tiene su propia semilla (`c:<id>:auto`): cambiarlo no mueve el decorado del circuito.
@@ -351,6 +359,7 @@ Lo que cuesta no es lo grande que es el mapa, sino lo que se dibuja en cada foto
 - [ ] ¿El gran momento lleva su cartel (normal o gigante) y nada más?
 - [ ] ¿Lo que está en el aire es losa (`y0`) y no hay cajas sin dibujo? ¿Las rampas llegan sin hueco a lo que suben?
 - [ ] ¿Se ha comprobado desde arriba con el modo volar (N) y en marcha, y la consola no da avisos de `FIX`?
+- [ ] ¿`?autotest=ciudad` no da más fallos que antes (§4.5)?
 - [ ] ¿No se ha movido nada de otras zonas?
 - [ ] ¿Va en un lote, por zonas o con `rig()`, y sin caras de distinto color en el mismo plano? (§19)
 

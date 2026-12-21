@@ -394,7 +394,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     container, cblock, roof, chimney, arrow, corner, litBand,
     GR, DK, CONT, CR, BCOL, BTHEME, SIGN_COLS, WINC, INK, IN, CELL, TAU,
     rnd, pick, clamp, rngOf, shade, createRng, districtOf, ring, railNear, laneNear, CANAL,
-    footBusy: (...a) => footBusy(...a),
+    footBusy: (...a) => footBusy(...a), nearLink: (...a) => nearLink(...a),
   };
   const parkMod = createPark(ctx);
   const indMod = createIndustrial(ctx);
@@ -472,7 +472,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       decoR(4.6, 2.4, 3.6, 0xe8a828, -2.5, GY - 1.2, 0, 0, true);                                   // carro y cabina operador
       { const [CX, CZ] = W(-2.5, 0); WB.box(3.8, 1.1, 3.7, 0xffe498, CX, GY - 1.2, CZ, T.rho, false, true); }
       { const [BX1, BZ1] = W(-14.8, 0), [BX2, BZ2] = W(14.8, 0); fx.beacons.push([BX1, GY + 2.5, BZ1], [BX2, GY + 2.5, BZ2]); }
-      rail([[5.5, -17, 21.8], [5.5, 17, 21.8], [5.5, 25, 13]], true);
+      rail([[5.5, -17, 21.8], [5.5, 18.5, 21.8], [4.6, 22.5, 20.9], [2.6, 25.5, 15.8], [.8, 28.5, 10.6], [0, 31.5, 7], [0, 33.5, 5.6]], true);   // baja al eje: caes sobre el puente, no contra sus torres
     } },
     nave: { t: 'S', f() {   // gran almacén logístico portuario con muelles de carga, puertas enrollables y tejado transitable
       ramp(0, -26, 0, 8, 12, 8, 0, CR, false);
@@ -590,8 +590,8 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       shipStack(137, -323, 3, 1, 2);                                                                // franja intermedia
       // raíles de la sección de popa: borda norte sobre la ballena + pasarela alta sobre contenedores hacia el puente
       rail([[172, -305.5, SHIP_H + 1.1], [122, -305.5, SHIP_H + 1.1]], false, true);
-      rail([[150, -321, 16.5], [121, -321, 15.2]], false, true);
-      ramp(132, -332, -Math.PI / 2, 8, 5, 1.6, SHIP_H + 5.2, CR);                                   // trampolín en el borde oeste de la pila hacia el puente
+      rail([[136, -332, 17.3], [130.5, -330.4, 17.2], [126.4, -326, 16.7], [122.8, -319.6, 15.2], [117, -314.4, 13.4], [108, -312.2, 12.1]], false, true);   // de lo alto de la pila al carril norte: de frente está la superestructura
+      rail([[150, -321, 17.3], [131, -321, 17.3], [127, -320.4, 16.4], [118, -317, 13.2], [110, -316, 12.1]], false, true);
     } },
     barcoB: { t: 'S', f() {   // [1,-4] superestructura de 7 pisos, puente de mando de manga completa, botes salvavidas y doble chimenea
       setT(0, 0, 0, 1, 1, 0);
@@ -652,7 +652,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       rail([[114, -321, 15.0], [80.5, -321, 15.0], [44, -321, 15.0]], false, true);
       // carril norte limpio bajo el alerón gigante del puente + salto y barra junto a la borda
       ramp(94, -312, -Math.PI / 2, 7.5, 8, 2.2, SHIP_H, [0x4a5260, 0x5c6674]);
-      rail([[118, -306.2, SHIP_H + 1.1], [81, -306.2, SHIP_H + 2.6], [44, -306.2, SHIP_H + 1.1]], false, true);
+      rail([[118, -306.2, SHIP_H + 1.1], [81, -306.2, SHIP_H + 2.6], [60, -306.3, SHIP_H + 1.8], [52, -307, SHIP_H + 1.4], [44, -308.6, SHIP_H + 1.1]], false, true);
     } },
     barcoC: { t: 'S', f() {   // [0,-4] grandes bodegas de contenedores, 2 grúas pórtico gigantes a bordo y cañón de wallride
       setT(0, 0, 0, 1, 1, 0);
@@ -687,7 +687,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       // contenedores de proa con bodega abierta en medio (salto de techo a techo)
       ramp(-43, -332, -Math.PI / 2, 8.5, 10, 5.2, SHIP_H, CR, false);
       shipStack(-62, -332, 3, 3, 2);                                                                // plataforma de salida (16,2 m)
-      ramp(-66, -332, -Math.PI / 2, 7.6, 5, 1.5, SHIP_H + 5.2, [0xe8ecf0, 0xc8ccd0]);               // salto sobre el hueco de la bodega
+      ramp(-65, -332, -Math.PI / 2, 7.6, 6, 2.6, SHIP_H + 5.2, [0xe8ecf0, 0xc8ccd0]);               // salto sobre el hueco de la bodega
       // bodega abierta con contenedor hundido abajo y marco amarillo
       decoR(16, .25, 13, 0x262c36, -84, SHIP_H + .14, -332, 0, false);
       decoR(16.6, .3, 13.6, 0xf2c230, -84, SHIP_H + .24, -332, 0, false);
@@ -724,7 +724,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       decoR(.55, .55, .55, 0xfff4c8, -197, BOW_H + 11.4, SHIP_Z, 0, false, true);                   // luz de tope
       fx.beacons.push([-197, BOW_H + 16.0, SHIP_Z]);
       // borda alta de la proa (amarilla arriba) y barra curva siguiendo la amura norte
-      rail([[-154, -305.5, BOW_H + 1.1], [-172, -307.5, BOW_H + 1.1], [-186, -313.5, BOW_H + 1.1]], false, true);
+      rail([[-154, -305.5, BOW_H + 1.1], [-172, -306, BOW_H + 1.3], [-182, -305, BOW_H + 1.2], [-187.5, -300, BOW_H], [-190, -291, 12.6], [-190, -276, 8.4], [-188.6, -259, 4.2], [-184, -248, 2.2], [-177, -241.6, 1.4], [-169, -240, 1.2]], true, true);   // tercer regreso al muelle: antes acababa en el mar
       // dos trampolines de lanzamiento desde el castillo de proa hacia los cables de retorno al puerto
       ramp(-159, -312, -Math.PI / 2, 7.5, 7, 1.4, BOW_H, [0xe8ecf0, 0xc8ccd0]);                     // lanzador norte (exprés)
       ramp(-176, SHIP_Z, -Math.PI / 2, 8.5, 8, 1.6, BOW_H, [0xe8ecf0, 0xc8ccd0]);                   // lanzador de la punta de proa (héroe)
@@ -818,7 +818,16 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   anchors.push({ type: 'canal', ...CANAL });
   const RES = [[CANAL.x0 - 4, CANAL.z0, CANAL.x1 + 4, CANAL.z1 + 2]];   // rectángulos reservados (las calles no ponen nada ahí)
   setT(0, 0, 0, 1, 1, 0);
-  for (const x of [CANAL.x0 - .8, CANAL.x1 + .8]) for (const [a, b] of [[-279, CANAL.bz - CANAL.bw / 2 - 3], [CANAL.bz + CANAL.bw / 2 + 3, -217]]) rail([[x, a, 1], [x, b, 1]], false, true);   // barras en las orillas (cortadas en el puente)
+  // barras en las orillas, cortadas en el puente: las puntas rodean sus torres; en la orilla este giran hacia el muelle, a los lados de la nave
+  {
+    const xw = CANAL.x0 - .8, xe = CANAL.x1 + .8, zn = CANAL.bz - CANAL.bw / 2 - 3, zs = CANAL.bz + CANAL.bw / 2 + 3;
+    for (const p of [
+      [[xw, -279, 1], [xw, zn - 9, 1], [xw - 1, zn - 5.5, 1], [xw - 3.4, zn, 1]],
+      [[xw - 3.4, zs, 1], [xw - 1, zs + 5.5, 1], [xw, zs + 9, 1], [xw, -217, 1]],
+      [[xe, -279, 1], [xe, -263, 1], [xe + 1.2, -259, 1], [xe + 4, -256.4, 1], [xe + 8, -255.6, 1]],
+      [[xe + 8, -224.6, 1], [xe + 4, -224, 1], [xe + 1, -221.4, 1], [xe, -217, 1]],
+    ]) rail(p, false, true).straight = true;   // ya medidas: las torres del puente se montan después (locuras2.js)
+  }
   for (const x of [CANAL.x0 - .3, CANAL.x1 + .3]) B.box(.6, .25, CANAL.z1 - CANAL.z0, 0x6a6e76, x, .12, (CANAL.z0 + CANAL.z1) / 2, 0, false);   // bordillo del canal
   B.box(CANAL.x1 - CANAL.x0 + 1.2, .25, .6, 0x6a6e76, (CANAL.x0 + CANAL.x1) / 2, .12, CANAL.z1 + .3, 0, false);
   // ¿choca un rectángulo (centro, giro, medias medidas lateral/longitudinal) con algo ya construido, con el carril del tráfico o con el borde?
@@ -842,25 +851,42 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   }
   // pasos del circuito entre celdas vecinas de tierra (los barcos van por cable)
   const links = new Map(), lk = lk0;
+  // ¿está (x, z) en el pasillo de un paso entre celdas? (A m a lo largo, L m a los lados): ahí no se pone mobiliario, es la entrada o la salida de una pieza
+  function nearLink(x, z, A = 30, L = 8) {
+    return [...links.values()].some(({ from, to }) => {
+      const mx = (from[0] + to[0]) / 2 * CELL, mz = (from[1] + to[1]) / 2 * CELL, dx = to[0] - from[0], dz = to[1] - from[1];
+      return Math.abs((x - mx) * dx + (z - mz) * dz) < A && Math.abs((x - mx) * dz - (z - mz) * dx) < L;
+    });
+  }
   const addLink = (a, b) => { if (!a || !b || a[1] < -3 || b[1] < -3 || Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return; links.set(lk(a, b), { from: a, to: b }); };
   for (const [zone, cir] of Object.entries(CIRCUITS)) { if (zone === 'spurs') continue; const cs = cir.cells; cs.forEach((c, k) => addLink(c, k < cs.length - 1 ? cs[k + 1] : cir.closed ? cs[0] : cir.next)); }
   CIRCUITS.spurs.cells.forEach((c, k) => addLink(c, CIRCUITS.spurs.to[k]));
   // enlaces (marco local: +z = hacia la pieza siguiente, en metros reales)
   const LINK = {
-    funbox: { hw: 4, hl: 12, f() { ramp(0, -12, 0, 7, 5, 1.8, 0, GR, false); platform(0, 0, 7, 14, 1.8); ramp(0, 12, Math.PI, 7, 5, 1.8, 0, GR, false); rail([[2.9, -6.5, 2.8], [2.9, 6.5, 2.8]]); } },
+    funbox: { hw: 4, hl: 12, f() { ramp(0, -12, 0, 7, 5, 1.8, 0, GR, false); platform(0, 0, 7, 14, 1.8); ramp(0, 12, Math.PI, 7, 5, 1.8, 0, GR, false); rail([[2, -6.5, 2.8], [2, 6.5, 2.8]]).straight = true; } },
     puente: { hw: 1, hl: 13, f() { rail([[0, -13, 1.2], [0, -6, 1.7], [0, 6, 1.7], [0, 13, 1.2]]); } },
     salto: { hw: 4, hl: 12, f() { ramp(0, -12, 0, 7, 6, 2.2); ramp(0, 12, Math.PI, 8, 7, 2.2, 0, GR, false); } },
   };
+  // pasa al final los sitios desde los que se sale contra una fachada: `end(o)` = punto donde acaba el elemento, y delante se quieren 14 m sin muros
+  function clearFirst(opts, end, rho) {
+    const wall = o => exitWall(end(o), rho);
+    return [...opts.filter(o => !wall(o)), ...opts.filter(wall)];
+  }
+  function exitWall([x, z], rho) {
+    const s = Math.sin(rho), c = Math.cos(rho);
+    for (let v = 0; v <= 14; v++) { const X = x + s * v, Z = z + c * v; if (boxes.some(b => b.h > 2.3 && !(b.y0 > 3.5) && Math.abs(X - b.x) < b.hw + 1.4 && Math.abs(Z - b.z) < b.hd + 1.4)) return true; }
+    return false;
+  }
   function linkConn({ from, to }) {
     seedAt('l' + lk(from, to));
     const mx = (from[0] + to[0]) / 2 * CELL, mz = (from[1] + to[1]) / 2 * CELL, rho = Math.atan2(to[0] - from[0], to[1] - from[1]), c = Math.cos(rho), s = Math.sin(rho);
     if (pieceOf(from).noLinkOut) return;
-    const hint = pieceOf(from).exitAt, e = pieceOf(to).entry, [px, pz] = hint || [e.x, e.z], lat = clamp((px - mx) * c - (pz - mz) * s, hint ? -9 : -5, hint ? 9 : 5);   // alineado con la entrada siguiente (o con la barra de salida de la pieza)
+    const hint = pieceOf(from).exitAt, e = pieceOf(to).entry, [px, pz] = hint || [e.x, e.z], lat0 = (px - mx) * c - (pz - mz) * s, lat = clamp(lat0, hint ? -9 : -5, hint ? 9 : 5);   // alineado con la entrada siguiente (o con la barra de salida de la pieza)
     const at = (u, v) => [mx + u * c + v * s, mz - u * s + v * c];   // (lateral, a lo largo) → mundo
     let l0 = null, l1 = null; for (let v = -24; v <= 24; v += .5) { const [x, z] = at(lat, v); if (laneNear(x, z)) { if (l0 === null) l0 = v; l1 = v; } }
     if (l0 !== null) {   // cruza el carril: trampolín antes y rampa de caída después, a un lado de la línea de la marcha
       const H = l1 - l0 > 10 ? 3.2 : 2.4, L1 = 7, L2 = 8;
-      for (const o of hint ? [0, 1.5, -1.5, 5, -5] : [5, -5, 9, -9]) {
+      for (const o of clearFirst(hint ? [0, 1.5, -1.5, 5, -5] : [5, -5, 9, -9], o => at(lat + o, l1 + .5 + L2), rho)) {
         const [ax, az] = at(lat + o, l0 - .5 - L1 / 2), [bx, bz] = at(lat + o, l1 + .5 + L2 / 2);
         if (footBusy(ax, az, rho, 4, L1 / 2) || footBusy(bx, bz, rho, 4, L2 / 2)) continue;
         const [ox, oz] = at(lat + o, 0); setT(ox, oz, rho, 1, 1, 0); ramp(0, l0 - .5 - L1, 0, 7, L1, H); ramp(0, l1 + .5 + L2, Math.PI, 7, L2, H, 0, GR, false); return;
@@ -869,9 +895,11 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     }
     const start = pieceOf(to).idx === 0;   // el paso que llega a la salida de una zona siempre es una barra-puente (sitio fijo, no al azar)
     const lkd = pieceOf(from).linkKind, opts = hint ? (lkd ? [[lkd, 0], [lkd, 1.5], [lkd, -1.5]] : [['salto', 0], ['funbox', 0], ['salto', 4], ['salto', -4]]) : start ? [['puente', 0], ['puente', 2.6], ['puente', -2.6], ['funbox', 0], ['salto', 5], ['salto', -5]] : [['funbox', 0], ['puente', 2.6], ['salto', 5], ['puente', -2.6], ['salto', -5]], k0 = hint || start ? 0 : Math.random() * opts.length | 0;
-    for (let k = 0; k < opts.length; k++) {
-      const [name, off] = opts[(k0 + k) % opts.length], E = LINK[name], [ox, oz] = at(lat + off, 0);
+    const order = clearFirst([...opts.map((_, k) => opts[(k0 + k) % opts.length]), ['funbox', lat0 - lat]], ([name, off]) => at(lat + off, LINK[name].hl), rho);
+    for (const [name, off] of order) {
+      const E = LINK[name], [ox, oz] = at(lat + off, 0);
       if (footBusy(ox, oz, rho, E.hw, E.hl)) continue;
+      if (pieceOf(from).idx < 0 && [0, 2].some(u => exitWall(at(lat + off + u, E.hl), rho))) continue;   // de una celda suelta contra el costado de una torre: mejor la calle libre
       setT(ox, oz, rho, 1, 1, 0); E.f();
       if (hint && name === 'salto') { const [x, z] = W(0, -6 + 7.7); anchors.push({ type: 'bigsign', x, z, y: 2.2 + 1.8, yaw: rho, col: 3 }); }   // salto alineado con una barra de salida: cartel gigante
       return;
@@ -922,7 +950,6 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   {
     seedAt('trk');
     setT(0, 0, 0, 1, 1, 0);
-    const nearLink = (x, z) => [...links.values()].some(({ from, to }) => { const mx = (from[0] + to[0]) / 2 * CELL, mz = (from[1] + to[1]) / 2 * CELL, dx = to[0] - from[0], dz = to[1] - from[1], a = (x - mx) * dx + (z - mz) * dz, l = Math.abs((x - mx) * dz - (z - mz) * dx); return Math.abs(a) < 30 && l < 8; });
     for (const g of TRACK.segs) B.box(1.6, .7, g.len + .3, 0x3a3a46, g.ax + g.dx * g.len / 2, TRK_H - .35, g.az + g.dz * g.len / 2, Math.atan2(g.dx, g.dz));
     // la propia vía es una barra cerrada (sin postes: ya la sostienen los pilares); si el tren te alcanza en ella, te lanza por encima
     railPath(TRACK.segs.map(g => [g.ax, g.az, TRK_H + .1]), true, true); TRK_A.rail = rails[rails.length - 1]; TRK_A.rail.metal = true;
@@ -978,7 +1005,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   // 1. Embarque norte (muelle → carril norte de cubierta del megacarguero, mirando al oeste)
   cable([[162.5, -238, 11.8], [170, -238, 19], [177, -246, 20.5], [180, -262, 20.5], [180, -290, 18], [179, -301, 15.2], [177, -307.5, 13.6], [173, -311, 12.6], [166, -312, 12.2]]);
   // 2. Embarque sur (muelle → helipuerto de popa del megacarguero, alineado con la rampa de contenedores)
-  cable([[162.5, -242, 11.8], [170, -242, 19], [183, -250, 20.5], [188, -264, 20.8], [188, -298, 20], [186, -318, 16], [182, -328, 13.2], [175, -332, 12.2]]);
+  cable([[162.5, -242, 11.8], [170, -242, 19], [183, -250, 20.5], [188, -264, 20.8], [188, -298, 20], [187, -318, 16], [184.6, -326, 13.8], [180, -330.6, 12.7], [174, -332, 12.2], [167, -332, 12.1]]);
   // 3. Desembarque norte desde el castillo de proa → muelle de llegada (mirando al este hacia el funbox)
   cable([[-166, -312, 16.0], [-174, -310, 17.0], [-180, -304, 17.2], [-182, -292, 15.8], [-182, -274, 11.0], [-181, -258, 5.5], [-178, -248, 2.5], [-173, -244, 1.5], [-168, -243, 1.3]]);
   // 4. Desembarque heroico desde la punta de proa rodeando el bulbo → muelle de llegada

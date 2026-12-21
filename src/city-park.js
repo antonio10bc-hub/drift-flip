@@ -156,7 +156,7 @@ export function createPark(ctx) {
     hueco: { t: 'S', f() {
       ramp(0, -26, 0, 8, 10, 2.4);
       ramp(0, 26, Math.PI, 8, 10, 2.4);
-      rail([[0, -10, 1.3], [0, 10, 1.3]]);
+      rail([[0, -15.4, 3.1], [0, -10, 2.2], [0, 0, 1.7], [0, 10, 2.2], [0, 15.4, 3.1]]);   // de labio a labio: la barra te cruza el hueco
       rail(arc(-30, 0, 18, -.6, .6, 1, 1, 10));
       // manual pad / hubba equilibrando el flanco +x + bandas de aviso del hueco + mobiliario
       skateHubba(13.8, 0, 3.4, .75, 15, COL.coral, true);
@@ -269,7 +269,7 @@ export function createPark(ctx) {
     terrazas: { t: 'T', f() {
       ramp(0, -28, 0, 10, 14, 4, 0, GR, false);
       platform(0, -4, 20, 20, 4);
-      rail([[-6, 2, 5.1], [8, 2, 5.1], [20, 3, 2.6], [29, 5, 1.2]]);
+      rail([[0, -9, 5.1], [.4, -5, 5.1], [2, -1.4, 5.1], [5, 1.2, 5.1], [9, 2.2, 5.1], [20, 3, 2.6], [29, 3, 1.2]]);   // recoge la rampa y gira hacia la salida
       rail([[-14, -16, 1.3], [-16, 0, 1.3], [-12, 14, 1.3]]);
       // coping de color en la terraza + jardineras sobre esquinas despejadas de la plataforma
       const k = getK();
@@ -324,11 +324,11 @@ export function createPark(ctx) {
     } },
 
     escalera: { t: 'T', f() {
-      ramp(0, -30, 0, 8, 8, 3, 0, GR, false);
+      ramp(3, -30, 0, 8, 8, 3, 0, GR, false);   // en línea con la segunda rampa
       platform(0, -14, 20, 16, 3);
       ramp(4, -6, 0, 8, 7, 3, 3, GR, false);
       platform(4, 8, 18, 14, 6);
-      rail([[9, 12, 7], [20, 12, 4], [29, 12, 1.2]]);
+      rail([[4, 3, 7.1], [4.4, 6.6, 7.1], [6.2, 9.8, 7.1], [9.4, 11.6, 7], [13, 12, 6.4], [20, 12, 4], [29, 12, 1.2]]);   // gira arriba, hacia la salida
       rail([[-14, -20, 1.2], [-14, 14, 4]]);
       // acentos de color en ambas terrazas + escalera arquitectónica entre niveles + jardineras
       const k = getK();
@@ -351,7 +351,7 @@ export function createPark(ctx) {
     aro: { t: 'T', f() {
       ramp(-12, -13, 0, 6, 18, 6, 0, GR, false);
       platform(-12, 12, 14, 14, 6);
-      rail([[-6, 12, 6.6], [8, 12, 4], [28, 12, 1.2]]);
+      rail([[-12, 6.4, 7.1], [-11.4, 9, 7.1], [-9.4, 11.2, 7.1], [-6, 12, 7], [8, 12, 4], [28, 12, 1.2]]);   // recoge la rampa y gira hacia la salida
       rail(ctx.corner(24));
       // coping y monumento-aro escultórico en la esquina trasera de la torre de 6 m
       const k = getK();
