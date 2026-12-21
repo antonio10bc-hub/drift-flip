@@ -2,7 +2,7 @@
 import { t } from './i18n.js';
 import { MOB, JOY } from './mobile.js';
 import * as THREE from 'three';
-import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, CLASES, CLS_TAG } from './car.js';
+import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, accentOf, CLASES, CLS_TAG } from './car.js';
 import { makeAudio } from './audio.js';
 import { createAcoustics } from './acoustics.js';
 import { buildRace, makeRivals, medalTimes, HW as RHW } from './race.js';
@@ -17,6 +17,7 @@ import { Grid, Ring, boxAABB, surfAABB, railAABB, brkAABB } from './grid.js';
 import { SEEDS, FIX } from './fixed.js';
 import { createRender, INK, RAIL } from './render.js';
 import { createParticles, SMOKE_COLS as smokeCols } from './particles.js';
+import { createHudFx } from './hud-fx.js';
 import { createReplay } from './replay.js';
 import { createPhoto } from './photo.js';
 import { createAutotest } from './autotest.js';
@@ -25,6 +26,7 @@ import { createRaceHud } from './race-hud.js';
 import { createModes } from './modes.js';
 import { createMinimap } from './minimap.js';
 import { createCityFx } from './city-fx.js';
+import { createRain } from './rain.js';
 import { createCityHorizon } from './city-horizon.js';
 import { createCityVistas } from './city-vistas.js';
 THREE.ColorManagement.enabled = false;
@@ -675,7 +677,7 @@ pools.userData.dyn = true; pools.frustumCulled = false; pools.visible = false; c
 const poolSync = () => { const m = new THREE.Matrix4(); LAMPS.forEach((o, i) => { m.makeTranslation(o.x, .08, o.z); if (o.broken) m.makeScale(0, 0, 0); pools.setMatrixAt(i, m); o._pb = o.broken; }); pools.instanceMatrix.needsUpdate = true; };
 poolSync();
 const poolStep = () => { if (pools.visible && LAMPS.some(o => o._pb !== o.broken)) poolSync(); };   // farola rota = sin charco
-let LIGHT_C = null, POP_ON = false, CITYFX = null, DRONES = null; const _tint = new THREE.Color();   // último estilo de luces (para repintar al cambiar los faros en el taller)
+let LIGHT_C = null, POP_ON = false, CITYFX = null, CDET = null, DRONES = null; const _tint = new THREE.Color();   // último estilo de luces (para repintar al cambiar los faros en el taller)
 let _booted = false, _envT = performance.now() / 1000, _prevFlash = 0, _thunderT = 0;
 envTick = () => {
   const now = performance.now() / 1000, dt = Math.min(.05, Math.max(0, now - _envT)); _envT = now;
@@ -709,6 +711,7 @@ envTick = () => {
     if (CITYFX) {
       const liveCity = running && !isRP() && garageEl.hidden && !PHOTO?.ph && mapEl.hidden;
       CITYFX.update(dt, liveCity, running ? S : null, camera.position);
+      CDET?.update(dt, running ? S : null, liveCity, camera.position, RND.quality?.level || 0);
     }
   }
 };
@@ -755,10 +758,10 @@ const applyLights = c => {
     _wCity.setRGB(...(c.cityGlow || c.sky[0]));
     // de día: nubes luminosas teñidas por el sol; de noche: silueta oscura azul noche con leve brillo urbano (nunca blancas)
     CLOUDS.topM.color.copy(_wSky).lerp(_wSun, .52).multiplyScalar(.98);
-    _wNight.setRGB(...c.sky[1]).lerp(_wSky, .28).multiplyScalar(.42);
+    _wNight.setRGB(...c.sky[1]).lerp(_wSky, .5).multiplyScalar(1.15);   // luz de luna por arriba
     CLOUDS.topM.color.lerp(_wNight, night);
     CLOUDS.botM.color.setRGB(...c.sky[1]).lerp(CLOUDS.topM.color, .4).multiplyScalar(.88);
-    _wNight.setRGB(...c.sky[2]).lerp(_wCity, .22).multiplyScalar(.34);
+    _wNight.setRGB(...c.sky[2]).lerp(_wCity, .3).multiplyScalar(.62);
     CLOUDS.botM.color.lerp(_wNight, night);
     if (storm > .01) {
       CLOUDS.topM.color.lerp(_wNight.setHex(0x242c3c), storm * .68);
@@ -784,7 +787,7 @@ const ugTex = (() => { const N = 32, d = new Uint8Array(N * N * 4);
   const t = new THREE.DataTexture(d, N, N); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 const ugM = new THREE.MeshBasicMaterial({ map: ugTex, color: 0x40e0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
 const UG = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 6).rotateX(-Math.PI / 2), ugM); UG.visible = false; UG.renderOrder = 2; scene.add(UG);
-const FXC = { heat: 0, pop: 0 }, _nc = new THREE.Color(), _hot = new THREE.Color(0xff5a10), _cold = new THREE.Color(0x3a3a44);
+const FXC = { heat: 0, pop: 0, brk: false }, _nc = new THREE.Color(), _nc2 = new THREE.Color(), _hot = new THREE.Color(0xff5a10), _cold = new THREE.Color(0x3a3a44);
 function carFx(dt) {
   const c = CAR.cfg, t = performance.now() / 1000, gar = !garageEl.hidden || GR.on;
   _nc.setHex(CAR.neonHex); let k = 1;
@@ -793,13 +796,16 @@ function carFx(dt) {
   else if (c.neonModo === 'arcoiris') _nc.setHSL((t * .15) % 1, 1, .6);
   else if (c.neonModo === 'combo') { const m = S.combo ? S.combo.mult : 0; if (m) _nc.setHSL((.55 + m * .08) % 1, 1, .6); else k = .55; }   // cada multiplicador, otro color
   else if (c.neonModo === 'trucos') { if ((S.trick && !S.trick.done) || GR.trick || S.grind) _nc.setHex(0xffffff); else k = .7; }
+  else if (c.neonModo === 'derrape') k = S.drifting ? 1 + .25 * Math.sin(t * 9) : .3;
+  else if (c.neonModo === 'freno') { if (FXC.brk) _nc.setHex(0xff2030); else k = .8; }
+  else if (c.neonModo === 'dos') _nc.lerp(_nc2.setHex(accentOf(c)), .5 + .5 * Math.sin(t * 1.8));   // va y viene del color de neón al de acento
   CAR.neonM.color.copy(_nc).multiplyScalar(k);
   const on = c.neon !== 'ninguno' && running && !SEL.on && car.visible; UG.visible = on;
   if (on) {   // el charco se apaga con la altura: en el taller (flotando) luce poco y al aterrizar se enciende
     const gh = groundH(car.position.x, car.position.z, car.position.y + 1), h = car.position.y - gh;
     UG.position.set(car.position.x, gh + .06, car.position.z); UG.rotation.y = car.rotation.y; ugM.color.copy(CAR.neonM.color); ugM.opacity = .9 * clamp(1 - h / 6, 0, 1);
   }
-  const brake = gar ? (K.KeyS || K.Space) && Math.abs(GR.spin) > 4 : (K.KeyS || K.Space) && S.grounded && Math.hypot(S.vx, S.vz) > 6;
+  const brake = gar ? (K.KeyS || K.Space) && Math.abs(GR.spin) > 4 : (K.KeyS || K.Space) && S.grounded && Math.hypot(S.vx, S.vz) > 6; FXC.brk = brake;
   FXC.heat = clamp(FXC.heat + (brake ? dt * 1.6 : -dt * .5), 0, 1); CAR.discM.color.copy(_cold).lerp(_hot, FXC.heat);
   FXC.pop += ((POP_ON ? 1 : 0) - FXC.pop) * Math.min(1, dt * 5); CAR.setPop(FXC.pop);
   CAR.tick(t, dt);
@@ -895,6 +901,7 @@ let REPLAY = null, PHOTO = null, CREATOR = null;   // CREATOR: modo creador (J, 
 const FXK = { humo: 1, chispas: 1, llama: 1, estela: 1 };
 const fxN = (k, n) => { const v = n * FXK[k]; return (v | 0) + (Math.random() < v % 1 ? 1 : 0); };
 const isRP = () => !!(REPLAY && REPLAY.state);
+const RAIN = createRain({ scene, camera, groundH, touch: IS_TOUCH });
 const PARTS = createParticles({ scene, BOX, grad, V, rnd, TAU, isReplay: isRP, getSimT: () => simT, onFx: e => FXL.push(e) });
 const { spawn, clearParts: clearP0, updParts, dustRing, skid, skSet, skFlush, skidSeg, clearSkids, skLast, ZERO } = PARTS;
 
@@ -989,7 +996,7 @@ function megaHit(b) {
     const cx = (r.R[0] + r.R[3]) / 2, cz = (r.R[2] + r.R[5]) / 2;
     if (r.fresh) {
       S.trauma = Math.min(1, S.trauma + (r.small ? .25 : .55)); score += r.small ? 40 : 120;
-      CITYFX?.damageLed(r.R, false);
+      CITYFX?.damageLed(r.R, false); CDET?.damage(r.R);
       AU.sfx('smash', 'concrete', cx, S.y + 1, cz, r.small ? 1.2 : 2); AU.sfx('crash', r.small ? .35 : .75);
       dustRing(S.x, S.y, S.z, r.small ? 8 : 12, r.small ? 4 : 6, r.small ? .5 : .65);
       if (!r.small) { bigHit(cx, S.y + 1, cz, 1); for (let i = 0; i < 10; i++) spawn(i % 2 ? 0xd8d4cc : 0xb8b4ac, V(cx + rnd(-3, 3), S.y + rnd(.5, 4), cz + rnd(-3, 3)), V(rnd(-1, 1), rnd(.2, 1), rnd(-1, 1)), rnd(2.5, 4), rnd(1.2, 2), { drag: 1.5, grow: true }); }   // polvo que se queda flotando en el agujero
@@ -997,7 +1004,7 @@ function megaHit(b) {
     } else { S.trauma = Math.min(1, S.trauma + .1); AU.sfx('smash', 'concrete', cx, S.y + 1, cz, .9); }
     if (r.collapse) {   // derrumbe: lo de arriba se viene abajo
       const c = r.collapse; bigHit(c.x, c.y, c.z, 1.6); S.trauma = 1; AU.sfx('smash', 'concrete', c.x, c.y + 4, c.z, 3); showTrick('¡DERRUMBE!', addCombo('DERRUMBE', 2000));
-      CITYFX?.damageLed([c.x - c.w - 2, 0, c.z - c.w - 2, c.x + c.w + 2, c.h + 4, c.z + c.w + 2], true);
+      CITYFX?.damageLed([c.x - c.w - 2, 0, c.z - c.w - 2, c.x + c.w + 2, c.h + 4, c.z + c.w + 2], true); CDET?.damage([c.x - c.w - 2, c.y, c.z - c.w - 2, c.x + c.w + 2, c.h + 4, c.z + c.w + 2]);
       for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; spawn(smokeCols[i % 3], V(c.x + Math.cos(a) * c.w, rnd(.5, 3), c.z + Math.sin(a) * c.w), V(Math.cos(a) * rnd(6, 12), rnd(1, 4), Math.sin(a) * rnd(6, 12)), rnd(2, 3.2), rnd(1.6, 2.8), { drag: 2, grow: true }); }
     }
     dxAdd(r.value, r.collapse ? 2000 : r.small ? 40 : r.fresh ? 150 : 30, !r.small);
@@ -1062,21 +1069,21 @@ function reset() {
   const sp0 = AIR.on ? AIR.A.spawn : CITY.spawn;
   S = { x: sp0.x, z: sp0.z, y: 0, yaw: sp0.yaw, vx: 0, vz: 0, vy: 0, w: 0, grounded: true, grip: 13, sSm: 0, drifting: false, driftT: 0, driftScore: 0, noDrift: 0,
     boost: 0, trick: null, gvy: 0, trauma: 0, comp: 0, compV: 0, pitch: 0, pitchV: 0, lean: 0, leanV: 0, prevVf: 0, launch: 0, airT: 0,
-    surfP: 0, surfR: 0, camRef: 0, camOcc: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, multBump: 0, lip: null, airYaw: 0, spinK: 0, sinceDone: 9, slip: 0, chute: null, chK: 0, chV: 0, apex: null };
+    surfP: 0, surfR: 0, camRef: 0, camOcc: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, lip: null, airYaw: 0, spinK: 0, sinceDone: 9, slip: 0, chute: null, chK: 0, chV: 0, apex: null };
   skLast[0] = skLast[1] = null; teleported = true;
   for (const c of cones) { c.fly = false; c.g.position.copy(c.home); c.g.rotation.set(0, 0, 0); }
   extrasReset();
-  if (MEGA) { MEGA.restoreAll(); CITYFX?.restoreAllLed(); }
+  if (MEGA) { MEGA.restoreAll(); CITYFX?.restoreAllLed(); CDET?.restore(); }
   if (typeof MRAIL !== 'undefined') railRestoreAll();
   if (AIR.A) AIR.A.brk.restore();
   if (typeof CITY !== 'undefined') { CITY.brk.restore(); CITYFX?.clearGeysers(); FXL.filter(e => !'bcC'.includes(e[1])); }
 }
 reset();
-let score = 0, popT = 0, trickT = 0, hitstop = 0;
+let score = 0, scoreSh = 0, hitstop = 0;   // scoreSh: los puntos que enseña el marcador (suben rodando)
 const camPos = V(S.x - Math.sin(S.yaw) * 8, 4, S.z - Math.cos(S.yaw) * 8), camLook = V(), camYaw = { v: S.yaw };
 const $ = id => document.getElementById(id);
-const elTrick = $('trick'), elMult = $('mult'), elBal = $('bal'), elBalN = $('balN');
-const elSpd = $('spd'), elPts = $('ptsv'), elDrift = $('drift'), elPop = $('pop'), elCombo = $('combo'), elComboL = $('comboL'), elComboN = $('comboN');
+const elBal = $('bal'), elBalN = $('balN');
+const elSpd = $('spd'), elPts = $('ptsv'), elSpdB = $('spdB'), elCombo = $('combo');
 // reloj visual del ciclo día/noche (debajo de #spd, clic para adelantar +2 h)
 const elSkyC = $('skyc'), elSkyOrb = $('skyOrb'), elSkyBg = $('skyBg'), elSkyHr = $('skyHr'), elSkyPh = $('skyPh');
 const elSkyWxR = $('skyWxR'), elSkyWxF = $('skyWxF'), elSkyWxH = $('skyWxH');
@@ -1131,12 +1138,13 @@ if (elSkyC) elSkyC.addEventListener('click', e => {
 });
 const elZn = $('zn'); let znT = 0;
 function zoneMsg(text) { elZn.textContent = text; elZn.classList.add('on'); clearTimeout(znT); znT = setTimeout(() => elZn.classList.remove('on'), 2500); }   // barrio/lugar: debajo del minimapa, sin tapar
-function pop(text, color = '#fff') { elPop.textContent = text; elPop.style.color = color; popT = 1.4; }
+function pop(text, color) { HFX.pop(text, color); }   // aviso en la cinta de arriba
 const toWorld = (lx, ly, lz) => { const c = Math.cos(S.yaw), s = Math.sin(S.yaw); return V(S.x + lx * c + lz * s, S.y + ly, S.z - lx * s + lz * c); };
 const FOOT = [[.9, 2.1], [-.9, 2.1], [.9, -2.1], [-.9, -2.1], [0, 2.25], [0, -2.25], [.9, 0], [-.9, 0]];
 const NF = new Intl.NumberFormat('es-ES'), fmt = n => NF.format(Math.round(n));   // un formateador cacheado (toLocaleString crea uno por llamada)
 // HUD: solo se toca el DOM si el valor cambia (cada escritura de texto/estilo puede forzar recálculo de estilos)
 const setTxt = (el, t) => { if (el._t !== t) { el._t = t; el.textContent = t; } }, setSty = (el, k, v) => { const c = el._s || (el._s = {}); if (c[k] !== v) { c[k] = v; el.style[k] = v; } };
+const HFX = createHudFx({ $, fmt, setTxt, setSty, clamp });   // truco, combo, derrape y avisos (src/hud-fx.js)
 // récords guardados en el navegador: mejor puntuación de sesión y mejor combo
 // ---------- ajustes (C): volumen por canal, sensibilidad y cámara; guardados en localStorage ----------
 const SET_DEF = { gen: 100, eng: 100, sfx: 100, amb: 100, mus: 100, sens: 100, camD: 100, camH: 100, fov: 0, shake: 100, fish: 0 };
@@ -1154,11 +1162,11 @@ const REP = [1, .5, .25, .1], BANK_GRACE = .45;   // s en suelo plano antes de c
 function addCombo(name, pts) {
   if (!S.combo) S.combo = { items: [], pts: 0, mult: 0 };
   const n = S.combo.items.filter(i => i === name).length; pts = Math.round(pts * REP[Math.min(n, 3)]);
-  S.combo.items.push(name); S.combo.pts += pts; if (n < 2) { S.combo.mult++; S.multBump = 1; }
+  S.combo.items.push(name); S.combo.pts += pts; if (n < 2) { S.combo.mult++; }
   return pts;
 }
 // nombre del truco grande en pantalla (con sus puntos)
-function showTrick(name, pts) { S.trickEv = { name, pts, n: (S.trickEv ? S.trickEv.n : 0) + 1 }; elTrick.textContent = name; elTrick._t = undefined; const sm = document.createElement('small'); sm.textContent = '+' + fmt(pts); elTrick.append(sm); trickT = 1.3; }
+function showTrick(name, pts) { S.trickEv = { name, pts, n: (S.trickEv ? S.trickEv.n : 0) + 1 }; HFX.trick(name, pts); }
 // equilibrio (grind y manual): tiende a irse a un lado; A/D lo corrigen. Devuelve true si se cae
 function balStep(m, dt, sIn, k) {
   m.balV += (m.bal * k * 2.2 + rnd(-1, 1) * 2.6 * k - sIn * 5.5) * dt;
@@ -1171,7 +1179,7 @@ function bankCombo() {
   const hs = total >= 3000 ? .15 : total >= 1000 ? .1 : total >= 400 ? .06 : 0;   // hitstop: congela un instante al cobrar trucos grandes
   if (hs) { hitstop = hs; camera.fov -= hs * 40; S.trauma = Math.min(1, S.trauma + hs * 3); }
   const rec = total > BEST.combo && total >= 500; if (total > BEST.combo) BEST.combo = total; saveBest();
-  pop((rec ? '¡RÉCORD! ' : '') + (c.mult > 1 ? 'COMBO x' + c.mult + '  ' : '') + '+' + fmt(total) + (RACE.on && total >= 120 ? ' · TURBO' : ''), rec ? '#ff1f3d' : '#fff'); AU.sfx('bank', total, rec);
+  HFX.bank(total, c.mult, rec, RACE.on && total >= 120); AU.sfx('bank', total, rec);
   CITYFX?.onBank(total, c.mult);
   if (!RACE.on && !AIR.on) DRONES?.onBank(total, c.mult);   // combo grande: tus puntos en el cielo de Hongyadong
   if (RACE.on && total >= 120) raceTurbo(total);
@@ -1183,7 +1191,7 @@ function raceTurbo(total) {
   const k = clamp(total / 120, 1.5, 5); S.vx += fx * k; S.vz += fz * k; S.boost = Math.max(S.boost, .3 + total / 1500);
   for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; spawn(i % 2 ? 0xffffff : 0xffe070, V(S.x, S.y + .5, S.z), V(Math.cos(a) * 9 - fx * 5, rnd(1, 3), Math.sin(a) * 9 - fz * 5), .25, .3, { basic: true }); }
 }
-function loseCombo() { if (S.combo) { pop('¡COMBO PERDIDO!', '#ff1f3d'); AU.sfx('lose'); } S.combo = null; }
+function loseCombo() { if (S.combo) { HFX.lose(S.combo.pts * S.combo.mult); AU.sfx('lose'); } S.combo = null; }
 
 // muro: cajas altas, barras y los laterales/traseras de rampas (por delante sí se puede subir)
 function blocked(nx, nz) {
@@ -1760,7 +1768,7 @@ function step(dt) {
   }
   const fl = S.boost > 0 ? (S.boostL ? 5 : 2) : FXK.llama > 1 && thr && spd > 6 ? .7 * (FXK.llama - 1) : 0;   // con MÁS o MUCHO, también al acelerar sin turbo
   if (fl) for (const ex of [exL, exR]) { const p = ex.getWorldPosition(V()), pal = flamePal(CAR.cfg, S.boostL === 1 ? [0xffffff, 0x8ad8f0, 0x3a8af0] : [0xffffff, 0xffe070, 0xff8a20]); for (let i = fxN('llama', fl); i > 0; i--) spawn(pal[Math.random() * 3 | 0], p, V(-fx * 10 + rnd(-1, 1), rnd(0, 1.5), -fz * 10 + rnd(-1, 1)), .18, rnd(.25, .45), { basic: true }); }
-  if (CAR.cfg.estela !== 'no' && (FXK.estela > 1 ? spd > 8 : spd > 18 && (S.drifting || S.grind || !S.grounded))) for (const k of [1, -1]) for (let n = fxN('estela', 1); n > 0; n--) spawn(CAR.cfg.estela === 'neon' ? CAR.neonM.color.getHex() : 0xff3040, toWorld(k * .62, .8, -2.25), V(), .28, .15, { basic: true });   // estelas de luz desde los pilotos
+  if (CAR.cfg.estela !== 'no' && (FXK.estela > 1 ? spd > 8 : spd > 18 && (S.drifting || S.grind || !S.grounded))) for (const k of [1, -1]) for (let n = fxN('estela', 1); n > 0; n--) spawn(CAR.cfg.estela === 'neon' ? CAR.neonM.color.getHex() : CAR.cfg.estela === 'acento' ? accentOf(CAR.cfg) : CAR.cfg.estela === 'arcoiris' ? _nc2.setHSL(simT * .5 % 1, 1, .6).getHex() : 0xff3040, toWorld(k * .62, .8, -2.25), V(), .28, .15, { basic: true });   // estelas de luz desde los pilotos
   classFx(dt, spd, thr, slide);
   if (!S.grounded && !S.grind && (S.trick || S.vflip)) for (const tp of [tipL, tipR]) spawn(S.trick ? 0xf4f4ff : 0x8ad8f0, tp.getWorldPosition(V()), V(), .35, .22, { basic: true });
   if (spd > 26) { const n = (spd - 26) * .12; for (let i = 0; i < n; i++) { const a = rnd(0, TAU), r = rnd(2.5, 6);
@@ -1812,7 +1820,7 @@ function step(dt) {
     o.asmT = simT; DEB.assemble(P, .6, 0);
   }
   // destrucción masiva: los agujeros y lo roto vuelven a los 10 s si no estás encima ni dentro
-  if (MEGA && !md.isRace) for (const a of MEGA.update(simT, S, ghosts)) { const cx = (a[0] + a[3]) / 2, cz = (a[2] + a[5]) / 2; CITYFX?.restoreLed(a); dustRing(cx, a[1], cz, 14, 5, 1.1); AU.sfx('smash', 'bush', cx, a[1] + 1, cz, .8); }
+  if (MEGA && !md.isRace) for (const a of MEGA.update(simT, S, ghosts)) { const cx = (a[0] + a[3]) / 2, cz = (a[2] + a[5]) / 2; CITYFX?.restoreLed(a); CDET?.restore(a); dustRing(cx, a[1], cz, 14, 5, 1.1); AU.sfx('smash', 'bush', cx, a[1] + 1, cz, .8); }
 
   // conos
   if (md.hasCones) for (const c of cones) {
@@ -1888,17 +1896,11 @@ function step(dt) {
   sky.position.copy(camera.position);
 
   // ---- HUD ----
-  { const v = Math.round(spd * 3.6); if (elSpd._v !== v) { elSpd._v = v; elSpd.firstChild.nodeValue = v; } }
-  setTxt(elPts, fmt(score)); if (score > BEST.score) { BEST.score = score; showBest(); bestDirty = true; }
+  { const v = Math.round(spd * 3.6); if (elSpd._v !== v) { elSpd._v = v; elSpd.firstChild.nodeValue = v; setSty(elSpdB, 'transform', `scaleX(${Math.min(1, v / 320).toFixed(2)})`); } }
+  scoreSh = score - scoreSh < 1 ? score : scoreSh + (score - scoreSh) * Math.min(1, dt * 9); setTxt(elPts, fmt(scoreSh)); if (score > BEST.score) { BEST.score = score; showBest(); bestDirty = true; }
   if (bestDirty && !S.combo && performance.now() - bestSaveT > 2000) saveBest();
-  if (S.drifting && S.driftT > .3) { setSty(elDrift, 'color', lvl === 2 ? '#ff1f3d' : lvl === 1 ? '#ff8a9a' : '#fff'); setTxt(elDrift, 'DRIFT ' + fmt(S.driftScore)); setSty(elDrift, 'transform', lvl ? `translateX(-50%) scale(${(1 + Math.sin(performance.now() / 60) * .03 * lvl).toFixed(3)})` : 'translateX(-50%)'); }
-  else setTxt(elDrift, '');
   turboHud(lvl);
-  popT -= dt; if (popT > -.5) { setSty(elPop, 'opacity', String(clamp(popT * 2, 0, 1))); setSty(elPop, 'transform', `translateX(-50%) translateY(${(-(1.4 - Math.max(0, popT)) * 20).toFixed(1)}px) scale(${(1 + Math.max(0, popT - 1.1) * 1.5).toFixed(3)})`); }
-  if (elCombo.hidden !== !S.combo) elCombo.hidden = !S.combo;
-  if (S.combo) { setSty(elCombo, 'opacity', S.bankT > 0 && Math.sin(performance.now() / 45) > 0 ? '.55' : '1'); setTxt(elComboL, S.combo.items.slice(-4).join(' + ')); setTxt(elComboN, fmt(S.combo.pts)); setTxt(elMult, '×' + S.combo.mult); setSty(elMult, 'transform', `scale(${(1 + S.multBump * .7).toFixed(3)})`); }
-  S.multBump = Math.max(0, S.multBump - dt * 4);
-  trickT -= dt; if (trickT > -.5) { setSty(elTrick, 'opacity', String(clamp(trickT * 2.5, 0, 1))); setSty(elTrick, 'transform', `translateX(-50%) scale(${(1 + Math.max(0, trickT - 1) * 2.5).toFixed(3)})`); }
+  HFX.step(dt, S.combo, clamp((S.bankT || 0) / BANK_GRACE, 0, 1), S.drifting && S.driftT > .3 ? S.driftScore : null, lvl);
   const bm = S.grind || S.manual || S.lip; if (elBal.hidden !== !bm) elBal.hidden = !bm; if (bm) { setSty(elBalN, 'left', (50 + clamp(bm.bal, -1, 1) * 50).toFixed(1) + '%'); setSty(elBalN, 'background', Math.abs(bm.bal) > .7 ? '#d83a4a' : '#f4f4e8'); }
 
   S.skid = slide ? (S.drifting ? clamp(slip * 1.2 + .15, 0, 1) * clamp(spd / 20, .3, 1) : burn ? .8 : hb ? .6 * clamp(spd / 20, .3, 1) : .45) : 0; S.slipping = burn || (S.grounded && (S.drifting || (hb && spd > 4)));
@@ -2069,7 +2071,7 @@ function railKick(r) {
   S.yaw = Math.atan2(dx, dz); turboKick(1, 'rail');
   S.vx = dx * vh; S.vz = dz * vh; S.vy = vy; S.w = 0; if (hit) S.chuteCut = true;
   S.boost = Math.max(S.boost, .8); S.boostL = 1; S.trauma = Math.min(1, S.trauma + .4); AU.sfx('railBoost');
-  pop(hit ? K.hitName : K.name, '#38e8ff'); showTrick(hit ? K.hitName : K.name, addCombo(hit ? K.hitCombo : K.combo, hit ? 600 : 300));
+  showTrick(hit ? K.hitName : K.name, addCombo(hit ? K.hitCombo : K.combo, hit ? 600 : 300));
 }
 function turboKick(lv, sk) {   // golpe de turbo: empujón inmediato + destello + anillo de chispas
   const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), sp0 = Math.hypot(S.vx, S.vz);
@@ -2138,7 +2140,7 @@ function placeAt(e) {   // teletransporte limpio a una entrada (parado, mirando 
   S.x = e.x; S.z = e.z; S.yaw = e.yaw; S.y = groundH(e.x, e.z, e.y ?? 1); S.vx = S.vz = S.vy = S.w = 0;
   S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = S.mag = S.skipRail = S.hop = null; S.cat = S.slam = S.elevBail = false; S.chute = S.apex = null; S.chK = S.chV = 0; S.leap = null;
   S.airYaw = S.airT = S.wallRoll = S.pitch = S.lean = 0; S.drifting = false; S.driftT = S.driftScore = 0; S.trauma = .3; S.camRef = S.y; S.camOcc = 0; S.railCd = .3;
-  elBal.hidden = true; setTxt(elDrift, ''); skLast[0] = skLast[1] = null;
+  elBal.hidden = true; skLast[0] = skLast[1] = null;
   camYaw.v = e.yaw; camPos.set(S.x - Math.sin(e.yaw) * 8, S.y + 4, S.z - Math.cos(e.yaw) * 8); camLook.set(S.x + Math.sin(e.yaw) * 3, S.y + 1.1, S.z + Math.cos(e.yaw) * 3); teleported = true; AU.teleport();
 }
 function restartPiece() {   // O: vuelve a la entrada de la pieza en la que estás
@@ -2152,7 +2154,7 @@ function pieceDone(c) {
     if (R.k === c.n - 1) {   // circuito completo
       const t = simT - R.t0, rec = !megaOn() && (ZREC[c.zone] == null || t < ZREC[c.zone]);   // con destrucción masiva no hay récord
       if (rec) { ZREC[c.zone] = t; try { localStorage.setItem('driftflip.zonas', JSON.stringify(ZREC)); } catch (e) {} drawSign(c.zone); }
-      pop((rec ? '¡RÉCORD ' : 'CIRCUITO ') + ZNAME[c.zone] + (rec ? '! ' : ' ') + fmtT(t), rec ? '#ff1f3d' : ZCOL[c.zone]); AU.sfx('bank', 1000, rec); N.run = null;
+      pop((rec ? '¡RÉCORD ' : 'CIRCUITO ') + ZNAME[c.zone] + (rec ? '! ' : ' ') + fmtT(t), rec ? '#f2c230' : ZCOL[c.zone]); AU.sfx('bank', 1000, rec); N.run = null;
     }
   } else if (c.idx >= 0) N.run = null;
   if (c.next) N.guide = { to: c.next, a: 0, off: 0, t: 0, dead: false };
@@ -2714,9 +2716,9 @@ function garageStep(dt) {
   if (!GR.on) {   // entrar: parar el coche en el suelo y olvidar estados de movimiento
     AU.sfx('garageIn'); GR.on = true; GR.yaw = camYaw.v + Math.PI * .8; GR.pitch = .12; GR.trick = null; GR.spin = 0; GR.tgt = null;
     S.grind = null; S.trick = null; S.vflip = null; S.drifting = false; S.combo = null; S.manual = null; S.wall = null; S.lip = null; S.airYaw = 0; S.wallRoll = 0; elBal.hidden = true; S.vx = S.vz = S.vy = S.w = 0; S.chute = S.apex = null; S.chK = S.chV = 0; chuteVis(0);
-    S.y = groundH(S.x, S.z, S.y + .6); S.grounded = true; S.pitch = S.lean = 0; setTxt(elDrift, ''); elCombo.hidden = true;
+    S.y = groundH(S.x, S.z, S.y + .6); S.grounded = true; S.pitch = S.lean = 0;
     // taller limpio: fuera textos temporales (turbo +N, trucos…) y efectos de pantalla que se quedarían congelados
-    popT = trickT = 0; setSty(elPop, 'opacity', '0'); setSty(elTrick, 'opacity', '0'); setSty(elLines, 'opacity', '0'); elFlash.style.transition = 'none'; elFlash.style.opacity = 0; S.boost = 0; S.trauma = 0;
+    HFX.clear(); setSty(elLines, 'opacity', '0'); elFlash.style.transition = 'none'; elFlash.style.opacity = 0; S.boost = 0; S.trauma = 0;
   }
   const thr = K.KeyW, brk = K.KeyS, hb = K.Space;   // en el taller las flechas eligen pieza: se prueba con WASD
   const sIn = (K.KeyA ? 1 : 0) - (K.KeyD ? 1 : 0);
@@ -2856,6 +2858,12 @@ function makeSign(p, i, grp) {
 seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors: CITY.anchors, addCombo, showTrick, pop,
   sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S, waterMat: CITY.water.material, pressed });
 CITYFX = createCityFx({ world: cityWorld, fx: CITY.fx, skyBeacons, stadiumMasts: CWALL.stadiumMasts, LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), fmt, waterMat: CITY.water.material });
+// detalle fino de fachadas, vecinos y ventanas que se encienden una a una: módulo aparte (src/city-detail.js)
+const CITY_BOXES = [...boxes], CITY_RAILS = [...rails], CITY_SURFS = [...surfs];   // copia: al entrar en un circuito, las listas cambian
+import('./city-detail.js').then(m => {
+  CDET = m.createCityDetail({ world: cityWorld, M: CITY.M, grad, fx: CITY.fx, boxes: CITY_BOXES, rails: CITY_RAILS, railNear, surfs: CITY_SURFS });
+  RND.setWin(CITY.win, m.windowsByDusk(CITY.win));
+}).catch(e => console.warn('detalle de la ciudad:', e));
 if (LIGHT_C) CITYFX.setNight(clamp(Math.max(LIGHT_C.night || 0, LIGHT_C.lamp || 0, (LIGHT_C.head?.[1] || 0) / 2), 0, 1), LIGHT_C.night != null ? clamp(LIGHT_C.night, 0, 1) : (LIGHT_C.win ? 1 : 0));
 setTimeout(() => { for (const c of WORLD_CIRCUITS) c.deco?.().catch(() => {}); }, 4000);   // los decorados de los circuitos se bajan ya, sin prisa (así están al entrar)
 import('./drones.js').then(m => {   // espectáculo de drones sobre Hongyadong: se carga aparte y monta los coches cuando le tocan
@@ -3033,10 +3041,7 @@ function openCreator() {
       clearKeys: () => { for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; },
       hud: () => ({   // lo que enseña el HUD de siempre, para dibujarlo en el vídeo
         spd: elSpd._v || 0, pts: elPts._t || '0',
-        drift: elDrift._t ? [elDrift._t, elDrift._s?.color || '#fff'] : null,
-        pop: popT > 0 && elPop.textContent ? { t: elPop.textContent, c: elPop.style.color || '#fff', o: clamp(popT * 2, 0, 1), k: 1 + Math.max(0, popT - 1.1) * 1.5, dy: -(1.4 - Math.max(0, popT)) * 20 } : null,
-        trick: trickT > 0 && elTrick.firstChild ? { t: elTrick.firstChild.nodeValue, s: elTrick.querySelector('small')?.textContent || '', o: clamp(trickT * 2.5, 0, 1), k: 1 + Math.max(0, trickT - 1) * 2.5 } : null,
-        combo: S.combo ? { l: elComboL._t || '', n: elComboN._t || '', m: elMult._t || '' } : null,
+        ...HFX.video(),
         race: RACE.on && !raceBox.hidden ? `${$('rPos').textContent}${$('rSuf').textContent} ${raceBox.querySelector('.rp small').textContent} · ${raceBox.querySelector('.rl').textContent} · ${$('rTime').textContent}` : '',
         cd: RACE.on && !cdBox.hidden ? $('rcdN').textContent : '',
       }),
@@ -3309,6 +3314,8 @@ function frame(now) {
   }
   { const pdt = ph || (hitstop > 0 && !rp) || (rp && REPLAY.state.pause) ? 0 : RACE.slow > 0 || MSLOW.t > 0 ? dt * .3 : dt; updParts(pdt); DEB.update(pdt); }
   carFx(dt);
+  post.uniforms.uSea.value = cityWorld.visible && !RACE.on ? -283 : -1e6;
+  RAIN.step(ph || (rp && REPLAY.state.pause) ? 0 : dt, SEL.on || !garageEl.hidden || GR.on ? 0 : LIGHT_C?.rain || 0, LIGHT_C, running ? S.y : 0, RND.quality?.level || 0);
   if (running) audioFrame(dt); else AU.idle(dt);   // selector o pantalla de inicio: calla el mundo y suena el menú
   poolStep();
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
@@ -3321,7 +3328,7 @@ function frame(now) {
 _booted = true;
 requestAnimationFrame(frame);
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {
