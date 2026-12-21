@@ -135,7 +135,6 @@ export function createDebris({ scene, BOX, grad, HULL, groundH, onFx, isReplay, 
 
 // ---------- modo DESTRUCCIÓN MASIVA ----------
 // boxes / GB: cajas de colisión y su rejilla · getStat(): lote estático del mapa (Batch con .geo) · D: trozos
-const AA = [0, 0, 0, 0, 0, 0];
 const hit3 = (a, b) => a[0] < b[3] && a[3] > b[0] && a[1] < b[4] && a[4] > b[1] && a[2] < b[5] && a[5] > b[2];
 const vol = a => Math.max(0, a[3] - a[0]) * Math.max(0, a[4] - a[1]) * Math.max(0, a[5] - a[2]);
 const inter = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.max(a[2], b[2]), Math.min(a[3], b[3]), Math.min(a[4], b[4]), Math.min(a[5], b[5])];

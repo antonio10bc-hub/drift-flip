@@ -639,7 +639,6 @@ const RIVALS = [
   { name: 'BRASA', col: '#d83a4a', lane: 4, vmax: 42, aggr: true },
   { name: 'MENTA', col: '#5ad06a', lane: 0, vmax: 44, clean: true },
 ];
-export const RIVAL_INFO = RIVALS;
 // medallas (DISENO.md §18.12): el oro de cada circuito (def.gold) se mide con el piloto automático (?autotest): hay que ganarle un 7 %,
 // o sea, usar turbo, trucos o el atajo. Plata y bronce, un 8 % y un 20 % más que el oro. Sin def.gold, se estima por el trazado
 export function medalTimes(TR, laps = 3) {

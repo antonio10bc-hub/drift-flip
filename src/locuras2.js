@@ -24,7 +24,6 @@ export function makeLocuras2(H) {
     if (!s.grounded || s.grind) return;
     for (const c of carriers) { const b = c.box; if (b.off || Math.abs(s.y - b.h) > .45 || Math.abs(s.x - b.x) > b.hw || Math.abs(s.z - b.z) > b.hd) continue; s.x += c.dx; s.z += c.dz; return; }
   }
-  const near = (s, x, z, r) => Math.abs(s.x - x) < r && Math.abs(s.z - z) < r;
 
   // =================== PUENTE LEVADIZO (canal del puerto) ===================
   // Cada 30 s las dos hojas se levantan a 35°: quedan como trampolín (la de tu lado) y rampa de caída (la otra). Si llegas tarde, al agua.

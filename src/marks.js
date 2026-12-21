@@ -4,7 +4,6 @@
 import * as THREE from 'three';
 import { cityModel } from './marks-city.js';
 
-const TAU = Math.PI * 2;
 // tema geológico de cada maqueta: [superficie, acento, subsuelo, roca, agua (si tiene bahía/costa/cenote)]
 export const THEME = {
   ciudad:    [0x76b85c, 0xf2c230, 0x6e5a44, 0x3c3a44, 0x3a98c8],

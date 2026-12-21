@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { LOOKS } from './render.js';
 import { CIRCUITS } from './circuits.js';
 
-const TAU = Math.PI * 2, SKY_N = ['uHor', 'uMid', 'uTop', 'uDisc', 'uGlow'];
+const SKY_N = ['uHor', 'uMid', 'uTop', 'uDisc', 'uGlow'];
 
 export function makeSkyFx({ root, bx, dyn, bake, BOX, glow, camera, sky }) {
   const tb = (m, w, h, d, c, x, y, z, ry = 0) => bx(m, w, h, d, c, x, y, z, ry);

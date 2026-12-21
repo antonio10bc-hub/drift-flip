@@ -2,7 +2,6 @@
 // tocan el suelo (1 llamada). Los charcos y sus reflejos van en el post-proceso (src/render.js).
 import * as THREE from 'three';
 
-const TAU = Math.PI * 2;
 
 export function createRain({ scene, camera, groundH, touch = false }) {
   const N = touch ? 700 : 1700, NS = touch ? 60 : 150;

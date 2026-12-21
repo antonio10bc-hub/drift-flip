@@ -59,7 +59,6 @@ const S = (K, x, z) => K.T.sAt(x, z);
 // lado de la pista más cercana a un punto (para poner los soportes de un atajo junto a la barra y no debajo)
 // perfiles de los atajos: sm suaviza; ramp sube de 0 a 1 en la primera fracción a de la línea y baja en la última
 const sm = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, ramp = (t, a) => sm(Math.min(1, t / a, (1 - t) / a));
-const away = (K, x, z) => { const [, p] = K.dist(x, z), l = Math.hypot(x - p.x, z - p.z) || 1; return [(x - p.x) / l, (z - p.z) / l]; };
 
 export const CIRCUITS = [
   // ================= 1 · COSTA AZUL =================

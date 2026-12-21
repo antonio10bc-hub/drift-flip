@@ -207,7 +207,7 @@ function draw(P, ctx, t) {
   ctx.putImageData(P.img, 0, 0);
 }
 
-export const GRID_FIRST = 12, GRID_COUNT = 20;
+export const GRID_COUNT = 20;
 export const panelGrid = id => PANELS[id] || null;   // rejilla y leyenda tal cual (el espectáculo de drones de src/drones.js las usa)
 // Dibujantes de las variantes 12..31 (panel NN → variante 11 + NN); si falta un .txt, su celda queda vacía
 export const GRID_DRAWERS = Array.from({ length: GRID_COUNT }, (_, k) => {

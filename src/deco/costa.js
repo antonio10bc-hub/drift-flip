@@ -81,7 +81,6 @@ export function build(R, { group, M, anim }) {
   });
   const bushPF = c => pf(B => { B.box(1.8, 1.2, 1.5, 0x4a8a3e, 0, .6, 0, .3); B.box(1.2, .9, 1.1, 0x5a9a48, .3, 1.2, .1, .9, false); for (let k = 0; k < 6; k++) B.box(.32, .3, .32, c, Math.cos(k * 1.7) * .7, .9 + (k % 3) * .25, Math.sin(k * 1.7) * .55, 0, false); });
   const bushes = [0xf088b0, 0xf8f4f0, 0xe04a5a, 0xd84aa0].map(bushPF);
-  const agave = pf(B => { for (let k = 0; k < 7; k++) { const a = k / 7 * TAU; B.box(.22, 1.4, .1, 0x7a9a8a, Math.sin(a) * .35, .65, Math.cos(a) * .35, a, false, .5); } });
   const rockPF = v => pf(B => { const r = rngFor('roca' + v); for (let k = 0; k < 4; k++) B.box(r.rnd(1.4, 2.6), r.rnd(1, 2), r.rnd(1.4, 2.4), r.pick([0x9a968c, 0x8a867c, 0xaaa69c, 0x7e7a72]), r.rnd(-.9, .9), r.rnd(.4, 1), r.rnd(-.9, .9), r.rnd(0, TAU), true, r.rnd(-.4, .4), r.rnd(-.4, .4)); });
   const rocks = [0, 1, 2, 3].map(rockPF);
   const palms = [palmPF(8, .5), palmPF(10, .9), palmPF(11.5, 1.4)], pines = [pinePF(9, .6), pinePF(11, 1.2)], cypresses = [cypressPF(9), cypressPF(11.5)], planes = [planePF(8), planePF(9.5)];
@@ -100,7 +99,6 @@ export function build(R, { group, M, anim }) {
   const carSedan = pf(B => { for (const [x, z] of [[-.84, 1.35], [.84, 1.35], [-.84, -1.35], [.84, -1.35]]) B.box(.28, .58, .62, 0x1a1a1e, x, .29, z, 0, false); B.box(2.1, .02, 4.6, 0x55555e, 0, .02, 0, 0, false); B.box(1.78, .66, 4.4, 0xffffff, 0, .66, 0); B.box(1.62, .52, 2.2, GLASS, 0, 1.24, -.1, 0, false); B.box(1.58, .14, 1.9, 0xffffff, 0, 1.55, -.15); B.box(1.5, .16, .05, 0xfff2d0, 0, .8, 2.21, 0, false); B.box(1.5, .16, .05, 0xc83040, 0, .8, -2.21, 0, false); });
   const scooter = pf(B => { B.box(.14, .5, .5, 0x1a1a1e, 0, .25, .62, 0, false); B.box(.14, .5, .5, 0x1a1a1e, 0, .25, -.6, 0, false); B.box(.56, .5, 1.1, 0xffffff, 0, .62, -.25); B.box(.48, .12, .7, 0x3a2a24, 0, .92, -.3, 0, false); B.box(.3, .8, .3, 0xffffff, 0, .75, .55); B.box(.7, .06, .06, 0x2a2a30, 0, 1.18, .58, 0, false); });
   const stallPF = pf(B => { B.box(3, .9, 1.6, 0x9a7a56, 0, .45, 0); B.box(2.9, .12, 1.5, 0xc8a878, 0, .96, 0, 0, false); for (let k = 0; k < 6; k++) B.box(.6, .3, .5, [0xe0402a, 0xf2a030, 0x6aa84a, 0xf2d040, 0x9a3a6a, 0x88c040][k], -1.1 + (k % 3) * 1.1, 1.17, k < 3 ? -.35 : .35, 0, false); for (const s of [-1, 1]) for (const t of [-1, 1]) B.box(.1, 2.4, .1, 0xd8d0c0, s * 1.4, 1.2, t * .75, 0, false); B.box(3.4, .12, 2.2, 0xffffff, 0, 2.5, 0, 0, true, .18); });
-  const PRE = { tablePF, parasolPF, potPF, chairPF, benchPF, binPF, bollardPF };
 
   // ================= tipos de celda =================
   const inP = (x, z) => { for (const k in PARCELS) { const [a, b, c, d] = PARCELS[k]; if (x >= a && x < b && z >= c && z < d) return k; } return null; };
@@ -305,7 +303,7 @@ export function build(R, { group, M, anim }) {
   }
   function villa(x0, x1, z0, z1, d) {
     const w = x1 - x0, dd = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, big = w > 12, lod = d > 130;
-    B.box(w - .3, .12, dd - .3, 0x86b860, cx, .06, cz, 0, false);
+    B.box(w - .3, .16, dd - .3, 0x86b860, cx, .08, cz, 0, false);
     const fs = faces(x0, x1, z0, z1), front = fs.find(f => outside(f, 0, 2) === 'calle') || fs[0];
     for (const f of fs) {   // tapia con cancela hacia la calle y buganvilla encima
       const c = [f.cx - f.nx * .3, f.cz - f.nz * .3], len = f.L - .4;

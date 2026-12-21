@@ -1,6 +1,6 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
 import { t } from './i18n.js';
-import { MOB, JOY } from './mobile.js';
+import { JOY } from './mobile.js';
 import * as THREE from 'three';
 import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, accentOf, CLASES, CLS_TAG } from './car.js';
 import { makeAudio } from './audio.js';
@@ -12,7 +12,7 @@ import { makeSelector, ISLANDS } from './selector.js';
 import { bake } from './bake.js';
 import { rig } from './rig.js';
 import { occScan, occGrid } from './cam-occ.js';
-import { createDebris, createMega, partsOfGroup, partOfEntry } from './destroy.js';
+import { createDebris, createMega, partsOfGroup } from './destroy.js';
 import { makeLocuras2 } from './locuras2.js';
 import { Grid, Ring, boxAABB, surfAABB, railAABB, brkAABB } from './grid.js';
 import { SEEDS, FIX } from './fixed.js';
@@ -98,7 +98,6 @@ function qp(x, z, yaw, w, R) {
   part(g, w, Hc, 3, 0x8e8e9a, 0, Hc / 2, dm + 1.5);
   part(g, w + .1, .32, .32, 0xd8dce6, 0, Hc + .1, dm + .1);
 }
-const halfpipe = (x, z, alongX, w, flat, R) => alongX ? (qp(x + flat / 2, z, Math.PI / 2, w, R), qp(x - flat / 2, z, -Math.PI / 2, w, R)) : (qp(x, z + flat / 2, 0, w, R), qp(x, z - flat / 2, Math.PI, w, R));
 // barras de grind: polilíneas [x, z, h] (rectas, curvas, en pendiente o cerradas en aro)
 function railPath(pts, closed = false, np = false) { rails.push(railGeo(pts, closed, np)); }   // np: cable sin postes
 function railGeo(pts, closed = false, np = false) {

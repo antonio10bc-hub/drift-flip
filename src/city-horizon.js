@@ -238,7 +238,6 @@ export function createCityHorizon({
     const walkY = 0.125, walkH = 0.07;
     const roadW = 18;
     const walkW = 2.8;
-    const walkOff = roadW * 0.5 + walkW * 0.5;
     const spanMax = 885;
     const sMin = -278.0;
     const nEdge = PLAY_N + 0.4;

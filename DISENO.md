@@ -327,6 +327,18 @@ Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta 
 
 ---
 
+## 19. Rendimiento: crecer sin que pese
+
+Lo que cuesta no es lo grande que es el mapa, sino lo que se dibuja en cada fotograma. Para añadir barrios o mapas sin perder fluidez:
+
+1. **Las cajas van en un lote** (`Batch.box` en ciudad y aeropuerto, `Bat`/`Prefab` en circuitos). `src/boxes.js` las reparte por zonas que se recortan con la cámara y deja de dibujar las que miden menos de un píxel. Nada de un `Mesh` por adorno.
+2. **Lo repetido se instancia por zonas** con `instancedZones`, nunca en un único `InstancedMesh` que cruce toda la ciudad: ese no se recorta nunca.
+3. **Lo que se mueve se fusiona** con `rig()` (`src/rig.js`): una malla por material en vez de una por pieza. Lo estático de la ciudad tiene la matriz congelada; lo que se anime y no pase por `rig()` necesita `matrixAutoUpdate = true`.
+4. **Dos caras de distinto color nunca comparten plano.** El lote separa solas las que coinciden (unos 3 cm), pero no arregla dos adornos del mismo tamaño en el mismo sitio. Las capas de suelo de hasta 7 cm se pintan en orden, de la más baja a la más alta.
+5. **Todo detalle nuevo baja con la calidad.** `RND.quality.level` vale 0 (completo), 1 (medio) o 2 (bajo); se prueba con `?calidad=0`, `1` o `2`. Nada que afecte a la conducción depende de ese nivel.
+6. **Presupuesto por vista, a calidad alta:** hasta unas 700 llamadas de dibujo y 1,5 millones de triángulos en la peor vista de la ciudad.
+7. **Los mapas grandes se cargan al entrar** (`import()` en `src/modes.js`) y sueltan su memoria al salir.
+
 ## Lista de comprobación: pieza nueva
 
 - [ ] ¿Es recta (`S`) o giro (`T`)? ¿Entra por z = −32 y sale por z = +32 / x = +32?
@@ -340,6 +352,7 @@ Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta 
 - [ ] ¿Lo que está en el aire es losa (`y0`) y no hay cajas sin dibujo? ¿Las rampas llegan sin hueco a lo que suben?
 - [ ] ¿Se ha comprobado desde arriba con el modo volar (N) y en marcha, y la consola no da avisos de `FIX`?
 - [ ] ¿No se ha movido nada de otras zonas?
+- [ ] ¿Va en un lote, por zonas o con `rig()`, y sin caras de distinto color en el mismo plano? (§19)
 
 ## Lista de comprobación: mapa o zona nuevos
 

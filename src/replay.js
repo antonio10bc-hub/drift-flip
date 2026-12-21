@@ -84,9 +84,7 @@ export function createReplay({ getCreator, REC, FXL, canvas, camera, sky, post, 
     return lo;
   }
   const fracAt = (i, t) => { const j = i + 1; return j < TT.length && SG[j] === SG[i] ? clamp((t - TT[i]) / (TT[j] - TT[i] || 1), 0, 1) : 0; };
-  function posAt(t, o) { const i = idxAt(t), a = fracAt(i, t), j = a > 0 ? i + 1 : i; return o.set(PX[i] + (PX[j] - PX[i]) * a, PY[i] + (PY[j] - PY[i]) * a, PZ[i] + (PZ[j] - PZ[i]) * a); }
   const segOf = t => { const i = idxAt(t), s = SG[i]; return t > SEGS[s][1] && s + 1 < SEGS.length ? s + 1 : s; };
-  const _p = V();
   function smooth(t, w, seg, o) {   // w: uno de SMW
     const s = SEGS[seg], T = SM[w]; t = clamp(t, s[0], s[1]);
     const i = idxAt(t), a = fracAt(i, t), j = a > 0 ? i + 1 : i;

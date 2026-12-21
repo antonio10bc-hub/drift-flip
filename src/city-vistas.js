@@ -861,7 +861,7 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
   };
 
   const staticMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, fog: true });
-  const staticMesh = buildInstancedStatic(staticParts, staticMat);
+  buildInstancedStatic(staticParts, staticMat);
 
   const glowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, fog: true });
   const glowMesh = buildInstancedStatic(glowParts, glowMat);
