@@ -16,6 +16,7 @@ import { createDebris, createMega, partsOfGroup, partOfEntry } from './destroy.j
 import { makeLocuras2 } from './locuras2.js';
 import { Grid, Ring, boxAABB, surfAABB, railAABB, brkAABB } from './grid.js';
 import { SEEDS, FIX } from './fixed.js';
+import { flowRails } from './flow.js';
 import { createRender, INK, RAIL } from './render.js';
 import { createParticles, SMOKE_COLS as smokeCols } from './particles.js';
 import { createHudFx } from './hud-fx.js';
@@ -382,6 +383,7 @@ world.add(dashM);
     if (two) { const P = ringPath(hc, 1, R); for (let s0 = 0; s0 < P.len; s0 += 6) { const q = pathAt(P, s0); part(world, .25, .012, 3, 0xf4f4f0, q.x, .068, q.z, false).rotation.y = q.yaw; } }
   }
 }
+flowRails({ boxes, surfs, rails, railGeo, groundH, onRoad, keep: FIX.letters || [] });   // finales limpios: ninguna barra te suelta contra un muro (src/flow.js)
 buildRails();
 // entorno exterior completo: metrópolis ortogonal en 3 cinturones + montañas vóxel de Chongqing + autopistas con tráfico + 2 puentes atirantados + bahía sur viva
 const HORIZON_CITY = createCityHorizon({ world, BOX, grad, seeded, WORLD, SOUTH_LIMIT });
@@ -1195,6 +1197,21 @@ function raceTurbo(total) {
 function loseCombo() { if (S.combo) { HFX.lose(S.combo.pts * S.combo.mult); AU.sfx('lose'); } S.combo = null; }
 
 // muro: cajas altas, barras y los laterales/traseras de rampas (por delante sí se puede subir)
+// rozar el costado de una rampa o de una barra yendo casi paralelo no es un choque: el coche se desliza a lo largo y sale un poco hacia fuera
+function glance({ surf, rail, s, side }, dt) {
+  let f = surf;
+  if (rail) { const q = railAt(rail, s); f = { s: q.dx, c: q.dz }; side = (S.x - q.x) * f.c - (S.z - q.z) * f.s < 0 ? -1 : 1; }
+  const sp = Math.hypot(S.vx, S.vz), a = S.vx * f.s + S.vz * f.c; if (Math.abs(a) < sp * .7) return false;
+  const vx = f.s * a + f.c * side * 5, vz = f.c * a - f.s * side * 5;
+  if (blocked(S.x + vx * dt, S.z + vz * dt)) return false;
+  S.vx = vx; S.vz = vz; S.x += vx * dt; S.z += vz * dt; return true;
+}
+// llegar de frente a la punta de una barra no es un choque: la siguiente de una cadena se engancha en cuanto toca
+function railTip(r, t) {
+  if (r.closed || (t > 2 && t < r.len - 2)) return false;
+  const q = railAt(r, t), sp = Math.hypot(S.vx, S.vz) || 1;
+  return (q.dx * S.vx + q.dz * S.vz) / sp * (t > 2 ? -1 : 1) > .87;
+}
 function blocked(nx, nz) {
   blkB = null; blkO = null;
   const c = Math.cos(S.yaw), s = Math.sin(S.yaw);
@@ -1206,12 +1223,13 @@ function blocked(nx, nz) {
       if (b.floor && S.grounded) { if (fh === null) fh = groundH(ox, oz, S.y + .6); if (b.h - fh <= 1.3) continue; }   // final de rampa que sube a una plataforma: se continúa
       blkB = b; return true;
     }
-    if (!S.grind) for (const r of GR_.near(px, pz, qR2)) { const n = railNear(r, px, pz); if (n && n.d < .45 && n.h - S.y > .25 && n.h - S.y < 1.6) { const o = railNear(r, ox, oz); if (!(o && o.d < .45)) { blkO = { rail: r, s: n.s, x: n.x, y: n.h, z: n.z }; return true; } } }
+    if (!S.grind) for (const r of GR_.near(px, pz, qR2)) { const n = railNear(r, px, pz); if (n && n.d < .45 && n.h - S.y > .25 && n.h - S.y < 1.6) { const o = railNear(r, ox, oz); if (!(o && o.d < .45) && !railTip(r, n.s)) { blkO = { rail: r, s: n.s, x: n.x, y: n.h, z: n.z, side: 2 }; return true; } } }
     for (const sf of GS.near(px, pz, qS2)) {
       const [u, v] = surfLocal(sf, px, pz); if (!surfIn(sf, u, v)) continue;
       const [uo, vo] = surfLocal(sf, ox, oz); if (surfIn(sf, uo, vo)) continue;
       if (uo < 0 && Math.abs(vo) <= sf.w / 2 + .5) continue;   // entra por delante
-      if (surfH(sf, u) - S.y > .6 && !(sf.hang && S.y + 1.5 < surfH(sf, u) - .7)) { blkO = { surf: sf, x: px, y: Math.min(surfH(sf, u), S.y + 1.5), z: pz }; return true; }   // rampa colgada (.hang): por debajo se pasa
+      if (S.grounded && surfIn(sf, ...surfLocal(sf, S.x, S.z))) continue;   // ya la está bajando: las ruedas de atrás entran por lo alto, no chocan
+      if (surfH(sf, u) - S.y > .6 && !(S.grounded && surfH(sf, u) - groundH(ox, oz, S.y + .6) <= .6) && !(sf.hang && S.y + 1.5 < surfH(sf, u) - .7)) { blkO = { surf: sf, x: px, y: Math.min(surfH(sf, u), S.y + 1.5), z: pz, side: uo >= 0 && uo <= sf.end ? Math.sign(vo) : 0 }; return true; }   // rampa colgada (.hang): por debajo se pasa
     }
   }
   return false;
@@ -1651,6 +1669,7 @@ function step(dt) {
       if (blk && (!S.grounded || turnWallNear(nx, nz)) && tryWall(nx, nz)) { /* entra en wallride (en las paredes de giro, también rodando) */ }
       else if (blk && megaOn() && (blkB ? megaHit(blkB) : blkO && megaThru(blkO))) { S.x = nx; S.z = nz; }   // destrucción masiva: lo atraviesas rompiéndolo
       else if (!blk) { S.x = nx; S.z = nz; }
+      else if (blkO?.side && glance(blkO, dt)) { /* roza el costado de una rampa o de una barra: sigue a lo largo */ }
       else if (!blocked(nx, S.z)) { S.x = nx; hitImp = Math.abs(S.vz); S.vz *= -.3; }
       else if (!blocked(S.x, nz)) { S.z = nz; hitImp = Math.abs(S.vx); S.vx *= -.3; }
       else { hitImp = Math.hypot(S.vx, S.vz); S.vx *= -.3; S.vz *= -.3; }
@@ -3359,4 +3378,10 @@ if (/[?&]piezas/.test(location.search)) {
   pv.addEventListener('click', e => { const c = e.target.closest('[data-c]'); if (c) show(c.dataset.c); });
   show(new URLSearchParams(location.search).get('piezas') || 'deportivo');
 }
-if (/[?&]autotest/.test(location.search)) { closeSel(); selFirst = false; running = true; start.hidden = true; ATS.begin(); }
+if (/[?&]autotest/.test(location.search)) { closeSel(); selFirst = false; running = true; start.hidden = true;
+  if (/autotest=ciudad/.test(location.search)) import('./flow-test.js').then(m => {   // recorridos de la ciudad en vez de carreras
+    const FT = m.createFlowTest({ K, getS: () => S, step, clearHitstop: () => { hitstop = 0; }, placeAt, railAt, rails, surfs, boxes, reindex, PIECES });
+    FT.begin(); ATS.frame = FT.frame; ATS.run = true;
+  });
+  else ATS.begin();
+}

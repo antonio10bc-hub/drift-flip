@@ -229,7 +229,7 @@ export function createTowers(ctx, cq) {
       { const [x, z] = Pt(32); gardenDeck(x, z, 9, 9, 1.8, null); }
       rail(arc(32, -32, 32, Math.PI - tan(40), Math.PI - tan(56), 3, 3, 8));
       { const [x, z] = Pt(60); gardenDeck(x, z, 8, 8, 1.8, null); }
-      { const [x, z] = Pt(66); ramp(x, z, tan(66), 6, 5, 1.4, 1.8); }
+      { const [x, z] = Pt(66); ramp(x, z, tan(80), 6, 5, 1.4, 1.8); }
       for (const [d, r] of [[78, 44], [84, 40], [72, 47]]) { const [x, z] = Pt(d, r); sakuraB(x, z, .9 + (d % 7) * .03); }
       // corro de cerezos alrededor de la torre (fuera de la marcha)
       for (const [x, z] of [[-25, -6], [-14, -6], [4, 14], [4, 24]]) sakuraB(x, z, .95);
@@ -247,7 +247,7 @@ export function createTowers(ctx, cq) {
       stackedTower(-15.8, -16, R, { s: .8, n: 5, lh: 9.8 });
       denseTower(17, 17, 15, 15, 56, 62);                                                                     // uno de los dos genéricos del barrio
       // piscina del club sobre la curva: el trampolín de la entrada la salta en línea recta
-      const [kx, kz] = Pt(24); ramp(kx, kz, tan(24), 7, 6, 2.2);
+      const [kx, kz] = Pt(20); ramp(kx, kz, tan(42), 7, 6, 2.2);   // girado hacia la salida: de frente hay una torre
       const px = 8, pz = -6.5;
       decoR(13.5, .5, 10.5, 0xe8e6e0, px, .25, pz, 0, false);
       decoR(12, .1, 9, 0x4cc4e8, px, .52, pz, 0, false, true);
@@ -285,7 +285,7 @@ export function createTowers(ctx, cq) {
     for (const c of [-w / 4, w / 4]) for (let k = -2; k <= 2; k++) decoR(.6, .6, .2, 0xf2c230, x + c - Math.abs(k) * .45, y0 + h / 2 + k * .45, z - d / 2 - .1, 0, false, true);
   }
   // barra en arco (sube a media curva y baja): sigue el giro a radio r
-  const archRail = (r, hMid = 3.6) => rail([...arc(32, -32, r, Math.PI * .97, Math.PI * .75, 1.2, hMid, 8), ...arc(32, -32, r, Math.PI * .75, Math.PI * .53, hMid, 1.2, 8).slice(1)]);
+  const archRail = (r, hMid = 3.6, a = .97, m = (a + .53) / 2) => rail([...arc(32, -32, r, Math.PI * a, Math.PI * m, 1.2, hMid, 8), ...arc(32, -32, r, Math.PI * m, Math.PI * .53, hMid, 1.2, 8).slice(1)]);
   // aspa escalonada en píxeles sobre una cara (como las riostras en X de la torre)
   function xFace(cx, cz, w, d, y0, y1, col, step = 1.9) {
     const H = y1 - y0, n = Math.max(6, Math.round(H / step));
@@ -458,10 +458,11 @@ export function createTowers(ctx, cq) {
       const close = handMade(), [BX, BZ] = W(-12, 12), R = rngOf(BX, BZ, 53);
       ramp(0, -26, 0, 7, 6, 1.8);
       xTower(-12, 12, R);
-      archRail(23); archRail(41, 4);
+      archRail(23); archRail(41, 4, .72);   // la de fuera empieza pasada la línea de la rampa: si no, le corta el salto
+
       for (const [r, hm] of [[23, 3.6], [41, 4]]) {                                                             // riostra en X bajo lo alto de cada arco
-        const [x, z] = Pt(45, r);
-        for (let k = 0; k < 5; k++) for (const s of [-1, 1]) decoR(.5, .8, .5, 0xf2f4f6, x + s * (k - 2) * .55 * .707, .5 + k * (hm - 1) / 5, z + s * (k - 2) * .55 * .707, tan(45), false);
+        const [x, z] = Pt(r > 30 ? 67 : 45, r);
+        for (let k = 0; k < 5; k++) for (const s of [-1, 1]) decoR(.5, .8, .5, 0xf2f4f6, x + s * (k - 2) * .55 * .707, .5 + k * (hm - 1) / 5, z + s * (k - 2) * .55 * .707, tan(r > 30 ? 67 : 45), false);
       }
       sakuraB(22, -22, .9); planter(-22, -18, 6, 2.4); planter(18, 20, 2.4, 6);
       lamp(-14, -20); lamp(14, 14);
@@ -475,7 +476,7 @@ export function createTowers(ctx, cq) {
       platform(-13, -3.5, 22, 17, 7);
       decoR(20.6, .06, 15.6, 0x34507a, -13, 7.06, -3.5, 0, false);
       ramp(-5.5, -4, Math.PI / 2, 6, 3.5, 1.4, 7);                                                              // salto hacia la salida
-      rail([[-14, 3.4, 8.2], [-6, 3.4, 8.2], [1, 2, 5.6], [12, -1, 1.2]]);                                     // o barra de bajada
+      rail([[-13, -9, 8.2], [-12.6, -4, 8.2], [-10.6, .6, 8.2], [-6.6, 3, 8.2], [-1, 3, 7.2], [6, 1.4, 3.8], [13, 0, 1.2]]);                                     // o barra de bajada
       rail(corner(24));
       sakuraB(22, -22, .95); planter(-24, -24, 2.4, 6);
       lamp(-20, -20); lamp(16, 16);
@@ -491,7 +492,7 @@ export function createTowers(ctx, cq) {
       platform(-14, -8, 10, 8, 4);
       ramp(-14, -10, 0, 6, 6, 2, 4, [0xd8d6de, 0xe4e2ea], true);
       platform(-14, -1, 10, 6, 6);
-      ramp(-12, -2, Math.PI / 2, 4, 3, 1.2, 6);                                                                  // salto hacia la salida
+      ramp(-11, -2, Math.PI / 2, 4, 3, 1.2, 6);                                                                  // salto hacia la salida
       turnWall(-14, 1.6, 10, .8, 6, 4);                                                                          // si sigues recto, la pared te gira
       rail(corner(24));
       sakuraB(22, -22, .9); planter(-23, -24, 4, 2.4);
@@ -738,7 +739,7 @@ export function createTowers(ctx, cq) {
       platform(-16, -14, 14, 10, 3);
       decoR(14.2, .5, .4, CN.red, -16, 3.25, -9.2, 0, false); decoR(.4, .5, 10.2, CN.red, -22.9, 3.25, -14, 0, false);
       for (const x of [-21, -16, -11]) lantern(x, 6.5, -9.6, .9);
-      rail([[-10, -17, 4.2], [-4, -17, 4.2], [4, -14.5, 2.2], [10, -12, 1.2]]);
+      rail([[-16, -18.6, 4.2], [-15.2, -17, 4.2], [-12.6, -15.8, 4.2], [-8.6, -15.6, 4.2], [.2, -15.6, 3.1], [5, -13.8, 2], [10, -11.6, 1.2]]);
       rail(corner(24));
       { const [x, z] = Pt(45); paifang(x, z, 19, tan(45), 8); }
       lanternLine(-9, -2, 10, 3, 9, 1.2, 5);
@@ -799,7 +800,7 @@ export function createTowers(ctx, cq) {
       boxes.at(-1).h = top;                                                                                  // todo el cajón choca y su techo se pisa
       decoR(3.4, .12, L - .4, 0x8a2a30, x, top + .02, zc, 0, false);
       for (const sx of [-1.9, 1.9]) {
-        rail([[x + sx, z0 + 1.2, top + 1.1], [x + sx, z1 - 1.2, top + 1.1]], true);
+        { const o = Math.sign(sx) * 4.6; rail([[x + sx + o, z0 + 3.4, top + .7], [x + sx + o * .4, z0 + 5.6, top + 1.1], [x + sx, z0 + 9, top + 1.1], [x + sx, z1 - 9, top + 1.1], [x + sx + o * .4, z1 - 5.6, top + 1.1], [x + sx + o, z1 - 3.4, top + .7]], true); }   // las puntas salen por fuera, a la calle: en los extremos hay torre
         for (let z = z0 + 2; z < z1 - 1; z += 3) decoR(.16, 1.1, .16, CN.gold, x + sx, top + .55, z, 0, false);
       }
       lanternLine(x - 2.3, z0 + 3, x - 2.3, z1 - 3, y0 - .3, 1.6, 5); lanternLine(x + 2.3, z0 + 3, x + 2.3, z1 - 3, y0 - .3, 1.6, 5);
@@ -837,7 +838,7 @@ export function createTowers(ctx, cq) {
       decoR(.9, .3, 1.4, i % 2 ? 0x5aa84e : 0x6cbc5c, x, h - .78, z, ry, false);
       decoR(.5, .4, .5, i % 6 === 2 ? 0xf2a8c8 : 0x4e9a44, x, h - .5, z, ry + .5, false);
     }
-    for (const [x, z] of [[238, -80], [166.5, -80.5], [158, -10]]) {
+    for (const [x, z] of [[246.5, -80.2], [166.5, -80.5], [158, -10]]) {
       let i = 0, bd = 1e9; pts.forEach(([px, pz], j) => { const dd = Math.hypot(px - x, pz - z); if (dd < bd) { bd = dd; i = j; } });
       const h = pts[i][2] - 1.4;
       solid(.8, h, .8, 0xeceae4, x, z);

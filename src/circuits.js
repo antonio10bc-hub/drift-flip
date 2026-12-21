@@ -76,7 +76,7 @@ export const CIRCUITS = [
         seq: { T: 1.9, pts: [{ f: .4, dy: 1.5, h: 4, spin: [1, 0] }, { f: .78, dy: 3, h: 4, spin: [0, 1] }], end: { h: 7, spin: [2, 0], go: 'cork' } },
         snd: { hit: 'squeak', hop: 'squeak', cork: 'cork', rel: 'whoosh' }, fx: { hit: [0xff8ac0, 0xffffff, 0xffd0e4], hop: [0xffffff, 0x8ad8ff], cork: [0xfff4c8, 0xf2d27a, 0xffffff] } });   // salto de fe: flamenco hinchable, toldos de los yates y el corcho del champán
       // túnel: sus muros son la barrera (abierta para poder hacer wallride en ellos)
-      for (const sd of [-1, 1]) K.open(S(K, 180, 124), S(K, 180, 36), sd);
+      for (const sd of [-1, 1]) K.open(S(K, 180, 119), S(K, 180, 36), sd);   // la barrera se mete 7 m en el túnel: sin eso, pegado a ella chocabas de frente con la boca
       // paseo marítimo: barandilla blanca (muro bajo) con huecos al pantalán y a la salida de los yates; palmeras
       for (const [x0, x1] of [[-240, -112], [-68, 240]]) { box(x1 - x0, .8, .6, 0xf4f4ee, (x0 + x1) / 2, .4, 167.7); solid((x0 + x1) / 2, 167.7, x1 - x0, .6, .8); }
       // las palmeras, farolas y sillas del paseo las pone src/deco/costa.js
@@ -98,10 +98,10 @@ export const CIRCUITS = [
       K.rail('muelle', S(K, -176, 150), S(K, -150, 150), -4.5, 1);
       // túnel: muros de wallride a los dos lados, techo y luces; saltitos laterales a la entrada para subir a la pared
       // techo a 13 m: a 7, al subir por la pared el coche se metía en él
-      for (const sx of [-1, 1]) { solid(180 + sx * 13.4, 80, 4, 92, 13); box(4, 13, 92, 0xd8c8a8, 180 + sx * 13.4, 6.5, 80); }
-      box(31, 1.2, 92, 0xc8b898, 180, 13.6, 80, true); box(31.2, 3, 2, 0xe8d8b8, 180, 13.6, 126, true); box(31.2, 3, 2, 0xe8d8b8, 180, 13.6, 34, true);
+      for (const sx of [-1, 1]) { solid(180 + sx * 14.2, 80, 4, 92, 13); box(4, 13, 92, 0xd8c8a8, 180 + sx * 14.2, 6.5, 80); }
+      box(32.6, 1.2, 92, 0xc8b898, 180, 13.6, 80, true); box(32.8, 3, 2, 0xe8d8b8, 180, 13.6, 126, true); box(32.8, 3, 2, 0xe8d8b8, 180, 13.6, 34, true);
       for (let z = 40; z <= 120; z += 10) K.glowBox(1, .2, 4, 0xffe8b0, 180, 12.95, z);
-      for (const sx of [-1, 1]) K.kicker(180 + sx * 5, 116, Math.PI - sx * .35, 4, 5, 1.4);
+      for (const sx of [-1, 1]) K.kicker(180 + sx * 5, 98, Math.PI - sx * .35, 4, 5, 1.4);   // ya dentro: al soltarte de la barra de la barrera hay sitio para encararlas
       K.kick('kickB', S(K, 110, -70), 0, 9, 7, 2.2);
       K.rail('railC', S(K, 80, -150), S(K, 80, -92), 4.5, 1.1, { wave: .6, waves: 2 });
       K.rail('railE', S(K, -60, -88), S(K, -60, -165), -4.5, 1, { wave: .7, waves: 1 });
@@ -145,7 +145,7 @@ export const CIRCUITS = [
       // calle del mercado (abajo): farolillos, puestos y un salto
       K.lo(() => { for (let x = 60; x > -40; x -= 8) for (const sz of [-1, 1]) { const c = K.pick([0xd83a4a, 0x3a8ae8, 0xf2c230]); glowBox(1, 1.2, 1, x % 16 ? 0xff5a3a : 0xf2e040, x, 5.5, -200 + sz * 6); box(3, 2.4, 2.6, c, x + 3, 1.2, -200 + sz * 13); solid(x + 3, -200 + sz * 13, 3, 2.6, 2.4); K.lot('puesto', { x: x + 3, z: -200 + sz * 13, sz, c, lx: x, lz: -200 + sz * 6, lc: x % 16 ? 0xff5a3a : 0xf2e040 }); } });
       K.kick('kickM', S(K, 30, -200), 0, 8, 6, 1.6);
-      K.rail('railH', S(K, -50, -80), S(K, -125, -80), -4.5, 1.2, { wave: .5, waves: 2 });
+      K.rail('railH', S(K, -84, -80), S(K, -140, -80), -4.5, 1.2, { wave: .5, waves: 2 });
       // rascacielos con ventanas encendidas y letreros de neón
       // (dibujo sencillo en K.lo: el decorado detallado, src/deco/tokio.js, lo redibuja con el mismo azar y en el mismo sitio)
       K.lo(() => K.fill((x0, x1, z0, z1, d) => {
@@ -235,7 +235,7 @@ export const CIRCUITS = [
     desc: 'DEL MORRO A LA PLAYA CON LAS FAROLAS ENCENDIDAS: TEJADOS DE LA FAVELA COMO CAJONES Y LOS ARCOS CON SU TRANVÍA AMARILLO.',
     col: { ground: 0x6a9a4a, road: 0x7c7c8e, side: 0xe8e0d0, kerb: [0x2aa84a, 0xf2c230], skirt: 0x7a6a50, water: 0x2a7aa8 },
     auto: { pat: { fb: 3, hl: 1, kr: 1, rr: 1, dk: 1 }, deco: (K, p, sd, k) => { const c = [0xe86a5a, 0xf2c230, 0x5ab8e8, 0x8ad86a, 0xf4a0c0][k % 5]; K.box(3.4, 3, 3, c, p.x, p.y + 1.5, p.z, false); K.box(3.6, .3, 3.2, 0xa05a3a, p.x, p.y + 3.1, p.z, false); } },   // casitas de colores
-    corners: [[-200, -210, 28, 24], [190, -210, 28, 24], [190, 60, 26, 4], [60, 180, 26, 0], [-190, 190, 28, 0], [-210, 20, 26, 10], [-80, -80, 24, 18]],
+    corners: [[-200, -210, 36, 24], [190, -210, 28, 24], [190, 60, 26, 4], [60, 180, 26, 0], [-190, 190, 28, 0], [-210, 20, 26, 10], [-80, -80, 24, 18]],
     start: [-110, -210], water: [[-700, 212, 700, 700]],
     build(K) {
       const { box, solid } = K;

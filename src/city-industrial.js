@@ -349,7 +349,7 @@ export function createIndustrial(ctx) {
       }
       // Contenedor abierto de chatarra pesada en el borde norte (-4, 21)
       {
-        const bx0 = -4, bz0 = 21;
+        const bx0 = -11, bz0 = 23;   // fuera de la caída de la rampa
         shadow(6.8, 3.4, bx0, bz0);
         solid(6.2 / K, 2.2, 2.8 / K, 0x2e5e68, bx0, bz0);
         decoR(6.4, .26, 3.0, HAZ_YEL, bx0, 2.15, bz0, 0, false);
