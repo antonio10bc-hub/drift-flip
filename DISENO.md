@@ -213,14 +213,14 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
    | Circuito | Estilo | Ajuste |
    |---|---|---|
    | Costa Azul | Mediodía duro | Niebla de mar clara; sol a ~45° y rebote cálido del suelo para que las fachadas del pueblo no queden en sombra |
-   | Tokio Bahía | Noche neón | Asfalto mojado que refleja el neón y farolas rosas |
-   | Sabana | Calima | Polvo dorado y sol alto |
-   | Río | Hora azul | Farolas de sodio |
+   | Tokio Bahía | Noche neón | Asfalto mojado que refleja el neón, farolas rosas, horizonte magenta y ventanas cálidas, rosas, cian y lila |
+   | Sabana | Calima | Polvo dorado abajo y azul arriba; sol inclinado con sombras frías |
+   | Río | Hora azul | Últimos minutos de sol: horizonte coral, morros en silueta violeta y farolas de sodio |
    | Capadocia | Pastel de mañana | — |
-   | Yucatán | Nocturno lluvia | Selva verde de noche y antorchas |
+   | Yucatán | Nocturno lluvia | Selva verde de noche, con luna suficiente para leer los árboles, y antorchas |
    | Sídney | Actual | Cielo y mar más limpios |
-   | Everest | Golden hour | Alpenglow: nieve rosa al atardecer y faroles |
-   | Gran Muralla | Niebla espesa | Niebla cálida y farolillos rojos |
+   | Everest | Golden hour | Alpenglow: nieve rosa al sol y azulada en sombra, y faroles |
+   | Gran Muralla | Niebla espesa | Niebla de amanecer, dorada y más abierta (se ven los montes), y farolillos rojos |
 
    **La foto y la repetición empiezan siempre con la luz de casa** (en carrera, la del circuito con su clima; en la ciudad, tu estilo). T pasa por los estilos como filtro y vuelve a NATURAL. Al salir se vuelve a la luz de casa, nunca a la de la ciudad. En el modo creador (J) el clima se elige con Y y la repetición lo mantiene al entrar y al salir; al dejar el modo creador vuelve la luz de casa.
 

@@ -7,7 +7,7 @@ import { Bat, Prefab, makePeople, trackTools, rngFor, hp, TAU } from './kit.js';
 import { library, cityTower, garland } from './lib.js';
 
 const NEON = [0xff4fd8, 0x40e0ff, 0xf2e040, 0x5aff8a, 0xff7a3a];
-const LIT = [0xffe8a0, 0xfff2d8, 0x8ad8f0, 0xffd8a0, 0xffe8a0];
+const LIT = [0xffc878, 0xff8ac8, 0x6ad8f0, 0xffa868, 0xb8a0ff, 0xffe0a8];   // cálidas, con neón rosa, cian y lila: la bahía no es de un solo color
 
 export function build(R, { group, M, anim }) {
   const rng = rngFor('tokio:deco'), { rnd, pick, next } = rng;
@@ -19,7 +19,7 @@ export function build(R, { group, M, anim }) {
   // ---------- torres ----------
   for (const t of lots.torre || []) {
     const lod = t.d < 55 ? 0 : t.d < 140 ? 1 : 2;
-    cityTower(B, { x: t.x, z: t.z, w: t.w, h: t.h, c: t.c, night: true, lit: LIT, signs: NEON, shop: [0xffd890, 0xff9ad8, 0x8ad8f0, 0xf4f4ff], roof: 'neon', sign: t.sign, lod });
+    cityTower(B, { x: t.x, z: t.z, w: t.w, h: t.h, c: t.c, night: true, lit: LIT, signs: NEON, unlit: .62, shop: [0xffd890, 0xff9ad8, 0x8ad8f0, 0xf4f4ff], roof: 'neon', sign: t.sign, lod });
     if (t.h > 50) B.glow(.8, .8, .8, 0xff3030, t.x, t.h + 1.2, t.z);
   }
   for (const t of lots.lejos || []) cityTower(B, { x: t.x, z: t.z, w: t.w, h: t.h, c: 0x2a2c40, night: true, lit: t.lit ? LIT : [0xffe8a0, 0x8ad8f0], lod: 2 });

@@ -3300,7 +3300,7 @@ function frame(now) {
     }
     if (!rp && !IS_TOUCH) { miniT -= dt; if (miniT <= 0) { miniT = .033; md.drawMini(); } }
   }
-  else { physAcc = 0; prevP.ok = false; camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, .8, S.z); car.position.set(S.x, 0, S.z); sky.position.copy(camera.position); }
+  else { physAcc = 0; prevP.ok = false; camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, S.y + 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, S.y + .8, S.z); car.position.set(S.x, S.y, S.z); sky.position.copy(camera.position); }
   if (!rp && !ph && !(hitstop > 0) && !md.isRace && !SEL.on) md.updateWorld(dt, running ? S : null, running && garageEl.hidden && !GR.on);
   if (md.isRace && !rp && !ph && !(hitstop > 0) && mapEl.hidden && setEl.hidden && running && garageEl.hidden && !GR.on) {
     const rdt = RACE.slow > 0 ? dt * .3 : dt; RACE.t += rdt;
