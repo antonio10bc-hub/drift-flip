@@ -883,7 +883,7 @@ const shadowTex = (() => { const W = 32, H = 64, d = new Uint8Array(W * H * 4);
     for (const [wu, wv] of [[.72, .6], [-.72, .6], [.72, -.6], [-.72, -.6]]) a += .45 * Math.max(0, 1 - Math.hypot((u - wu) * 1.6, (v - wv) * 3.2) / .5);
     d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = Math.round(255 * Math.min(1, a)); }
   const t = new THREE.DataTexture(d, W, H); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
-const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.1), new THREE.MeshBasicMaterial({ color: INK, map: shadowTex, transparent: true, opacity: .5, depthWrite: false }));
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.1), new THREE.MeshBasicMaterial({ color: INK, map: shadowTex, transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 }));   // por delante del asfalto de los circuitos (polygonOffset hasta -5)
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
 
 // ---------- partículas instanciadas y marcas de neumático (src/particles.js) ----------
