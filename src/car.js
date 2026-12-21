@@ -666,6 +666,7 @@ MORE('chispas', { morado: 'MORADO', rojo: 'ROJO' });
 MORE('llama', { rojo: 'ROJA', arcoiris: 'ARCOÍRIS' });
 // las listas simples pasan a { valor: null }
 for (const M of Object.values(MODULES)) if (Array.isArray(M.v)) M.v = Object.fromEntries(M.v.map(k => [k, null]));
+for (const M of Object.values(MODULES)) if (M.color && !M.sw) M.n = { fluor: 'FLÚOR', sandia: 'SANDÍA', petroleo: 'PETRÓLEO', electrico: 'ELÉCTRICO', ...M.n };   // nombres con tilde
 const TUNE_PTS = 6;
 function spokes(put, n, col, rs, sz, x = .37) { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + Math.PI / 2; for (const r of rs) put(x, sz, sz, col, 0, Math.sin(a) * r, Math.cos(a) * r, false); } }
 
