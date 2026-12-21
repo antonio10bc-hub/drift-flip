@@ -251,6 +251,14 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
      | Everest | Abetos nevados; albergues de piedra con tejado de chapa de color, ventanas encendidas y leña; estupas, muros de piedras pintadas, banderas de oración, yaks, rocas y hielo; un campamento de tiendas y un monasterio con tejado dorado |
      | Gran Muralla | Pinos de copas planas, caquis, bambú y abetos; aldeas de casas de patio con tejado de puntas levantadas y farolillos; una pagoda de siete pisos; altares, bancales, rocas y hierba |
 
+### 17.5 Textos de acción (`src/hud-fx.js`)
+
+- **Un solo mensaje protagonista** (truco, combo cobrado o combo perdido), inclinado y a la izquierda: nunca en el centro, que es del coche y de la trazada. Debajo, el combo en marcha y el derrape.
+- **El color es la dificultad**: blanco, amarillo (200), rojo (350) y negro con filo blanco (700 o récord). Los fallos van en gris con los puntos tachados.
+- **Crece con el combo**: el multiplicador va en un estallido y la frase cambia: ¡FINO! (×3), ¡BRUTAL! (×5), ¡SALVAJE! (×8), ¡DE LOCOS! (×12) y ¡LEYENDA! (×17). La barra es lo que falta para cobrarlo.
+- **Los avisos** van aparte, en una cinta pequeña arriba. El rojo es peligro o fallo; el récord, dorado.
+- Solo se anima `transform`, `scale`, `rotate`, `translate` y `opacity`, y con movimiento reducido no hay golpes.
+
 ## 18. Circuitos: premiar el truco, no castigar el error
 
 Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta es para hacer trucos y combos, y equivocarse casi no cuesta nada.** No hay puntos ni clasificaciones de trucos: el truco da **velocidad** y **acceso a atajos**.
