@@ -28,12 +28,12 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; i
 
 /* ===== Pantalla de carga (src/loading.js) =====
    Todo lo que se mueve va con transform: sigue fluido aunque el hilo principal esté montando la ciudad. Los coches son una tira de 20 (public/icons/coches.webp) */
-#load { position: fixed; inset: 0; z-index: 100; background: var(--red); display: grid; place-items: center; overflow: hidden; transition: opacity .35s; }
+#load { position: fixed; inset: 0; z-index: 100; background: #243141; display: grid; place-items: center; overflow: hidden; transition: opacity .35s; }
 #load.out { opacity: 0; pointer-events: none; }
 #load > * { grid-area: 1 / 1; }
-#load .lg { width: min(94vw, 200vh); max-height: 82vh; fill: #fff; stroke: var(--ink); stroke-width: 90; stroke-linejoin: round; paint-order: stroke fill; transform: skewX(-8deg); overflow: visible; }
-#load .car { --w: min(74vw, 100vh, 960px); width: var(--w); aspect-ratio: 8 / 5; overflow: hidden; animation: ldPop .42s cubic-bezier(.2, .9, .3, 1) infinite; }
-#load .car i { display: block; width: 2000%; height: 100%; background: url(/icons/coches.webp) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; animation: ldCars 8.4s steps(20) infinite; }
+#load .lg { width: min(94vw, 152vh); max-height: 86vh; height: auto; object-fit: contain; pointer-events: none; user-select: none; }
+#load .car { --w: min(74vw, 100vh, 960px); width: var(--w); aspect-ratio: 8 / 5; overflow: hidden; animation: ldPop .22s cubic-bezier(.2, .9, .3, 1) infinite; }
+#load .car i { display: block; width: 2000%; height: 100%; background: url(/icons/coches.webp) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; animation: ldCars 4.4s steps(20) infinite; }
 #load .bar { position: absolute; left: 0; right: 0; bottom: 0; height: max(18px, 3vh); background: var(--ink); }
 #load .bar i { display: block; height: 100%; background: #fff; transform: scaleX(0); transform-origin: 0 0; transition: transform .7s cubic-bezier(.2, .7, .3, 1); animation: ldBar 2.5s ease-out; }
 @keyframes ldPop { 0% { transform: translateY(-3%) scale(1.07); } 45%, 100% { transform: none; } }
