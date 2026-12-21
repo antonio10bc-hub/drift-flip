@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { bake, disposeBaked } from './bake.js';
 import { MOB } from './mobile.js';
 import { VEH, VEH_KEYS } from './car-oddballs.js';
+import { SPORT } from './car-sport.js';
 
 const DK = 0x1c1e2b, GL = 0x26305a, CY = 0x8ad8f0, MET = 0x5e5a64, CARB = 0x2c2c36, W = 0xf4f4ec, TIRE = 0x24242e;
 const GOLD = 0xe8c870, RED = 0xd83a4a, SILV = 0xb8bcc8, YEL = 0xf2c230;
@@ -42,9 +43,23 @@ const PAINTS = {
   fucsia:  { m: 0xe03aa8, d: 0xb02a84, a: W },
   grafito: { m: 0x5a5e6a, d: 0x44474f, a: YEL },
   crema:   { m: 0xf0e6c8, d: 0xc8bc9c, a: RED },
+  // las nuevas, siempre al final: el código DF-… guarda la posición de cada una
+  fluor:   { m: 0xe0ff3a, d: 0xaac81e, a: DK },
+  mandarina:{ m: 0xffa23a, d: 0xd07c20, a: 0x24346a },
+  sandia:  { m: 0xff5a6e, d: 0xc83c50, a: 0x5ad08a },
+  chicle:  { m: 0xffb0dc, d: 0xd488b4, a: 0x4ac8e8 },
+  turquesa:{ m: 0x20c8b0, d: 0x149484, a: W },
+  petroleo:{ m: 0x1c5a68, d: 0x12404c, a: 0xf07a1c },
+  electrico:{ m: 0x2a4aff, d: 0x1c30c0, a: 0xe0ff3a },
+  uva:     { m: 0x5a2a7a, d: 0x401c5a, a: 0x9ad83a },
+  cobre:   { m: 0xc87848, d: 0x985630, a: 0x1c5a68 },
+  bosque:  { m: 0x24503a, d: 0x183828, a: GOLD },
+  hielo:   { m: 0xd0ecf8, d: 0xa0c0d0, a: 0x2a4aff },
+  humo:    { m: 0x8a8494, d: 0x686272, a: 0xff5a6e },
 };
+const PAINT0 = Object.keys(PAINTS).slice(0, 25);   // las de siempre: en PINTURA, «de serie» va justo detrás (posición que ya usan los códigos)
 const PAL = Object.fromEntries(Object.entries(PAINTS).map(([k, p]) => [k, p.m]));
-const NEONS = { cian: 0x40e0ff, rosa: 0xff4fd8, morado: 0xa050ff, verde: 0x50ff80, rojo: 0xff3040, ambar: 0xffb020, azul: 0x3a6aff, blanco: 0xf0f4ff };
+const NEONS = { cian: 0x40e0ff, rosa: 0xff4fd8, morado: 0xa050ff, verde: 0x50ff80, rojo: 0xff3040, ambar: 0xffb020, azul: 0x3a6aff, blanco: 0xf0f4ff, naranja: 0xff7020, lima: 0xb8ff30, turquesa: 0x30ffd0, fucsia: 0xff2090, oro: 0xffd060 };
 const LUNAS = {
   serie:   { gl: GL, cy: CY, op: 1 },
   oscuras: { gl: 0x101018, cy: 0x3a4a6a, op: 1 },
@@ -52,8 +67,11 @@ const LUNAS = {
   claras:  { gl: 0x6a8ab8, cy: 0xc8ecff, op: .4 },
   ambar:   { gl: 0xd89a3a, cy: 0xffe0a0, op: .55 },
   moradas: { gl: 0x6a3a98, cy: 0xd8a0ff, op: .55 },
+  rosas:   { gl: 0xc8508a, cy: 0xffc0e0, op: .55 },
+  verdes:  { gl: 0x2a7a5a, cy: 0xa0ffd0, op: .55 },
+  fuego:   { gl: 0xb8341c, cy: 0xffb050, op: 1 },
 };
-const FAROS = { blanco: 0xffffff, xenon: 0xc8dcff, amarillo: 0xffd060 };
+const FAROS = { blanco: 0xffffff, xenon: 0xc8dcff, amarillo: 0xffd060, azul: 0x70a0ff, verde: 0x80ffa0, rosa: 0xff90d8, morado: 0xb890ff, rojo: 0xff7060 };
 
 // acabados: otra rampa toon (más o menos contraste) y un retoque del color
 const gradTex = a => { const t = new THREE.DataTexture(new Uint8Array(a), a.length, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; };
@@ -65,10 +83,12 @@ const FIN = {
   cromado: { g: [30, 150, 255], l: .1 },
   oxido: { g: [140, 180, 215], l: -.08 },
   carbono: { g: [110, 170, 230], l: 0 },
+  satinado: { g: [135, 185, 235], l: .02 },
+  caramelo: { g: [60, 165, 255], l: -.05 },
 };
 for (const f of Object.values(FIN)) if (f) f.t = gradTex(f.g);
 const finCache = new Map(), glassCache = new Map(), _c = new THREE.Color();
-const lighten = (c, l) => l ? _c.setHex(c).offsetHSL(0, l < 0 ? l : 0, l).getHex() : c;
+const _hsl = {}, lighten = (c, l) => { if (!l) return c; _c.setHex(c).getHSL(_hsl); return _c.setHSL(_hsl.h, Math.max(0, Math.min(1, _hsl.s + Math.min(0, l))), Math.min(1, Math.max(_hsl.l * .6, _hsl.l + l))).getHex(); };   // como mucho un 40 % más oscuro: los tonos oscuros no se quedan en negro
 function finMat(f, c) { const k = f + c; let m = finCache.get(k); if (!m) finCache.set(k, m = new THREE.MeshToonMaterial({ color: c, gradientMap: FIN[f].t })); return m; }
 // lunas: reflejo en diagonal (dos franjas claras) pintado como luz propia, así se ve igual de día y de noche
 const STRIPE = (() => { const N = 16, d = new Uint8Array(N * N * 4);
@@ -131,6 +151,30 @@ const SPR = {   // lados: la izquierda del dibujo es el morro
   chevrones: GEN(6, 24, (i, j) => (i + j) % 6 < 3 ? 'y' : 'k'),
   tiburon: ['.kkkkkkkkkkkkkkkkkkkkkkkk.', 'kwwkwwkwwkwwkwwkwwkwwkwwkk', 'kkwkkwkkwkkwkkwkkwkkwkkwkk', '.kkkkkkkkkkkkkkkkkkkkkkkk.'],
 };
+const hash = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };   // azar fijo: el dibujo sale siempre igual
+Object.assign(SPR, {
+  oleaje: ['....aa.........aa.........aa..', '..aaaaa......aaaaa......aaaaa.', '.aaw.aaa....aaw.aaa....aaw.aaa', 'aaw...aa...aaw...aa...aaw...aa', 'aaaw...aa.aaaaw...aa.aaaaw...a', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'],
+  cerezos: ['.p.p......................p.p.', 'ppwpp...p.p..........p...ppwpp', '.ppp...ppwpp...p.p......p.ppp.', '..p..p..ppp...ppwpp..........p', '......p..p.....ppp....p.p.....', '...p.............p...ppwpp..p.'],
+  dragon: ['aaa......................aa...', 'ayaaa...aaa......aaa....a..a..', 'aaaaaa.aaaaa....aaaaa..a....a.', '.a.aaaaaa.aaa..aaa.aaa.a...aa.', '....aaaa...aaaaaa...aaaa......', '......a.....aaaa.....aa.......'],
+  relampago: ['...................aaaaaaaaaaa', '............aaaaaaaaaaaa......', 'aaaaaaaa...aaaaa..............', '..aaaaaaaaaaaaaaaaaa..........', '.........aaaa...aaaaaaaa......', '....................aaaaaaaaaa'],
+  huesos: ['.www....................www...', 'wwwww..ww......ww......wwwww..', 'wkwkw.wwwwwwwwwwww.....wkwkw..', 'wwwww.wwwwwwwwwwww.....wwwww..', '.wkw...ww......ww.......wkw...'],
+  goteo: GEN(6, 30, (i, j) => j < 1 + Math.floor(hash(i, 3) * 5.4) ? 'a' : '.'),
+  mosaico: GEN(5, 26, (i, j) => 'rycpgwoa'[hash((i / 3 | 0) + (j / 2 | 0) * 7, j / 2 | 0) * 8 | 0]),
+  llamarada: GEN(6, 30, (i, j) => { const k = i / 30 + Math.abs(j - 3) * .1 + hash(i >> 1, j) * .22; return k < .4 ? 'y' : k < .62 ? 'o' : k < .84 ? 'r' : '.'; }),
+  latido: ['...........a..................', '..........aaa.................', '..........a.a.......a.........', 'aaaaaaaaaaa.a..aaaaaaaaaaaaaaa', '............a.aa....a.........', '............aaa...............'],
+});
+// vinilos de costado entero: del morro (izquierda) a la cola; la segunda cifra de cada uno, su parte del capó
+const SW = 58, WRAP = {
+  retro: { f: (i, j) => { const k = j + (i > 34 ? -Math.min(4, (i - 34) / 3 | 0) : 0); return k === 1 ? 'y' : k === 2 ? 'o' : k === 3 ? 'r' : '.'; }, c: i => i > 6 && i < 14 ? 'yyoorr'[(i - 7) * 6 / 7 | 0] : '.' },
+  cebra: { f: (i, j) => (i + Math.round(Math.sin(j * .9 + i * .35) * 1.4) + j) % 6 < 2 ? 'k' : '.', c: (i, j) => (j + Math.round(Math.sin(i * .8) * 1.3) + 9) % 4 < 1 ? 'k' : '.' },
+  leopardo: { f: (i, j) => { const h = hash(i >> 1, (j + (i >> 1 & 1)) >> 1); return h < .34 ? 'k' : h < .46 ? 'a' : '.'; }, c: (i, j) => { const h = hash((i >> 1) + 40, j >> 1); return h < .3 ? 'k' : h < .42 ? 'a' : '.'; } },
+  salpicado: { f: (i, j) => hash(i >> 1, j) < (i / SW) ** 1.6 * 1.05 ? 'a' : '.', c: () => '.' },
+  pixel: { f: (i, j) => { const h = hash(i / 3 | 0, j / 2 | 0); return h < .28 ? 'a' : h < .5 ? 'd' : h < .6 ? 'k' : '.'; }, c: (i, j) => { const h = hash((i / 3 | 0) + 50, j / 2 | 0); return h < .28 ? 'a' : h < .5 ? 'd' : h < .6 ? 'k' : '.'; } },
+  marea: { f: (i, j) => { const y = 5 - j, s = 2.4 + Math.sin(i * .42) * 1.5; return y < s - 1 ? 'a' : y < s ? 'w' : '.'; }, c: (i, j) => { const s = 3 + Math.sin(i * .7) * 1.4; return j < s - 1 ? 'a' : j < s ? 'w' : '.'; } },
+  zigzag: { f: (i, j) => { const k = Math.abs(i % 10 - 5); return j === k || j === k + 1 ? 'a' : '.'; }, c: (i, j) => { const k = Math.abs(i % 8 - 4) + 3; return j === k || j === k + 1 ? 'a' : '.'; } },
+  placa: { f: (i, j) => j === [1, 4, 2, 3][(i / 7 | 0) % 4] || (i % 7 === 0 && j > 0 && j < 5) ? 'c' : i % 14 === 3 && j === 5 ? 'y' : '.', c: (i, j) => (i % 5 === 2 && j < 8) || (j === 4 && i % 10 < 6) ? 'c' : '.' },   // circuito impreso
+};
+const wrapCache = {}, wrapRows = k => wrapCache[k] ??= [GEN(6, SW, WRAP[k].f), GEN(11, 21, WRAP[k].c)];
 const TOP = {   // capó y techo (vistos desde arriba, la parte de arriba del dibujo es el morro)
   sol: GEN(10, 21, (i, j) => { const dx = i - 10, dy = 10 - j, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx); return r < 3.6 ? 'r' : r < 11 && Math.floor(a / (Math.PI / 9)) % 2 === 0 ? 'r' : '.'; }),
   calavera: ['..wwwww..', '.wwwwwww.', 'wwwwwwwww', 'wkkwwwkkw', 'wkkwwwkkw', 'wwwwkwwww', '.wwwwwww.', '..wkwkw..', '..wwwww..'],
@@ -140,6 +184,18 @@ const TOP = {   // capó y techo (vistos desde arriba, la parte de arriba del di
   estrella: ['....a....', '....a....', '...aaa...', 'aaaaaaaaa', '.aaaaaaa.', '..aaaaa..', '..aa.aa..', '.aa...aa.', '.a.....a.'],
   ajedrez: GEN(8, 12, (i, j) => (i + j) % 2 ? 'k' : 'w'),
 };
+Object.assign(TOP, {
+  gato: ['a.......a', 'aa.....aa', 'aaaaaaaaa', 'aawaaawaa', 'aakaaakaa', 'aaaapaaaa', 'waaaaaaaw', '.aaaaaaa.', '..aaaaa..'],
+  corona: ['a...a...a', 'aa.aaa.aa', 'aaaaaaaaa', 'aaraaaraa', 'aaaaaaaaa', '.........', 'aaaaaaaaa'],
+  corazon: ['.rr...rr.', 'rwwr.rrrr', 'rwrrrrrrr', 'rrrrrrrrr', '.rrrrrrr.', '..rrrrr..', '...rrr...', '....r....'],
+  trueno: ['....aaaa.', '...aaaa..', '..aaaa...', '.aaaaaaa.', '...aaaa..', '..aaa....', '.aaa.....', '.aa......', '.a.......'],
+  fantasma: ['..wwwww..', '.wwwwwww.', 'wwkwwwkww', 'wwkwwwkww', 'wwwwwwwww', 'wwwkkkwww', 'wwwwwwwww', 'wwwwwwwww', 'w.ww.ww.w'],
+  as: ['....k....', '...kkk...', '..kkkkk..', '.kkkkkkk.', 'kkkkkkkkk', 'kkkkkkkkk', '.kk.k.kk.', '...kkk...'],
+  diana: GEN(9, 9, (i, j) => { const r = Math.hypot(i - 4, j - 4); return r < 1.2 ? 'r' : r < 2.6 ? 'w' : r < 3.6 ? 'r' : r < 4.6 ? 'w' : '.'; }),
+  dado: ['wwwwwwwww', 'wkkwwwkkw', 'wkkwwwkkw', 'wwwwwwwww', 'wwwkkkwww', 'wwwwwwwww', 'wkkwwwkkw', 'wkkwwwkkw', 'wwwwwwwww'],
+  marciano: ['..g...g..', '...g.g...', '..ggggg..', '.ggkgkgg.', 'ggggggggg', 'g.ggggg.g', 'g.g...g.g', '...g.g...'],
+  sonrisa: ['..yyyyy..', '.yyyyyyy.', 'yykyyykyy', 'yykyyykyy', 'yyyyyyyyy', 'ykyyyyyky', 'yykkkkkyy', '.yyyyyyy.', '..yyyyy..'],
+});
 function roundel(n, fg = 'k', bg = 'w') {   // dorsal: placa con esquinas recortadas
   const t = textRows(String(n), fg, bg, 1), w = t[0].length + 2, rows = [bg.repeat(w), ...t.map(r => bg + r + bg), bg.repeat(w)];
   const H = rows.length; return rows.map((r, j) => (j === 0 || j === H - 1) ? '.' + r.slice(1, -1) + '.' : r);
@@ -402,8 +458,11 @@ const MODULES = {
   altura: { label: 'ALTURA', v: ['serie', 'ras', 'rally', 'monster'], n: { ras: 'A RAS', monster: 'MONSTRUO' } },
   caida: { label: 'CAÍDA DE RUEDA', v: ['serie', 'leve', 'fuerte', 'extrema'] },
   via: { label: 'ANCHO DE VÍA', v: ['serie', 'metida', 'fuera'], n: { metida: 'METIDAS', fuera: 'HACIA FUERA' } },
-  pintura: { label: 'PINTURA', color: true, v: [...Object.keys(PAINTS), 'auto'], n: { auto: 'DE SERIE' } },   // DE SERIE: la de la clase (en las rarezas, la de cada vehículo)
+  pintura: { label: 'PINTURA', color: true, v: [...PAINT0, 'auto', ...Object.keys(PAINTS).slice(25)], n: { auto: 'DE SERIE' } },   // DE SERIE: la de la clase (en las rarezas, la de cada vehículo)
   acabado: { label: 'ACABADO', v: Object.keys(FIN), n: { metal: 'METALIZADO', perla: 'PERLADO', oxido: 'ÓXIDO' } },
+  patron: { label: 'SEGUNDO COLOR', v: ['ninguno', 'bajos', 'cintura', 'morro', 'cola', 'aletas', 'mitad', 'arlequin'], n: { bajos: 'BAJOS', cintura: 'DE CINTURA ARRIBA', morro: 'MORRO', cola: 'COLA', aletas: 'ALETAS', mitad: 'MITAD Y MITAD', arlequin: 'ARLEQUÍN' } },
+  patronC: { label: 'TONO DEL SEGUNDO', color: true, v: ['auto', ...Object.keys(PAINTS)] },
+  serC: { label: 'COLOR PEGATINAS', color: true, v: ['auto', ...Object.keys(PAINTS)] },
   techoC: { label: 'COLOR TECHO', color: true, v: ['auto', ...Object.keys(PAINTS)] },
   acento: { label: 'COLOR ACENTO', color: true, v: ['auto', ...Object.keys(PAINTS)] },
   lunas: { label: 'LUNAS', v: Object.keys(LUNAS), n: { claras: 'CLARAS (SE VE DENTRO)', ambar: 'ÁMBAR' } },
@@ -487,6 +546,7 @@ ADD('cuerpo', {
   },
 }, { camion: 'CAMIÓN DE REPARTO', woodie: 'FAMILIAR DE MADERA' });
 ADD('cuerpo', Object.fromEntries(VEH_KEYS.map(k => [k, null])), Object.fromEntries(VEH_KEYS.map(k => [k, VEH[k].label])));   // rarezas: vehículos enteros (los dibuja car-oddballs.js)
+ADD('cuerpo', { prototipo: null, hiper: null, colalarga: null }, { hiper: 'V10 A LA VISTA', colalarga: 'COLA LARGA' });   // solo deportivos (los dibuja car-sport.js)
 ADD('capo', {
   rendijas: (g, P, put) => { hood(P, put); for (const s of [1, -1]) for (let i = 0; i < 4; i++) put(.36, .02, .06, DK, s * .45, .965, 1.4 + i * .14, false); },
   abultado: (g, P, put) => { hood(P, put); put(.9, .14, 1.3, P.m, 0, 1.03, 1.3); for (const s of [1, -1]) put(.2, .03, .5, DK, s * .25, 1.1, 1.5, false); },
@@ -577,7 +637,33 @@ ADD('vinilo', {
     for (let i = 0; i < 5; i++) { const len = .6 + (i % 2) * .4; put(.16, .02, len, FIRE[i % 3], -.6 + i * .3, .97, 2.08 - len / 2, false); }
   },
 }, { lineas: 'LÍNEAS', damero: 'DAMERO', wrc: 'WRC', camo: 'CAMUFLAJE', barro: 'BARRO', pinstripe: 'PINSTRIPE', llamas50: 'LLAMAS HOT ROD' });
+ADD('ruedas', {
+  aspas: (g, P, put, c, R) => { put(.36, .52, .52, 0x24242c, 0, 0, 0, false); spokes(put, 3, R ?? SILV, [.07, .14, .21], .13); put(.38, .15, .15, DK, 0, 0, 0, false); },   // tres aspas anchas
+  estrella: (g, P, put, c, R) => { put(.36, .54, .54, R ?? GOLD, 0, 0, 0, false); spokes(put, 5, DK, [.19], .13, .37); put(.375, .1, .1, W, 0, 0, 0, false); },
+  bitono: (g, P, put, c, R) => { put(.36, .54, .54, R ?? W, 0, 0, 0, false); put(.37, .27, .54, P.a, 0, .135, 0, false); put(.38, .16, .16, DK, 0, 0, 0, false); },   // media llanta de cada color: se ve girar
+  diana: (g, P, put, c, R) => { put(.36, .56, .56, R ?? RED, 0, 0, 0, false); put(.37, .4, .4, W, 0, 0, 0, false); put(.38, .24, .24, R ?? RED, 0, 0, 0, false); put(.385, .1, .1, W, 0, 0, 0, false); },
+  huecas: (g, P, put, c, R, X) => { put(.36, .56, .56, R ?? SILV, 0, 0, 0, false); put(.365, .46, .46, 0x101018, 0, 0, 0, false); put(.37, .06, .46, R ?? SILV, 0, 0, 0, false); put(.37, .46, .06, R ?? SILV, 0, 0, 0, false); put(.38, .1, .1, 0, 0, 0, 0, false, glowM(X.neon)); },   // buje de luz
+}, { aspas: 'TRES ASPAS', bitono: 'MITAD Y MITAD', diana: 'DIANA', huecas: 'BUJE DE LUZ' });
+ADD('vinilo', Object.fromEntries(Object.keys(WRAP).map(k => [k, (g, P, put, c, X) => {   // de costado entero (WRAP)
+  const pal = { a: P.s, d: P.d, k: DK, w: W, r: RED, y: YEL, o: 0xff8a20, c: 0x4ac8e8 }, [side, top] = wrapRows(k);
+  for (const s of [1, -1]) stamp(put, side, pal, [s * (X.sx - .007), .565, 0], '-z', 'y', .072);
+  stamp(put, top, pal, [0, .961, 1.68], '-x', 'z', .072);
+}])), { retro: 'BANDAS RETRO', leopardo: 'LEOPARDO', pixel: 'CAMUFLAJE PÍXEL', placa: 'CIRCUITO IMPRESO', marea: 'OLAS' });
 MODULES.extra.v.push('balizas', 'pod', 'spot'); Object.assign(MODULES.extra.n, { balizas: 'BALIZAS ÁMBAR', pod: 'FAROS EN EL CAPÓ', spot: 'FOCO CROMADO' });
+// más opciones de las listas simples (al final de cada una, por los códigos)
+const MORE = (k, o) => { MODULES[k].v.push(...Object.keys(o)); Object.assign(MODULES[k].n ||= {}, o); };
+MORE('serLado', { oleaje: 'OLEAJE', cerezos: 'FLOR DE CEREZO', dragon: 'DRAGÓN', relampago: 'RELÁMPAGO', huesos: 'HUESOS', goteo: 'PINTURA QUE GOTEA', mosaico: 'MOSAICO DE PEGATINAS', llamarada: 'LLAMARADA', latido: 'LATIDO' });
+const TOPS = { gato: 'GATO', corona: 'CORONA', corazon: 'CORAZÓN', trueno: 'RAYO', fantasma: 'FANTASMA', as: 'AS DE PICAS', diana: 'DIANA', dado: 'DADO', marciano: 'MARCIANO', sonrisa: 'SONRISA' };
+MORE('serCapo', TOPS); MORE('serTecho', { calavera: 'CALAVERA', ...TOPS });
+MORE('faros', { rendija: 'RENDIJA', colmillos: 'COLMILLOS', pixel: 'PÍXELES', cruz: 'EN CRUZ', ciclope: 'CÍCLOPE' });
+MORE('pilotos', { barras: 'BARRAS VERTICALES', aros: 'AROS', cruz: 'EN CRUZ', flechas: 'FLECHAS', ala: 'ALA' });
+MORE('neon', { contorno: 'CONTORNO', techo: 'TECHO', aletas: 'CANTOS DEL MORRO' });
+MORE('neonModo', { derrape: 'AL DERRAPAR', freno: 'ROJO AL FRENAR', dos: 'DOS COLORES' });
+MORE('estela', { acento: 'COLOR ACENTO', arcoiris: 'ARCOÍRIS' });
+MORE('colgante', { gato: 'GATO DE LA SUERTE', pato: 'PATITO DE GOMA' });
+MORE('humo', { naranja: 'NARANJA', turquesa: 'TURQUESA', acento: 'COLOR ACENTO' });
+MORE('chispas', { morado: 'MORADO', rojo: 'ROJO' });
+MORE('llama', { rojo: 'ROJA', arcoiris: 'ARCOÍRIS' });
 // las listas simples pasan a { valor: null }
 for (const M of Object.values(MODULES)) if (Array.isArray(M.v)) M.v = Object.fromEntries(M.v.map(k => [k, null]));
 const TUNE_PTS = 6;
@@ -588,8 +674,8 @@ export const TABS = [
   ['CARROCERÍA', ['cuerpo', 'capo', 'techo', 'accesorio', 'retro', 'ventana']],
   ['AERO', ['aleron', 'paraD', 'paraT', 'faldones', 'escape']],
   ['RUEDAS', ['ruedas', 'neumatico', 'llantaC', 'pinzaC', 'discos', 'altura', 'caida', 'via']],
-  ['PINTURA', ['pintura', 'acabado', 'techoC', 'acento', 'lunas']],
-  ['SERIGRAFÍA', ['vinilo', 'serLado', 'serCapo', 'serTecho', 'dorsal', 'banda', 'placa']],
+  ['PINTURA', ['pintura', 'acabado', 'patron', 'patronC', 'techoC', 'acento', 'lunas']],
+  ['SERIGRAFÍA', ['vinilo', 'serLado', 'serCapo', 'serTecho', 'serC', 'dorsal', 'banda', 'placa']],
   ['LUCES', ['faros', 'faroC', 'pilotos', 'extra', 'neon', 'neonC', 'neonModo', 'estela']],
   ['CABINA', ['cabina', 'colgante', 'humo', 'chispas', 'llama']],
   ['MOTOR', ['motor', 'turbo', 'petardeo', 'claxon', 'tDer', 'tGir', 'tTur']],
@@ -601,38 +687,38 @@ DEFAULT.placa = 'DRIFT';
 // clases: solo estética (mismo tamaño y conducción). Cada una limita las piezas de forma; el primer valor de cada lista es su pieza de serie.
 // Pintura, serigrafía, luces de color, neón, efectos y motor son comunes. Los coches de antes (o de la antigua OG) pasan a la clase que obliga a cambiar menos piezas.
 const ANY = null;
-const VIN = ['ninguno', 'franjas', 'numero', 'llamas', 'cuadros', 'rayo', 'bicolor', 'patrocinio'];   // vinilos comunes; cada clase suma los suyos
+const VIN = ['ninguno', 'franjas', 'numero', 'llamas', 'cuadros', 'rayo', 'bicolor', 'patrocinio', ...Object.keys(WRAP)];   // vinilos comunes; cada clase suma los suyos
 export const CLASES = {
   deportivo: { label: 'DEPORTIVO', base: { pintura: 'naranja', acento: 'auto', vinilo: 'lineas' }, p: {
-    cuerpo: ['serie', 'ancho', 'cuna', 'remaches', 'shooting', 'curvas', 'caja'], capo: ['serie', 'rendijas', 'toma', 'carbono', 'rejilla', 'pintado', 'cierres'],
+    cuerpo: ['serie', 'ancho', 'cuna', 'remaches', 'shooting', 'curvas', 'caja', 'prototipo', 'hiper', 'colalarga'], capo: ['serie', 'rendijas', 'toma', 'carbono', 'rejilla', 'pintado', 'cierres'],
     techo: ['coupe', 'fastback', 'targa', 'descapotable', 'ventilado', 'burbuja'], accesorio: ['ninguno', 'aleta', 'naca', 'airbox', 'antena'], ventana: ['ninguna', 'parasol', 'deflectores', 'lamas'],
     aleron: ['gt', 'activo', 'pato', 'gigante', 'ninguno', 'doble', 'cisne', 'techo', 'neon', 'arco'], paraD: ['serie', 'splitter', 'aero', 'labio', 'canards', 'kaido'], paraT: ['serie', 'difusor', 'f1', 'gancho', 'ancho', 'rejilla', 'anilla'],
     escape: ['doble', 'central', 'trapecio', 'cuadruple', 'ovalado', 'titanio', 'takeyari'], faldones: ['serie', 'aero', 'ninguno', 'neon', 'bicolor', 'aletas'],
-    ruedas: ['serie', 'centrolock', 'radios', 'plato', 'neon', 'cinco', 'multi', 'labio', 'mono', 'turbina', 'aero'], neumatico: ['serie', 'bajo', 'estirado', 'slick'], altura: ['serie', 'ras'], extra: ['ninguna', 'cejas'],
+    ruedas: ['serie', 'centrolock', 'radios', 'plato', 'neon', 'cinco', 'multi', 'labio', 'mono', 'turbina', 'aero', 'aspas', 'estrella', 'bitono', 'diana', 'huecas'], neumatico: ['serie', 'bajo', 'estirado', 'slick'], altura: ['serie', 'ras'], extra: ['ninguna', 'cejas', 'antiniebla', 'barra'],
     vinilo: [...VIN, 'lineas', 'damero'] } },
   truck: { label: 'TRUCK', base: { pintura: 'rojo', acento: 'auto', vinilo: 'ninguno' }, p: {
     cuerpo: ['pickup', 'jeep', 'camion', 'furgo'], capo: ['abultado', 'toma', 'serie', 'rejilla', 'compresor', 'shaker'], techo: ['baca', 'alto', 'coupe', 'descapotable'],
     accesorio: ['rueda', 'ninguno', 'tienda', 'kayak', 'snorkel', 'antena', 'surf', 'skate'], ventana: ['deflectores', 'ninguna', 'parasol', 'rejillas'], aleron: ['ninguno', 'techo'],
     paraD: ['bullbar', 'cabrestante', 'guarda', 'pala', 'tubo', 'faros'], paraT: ['tubo', 'enganche', 'repuesto', 'gancho', 'serie'], escape: ['chimenea', 'bajo', 'doble', 'lateral'], faldones: ['estribos', 'tubos', 'serie', 'ninguno', 'barro'],
-    ruedas: ['tacos', 'beadlock', 'acero', 'cinco', 'mono', 'serie'], neumatico: ['letras', 'serie'], altura: ['serie', 'rally', 'monster'], extra: ['barra', 'balizas', 'focos', 'antiniebla', 'ninguna'],
+    ruedas: ['tacos', 'beadlock', 'acero', 'cinco', 'mono', 'serie', 'aspas', 'estrella', 'bitono'], neumatico: ['letras', 'serie'], altura: ['serie', 'rally', 'monster'], extra: ['barra', 'balizas', 'focos', 'antiniebla', 'ninguna'],
     vinilo: [...VIN, 'camo', 'barro'] } },
   rally: { label: 'RALLY', base: { pintura: 'blanco', acento: 'azul', vinilo: 'wrc' }, p: {
     cuerpo: ['hatch', 'rally', 'serie', 'ancho', 'remaches', 'shooting'], capo: ['rally', 'cierres', 'toma', 'rejilla', 'carbono', 'serie'], techo: ['ventilado', 'coupe', 'baca'],
     accesorio: ['escotilla', 'naca', 'antena', 'rueda', 'ninguno', 'aleta'], ventana: ['red', 'rejillas', 'lamas', 'ninguna', 'deflectores'], aleron: ['wrc', 'techo', 'gt', 'doble', 'pato', 'ninguno'],
     paraD: ['protector', 'faros', 'splitter', 'tubo', 'serie', 'canards'], paraT: ['faldillas', 'cinta', 'gancho', 'difusor', 'serie'], escape: ['rally', 'turbo', 'doble', 'central', 'lateral'], faldones: ['barro', 'serie', 'aero', 'aletas'],
-    ruedas: ['grava', 'acero', 'cinco', 'mono', 'serie', 'multi'], neumatico: ['serie', 'letras', 'slick'], altura: ['rally', 'serie'], extra: ['pod', 'focos', 'barra', 'antiniebla', 'ninguna'],
+    ruedas: ['grava', 'acero', 'cinco', 'mono', 'serie', 'multi', 'aspas', 'estrella', 'bitono'], neumatico: ['serie', 'letras', 'slick'], altura: ['rally', 'serie'], extra: ['pod', 'focos', 'barra', 'antiniebla', 'ninguna'],
     vinilo: [...VIN, 'wrc', 'barro'] } },
   clasico: { label: 'CLÁSICO', base: { pintura: 'crema', acento: 'auto', vinilo: 'ninguno' }, p: {
     cuerpo: ['muscle', 'aletas', 'woodie', 'serie', 'cuna'], capo: ['figura', 'shaker', 'v8', 'doble', 'compresor', 'toma', 'pintado', 'serie'], techo: ['vinilo', 'coupe', 'descapotable', 'targa', 'ventilado'],
     accesorio: ['ninguno', 'maletero', 'antena'], ventana: ['ninguna', 'lamas'], aleron: ['ninguno', 'pato'],
     paraD: ['cromo', 'dientes', 'tubo', 'serie', 'labio'], paraT: ['cromo', 'continental', 'tubo', 'serie', 'ancho'], escape: ['gemelo', 'doble', 'lateral', 'zoomies', 'ovalado', 'cuadruple'], faldones: ['cromo', 'serie', 'tubos', 'bicolor', 'ninguno'],
-    ruedas: ['blanca', 'cromo', 'radios', 'malla', 'tapacubos', 'cinco', 'plato', 'acero'], neumatico: ['letras', 'serie', 'bajo'], altura: ['serie', 'ras', 'rally'], extra: ['ninguna', 'spot', 'antiniebla'],
+    ruedas: ['blanca', 'cromo', 'radios', 'malla', 'tapacubos', 'cinco', 'plato', 'acero', 'aspas', 'estrella', 'diana'], neumatico: ['letras', 'serie', 'bajo'], altura: ['serie', 'ras', 'rally'], extra: ['ninguna', 'spot', 'antiniebla'],
     vinilo: [...VIN, 'pinstripe', 'llamas50'] } },
   rarezas: { label: 'RAREZAS', base: { pintura: 'auto', acento: 'auto', vinilo: 'ninguno' }, p: {   // vehículos enteros (car-oddballs.js): el CUERPO elige cuál; el resto de piezas de forma no se monta
     cuerpo: VEH_KEYS, capo: ['serie'], techo: ['coupe'], accesorio: ['ninguno'], retro: ['ninguno'], ventana: ['ninguna'], aleron: ['ninguno'], paraD: ['serie'], paraT: ['serie'], escape: ['doble'], faldones: ['serie'],
-    pintura: ['auto', ...Object.keys(PAINTS)], techoC: ['auto'], vinilo: ['ninguno'], serLado: ['ninguna'], serCapo: ['ninguna'], serTecho: ['ninguna'], dorsal: ['ninguno'],
+    pintura: ['auto', ...Object.keys(PAINTS)], techoC: ['auto'], vinilo: ['ninguno'], serLado: ['ninguna'], serCapo: ['ninguna'], serTecho: ['ninguna'], serC: ['auto'], dorsal: ['ninguno'],
     faros: ['serie'], pilotos: ['serie'], extra: ['ninguna'], neon: ['ninguno', 'bajos'], cabina: ['serie'], colgante: ['ninguno'],
-    ruedas: ['serie', 'acero', 'cromo', 'tacos', 'blanca', 'plato', 'cinco', 'turbina', 'neon', 'radios'], altura: ['serie', 'monster', 'ras', 'rally'] } },
+    ruedas: ['serie', 'acero', 'cromo', 'tacos', 'blanca', 'plato', 'cinco', 'turbina', 'neon', 'radios', 'aspas', 'estrella', 'bitono', 'diana', 'huecas'], altura: ['serie', 'monster', 'ras', 'rally'] } },
 };
 // chasis de cada clase: deforma las piezas (mismas piezas, otra silueta) con tramos lineales por eje [valor de serie, valor en la clase]
 // y: suelo 0 · bajos .35 · cintura .77 · capó .96 · cristal 1.0-1.23 · techo 1.37 | z: trasera -2.2 · cabina -1.35..0.55 · morro 2.2 | x: costado .95
@@ -649,7 +735,7 @@ const pl = K => !K ? (v => v) : v => {   // tramos lineales con extrapolación p
   const [a, A] = K[i], [b, B] = K[i + 1]; return A + (v - a) * (B - A) / (b - a);
 };
 function chassis(cl, cuerpo) {
-  let C = CHASIS[cl] || CHASIS.deportivo; if (cl === 'rarezas' && VEH[cuerpo]) C = { ...C, ...VEH[cuerpo].ch };
+  let C = CHASIS[cl] || CHASIS.deportivo; if (cl === 'rarezas' && VEH[cuerpo]) C = { ...C, ...VEH[cuerpo].ch }; if (cl === 'deportivo' && SPORT[cuerpo]) C = { ...C, ...SPORT[cuerpo].ch };
   const mx = pl(C.x), my = pl(C.y), mz = pl(C.z);
   return { ws: C.ws, wx: C.wx || 1, wm: C.wm || C.ws * 1.2, vk: C.vk || 1, fw: C.fw ?? 1, fvk: C.fvk ?? 1, wz: C.wz, hide: C.hide, mx: v => Math.sign(v) * mx(Math.abs(v)), my, mz };
 }
@@ -657,11 +743,14 @@ const CLS_KEYS = Object.keys(CLASES);
 // estilos de cada clase para el ALEATORIO: combinaciones con sentido (lo que no nombran queda casi siempre de serie)
 const STYLES = {
   deportivo: [
-    ['JDM 90', { cuerpo: ['curvas', 'caja'], techo: ['coupe', 'burbuja'], aleron: ['arco', 'gt', 'pato'], paraD: ['labio', 'splitter'], pilotos: ['redondos'], ruedas: ['cinco', 'multi', 'centrolock'], neumatico: ['bajo'], altura: ['ras'], vinilo: ['ninguno', 'franjas'], faros: ['serie', 'escamoteables', 'enfado'] }],
-    ['CALLEJERO', { cuerpo: ['serie', 'ancho'], capo: ['carbono', 'rendijas', 'toma'], aleron: ['gt', 'pato', 'ninguno'], paraD: ['splitter', 'labio'], ruedas: ['cinco', 'multi', 'labio', 'radios'], neumatico: ['bajo', 'estirado'], altura: ['ras'], vinilo: ['lineas', 'franjas', 'ninguno'] }],
-    ['CIRCUITO', { cuerpo: ['remaches', 'ancho'], capo: ['rendijas', 'cierres', 'carbono'], aleron: ['gt', 'activo', 'doble', 'cisne'], paraD: ['canards', 'aero', 'splitter'], paraT: ['difusor', 'f1'], ruedas: ['centrolock', 'turbina', 'aero'], neumatico: ['slick'], accesorio: ['airbox', 'naca'], vinilo: ['damero', 'numero', 'patrocinio'], cabina: ['jaula', 'piloto'] }],
-    ['BOSOZOKU', { cuerpo: ['cuna', 'ancho'], paraD: ['kaido'], escape: ['takeyari'], aleron: ['gigante'], vinilo: ['rayo', 'llamas'], neon: ['completo', 'bajos'], caida: ['fuerte', 'extrema'] }],
-    ['NOCTURNO', { aleron: ['neon', 'techo'], faldones: ['neon'], ruedas: ['neon', 'mono'], neon: ['completo', 'faldones', 'pasos'], lunas: ['oscuras'], vinilo: ['ninguno', 'lineas'], faros: ['tira', 'angel'] }],
+    ['JDM 90', { cuerpo: ['curvas', 'caja'], techo: ['coupe', 'burbuja'], aleron: ['arco', 'gt', 'pato'], paraD: ['labio', 'splitter'], ruedas: ['cinco', 'multi', 'centrolock', 'estrella'], neumatico: ['bajo'], altura: ['ras'], vinilo: ['ninguno', 'franjas', 'retro'], faros: ['serie', 'serie', 'escamoteables', 'enfado'], pilotos: ['serie', 'aros'] }],
+    ['CALLEJERO', { cuerpo: ['serie', 'ancho'], capo: ['carbono', 'rendijas', 'toma'], aleron: ['gt', 'pato', 'ninguno'], paraD: ['splitter', 'labio'], ruedas: ['cinco', 'multi', 'labio', 'radios', 'aspas'], neumatico: ['bajo', 'estirado'], altura: ['ras'], vinilo: ['lineas', 'franjas', 'ninguno', 'salpicado', 'leopardo'], faros: ['serie', 'serie', 'colmillos', 'rendija'] }],
+    ['CIRCUITO', { cuerpo: ['remaches', 'ancho'], capo: ['rendijas', 'cierres', 'carbono'], aleron: ['gt', 'activo', 'doble', 'cisne', 'gigante'], paraD: ['canards', 'aero', 'splitter'], paraT: ['difusor', 'f1'], ruedas: ['centrolock', 'turbina', 'aero', 'bitono'], neumatico: ['slick'], accesorio: ['airbox', 'naca'], vinilo: ['damero', 'numero', 'patrocinio', 'retro'], cabina: ['jaula', 'piloto'] }],
+    ['RESISTENCIA', { cuerpo: ['prototipo', 'colalarga'], capo: ['serie', 'rendijas'], techo: ['coupe'], aleron: ['cisne', 'ninguno', 'doble'], paraD: ['serie', 'canards'], ruedas: ['aero', 'turbina', 'bitono', 'centrolock'], neumatico: ['slick'], accesorio: ['ninguno'], vinilo: ['retro', 'damero', 'zigzag', 'patrocinio'], faros: ['serie'], pilotos: ['serie'] }],
+    ['HIPERDEPORTIVO', { cuerpo: ['hiper', 'cuna'], capo: ['carbono', 'serie', 'rendijas'], techo: ['coupe', 'targa'], aleron: ['ninguno', 'activo'], paraD: ['splitter', 'aero'], paraT: ['f1', 'difusor'], ruedas: ['huecas', 'aspas', 'centrolock'], neumatico: ['bajo'], vinilo: ['ninguno', 'placa', 'pixel'], faros: ['serie', 'rendija'] }],
+    ['GRAN TURISMO', { cuerpo: ['shooting'], capo: ['rendijas', 'serie'], techo: ['coupe'], aleron: ['techo', 'ninguno'], ruedas: ['multi', 'labio', 'radios'], vinilo: ['ninguno', 'franjas'], patron: ['ninguno', 'bajos'], faros: ['serie'], acabado: ['metal', 'perla', 'caramelo'] }],
+    ['BOSOZOKU', { cuerpo: ['cuna', 'ancho'], paraD: ['kaido'], escape: ['takeyari'], aleron: ['gigante'], vinilo: ['rayo', 'llamas', 'marea', 'zigzag'], neon: ['completo', 'bajos'], caida: ['fuerte', 'extrema'] }],
+    ['NOCTURNO', { aleron: ['neon', 'techo'], faldones: ['neon'], ruedas: ['neon', 'mono', 'huecas'], neon: ['completo', 'faldones', 'pasos', 'contorno'], lunas: ['oscuras'], vinilo: ['ninguno', 'lineas', 'placa'], faros: ['tira', 'angel', 'rendija', 'ciclope'] }],
   ],
   truck: [
     ['TODOTERRENO', { cuerpo: ['jeep', 'pickup'], techo: ['baca'], accesorio: ['tienda', 'kayak', 'rueda', 'snorkel'], paraD: ['cabrestante', 'guarda'], paraT: ['repuesto', 'enganche'], ruedas: ['beadlock', 'tacos'], extra: ['focos', 'barra'], vinilo: ['barro', 'camo', 'ninguno'] }],
@@ -683,12 +772,18 @@ const STYLES = {
 export const CLS_TAG = { deportivo: 'BAJO, DURO Y RÁPIDO', truck: 'GRANDE, ALTO Y RUIDOSO', rally: 'BARRO, GRAVA Y SALTOS', clasico: 'CROMO Y V8 DE LOS 50', rarezas: 'NI PREGUNTES' };
 // coches de fábrica: ejemplos de lo que da de sí cada clase (MIS COCHES · DE FÁBRICA)
 export const FACTORY = [
-  ['ARCO NARANJA', { clase: 'deportivo', dorsal: 'ninguno', pintura: 'naranja', cuerpo: 'curvas', techo: 'burbuja', capo: 'serie', aleron: 'arco', paraD: 'labio', paraT: 'serie', escape: 'ovalado', ruedas: 'cinco', neumatico: 'bajo', altura: 'ras', pilotos: 'redondos', faros: 'serie', vinilo: 'ninguno', acabado: 'metal' }],
-  ['BAYSIDE', { clase: 'deportivo', dorsal: 'ninguno', pintura: 'azul', cuerpo: 'caja', techo: 'coupe', capo: 'toma', aleron: 'gt', paraD: 'splitter', paraT: 'difusor', escape: 'titanio', ruedas: 'multi', neumatico: 'bajo', altura: 'ras', pilotos: 'redondos', faros: 'enfado', vinilo: 'ninguno', acabado: 'perla' }],
-  ['SOMBRA', { clase: 'deportivo', dorsal: 'ninguno', pintura: 'negro', cuerpo: 'caja', techo: 'coupe', capo: 'carbono', aleron: 'pato', paraD: 'aero', paraT: 'difusor', escape: 'doble', ruedas: 'centrolock', neumatico: 'bajo', altura: 'ras', pilotos: 'redondos', faros: 'escamoteables', faroC: 'blanco', lunas: 'oscuras', vinilo: 'ninguno', acabado: 'brillo' }],
-  ['TOUGE', { clase: 'deportivo', pintura: 'blanco', cuerpo: 'ancho', capo: 'carbono', paraD: 'splitter', ruedas: 'centrolock', neumatico: 'bajo', altura: 'ras', vinilo: 'lineas', faros: 'escamoteables', serLado: 'kana', banda: 'TOUGE' }],
-  ['NEÓN NOCTURNO', { clase: 'deportivo', pintura: 'morado', cuerpo: 'cuna', techo: 'fastback', capo: 'rendijas', aleron: 'neon', paraD: 'aero', paraT: 'f1', escape: 'trapecio', ruedas: 'neon', faldones: 'neon', neon: 'completo', neonC: 'cian', neonModo: 'motor', lunas: 'oscuras', faros: 'tira', pilotos: 'tira', vinilo: 'ninguno' }],
-  ['GT AMARILLO', { clase: 'deportivo', pintura: 'amarillo', cuerpo: 'remaches', capo: 'rendijas', accesorio: 'airbox', aleron: 'activo', paraD: 'canards', paraT: 'difusor', escape: 'titanio', ruedas: 'turbina', vinilo: 'damero', dorsal: '23', serTecho: 'dorsal' }],
+  ['ARCO NARANJA', { clase: 'deportivo', dorsal: 'ninguno', pintura: 'naranja', cuerpo: 'curvas', techo: 'burbuja', capo: 'serie', aleron: 'arco', paraD: 'labio', paraT: 'serie', escape: 'ovalado', ruedas: 'cinco', neumatico: 'bajo', altura: 'ras', vinilo: 'ninguno', acabado: 'metal' }],
+  ['BAYSIDE', { clase: 'deportivo', dorsal: 'ninguno', pintura: 'azul', cuerpo: 'caja', techo: 'coupe', capo: 'serie', aleron: 'gt', paraD: 'splitter', paraT: 'difusor', escape: 'titanio', ruedas: 'multi', neumatico: 'bajo', altura: 'ras', vinilo: 'ninguno', acabado: 'perla' }],
+  ['SOMBRA', { clase: 'deportivo', dorsal: 'ninguno', pintura: 'negro', cuerpo: 'ancho', techo: 'coupe', capo: 'carbono', aleron: 'pato', paraD: 'aero', paraT: 'difusor', escape: 'doble', ruedas: 'aspas', llantaC: 'grafito', pinzaC: 'rojo', neumatico: 'bajo', altura: 'ras', lunas: 'oscuras', vinilo: 'ninguno', acabado: 'mate' }],
+  ['TOUGE', { clase: 'deportivo', dorsal: 'ninguno', pintura: 'blanco', patron: 'bajos', patronC: 'negro', cuerpo: 'serie', capo: 'carbono', paraD: 'splitter', ruedas: 'centrolock', neumatico: 'bajo', altura: 'ras', vinilo: 'ninguno', faros: 'escamoteables', serLado: 'kana', banda: 'TOUGE' }],
+  ['NEÓN NOCTURNO', { clase: 'deportivo', dorsal: 'ninguno', pintura: 'uva', cuerpo: 'cuna', techo: 'fastback', capo: 'rendijas', aleron: 'neon', paraD: 'aero', paraT: 'f1', escape: 'trapecio', ruedas: 'huecas', faldones: 'neon', neon: 'contorno', neonC: 'fucsia', neonModo: 'motor', lunas: 'oscuras', faros: 'tira', pilotos: 'tira', vinilo: 'ninguno' }],
+  ['GT AMARILLO', { clase: 'deportivo', pintura: 'amarillo', cuerpo: 'remaches', capo: 'cierres', accesorio: 'airbox', aleron: 'gigante', paraD: 'canards', paraT: 'difusor', escape: 'titanio', ruedas: 'turbina', neumatico: 'slick', vinilo: 'damero', dorsal: '23', serTecho: 'dorsal' }],
+  ['24 HORAS', { clase: 'deportivo', pintura: 'hielo', acento: 'rojo', cuerpo: 'prototipo', aleron: 'cisne', ruedas: 'aero', neumatico: 'slick', vinilo: 'retro', dorsal: '9', patron: 'cola', patronC: 'electrico', escape: 'central' }],
+  ['DIEZ TROMPETAS', { clase: 'deportivo', dorsal: 'ninguno', pintura: 'fluor', cuerpo: 'hiper', capo: 'carbono', aleron: 'ninguno', paraD: 'splitter', paraT: 'f1', escape: 'trapecio', ruedas: 'aspas', llantaC: 'negro', pinzaC: 'fluor', neumatico: 'bajo', vinilo: 'ninguno' }],
+  ['RECTA INFINITA', { clase: 'deportivo', pintura: 'celeste', acento: 'mandarina', cuerpo: 'colalarga', aleron: 'ninguno', paraT: 'rejilla', ruedas: 'turbina', vinilo: 'franjas', dorsal: '20', patron: 'morro', patronC: 'mandarina' }],
+  ['FIN DE SEMANA', { clase: 'deportivo', dorsal: 'ninguno', pintura: 'bosque', acento: 'crema', cuerpo: 'shooting', capo: 'rendijas', aleron: 'techo', escape: 'cuadruple', ruedas: 'multi', llantaC: 'oro', vinilo: 'ninguno', acabado: 'caramelo' }],
+  ['PÓSTER 85', { clase: 'deportivo', dorsal: 'ninguno', pintura: 'rojo', cuerpo: 'cuna', aleron: 'gigante', paraD: 'labio', paraT: 'rejilla', escape: 'cuadruple', ruedas: 'mono', llantaC: 'plata', vinilo: 'ninguno' }],
+  ['ARLEQUÍN', { clase: 'rally', dorsal: 'ninguno', pintura: 'amarillo', acento: 'rojo', patron: 'arlequin', patronC: 'electrico', cuerpo: 'hatch', capo: 'serie', aleron: 'techo', techo: 'coupe', accesorio: 'ninguno', ventana: 'ninguna', extra: 'ninguna', paraD: 'serie', paraT: 'serie', faldones: 'serie', ruedas: 'bitono', altura: 'serie', vinilo: 'ninguno' }],
   ['MONSTRUO', { clase: 'truck', pintura: 'lima', cuerpo: 'pickup', altura: 'monster', ruedas: 'tacos', paraD: 'guarda', extra: 'barra', escape: 'chimenea', accesorio: 'ninguno', vinilo: 'llamas' }],
   ['EXPEDICIÓN', { clase: 'truck', pintura: 'arena', cuerpo: 'jeep', techo: 'baca', accesorio: 'tienda', paraD: 'cabrestante', paraT: 'repuesto', escape: 'bajo', faldones: 'estribos', ruedas: 'beadlock', extra: 'focos', vinilo: 'barro', ventana: 'deflectores' }],
   ['REPARTO', { clase: 'truck', pintura: 'azul', cuerpo: 'camion', techo: 'alto', extra: 'balizas', paraD: 'bullbar', faldones: 'estribos', ruedas: 'acero', banda: 'EXPRESS' }],
@@ -723,6 +818,12 @@ const misfit = (cl, c) => Object.keys(CLASES[cl].p).filter(k => !okIn(cl, k, c[k
 const nearest = c => CLS_KEYS.reduce((b, cl) => misfit(cl, c) < misfit(b, c) ? cl : b, 'deportivo');   // la clase que obliga a cambiar menos piezas
 function inClass(c, cl) { c.clase = cl; for (const k of ORDER) if (c[k] === undefined) c[k] = DEFAULT[k]; for (const [k, l] of Object.entries(CLASES[cl].p)) if (l && !l.includes(c[k])) c[k] = l[0]; return c; }   // y nada vacío: lo que falte, lo de serie   // ajusta lo que no encaje a la pieza de serie de la clase
 DEFAULT.clase = 'deportivo';
+// piezas que le van a otra carrocería de deportivo: solo donde siguen puestas las de la anterior
+function suit(from, to, c) {
+  const o = {}, A = SPORT[from]?.set || {}, B = SPORT[to]?.set || {}, first = k => CLASES.deportivo.p[k][0];
+  for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) if (c[k] === (A[k] ?? first(k)) || c[k] === first(k)) o[k] = B[k] ?? first(k);
+  return o;
+}
 const nameOf = (k, v) => (MODULES[k].n && MODULES[k].n[v]) || String(v).toUpperCase();
 export const partName = nameOf;   // nombre visible de una pieza (modo creador)
 
@@ -746,9 +847,9 @@ export function norm(o) {
   return c;
 }
 // efectos que lee game.js
-const SMOKE = { negro: [0x2a2a34, 0x3a3a44, 0x4a4a54], rojo: [0xff5a6a, 0xff7a8a, 0xffa0aa], azul: [0x5a8aff, 0x7aa8ff, 0xa0c4ff], rosa: [0xff7ad8, 0xff9ae4, 0xffbaee], verde: [0x5aff8a, 0x7affa4, 0xa4ffc0], amarillo: [0xffe050, 0xffe880, 0xfff0a8], morado: [0xa06aff, 0xb88aff, 0xd0b0ff] };
-const SPARK = { cromo: [0xe8ecf0, 0xffffff], oro: [0xffe070, 0xffffff], azul: [0x5aa8ff, 0xd8ecff], verde: [0x6aff8a, 0xe0ffe8], rosa: [0xff6ad8, 0xffe0f4], blanco: [0xffffff, 0xd8e0ff] };
-const FLAME = { azul: [0xffffff, 0x8ad8f0, 0x3a8af0], morado: [0xffffff, 0xd0a0ff, 0x8a4ad8], verde: [0xffffff, 0xa0ffb0, 0x3ad86a], rosa: [0xffffff, 0xffa0e0, 0xf04ab8] };
+const SMOKE = { negro: [0x2a2a34, 0x3a3a44, 0x4a4a54], rojo: [0xff5a6a, 0xff7a8a, 0xffa0aa], azul: [0x5a8aff, 0x7aa8ff, 0xa0c4ff], rosa: [0xff7ad8, 0xff9ae4, 0xffbaee], verde: [0x5aff8a, 0x7affa4, 0xa4ffc0], amarillo: [0xffe050, 0xffe880, 0xfff0a8], morado: [0xa06aff, 0xb88aff, 0xd0b0ff], naranja: [0xff8a30, 0xffa050, 0xffc080], turquesa: [0x30d8c0, 0x60e8d0, 0xa0f4e4] };
+const SPARK = { cromo: [0xe8ecf0, 0xffffff], oro: [0xffe070, 0xffffff], azul: [0x5aa8ff, 0xd8ecff], verde: [0x6aff8a, 0xe0ffe8], rosa: [0xff6ad8, 0xffe0f4], blanco: [0xffffff, 0xd8e0ff], morado: [0xa06aff, 0xecdcff], rojo: [0xff4a3a, 0xffd8c0] };
+const FLAME = { azul: [0xffffff, 0x8ad8f0, 0x3a8af0], morado: [0xffffff, 0xd0a0ff, 0x8a4ad8], verde: [0xffffff, 0xa0ffb0, 0x3ad86a], rosa: [0xffffff, 0xffa0e0, 0xf04ab8], rojo: [0xffe0c0, 0xff6040, 0xd81c1c], arcoiris: [0xff5a5a, 0xffe050, 0x5aff8a, 0x5ac8ff, 0xc07aff] };
 
 // antiparpadeo: muchas piezas comparten cara con otra (franjas, rejillas, tornillos...) y las dos caras coplanarias se pelean
 // en el búfer de profundidad. Cada caja crece unas milésimas según su tamaño: la más pequeña siempre asoma por encima de la grande.
@@ -764,7 +865,7 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
   const inner = new THREE.Group(); inner.position.y = -.7; tilt.add(inner);
   const body = new THREE.Group(); inner.add(body);
   const kit = new THREE.Group(); body.add(kit);   // carrocería entera: sube o baja con la ALTURA
-  const mods = new THREE.Group(), neonG = new THREE.Group(), popG = new THREE.Group(); popG.userData.dyn = true; kit.add(mods, neonG, popG);
+  const mods = new THREE.Group(), neonG = new THREE.Group(), headG = new THREE.Group(), tailG = new THREE.Group(), popG = new THREE.Group(); popG.userData.dyn = true; kit.add(mods, neonG, headG, tailG, popG);
   const tailM = new THREE.MeshBasicMaterial({ color: 0x9a1a28 });
   const headM = new THREE.MeshBasicMaterial({ color: 0xfff2b0 });   // faros: el estilo (hora del día) los apaga o los enciende
   const neonM = new THREE.MeshBasicMaterial({ color: 0x40e0ff, vertexColors: true });   // todo el neón del coche: game.js anima su color
@@ -786,53 +887,69 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
   const R = { neonHex: 0x40e0ff, headTint: 0xffffff, tune: { drift: 1, spin: 1, turbo: 1 } };
   function build() {
     disposeBaked(baked); baked = [];   // libera las mallas fusionadas del montaje anterior (si no, cada cambio de pieza deja geometría en la GPU)
-    mods.clear(); neonG.clear(); popG.clear(); popG.position.y = 0;
+    mods.clear(); neonG.clear(); headG.clear(); tailG.clear(); popG.clear(); popG.position.y = 0;
     for (const w of wheels) { w.sp.clear(); w.cam.clear(); w.cam.add(w.sp); }
     const veh = cfg.clase === 'rarezas' ? VEH[cfg.cuerpo] : null;   // rareza: un vehículo entero en lugar de las piezas
     const base = cfg.pintura !== 'auto' ? PAINTS[cfg.pintura] : veh ? veh.paint : PAINTS[CLASES[cfg.clase].base.pintura] || PAINTS.naranja, fin = FIN[cfg.acabado] ? cfg.acabado : null, L = LUNAS[cfg.lunas];
     let m = base.m, d = base.d; if (fin === 'carbono') { m = 0x2e2e38; d = 0x24242c; }
     if (fin) { m = lighten(m, FIN[fin].l); d = lighten(d, FIN[fin].l); }
     const P = { m, d, a: cfg.acento === 'auto' ? base.a : PAINTS[cfg.acento].m, gl: L.gl, cy: L.cy };
+    P.s = cfg.serC === 'auto' ? P.a : PAINTS[cfg.serC].m;   // color de las pegatinas
     const rp = cfg.techoC === 'auto' ? null : PAINTS[cfg.techoC];
     const PR = rp ? { ...P, m: fin ? lighten(rp.m, FIN[fin].l) : rp.m, d: fin ? lighten(rp.d, FIN[fin].l) : rp.d } : P;
-    const paint = new Set([P.m, P.d, PR.m, PR.d]);
+    const pat = cfg.patron, l2 = c => fin ? lighten(c, FIN[fin].l) : c, C2 = l2(cfg.patronC === 'auto' ? P.a : PAINTS[cfg.patronC].m), HARL = [P.m, C2, l2(P.a === C2 ? W : P.a), l2(PAINTS[cfg.patronC === 'turquesa' || cfg.pintura === 'turquesa' ? 'mandarina' : 'turquesa'].m)];
+    const paint = new Set([P.m, P.d, PR.m, PR.d, ...(pat === 'ninguno' ? [] : HARL)]); let nHarl = 0;
     R.neonHex = NEONS[cfg.neonC]; R.headTint = FAROS[cfg.faroC];
     const tv = k => +cfg[k] - 2; R.tune = { drift: 1 - .14 * tv('tDer'), spin: 1 + .07 * tv('tGir'), turbo: 1 + .15 * tv('tTur') };
     const CH = chassis(cfg.clase, cfg.cuerpo);
     const warp = (w, h, dd, x, y, z) => { const x0 = CH.mx(x - w / 2), x1 = CH.mx(x + w / 2), y0 = CH.my(y - h / 2), y1 = CH.my(y + h / 2), z0 = CH.mz(z - dd / 2), z1 = CH.mz(z + dd / 2); return [x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; };
     const wpt = p => [CH.mx(p[0]), CH.my(p[1]), CH.mz(p[2])];
+    // segundo color: la parte de cada caja de chapa que cae en su zona se repinta encima (la caja pequeña gana: zBias)
+    const Y2 = CH.my(.585), ZF = CH.mz(.62), ZB = CH.mz(-.75), XA = CH.mx(.72);
+    const paintPart = (g, w, h, dd, c, x, y, z, hull, mm) => {
+      const o = part(g, w, h, dd, c, x, y, z, hull, mm); if (pat === 'ninguno') return o;
+      const over = (col, x0, x1, y0, y1, z0, z1) => { const W2 = x1 - x0, H2 = y1 - y0, D2 = z1 - z0; if (W2 > .01 && H2 > .01 && D2 > .01) part(g, W2 + .001, H2 + .001, D2 + .001, col, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, false, fin ? finMat(fin, col) : undefined); };
+      if (pat === 'arlequin') { const i = HARL.indexOf(c); if (i >= 0 && dd > 3) { over(HARL[(i + 1) % 4], x - w / 2, x + w / 2, y - h / 2, y + h / 2, ZF, z + dd / 2); over(HARL[(i + 2) % 4], x - w / 2, x + w / 2, y - h / 2, y + h / 2, z - dd / 2, ZB); } return o; }   // la caja larga, en tres paneles
+      if (c !== P.m) return o;
+      let [x0, x1, y0, y1, z0, z1] = [x - w / 2, x + w / 2, y - h / 2, y + h / 2, z - dd / 2, z + dd / 2];
+      if (pat === 'bajos') y1 = Math.min(y1, Y2); else if (pat === 'cintura') y0 = Math.max(y0, Y2); else if (pat === 'morro') z0 = Math.max(z0, ZF); else if (pat === 'cola') z1 = Math.min(z1, ZB);
+      else if (pat === 'mitad') x0 = Math.max(x0, 0); else if (Math.abs(x) < XA) return o;
+      over(C2, x0, x1, y0, y1, z0, z1);
+      return o;
+    };
     const mk = g => (w0, h0, d0, c, x0, y0, z0, hull = true, mm) => {
       const [w, h, dd, x, y, z] = warp(w0, h0, d0, x0, y0, z0);
+      if (pat === 'arlequin' && !mm && c === P.m && w * dd + h * dd > .12) c = HARL[nHarl++ % 4];   // cada panel, de un color
       if (mm === NEON) return part(neonG, w, h, dd, 0xffffff, x, y, z, false, glowM(0xffffff));
       if (mm && mm.blink) { const o = part(g, w, h, dd, 0, x, y, z, false, blinkM[mm.blink]); o.userData.dyn = true; return o; }
       if (!mm && c === P.gl) { const o = part(g, w, h, dd, c, x, y, z, hull, glassMat(c, Math.min(1, L.op))); o.userData.dyn = true; return o; }   // con textura: no se fusiona
       else if (!mm && fin && paint.has(c)) mm = finMat(fin, c);
       if (hull && paint.has(c) && w > .4 && dd > .4 && h > .12) {   // bisel: el canto de arriba de las cajas grandes de chapa se mete un poco (no parecen ladrillos)
-        const b = Math.min(.05, h * .25); part(g, w - 2 * b, b, dd - 2 * b, c, x, y + h / 2 - b / 2, z, hull, mm);
-        return part(g, w, h - b, dd, c, x, y - b / 2, z, hull, mm);
+        const b = Math.min(.05, h * .25); paintPart(g, w - 2 * b, b, dd - 2 * b, c, x, y + h / 2 - b / 2, z, hull, mm);
+        return paintPart(g, w, h - b, dd, c, x, y - b / 2, z, hull, mm);
       }
-      return part(g, w, h, dd, c, x, y, z, hull, mm);
+      return paintPart(g, w, h, dd, c, x, y, z, hull, mm);
     };
     const put = mk(mods);
     const lamps = { h: [], t: [] };
-    const light = (mat, g = mods) => (...a) => { const [w, h, dd, x, y, z] = warp(...a), o = part(g, w, h, dd, 0, x, y, z, false, mat); o.userData.dyn = true;
+    const light = (mat, g = mods) => (...a) => { const [w, h, dd, x, y, z] = warp(...a), o = part(g !== mods ? g : mat === headM ? headG : tailG, w, h, dd, 0, x, y, z, false, mat); if (g !== mods) o.userData.dyn = true;
       if (mat === headM || mat === tailM) lamps[mat === headM ? 'h' : 't'].push([g, w, h, x, y, z]); return o; };
     const head = light(headM), tail = light(tailM);
     const cab = cfg.techo !== 'descapotable';
     const X = { top: { coupe: 1.37, targa: 1.38, ventilado: 1.37, baca: 1.71, burbuja: 1.41, alto: 1.57, vinilo: 1.38, fastback: 1.37 }[cfg.techo] ?? null, cab,
       my: { muscle: 1.02, rally: 1.04, cuna: .96 }[cfg.cuerpo] ?? .98, neon: R.neonHex };
+    const sport = cfg.clase === 'deportivo' ? SPORT[cfg.cuerpo] : null;   // los deportivos tienen carrocería propia
     pts = {};
     const sx = cfg.cuerpo === 'muscle' ? .99 : .965;   // costado de la carrocería (serigrafías, pasos de rueda, neón)
+    const stx = X.sx = sport?.sx ?? sx;   // donde se pegan las serigrafías
     if (veh) pts = veh.draw(put, P, { head, tail, glow: glowM, blink: BL });   // rareza: el vehículo trae sus luces y sus puntos de estela y turbo
     else {
       const SHAPES = ['cuerpo', 'capo', 'techo', 'accesorio', 'retro', 'ventana', 'aleron', 'paraD', 'paraT', 'escape', 'faldones', 'vinilo'];
-      for (const k of SHAPES) { const f = MODULES[k].v[cfg[k]]; if (f) Object.assign(pts, f(mods, k === 'techo' ? PR : P, put, cfg, X) || {}); }
+      if (sport) sport.draw(put, P, { glow: glowM });
+      for (const k of SHAPES) { if (sport && k === 'cuerpo') continue; const f = MODULES[k].v[cfg[k]]; if (f) Object.assign(pts, f(mods, k === 'techo' ? PR : P, put, cfg, X) || {}); }
 
-      // ---- firma de la clase: siempre puesta, para reconocerla de un vistazo ----
+      // ---- firma de la clase: siempre puesta, para reconocerla de un vistazo (la del deportivo va en cada carrocería) ----
       switch (cfg.clase) {
-        case 'deportivo':   // tomas laterales, labio y aletas del difusor en carbono
-          for (const s of [1, -1]) { put(.04, .16, .5, 0x101018, s * .955, .58, -.85, false); for (const y of [.54, .6]) put(.05, .02, .5, CARB, s * .96, y, -.85, false); }
-          put(1.9, .04, .16, CARB, 0, .27, 2.22, false); for (const x of [-.6, -.3, .3, .6]) put(.04, .12, .3, CARB, x, .28, -2.2, false); break;
         case 'truck':   // aletines de goma y bajos a la vista (largueros, ejes y diferenciales)
           for (const z of [1.4, -1.4]) for (const s of [1, -1]) { put(.16, .1, 1.2, DK, s * 1.0, .82, z); for (const dz of [-.6, .6]) put(.16, .28, .1, DK, s * 1.0, .66, z + dz, false); }
           for (const s of [1, -1]) put(.12, .12, 3.6, DK, s * .5, .28, 0, false);
@@ -846,14 +963,14 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
       }
 
       // ---- serigrafías ----
-      const pal = { a: P.a, k: DK, w: W, r: RED, y: YEL, o: 0xff8a20, c: 0x4ac8e8, p: 0xf08ab8, g: 0x5ab84a, m: P.m };
+      const pal = { a: P.s, k: DK, w: W, r: RED, y: YEL, o: 0xff8a20, c: 0x4ac8e8, p: 0xf08ab8, g: 0x5ab84a, m: P.m };
       if (cfg.serLado !== 'ninguna') {
         const s = cfg.serLado;
         if (s === 'tiburon') stamp(put, SPR.tiburon, pal, [0, .5, 2.215], 'x', 'y', .07);
         else {
           const dz = cfg.dorsal !== 'ninguno' && s !== 'ajedrez';   // con dorsal: la serigrafía, más pequeña, en la mitad delantera
           const rows = SPR[s], px = s === 'ajedrez' ? .08 : dz ? .045 : .06, y = s === 'ajedrez' ? .46 : .56, txt = s === 'kana';
-          for (const side of [1, -1]) stamp(put, rows, pal, [side * sx, y, dz ? .3 : -.05], txt && side < 0 ? 'z' : '-z', 'y', px);
+          for (const side of [1, -1]) stamp(put, rows, pal, [side * stx, y, dz ? .3 : -.05], txt && side < 0 ? 'z' : '-z', 'y', px);
         }
       }
       if (cfg.serCapo !== 'ninguna') {
@@ -866,12 +983,13 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
         const s = cfg.serTecho, rows = s === 'dorsal' ? roundel(num) : TOP[s];
         stamp(put, rows, pal, [0, X.top + .01, -.5], '-x', 'z', s === 'dorsal' ? .08 : .09);
       }
-      if (cfg.dorsal !== 'ninguno') for (const side of [1, -1]) stamp(put, roundel(cfg.dorsal), pal, [side * (sx + .005), .56, cfg.serLado !== 'ninguna' && cfg.serLado !== 'ajedrez' && cfg.serLado !== 'tiburon' ? -.56 : -.2], side > 0 ? '-z' : 'z', 'y', .045);
+      if (cfg.dorsal !== 'ninguno') for (const side of [1, -1]) stamp(put, roundel(cfg.dorsal), pal, [side * (stx + .005), .56, cfg.serLado !== 'ninguna' && cfg.serLado !== 'ajedrez' && cfg.serLado !== 'tiburon' ? -.56 : -.2], side > 0 ? '-z' : 'z', 'y', .045);
       if (cfg.banda) { const rows = textRows(cfg.banda, 'w', 'k'), px = Math.min(.026, 1.5 / rows[0].length); stamp(put, rows, pal, cab ? [0, 1.14, .56] : [0, 1.13, .47], 'x', 'y', px); }
       if (cfg.placa) { const rows = textRows(cfg.placa, 'k', 'w'); stamp(put, rows, pal, [0, .6, -2.215], '-x', 'y', Math.min(.022, .62 / rows[0].length)); }
 
       // ---- faros, pilotos y luces extra ----
-      switch (cfg.faros) {
+      if (sport && cfg.faros === 'serie') sport.faros(put, head, { glow: glowM });
+      else switch (cfg.faros) {
         case 'redondos': for (const s of [1, -1]) for (const x of [.42, .72]) { put(.22, .22, .08, DK, s * x, .7, 2.19, false); head(.16, .16, .1, s * x, .7, 2.2); } break;
         case 'tira': put(1.6, .1, .08, DK, 0, .76, 2.19, false); head(1.5, .05, .1, 0, .76, 2.2); break;
         case 'angel': for (const s of [1, -1]) { const x = s * .58; put(.36, .22, .08, DK, x, .72, 2.19, false); head(.12, .1, .1, x, .72, 2.2); for (const [w, h, dx, dy] of [[.34, .03, 0, .1], [.34, .03, 0, -.1], [.03, .2, .16, 0], [.03, .2, -.16, 0]]) head(w, h, .02, x + dx, .72 + dy, 2.235); } break;
@@ -879,13 +997,24 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
         case 'enfado': for (const s of [1, -1]) { head(.5, .1, .1, s * .58, .72, 2.2); put(.22, .05, .12, DK, s * .42, .78, 2.21, false); put(.22, .05, .12, DK, s * .66, .8, 2.21, false); put(.14, .05, .12, DK, s * .82, .82, 2.21, false); } break;
         case 'escamoteables': { const pp = mk(popG), ph = light(headM, popG);   // se levantan de noche (game.js mueve popG)
           for (const s of [1, -1]) { pp(.46, .08, .36, P.m, s * .58, 1.0, 1.95); pp(.44, .16, .3, DK, s * .58, .9, 1.95, false); ph(.36, .1, .02, s * .58, .92, 2.11); } break; }
+        case 'rendija': for (const s of [1, -1]) { put(.6, .1, .08, DK, s * .6, .74, 2.19, false); head(.54, .035, .1, s * .6, .75, 2.2); } break;
+        case 'colmillos': for (const s of [1, -1]) { put(.6, .28, .06, DK, s * .6, .68, 2.18, false); head(.5, .06, .1, s * .6, .77, 2.2); head(.08, .2, .1, s * .82, .66, 2.2); head(.06, .1, .1, s * .5, .71, 2.2); } break;
+        case 'pixel': for (const s of [1, -1]) { put(.5, .24, .08, DK, s * .6, .71, 2.18, false); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) head(.08, .08, .1, s * (.42 + i * .12), .66 + j * .1, 2.2); } break;
+        case 'cruz': for (const s of [1, -1]) { put(.3, .28, .08, DK, s * .66, .7, 2.18, false); head(.24, .06, .1, s * .66, .7, 2.2); head(.07, .22, .1, s * .66, .7, 2.2); } break;
+        case 'ciclope': put(1.0, .26, .08, DK, 0, .7, 2.18, false); head(.24, .2, .1, 0, .7, 2.2); for (const s of [1, -1]) head(.26, .05, .1, s * .34, .7, 2.2); break;
         default: head(.5, .14, .1, .58, .74, 2.2); head(.5, .14, .1, -.58, .74, 2.2);
       }
-      switch (cfg.pilotos) {
+      if (sport && cfg.pilotos === 'serie') sport.pilotos(put, tail);
+      else switch (cfg.pilotos) {
         case 'redondos': put(1.7, .12, .06, DK, 0, .8, -2.2, false); for (const x of [-.68, -.35, .35, .68]) tail(.18, .16, .08, x, .8, -2.21); break;
         case 'tira': tail(1.8, .05, .08, 0, .74, -2.21); break;
         case 'separados': for (const s of [1, -1]) tail(.5, .16, .08, s * .6, .8, -2.21); break;
         case 'led': put(1.76, .12, .06, DK, 0, .8, -2.2, false); for (let i = 0; i < 7; i++) tail(.18, .08, .08, -.72 + i * .24, .8, -2.21); break;
+        case 'barras': for (const s of [1, -1]) for (let i = 0; i < 3; i++) tail(.09, .22, .08, s * (.5 + i * .17), .8, -2.21); break;
+        case 'aros': for (const x of [-.68, -.38, .38, .68]) { tail(.24, .2, .07, x, .8, -2.21); put(.12, .1, .03, DK, x, .8, -2.245, false); } break;
+        case 'cruz': for (const s of [1, -1]) { put(.34, .26, .06, DK, s * .66, .8, -2.19, false); tail(.28, .06, .08, s * .66, .8, -2.21); tail(.08, .22, .08, s * .66, .8, -2.21); } break;
+        case 'flechas': for (const s of [1, -1]) for (let i = 0; i < 2; i++) for (const [dx, dy] of [[0, .07], [.06, 0], [0, -.07]]) tail(.1, .065, .08, s * (.45 + i * .24 + dx), .8 + dy, -2.21); break;
+        case 'ala': tail(.5, .05, .08, 0, .78, -2.21); for (const s of [1, -1]) { tail(.4, .05, .08, s * .43, .82, -2.21); tail(.28, .05, .08, s * .74, .86, -2.21); tail(.05, .16, .08, s * .88, .78, -2.21); } break;
         default: tail(1.7, .14, .08, 0, .8, -2.21);   // luz de freno: cambia de color, no se fusiona
       }
       switch (cfg.extra) {
@@ -923,6 +1052,10 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
       if ((nz === 'ventanas' || nz === 'completo') && cab) for (const s of [1, -1]) { const x = s * .825; put(.03, .03, 1.9, 0, x, .79, -.4, false, NEON); put(.03, .03, 1.9, 0, x, 1.21, -.4, false, NEON); put(.03, .42, .03, 0, x, 1.0, .53, false, NEON); put(.03, .42, .03, 0, x, 1.0, -1.33, false, NEON); }
       if (nz === 'rejilla' || nz === 'completo') { put(1.0, .034, .02, 0, 0, .62, 2.228, false, NEON); put(1.0, .034, .02, 0, 0, .5, 2.228, false, NEON); for (const s of [1, -1]) put(.03, .15, .02, 0, s * .5, .56, 2.228, false, NEON); }
 
+      if (nz === 'contorno') { for (const s of [1, -1]) put(.03, .03, 4.1, 0, s * (sx + .02), .785, 0, false, NEON); for (const z of [2.235, -2.265]) put(1.9, .03, .02, 0, 0, z > 0 ? .635 : .695, z, false, NEON); }
+      if (nz === 'techo' && X.top != null) { for (const s of [1, -1]) put(.03, .03, 1.34, 0, s * .75, X.top - .04, -.5, false, NEON); for (const z of [.17, -1.17]) put(1.5, .03, .03, 0, 0, X.top - .04, z, false, NEON); }
+      if (nz === 'aletas') for (const s of [1, -1]) { put(.03, .03, 1.5, 0, s * .915, .975, 1.35, false, NEON); put(.03, .3, .03, 0, s * .93, .82, 2.215, false, NEON); }
+
       // ---- interior (se ve con lunas claras o descapotable) y detalles ----
       const ci = cfg.cabina;
       if (ci === 'baquets' || ci === 'completo') for (const s of [1, -1]) { put(.54, .16, .54, P.a, s * .4, .85, -.5); put(.54, .54, .16, P.a, s * .4, 1.03, -.79); put(.3, .1, .06, DK, s * .4, 1.2, -.86, false); }
@@ -931,6 +1064,8 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
       switch (cfg.colgante) {
         case 'dados': put(.02, .12, .02, DK, -.2, 1.12, .57, false); for (const [x, y] of [[-.24, 1.03], [-.15, 1.0]]) { put(.08, .08, .08, W, x, y, .58, false); put(.02, .02, .01, DK, x, y, .625, false); } break;
         case 'muneco': put(.08, .1, .08, RED, .35, 1.1, .62, false); put(.14, .14, .14, 0xf0c8a0, .35, 1.22, .62, false); put(.04, .03, .01, DK, .35, 1.24, .695, false); break;
+        case 'gato': put(.14, .14, .1, W, .35, 1.06, .62, false); put(.14, .11, .1, W, .35, 1.185, .62, false); for (const s of [1, -1]) put(.04, .05, .04, RED, .35 + s * .05, 1.26, .62, false); put(.04, .12, .04, W, .44, 1.2, .62, false); put(.05, .05, .01, GOLD, .35, 1.08, .675, false); break;
+        case 'pato': put(.16, .1, .2, YEL, .35, 1.04, .6, false); put(.12, .12, .12, YEL, .35, 1.15, .65, false); put(.06, .03, .06, 0xff8a20, .35, 1.14, .73, false); break;
         case 'ambientador': put(.02, .1, .02, DK, -.1, 1.13, .57, false); put(.1, .16, .02, 0x3a9a5a, -.1, 1.01, .58, false); put(.04, .04, .021, 0x2a7444, -.1, 1.03, .585, false); break;
       }
       if (fin === 'oxido') for (const [x, y, z, w, h, dd] of [[.96, .5, 1.1, .02, .14, .3], [-.96, .62, -.7, .02, .1, .4], [.96, .66, -1.6, .02, .12, .22], [.3, .97, 1.8, .3, .02, .2], [-.4, .97, 1.2, .24, .02, .3], [-.96, .46, .6, .02, .12, .2]])
@@ -948,7 +1083,8 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
       if (CH.hide) continue;   // tanque (orugas) y nave (levita): sin ruedas a la vista
       const wp = (a, b, cc, col, x, y, z, hull = true, mm) => part(w.sp, a, b, cc, col, x, y, z, hull, mm);
       if (cfg.ruedas !== 'tacos') MODULES.neumatico.v[cfg.neumatico](wp);
-      const rp2 = rimK === 1 ? wp : (a, b, cc, col, x, y, z, hull, mm) => wp(a, b * rimK, cc * rimK, col, x, y * rimK, z * rimK, hull, mm);
+      const rimW = cfg.neumatico === 'slick' ? 1.27 : 1;   // el slick es más ancho: la llanta también, o no se ve
+      const rp2 = rimK === 1 && rimW === 1 ? wp : (a, b, cc, col, x, y, z, hull, mm) => wp(a * rimW, b * rimK, cc * rimK, col, x, y * rimK, z * rimK, hull, mm);
       if (cfg.ruedas !== 'tacos' && cfg.neumatico !== 'letras') wp(.346, .64, .64, 0x2c2c36, 0, 0, 0, false);   // flanco del neumático
       MODULES.ruedas.v[cfg.ruedas](w.sp, P, rp2, cfg, RC, X);
       if (cfg.ruedas !== 'tacos' && cfg.ruedas !== 'neon') for (let i = 0; i < 5; i++) { const a = i * TAU5; for (const s of [1, -1]) wp(.012, .035, .035, 0x24242c, s * .197, Math.sin(a) * .085 * rimK, Math.cos(a) * .085 * rimK, false); }   // tuercas
@@ -962,6 +1098,7 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
     // ~150 cajas sueltas → unas pocas mallas: carrocería, neón (un material propio que se anima) y cada rueda (gira por separado)
     baked.push(...bake(mods));
     const nb = bake(neonG); for (const o of nb) o.material = neonM; baked.push(...nb);
+    for (const [g, m] of [[headG, headM], [tailG, tailM]]) { const b = bake(g); for (const o of b) o.material = m; baked.push(...b); }   // faros y pilotos: una malla cada uno, con su color vivo
     for (const w of wheels) { baked.push(...bake(w.sp)); w.sp.userData.dyn = true; baked.push(...bake(w.cam)); w.sp.userData.dyn = false; }
     if (opt.persist !== false && !noSave) try { localStorage.setItem('driftflip.car', JSON.stringify(cfg)); } catch {}
   }
@@ -977,12 +1114,13 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
     else if (!(v in M.v) || lockOf(k, v) || !okIn(cfg.clase, k, v)) return false;
     if (M.tune) { const sum = ORDER.filter(q => MODULES[q].tune && q !== k).reduce((s, q) => s + +cfg[q], 0); if (sum + +v > TUNE_PTS) return false; }
     if (cfg[k] === v) return false;
-    cfg = { ...cfg, [k]: v };
+    const old = cfg.cuerpo; cfg = { ...cfg, [k]: v };
     if (k === 'cuerpo' && cfg.clase === 'rarezas') cfg = inClass({ ...cfg, pintura: 'auto', acento: 'auto', llantaC: 'auto', ...VEH[v].set }, 'rarezas');   // otro vehículo: con su pintura y sus ruedas
+    if (k === 'cuerpo' && cfg.clase === 'deportivo') cfg = { ...cfg, ...suit(old, v, cfg) };
     build(); return true;
   }
   // aleatorio con criterio: casi siempre la pieza de serie en lo que afea, una sola serigrafía, sin tocar textos ni reglaje
-  const KEEP = { techoC: .75, acento: .7, llantaC: .7, pinzaC: .5, acabado: .7, lunas: .75, neon: .6, neonModo: .6, altura: .7, caida: .7, via: .7, humo: .6, chispas: .7, llama: .7, estela: .7,
+  const KEEP = { patron: .72, patronC: .5, serC: .6, techoC: .75, acento: .7, llantaC: .7, pinzaC: .5, acabado: .7, lunas: .75, neon: .6, neonModo: .6, altura: .7, caida: .7, via: .7, humo: .6, chispas: .7, llama: .7, estela: .7,
     faroC: .6, extra: .7, accesorio: .7, ventana: .75, retro: .8, cabina: .7, colgante: .7, discos: .6, motor: 1, turbo: 1, petardeo: 1, claxon: 1, vinilo: 1, serLado: 1, serCapo: 1, serTecho: 1, dorsal: 1 };
   function setClase(cl) { if (!(cl in CLASES) || cl === cfg.clase) return false; cfg = inClass({ ...cfg, ...CLASES[cl].base }, cl); build(); return true; }   // al cambiar: su pintura y vinilo de serie
   function random(anyClass) {   // anyClass: también sortea la clase (rivales). Sortea un estilo de la clase y monta con él; devuelve su nombre
@@ -1017,7 +1155,7 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
 
 // colores de efectos según el coche (humo de ruedas, chispas, llama del turbo)
 const _h = new THREE.Color();
-export function smokeColor(cfg, base) { const h = cfg.humo; if (h === 'blanco') return base[Math.random() * base.length | 0]; if (h === 'arcoiris') return _h.setHSL(Math.random(), .9, .68).getHex(); const a = SMOKE[h]; return a[Math.random() * a.length | 0]; }
+export function smokeColor(cfg, base) { const h = cfg.humo; if (h === 'blanco') return base[Math.random() * base.length | 0]; if (h === 'arcoiris') return _h.setHSL(Math.random(), .9, .68).getHex(); if (h === 'acento') return accentOf(cfg); const a = SMOKE[h]; return a[Math.random() * a.length | 0]; }
 const CLS_SPARK = { clasico: 'cromo', rarezas: 'confeti' };
 export function sparkColor(cfg, i, neon) {
   const k = cfg.chispas === 'auto' ? CLS_SPARK[cfg.clase] || 'oro' : cfg.chispas;
@@ -1031,6 +1169,7 @@ export const CLASS_FX = {
   clasico: { k: 90, c: 5.5, roll: .65, bob: 0, cam: { d: 1.06, h: .95, l: 1 } },
   rarezas: { k: 75, c: 3.5, roll: .8, bob: .05, cam: { d: 1.22, h: 1.3, l: 1.3 } },   // vehículos largos y altos: la cámara se aleja
 };
+export function accentOf(cfg) { return PAINTS[cfg.acento]?.m ?? (PAINTS[cfg.pintura] || VEH[cfg.cuerpo]?.paint || PAINTS.naranja).a; }   // color de acento que lleva puesto
 export function flamePal(cfg, def) { return FLAME[cfg.llama] || def; }
 
 // ---------- piezas probadas por clase (contador del taller) y código para compartir un coche ----------
@@ -1045,7 +1184,8 @@ function markTried(c) {
 }
 const triedN = cl => Object.keys(TRIED[cl] || {}).filter(s => { const [k, v] = s.split(':'); return MODULES[k] && TRY_KEYS(k) && pool(cl, k).includes(v); }).length;
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-const CODE_KEYS = ['clase', ...ORDER].filter(k => k === 'clase' || !MODULES[k].text);
+const LATE = ['patron', 'patronC', 'serC'];   // piezas añadidas después: sus letras van al final, así los códigos de antes siguen valiendo
+const CODE_KEYS = ['clase', ...ORDER.filter(k => !LATE.includes(k)), ...LATE].filter(k => k === 'clase' || !MODULES[k].text);
 const codeVals = k => k === 'clase' ? Object.keys(CLASES) : Object.keys(MODULES[k].v);
 export function carCode(c) {   // código corto: una letra por pieza (su posición en la lista) + textos al final: DF-…
   let o = ''; for (const k of CODE_KEYS) { const i = Math.max(0, codeVals(k).indexOf(String(c[k]))); o += i < 63 ? B64[i] : '_' + B64[i - 63]; }   // de 63 en adelante: _ + letra
@@ -1122,7 +1262,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
         const M = MODULES[k], s = i === row ? ' s' : '';
         if (M.text) return `<div class="rc${s}"><span class="nm">${M.label}</span><input data-t="${k}" maxlength="${M.text}" value="${esc(C.cfg[k])}" placeholder="SIN TEXTO" autocomplete="off"></div>`;
         if (M.tune) return `<div class="tu${s}"><span class="nm">${M.label}</span><button data-k="${k}" data-d="-1">−</button><span class="bar">${'■'.repeat(+C.cfg[k])}${'□'.repeat(4 - +C.cfg[k])}</span><button data-k="${k}" data-d="1">+</button></div>`;
-        if (M.color) { const sw = M.sw || PAL; return `<div class="rc${s}"><span class="nm">${M.label}<br><span class="v">${nameOf(k, C.cfg[k])}</span></span><div class="sw">` + Object.keys(M.v).map(v => sw[v] == null
+        if (M.color) { const sw = M.sw || PAL; return `<div class="rc${s}"><span class="nm">${M.label}<br><span class="v">${nameOf(k, C.cfg[k])}</span></span><div class="sw">` + Object.keys(M.v).sort((a, b) => (sw[b] == null) - (sw[a] == null)).map(v => sw[v] == null
           ? `<button data-k="${k}" data-v="${v}" class="${C.cfg[k] === v ? 'on' : ''}" title="${nameOf(k, v)}" style="background:#ddd;color:#111">${v === 'auto' ? 'A' : '✕'}</button>`
           : `<button data-k="${k}" data-v="${v}" class="${C.cfg[k] === v ? 'on' : ''}" title="${nameOf(k, v)}" style="background:${hex(sw[v])}"></button>`).join('') + '</div></div>'; }
         const ks = Object.keys(M.v).filter(v => okIn(cl, k, v));

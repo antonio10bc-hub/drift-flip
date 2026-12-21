@@ -2,7 +2,7 @@
 import { t } from './i18n.js';
 import { MOB, JOY } from './mobile.js';
 import * as THREE from 'three';
-import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, CLASES, CLS_TAG } from './car.js';
+import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, accentOf, CLASES, CLS_TAG } from './car.js';
 import { makeAudio } from './audio.js';
 import { buildRace, makeRivals, medalTimes, HW as RHW } from './race.js';
 import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js';
@@ -783,7 +783,7 @@ const ugTex = (() => { const N = 32, d = new Uint8Array(N * N * 4);
   const t = new THREE.DataTexture(d, N, N); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 const ugM = new THREE.MeshBasicMaterial({ map: ugTex, color: 0x40e0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
 const UG = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 6).rotateX(-Math.PI / 2), ugM); UG.visible = false; UG.renderOrder = 2; scene.add(UG);
-const FXC = { heat: 0, pop: 0 }, _nc = new THREE.Color(), _hot = new THREE.Color(0xff5a10), _cold = new THREE.Color(0x3a3a44);
+const FXC = { heat: 0, pop: 0, brk: false }, _nc = new THREE.Color(), _nc2 = new THREE.Color(), _hot = new THREE.Color(0xff5a10), _cold = new THREE.Color(0x3a3a44);
 function carFx(dt) {
   const c = CAR.cfg, t = performance.now() / 1000, gar = !garageEl.hidden || GR.on;
   _nc.setHex(CAR.neonHex); let k = 1;
@@ -792,13 +792,16 @@ function carFx(dt) {
   else if (c.neonModo === 'arcoiris') _nc.setHSL((t * .15) % 1, 1, .6);
   else if (c.neonModo === 'combo') { const m = S.combo ? S.combo.mult : 0; if (m) _nc.setHSL((.55 + m * .08) % 1, 1, .6); else k = .55; }   // cada multiplicador, otro color
   else if (c.neonModo === 'trucos') { if ((S.trick && !S.trick.done) || GR.trick || S.grind) _nc.setHex(0xffffff); else k = .7; }
+  else if (c.neonModo === 'derrape') k = S.drifting ? 1 + .25 * Math.sin(t * 9) : .3;
+  else if (c.neonModo === 'freno') { if (FXC.brk) _nc.setHex(0xff2030); else k = .8; }
+  else if (c.neonModo === 'dos') _nc.lerp(_nc2.setHex(accentOf(c)), .5 + .5 * Math.sin(t * 1.8));   // va y viene del color de neón al de acento
   CAR.neonM.color.copy(_nc).multiplyScalar(k);
   const on = c.neon !== 'ninguno' && running && !SEL.on && car.visible; UG.visible = on;
   if (on) {   // el charco se apaga con la altura: en el taller (flotando) luce poco y al aterrizar se enciende
     const gh = groundH(car.position.x, car.position.z, car.position.y + 1), h = car.position.y - gh;
     UG.position.set(car.position.x, gh + .06, car.position.z); UG.rotation.y = car.rotation.y; ugM.color.copy(CAR.neonM.color); ugM.opacity = .9 * clamp(1 - h / 6, 0, 1);
   }
-  const brake = gar ? (K.KeyS || K.Space) && Math.abs(GR.spin) > 4 : (K.KeyS || K.Space) && S.grounded && Math.hypot(S.vx, S.vz) > 6;
+  const brake = gar ? (K.KeyS || K.Space) && Math.abs(GR.spin) > 4 : (K.KeyS || K.Space) && S.grounded && Math.hypot(S.vx, S.vz) > 6; FXC.brk = brake;
   FXC.heat = clamp(FXC.heat + (brake ? dt * 1.6 : -dt * .5), 0, 1); CAR.discM.color.copy(_cold).lerp(_hot, FXC.heat);
   FXC.pop += ((POP_ON ? 1 : 0) - FXC.pop) * Math.min(1, dt * 5); CAR.setPop(FXC.pop);
   CAR.tick(t, dt);
@@ -1759,7 +1762,7 @@ function step(dt) {
   }
   const fl = S.boost > 0 ? (S.boostL ? 5 : 2) : FXK.llama > 1 && thr && spd > 6 ? .7 * (FXK.llama - 1) : 0;   // con MÁS o MUCHO, también al acelerar sin turbo
   if (fl) for (const ex of [exL, exR]) { const p = ex.getWorldPosition(V()), pal = flamePal(CAR.cfg, S.boostL === 1 ? [0xffffff, 0x8ad8f0, 0x3a8af0] : [0xffffff, 0xffe070, 0xff8a20]); for (let i = fxN('llama', fl); i > 0; i--) spawn(pal[Math.random() * 3 | 0], p, V(-fx * 10 + rnd(-1, 1), rnd(0, 1.5), -fz * 10 + rnd(-1, 1)), .18, rnd(.25, .45), { basic: true }); }
-  if (CAR.cfg.estela !== 'no' && (FXK.estela > 1 ? spd > 8 : spd > 18 && (S.drifting || S.grind || !S.grounded))) for (const k of [1, -1]) for (let n = fxN('estela', 1); n > 0; n--) spawn(CAR.cfg.estela === 'neon' ? CAR.neonM.color.getHex() : 0xff3040, toWorld(k * .62, .8, -2.25), V(), .28, .15, { basic: true });   // estelas de luz desde los pilotos
+  if (CAR.cfg.estela !== 'no' && (FXK.estela > 1 ? spd > 8 : spd > 18 && (S.drifting || S.grind || !S.grounded))) for (const k of [1, -1]) for (let n = fxN('estela', 1); n > 0; n--) spawn(CAR.cfg.estela === 'neon' ? CAR.neonM.color.getHex() : CAR.cfg.estela === 'acento' ? accentOf(CAR.cfg) : CAR.cfg.estela === 'arcoiris' ? _nc2.setHSL(simT * .5 % 1, 1, .6).getHex() : 0xff3040, toWorld(k * .62, .8, -2.25), V(), .28, .15, { basic: true });   // estelas de luz desde los pilotos
   classFx(dt, spd, thr, slide);
   if (!S.grounded && !S.grind && (S.trick || S.vflip)) for (const tp of [tipL, tipR]) spawn(S.trick ? 0xf4f4ff : 0x8ad8f0, tp.getWorldPosition(V()), V(), .35, .22, { basic: true });
   if (spd > 26) { const n = (spd - 26) * .12; for (let i = 0; i < n; i++) { const a = rnd(0, TAU), r = rnd(2.5, 6);
