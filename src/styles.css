@@ -31,15 +31,29 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; i
 #load { position: fixed; inset: 0; z-index: 100; background: #243141; display: grid; place-items: center; overflow: hidden; transition: opacity .35s; }
 #load.out { opacity: 0; pointer-events: none; }
 #load > * { grid-area: 1 / 1; }
-#load .lg { width: min(94vw, 152vh); max-height: 86vh; height: auto; object-fit: contain; pointer-events: none; user-select: none; }
-#load .car { --w: min(74vw, 100vh, 960px); width: var(--w); aspect-ratio: 8 / 5; overflow: hidden; animation: ldPop .22s cubic-bezier(.2, .9, .3, 1) infinite; }
+#load .lg { position: relative; isolation: isolate; width: min(94vw, 144vh); aspect-ratio: 1200 / 718; pointer-events: none; user-select: none; animation: ldFloat 2.8s ease-in-out infinite; }
+#load .lg::before { content: ''; position: absolute; inset: -12% -8%; z-index: -1; background: radial-gradient(ellipse at 50% 52%, rgba(120, 215, 255, .28), rgba(90, 175, 230, .09) 48%, transparent 72%); animation: ldGlow 2.4s ease-in-out infinite; }
+#load .lg img { display: block; width: 100%; height: 100%; }
+#load .lg .sh { position: absolute; inset: 0; overflow: hidden; mix-blend-mode: screen; -webkit-mask: url(/icons/logo.webp) 0 0 / 100% 100% no-repeat; mask: url(/icons/logo.webp) 0 0 / 100% 100% no-repeat; }
+#load .lg .sh::before { content: ''; position: absolute; inset: -25% 0; width: 42%; background: linear-gradient(105deg, transparent 0%, rgba(165, 232, 255, .18) 28%, rgba(255, 255, 255, .95) 48%, rgba(255, 255, 255, .95) 52%, rgba(145, 224, 255, .38) 66%, transparent 82%); animation: ldSheen 1.8s cubic-bezier(.4, 0, .2, 1) infinite; }
+#load .lg .sp { position: absolute; width: 14%; aspect-ratio: 1; translate: -50% -50%; mix-blend-mode: screen; background: radial-gradient(circle, #fff 0%, rgba(190, 244, 255, .9) 22%, rgba(110, 215, 255, .42) 45%, transparent 70%); animation: ldSpark 1.3s ease-in-out infinite; }
+#load .lg .sp::before, #load .lg .sp::after { content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+#load .lg .sp::before { width: 135%; height: 7%; background: linear-gradient(90deg, transparent, #ccf4ff 32%, #fff 50%, #ccf4ff 68%, transparent); }
+#load .lg .sp::after { width: 7%; height: 135%; background: linear-gradient(180deg, transparent, #ccf4ff 32%, #fff 50%, #ccf4ff 68%, transparent); }
+#load .lg .sp.a { left: 11.7%; top: 22.5%; }
+#load .lg .sp.b { left: 87.4%; top: 66.7%; animation-delay: -.65s; }
+#load .car { position: relative; z-index: 1; --w: min(74vw, 100vh, 960px); width: var(--w); aspect-ratio: 8 / 5; overflow: hidden; animation: ldPop .22s cubic-bezier(.2, .9, .3, 1) infinite; }
 #load .car i { display: block; width: 2000%; height: 100%; background: url(/icons/coches.webp) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; animation: ldCars 4.4s steps(20) infinite; }
-#load .bar { position: absolute; left: 0; right: 0; bottom: 0; height: max(18px, 3vh); background: var(--ink); }
+#load .bar { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: max(18px, 3vh); background: var(--ink); }
 #load .bar i { display: block; height: 100%; background: #fff; transform: scaleX(0); transform-origin: 0 0; transition: transform .7s cubic-bezier(.2, .7, .3, 1); animation: ldBar 2.5s ease-out; }
+@keyframes ldFloat { 0%, 100% { transform: translateY(0) scale(1) rotate(-.45deg); } 50% { transform: translateY(-1.8%) scale(1.024) rotate(.45deg); } }
+@keyframes ldGlow { 0%, 100% { opacity: .6; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.06); } }
+@keyframes ldSheen { 0% { transform: translateX(-160%) skewX(-18deg); } 60%, 100% { transform: translateX(360%) skewX(-18deg); } }
+@keyframes ldSpark { 0%, 100% { transform: scale(.4); opacity: .2; } 35% { transform: scale(1.28); opacity: 1; } 68% { transform: scale(.72); opacity: .5; } }
 @keyframes ldPop { 0% { transform: translateY(-3%) scale(1.07); } 45%, 100% { transform: none; } }
 @keyframes ldCars { to { transform: translateX(-100%); } }
 @keyframes ldBar { from { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { #load .car { animation: none; } #load .car i { animation-duration: 30s; } }
+@media (prefers-reduced-motion: reduce) { #load .lg, #load .lg::before, #load .lg .sh::before, #load .lg .sp, #load .car { animation: none; } #load .lg .sh, #load .lg .sp { display: none; } #load .car i { animation-duration: 30s; } }
 
 /* ===== HUD base y placas ===== */
 .hud { position: fixed; pointer-events: none; font-family: var(--font); color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
