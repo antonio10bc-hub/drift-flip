@@ -346,6 +346,7 @@ Lo que cuesta no es lo grande que es el mapa, sino lo que se dibuja en cada foto
 5. **Todo detalle nuevo baja con la calidad.** `RND.quality.level` vale 0 (completo), 1 (medio) o 2 (bajo); se prueba con `?calidad=0`, `1` o `2`. Nada que afecte a la conducción depende de ese nivel.
 6. **Presupuesto por vista, a calidad alta:** hasta unas 700 llamadas de dibujo y 1,5 millones de triángulos en la peor vista de la ciudad.
 7. **Los mapas grandes se cargan al entrar** (`import()` en `src/modes.js`) y sueltan su memoria al salir.
+8. **El arranque se mide.** Atributos de vértice de 4 en 4 bytes (nunca 3 sueltos) y consultas de choque con la rejilla (`GB`, `GS`) también al montar el mapa. Si `scripts/check.sh` tarda bastante más que antes en `smoke`, el cambio ha metido un atasco.
 
 ## Lista de comprobación: pieza nueva
 

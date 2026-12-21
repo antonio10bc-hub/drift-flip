@@ -5,11 +5,12 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const FREE = 26, MIN_GAIN = 7;     // m libres que se quieren tras la barra; mejora mínima para tocarla
 const CAR = 1.25, WALL = 266;      // medio ancho del coche con holgura; a partir de aquí manda la pared del borde
 
-export function flowRails({ boxes, surfs, rails, railGeo, groundH, onRoad, keep = [] }) {
+export function flowRails({ boxesNear, surfsNear, rails, railGeo, groundH, onRoad, keep = [] }) {
+  const qB = [], qS = [];
   // ¿qué para al coche en (x, z) a altura y, yendo hacia (dx, dz)? (mismas reglas que blocked() en game.js)
   const stops = (x, z, y, dx, dz, self) => {
-    for (const b of boxes) if (!b.dyn && b.h - y > .6 && !(b.y0 && y + 1.5 < b.y0) && Math.abs(x - b.x) < b.hw + CAR && Math.abs(z - b.z) < b.hd + CAR) return true;
-    for (const s of surfs) {
+    for (const b of boxesNear(x, z, qB)) if (!b.dyn && b.h - y > .6 && !(b.y0 && y + 1.5 < b.y0) && Math.abs(x - b.x) < b.hw + CAR && Math.abs(z - b.z) < b.hd + CAR) return true;
+    for (const s of surfsNear(x, z, qS)) {
       if (s.dyn) continue;
       const ex = x - s.x, ez = z - s.z, u = ex * s.s + ez * s.c, v = ex * s.c - ez * s.s;
       if (u < 0 || u > s.end || Math.abs(v) > s.w / 2 + CAR) continue;

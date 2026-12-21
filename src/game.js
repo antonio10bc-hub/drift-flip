@@ -382,7 +382,9 @@ world.add(dashM);
     if (two) { const P = ringPath(hc, 1, R); for (let s0 = 0; s0 < P.len; s0 += 6) { const q = pathAt(P, s0); part(world, .25, .012, 3, 0xf4f4f0, q.x, .068, q.z, false).rotation.y = q.yaw; } }
   }
 }
-flowRails({ boxes, surfs, rails, railGeo, groundH, onRoad, keep: FIX.letters || [] });   // finales limpios: ninguna barra te suelta contra un muro (src/flow.js)
+GB.reindex(); GS.reindex();   // con la rejilla puesta, las consultas de flowRails no recorren el mapa entero (el mapa aún crece: después se quita)
+flowRails({ boxesNear: (x, z, out) => GB.near(x, z, out), surfsNear: (x, z, out) => GS.near(x, z, out), rails, railGeo, groundH, onRoad, keep: FIX.letters || [] });   // finales limpios: ninguna barra te suelta contra un muro (src/flow.js)
+GB.invalidate(); GS.invalidate();
 buildRails();
 // entorno exterior completo: metrópolis ortogonal en 3 cinturones + montañas vóxel de Chongqing + autopistas con tráfico + 2 puentes atirantados + bahía sur viva
 const HORIZON_CITY = createCityHorizon({ world, BOX, grad, seeded, WORLD, SOUTH_LIMIT });

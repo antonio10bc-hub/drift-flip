@@ -20,24 +20,30 @@ export const ISLANDS = [
     desc: c.desc, stats: (TRACK[c.id].L / 1000).toFixed(1).replace('.', ',') + ' KM · 3 VUELTAS · 4 RIVALES' })).sort((a, b) => east(a) - east(b) || b.lat - a.lat),
 ];
 
-// el globo en sectores que comparten los vértices de la malla gm: cada uno con su eje (dir) y su apertura (ang) para saltarse los que quedan detrás
-function globeSectors(gm, pos, idx, nq, R) {
-  const N = 3, B = Array.from({ length: 6 * N * N }, () => ({ ids: [], dir: new THREE.Vector3() })), v = new THREE.Vector3(), cell = t => Math.min(N - 1, Math.floor((t * .5 + .5) * N));
+// el globo en sectores, cada uno con su malla, su eje (dir) y su apertura (ang) para saltarse los que quedan detrás. slot[q]: [atributo de color, primer vértice]
+// del cuadrado q, para teñir los anillos. (Vértices propios y de 4 en 4 bytes: compartir uno solo grande, o 3 bytes sueltos, atasca el primer dibujo)
+function globeSectors(mat, scale, pos, nor, col, nq, R) {
+  const N = 3, B = Array.from({ length: 6 * N * N }, () => ({ ids: [], dir: new THREE.Vector3() })), v = new THREE.Vector3(), cell = t => Math.min(N - 1, Math.floor((t * .5 + .5) * N)), slot = new Array(nq);
   const at = q => { const o = q * 12; return v.set(pos[o] + pos[o + 6], pos[o + 1] + pos[o + 7], pos[o + 2] + pos[o + 8]).normalize(); };   // centro del cuadrado: media de dos esquinas opuestas
   for (let q = 0; q < nq; q++) {
     at(q); const ax = Math.abs(v.x), ay = Math.abs(v.y), az = Math.abs(v.z), m = Math.max(ax, ay, az), f = m === ax ? 0 : m === ay ? 1 : 2;
     const [a, b, c] = f === 0 ? [v.x, v.y, v.z] : f === 1 ? [v.y, v.x, v.z] : [v.z, v.x, v.y], s = B[(f * 2 + (a > 0 ? 1 : 0)) * N * N + cell(b / m) * N + cell(c / m)];
     s.ids.push(q); s.dir.add(v);
   }
-  return B.filter(s => s.ids.length).map(s => {
-    s.dir.normalize(); let min = 1; const ix = new Uint32Array(s.ids.length * 6);
-    s.ids.forEach((q, i) => { min = Math.min(min, at(q).dot(s.dir)); for (let k = 0; k < 6; k++) ix[i * 6 + k] = idx[q * 6 + k]; });
-    const g = new THREE.BufferGeometry(); for (const k in gm.geometry.attributes) g.setAttribute(k, gm.geometry.attributes[k]);
-    const ang = Math.acos(min), k = 1 / gm.scale.x;
+  const sectors = B.filter(s => s.ids.length).map(s => {
+    s.dir.normalize(); let min = 1; const n = s.ids.length, P = new Int16Array(n * 16), D = new Int8Array(n * 16), C = new Uint8Array(n * 16).fill(255), ix = new Uint32Array(n * 6), colA = new THREE.BufferAttribute(C, 4, true);
+    s.ids.forEach((q, i) => {
+      min = Math.min(min, at(q).dot(s.dir)); slot[q] = [colA, i * 4];
+      for (let k = 0; k < 4; k++) for (let a = 0; a < 3; a++) { const o = (q * 4 + k) * 3 + a, t = (i * 4 + k) * 4 + a; P[t] = pos[o]; D[t] = nor[o]; C[t] = col[o]; }
+      const v0 = i * 4; ix.set([v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3], i * 6);
+    });
+    const g = new THREE.BufferGeometry(), ang = Math.acos(min), k = 1 / scale;
+    g.setAttribute('position', new THREE.BufferAttribute(P, 4)); g.setAttribute('normal', new THREE.BufferAttribute(D, 4, true)); g.setAttribute('color', colA);
     g.setIndex(new THREE.BufferAttribute(ix, 1)); g.boundingSphere = new THREE.Sphere(s.dir.clone().multiplyScalar(R * k), (2 * Math.sin(ang / 2) * R + 6) * k);
-    const m = new THREE.Mesh(g, gm.material); m.scale.copy(gm.scale);
+    const m = new THREE.Mesh(g, mat); m.scale.setScalar(scale);
     return { m, dir: s.dir, ang };
   });
+  return { sectors, slot };
 }
 
 export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }) {
@@ -118,7 +124,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     // una sola malla con solo las caras que se ven (entre dos celdas vecinas no se dibuja nada): ~4 veces menos triángulos que cubos sueltos
     const FACES = [[1, 0, 0, 0, 1, 0, 0, 0, 1], [-1, 0, 0, 0, 0, 1, 0, 1, 0], [0, 1, 0, 0, 0, 1, 1, 0, 0], [0, -1, 0, 1, 0, 0, 0, 0, 1], [0, 0, 1, 1, 0, 0, 0, 1, 0], [0, 0, -1, 0, 1, 0, 1, 0, 0]];   // normal, u, v (u × v = normal)
     let nq = 0; for (const key of cellM.keys()) for (const F of FACES) if (!cellM.has(key + (F[0] * 512 + F[1]) * 512 + F[2])) nq++;
-    const pos = new Int16Array(nq * 12), nor = new Int8Array(nq * 12), col = new Uint8Array(nq * 12), idx = new Uint32Array(nq * 6), vr = new Map();
+    const pos = new Int16Array(nq * 12), nor = new Int8Array(nq * 12), col = new Uint8Array(nq * 12), vr = new Map();
     let q = 0;
     for (const [key, c] of cellM) {
       const i = Math.floor(key / 262144) - 256, j = Math.floor(key / 512) % 512 - 256, k = key % 512 - 256, r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255, q0 = q;
@@ -129,15 +135,12 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
           pos[o] = i * 2 + F[0] + su * F[3] + sv * F[6]; pos[o + 1] = j * 2 + F[1] + su * F[4] + sv * F[7]; pos[o + 2] = k * 2 + F[2] + su * F[5] + sv * F[8];
           nor[o] = F[0] * 127; nor[o + 1] = F[1] * 127; nor[o + 2] = F[2] * 127; col[o] = r; col[o + 1] = g; col[o + 2] = b;
         }
-        const v0 = q * 4; idx.set([v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3], q * 6); q++;
+        q++;
       }
-      vr.set(key, [q0 * 4, (q - q0) * 4]);
+      vr.set(key, [q0, q - q0]);
     }
-    const gg = new THREE.BufferGeometry();
-    gg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gg.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true)); gg.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
-    gg.setIndex(new THREE.BufferAttribute(idx, 1)); gg.computeBoundingSphere();   // (idx: un cuadrado cada 6; sectors lo reparte)
-    const gm = new THREE.Mesh(gg, new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, vertexColors: true })); gm.scale.setScalar(VS / 2); gm.userData.vr = vr;
-    globe.userData.mesh = gm; globe.userData.sectors = globeSectors(gm, pos, idx, nq, GR);
+    const { sectors, slot } = globeSectors(new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, vertexColors: true }), VS / 2, pos, nor, col, nq, GR);
+    globe.userData.sectors = sectors; globe.userData.quads = vr; globe.userData.slot = slot;
     for (const s of globe.userData.sectors) globe.add(s.m);
     // para el ratón: una esfera invisible en vez de recorrer cientos de miles de cubos
     const hitG = new THREE.Mesh(new THREE.SphereGeometry(GR + VS, 32, 16), new THREE.MeshBasicMaterial({ visible: false })); globe.add(hitG); globe.userData.hit = hitG;
@@ -145,15 +148,16 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   const _ca = new THREE.Color(), _cb = new THREE.Color();
   function paintRing(k, stt) {   // 0 reposo · 1 encima · 2 elegido
     const r = rings[k]; if (r.st === stt) return; r.st = stt;
-    const acc = THEME[ISLANDS[k].id][1], gm = globe.userData.mesh, A = gm.geometry.attributes.color, vr = gm.userData.vr;
+    const acc = THEME[ISLANDS[k].id][1], { quads, slot } = globe.userData;
     for (const [key, c, core] of r.cells) {
       _ca.setHex(c); _cb.setHex(acc);
       if (stt === 2) _ca.copy(_cb).lerp(_ca.setHex(0xffffff), core ? .5 : .2); else _ca.lerp(_cb, core ? .75 : stt ? .7 : .4);
-      const [v0, n] = vr.get(key), R8 = _ca.r * 255 | 0, G8 = _ca.g * 255 | 0, B8 = _ca.b * 255 | 0;
-      for (let u = v0; u < v0 + n; u++) { A.array[u * 3] = R8; A.array[u * 3 + 1] = G8; A.array[u * 3 + 2] = B8; }
-      A.addUpdateRange(v0 * 3, n * 3);
+      const [q0, n] = quads.get(key), R8 = _ca.r * 255 | 0, G8 = _ca.g * 255 | 0, B8 = _ca.b * 255 | 0;
+      for (let q = q0; q < q0 + n; q++) {
+        const [A, v0] = slot[q]; for (let u = v0 * 4; u < v0 * 4 + 16; u += 4) { A.array[u] = R8; A.array[u + 1] = G8; A.array[u + 2] = B8; }
+        A.addUpdateRange(v0 * 4, 16); A.needsUpdate = true;
+      }
     }
-    A.needsUpdate = true;
   }
   // ---------- nubes que orbitan (van por encima de los sitios) ----------
   const cloudG = dyn(root);
