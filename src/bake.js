@@ -4,24 +4,25 @@
 import * as THREE from 'three';
 
 const MATS = new Map();   // material fusionado por "clase" (tipo, niebla, cara, transparencia, gradiente): compartido entre todas las fusiones
-function mergedMat(m) {
+// kind: 'rig' para las mallas con huesos (rig.js): un material que se alterna entre mallas con y sin huesos se recompila en cada cambio
+export function mergedMat(m, kind = '') {
   const toon = m.isMeshToonMaterial;
-  const k = [toon ? 't' : 'b', m.fog, m.side, m.transparent, m.opacity, m.depthWrite, toon && m.gradientMap ? m.gradientMap.uuid : ''].join('|');
+  const k = [kind, toon ? 't' : 'b', m.fog, m.side, m.transparent, m.opacity, m.depthWrite, toon && m.gradientMap ? m.gradientMap.uuid : '', m.blending].join('|');
   let o = MATS.get(k);
   if (!o) {
-    const p = { color: 0xffffff, vertexColors: true, fog: m.fog, side: m.side, transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite };
+    const p = { color: 0xffffff, vertexColors: true, fog: m.fog, side: m.side, transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite, blending: m.blending };
     MATS.set(k, o = toon ? new THREE.MeshToonMaterial({ ...p, gradientMap: m.gradientMap }) : new THREE.MeshBasicMaterial(p));
   }
   return o;
 }
 // solo materiales lisos (sin textura, sin desplazamiento de polígono): el color pasa al vértice sin cambiar el aspecto
-const bakeable = m => (m.isMeshToonMaterial || m.isMeshBasicMaterial) && !m.map && !m.vertexColors && !m.polygonOffset && !m.alphaMap;
+export const bakeable = m => (m.isMeshToonMaterial || m.isMeshBasicMaterial) && !m.map && !m.vertexColors && !m.polygonOffset && !m.alphaMap;
 
 const _n = new THREE.Matrix3(), _v = new THREE.Vector3(), _c = new THREE.Color();
 function mergeList(list, toLocal) {   // list: mallas con matrixWorld al día → BufferGeometry en el espacio de toLocal
   let nv = 0, ni = 0;
   for (const o of list) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), col = new Uint8Array(nv * 4), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   const M = new THREE.Matrix4();
   let v0 = 0, i0 = 0;
   for (const o of list) {
@@ -29,15 +30,15 @@ function mergeList(list, toLocal) {   // list: mallas con matrixWorld al día �
     M.multiplyMatrices(toLocal, o.matrixWorld); _n.getNormalMatrix(M); _c.copy(o.material.color);
     for (let i = 0; i < n; i++) {
       _v.fromBufferAttribute(P, i).applyMatrix4(M); pos[(v0 + i) * 3] = _v.x; pos[(v0 + i) * 3 + 1] = _v.y; pos[(v0 + i) * 3 + 2] = _v.z;
-      _v.fromBufferAttribute(N, i).applyMatrix3(_n).normalize(); nor[(v0 + i) * 3] = _v.x; nor[(v0 + i) * 3 + 1] = _v.y; nor[(v0 + i) * 3 + 2] = _v.z;
-      col[(v0 + i) * 3] = _c.r; col[(v0 + i) * 3 + 1] = _c.g; col[(v0 + i) * 3 + 2] = _c.b;
+      _v.fromBufferAttribute(N, i).applyMatrix3(_n).normalize(); const q = (v0 + i) * 4; nor[q] = Math.round(_v.x * 127); nor[q + 1] = Math.round(_v.y * 127); nor[q + 2] = Math.round(_v.z * 127);
+      col[q] = Math.round(_c.r * 255); col[q + 1] = Math.round(_c.g * 255); col[q + 2] = Math.round(_c.b * 255); col[q + 3] = 255;
     }
     if (g.index) { const I = g.index.array; for (let k = 0; k < I.length; k++) idx[i0 + k] = I[k] + v0; i0 += I.length; }
     else { for (let k = 0; k < n; k++) idx[i0 + k] = v0 + k; i0 += n; }
     v0 += n;
   }
   const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); out.setAttribute('color', new THREE.BufferAttribute(col, 4, true));
   out.setIndex(new THREE.BufferAttribute(idx, 1)); out.computeBoundingSphere(); return out;
 }
 

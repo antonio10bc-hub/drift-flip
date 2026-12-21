@@ -2,6 +2,7 @@
 // Módulo 100% determinista (sin Math.random global), sin colisiones, fuera de la ciudad jugable y del océano sur,
 // empaquetado en exactamente 3 InstancedMesh (sólidos + ventanas nocturnas + acentos neón) = 3 draw calls totales.
 import * as THREE from 'three';
+import { instancedZones } from './boxes.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const smooth = t => {
@@ -930,34 +931,15 @@ export function createCityHorizon({
     }
   }
 
-  // ==================== EMPAQUETADO EN 3 INSTANCEDMESH (3 DRAW CALLS) ====================
+  // ==================== EMPAQUETADO: cajas instanciadas por zona (boxes.js) ====================
   function buildInstanced(data, material) {
-    const count = (data.length / 8) | 0;
-    const mesh = new THREE.InstancedMesh(BOX, material, Math.max(1, count));
-    mesh.count = count;
-    mesh.userData.dyn = true;
-    mesh.userData.noMini = true;
-    mesh.frustumCulled = false;
-
-    const M = new THREE.Matrix4();
-    const P = new THREE.Vector3();
-    const Q = new THREE.Quaternion();
-    const S = new THREE.Vector3();
-    const E = new THREE.Euler();
-    const C = new THREE.Color();
-
-    for (let k = 0; k < count; k++) {
+    const g = new THREE.Group(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler();
+    g.userData.dyn = true; g.userData.noMini = true;
+    g.add(...instancedZones((data.length / 8) | 0, (k, M, C) => {
       const o = k * 8;
-      P.set(data[o], data[o + 1], data[o + 2]);
-      S.set(data[o + 3], data[o + 4], data[o + 5]);
-      Q.setFromEuler(E.set(0, data[o + 6], 0));
-      mesh.setMatrixAt(k, M.compose(P, Q, S));
-      mesh.setColorAt(k, C.setHex(data[o + 7]));
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    group.add(mesh);
-    return mesh;
+      M.compose(P.set(data[o], data[o + 1], data[o + 2]), Q.setFromEuler(E.set(0, data[o + 6], 0)), S.set(data[o + 3], data[o + 4], data[o + 5])); C.setHex(data[o + 7]);
+    }, BOX, material));
+    group.add(g); return g;
   }
 
   const solidMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, fog: true });

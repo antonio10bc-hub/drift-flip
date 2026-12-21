@@ -10,6 +10,7 @@ import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js'
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js';
 import { makeSelector, ISLANDS } from './selector.js';
 import { bake } from './bake.js';
+import { rig } from './rig.js';
 import { occScan, occGrid } from './cam-occ.js';
 import { createDebris, createMega, partsOfGroup, partOfEntry } from './destroy.js';
 import { makeLocuras2 } from './locuras2.js';
@@ -60,7 +61,7 @@ for (let y = 0; y < TN; y++) for (let x = 0; x < TN; x++) {
 const gtex = new THREE.DataTexture(td, TN, TN); gtex.wrapS = gtex.wrapT = THREE.RepeatWrapping;
 gtex.magFilter = THREE.NearestFilter; gtex.minFilter = THREE.NearestMipmapNearestFilter; gtex.generateMipmaps = true; gtex.repeat.set(56, 56); gtex.needsUpdate = true;
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(2240, 2240), new THREE.MeshToonMaterial({ map: gtex, gradientMap: grad }));
-ground.rotation.x = -Math.PI / 2; scene.add(ground);
+ground.rotation.x = -Math.PI / 2; ground.renderOrder = -6; scene.add(ground);   // primero el suelo y encima sus capas (boxes.js)
 let world = new THREE.Group(); scene.add(world);
 const cityWorld = world;
 
@@ -253,7 +254,7 @@ function buildRails() {   // se construyen al final para que los postes bajen ha
       } else if (ph > .15 && !r.np && !(r.hub && (Math.round((s - .3) / 4) % 3 || hd < r.hub.r + 6)) && !(world === cityWorld && onRoad(p.x, p.z))) part(world, .16, ph, .16, 0x4a4a56, p.x, gh + ph / 2, p.z);
       if (inBoost(s + 2)) continue;   // en tramos de nitro azul eléctrico no tapamos las rayas con franjas negras
       _rQ.setFromEuler(_rE.set(-Math.atan(p.dh), Math.atan2(p.dx, p.dz), 0)); _rP.set(0, 0, 2).applyQuaternion(_rQ).add(_rS.set(p.x, p.h + .01, p.z));   // franjas negras de aviso
-      const e = { m: new THREE.Matrix4().compose(_rP, _rQ, _rS.set(.28, .27, .5)), i: bands.length, s0: s + 1.75, s1: s + 2.25, band: true }; bands.push(e); r.vis.push(e);
+      const e = { m: new THREE.Matrix4().compose(_rP, _rQ, _rS.set(.31, .31, .5)), i: bands.length, s0: s + 1.75, s1: s + 2.25, band: true }; bands.push(e); r.vis.push(e);
     }
   }
   if (!tubes.length && !boostCores.length) return;
@@ -433,7 +434,7 @@ const PARKED = (() => {
       const C = makeCar(part, { persist: false }); C.setClase(a.cls); if (k) C.random();   // la primera plaza: el coche de serie de la clase
       const g = C.car, yaw = a.rho + (k % 2 ? -1 : 1) * Math.PI / 2; g.position.set(x, 0, z); g.rotation.y = yaw; g.userData.dyn = true; world.add(g);
       const along = Math.abs(Math.sin(yaw)) > .7071, box = { x, z, hw: along ? 2.3 : 1.05, hd: along ? 1.05 : 2.3, h: 1.45, floor: true };
-      boxes.push(box); out.push({ C, g, x, z, yaw, box, fly: null, t: 0 });
+      boxes.push(box); out.push({ C, cls: a.cls, g, x, z, yaw, box, fly: null, t: 0 });
     });
   }
   Math.random = keep; return out;
@@ -1464,7 +1465,7 @@ const CWALL = (() => {
   const stadiumMasts = [];
   // en sentido horario visto desde arriba (oeste → norte → este) la izquierda (-dz, dx) mira hacia fuera: el coche va a la derecha (off < 0)
   for (let i = 0; i < cl.length; i += 2) {
-    const p = cl[i], yaw = Math.atan2(p.dx, p.dz), x = p.x - p.dz * .1, z = p.z + p.dx * .1, red = (i >> 2) % 2, eps = red ? .015 : 0;
+    const p = cl[i], yaw = Math.atan2(p.dx, p.dz), x = p.x - p.dz * .1, z = p.z + p.dx * .1, red = (i >> 2) % 2, eps = red ? .06 : 0;
     const o = part(world, .8 + eps, 5, 2.15, red ? 0xd83a4a : 0xf4f4e8, x, 2.5, z, false); o.rotation.y = yaw;
     const h = part(world, .89 + eps, 5.09, 2.24, 0, x, 2.5, z, false, HULL); h.rotation.y = yaw;
     const b = part(world, .92 + eps, .55, 2.18, 0x585c6a, x, .28, z, false); b.rotation.y = yaw;     // zócalo de hormigón
@@ -2945,7 +2946,14 @@ reindex();
 bake(cityWorld, { geo: BOX, chunk: 160 });
 // lo que se mueve de una pieza (conos, carteles, rampas hidráulicas, jefe y sus patas, grúa) también se fusiona, pero dentro de su grupo
 Math.random = RAND;   // mundo terminado: a partir de aquí (chispas, sonidos, tráfico...) vuelve el azar normal
-for (const g of [...cones.map(c => c.g), ...EX.signs.map(s => s.g), ...EX.pops.map(p => p.g), BOSS.g, ...BOSS.legs.map(L => L.lg), ...(CRANE ? [CRANE.head] : [])]) bake(g, { geo: BOX });
+for (const g of [...cones.map(c => c.g), ...EX.signs.map(s => s.g), ...EX.pops.map(p => p.g), ...(CRANE ? [CRANE.head] : [])]) bake(g, { geo: BOX });
+// y lo que son muchas piezas móviles, en unas pocas mallas con sus grupos como huesos (rig.js): el bicho, los coches aparcados (una por aparcamiento),
+// todo el tráfico y los postes de los carteles (el panel, con su textura, va aparte)
+rig([BOSS.g], { margin: 6 });
+for (const cls of new Set(PARKED.map(P => P.cls))) rig(PARKED.filter(P => P.cls === cls).map(P => P.g), { parent: cityWorld, margin: 40 });
+TRAFFIC.fuse(cityWorld);
+for (const s of EX.signs) for (const o of s.g.children) if (o.material.map) o.userData.noRig = true;
+rig(EX.signs.map(s => s.g), { parent: cityWorld, margin: Infinity });
 
 const MODES = createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini });
 MEGA = createMega({ scene, BOX, grad, HULL, boxes, GB, D: DEB, getStat: () => MODES.active().stat,
