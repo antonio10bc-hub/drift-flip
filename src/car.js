@@ -721,7 +721,7 @@ export const FACTORY = [
 const okIn = (cl, k, v) => { const l = (CLASES[cl] || CLASES.deportivo).p[k]; return !l || l.includes(v); };
 const misfit = (cl, c) => Object.keys(CLASES[cl].p).filter(k => !okIn(cl, k, c[k])).length;
 const nearest = c => CLS_KEYS.reduce((b, cl) => misfit(cl, c) < misfit(b, c) ? cl : b, 'deportivo');   // la clase que obliga a cambiar menos piezas
-function inClass(c, cl) { c.clase = cl; for (const [k, l] of Object.entries(CLASES[cl].p)) if (l && !l.includes(c[k])) c[k] = l[0]; return c; }   // ajusta lo que no encaje a la pieza de serie de la clase
+function inClass(c, cl) { c.clase = cl; for (const k of ORDER) if (c[k] === undefined) c[k] = DEFAULT[k]; for (const [k, l] of Object.entries(CLASES[cl].p)) if (l && !l.includes(c[k])) c[k] = l[0]; return c; }   // y nada vacío: lo que falte, lo de serie   // ajusta lo que no encaje a la pieza de serie de la clase
 DEFAULT.clase = 'deportivo';
 const nameOf = (k, v) => (MODULES[k].n && MODULES[k].n[v]) || String(v).toUpperCase();
 export const partName = nameOf;   // nombre visible de una pieza (modo creador)
@@ -996,7 +996,7 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
       c[k] = Math.random() < keep ? base[k] : ks[Math.random() * ks.length | 0];
     }
     if (c.altura === 'monster' && c.clase !== 'truck' && Math.random() < .7 && okIn(c.clase, 'altura', 'rally')) c.altura = 'rally';
-    if (Math.random() < .6) { const k = (st.vinilo ? ['serLado', 'serCapo', 'serTecho', 'dorsal'] : ['vinilo', 'serLado', 'serCapo', 'serTecho', 'dorsal'])[Math.random() * (st.vinilo ? 4 : 5) | 0], ks = vals(k).slice(1).filter(v => !lockOf(k, v, pr)); c[k] = ks[Math.random() * ks.length | 0]; }
+    if (Math.random() < .6) { const k = (st.vinilo ? ['serLado', 'serCapo', 'serTecho', 'dorsal'] : ['vinilo', 'serLado', 'serCapo', 'serTecho', 'dorsal'])[Math.random() * (st.vinilo ? 4 : 5) | 0], ks = vals(k).slice(1).filter(v => !lockOf(k, v, pr)); const j = Math.random() * ks.length | 0; if (ks.length) c[k] = ks[j]; }   // en las rarezas solo hay «ninguna»: nada que sortear (antes quedaba vacía y el coche reventaba al pasar a otra clase, p. ej. un rival en una copa); el sorteo se gasta igual, para no mover el azar de lo que viene después
     cfg = c; build(); return stName;
   }
   function peek(k, dir) { const ks = vals(k), pr = progress(); let i = ks.indexOf(cfg[k]); for (let n = 0; n < ks.length; n++) { i = (i + dir + ks.length) % ks.length; if (!lockOf(k, ks[i], pr)) break; } return ks[i]; }
