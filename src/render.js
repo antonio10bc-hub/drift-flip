@@ -166,6 +166,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     u.uTime.value = t;
     sky.material.uniforms.uTime.value = t;
     if (u.uFish.value > 0) { u.uAsp.value = camera.aspect; u.uFishA.value = Math.min(1.45, Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.hypot(camera.aspect, 1))); }
+    for (const o of scene.children) o.matrixWorldAutoUpdate = o.visible;   // los mapas escondidos no recalculan matrices
     gl.setRenderTarget(target); gl.render(scene, camera);
     if (u.uWet.value > .01) {
       u.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); u.uInv.value.copy(u.uVP.value).invert(); u.uCam.value.setFromMatrixPosition(camera.matrixWorld);

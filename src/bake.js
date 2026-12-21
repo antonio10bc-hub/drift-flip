@@ -16,7 +16,8 @@ export function mergedMat(m, kind = '') {
   return o;
 }
 // solo materiales lisos (sin textura, sin desplazamiento de polígono): el color pasa al vértice sin cambiar el aspecto
-export const bakeable = m => (m.isMeshToonMaterial || m.isMeshBasicMaterial) && !m.map && !m.vertexColors && !m.polygonOffset && !m.alphaMap;
+export const plain = m => (m.isMeshToonMaterial || m.isMeshBasicMaterial) && !m.map && !m.polygonOffset && !m.alphaMap;
+const bakeable = m => plain(m) && !m.vertexColors;
 
 const _n = new THREE.Matrix3(), _v = new THREE.Vector3(), _c = new THREE.Color();
 function mergeList(list, toLocal) {   // list: mallas con matrixWorld al día → BufferGeometry en el espacio de toLocal
