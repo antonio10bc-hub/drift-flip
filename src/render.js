@@ -13,6 +13,7 @@ const LOOK0 = {
   sky: [[.75, .9, .96], [.35, .72, .94], [.11, .31, .77], [1, .96, .8], [1, .85, .5]], sunDir: [-.45, .38, .8],
   head: [0xfff0d0, 0], lamp: 0,
   night: 0, cloud: .42, storm: 0, haze: .05, fogAmt: 0, cityGlow: [.6, .75, .9], moonDir: [.35, .52, -.78], flash: 0,
+  gloss: 0, bow: 0,   // gloss: brillo del suelo sin estar mojado (no toca el agarre) · bow: arcoíris
 };
 const skyOf = (h, m, t, s) => [h, m, t, s, s];
 
@@ -37,14 +38,18 @@ export const LOOKS = [
   ['HORA AZUL', { sun: [0x7080e0, 1.1, -140, 30, 40], rim: [0xff7050, .65], hemi: [0x7080d8, 0x2a2468, 1.55], fog: [0x2a3270, 100, 560], sat: 1.12, con: .28, lift: .03, bloom: .35, win: 1, sh: [.82, .88, 1.2], hi: [1.08, 1, .95],
     head: [0xf4f2ff, 2.2], lamp: 1,
     sky: skyOf([.38, .36, .7], [.16, .18, .5], [.04, .05, .22], [.9, .8, .9]), sunDir: [-.85, .04, .5],
-    night: .72, cloud: .48, storm: 0, haze: 0, fogAmt: .05, cityGlow: [.55, .36, .78], moonDir: [.45, .34, -.82] }],
+    gloss: .14, night: .72, cloud: .48, storm: 0, haze: 0, fogAmt: .05, cityGlow: [.55, .36, .78], moonDir: [.45, .34, -.82] }],
   ['NOCHE NEÓN', { sun: [0x8a80d0, .8, 60, 120, -40], rim: [0xff40c0, .8], hemi: [0x6a6aa8, 0x2c2448, 1.6], fog: [0x1c1a34, 80, 520], head: [0xe8eeff, 2.5], lamp: 1, lift: .02, sat: 1.25, bloom: .45, con: .2, sh: [.86, .85, 1.1], hi: [1.08, 1, .96], vig2: .17, win: 1,
     sky: skyOf([.16, .13, .26], [.06, .05, .15], [.01, .01, .05], [.9, .92, 1]), sunDir: [.3, .5, -.8],
-    night: 1.0, cloud: .32, storm: 0, haze: 0, fogAmt: .04, cityGlow: [.62, .22, .68], moonDir: [.3, .5, -.8] }],
+    night: 1.0, cloud: .32, storm: 0, haze: 0, fogAmt: .04, gloss: .3, cityGlow: [.62, .22, .68], moonDir: [.3, .5, -.8] }],
   ['NOCTURNO LLUVIA', { sun: [0x8090c0, .7, 60, 120, -40], rim: [0xffb060, .7], hemi: [0x5a6c90, 0x242838, 1.55], fog: [0x2a3646, 70, 440], head: [0xffe8c0, 2.5], lamp: 1, lift: .02, sat: .95, con: .22, bloom: .4, wet: 1, rain: 1, win: 1,
     sh: [.8, .88, 1.12], hi: [1.1, 1, .88], vig2: .12, sky: skyOf([.22, .28, .36], [.12, .16, .22], [.04, .05, .08], [.5, .55, .6]), sunDir: [.3, .5, -.8],
     night: 1.0, cloud: .95, storm: .95, haze: 0, fogAmt: .3, cityGlow: [.35, .42, .58], moonDir: [.3, .5, -.8] }],
 ].map(([n, o]) => [n, { ...LOOK0, ...o }]);
+
+// lluvia de tarde: solo sale en el ciclo dinámico (no es un estilo de la lista)
+const DAY_RAIN = { ...LOOK0, sun: [0xd8e4f0, 1.25, -60, 120, 80], rim: [0x9ab8e0, .35], hemi: [0xc8d6e6, 0x5a5a88, 1.45], fog: [0x9fb2c2, 70, 460], head: [0xfff0d0, 1.1], lamp: .5, sat: .98, con: .16, lift: .02, bloom: .22, wet: 1, rain: .85,
+  sh: [.86, .92, 1.1], hi: [1.02, 1.02, 1], sky: skyOf([.66, .74, .8], [.48, .57, .66], [.34, .42, .53], [.86, .9, .94]), night: .1, cloud: .9, storm: .5, fogAmt: .22, cityGlow: [.6, .68, .76] };
 
 export const NLOOK = LOOKS.length;
 export const DEF_LOOK = 0;
@@ -65,11 +70,13 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       tDiffuse: F(target.texture), tDepth: F(target.depthTexture), uTex: F(new THREE.Vector2(1, 1)), uNear: F(.3), uFar: F(2000), uInk: F(new THREE.Color(INK)),
       uSat: F(1.06), uVig: F(.28), uVig2: F(0), uCon: F(.18), uLift: F(0), uBloom: F(.07), uInkA: F(.85), uInkW: F(1),
       uTime: F(0), uWet: F(0), uRain: F(0), uInkFar: F(1), uSh: V3(.9, .92, 1.06), uHi: V3(1.03, 1.01, .98),
+      uInv: F(new THREE.Matrix4()), uVP: F(new THREE.Matrix4()), uCam: V3(0, 0, 0), uSkyA: V3(.5, .6, .7), uSkyB: V3(.2, .3, .5), uSteps: F(16), uSea: F(-1e6),
       uFish: F(0), uFishA: F(1), uAsp: F(1), uDof: F(0), uFocus: F(.1),
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
     fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 uTex; uniform float uNear, uFar, uSat, uVig, uVig2; uniform vec3 uInk; varying vec2 vUv;
     uniform float uCon, uLift, uBloom, uInkA, uInkW, uTime, uWet, uRain, uInkFar, uFish, uFishA, uAsp, uDof, uFocus; uniform vec3 uSh, uHi;
+    uniform mat4 uInv, uVP; uniform vec3 uCam, uSkyA, uSkyB; uniform float uSteps, uSea;
     vec2 U;   // coordenada de lectura (deformada por el ojo de pez)
     float iz(vec2 o){ float z = texture2D(tDepth, U + o * uTex).r * 2. - 1.; return ((uFar + uNear) - z * (uFar - uNear)) / (2. * uFar * uNear); }
     vec3 hot(vec2 o){ vec3 c = texture2D(tDiffuse, U + o * uTex).rgb; float mx = max(c.r, max(c.g, c.b)), ch = mx - min(c.r, min(c.g, c.b));
@@ -77,6 +84,38 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       float z = iz(o);
       return c * smoothstep(.55, .95, mx) * smoothstep(.25, .6, ch) * step(.0025, z) * (.4 + .6 * smoothstep(1. / 260., 1. / 90., z)); }
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+    // suelo mojado: posición del mundo desde la profundidad
+    vec3 wpos(vec2 uv){ vec4 q = uInv * vec4(vec3(uv, texture2D(tDepth, uv).r) * 2. - 1., 1.); return q.xyz / q.w; }
+    float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
+    vec3 wetGround(vec3 c, float w){
+      vec3 p = wpos(U), dx1 = wpos(U + vec2(uTex.x, 0.)) - p, dx2 = p - wpos(U - vec2(uTex.x, 0.)), dy1 = wpos(U + vec2(0., uTex.y)) - p, dy2 = p - wpos(U - vec2(0., uTex.y));
+      vec3 n = normalize(cross(dot(dx1, dx1) < dot(dx2, dx2) ? dx1 : dx2, dot(dy1, dy1) < dot(dy2, dy2) ? dy1 : dy2)); if (n.y < 0.) n = -n;
+      float dist = 1. / w, fade = 1. - smoothstep(70., 150., dist), up = smoothstep(.93, .985, n.y) * fade; if (up < .01 || (p.z < uSea && p.y < .4)) return c;   // el mar ya tiene su agua
+      // charcos en bloques de 20 cm: crecen con la lluvia y se secan de fuera adentro
+      vec2 b = floor(p.xz * 5.) / 5.; float nz = vn(b * .13 + 3.) * .62 + vn(b * .41) * .38, th = mix(.95, .53, uWet), pud = smoothstep(th, th + .03, nz);
+      vec3 N = vec3(0., 1., 0.), V = normalize(p - uCam);
+      if (uRain > .01 && dist < 45.) {   // ondas de las gotas en el charco
+        vec2 g = p.xz * 1.25, id = floor(g), f = fract(g) - .5; float tt = uTime * 1.4 + h(id) * 9., k = fract(tt); vec2 o = (vec2(h(id + floor(tt)), h(id + floor(tt) + 5.)) - .5) * .4;
+        float r = length(f - o), wv = sin((r - k * .5) * 60.) * smoothstep(.09, .0, abs(r - k * .5)) * (1. - k); N.xz += normalize(f - o + 1e-4) * wv * .13 * uRain; }
+      N.xz += (vec2(vn(p.xz * 2.2 + uTime * .6), vn(p.xz * 2.2 - uTime * .5 + 9.)) - .5) * .022;
+      vec3 R = reflect(V, normalize(N)); R.y = max(R.y, .015); R = normalize(R);
+      vec3 rc = mix(uSkyA, uSkyB, smoothstep(0., .55, R.y)); float t = .35, hit = 0., pt = 0.; vec2 uvh = vec2(0.);
+      float gr = uSteps > 12. ? 1.38 : 1.8;
+      for (int i = 0; i < 16; i++) { if (float(i) >= uSteps) break;
+        vec4 q = uVP * vec4(p + R * t, 1.); if (q.w <= 0.) break; vec2 s = q.xy / q.w * .5 + .5; if (s.x < 0. || s.x > 1. || s.y < 0. || s.y > 1.) break;
+        float z = texture2D(tDepth, s).r * 2. - 1., sd = 2. * uFar * uNear / ((uFar + uNear) - z * (uFar - uNear)), df = q.w - sd;
+        if (df > .02 && df < (t - pt) * 1.6 + .3 && sd > dist * .97) {   // lo que está delante del punto (tu coche) no se refleja ahí
+          hit = 1.; uvh = s; break; }
+        pt = t; t *= gr; }
+      if (hit > .5) { float a = pt, d = t; for (int i = 0; i < 4; i++) { float m = (a + d) * .5; vec4 q = uVP * vec4(p + R * m, 1.); vec2 s = q.xy / q.w * .5 + .5;
+          float z = texture2D(tDepth, s).r * 2. - 1.; if (q.w > 2. * uFar * uNear / ((uFar + uNear) - z * (uFar - uNear))) { d = m; uvh = s; } else a = m; }
+        vec2 e = smoothstep(vec2(0.), vec2(.08), uvh) * smoothstep(vec2(0.), vec2(.08), 1. - uvh); vec3 hc = texture2D(tDiffuse, uvh).rgb;
+        if (pud < .99) { vec3 bl = hc; for (int i = 1; i <= 4; i++) { float o = float(i * i) * 1.6 * uTex.y; bl += texture2D(tDiffuse, uvh + vec2(0., o)).rgb + texture2D(tDiffuse, uvh - vec2(0., o)).rgb; } hc = mix(bl / 9., hc, pud); }   // fuera del charco, reflejo corrido en vertical
+        rc = mix(rc, hc, e.x * e.y); }
+      float fz = pow(1. - max(dot(-V, vec3(0., 1., 0.)), 0.), 3.), lum = max(rc.r, max(rc.g, rc.b));
+      float kP = mix(.32, .88, fz), kD = mix(.05, .3, fz) + .5 * smoothstep(.2, .7, lum - min(rc.r, min(rc.g, rc.b)) * .6) * fz;
+      vec3 wetc = c * mix(1., .74, uWet);
+      return mix(c, mix(wetc, rc * mix(vec3(1.), vec3(.86, .93, 1.), .6), mix(kD, kP, pud) * min(1., uWet * 1.25)), up); }
     void main(){ U = vUv; float fr = 0.;
       if (uFish > 0.) {   // ojo de pez equidistante: el radio de salida es el ángulo; se lee de la imagen recta en tan(ángulo)
         vec2 d = (vUv - .5) * vec2(uAsp, 1.); float R = length(vec2(uAsp, 1.)) * .5, r = length(d) / R; fr = r;
@@ -91,12 +130,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
             float zq = texture2D(tDepth, q).r * 2. - 1., wq = ((uFar + uNear) - zq * (uFar - uNear)) / (2. * uFar * uNear), cq = clamp(abs(1. - wq / uFocus) * 1.4, 0., 1.);
             float wt = clamp(cq * uDof - rr + 1., 0., 1.); acc += texture2D(tDiffuse, q).rgb * wt; ws += wt; }
           c = acc / ws; } }
-      if (uWet > 0.) {
-        float gy = iz(vec2(0., 1.)) - iz(vec2(0., -1.)), fl = smoothstep(.004, .012, -gy / w) * step(.0025, w) * (1. - smoothstep(.2, .5, dot(c, vec3(.299,.587,.114))));
-        if (fl > .001) {
-          vec3 r = vec3(0.); for (int i = 1; i <= 12; i++) { vec3 s = texture2D(tDiffuse, vUv + vec2((h(vec2(float(i), P.y)) - .5) * 1.5, float(i) * 2.5) * uTex).rgb;
-            r += s * smoothstep(.5, .9, max(s.r, max(s.g, s.b))) * (1. - float(i) / 13.); }
-          c += r * .16 * uWet * fl + vec3(.02, .03, .05) * uWet * fl; } }
+      if (uWet > .01 && w > 1. / 150.) c = wetGround(c, w);
       vec3 s0 = hot(vec2(0.)); float self = smoothstep(0., .35, max(s0.r, max(s0.g, s0.b)));
       if (uBloom > .001) {
         vec3 b = (hot(vec2(1.,0.)) + hot(vec2(-1.,0.)) + hot(vec2(0.,1.)) + hot(vec2(0.,-1.))) * .5 + (hot(vec2(1.,1.)) + hot(vec2(-1.,1.)) + hot(vec2(1.,-1.)) + hot(vec2(-1.,-1.))) * .3
@@ -109,8 +143,6 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       c *= mix(uSh, uHi, smoothstep(.15, .8, l));
       c = uLift + c * (1. - uLift);
       c = mix(c, uInk, e * uInkA);
-      if (uRain > 0.) { float col = floor((P.x + P.y * .22) / 3.), s = h(vec2(col, floor((P.y + uTime * 520. + h(vec2(col, 7.)) * 900.) / 16.)));
-        c = mix(c, vec3(.72, .8, .92), step(.988, s) * .35 * uRain); }
       vec2 d = vUv - .5; c *= 1. - (uVig + uVig2) * smoothstep(.28, .75, dot(d, d) * 2.2); c *= 1. - uFish * .55 * smoothstep(.82, 1.02, fr); gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }`,
     depthTest: false, depthWrite: false,
   });
@@ -121,6 +153,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
 
   const IS_TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   let LINES = IS_TOUCH ? 480 : 720;
+  post.uniforms.uSteps.value = IS_TOUCH ? 8 : 16;   // pasos del reflejo del suelo mojado
   const SUN_DIR = new THREE.Vector3(-.45, .38, .8).normalize();
   const HORIZON = new THREE.Color(0xbfe6f4);
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(HORIZON, 150, 700);
@@ -133,6 +166,10 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     sky.material.uniforms.uTime.value = t;
     if (u.uFish.value > 0) { u.uAsp.value = camera.aspect; u.uFishA.value = Math.min(1.45, Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.hypot(camera.aspect, 1))); }
     gl.setRenderTarget(target); gl.render(scene, camera);
+    if (u.uWet.value > .01) {
+      u.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); u.uInv.value.copy(u.uVP.value).invert(); u.uCam.value.setFromMatrixPosition(camera.matrixWorld);
+      u.uSkyA.value.copy(sky.material.uniforms.uHor.value); u.uSkyB.value.copy(sky.material.uniforms.uMid.value);
+    }
     quad.material = post; gl.setRenderTarget(graded); gl.render(postScene, postCam);
     quad.material = blit; gl.setRenderTarget(null); gl.render(postScene, postCam);
   }
@@ -177,11 +214,11 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       uMoon: { value: new THREE.Vector3(.35, .52, -.78).normalize() },
       uHor: V3(.75, .9, .96), uMid: V3(.35, .72, .94), uTop: V3(.11, .31, .77),
       uDisc: V3(1, .96, .8), uGlow: V3(1, .85, .5), uCityGlow: V3(.6, .75, .9),
-      uTime: F(0), uNight: F(0), uCloud: F(.42), uStorm: F(0), uHaze: F(.05), uFogAmt: F(0), uFlash: F(0),
+      uTime: F(0), uNight: F(0), uCloud: F(.42), uStorm: F(0), uHaze: F(.05), uFogAmt: F(0), uFlash: F(0), uBow: F(0), uBolt: F(new THREE.Vector2()),
     },
     vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: `uniform vec3 uSun, uMoon, uHor, uMid, uTop, uDisc, uGlow, uCityGlow;
-    uniform float uTime, uNight, uCloud, uStorm, uHaze, uFogAmt, uFlash;
+    uniform float uTime, uNight, uCloud, uStorm, uHaze, uFogAmt, uFlash, uBow; uniform vec2 uBolt;
     varying vec3 vD;
 
     float hash2(vec2 p) {
@@ -253,7 +290,18 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
                  + pow(max(sunCos, 0.0001), 200.0) * 0.52 * (1.0 - uHaze * 0.5);
       c += uGlow * halo * sunVis;
       float disc = smoothstep(0.9972 - uHaze * 0.003, 0.9986, sunCos);
+      float ring = step(0.9955, sunCos) * 0.16 + step(0.9915, sunCos) * 0.10;   // dos aros planos alrededor del disco
+      c += uGlow * ring * sunVis * (1.0 - uHaze);
       c = mix(c, uDisc, disc * sunVis * (1.0 - uHaze * 0.35));
+
+      if (uBow > 0.01) {   // arcoíris de franjas planas, a 42 grados del punto opuesto al sol
+        float bk = (degrees(acos(clamp(-sunCos, -1.0, 1.0))) - 37.0) / 6.5;
+        if (bk > 0.0 && bk < 1.0) {
+          float bi = floor(bk * 6.0);
+          vec3 bc = bi < 1.0 ? vec3(0.62, 0.42, 0.95) : bi < 2.0 ? vec3(0.32, 0.62, 1.0) : bi < 3.0 ? vec3(0.38, 0.88, 0.62) : bi < 4.0 ? vec3(1.0, 0.92, 0.42) : bi < 5.0 ? vec3(1.0, 0.66, 0.34) : vec3(1.0, 0.42, 0.48);
+          c = mix(c, bc, 0.46 * uBow * (1.0 - uNight) * smoothstep(0.0, 0.10, d.y));
+        }
+      }
 
       // 3. Cielo nocturno: nebulosa Vía Láctea, estrellas en cubo sin distorsión polar y luna
       float moonCos = dot(d, uMoon);
@@ -282,27 +330,34 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
           else { cUv = d.xy / ad.z; fId = d.z > 0.0 ? 5.0 : 6.0; }
           vec3 st = starLayer(cUv, 58.0, fId * 17.3, 0.935, uTime) * 1.15
                   + starLayer(cUv, 118.0, fId * 37.9 + 5.1, 0.955, uTime) * 0.65;
-          c += st * starMask * (1.0 - smoothstep(0.992, 0.9985, moonCos));
+          c += st * starMask * (1.0 - smoothstep(0.975, 0.99, moonCos));
         }
 
         float moonUp = smoothstep(-0.06, 0.06, uMoon.y);
         float mVis = nVis * moonUp * (1.0 - uFogAmt * 0.9);
         if (mVis > 0.01) {
-          vec3 mHaloCol = vec3(0.56, 0.74, 0.98);
-          float mHalo = (pow(max(moonCos, 0.0001), 16.0) * 0.22 + pow(max(moonCos, 0.0001), 140.0) * 0.50)
-                      * mVis * (1.0 - uStorm * 0.65);
-          c += mHaloCol * mHalo;
-          if (moonCos > 0.994) {
-            vec3 mRef = abs(uMoon.y) < 0.98 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-            vec3 mRight = normalize(cross(mRef, uMoon));
-            vec3 mOrtho = cross(uMoon, mRight);
-            vec2 mp = vec2(dot(d, mRight), dot(d, mOrtho)) / 0.048;
-            float mDisc = 1.0 - smoothstep(0.82, 1.0, dot(mp, mp));
-            if (mDisc > 0.001) {
-              float maria = 0.85 + 0.15 * smoothstep(0.32, 0.72, vnoise(mp * 3.6 + 2.1));
-              float phase = smoothstep(-0.26, 0.38, mp.x * 0.85 + mp.y * 0.28 + 0.30);
-              vec3 mCol = mix(uTop * 1.4 + vec3(0.10, 0.13, 0.24), vec3(0.94, 0.96, 1.0) * maria, phase);
-              c = mix(c, mCol, mDisc * mVis * (1.0 - uStorm * 0.75));
+          vec3 mRight = normalize(cross(abs(uMoon.y) < 0.98 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), uMoon)), mOrtho = cross(uMoon, mRight);
+          vec2 mp = vec2(dot(d, mRight), dot(d, mOrtho)) / 0.108;   // grande: unos 12 grados
+          float front = step(0.0, moonCos), mr = length(mp);
+          // halo: resplandor suave y tres aros planos que se apagan hacia fuera
+          float mHalo = pow(max(moonCos, 0.0001), 10.0) * 0.16 + pow(max(moonCos, 0.0001), 60.0) * 0.26
+                      + (step(mr, 1.32) * 0.10 + step(mr, 1.8) * 0.06 + step(mr, 2.5) * 0.035) * front;
+          c += vec3(0.50, 0.66, 1.0) * mHalo * mVis * (1.0 - uStorm * 0.65);
+          if (front > 0.5 && mr < 1.12) {   // disco de voxels: rejilla de 17, tonos planos, cráteres con borde y sombra en escalones
+            vec2 cell = mp * 8.5, q = (floor(cell) + 0.5) / 8.5;
+            if (dot(q, q) < 1.0) {
+              float tone = 1.0;
+              for (int i = 0; i < 6; i++) {
+                vec3 cr = i == 0 ? vec3(-0.30, 0.34, 0.27) : i == 1 ? vec3(0.34, 0.06, 0.21) : i == 2 ? vec3(-0.06, -0.38, 0.24) : i == 3 ? vec3(0.42, 0.56, 0.13) : i == 4 ? vec3(-0.62, -0.12, 0.14) : vec3(0.42, -0.50, 0.13);
+                float cd = length(q - cr.xy);
+                if (cd < cr.z) tone = 0.80;
+                else if (cd < cr.z + 0.12 && dot(q - cr.xy, vec2(0.7, -0.7)) > 0.0) tone = 1.07;
+              }
+              float sh = dot(q, normalize(vec2(-0.78, -0.62)));   // sombra por abajo a la izquierda
+              tone *= sh > 0.78 ? 0.52 : sh > 0.56 ? 0.72 : sh > 0.32 ? 0.88 : 1.0;
+              vec2 ed = abs(fract(cell) - 0.5); tone *= 1.0 - 0.07 * step(0.44, max(ed.x, ed.y));   // junta entre voxels
+              vec3 mCol = mix(vec3(0.42, 0.48, 0.86), vec3(1.0, 0.98, 0.90), clamp((tone - 0.45) / 0.55, 0.0, 1.0)) * min(1.0, 0.72 + tone * 0.3);
+              c = mix(c, mCol, mVis * (1.0 - uStorm));
             }
           }
         }
@@ -317,7 +372,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       // 5. Nubes animadas en 2 capas (cirros altos + capa media con luz dinámica y relámpagos)
       if ((uCloud > 0.02 || uStorm > 0.02) && d.y > 0.005) {
         float cHor = smoothstep(0.01, 0.16, y);
-        vec2 cp = d.xz / (y + 0.22);
+        vec2 cp = floor(d.xz / (y + 0.22) * 30.0) / 30.0;   // en bloques, como el resto del mundo
 
         vec2 uvCir = cp * vec2(0.42, 0.82) + vec2(uTime * 0.006, uTime * 0.002);
         float nCir = fbm3(uvCir + fbm3(uvCir * 0.7) * 0.55);
@@ -331,11 +386,11 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
         float effCov = clamp(uCloud + uStorm * 0.25, 0.0, 1.0);
         float th = mix(0.78, 0.24, effCov);
         float dens = smoothstep(th, th + mix(0.20, 0.14, 1.0 - uStorm), nMid);
-        dens = mix(dens, floor(dens * 4.0 + 0.5) / 4.0, 0.15);
+        dens = mix(dens, floor(dens * 3.0 + 0.5) / 3.0, 0.85 - 0.45 * uStorm);
 
         if (dens > 0.005) {
           float nLit = fbm3(uvMid + uSun.xz * 0.14);
-          float lit = clamp((nMid - nLit) * 2.5 + 0.55, 0.0, 1.0);
+          float lit = clamp((nMid - nLit) * 2.5 + 0.55, 0.0, 1.0); lit = mix(lit, floor(lit * 4.0 + 0.5) / 4.0, 0.7);
 
           vec3 dayTop = mix(vec3(0.98, 0.99, 1.0), uDisc, 0.28 + 0.52 * lowSun);
           vec3 dayBot = mix(uMid * 0.80 + vec3(0.08), uHor * 0.92, 0.45);
@@ -377,6 +432,15 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
         c += vec3(0.30, 0.38, 0.54) * uFlash * 0.30 * smoothstep(0.0, 0.45, y);
       }
 
+      if (uFlash > 0.25 && uStorm > 0.5 && d.y > 0.0 && d.y < 0.46) {   // rayo quebrado, en escalones
+        float da = mod(atan(d.z, d.x) - uBolt.x + 9.42478, 6.28318) - 3.14159, yb = floor(d.y * 32.0) / 32.0;
+        #define BX(v) ((vnoise(vec2((v) * 11.0, uBolt.y)) - 0.5) * 0.34 + (vnoise(vec2((v) * 30.0, uBolt.y + 7.0)) - 0.5) * 0.16)
+        float p0 = BX(yb), p1 = BX(yb + 1.0 / 32.0), lo = min(p0, p1), hi = max(p0, p1), k0 = max(0.0, 0.28 - yb) * 0.8;
+        float bw = max(lo - da, da - hi), br = yb > 0.27 || yb < 0.1 ? 1.0 : max(lo + k0 * 0.75 - da, da - hi - k0);   // tronco y una rama
+        c += vec3(0.55, 0.65, 1.0) * uFlash * smoothstep(0.10, 0.0, bw) * 0.35;
+        c = mix(c, vec3(1.0), max(step(bw, 0.005), step(br, 0.002)) * smoothstep(0.25, 0.5, uFlash));
+      }
+
       if (d.y < 0.0) c = mix(c, uHor, smoothstep(0.0, -0.06, d.y));
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
@@ -412,7 +476,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       sat: src.sat, vig2: src.vig2, con: src.con, lift: src.lift, bloom: src.bloom,
       inkA: src.inkA, inkW: src.inkW, wet: src.wet, rain: src.rain, inkFar: src.inkFar,
       win: src.win, lamp: src.lamp, night: src.night, cloud: src.cloud, storm: src.storm,
-      haze: src.haze, fogAmt: src.fogAmt, flash: 0,
+      haze: src.haze, fogAmt: src.fogAmt, flash: 0, gloss: src.gloss, bow: src.bow,
       sh: [...src.sh], hi: [...src.hi],
       sun: [...src.sun], rim: [...src.rim], hemi: [...src.hemi], fog: [...src.fog],
       grad: [...src.grad],
@@ -452,6 +516,8 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     out.storm = a.storm + (b.storm - a.storm) * t;
     out.haze = a.haze + (b.haze - a.haze) * t;
     out.fogAmt = a.fogAmt + (b.fogAmt - a.fogAmt) * t;
+    out.gloss = a.gloss + (b.gloss - a.gloss) * t;
+    out.bow = 0;
 
     lerp3(out.sh, a.sh, b.sh, t);
     lerp3(out.hi, a.hi, b.hi, t);
@@ -494,14 +560,15 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
 
   const dynCur = cloneLook(K_MORN);
   let dayT = .20, daySpeed = 1;
-  const wx = { dawnFog: false, midCalima: false, nightRain: false };
-  let wxForce = null, curFogW = 0, curCalW = 0, curRainW = 0;
+  const wx = { dawnFog: false, midCalima: false, dayRain: false, nightRain: false };
+  let wxForce = null, curFogW = 0, curCalW = 0, curRainW = 0, curDayW = 0;
   let flash = 0, flashTimer = 7 + Math.random() * 6, flashEcho = 0;
   let baseRimI = .45, baseHemiI = 1.25;
 
   function rollWeather(isFirstDay = false) {
     wx.dawnFog = isFirstDay ? false : Math.random() < .32;
-    wx.midCalima = Math.random() < .28;
+    wx.dayRain = isFirstDay ? false : Math.random() < .3;
+    wx.midCalima = !wx.dayRain && Math.random() < .28;
     wx.nightRain = Math.random() < .36;
   }
   rollWeather(true);
@@ -522,7 +589,15 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
 
     if (curFogW > .001) lerpLook(dynCur, dynCur, K_FOG, curFogW);
     if (curCalW > .001) lerpLook(dynCur, dynCur, K_CAL, curCalW);
+    curDayW = !wxForce && wx.dayRain ? envWin(t, .36, .42, .49, .56) : 0;
+    if (curDayW > .001) lerpLook(dynCur, dynCur, DAY_RAIN, curDayW);
     if (curRainW > .001) lerpLook(dynCur, dynCur, K_RAIN, curRainW);
+    if (!wxForce && wx.dayRain) {   // primero se nubla, luego llueve; al parar quedan los charcos y sale el arcoíris
+      dynCur.cloud = Math.max(dynCur.cloud, envWin(t, .33, .39, .5, .58) * .9);
+      dynCur.rain = Math.max(curRainW ? dynCur.rain : 0, DAY_RAIN.rain * envWin(t, .385, .43, .485, .53));
+      dynCur.wet = Math.max(dynCur.wet, envWin(t, .39, .45, .54, .64));
+      dynCur.bow = envWin(t, .5, .54, .58, .63);
+    }
 
     if (wxForce !== 'rain' && wx.nightRain) {
       const cloudPre = envWin(t, .66, .73, .92, .99);
@@ -555,6 +630,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
 
   function getPhaseName() {
     if (curRainW > .45) return 'TORMENTA';
+    if (curDayW > .45) return 'LLUVIA';
     if (curFogW > .45) return 'NIEBLA';
     if (curCalW > .45) return 'CALIMA';
     if (dayT < .06 || dayT >= .76) return 'NOCHE NEÓN';
@@ -565,7 +641,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     return 'HORA AZUL';
   }
   function getWeatherName() {
-    if (curRainW > .15) return 'LLUVIA';
+    if (Math.max(curRainW, curDayW) > .15) return 'LLUVIA';
     if (curFogW > .15) return 'NIEBLA';
     if (curCalW > .15) return 'CALIMA';
     return 'DESPEJADO';
@@ -592,7 +668,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     const u = post.uniforms, k = sky.material.uniforms;
     u.uSat.value = c.sat; u.uVig2.value = c.vig2; u.uCon.value = c.con; u.uLift.value = c.lift;
     u.uBloom.value = c.bloom; u.uInkA.value = c.inkA; u.uInkW.value = c.inkW;
-    u.uWet.value = c.wet; u.uRain.value = c.rain; u.uInkFar.value = c.inkFar;
+    u.uWet.value = Math.max(c.wet, c.gloss || 0); u.uRain.value = c.rain; u.uInkFar.value = c.inkFar;
     u.uSh.value.set(c.sh[0], c.sh[1], c.sh[2]); u.uHi.value.set(c.hi[0], c.hi[1], c.hi[2]);
     sun.color.setHex(c.sun[0]); sun.intensity = c.sun[1]; sun.position.set(c.sun[2], c.sun[3], c.sun[4]);
     rim.color.setHex(c.rim[0]); baseRimI = c.rim[1]; rim.intensity = baseRimI + flash * 1.15;
@@ -613,7 +689,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     k.uStorm.value = c.storm;
     k.uHaze.value = c.haze;
     k.uFogAmt.value = c.fogAmt;
-    k.uFlash.value = flash;
+    k.uFlash.value = flash; k.uBow.value = c.bow || 0;
     if (WIN) WIN.visible = c.win > .35;
     if (LIGHTS) LIGHTS(c);
   }
@@ -630,6 +706,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     }
     for (const el of document.querySelectorAll('[data-filt]')) el.textContent = 'FILTRO · ' + (FILT < 0 ? 'NATURAL' : LOOKS[i][0]);
   }
+  const _bd = new THREE.Vector3();
   function tickSky(dt, now, allowCycle = true) {
     const tNow = Number.isFinite(now) ? now : performance.now() / 1000;
     const d = Number.isFinite(dt) ? Math.min(.1, Math.max(0, dt)) : 0;
@@ -657,6 +734,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
         flash = .85 + Math.random() * .15;
         flashEcho = .11 + Math.random() * .09;
         flashTimer = 9 + Math.random() * 9;
+        camera.getWorldDirection(_bd); sky.material.uniforms.uBolt.value.set(Math.atan2(_bd.z, _bd.x) + (Math.random() - .5) * 1.5, Math.random() * 90);   // el rayo cae a la vista
       }
       if (flashEcho > 0) {
         flashEcho -= d;
@@ -701,11 +779,12 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
         wxForce = null;
         if ('dawnFog' in w) wx.dawnFog = !!w.dawnFog;
         if ('midCalima' in w) wx.midCalima = !!w.midCalima;
+        if ('dayRain' in w) wx.dayRain = !!w.dayRain;
         if ('nightRain' in w) wx.nightRain = !!w.nightRain;
       } else if (typeof w === 'string') {
         const s = w.toLowerCase().trim();
         if (s === 'clear' || s === 'despejado' || s === 'none') {
-          wxForce = null; wx.dawnFog = wx.midCalima = wx.nightRain = false;
+          wxForce = null; wx.dawnFog = wx.midCalima = wx.dayRain = wx.nightRain = false;
         } else if (s === 'fog' || s === 'niebla') {
           wxForce = 'fog'; wx.dawnFog = true;
         } else if (s === 'calima' || s === 'haze') {

@@ -24,6 +24,7 @@ import { createRaceHud } from './race-hud.js';
 import { createModes } from './modes.js';
 import { createMinimap } from './minimap.js';
 import { createCityFx } from './city-fx.js';
+import { createRain } from './rain.js';
 import { createCityHorizon } from './city-horizon.js';
 import { createCityVistas } from './city-vistas.js';
 THREE.ColorManagement.enabled = false;
@@ -754,10 +755,10 @@ const applyLights = c => {
     _wCity.setRGB(...(c.cityGlow || c.sky[0]));
     // de día: nubes luminosas teñidas por el sol; de noche: silueta oscura azul noche con leve brillo urbano (nunca blancas)
     CLOUDS.topM.color.copy(_wSky).lerp(_wSun, .52).multiplyScalar(.98);
-    _wNight.setRGB(...c.sky[1]).lerp(_wSky, .28).multiplyScalar(.42);
+    _wNight.setRGB(...c.sky[1]).lerp(_wSky, .5).multiplyScalar(1.15);   // luz de luna por arriba
     CLOUDS.topM.color.lerp(_wNight, night);
     CLOUDS.botM.color.setRGB(...c.sky[1]).lerp(CLOUDS.topM.color, .4).multiplyScalar(.88);
-    _wNight.setRGB(...c.sky[2]).lerp(_wCity, .22).multiplyScalar(.34);
+    _wNight.setRGB(...c.sky[2]).lerp(_wCity, .3).multiplyScalar(.62);
     CLOUDS.botM.color.lerp(_wNight, night);
     if (storm > .01) {
       CLOUDS.topM.color.lerp(_wNight.setHex(0x242c3c), storm * .68);
@@ -894,6 +895,7 @@ let REPLAY = null, PHOTO = null, CREATOR = null;   // CREATOR: modo creador (J, 
 const FXK = { humo: 1, chispas: 1, llama: 1, estela: 1 };
 const fxN = (k, n) => { const v = n * FXK[k]; return (v | 0) + (Math.random() < v % 1 ? 1 : 0); };
 const isRP = () => !!(REPLAY && REPLAY.state);
+const RAIN = createRain({ scene, camera, groundH, touch: IS_TOUCH });
 const PARTS = createParticles({ scene, BOX, grad, V, rnd, TAU, isReplay: isRP, getSimT: () => simT, onFx: e => FXL.push(e) });
 const { spawn, clearParts: clearP0, updParts, dustRing, skid, skSet, skFlush, skidSeg, clearSkids, skLast, ZERO } = PARTS;
 
@@ -3304,6 +3306,8 @@ function frame(now) {
   }
   { const pdt = ph || (hitstop > 0 && !rp) || (rp && REPLAY.state.pause) ? 0 : RACE.slow > 0 || MSLOW.t > 0 ? dt * .3 : dt; updParts(pdt); DEB.update(pdt); }
   carFx(dt);
+  post.uniforms.uSea.value = cityWorld.visible && !RACE.on ? -283 : -1e6;
+  RAIN.step(ph || (rp && REPLAY.state.pause) ? 0 : dt, SEL.on || !garageEl.hidden || GR.on ? 0 : LIGHT_C?.rain || 0, LIGHT_C, running ? S.y : 0, RND.quality?.level || 0);
   if (running) audioFrame(dt); else AU.idle();   // selector o pantalla de inicio: calla el mundo y suena el menú
   poolStep();
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
