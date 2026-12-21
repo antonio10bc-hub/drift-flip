@@ -711,7 +711,7 @@ envTick = () => {
     if (CITYFX) {
       const liveCity = running && !isRP() && garageEl.hidden && !PHOTO?.ph && mapEl.hidden;
       CITYFX.update(dt, liveCity, running ? S : null, camera.position);
-      CDET?.update(dt, running ? S : null, liveCity, camera.position, RND.quality?.level || 0);
+      CDET?.update(dt, running ? S : null, liveCity, camera.position, RND.quality.level);
     }
   }
 };
@@ -1147,7 +1147,7 @@ const setTxt = (el, t) => { if (el._t !== t) { el._t = t; el.textContent = t; } 
 const HFX = createHudFx({ $, fmt, setTxt, setSty, clamp });   // truco, combo, derrape y avisos (src/hud-fx.js)
 // récords guardados en el navegador: mejor puntuación de sesión y mejor combo
 // ---------- ajustes (C): volumen por canal, sensibilidad y cámara; guardados en localStorage ----------
-const SET_DEF = { gen: 100, eng: 100, sfx: 100, amb: 100, mus: 100, sens: 100, camD: 100, camH: 100, fov: 0, shake: 100, fish: 0 };
+const SET_DEF = { gen: 100, eng: 100, sfx: 100, amb: 100, mus: 100, sens: 100, camD: 100, camH: 100, fov: 0, shake: 100, fish: 0, cal: 0 };
 const SET = (() => { try { return Object.assign({}, SET_DEF, JSON.parse(localStorage.getItem('driftflip.ajustes'))); } catch (e) { return Object.assign({}, SET_DEF); } })();
 function applySet() { AU.setVol({ gen: SET.gen / 100, eng: SET.eng / 100, sfx: SET.sfx / 100, amb: SET.amb / 100, mus: SET.mus / 100 }); try { localStorage.setItem('driftflip.ajustes', JSON.stringify(SET)); } catch (e) {} }
 applySet();
@@ -2663,10 +2663,12 @@ const setPvC = $('setPv'), setPvX = setPvC.getContext('2d');
 function setPv() { requestAnimationFrame(() => requestAnimationFrame(() => { const c = gl.domElement, W = c.width, H = c.height, h = Math.min(H, W * 9 / 16), w = h * 16 / 9; setPvX.drawImage(c, (W - w) / 2, (H - h) / 2, w, h, 0, 0, setPvC.width, setPvC.height); })); }
 const setEl = $('set'), fmtSet = (k, v) => k === 'fish' ? (v ? v + '%' : 'NO') : k === 'fov' ? (v > 0 ? '+' : '') + v + '°' : v + '%';
 function setLookLabel() { return RND.cycle.active ? `${lookCtl.name} · ${RND.cycle.phaseName}` : lookCtl.name; }
-function syncSet() { $('setLook').textContent = setLookLabel(); sndLabel(); setPv(); for (const i of setEl.querySelectorAll('input')) { i.value = SET[i.dataset.k]; i.nextElementSibling.textContent = fmtSet(i.dataset.k, SET[i.dataset.k]); } }
+const CALS = ['AUTO', 'ALTA', 'MEDIA', 'BAJA'];
+RND.quality.choose(SET.cal);
+function syncSet() { $('setLook').textContent = setLookLabel(); $('setCal').textContent = 'CALIDAD · ' + CALS[SET.cal]; sndLabel(); setPv(); for (const i of setEl.querySelectorAll('input')) { i.value = SET[i.dataset.k]; i.nextElementSibling.textContent = fmtSet(i.dataset.k, SET[i.dataset.k]); } }
 function toggleSet(on = setEl.hidden) { setEl.hidden = !on; if (on) syncSet(); for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }
 setEl.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; SET[k] = +e.target.value; e.target.nextElementSibling.textContent = fmtSet(k, SET[k]); applySet(); });
-setEl.addEventListener('click', e => { e.stopPropagation(); const lb = e.target.closest('[data-look]'); if (lb) { lookCtl.step(+lb.dataset.look); $('setLook').textContent = setLookLabel(); setPv(); AU.sfx('ui', 'click'); return; } if (e.target.closest('#setSnd')) { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM', key: 'm' })); return; } if (e.target.id === 'setR') { Object.assign(SET, SET_DEF); syncSet(); applySet(); AU.sfx('ui', 'click'); } else if (e.target.id === 'setX' || e.target === setEl) toggleSet(false); });
+setEl.addEventListener('click', e => { e.stopPropagation(); const cb = e.target.closest('[data-cal]'); if (cb) { SET.cal = (SET.cal + +cb.dataset.cal + CALS.length) % CALS.length; RND.quality.choose(SET.cal); applySet(); syncSet(); AU.sfx('ui', 'click'); return; } const lb = e.target.closest('[data-look]'); if (lb) { lookCtl.step(+lb.dataset.look); $('setLook').textContent = setLookLabel(); setPv(); AU.sfx('ui', 'click'); return; } if (e.target.closest('#setSnd')) { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM', key: 'm' })); return; } if (e.target.id === 'setR') { Object.assign(SET, SET_DEF); syncSet(); applySet(); AU.sfx('ui', 'click'); } else if (e.target.id === 'setX' || e.target === setEl) toggleSet(false); });
 start.querySelector('[data-set]')?.addEventListener('click', e => { e.stopPropagation(); toggleSet(true); });
 start.addEventListener('click', () => { start.hidden = true; running = true; AU.init(); engineStart(); });
 // sonido: la preferencia (M) se recuerda entre visitas; el motor arranca (motor de arranque) la primera vez que se oye en marcha
@@ -3279,9 +3281,10 @@ function interpPose(a) {
 }
 function frame(now) {
   if (ATS.run) { ATS.frame(); last = now; requestAnimationFrame(frame); return; }   // ?autotest: solo simulación, sin dibujar
-  const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;   // el primer rAF puede llegar con un now anterior a last
+  const raw = (now - last) / 1000, dt = Math.max(0, Math.min(.05, raw)); last = now;   // el primer rAF puede llegar con un now anterior a last
   const rp = isRP(), ph = PHOTO.ph, fly = PHOTO.fly, md = MODES.active();
   post.uniforms.uFish.value = SEL.on || !running ? 0 : ph ? PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
+  RND.quality.tick(raw, running && !SEL.on && !rp && !ph && mapEl.hidden && setEl.hidden && garageEl.hidden && !GR.on && !CREATOR?.paused);
   if (SEL.on) { physAcc = 0; prevP.ok = false; selStep(dt); }   // mapa del mundo: islas, cámara propia
   else if (running) {
     if (ph) { physAcc = 0; PHOTO.photoCam(dt); }   // modo foto: todo congelado (también sobre una repetición en pausa)
@@ -3318,7 +3321,7 @@ function frame(now) {
   { const pdt = ph || (hitstop > 0 && !rp) || (rp && REPLAY.state.pause) ? 0 : RACE.slow > 0 || MSLOW.t > 0 ? dt * .3 : dt; updParts(pdt); DEB.update(pdt); }
   carFx(dt);
   post.uniforms.uSea.value = cityWorld.visible && !RACE.on ? -283 : -1e6;
-  RAIN.step(ph || (rp && REPLAY.state.pause) ? 0 : dt, SEL.on || !garageEl.hidden || GR.on ? 0 : LIGHT_C?.rain || 0, LIGHT_C, running ? S.y : 0, RND.quality?.level || 0);
+  RAIN.step(ph || (rp && REPLAY.state.pause) ? 0 : dt, SEL.on || !garageEl.hidden || GR.on ? 0 : LIGHT_C?.rain || 0, LIGHT_C, running ? S.y : 0, RND.quality.level);
   if (running) audioFrame(dt); else AU.idle();   // selector o pantalla de inicio: calla el mundo y suena el menú
   poolStep();
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);

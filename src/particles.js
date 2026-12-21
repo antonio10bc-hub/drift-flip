@@ -53,7 +53,7 @@ export function createParticles({ scene, BOX, grad, V, rnd, TAU, isReplay, getSi
     }
     for (let k = 0; k < 2; k++) {
       const m = pmesh[k]; m.count = n[k];
-      if (n[k]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+      if (n[k]) for (const a of [m.instanceMatrix, m.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, n[k] * a.itemSize); a.needsUpdate = true; }   // solo las vivas, no las 1500
     }
   }
   function dustRing(x, y, z, n, sp, size = .75) {

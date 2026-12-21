@@ -20,6 +20,26 @@ export const ISLANDS = [
     desc: c.desc, stats: (TRACK[c.id].L / 1000).toFixed(1).replace('.', ',') + ' KM · 3 VUELTAS · 4 RIVALES' })).sort((a, b) => east(a) - east(b) || b.lat - a.lat),
 ];
 
+// el globo en sectores que comparten los vértices de la malla gm: cada uno con su eje (dir) y su apertura (ang) para saltarse los que quedan detrás
+function globeSectors(gm, pos, idx, nq, R) {
+  const N = 3, B = Array.from({ length: 6 * N * N }, () => ({ ids: [], dir: new THREE.Vector3() })), v = new THREE.Vector3(), cell = t => Math.min(N - 1, Math.floor((t * .5 + .5) * N));
+  const at = q => { const o = q * 12; return v.set(pos[o] + pos[o + 6], pos[o + 1] + pos[o + 7], pos[o + 2] + pos[o + 8]).normalize(); };   // centro del cuadrado: media de dos esquinas opuestas
+  for (let q = 0; q < nq; q++) {
+    at(q); const ax = Math.abs(v.x), ay = Math.abs(v.y), az = Math.abs(v.z), m = Math.max(ax, ay, az), f = m === ax ? 0 : m === ay ? 1 : 2;
+    const [a, b, c] = f === 0 ? [v.x, v.y, v.z] : f === 1 ? [v.y, v.x, v.z] : [v.z, v.x, v.y], s = B[(f * 2 + (a > 0 ? 1 : 0)) * N * N + cell(b / m) * N + cell(c / m)];
+    s.ids.push(q); s.dir.add(v);
+  }
+  return B.filter(s => s.ids.length).map(s => {
+    s.dir.normalize(); let min = 1; const ix = new Uint32Array(s.ids.length * 6);
+    s.ids.forEach((q, i) => { min = Math.min(min, at(q).dot(s.dir)); for (let k = 0; k < 6; k++) ix[i * 6 + k] = idx[q * 6 + k]; });
+    const g = new THREE.BufferGeometry(); for (const k in gm.geometry.attributes) g.setAttribute(k, gm.geometry.attributes[k]);
+    const ang = Math.acos(min), k = 1 / gm.scale.x;
+    g.setIndex(new THREE.BufferAttribute(ix, 1)); g.boundingSphere = new THREE.Sphere(s.dir.clone().multiplyScalar(R * k), (2 * Math.sin(ang / 2) * R + 6) * k);
+    const m = new THREE.Mesh(g, gm.material); m.scale.copy(gm.scale);
+    return { m, dir: s.dir, ang };
+  });
+}
+
 export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }) {
   // encuadre: el sitio elegido en el horizonte del globo, de lado, con la maqueta en holograma encima; el globo desplazado en pantalla
   // hacia el hueco que deja el póster rojo de la izquierda (en vertical, hacia arriba, encima del póster de abajo)
@@ -115,9 +135,10 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     }
     const gg = new THREE.BufferGeometry();
     gg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gg.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true)); gg.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
-    gg.setIndex(new THREE.BufferAttribute(idx, 1)); gg.computeBoundingSphere();
+    gg.setIndex(new THREE.BufferAttribute(idx, 1)); gg.computeBoundingSphere();   // (idx: un cuadrado cada 6; sectors lo reparte)
     const gm = new THREE.Mesh(gg, new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, vertexColors: true })); gm.scale.setScalar(VS / 2); gm.userData.vr = vr;
-    gm.frustumCulled = false; globe.add(gm); globe.userData.mesh = gm;
+    globe.userData.mesh = gm; globe.userData.sectors = globeSectors(gm, pos, idx, nq, GR);
+    for (const s of globe.userData.sectors) globe.add(s.m);
     // para el ratón: una esfera invisible en vez de recorrer cientos de miles de cubos
     const hitG = new THREE.Mesh(new THREE.SphereGeometry(GR + VS, 32, 16), new THREE.MeshBasicMaterial({ visible: false })); globe.add(hitG); globe.userData.hit = hitG;
   }
@@ -241,6 +262,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
     const cur = isl[st.i];
     globe.quaternion.slerp(faceQ(cur.I, st.go || st.opt ? 0 : Math.sin(t * .22) * .05), Math.min(1, dt * (st.go ? 6 : 2.6)));
     root.updateMatrixWorld(true);
+    { const D = globe.worldToLocal(_o.copy(camera.position)).length(), hz = Math.acos(Math.min(1, GR / D)) + .3; _o.divideScalar(D); for (const s of globe.userData.sectors) s.m.visible = s.dir.angleTo(_o) - s.ang < hz; }   // la cara de atrás del globo no se dibuja (margen: el relieve asoma)
     isl.forEach((s, k) => {
       const on = k === st.i, hv = k === st.hov && !on;
       paintRing(k, on ? 2 : hv ? 1 : 0);

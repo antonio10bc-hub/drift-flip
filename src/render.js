@@ -1,6 +1,7 @@
 // Drift Flip · Render retro (objetivo de baja resolución + post-proceso), cielo, materiales y estilos de luz (LOOKS).
 import * as THREE from 'three';
 import { LOD } from './boxes.js';
+import { createQuality } from './quality.js';
 
 export const INK = 0x0f0f1b;
 export const RAIL = 0xf2c230;
@@ -71,13 +72,13 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       tDiffuse: F(target.texture), tDepth: F(target.depthTexture), uTex: F(new THREE.Vector2(1, 1)), uNear: F(.3), uFar: F(2000), uInk: F(new THREE.Color(INK)),
       uSat: F(1.06), uVig: F(.28), uVig2: F(0), uCon: F(.18), uLift: F(0), uBloom: F(.07), uInkA: F(.85), uInkW: F(1),
       uTime: F(0), uWet: F(0), uRain: F(0), uInkFar: F(1), uSh: V3(.9, .92, 1.06), uHi: V3(1.03, 1.01, .98),
-      uInv: F(new THREE.Matrix4()), uVP: F(new THREE.Matrix4()), uCam: V3(0, 0, 0), uSkyA: V3(.5, .6, .7), uSkyB: V3(.2, .3, .5), uSteps: F(16), uSea: F(-1e6),
+      uInv: F(new THREE.Matrix4()), uVP: F(new THREE.Matrix4()), uCam: V3(0, 0, 0), uSkyA: V3(.5, .6, .7), uSkyB: V3(.2, .3, .5), uSteps: F(16), uLite: F(0), uSea: F(-1e6),
       uFish: F(0), uFishA: F(1), uAsp: F(1), uDof: F(0), uFocus: F(.1),
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
     fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 uTex; uniform float uNear, uFar, uSat, uVig, uVig2; uniform vec3 uInk; varying vec2 vUv;
     uniform float uCon, uLift, uBloom, uInkA, uInkW, uTime, uWet, uRain, uInkFar, uFish, uFishA, uAsp, uDof, uFocus; uniform vec3 uSh, uHi;
-    uniform mat4 uInv, uVP; uniform vec3 uCam, uSkyA, uSkyB; uniform float uSteps, uSea;
+    uniform mat4 uInv, uVP; uniform vec3 uCam, uSkyA, uSkyB; uniform float uSteps, uSea, uLite;
     vec2 U;   // coordenada de lectura (deformada por el ojo de pez)
     float iz(vec2 o){ float z = texture2D(tDepth, U + o * uTex).r * 2. - 1.; return ((uFar + uNear) - z * (uFar - uNear)) / (2. * uFar * uNear); }
     vec3 hot(vec2 o){ vec3 c = texture2D(tDiffuse, U + o * uTex).rgb; float mx = max(c.r, max(c.g, c.b)), ch = mx - min(c.r, min(c.g, c.b));
@@ -134,9 +135,9 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       if (uWet > .01 && w > 1. / 150.) c = wetGround(c, w);
       vec3 s0 = hot(vec2(0.)); float self = smoothstep(0., .35, max(s0.r, max(s0.g, s0.b)));
       if (uBloom > .001) {
-        vec3 b = (hot(vec2(1.,0.)) + hot(vec2(-1.,0.)) + hot(vec2(0.,1.)) + hot(vec2(0.,-1.))) * .5 + (hot(vec2(1.,1.)) + hot(vec2(-1.,1.)) + hot(vec2(1.,-1.)) + hot(vec2(-1.,-1.))) * .3
-          + (hot(vec2(2.,0.)) + hot(vec2(-2.,0.)) + hot(vec2(0.,2.)) + hot(vec2(0.,-2.))) * .2;
-        if (uBloom > .1) b += (hot(vec2(2.,1.)) + hot(vec2(-2.,1.)) + hot(vec2(2.,-1.)) + hot(vec2(-2.,-1.)) + hot(vec2(1.,2.)) + hot(vec2(-1.,2.)) + hot(vec2(1.,-2.)) + hot(vec2(-1.,-2.))) * .12;
+        vec3 b = (hot(vec2(1.,0.)) + hot(vec2(-1.,0.)) + hot(vec2(0.,1.)) + hot(vec2(0.,-1.))) * .5 + (uLite > 1.5 ? vec3(0.) : (hot(vec2(1.,1.)) + hot(vec2(-1.,1.)) + hot(vec2(1.,-1.)) + hot(vec2(-1.,-1.))) * .3);
+        if (uLite < .5) b += (hot(vec2(2.,0.)) + hot(vec2(-2.,0.)) + hot(vec2(0.,2.)) + hot(vec2(0.,-2.))) * .2;
+        if (uBloom > .1 && uLite < .5) b += (hot(vec2(2.,1.)) + hot(vec2(-2.,1.)) + hot(vec2(2.,-1.)) + hot(vec2(-2.,-1.)) + hot(vec2(1.,2.)) + hot(vec2(-1.,2.)) + hot(vec2(1.,-2.)) + hot(vec2(-1.,-2.))) * .12;
         c = c + b * uBloom * (1. - .8 * self);
       }
       float l = dot(c, vec3(.299,.587,.114)); c = mix(vec3(l), c, max(uSat, self));
@@ -154,7 +155,6 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
 
   const IS_TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   let LINES = IS_TOUCH ? 480 : 720;
-  post.uniforms.uSteps.value = IS_TOUCH ? 8 : 16;   // pasos del reflejo del suelo mojado
   const SUN_DIR = new THREE.Vector3(-.45, .38, .8).normalize();
   const HORIZON = new THREE.Color(0xbfe6f4);
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(HORIZON, 150, 700);
@@ -184,7 +184,10 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     target.setSize(tw, th); graded.setSize(tw, th); post.uniforms.uTex.value.set(1 / tw, 1 / th);
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
-  function toggleLines() { LINES = LINES === 360 ? 720 : 360; resize(); }
+  // K: 360 o 720 líneas a mano; desde entonces la calidad automática no las toca
+  let manual = false;
+  function toggleLines() { manual = true; LINES = LINES === 360 ? 720 : 360; resize(); }
+  const quality = createQuality({ touch: IS_TOUCH, post, setLines: l => { if (!manual && l !== LINES) { LINES = l; resize(); } } });
 
   const sun = new THREE.DirectionalLight(0xfff6e8, 2.2); sun.position.set(-60, 120, 80);
   const rim = new THREE.DirectionalLight(0x9ab8ff, .45); rim.position.set(70, 40, -90);
@@ -825,7 +828,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
   setLook(BASE);
 
   return {
-    gl, scene, camera, post, present, resize, toggleLines, IS_TOUCH, SUN_DIR, HORIZON,
+    gl, scene, camera, post, quality, present, resize, toggleLines, IS_TOUCH, SUN_DIR, HORIZON,
     grad, BOX, HULL, RAILM, mat, glow, part, sky, sun, rim, hemi,
     LOOKS, NLOOK, DEF_LOOK, setLook, lookCtl, raceLook, homeLook, filtLook, nextFilt, resetFilt,
     filtName: () => FILT < 0 ? 'NATURAL' : LOOKS[FILT][0], setOut,
