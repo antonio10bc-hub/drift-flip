@@ -676,7 +676,7 @@ pools.userData.dyn = true; pools.frustumCulled = false; pools.visible = false; c
 const poolSync = () => { const m = new THREE.Matrix4(); LAMPS.forEach((o, i) => { m.makeTranslation(o.x, .08, o.z); if (o.broken) m.makeScale(0, 0, 0); pools.setMatrixAt(i, m); o._pb = o.broken; }); pools.instanceMatrix.needsUpdate = true; };
 poolSync();
 const poolStep = () => { if (pools.visible && LAMPS.some(o => o._pb !== o.broken)) poolSync(); };   // farola rota = sin charco
-let LIGHT_C = null, POP_ON = false, CITYFX = null, DRONES = null; const _tint = new THREE.Color();   // último estilo de luces (para repintar al cambiar los faros en el taller)
+let LIGHT_C = null, POP_ON = false, CITYFX = null, CDET = null, DRONES = null; const _tint = new THREE.Color();   // último estilo de luces (para repintar al cambiar los faros en el taller)
 let _booted = false, _envT = performance.now() / 1000, _prevFlash = 0, _thunderT = 0;
 envTick = () => {
   const now = performance.now() / 1000, dt = Math.min(.05, Math.max(0, now - _envT)); _envT = now;
@@ -710,6 +710,7 @@ envTick = () => {
     if (CITYFX) {
       const liveCity = running && !isRP() && garageEl.hidden && !PHOTO?.ph && mapEl.hidden;
       CITYFX.update(dt, liveCity, running ? S : null, camera.position);
+      CDET?.update(dt, running ? S : null, liveCity, camera.position, RND.quality?.level || 0);
     }
   }
 };
@@ -991,7 +992,7 @@ function megaHit(b) {
     const cx = (r.R[0] + r.R[3]) / 2, cz = (r.R[2] + r.R[5]) / 2;
     if (r.fresh) {
       S.trauma = Math.min(1, S.trauma + (r.small ? .25 : .55)); score += r.small ? 40 : 120;
-      CITYFX?.damageLed(r.R, false);
+      CITYFX?.damageLed(r.R, false); CDET?.damage(r.R);
       AU.sfx('smash', 'concrete', cx, S.y + 1, cz, r.small ? 1.2 : 2); AU.sfx('crash', r.small ? .35 : .75);
       dustRing(S.x, S.y, S.z, r.small ? 8 : 12, r.small ? 4 : 6, r.small ? .5 : .65);
       if (!r.small) { bigHit(cx, S.y + 1, cz, 1); for (let i = 0; i < 10; i++) spawn(i % 2 ? 0xd8d4cc : 0xb8b4ac, V(cx + rnd(-3, 3), S.y + rnd(.5, 4), cz + rnd(-3, 3)), V(rnd(-1, 1), rnd(.2, 1), rnd(-1, 1)), rnd(2.5, 4), rnd(1.2, 2), { drag: 1.5, grow: true }); }   // polvo que se queda flotando en el agujero
@@ -999,7 +1000,7 @@ function megaHit(b) {
     } else { S.trauma = Math.min(1, S.trauma + .1); AU.sfx('smash', 'concrete', cx, S.y + 1, cz, .9); }
     if (r.collapse) {   // derrumbe: lo de arriba se viene abajo
       const c = r.collapse; bigHit(c.x, c.y, c.z, 1.6); S.trauma = 1; AU.sfx('smash', 'concrete', c.x, c.y + 4, c.z, 3); showTrick('¡DERRUMBE!', addCombo('DERRUMBE', 2000));
-      CITYFX?.damageLed([c.x - c.w - 2, 0, c.z - c.w - 2, c.x + c.w + 2, c.h + 4, c.z + c.w + 2], true);
+      CITYFX?.damageLed([c.x - c.w - 2, 0, c.z - c.w - 2, c.x + c.w + 2, c.h + 4, c.z + c.w + 2], true); CDET?.damage([c.x - c.w - 2, c.y, c.z - c.w - 2, c.x + c.w + 2, c.h + 4, c.z + c.w + 2]);
       for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; spawn(smokeCols[i % 3], V(c.x + Math.cos(a) * c.w, rnd(.5, 3), c.z + Math.sin(a) * c.w), V(Math.cos(a) * rnd(6, 12), rnd(1, 4), Math.sin(a) * rnd(6, 12)), rnd(2, 3.2), rnd(1.6, 2.8), { drag: 2, grow: true }); }
     }
     dxAdd(r.value, r.collapse ? 2000 : r.small ? 40 : r.fresh ? 150 : 30, !r.small);
@@ -1068,7 +1069,7 @@ function reset() {
   skLast[0] = skLast[1] = null; teleported = true;
   for (const c of cones) { c.fly = false; c.g.position.copy(c.home); c.g.rotation.set(0, 0, 0); }
   extrasReset();
-  if (MEGA) { MEGA.restoreAll(); CITYFX?.restoreAllLed(); }
+  if (MEGA) { MEGA.restoreAll(); CITYFX?.restoreAllLed(); CDET?.restore(); }
   if (typeof MRAIL !== 'undefined') railRestoreAll();
   if (AIR.A) AIR.A.brk.restore();
   if (typeof CITY !== 'undefined') { CITY.brk.restore(); CITYFX?.clearGeysers(); FXL.filter(e => !'bcC'.includes(e[1])); }
@@ -1815,7 +1816,7 @@ function step(dt) {
     o.asmT = simT; DEB.assemble(P, .6, 0);
   }
   // destrucción masiva: los agujeros y lo roto vuelven a los 10 s si no estás encima ni dentro
-  if (MEGA && !md.isRace) for (const a of MEGA.update(simT, S, ghosts)) { const cx = (a[0] + a[3]) / 2, cz = (a[2] + a[5]) / 2; CITYFX?.restoreLed(a); dustRing(cx, a[1], cz, 14, 5, 1.1); AU.sfx('smash', 'bush', cx, a[1] + 1, cz, .8); }
+  if (MEGA && !md.isRace) for (const a of MEGA.update(simT, S, ghosts)) { const cx = (a[0] + a[3]) / 2, cz = (a[2] + a[5]) / 2; CITYFX?.restoreLed(a); CDET?.restore(a); dustRing(cx, a[1], cz, 14, 5, 1.1); AU.sfx('smash', 'bush', cx, a[1] + 1, cz, .8); }
 
   // conos
   if (md.hasCones) for (const c of cones) {
@@ -2849,6 +2850,12 @@ function makeSign(p, i, grp) {
 seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors: CITY.anchors, addCombo, showTrick, pop,
   sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S, waterMat: CITY.water.material, pressed });
 CITYFX = createCityFx({ world: cityWorld, fx: CITY.fx, skyBeacons, stadiumMasts: CWALL.stadiumMasts, LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), fmt, waterMat: CITY.water.material });
+// detalle fino de fachadas, vecinos y ventanas que se encienden una a una: módulo aparte (src/city-detail.js)
+const CITY_BOXES = [...boxes], CITY_RAILS = [...rails], CITY_SURFS = [...surfs];   // copia: al entrar en un circuito, las listas cambian
+import('./city-detail.js').then(m => {
+  CDET = m.createCityDetail({ world: cityWorld, M: CITY.M, grad, fx: CITY.fx, boxes: CITY_BOXES, rails: CITY_RAILS, railNear, surfs: CITY_SURFS });
+  RND.setWin(CITY.win, m.windowsByDusk(CITY.win));
+}).catch(e => console.warn('detalle de la ciudad:', e));
 if (LIGHT_C) CITYFX.setNight(clamp(Math.max(LIGHT_C.night || 0, LIGHT_C.lamp || 0, (LIGHT_C.head?.[1] || 0) / 2), 0, 1), LIGHT_C.night != null ? clamp(LIGHT_C.night, 0, 1) : (LIGHT_C.win ? 1 : 0));
 setTimeout(() => { for (const c of WORLD_CIRCUITS) c.deco?.().catch(() => {}); }, 4000);   // los decorados de los circuitos se bajan ya, sin prisa (así están al entrar)
 import('./drones.js').then(m => {   // espectáculo de drones sobre Hongyadong: se carga aparte y monta los coches cuando le tocan
@@ -3313,7 +3320,7 @@ function frame(now) {
 _booted = true;
 requestAnimationFrame(frame);
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {

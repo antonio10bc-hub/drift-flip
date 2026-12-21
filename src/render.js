@@ -648,7 +648,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
   }
 
   // estilos (LOOKS)
-  let LOOK = DEF_LOOK, BASE = DEF_LOOK, WIN = null, LIGHTS = null, FILT = -1;
+  let LOOK = DEF_LOOK, BASE = DEF_LOOK, WIN = null, WINK = null, winV = 0, LIGHTS = null, FILT = -1;
   try {
     let n = localStorage.getItem('driftflip.lookName');
     if (!n && localStorage.getItem('driftflip.look') !== null) n = OLD_IDX[+localStorage.getItem('driftflip.look')];
@@ -690,7 +690,8 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     k.uHaze.value = c.haze;
     k.uFogAmt.value = c.fogAmt;
     k.uFlash.value = flash; k.uBow.value = c.bow || 0;
-    if (WIN) WIN.visible = c.win > .35;
+    winV = c.win; if (WIN) WIN.visible = c.win > (WINK ? .03 : .35);
+    WINK?.(Math.min(1, c.win * 1.15));   // las ventanas se encienden una a una
     if (LIGHTS) LIGHTS(c);
   }
   function setLook(i) {
@@ -827,7 +828,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     LOOKS, NLOOK, DEF_LOOK, setLook, lookCtl, raceLook, homeLook, filtLook, nextFilt, resetFilt,
     filtName: () => FILT < 0 ? 'NATURAL' : LOOKS[FILT][0], setOut,
     tickSky, cycle,
-    setWin: w => { WIN = w; },
+    setWin: (w, k = null) => { WIN = w; WINK = k; if (k) { k(Math.min(1, winV * 1.15)); w.visible = winV > .03; } },
     setLights: fn => { LIGHTS = fn; },
     getLook: () => LOOK,
     getBase: () => BASE,
