@@ -31,7 +31,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; i
 #load { position: fixed; inset: 0; z-index: 100; background: linear-gradient(180deg, #1c4fc4 0%, #3a8fe0 30%, #59b8f0 62%, #bfe6f5 100%); display: grid; place-items: center; overflow: hidden; transition: opacity .35s; }
 #load.out { opacity: 0; pointer-events: none; }
 #load > * { grid-area: 1 / 1; }
-#load .lg { position: relative; isolation: isolate; width: min(94vw, 144vh); aspect-ratio: 1200 / 718; pointer-events: none; user-select: none; animation: ldFloat 2.8s ease-in-out infinite; }
+#load .lg { position: relative; isolation: isolate; width: min(56.4vw, 86.4vh); aspect-ratio: 1200 / 718; pointer-events: none; user-select: none; animation: ldFloat 2.8s ease-in-out infinite; }
 #load .lg::before { content: ''; position: absolute; inset: -12% -8%; z-index: -1; background: radial-gradient(ellipse at 50% 52%, rgba(120, 215, 255, .28), rgba(90, 175, 230, .09) 48%, transparent 72%); animation: ldGlow 2.4s ease-in-out infinite; }
 #load .lg img { display: block; width: 100%; height: 100%; }
 #load .lg .sh { position: absolute; inset: 0; overflow: hidden; mix-blend-mode: screen; -webkit-mask: url(/icons/logo.webp) 0 0 / 100% 100% no-repeat; mask: url(/icons/logo.webp) 0 0 / 100% 100% no-repeat; }
