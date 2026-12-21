@@ -2,6 +2,7 @@
 // puentes atirantados monumentales y bahía oceánica viva con cabos, islas y buques cargueros).
 // Cero colisiones, cero mutación de Math.random global, cero intrusión en la zona jugable, ≤ 6 draw calls.
 import * as THREE from 'three';
+import { instancedZones } from './boxes.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -850,35 +851,13 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
   }
 
   // =========================================================================
-  // HORNEADO DE MALLAS ESTÁTICAS (2 draw calls: staticMesh + glowMesh)
+  // MALLAS ESTÁTICAS: cajas instanciadas por zona (boxes.js)
   // =========================================================================
   const buildInstancedStatic = (parts, material) => {
-    const count = Math.max(1, parts.length);
-    const mesh = new THREE.InstancedMesh(BOX, material, count);
-    mesh.count = parts.length;
-    mesh.userData.dyn = true;
-    mesh.userData.noMini = true;
-    mesh.frustumCulled = false;
-
-    const M = new THREE.Matrix4();
-    const p = new THREE.Vector3();
-    const q = new THREE.Quaternion();
-    const s = new THREE.Vector3();
-    const col = new THREE.Color();
-
-    for (let i = 0; i < parts.length; i++) {
-      const e = parts[i];
-      p.set(e.x, e.y, e.z);
-      q.set(e.qx, e.qy, e.qz, e.qw);
-      s.set(e.sx, e.sy, e.sz);
-      M.compose(p, q, s);
-      mesh.setMatrixAt(i, M);
-      mesh.setColorAt(i, col.setHex(e.col));
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    group.add(mesh);
-    return mesh;
+    const g = new THREE.Group(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+    g.userData.dyn = true; g.userData.noMini = true;
+    g.add(...instancedZones(parts.length, (k, M, C) => { const e = parts[k]; M.compose(p.set(e.x, e.y, e.z), q.set(e.qx, e.qy, e.qz, e.qw), s.set(e.sx, e.sy, e.sz)); C.setHex(e.col); }, BOX, material));
+    group.add(g); return g;
   };
 
   const staticMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, fog: true });

@@ -11,7 +11,7 @@ void main(){
   vec4 w = modelMatrix * vec4(position, 1.);
   vW = w.xyz; vec3 d = w.xyz - uO; vL = vec3(dot(d, uX), dot(d, uUp), dot(d, uZ));
 #ifdef USE_COLOR
-  vC = color;
+  vC = color.rgb;
 #else
   vC = vec3(1.);
 #endif

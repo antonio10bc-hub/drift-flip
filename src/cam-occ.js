@@ -1,8 +1,8 @@
 // Drift Flip · Lo que se ve, para la cámara de la repetición.
 // Las cajas de colisión no bastan para colocar una cámara lejos: los edificios lejos de la pista, las colinas, los árboles
 // o el decorado de los circuitos no tienen colisión, pero tapan el coche igual. Aquí se sacan cajas (AABB) de la geometría
-// que se dibuja: una por pieza en las mallas hechas de cajas fusionadas (bake, Bat del decorado, batchGeo de los
-// circuitos: 24 vértices cada una) y una por malla en las demás. Lo que se mueve (userData.dyn), lo transparente y los contornos de tinta no cuentan.
+// que se dibuja: una por pieza en las mallas hechas de cajas fusionadas (bake y los lotes de boxes.js:
+// 24 vértices cada una) y una por malla en las demás. Lo que se mueve (userData.dyn), lo transparente y los contornos de tinta no cuentan.
 import * as THREE from 'three';
 import { Grid, boxAABB } from './grid.js';
 
@@ -20,8 +20,10 @@ function localBoxes(g, cache) {
   const pa = g.attributes.position; out = [];
   if (!pa) { cache.set(g, out); return out; }
   const P = pa.array, n = pa.count;
-  if (n >= 48 && n % 24 === 0 && g.index && g.index.count === n * 1.5) {   // cajas fusionadas (bake, Bat del decorado, batchGeo): 24 vértices y 36 índices cada una
-    for (let k = 0; k < n; k += 24) {
+  const ids = g.userData.boxIds;   // trozo de un lote (boxes.js): comparte los vértices con los demás, solo cuentan sus cajas
+  if (ids || (n >= 48 && n % 24 === 0 && g.index && g.index.count === n * 1.5)) {   // cajas fusionadas: 24 vértices cada una
+    for (let i = 0, N = ids ? ids.length : n / 24; i < N; i++) {
+      const k = (ids ? ids[i] : i) * 24;
       let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
       for (let v = k; v < k + 24; v++) { const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
       out.push(x0, y0, z0, x1, y1, z1);
@@ -81,7 +83,7 @@ export function occScan(root) {
         const L = localBoxes(o.geometry, cache), max = L.mesh ? MAX_MESH : MAX_SPAN;
         if (L.mesh && !o.isInstancedMesh && L.length && Math.max(L[3] - L[0], L[5] - L[2]) > MAX_MESH) { if (!dyn && o.geometry.attributes.position.count <= VOX_MAX) voxel(o, out); }
         else if (o.isInstancedMesh) {
-          for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, _e); M.multiplyMatrices(o.matrixWorld, _e); for (let i = 0; i < L.length; i += 6) push(L, i, M, out, max, dyn); }
+          for (let k = 0, N = o.userData.sizes ? o.userData.sizes.length : o.count; k < N; k++) { o.getMatrixAt(k, _e); M.multiplyMatrices(o.matrixWorld, _e); for (let i = 0; i < L.length; i += 6) push(L, i, M, out, max, dyn); }
         } else for (let i = 0; i < L.length; i += 6) push(L, i, o.matrixWorld, out, max, dyn);
       }
     }

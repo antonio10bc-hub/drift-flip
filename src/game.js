@@ -4,11 +4,13 @@ import { MOB, JOY } from './mobile.js';
 import * as THREE from 'three';
 import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, accentOf, CLASES, CLS_TAG } from './car.js';
 import { makeAudio } from './audio.js';
+import { createAcoustics } from './acoustics.js';
 import { buildRace, makeRivals, medalTimes, HW as RHW } from './race.js';
 import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js';
 import { makeSelector, ISLANDS } from './selector.js';
 import { bake } from './bake.js';
+import { rig } from './rig.js';
 import { occScan, occGrid } from './cam-occ.js';
 import { createDebris, createMega, partsOfGroup, partOfEntry } from './destroy.js';
 import { makeLocuras2 } from './locuras2.js';
@@ -59,7 +61,7 @@ for (let y = 0; y < TN; y++) for (let x = 0; x < TN; x++) {
 const gtex = new THREE.DataTexture(td, TN, TN); gtex.wrapS = gtex.wrapT = THREE.RepeatWrapping;
 gtex.magFilter = THREE.NearestFilter; gtex.minFilter = THREE.NearestMipmapNearestFilter; gtex.generateMipmaps = true; gtex.repeat.set(56, 56); gtex.needsUpdate = true;
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(2240, 2240), new THREE.MeshToonMaterial({ map: gtex, gradientMap: grad }));
-ground.rotation.x = -Math.PI / 2; scene.add(ground);
+ground.rotation.x = -Math.PI / 2; ground.renderOrder = -6; scene.add(ground);   // primero el suelo y encima sus capas (boxes.js)
 let world = new THREE.Group(); scene.add(world);
 const cityWorld = world;
 
@@ -252,7 +254,7 @@ function buildRails() {   // se construyen al final para que los postes bajen ha
       } else if (ph > .15 && !r.np && !(r.hub && (Math.round((s - .3) / 4) % 3 || hd < r.hub.r + 6)) && !(world === cityWorld && onRoad(p.x, p.z))) part(world, .16, ph, .16, 0x4a4a56, p.x, gh + ph / 2, p.z);
       if (inBoost(s + 2)) continue;   // en tramos de nitro azul eléctrico no tapamos las rayas con franjas negras
       _rQ.setFromEuler(_rE.set(-Math.atan(p.dh), Math.atan2(p.dx, p.dz), 0)); _rP.set(0, 0, 2).applyQuaternion(_rQ).add(_rS.set(p.x, p.h + .01, p.z));   // franjas negras de aviso
-      const e = { m: new THREE.Matrix4().compose(_rP, _rQ, _rS.set(.28, .27, .5)), i: bands.length, s0: s + 1.75, s1: s + 2.25, band: true }; bands.push(e); r.vis.push(e);
+      const e = { m: new THREE.Matrix4().compose(_rP, _rQ, _rS.set(.31, .31, .5)), i: bands.length, s0: s + 1.75, s1: s + 2.25, band: true }; bands.push(e); r.vis.push(e);
     }
   }
   if (!tubes.length && !boostCores.length) return;
@@ -432,7 +434,7 @@ const PARKED = (() => {
       const C = makeCar(part, { persist: false }); C.setClase(a.cls); if (k) C.random();   // la primera plaza: el coche de serie de la clase
       const g = C.car, yaw = a.rho + (k % 2 ? -1 : 1) * Math.PI / 2; g.position.set(x, 0, z); g.rotation.y = yaw; g.userData.dyn = true; world.add(g);
       const along = Math.abs(Math.sin(yaw)) > .7071, box = { x, z, hw: along ? 2.3 : 1.05, hd: along ? 1.05 : 2.3, h: 1.45, floor: true };
-      boxes.push(box); out.push({ C, g, x, z, yaw, box, fly: null, t: 0 });
+      boxes.push(box); out.push({ C, cls: a.cls, g, x, z, yaw, box, fly: null, t: 0 });
     });
   }
   Math.random = keep; return out;
@@ -1463,7 +1465,7 @@ const CWALL = (() => {
   const stadiumMasts = [];
   // en sentido horario visto desde arriba (oeste → norte → este) la izquierda (-dz, dx) mira hacia fuera: el coche va a la derecha (off < 0)
   for (let i = 0; i < cl.length; i += 2) {
-    const p = cl[i], yaw = Math.atan2(p.dx, p.dz), x = p.x - p.dz * .1, z = p.z + p.dx * .1, red = (i >> 2) % 2, eps = red ? .015 : 0;
+    const p = cl[i], yaw = Math.atan2(p.dx, p.dz), x = p.x - p.dz * .1, z = p.z + p.dx * .1, red = (i >> 2) % 2, eps = red ? .06 : 0;
     const o = part(world, .8 + eps, 5, 2.15, red ? 0xd83a4a : 0xf4f4e8, x, 2.5, z, false); o.rotation.y = yaw;
     const h = part(world, .89 + eps, 5.09, 2.24, 0, x, 2.5, z, false, HULL); h.rotation.y = yaw;
     const b = part(world, .92 + eps, .55, 2.18, 0x585c6a, x, .28, z, false); b.rotation.y = yaw;     // zócalo de hormigón
@@ -2258,7 +2260,7 @@ function buildRaceOnce(id) {
   seedAt('c:' + id);   // cada circuito con su semilla: siempre igual
   const R = buildRace(def, T, { group: raceGroup, part, kicker, slope, platform, qp, railPath, rails, surfs, M: CITY.M, grad, glow, tint, holo: HOLO_M, seed: seedAt });
   boxes.push(...R.solid); buildRails();
-  RACE.riv = makeRivals(R, { group: raceGroup, makeCar, part, groundH, railAt, spawn, dust: (x, y, z) => dustRing(x, y, z, 12, 6, .5), sfx: (n, ...a) => { if (n === 'honk') AU.sfx('honk', ...a); } });
+  RACE.riv = makeRivals(R, { group: raceGroup, makeCar, part, groundH, railAt, spawn, dust: (x, y, z) => dustRing(x, y, z, 12, 6, .5), sfx: (n, a, ...b) => { if (n === 'honk') AU.sfx('honk', a, ...b); else AU.sfx(n === 'grindOn' ? 'rivalGrind' : 'rivalLand', a.x, a.y, a.z); } });
   Math.random = RAND;
   bake(raceGroup, { geo: BOX, chunk: 160 });   // los rivales y lo que se mueve van marcados como dinámicos
   Object.assign(RACE, { R, id, def, T, grip: def.grip ?? 1, rivCls: null, occ: null });
@@ -2700,6 +2702,7 @@ addEventListener('keydown', e => {
 addEventListener('resize', resize); resize();
 // voz del motor del coche montado (el taller la cambia con carChanged)
 AU.setCar(CAR.cfg); AU.setClock(() => simT);
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (!AU.muted) AU.init(); }, { once: true, passive: true });   // con el sonido encendido de otras veces, la música del menú entra con el primer gesto
 addEventListener('click', e => { if (e.target.closest && e.target.closest('#circ button')) AU.sfx('ui', 'click'); });   // el taller suena por su cuenta (hooks de makeGarage)
 // ---------- taller: el coche flota quieto en el sitio, cámara orbital con el ratón y los controles siguen animándolo ----------
 const GR = { lift: 0, yaw: 0, pitch: .12, dist: 10, spin: 0, trick: null, drag: null, on: false, tgt: null };
@@ -2774,6 +2777,7 @@ REPLAY = createReplay({
 });
 // estado para el sonido: coche (o la repetición) + oyente (cámara) + modo activo (WorldMode)
 const _cd = new THREE.Vector3();
+const spaceAt = createAcoustics(GB), SPACE0 = { cov: 0, wall: 0, pass: 0 };
 function audioFrame(dt) {
   const garage = !garageEl.hidden || GR.on, fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
   const paused = !isRP() && (!mapEl.hidden || !setEl.hidden || !!PHOTO.ph || !!CREATOR?.paused);   // mapa, ajustes o foto: el juego se para y su sonido también
@@ -2786,7 +2790,9 @@ function audioFrame(dt) {
     rot: paused ? 0 : Math.min(1, tk + (S.grounded || S.grind || S.wall || garage ? 0 : Math.abs(S.w) / 6) + (S.vflip ? .3 : 0)), air: !paused && !S.grounded && !S.grind && !S.wall && !garage, balT: bm ? clamp((Math.abs(bm.bal) - .55) / .45, 0, 1) : 0, draft: RACE.on ? Math.max(RACE.draft > 0 ? clamp(RACE.draft / 1.3, 0, 1) : 0, RACE.gust || 0) : 0 };
   camera.getWorldDirection(_cd); const P = car.position, L = camera.position, md = MODES.active();
   const holo = [[WORLD - P.x, WORLD, P.z], [WORLD + P.x, -WORLD, P.z], [WORLD - P.z, P.x, WORLD], [P.z + 470, P.x, -470]].sort((p, q) => p[0] - q[0])[0];   // muro del límite más cercano
+  const sp = isRP() || paused || garage ? SPACE0 : spaceAt(S), surf = md.isRace ? { sabana: 1, alpes: 2 }[RACE.id] || 0 : 0;   // acústica del sitio y firme (1 tierra, 2 nieve)
   const env = { lx: L.x, ly: L.y, lz: L.z, lfx: _cd.x, lfz: _cd.z, cx: P.x, cy: P.y + .6, cz: P.z, replay: isRP(), frozen: garage || hitstop > 0 || paused, garage, paused, race: md.isRace,
+    cov: sp.cov, wall: sp.wall, pass: sp.pass, surf, wet: LIGHT_C ? Math.max(LIGHT_C.wet || 0, LIGHT_C.rain || 0) : 0, hold: isRP() && !!REPLAY.state.pause, slow: RACE.slow > 0 || MSLOW.t > 0,
     rain: LIGHT_C ? (LIGHT_C.rain || 0) : 0, night: LIGHT_C ? (LIGHT_C.night ?? (LIGHT_C.win ? 1 : 0)) : 0,
     holo: md.isRace ? null : { x: holo[1], y: P.y + 2, z: holo[2], d: holo[0] },
     ...md.audioEnv(L, S, magPos), music: !(RACE.on && RACE.cd > 0), mult: S.combo ? S.combo.mult : 0, finalLap: RACE.on && RACE.lapN === LAPS - 1 && !RACE.done };
@@ -2940,7 +2946,14 @@ reindex();
 bake(cityWorld, { geo: BOX, chunk: 160 });
 // lo que se mueve de una pieza (conos, carteles, rampas hidráulicas, jefe y sus patas, grúa) también se fusiona, pero dentro de su grupo
 Math.random = RAND;   // mundo terminado: a partir de aquí (chispas, sonidos, tráfico...) vuelve el azar normal
-for (const g of [...cones.map(c => c.g), ...EX.signs.map(s => s.g), ...EX.pops.map(p => p.g), BOSS.g, ...BOSS.legs.map(L => L.lg), ...(CRANE ? [CRANE.head] : [])]) bake(g, { geo: BOX });
+for (const g of [...cones.map(c => c.g), ...EX.signs.map(s => s.g), ...EX.pops.map(p => p.g), ...(CRANE ? [CRANE.head] : [])]) bake(g, { geo: BOX });
+// y lo que son muchas piezas móviles, en unas pocas mallas con sus grupos como huesos (rig.js): el bicho, los coches aparcados (una por aparcamiento),
+// todo el tráfico y los postes de los carteles (el panel, con su textura, va aparte)
+rig([BOSS.g], { margin: 6 });
+for (const cls of new Set(PARKED.map(P => P.cls))) rig(PARKED.filter(P => P.cls === cls).map(P => P.g), { parent: cityWorld, margin: 40 });
+TRAFFIC.fuse(cityWorld);
+for (const s of EX.signs) for (const o of s.g.children) if (o.material.map) o.userData.noRig = true;
+rig(EX.signs.map(s => s.g), { parent: cityWorld, margin: Infinity });
 
 const MODES = createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini });
 MEGA = createMega({ scene, BOX, grad, HULL, boxes, GB, D: DEB, getStat: () => MODES.active().stat,
@@ -3311,7 +3324,7 @@ function frame(now) {
   carFx(dt);
   post.uniforms.uSea.value = cityWorld.visible && !RACE.on ? -283 : -1e6;
   RAIN.step(ph || (rp && REPLAY.state.pause) ? 0 : dt, SEL.on || !garageEl.hidden || GR.on ? 0 : LIGHT_C?.rain || 0, LIGHT_C, running ? S.y : 0, RND.quality?.level || 0);
-  if (running) audioFrame(dt); else AU.idle();   // selector o pantalla de inicio: calla el mundo y suena el menú
+  if (running) audioFrame(dt); else AU.idle(dt);   // selector o pantalla de inicio: calla el mundo y suena el menú
   poolStep();
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
   { const pA = .5 + .5 * Math.sin(now * .009), pB = 1 - pA; BOOST_M_A.color.copy(_bc1).lerp(_bc2, pA); BOOST_M_B.color.copy(_bc1).lerp(_bc2, pB); }

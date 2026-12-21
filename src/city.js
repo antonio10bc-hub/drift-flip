@@ -2,6 +2,7 @@
 // Todo el decorado estático se fusiona en pocas mallas (color por vértice) para no disparar las llamadas de dibujo.
 import * as THREE from 'three';
 import { Batch, makeBrkApi, createRng } from './map-kit.js';
+import { rig } from './rig.js';
 import { createPark } from './city-park.js';
 import { createIndustrial } from './city-industrial.js';
 import { createChongqing } from './city-chongqing.js';
@@ -1368,8 +1369,8 @@ function carModel(type, c) {   // modelos de coche a lo largo de +z, con el suel
     for (let z = -L / 2 + .6; z < L / 2 - 2.6; z += 2.4) B.box(.22, RH - 1.3, .22, 0x2a2a36, 0, (RH + 1.3) / 2, z);
     // la barra sube en cuña y acaba ENCIMA de la cabina (antes moría delante de ella y te estampabas contra el parabrisas)
     const z0 = -L / 2 + .2, z1 = 2.8, z2 = 4.6, z3 = L / 2 - .4, RT = 3.4;
-    B.box(.26, .26, z1 - z0 + .3, 0xf2c230, 0, RH, (z0 + z1) / 2 - .15); for (let z = -L / 2 + 1.5; z < z1; z += 4) B.box(.28, .27, .5, 0x2a2a36, 0, RH, z, 0, false);
-    B.box(.26, .26, z3 - z2 + .3, 0xf2c230, 0, RT, (z2 + z3) / 2 + .15); B.box(.28, .27, .5, 0x2a2a36, 0, RT, z3 - .6, 0, false);
+    B.box(.26, .26, z1 - z0 + .3, 0xf2c230, 0, RH, (z0 + z1) / 2 - .15); for (let z = -L / 2 + 1.5; z < z1; z += 4) B.box(.31, .31, .5, 0x2a2a36, 0, RH, z, 0, false);
+    B.box(.26, .26, z3 - z2 + .3, 0xf2c230, 0, RT, (z2 + z3) / 2 + .15); B.box(.31, .31, .5, 0x2a2a36, 0, RT, z3 - .6, 0, false);
     B.box(.22, RH - 1.3 + .2, .22, 0x2a2a36, 0, (RH + 1.3) / 2 + .1, 3.7);                                              // puntal bajo la cuña
     for (const z of [5.3, 6.7]) B.box(.22, RT - 2.5, .22, 0x2a2a36, 0, (RT + 2.5) / 2, z);                         // puntales sobre el techo de la cabina
     const W2 = new Batch(); W2.box(.26, .26, Math.hypot(z2 - z1, RT - RH) + .2, 0xf2c230, 0, 0, 0);
@@ -1449,6 +1450,17 @@ export function makeTraffic({ world, boxes, surfs, rails, M, blip, mkCar, seedAt
     Math.random = keep;
   }
   for (const ln of lanes) ln.cars.sort((a, b) => a.s - b.s);
+  // al terminar el mapa: todo el tráfico en unas pocas mallas (rig.js). Los faros se encienden todos a la vez, así que comparten material
+  function fuse(parent) {
+    const lead = cars.find(c => c.C)?.C;
+    for (const c of cars) {
+      if (c.C) { const own = c.C.headM; c.g.traverse(o => { if (o.material === own) o.material = lead.headM; }); c.C.headM = lead.headM; c.sigL.userData.noRig = c.sigR.userData.noRig = true; }
+      for (const lm of c.brkLights || []) lm.userData.noRig = true;   // cambian de material al frenar
+    }
+    for (const bm of tBeams) bm.visible = true;
+    const ms = rig(cars.map(c => c.g), { parent, margin: Infinity }), beam = ms.find(m => m.material === tBeamM);
+    tBeams.length = 0; if (beam) { beam.visible = nightK > .05; beam.userData.noMini = true; tBeams.push(beam); }
+  }
   function setNight(k) {
     nightK = k;
     if (tBeamM) { tBeamM.opacity = .22 * k; for (const bm of tBeams) bm.visible = k > .05; }
@@ -1520,5 +1532,5 @@ export function makeTraffic({ world, boxes, surfs, rails, M, blip, mkCar, seedAt
     }
     if (f.t > 10 && (!S || Math.hypot(S.x - c.box.x, S.z - c.box.z) > 14)) { c.fly = null; g.position.y = 0; g.rotation.set(0, g.rotation.y, 0); for (const o of parts(c)) o.off = false; }
   }
-  return { update, cars, smash, setNight };
+  return { fuse, update, cars, smash, setNight };
 }

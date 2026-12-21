@@ -51,7 +51,7 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, T
           sea: clamp((-SOUTH_LIMIT + 60 - L.z) / 60, 0, 1),
           ring: !!(S.grind && S.grind.r.sky),
           ringPos,
-          traffic: TRAFFIC.cars.map(t => ({ x: t.g.position.x, z: t.g.position.z, v: t.v, tow: !!t.surf })),
+          traffic: TRAFFIC.cars.map((t, id) => ({ id, x: t.g.position.x, z: t.g.position.z, v: t.v, tow: !!t.surf })),
           crane: CRANE && (() => { const [x, y, z] = magPos(CRANE.th); return { x, y, z, ready: CRANE.cd <= 0, swing: S.mag ? 1 : 0 }; })(),
           apex: LOC.apexAudio?.() || null,
           boss: { x: BOSS.x, z: BOSS.z },
@@ -122,7 +122,7 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, T
       audioEnv() {
         return {
           dist: 'centro', ambId: 'race:' + RACE.id, sea: 0, ring: false, ringPos: null,   // paisaje sonoro propio de cada circuito (audio.js: AMB_MAP)
-          traffic: RACE.riv.list.map(r => ({ x: r.x, y: r.y, z: r.z, v: r.v, tow: false })),
+          traffic: RACE.riv.list.map((r, id) => ({ id, x: r.x, y: r.y, z: r.z, v: r.v, tow: false })),
           crane: null, boss: null,
         };
       },

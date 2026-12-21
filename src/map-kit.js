@@ -1,13 +1,9 @@
 // Drift Flip · Núcleo compartido de mapas: fusión de cajas (Batch), rompibles con subida parcial a GPU (makeBrkApi),
 // barras móviles en marco local (makeMoverRail) y generador determinista puro (createRng, sin tocar Math.random global).
 import * as THREE from 'three';
+import { boxGeo, boxMeshes, settle } from './boxes.js';
 
-const BASE = new THREE.BoxGeometry(1, 1, 1);
-const BP = BASE.attributes.position.array;
-const BN = BASE.attributes.normal.array;
-const BI = BASE.index.array;
-
-// ---------- fusión de cajas en una sola geometría con color por vértice ----------
+// ---------- fusión de cajas en pocas mallas con color por vértice (la conversión está en boxes.js) ----------
 export class Batch {
   constructor() { this.b = []; this.h = []; this.g = []; }
   // caja de tamaño w×h×d con centro en (x,y,z), girada ry en Y; hull = contorno de tinta, glow = sin sombreado
@@ -15,53 +11,32 @@ export class Batch {
     (glow ? this.g : this.b).push([w, h, d, c, x, y, z, ry, hull ? this.h.length : -1]);   // [8]: índice de su contorno (para recortarlo en la destrucción masiva)
     if (hull) this.h.push([w + .09, h + .09, d + .09, 0, x, y, z, ry]);
   }
-  static geo(list, color = true) {
-    const n = list.length;
-    const pos = new Float32Array(n * 72), nor = new Float32Array(n * 72);
-    const col = color ? new Float32Array(n * 72) : null;
-    const idx = new Uint32Array(n * 36);
-    const C = new THREE.Color();
-    list.forEach(([w, h, d, c, x, y, z, ry], k) => {
-      const cs = Math.cos(ry), sn = Math.sin(ry);
-      if (color) C.setHex(c);
-      for (let v = 0; v < 24; v++) {
-        const o = k * 72 + v * 3;
-        const px = BP[v * 3] * w, py = BP[v * 3 + 1] * h, pz = BP[v * 3 + 2] * d;
-        const nx = BN[v * 3], nz = BN[v * 3 + 2];
-        pos[o] = x + px * cs + pz * sn; pos[o + 1] = y + py; pos[o + 2] = z - px * sn + pz * cs;
-        nor[o] = nx * cs + nz * sn; nor[o + 1] = BN[v * 3 + 1]; nor[o + 2] = -nx * sn + nz * cs;
-        if (color) { col[o] = C.r; col[o + 1] = C.g; col[o + 2] = C.b; }
-      }
-      for (let i = 0; i < 36; i++) idx[k * 36 + i] = BI[i] + k * 24;
-    });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    if (color) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
-    g.computeBoundingSphere();
-    return g;
+  static geo(list, color = true) { return boxGeo(list, color); }
+  settle() {   // separa las caras que parpadean y lleva cada contorno con su caja
+    settle(this.b, this.g);
+    for (const L of [this.b, this.g]) for (const e of L) if (e[8] >= 0) { const h = this.h[e[8]]; h[0] = e[0] + .09; h[1] = e[1] + .09; h[2] = e[2] + .09; h[4] = e[4]; h[5] = e[5]; h[6] = e[6]; }
   }
-  // como meshes(), pero recuerda qué geometría es cada lista: la destrucción masiva esconde cajas sueltas del lote (agujeros)
+  // Lote de un mapa entero: sin caras que parpadean, repartido por zonas y con las capas del suelo ordenadas. geo recuerda los vértices de
+  // cada lista (los comparten todos sus trozos): la destrucción masiva esconde cajas sueltas escribiendo en ellos (agujeros)
   statMeshes(M) {
-    const geo = { b: null, h: null, g: null }, out = [];
-    if (this.b.length) { const m = new THREE.Mesh(geo.b = Batch.geo(this.b), M.toon); out.push(m); }
-    if (this.h.length) { const m = new THREE.Mesh(geo.h = Batch.geo(this.h, false), M.hull); out.push(m); }
-    if (this.g.length) { const m = new THREE.Mesh(geo.g = Batch.geo(this.g), M.glow); out.push(m); }
-    this.geo = geo; return out;
+    this.settle(); this.geo = { b: null, h: null, g: null }; const out = [];
+    if (this.b.length) out.push(...boxMeshes(this.geo.b = boxGeo(this.b), this.b, M.toon, { layers: true }));
+    if (this.h.length) out.push(...boxMeshes(this.geo.h = boxGeo(this.h, false), this.h, M.hull, { hull: true }));
+    if (this.g.length) out.push(...boxMeshes(this.geo.g = boxGeo(this.g), this.g, M.glow));
+    return out;
   }
-  meshes(M) {   // devuelve [cuerpo, contorno, brillo] (los vacíos se omiten)
+  meshes(M) {   // para modelos sueltos (coches, barcos): devuelve [cuerpo, contorno, brillo] (los vacíos se omiten)
     const out = [];
-    if (this.b.length) out.push(new THREE.Mesh(Batch.geo(this.b), M.toon));
-    if (this.h.length) out.push(new THREE.Mesh(Batch.geo(this.h, false), M.hull));
-    if (this.g.length) out.push(new THREE.Mesh(Batch.geo(this.g), M.glow));
+    if (this.b.length) out.push(new THREE.Mesh(boxGeo(this.b), M.toon));
+    if (this.h.length) out.push(new THREE.Mesh(boxGeo(this.h, false), M.hull));
+    if (this.g.length) out.push(new THREE.Mesh(boxGeo(this.g), M.glow));
     return out;
   }
 }
 
 // ---------- decorado rompible en bloque con subida parcial a GPU (addUpdateRange) ----------
 export function makeBrkApi(BR, list, M, world) {
-  const geos = [Batch.geo(BR.b), Batch.geo(BR.h, false), Batch.geo(BR.g)];
+  BR.settle(); const geos = [Batch.geo(BR.b), Batch.geo(BR.h, false), Batch.geo(BR.g)];
   [M.toon, M.hull, M.lamp].forEach((m, i) => {
     const o = new THREE.Mesh(geos[i], m);
     o.frustumCulled = false;

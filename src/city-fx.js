@@ -5,6 +5,7 @@
 // - Pantallas gigantes tipo Shibuya con anuncios arcade y retransmisión en directo del combo actual
 // - Noche mejorada: balizas parpadeantes, boyas balanceándose y haces volumétricos (dirigible, estadio, monorraíl)
 import * as THREE from 'three';
+import { rig } from './rig.js';
 import { createLedFacades } from './city-led.js';
 
 const TAU = Math.PI * 2;
@@ -54,6 +55,12 @@ export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LO
     return mesh;
   };
 
+  // muchos haces iguales y quietos: una sola malla (rig.js)
+  const fuseBeams = pivs => {
+    for (const p of pivs) p.children[0].visible = true;
+    for (const m of rig(pivs, { parent: root, margin: 0 })) regBeam(m, m.material);
+  };
+
   // --- Foco del dirigible barriendo la ciudad de noche ---
   let blimpPivot = null;
   if (LOC && LOC.BLIMP && LOC.BLIMP.g) {
@@ -73,14 +80,16 @@ export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LO
     const bm = makeBeamMat(0xffedc0, .14);
     const geo = new THREE.CylinderGeometry(.5, 6.2, 20, 10, 1, true);
     geo.translate(0, -10, 0);
+    const pivs = [];
     for (const m of stadiumMasts) {
       const piv = new THREE.Group();
       piv.position.set(1.75, 11.2, 0);
       piv.rotation.z = .62;   // apunta hacia dentro de la ciudad, bañando el wallride
       piv.userData.noMini = true;
-      piv.add(regBeam(new THREE.Mesh(geo, bm), bm));
-      m.add(piv);
+      piv.add(new THREE.Mesh(geo, bm));
+      m.add(piv); pivs.push(piv);
     }
+    fuseBeams(pivs);
   }
 
   // --- Faro frontal del monorraíl ---
@@ -120,14 +129,16 @@ export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LO
     const bm = makeBeamMat(0xfff2cc, .13);
     const geo = new THREE.CylinderGeometry(.8, 8.5, 22, 10, 1, true);
     geo.translate(0, -11, 0);
+    const pivs = [];
     for (const [mx, my, mz] of fx.portFloods) {
       const piv = new THREE.Group();
       piv.position.set(mx, my, mz);
       piv.rotation.x = -.32;   // apunta hacia el muelle y el agua
       piv.userData.noMini = true;
-      piv.add(regBeam(new THREE.Mesh(geo, bm), bm));
-      root.add(piv);
+      piv.add(new THREE.Mesh(geo, bm));
+      root.add(piv); pivs.push(piv);
     }
+    fuseBeams(pivs);
   }
 
   // ==================== 2. BALIZAS DE AVIACIÓN PARPADEANTES (1 InstancedMesh) ====================
@@ -186,6 +197,7 @@ export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LO
     const lm = new THREE.MeshBasicMaterial({ color: bc, fog: false });
     const light = new THREE.Mesh(BOX, lm);
     light.scale.set(.44, .44, .44); light.position.y = 2.15;
+    light.userData.dyn = true;   // parpadea: conserva su material
     g.add(light);
     root.add(g);
     return { g, lm, bc, ph: idx * 1.45, bx, bz };
@@ -399,6 +411,11 @@ export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LO
     });
     return flocks;
   })();
+
+  // haces, boyas, gaviotas y palomas: una malla por material con sus grupos como huesos (rig.js)
+  if (buoys.length) rig(buoys.map(b => b.g), { parent: root, margin: 4 });
+  rig(gulls.map(b => b.g), { parent: root, margin: Infinity });
+  for (const fl of pigeons) rig(fl.birds.map(b => b.g), { parent: root, margin: 40 });
 
   function scarePigeons(x, z, radius = 34) {
     for (const fl of pigeons) {
