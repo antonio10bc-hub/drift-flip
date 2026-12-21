@@ -185,11 +185,12 @@ export function createCreator({ glCanvas, setOut, AU, CAR, FXK, clamp, isRP, rep
     if (s.cd) txt(s.cd, W / 2, L.cd, 90, '#fff', 'center', { sw: 6, sh: RED });
     if (s.drift) txt(s.drift[0], W / 2, L.drift, 22, s.drift[1]);
     if (s.trick) {
-      txt(s.trick.t, W / 2, L.trick, 28, '#fff', 'center', { a: s.trick.o, k: s.trick.k, skew: -.18, sh: RED });
+      txt(s.trick.t, W / 2, L.trick, 28, s.trick.c, 'center', { a: s.trick.o, k: s.trick.k, skew: -.18, sh: s.trick.c === RED ? INK : RED });
       if (s.trick.s) { g.globalAlpha = s.trick.o; tag(s.trick.s, W / 2, L.trick + 40 * U, 12); g.globalAlpha = 1; }
     }
     if (s.pop) txt(s.pop.t, W / 2, L.pop + s.pop.dy * U, 24, s.pop.c, 'center', { a: s.pop.o, k: s.pop.k, sh: INK });
     if (s.combo) {
+      if (s.combo.r) txt(s.combo.r, W / 2, L.combo - 24 * U, 18, '#f2c230', 'center', { skew: -.18 });
       if (s.combo.l) tag(s.combo.l, W / 2, L.combo, 12);
       g.font = `${26 * U}px ${FONT}`; const wn = g.measureText(s.combo.n).width, wm = g.measureText(s.combo.m).width, x0 = W / 2 - (wn + wm + 10 * U) / 2;
       txt(s.combo.n, x0, L.combo + 26 * U, 26, '#fff', 'left'); txt(s.combo.m, x0 + wn + 10 * U, L.combo + 26 * U, 26, RED, 'left');

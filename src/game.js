@@ -16,6 +16,7 @@ import { Grid, Ring, boxAABB, surfAABB, railAABB, brkAABB } from './grid.js';
 import { SEEDS, FIX } from './fixed.js';
 import { createRender, INK, RAIL } from './render.js';
 import { createParticles, SMOKE_COLS as smokeCols } from './particles.js';
+import { createHudFx } from './hud-fx.js';
 import { createReplay } from './replay.js';
 import { createPhoto } from './photo.js';
 import { createAutotest } from './autotest.js';
@@ -24,6 +25,7 @@ import { createRaceHud } from './race-hud.js';
 import { createModes } from './modes.js';
 import { createMinimap } from './minimap.js';
 import { createCityFx } from './city-fx.js';
+import { createRain } from './rain.js';
 import { createCityHorizon } from './city-horizon.js';
 import { createCityVistas } from './city-vistas.js';
 THREE.ColorManagement.enabled = false;
@@ -754,10 +756,10 @@ const applyLights = c => {
     _wCity.setRGB(...(c.cityGlow || c.sky[0]));
     // de día: nubes luminosas teñidas por el sol; de noche: silueta oscura azul noche con leve brillo urbano (nunca blancas)
     CLOUDS.topM.color.copy(_wSky).lerp(_wSun, .52).multiplyScalar(.98);
-    _wNight.setRGB(...c.sky[1]).lerp(_wSky, .28).multiplyScalar(.42);
+    _wNight.setRGB(...c.sky[1]).lerp(_wSky, .5).multiplyScalar(1.15);   // luz de luna por arriba
     CLOUDS.topM.color.lerp(_wNight, night);
     CLOUDS.botM.color.setRGB(...c.sky[1]).lerp(CLOUDS.topM.color, .4).multiplyScalar(.88);
-    _wNight.setRGB(...c.sky[2]).lerp(_wCity, .22).multiplyScalar(.34);
+    _wNight.setRGB(...c.sky[2]).lerp(_wCity, .3).multiplyScalar(.62);
     CLOUDS.botM.color.lerp(_wNight, night);
     if (storm > .01) {
       CLOUDS.topM.color.lerp(_wNight.setHex(0x242c3c), storm * .68);
@@ -897,6 +899,7 @@ let REPLAY = null, PHOTO = null, CREATOR = null;   // CREATOR: modo creador (J, 
 const FXK = { humo: 1, chispas: 1, llama: 1, estela: 1 };
 const fxN = (k, n) => { const v = n * FXK[k]; return (v | 0) + (Math.random() < v % 1 ? 1 : 0); };
 const isRP = () => !!(REPLAY && REPLAY.state);
+const RAIN = createRain({ scene, camera, groundH, touch: IS_TOUCH });
 const PARTS = createParticles({ scene, BOX, grad, V, rnd, TAU, isReplay: isRP, getSimT: () => simT, onFx: e => FXL.push(e) });
 const { spawn, clearParts: clearP0, updParts, dustRing, skid, skSet, skFlush, skidSeg, clearSkids, skLast, ZERO } = PARTS;
 
@@ -1064,7 +1067,7 @@ function reset() {
   const sp0 = AIR.on ? AIR.A.spawn : CITY.spawn;
   S = { x: sp0.x, z: sp0.z, y: 0, yaw: sp0.yaw, vx: 0, vz: 0, vy: 0, w: 0, grounded: true, grip: 13, sSm: 0, drifting: false, driftT: 0, driftScore: 0, noDrift: 0,
     boost: 0, trick: null, gvy: 0, trauma: 0, comp: 0, compV: 0, pitch: 0, pitchV: 0, lean: 0, leanV: 0, prevVf: 0, launch: 0, airT: 0,
-    surfP: 0, surfR: 0, camRef: 0, camOcc: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, multBump: 0, lip: null, airYaw: 0, spinK: 0, sinceDone: 9, slip: 0, chute: null, chK: 0, chV: 0, apex: null };
+    surfP: 0, surfR: 0, camRef: 0, camOcc: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, lip: null, airYaw: 0, spinK: 0, sinceDone: 9, slip: 0, chute: null, chK: 0, chV: 0, apex: null };
   skLast[0] = skLast[1] = null; teleported = true;
   for (const c of cones) { c.fly = false; c.g.position.copy(c.home); c.g.rotation.set(0, 0, 0); }
   extrasReset();
@@ -1074,11 +1077,11 @@ function reset() {
   if (typeof CITY !== 'undefined') { CITY.brk.restore(); CITYFX?.clearGeysers(); FXL.filter(e => !'bcC'.includes(e[1])); }
 }
 reset();
-let score = 0, popT = 0, trickT = 0, hitstop = 0;
+let score = 0, scoreSh = 0, hitstop = 0;   // scoreSh: los puntos que enseña el marcador (suben rodando)
 const camPos = V(S.x - Math.sin(S.yaw) * 8, 4, S.z - Math.cos(S.yaw) * 8), camLook = V(), camYaw = { v: S.yaw };
 const $ = id => document.getElementById(id);
-const elTrick = $('trick'), elMult = $('mult'), elBal = $('bal'), elBalN = $('balN');
-const elSpd = $('spd'), elPts = $('ptsv'), elDrift = $('drift'), elPop = $('pop'), elCombo = $('combo'), elComboL = $('comboL'), elComboN = $('comboN');
+const elBal = $('bal'), elBalN = $('balN');
+const elSpd = $('spd'), elPts = $('ptsv'), elSpdB = $('spdB'), elCombo = $('combo');
 // reloj visual del ciclo día/noche (debajo de #spd, clic para adelantar +2 h)
 const elSkyC = $('skyc'), elSkyOrb = $('skyOrb'), elSkyBg = $('skyBg'), elSkyHr = $('skyHr'), elSkyPh = $('skyPh');
 const elSkyWxR = $('skyWxR'), elSkyWxF = $('skyWxF'), elSkyWxH = $('skyWxH');
@@ -1133,12 +1136,13 @@ if (elSkyC) elSkyC.addEventListener('click', e => {
 });
 const elZn = $('zn'); let znT = 0;
 function zoneMsg(text) { elZn.textContent = text; elZn.classList.add('on'); clearTimeout(znT); znT = setTimeout(() => elZn.classList.remove('on'), 2500); }   // barrio/lugar: debajo del minimapa, sin tapar
-function pop(text, color = '#fff') { elPop.textContent = text; elPop.style.color = color; popT = 1.4; }
+function pop(text, color) { HFX.pop(text, color); }   // aviso en la cinta de arriba
 const toWorld = (lx, ly, lz) => { const c = Math.cos(S.yaw), s = Math.sin(S.yaw); return V(S.x + lx * c + lz * s, S.y + ly, S.z - lx * s + lz * c); };
 const FOOT = [[.9, 2.1], [-.9, 2.1], [.9, -2.1], [-.9, -2.1], [0, 2.25], [0, -2.25], [.9, 0], [-.9, 0]];
 const NF = new Intl.NumberFormat('es-ES'), fmt = n => NF.format(Math.round(n));   // un formateador cacheado (toLocaleString crea uno por llamada)
 // HUD: solo se toca el DOM si el valor cambia (cada escritura de texto/estilo puede forzar recálculo de estilos)
 const setTxt = (el, t) => { if (el._t !== t) { el._t = t; el.textContent = t; } }, setSty = (el, k, v) => { const c = el._s || (el._s = {}); if (c[k] !== v) { c[k] = v; el.style[k] = v; } };
+const HFX = createHudFx({ $, fmt, setTxt, setSty, clamp });   // truco, combo, derrape y avisos (src/hud-fx.js)
 // récords guardados en el navegador: mejor puntuación de sesión y mejor combo
 // ---------- ajustes (C): volumen por canal, sensibilidad y cámara; guardados en localStorage ----------
 const SET_DEF = { gen: 100, eng: 100, sfx: 100, amb: 100, mus: 100, sens: 100, camD: 100, camH: 100, fov: 0, shake: 100, fish: 0 };
@@ -1156,11 +1160,11 @@ const REP = [1, .5, .25, .1], BANK_GRACE = .45;   // s en suelo plano antes de c
 function addCombo(name, pts) {
   if (!S.combo) S.combo = { items: [], pts: 0, mult: 0 };
   const n = S.combo.items.filter(i => i === name).length; pts = Math.round(pts * REP[Math.min(n, 3)]);
-  S.combo.items.push(name); S.combo.pts += pts; if (n < 2) { S.combo.mult++; S.multBump = 1; }
+  S.combo.items.push(name); S.combo.pts += pts; if (n < 2) { S.combo.mult++; }
   return pts;
 }
 // nombre del truco grande en pantalla (con sus puntos)
-function showTrick(name, pts) { S.trickEv = { name, pts, n: (S.trickEv ? S.trickEv.n : 0) + 1 }; elTrick.textContent = name; elTrick._t = undefined; const sm = document.createElement('small'); sm.textContent = '+' + fmt(pts); elTrick.append(sm); trickT = 1.3; }
+function showTrick(name, pts) { S.trickEv = { name, pts, n: (S.trickEv ? S.trickEv.n : 0) + 1 }; HFX.trick(name, pts); }
 // equilibrio (grind y manual): tiende a irse a un lado; A/D lo corrigen. Devuelve true si se cae
 function balStep(m, dt, sIn, k) {
   m.balV += (m.bal * k * 2.2 + rnd(-1, 1) * 2.6 * k - sIn * 5.5) * dt;
@@ -1173,7 +1177,7 @@ function bankCombo() {
   const hs = total >= 3000 ? .15 : total >= 1000 ? .1 : total >= 400 ? .06 : 0;   // hitstop: congela un instante al cobrar trucos grandes
   if (hs) { hitstop = hs; camera.fov -= hs * 40; S.trauma = Math.min(1, S.trauma + hs * 3); }
   const rec = total > BEST.combo && total >= 500; if (total > BEST.combo) BEST.combo = total; saveBest();
-  pop((rec ? '¡RÉCORD! ' : '') + (c.mult > 1 ? 'COMBO x' + c.mult + '  ' : '') + '+' + fmt(total) + (RACE.on && total >= 120 ? ' · TURBO' : ''), rec ? '#ff1f3d' : '#fff'); AU.sfx('bank', total, rec);
+  HFX.bank(total, c.mult, rec, RACE.on && total >= 120); AU.sfx('bank', total, rec);
   CITYFX?.onBank(total, c.mult);
   if (!RACE.on && !AIR.on) DRONES?.onBank(total, c.mult);   // combo grande: tus puntos en el cielo de Hongyadong
   if (RACE.on && total >= 120) raceTurbo(total);
@@ -1185,7 +1189,7 @@ function raceTurbo(total) {
   const k = clamp(total / 120, 1.5, 5); S.vx += fx * k; S.vz += fz * k; S.boost = Math.max(S.boost, .3 + total / 1500);
   for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; spawn(i % 2 ? 0xffffff : 0xffe070, V(S.x, S.y + .5, S.z), V(Math.cos(a) * 9 - fx * 5, rnd(1, 3), Math.sin(a) * 9 - fz * 5), .25, .3, { basic: true }); }
 }
-function loseCombo() { if (S.combo) { pop('¡COMBO PERDIDO!', '#ff1f3d'); AU.sfx('lose'); } S.combo = null; }
+function loseCombo() { if (S.combo) { HFX.lose(S.combo.pts * S.combo.mult); AU.sfx('lose'); } S.combo = null; }
 
 // muro: cajas altas, barras y los laterales/traseras de rampas (por delante sí se puede subir)
 function blocked(nx, nz) {
@@ -1890,17 +1894,11 @@ function step(dt) {
   sky.position.copy(camera.position);
 
   // ---- HUD ----
-  { const v = Math.round(spd * 3.6); if (elSpd._v !== v) { elSpd._v = v; elSpd.firstChild.nodeValue = v; } }
-  setTxt(elPts, fmt(score)); if (score > BEST.score) { BEST.score = score; showBest(); bestDirty = true; }
+  { const v = Math.round(spd * 3.6); if (elSpd._v !== v) { elSpd._v = v; elSpd.firstChild.nodeValue = v; setSty(elSpdB, 'transform', `scaleX(${Math.min(1, v / 320).toFixed(2)})`); } }
+  scoreSh = score - scoreSh < 1 ? score : scoreSh + (score - scoreSh) * Math.min(1, dt * 9); setTxt(elPts, fmt(scoreSh)); if (score > BEST.score) { BEST.score = score; showBest(); bestDirty = true; }
   if (bestDirty && !S.combo && performance.now() - bestSaveT > 2000) saveBest();
-  if (S.drifting && S.driftT > .3) { setSty(elDrift, 'color', lvl === 2 ? '#ff1f3d' : lvl === 1 ? '#ff8a9a' : '#fff'); setTxt(elDrift, 'DRIFT ' + fmt(S.driftScore)); setSty(elDrift, 'transform', lvl ? `translateX(-50%) scale(${(1 + Math.sin(performance.now() / 60) * .03 * lvl).toFixed(3)})` : 'translateX(-50%)'); }
-  else setTxt(elDrift, '');
   turboHud(lvl);
-  popT -= dt; if (popT > -.5) { setSty(elPop, 'opacity', String(clamp(popT * 2, 0, 1))); setSty(elPop, 'transform', `translateX(-50%) translateY(${(-(1.4 - Math.max(0, popT)) * 20).toFixed(1)}px) scale(${(1 + Math.max(0, popT - 1.1) * 1.5).toFixed(3)})`); }
-  if (elCombo.hidden !== !S.combo) elCombo.hidden = !S.combo;
-  if (S.combo) { setSty(elCombo, 'opacity', S.bankT > 0 && Math.sin(performance.now() / 45) > 0 ? '.55' : '1'); setTxt(elComboL, S.combo.items.slice(-4).join(' + ')); setTxt(elComboN, fmt(S.combo.pts)); setTxt(elMult, '×' + S.combo.mult); setSty(elMult, 'transform', `scale(${(1 + S.multBump * .7).toFixed(3)})`); }
-  S.multBump = Math.max(0, S.multBump - dt * 4);
-  trickT -= dt; if (trickT > -.5) { setSty(elTrick, 'opacity', String(clamp(trickT * 2.5, 0, 1))); setSty(elTrick, 'transform', `translateX(-50%) scale(${(1 + Math.max(0, trickT - 1) * 2.5).toFixed(3)})`); }
+  HFX.step(dt, S.combo, clamp((S.bankT || 0) / BANK_GRACE, 0, 1), S.drifting && S.driftT > .3 ? S.driftScore : null, lvl);
   const bm = S.grind || S.manual || S.lip; if (elBal.hidden !== !bm) elBal.hidden = !bm; if (bm) { setSty(elBalN, 'left', (50 + clamp(bm.bal, -1, 1) * 50).toFixed(1) + '%'); setSty(elBalN, 'background', Math.abs(bm.bal) > .7 ? '#d83a4a' : '#f4f4e8'); }
 
   S.skid = slide ? (S.drifting ? clamp(slip * 1.2 + .15, 0, 1) * clamp(spd / 20, .3, 1) : burn ? .8 : hb ? .6 * clamp(spd / 20, .3, 1) : .45) : 0; S.slipping = burn || (S.grounded && (S.drifting || (hb && spd > 4)));
@@ -2071,7 +2069,7 @@ function railKick(r) {
   S.yaw = Math.atan2(dx, dz); turboKick(1, 'rail');
   S.vx = dx * vh; S.vz = dz * vh; S.vy = vy; S.w = 0; if (hit) S.chuteCut = true;
   S.boost = Math.max(S.boost, .8); S.boostL = 1; S.trauma = Math.min(1, S.trauma + .4); AU.sfx('railBoost');
-  pop(hit ? K.hitName : K.name, '#38e8ff'); showTrick(hit ? K.hitName : K.name, addCombo(hit ? K.hitCombo : K.combo, hit ? 600 : 300));
+  showTrick(hit ? K.hitName : K.name, addCombo(hit ? K.hitCombo : K.combo, hit ? 600 : 300));
 }
 function turboKick(lv, sk) {   // golpe de turbo: empujón inmediato + destello + anillo de chispas
   const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), sp0 = Math.hypot(S.vx, S.vz);
@@ -2140,7 +2138,7 @@ function placeAt(e) {   // teletransporte limpio a una entrada (parado, mirando 
   S.x = e.x; S.z = e.z; S.yaw = e.yaw; S.y = groundH(e.x, e.z, e.y ?? 1); S.vx = S.vz = S.vy = S.w = 0;
   S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = S.mag = S.skipRail = S.hop = null; S.cat = S.slam = S.elevBail = false; S.chute = S.apex = null; S.chK = S.chV = 0; S.leap = null;
   S.airYaw = S.airT = S.wallRoll = S.pitch = S.lean = 0; S.drifting = false; S.driftT = S.driftScore = 0; S.trauma = .3; S.camRef = S.y; S.camOcc = 0; S.railCd = .3;
-  elBal.hidden = true; setTxt(elDrift, ''); skLast[0] = skLast[1] = null;
+  elBal.hidden = true; skLast[0] = skLast[1] = null;
   camYaw.v = e.yaw; camPos.set(S.x - Math.sin(e.yaw) * 8, S.y + 4, S.z - Math.cos(e.yaw) * 8); camLook.set(S.x + Math.sin(e.yaw) * 3, S.y + 1.1, S.z + Math.cos(e.yaw) * 3); teleported = true; AU.teleport();
 }
 function restartPiece() {   // O: vuelve a la entrada de la pieza en la que estás
@@ -2154,7 +2152,7 @@ function pieceDone(c) {
     if (R.k === c.n - 1) {   // circuito completo
       const t = simT - R.t0, rec = !megaOn() && (ZREC[c.zone] == null || t < ZREC[c.zone]);   // con destrucción masiva no hay récord
       if (rec) { ZREC[c.zone] = t; try { localStorage.setItem('driftflip.zonas', JSON.stringify(ZREC)); } catch (e) {} drawSign(c.zone); }
-      pop((rec ? '¡RÉCORD ' : 'CIRCUITO ') + ZNAME[c.zone] + (rec ? '! ' : ' ') + fmtT(t), rec ? '#ff1f3d' : ZCOL[c.zone]); AU.sfx('bank', 1000, rec); N.run = null;
+      pop((rec ? '¡RÉCORD ' : 'CIRCUITO ') + ZNAME[c.zone] + (rec ? '! ' : ' ') + fmtT(t), rec ? '#f2c230' : ZCOL[c.zone]); AU.sfx('bank', 1000, rec); N.run = null;
     }
   } else if (c.idx >= 0) N.run = null;
   if (c.next) N.guide = { to: c.next, a: 0, off: 0, t: 0, dead: false };
@@ -2715,9 +2713,9 @@ function garageStep(dt) {
   if (!GR.on) {   // entrar: parar el coche en el suelo y olvidar estados de movimiento
     AU.sfx('garageIn'); GR.on = true; GR.yaw = camYaw.v + Math.PI * .8; GR.pitch = .12; GR.trick = null; GR.spin = 0; GR.tgt = null;
     S.grind = null; S.trick = null; S.vflip = null; S.drifting = false; S.combo = null; S.manual = null; S.wall = null; S.lip = null; S.airYaw = 0; S.wallRoll = 0; elBal.hidden = true; S.vx = S.vz = S.vy = S.w = 0; S.chute = S.apex = null; S.chK = S.chV = 0; chuteVis(0);
-    S.y = groundH(S.x, S.z, S.y + .6); S.grounded = true; S.pitch = S.lean = 0; setTxt(elDrift, ''); elCombo.hidden = true;
+    S.y = groundH(S.x, S.z, S.y + .6); S.grounded = true; S.pitch = S.lean = 0;
     // taller limpio: fuera textos temporales (turbo +N, trucos…) y efectos de pantalla que se quedarían congelados
-    popT = trickT = 0; setSty(elPop, 'opacity', '0'); setSty(elTrick, 'opacity', '0'); setSty(elLines, 'opacity', '0'); elFlash.style.transition = 'none'; elFlash.style.opacity = 0; S.boost = 0; S.trauma = 0;
+    HFX.clear(); setSty(elLines, 'opacity', '0'); elFlash.style.transition = 'none'; elFlash.style.opacity = 0; S.boost = 0; S.trauma = 0;
   }
   const thr = K.KeyW, brk = K.KeyS, hb = K.Space;   // en el taller las flechas eligen pieza: se prueba con WASD
   const sIn = (K.KeyA ? 1 : 0) - (K.KeyD ? 1 : 0);
@@ -3031,10 +3029,7 @@ function openCreator() {
       clearKeys: () => { for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; },
       hud: () => ({   // lo que enseña el HUD de siempre, para dibujarlo en el vídeo
         spd: elSpd._v || 0, pts: elPts._t || '0',
-        drift: elDrift._t ? [elDrift._t, elDrift._s?.color || '#fff'] : null,
-        pop: popT > 0 && elPop.textContent ? { t: elPop.textContent, c: elPop.style.color || '#fff', o: clamp(popT * 2, 0, 1), k: 1 + Math.max(0, popT - 1.1) * 1.5, dy: -(1.4 - Math.max(0, popT)) * 20 } : null,
-        trick: trickT > 0 && elTrick.firstChild ? { t: elTrick.firstChild.nodeValue, s: elTrick.querySelector('small')?.textContent || '', o: clamp(trickT * 2.5, 0, 1), k: 1 + Math.max(0, trickT - 1) * 2.5 } : null,
-        combo: S.combo ? { l: elComboL._t || '', n: elComboN._t || '', m: elMult._t || '' } : null,
+        ...HFX.video(),
         race: RACE.on && !raceBox.hidden ? `${$('rPos').textContent}${$('rSuf').textContent} ${raceBox.querySelector('.rp small').textContent} · ${raceBox.querySelector('.rl').textContent} · ${$('rTime').textContent}` : '',
         cd: RACE.on && !cdBox.hidden ? $('rcdN').textContent : '',
       }),
@@ -3307,6 +3302,8 @@ function frame(now) {
   }
   { const pdt = ph || (hitstop > 0 && !rp) || (rp && REPLAY.state.pause) ? 0 : RACE.slow > 0 || MSLOW.t > 0 ? dt * .3 : dt; updParts(pdt); DEB.update(pdt); }
   carFx(dt);
+  post.uniforms.uSea.value = cityWorld.visible && !RACE.on ? -283 : -1e6;
+  RAIN.step(ph || (rp && REPLAY.state.pause) ? 0 : dt, SEL.on || !garageEl.hidden || GR.on ? 0 : LIGHT_C?.rain || 0, LIGHT_C, running ? S.y : 0, RND.quality?.level || 0);
   if (running) audioFrame(dt); else AU.idle();   // selector o pantalla de inicio: calla el mundo y suena el menú
   poolStep();
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
@@ -3319,7 +3316,7 @@ function frame(now) {
 _booted = true;
 requestAnimationFrame(frame);
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {

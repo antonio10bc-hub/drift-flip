@@ -218,6 +218,10 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 
    **La foto y la repetición empiezan siempre con la luz de casa** (en carrera, la del circuito con su clima; en la ciudad, tu estilo). T pasa por los estilos como filtro y vuelve a NATURAL. Al salir se vuelve a la luz de casa, nunca a la de la ciudad. En el modo creador (J) el clima se elige con Y y la repetición lo mantiene al entrar y al salir; al dejar el modo creador vuelve la luz de casa.
 
+   **El tiempo cambia poco a poco y deja huella** ([src/rain.js](src/rain.js) y el suelo mojado de `src/render.js`): primero se nubla, luego llueve, el suelo sigue mojado un rato y se seca. La lluvia son gotas en 3D que se inclinan con tu velocidad, salpicaduras de píxel donde caen y charcos en bloques que crecen y reflejan lo que tienen encima. `wet` moja (y quita agarre); `gloss` solo da brillo al suelo y no toca la conducción. De noche la lluvia trae rayos; la de tarde, solo en el ciclo dinámico, acaba en arcoíris con el golden hour.
+
+   **El cielo es del mismo mundo de bloques**: luna de vóxeles grande, con cráteres y halo de aros planos; sol con aros; nubes en bloques de tonos planos. Nada de manchas borrosas.
+
 5. **El asfalto de los circuitos es claro**, de gris medio para arriba, como el suelo de la ciudad: la pista es lo que más se ve y nunca debe ser una mancha oscura, ni de noche. Las cintas del suelo (`ribbon`) miran hacia arriba (con `DoubleSide`, una cara de espaldas recibe solo la luz del suelo y se ve oscura).
 6. **De noche, farolas** (`lamps`) cada ~30 m, alternando lados, con brazo sobre la pista y charco de luz en el asfalto, del color del sitio (o farolillos colgados: `lantern`).
 7. **Los circuitos tienen el mismo nivel de detalle que la ciudad.** Cada uno declara su ambiente en `env` (en `src/circuits.js`) y `src/race-env.js` lo monta con su propia semilla (`id:ambiente`), sin gastar el azar del circuito, así que no mueve nada de lo que ya había:
@@ -250,6 +254,14 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
      | Sídney | Torres de muro cortina y de retícula, con zócalo y azotea con jardín; el horizonte con franjas de ventanas; eucaliptos y jacarandas; parques con caminos, bancos, farolas y gente |
      | Everest | Abetos nevados; albergues de piedra con tejado de chapa de color, ventanas encendidas y leña; estupas, muros de piedras pintadas, banderas de oración, yaks, rocas y hielo; un campamento de tiendas y un monasterio con tejado dorado |
      | Gran Muralla | Pinos de copas planas, caquis, bambú y abetos; aldeas de casas de patio con tejado de puntas levantadas y farolillos; una pagoda de siete pisos; altares, bancales, rocas y hierba |
+
+### 17.5 Textos de acción (`src/hud-fx.js`)
+
+- **Un solo mensaje protagonista** (truco, combo cobrado o combo perdido), inclinado y a la izquierda: nunca en el centro, que es del coche y de la trazada. Debajo, el combo en marcha y el derrape.
+- **El color es la dificultad**: blanco, amarillo (200), rojo (350) y negro con filo blanco (700 o récord). Los fallos van en gris con los puntos tachados.
+- **Crece con el combo**: el multiplicador va en un estallido y la frase cambia: ¡FINO! (×3), ¡BRUTAL! (×5), ¡SALVAJE! (×8), ¡DE LOCOS! (×12) y ¡LEYENDA! (×17). La barra es lo que falta para cobrarlo.
+- **Los avisos** van aparte, en una cinta pequeña arriba. El rojo es peligro o fallo; el récord, dorado.
+- Solo se anima `transform`, `scale`, `rotate`, `translate` y `opacity`, y con movimiento reducido no hay golpes.
 
 ## 18. Circuitos: premiar el truco, no castigar el error
 
