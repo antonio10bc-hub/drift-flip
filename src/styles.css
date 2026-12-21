@@ -34,6 +34,9 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; i
 #spd { left: max(16px, env(safe-area-inset-left, 0px)); top: max(16px, env(safe-area-inset-top, 0px)); font-size: 34px; }
 #spd small { font-size: 12px; margin-left: 6px; color: var(--red); }
 #spd small::after { content: ' スピード'; font-size: 9px; }
+/* la línea de abajo es el velocímetro: se llena hasta 320 km/h */
+#spd { background-image: linear-gradient(#ddd, #ddd); }
+#spdB { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--red); transform: scaleX(0); transform-origin: 0 0; }
 
 /* reloj visual del ciclo día/noche (debajo de la velocidad, alineado a la izquierda) */
 #skyc { left: max(16px, env(safe-area-inset-left, 0px)); top: calc(max(16px, env(safe-area-inset-top, 0px)) + 68px); display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 9px 7px; pointer-events: auto; cursor: pointer; text-align: left; font-family: var(--font); transition: transform .1s ease-out; }
@@ -58,20 +61,51 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; i
 #lets i { font-style: normal; color: #bbb; }
 #lets i.g { color: #fff; background: var(--ink); padding: 0 1px; }
 
-#drift { left: 50%; top: 14%; transform: translateX(-50%); font-size: clamp(15px, 3vw, 24px); -webkit-text-stroke: 4px var(--ink); white-space: nowrap; text-align: center; }
-#drift small { display: block; font-size: 12px; }
-#pop { left: 50%; top: 26%; transform: translateX(-50%); font-size: clamp(16px, 3.2vw, 26px); -webkit-text-stroke: 4px var(--ink); text-shadow: 2px 2px 0 var(--ink); white-space: nowrap; color: var(--red); text-align: center; }
+/* textos de acción (src/hud-fx.js): a la izquierda, fuera de la trazada. Un protagonista (#trick) y, debajo, el combo y el derrape */
+#act { position: fixed; pointer-events: none; left: calc(max(16px, env(safe-area-inset-left, 0px)) + 52px); top: 42%; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; transform: rotate(-4deg); transform-origin: 0 50%; }
+#act .hud { position: relative; white-space: nowrap; }
+#act #trick { position: absolute; left: 0; bottom: calc(100% + 8px); transform-origin: 0 100%; opacity: 0; }
+#trick { --f: #fff; --s: var(--ink); --o: var(--ink); }
+#trick b { display: block; font-weight: 400; font-size: clamp(22px, 3.4vw, 42px); line-height: 1.05; font-style: oblique 12deg; color: var(--f); -webkit-text-stroke: 7px var(--o); text-shadow: 5px 5px 0 var(--s); transform-origin: 0 100%; }
+#trick small { display: inline-block; margin: 7px 0 0 2px; padding: 4px 10px; font-size: 13px; -webkit-text-stroke: 0; background: var(--ink); color: #fff; transform: skewX(-12deg); }
+#trick.t1 { --s: var(--grey); }
+#trick.t2 { --f: var(--rail); }
+#trick.t3 { --f: var(--red); }
+#trick.t3 small { background: var(--red); }
+#trick.t4 { --f: var(--ink); --o: #fff; --s: var(--red); }   /* lo más difícil: en negativo */
+#trick.t4 small { background: var(--red); }
+#trick.rep b { font-size: clamp(17px, 2.3vw, 28px); }
+#trick.lose { --f: #d6d6d6; }
+#trick.lose small { color: var(--red-soft); text-decoration: line-through; }
 
-#combo { left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 118px); transform: translateX(-50%); text-align: center; white-space: nowrap; }
-#combo::before { content: 'コンボ'; display: block; font-size: 11px; color: var(--red); -webkit-text-stroke: 2.5px var(--ink); margin-bottom: 3px; }
-#combo .l { display: inline-block; -webkit-text-stroke: 0; background: var(--ink); color: #fff; padding: 4px 10px; font-size: 12px; }
-#combo .n { font-size: clamp(18px, 3.2vw, 26px); color: #fff; margin-top: 4px; -webkit-text-stroke: 4px var(--ink); }
-#mult { display: inline-block; font-weight: 400; font-size: clamp(22px, 4vw, 34px); color: var(--red); -webkit-text-stroke: 5px var(--ink); margin-left: 10px; vertical-align: middle; }
+#combo { display: grid; grid-template-columns: auto 1fr; justify-content: start; align-items: center; column-gap: 10px; transform-origin: 0 0; --rk: #fff; --rt: var(--ink); }
+#combo.r2 { --rk: var(--rail); }
+#combo.r3, #combo.r4 { --rk: var(--red); --rt: #fff; }
+#combo.r5 { --rk: var(--ink); --rt: #fff; }
+/* multiplicador en un estallido de cómic: tinta detrás, color del nivel delante */
+#mult { position: relative; display: grid; place-items: center; width: 78px; height: 78px; font-weight: 400; font-size: 26px; letter-spacing: -.02em; color: var(--rt); -webkit-text-stroke: 0; z-index: 0; }
+#mult::before, #mult::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--ink); clip-path: polygon(50% 0, 60% 17%, 78% 6%, 79% 26%, 99% 28%, 87% 45%, 100% 60%, 82% 66%, 84% 88%, 65% 80%, 54% 100%, 43% 82%, 24% 95%, 23% 74%, 2% 73%, 14% 55%, 0 40%, 19% 34%, 15% 13%, 36% 19%); }
+#mult::after { inset: 5px; background: var(--rk); }
+#combo.r5 #mult::before { background: var(--red); }
+#combo .cb { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+#combo i { font-style: normal; }
+#comboR { display: inline-block; font-size: 13px; padding: 3px 9px; -webkit-text-stroke: 0; background: var(--rk); color: var(--rt); border: 2px solid var(--ink); transform: skewX(-12deg); transform-origin: 0 100%; }
+#combo.r5 #comboR { border-color: var(--red); }
+#comboN { font-size: 26px; line-height: 1; -webkit-text-stroke: 5px var(--ink); }
+/* lo que falta para cobrar el combo al rodar en llano */
+#combo .bk { width: 118px; height: 5px; background: rgba(255, 255, 255, .35); border: 2px solid var(--ink); }
+#comboB { display: block; height: 100%; background: var(--red); transform-origin: 0 0; }
+#combo .l { grid-column: 1 / -1; justify-self: start; margin-top: 2px; font-size: 11px; padding: 4px 9px; -webkit-text-stroke: 0; background: var(--ink); color: #fff; transform: skewX(-12deg); max-width: 38vw; overflow: hidden; text-overflow: ellipsis; }
+#drift { font-size: 22px; line-height: 1; font-style: oblique 12deg; -webkit-text-stroke: 5px var(--ink); }
+#drift.l1 { color: var(--red-soft); }
+#drift.l2 { color: var(--red); }
 
-#trick { left: 50%; top: 19%; transform: translateX(-50%); font-size: clamp(18px, 3.6vw, 30px); color: #fff; font-style: oblique 10deg; text-shadow: 3px 3px 0 var(--red); -webkit-text-stroke: 4px var(--ink); white-space: nowrap; text-align: center; opacity: 0; }
-#trick small { display: inline-block; -webkit-text-stroke: 0; text-shadow: none; background: var(--ink); color: #fff; font-size: 12px; padding: 3px 8px; margin-top: 5px; }
+/* avisos: cinta pequeña arriba, con el color del aviso en el canto */
+#pop { left: 50%; top: max(12%, 84px); margin: 0; transform: translateX(-50%) skewX(-12deg); padding: 7px 16px 7px 14px; font-size: clamp(12px, 1.5vw, 17px); line-height: 1.1; -webkit-text-stroke: 0; white-space: nowrap; background: var(--ink); color: #fff; border-left: 8px solid var(--c, #fff); box-shadow: 4px 4px 0 var(--c, #fff); opacity: 0; }
+#race:not([hidden]) ~ #act { top: max(50%, 330px); }   /* debajo de la escalera de rivales */
+#race:not([hidden]) ~ #pop { top: max(19%, 136px); }
 
-#bal { left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 196px); transform: translateX(-50%); width: 220px; height: 12px; border: 3px solid var(--ink); background: linear-gradient(90deg, #d83a4a 0 15%, #e8c870 15% 35%, #5ad06a 35% 65%, #e8c870 65% 85%, #d83a4a 85%); }
+#bal { left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 150px); transform: translateX(-50%); width: 220px; height: 12px; border: 3px solid var(--ink); background: linear-gradient(90deg, #d83a4a 0 15%, #e8c870 15% 35%, #5ad06a 35% 65%, #e8c870 65% 85%, #d83a4a 85%); }
 #bal i { position: absolute; top: -6px; bottom: -6px; width: 5px; margin-left: -2px; background: var(--ink); border: 2px solid #fff; left: 50%; }
 
 /* ===== Minimapa y zona ===== */
@@ -489,8 +523,14 @@ body.replay #rcd, body.replay #rlb, body.replay #rend { display: none; }
 
 /* ===== Adaptación a pantallas pequeñas y preferencia de movimiento reducido ===== */
 @media (max-width: 700px), (max-height: 500px) {
-  #combo .l { font-size: 11px; padding: 3px 7px; }
-  #combo::before { display: none; }
+  #act { left: calc(max(12px, env(safe-area-inset-left, 0px)) + 6px); top: 44%; }
+  #race:not([hidden]) ~ #act { top: 46%; }
+  #combo { zoom: .8; }
+  #act #trick b { font-size: 25px; -webkit-text-stroke-width: 5px; text-shadow: 3px 3px 0 var(--s); }
+  #act #trick.rep b { font-size: 19px; }
+  #trick small { font-size: 11px; padding: 3px 8px; margin-top: 5px; }
+  #drift { font-size: 17px; }
+  #pop { max-width: 88vw; overflow: hidden; text-overflow: ellipsis; }
   #spd { font-size: 22px; }
   #skyc { top: calc(max(12px, env(safe-area-inset-top, 0px)) + 52px); padding: 4px 10px 7px 6px; gap: 6px; }
   #skySvg { width: 28px; height: 28px; }
@@ -508,6 +548,7 @@ body.replay #rcd, body.replay #rlb, body.replay #rend { display: none; }
   #rcd .lights i { width: 20px; height: 20px; }
   #rend > b { font-size: 64px; }
 }
+@media (max-height: 500px) { #act { left: calc(max(16px, env(safe-area-inset-left, 0px)) + 46px); top: 56%; } #combo .l { max-width: 30vw; } }   /* ventana baja: a la derecha del turbo */
 @media (max-width: 640px) {
   .k.sp { min-width: 130px; }
   #start h1::before { width: 34px; height: 34px; font-size: 18px; margin-top: -22px; right: 0; }
@@ -724,7 +765,7 @@ html.mob #skyHr { font-size: 11px; }
 html.mob #skyPh { display: none; }
 html.mob #pts { font-size: 18px; padding: 5px 8px 8px; right: max(10px, env(safe-area-inset-right, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); }
 html.mob #tb { width: 10px; height: 90px; left: max(10px, env(safe-area-inset-left, 0px)); bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 4px); border-width: 2px; box-shadow: 2px 2px 0 var(--red); }
-html.mob #combo { bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 70px); }
+html.mob #act { top: 32%; }
 html.mob #qk { display: flex !important; right: max(10px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); gap: 8px; }
 html.mob #qk button { width: 36px; height: 36px; box-shadow: 2px 2px 0 var(--red); }
 html.mob #qk .ic { width: 18px; height: 18px; }

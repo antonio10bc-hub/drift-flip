@@ -7,7 +7,9 @@ import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
 const mixC = (a, b, t) => { const r = (a >> 16 & 255) + ((b >> 16 & 255) - (a >> 16 & 255)) * t, g = (a >> 8 & 255) + ((b >> 8 & 255) - (a >> 8 & 255)) * t, c = (a & 255) + ((b & 255) - (a & 255)) * t; return (r << 16) | (g << 8) | c; };
-const GEN = [0x9aa4b4, 0x8a94a8, 0xc8c0b0, 0xb4bcc8, 0x7a8698, 0xd8d0c0, 0xa8b0a0, 0x6a7890];
+// torres genéricas: la paleta de su barrio, como en la ciudad (BARRIO en src/city-chongqing.js)
+const GEN = { oeste: [0xdc9a78, 0xecd6ae, 0xe0a8a0, 0xd6d0c4], mar: [0xe6eeee, 0x86b4d6, 0xd6e8e2, 0xc8d5e0], norte: [0xbcb2de, 0x8e9cd2, 0xdcb6d2, 0xc2c9d2], este: [0xb0d4b8, 0xdcdcba, 0xe8dcc2, 0xc0d2d6] };
+const genOf = (cx, cz) => GEN[cz * 80 < -100 ? 'mar' : cz * 80 > 100 ? 'norte' : cx < 0 ? 'oeste' : 'este'];
 const NEON = [0xff3ab8, 0x3ad8ff, 0xf2c230, 0xff5a3a, 0x8a5aff, 0x5aff8a];
 const BOXC = [0xd83a3a, 0x3a7ad8, 0xf2c230, 0x3ab85a, 0xe8823a, 0xe8e8e8, 0x2a9a9a];
 const HY = new Set(['-2,3', '-3,3', '-3,2', '-2,2']);   // barrio Hongyadong (la pagoda en [-2,2])
@@ -177,14 +179,14 @@ export function cityModel(m, { bx, dyn, bake, BOX, glow, anim, acc }) {
     else if (zn === 'poligono') POLI[key](X, Z);
     else if (zn === 'jardin') {
       const [a, ha, b, hb, pool] = JCELL[key];
-      if (a) JARDIN[a](X - .3, Z - .3, ha); else tower(X - .3, Z - .3, .46, .46, ha, pk(GEN));
+      if (a) JARDIN[a](X - .3, Z - .3, ha); else tower(X - .3, Z - .3, .46, .46, ha, pk(genOf(cx, cz)));
       JARDIN[b](X + .3, Z + .3, hb);
       tree(X + .35, Z - .35, 0xf4a8c8); tree(X - .35, Z + .35, 0xf4a8c8);
       if (pool) fl(m, .3, .02, .2, 0x5ac8e8, X + .45, G + .01, Z - .1);
     } else if (zn === 'parque') { for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (R() < .7) tree(X + sx * .54, Z + sz * .54); }
     else for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {   // Chongqing genérico: cuatro torres por manzana (alguna con pantalla LED)
       if (R() < .1) { tree(X + sx * .3, Z + sz * .3); continue; }
-      tower(X + sx * .3, Z + sz * .3, rr(.4, .52), rr(.4, .52), rr(1.3, 2.7), pk(GEN), { led: R() < .35 ? pk(NEON) : 0 });
+      tower(X + sx * .3, Z + sz * .3, rr(.4, .52), rr(.4, .52), rr(1.3, 2.7), pk(genOf(cx, cz)), { led: R() < .35 ? pk(NEON) : 0 });
     }
   }
   // pasarelas rojas de Hongyadong sobre la calle z = 200 (a 18 y 38 m)

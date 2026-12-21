@@ -63,6 +63,16 @@ export function createChongqing(ctx) {
       accent: 0xf03878, neon: 0x38e8ff, neon2: 0xff3a88,
     },
   ];
+  // cada barrio, su paleta (DISENO.md §2.7): se sabe dónde estás de un vistazo. Mismo azar por posición que CQ_THEMES: solo cambian los colores
+  const mix = (a, b, t) => [16, 8, 0].reduce((c, k) => c | Math.round((a >> k & 255) * (1 - t) + (b >> k & 255) * t) << k, 0);
+  const tone = (name, body, spandrel, mullion, glass, neon, neon2) => ({ name, band: mix(body, 0x3f6c90, .42), body, top: shade(body, 1.06), spandrel, mullion, trim: shade(spandrel, 1.18), glass, glint: 0xf6fbff, parapet: shade(body, 1.08), accent: neon, neon, neon2 });
+  const BARRIO = {
+    oeste: [tone('terracota', 0xdc9a78, 0xa8604a, 0xf8e8d4, 0xe8b494, 0xff9a4a, 0xffd24a), tone('crema', 0xecd6ae, 0xb48a5c, 0xfff6e2, 0xd8c8a8, 0xffc24a, 0xff6a5a), tone('rosa', 0xe0a8a0, 0xa86470, 0xfae8e4, 0xe8c0b8, 0xff6a8a, 0xffb84a), CQ_THEMES[2]],
+    mar: [tone('mar', 0xe6eeee, 0x4a9cb0, 0xffffff, 0xa8d4e0, 0x38e8ff, 0x4a9aff), tone('azulon', 0x86b4d6, 0x3e6c9c, 0xe8f4fc, 0xa4cce6, 0x4ab8ff, 0xffffff), tone('espuma', 0xd6e8e2, 0x6aaca4, 0xf8fffc, 0xb8dcd8, 0x4affd8, 0x38b8ff), CQ_THEMES[0]],
+    norte: [tone('lila', 0xbcb2de, 0x7a6cae, 0xf0ecff, 0xc4c4ec, 0xc06aff, 0x38e8ff), tone('indigo', 0x8e9cd2, 0x4e5a96, 0xe8ecff, 0xa8b8e4, 0x6a8aff, 0xff4ad0), tone('orquidea', 0xdcb6d2, 0x9a6a94, 0xfceefa, 0xe0c8e0, 0xff5ac8, 0x8a8aff), CQ_THEMES[1]],
+    este: [tone('menta', 0xb0d4b8, 0x6a9c78, 0xf0fcf0, 0xc0dcc8, 0x5affa0, 0xffe04a), tone('salvia', 0xdcdcba, 0x8e9a66, 0xfcfcec, 0xccd8b8, 0xc8ff5a, 0x4affd0), tone('arena', 0xe8dcc2, 0x7fa084, 0xfffaf0, 0xd0dcc8, 0xffd86a, 0x5affa0), CQ_THEMES[3]],
+  };
+  const barrioThemes = (x, z) => z < -100 ? BARRIO.mar : z > 100 ? BARRIO.norte : x < 0 ? BARRIO.oeste : BARRIO.este;
   const CQ_NEON = [0xe82e3c, 0xf5b82e, 0x28d8f8, 0xf03890, 0xff7828, 0x40e8b8];
   let ledTowerCount = 0;
 
@@ -143,7 +153,7 @@ export function createChongqing(ctx) {
     } else {
       h1 = h * R.rnd(.48, .72);             // 100% determinista sin tocar Math.random global
     }
-    const th = R.pick(CQ_THEMES);
+    const th = R.pick(barrioThemes(BX, BZ));
     const W1 = w * K, D1 = d * K;
     const plinthC = shade(th.spandrel, .72), roofDeckC = shade(th.spandrel, .64);
 
@@ -164,7 +174,7 @@ export function createChongqing(ctx) {
         const u = ((i + .5) / bays - .5) * (L - 1.8) / K;
         const pW = bayW - .88; if (pW < 1.6) continue;
         const ox1 = ax ? x + u : x + fx0 + Math.sign(fx0) * (.06 / K), oz1 = ax ? z + fz0 + Math.sign(fz0) * (.06 / K) : z + u;
-        decoR(ax ? pW : .08, 2.75, ax ? .08 : pW, th.glass, ox1, 2.02, oz1, 0, false);
+        decoR(ax ? pW : .08, 2.75, ax ? .08 : pW, 0x3e5c74, ox1, 2.02, oz1, 0, false);
         const gx1 = ax ? x + u - pW * .22 / K : x + fx0 + Math.sign(fx0) * (.10 / K), gz1 = ax ? z + fz0 + Math.sign(fz0) * (.10 / K) : z + u - pW * .22 / K;
         decoR(ax ? pW * .24 : .04, 2.1, ax ? .04 : pW * .24, th.glint, gx1, 2.12, gz1, 0, false);
         const [LX, LZ] = W(ax ? x + u : x + fx0 + Math.sign(fx0) * (.10 / K), ax ? z + fz0 + Math.sign(fz0) * (.10 / K) : z + u);
@@ -198,7 +208,7 @@ export function createChongqing(ctx) {
       for (let y = yStart; y < yTop - (yBase === 0 ? 1.8 : 2.2); y += bandStep) {
         // Banda horizontal de forjado / spandrel metálico + cristal arquitectónico claro
         decoR(TW + .14, spandrelH, TD + .14, th.spandrel, tx, y - 1.6, tz, 0, false);
-        decoR(TW + .06, 2.65, TD + .06, shade(tierGlass, floorIdx % 2 ? 1.04 : .96), tx, y + .15, tz, 0, false);
+        decoR(TW + .06, 2.65, TD + .06, shade(th.band || tierGlass, floorIdx % 2 ? 1.04 : .96), tx, y + .15, tz, 0, false);
         // Destellos diagonales luminosos de cielo reflejado sobre el muro cortina
         for (const [fx0, fz0, len, ax] of [[0, td / 2, tw, 1], [0, -td / 2, tw, 1], [tw / 2, 0, td, 0], [-tw / 2, 0, td, 0]]) {
           const L = len * K; if (L < 5.5) continue;
