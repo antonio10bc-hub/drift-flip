@@ -456,7 +456,7 @@ export function makeAudio() {
         else if (wr < red * .36 && st.gear > 0) { let g = st.gear; while (g > 0 && Math.abs(c.vf) * GEARS[g] + idle * .6 < red * .36) g--; st.gear = g; st.cut = .08; if (spd > 3) A.sfx('shift', false); }   // reduce de golpe a la marcha que toca (un solo clonc tras un choque o una parada)
         wr = Math.abs(c.vf) * GEARS[st.gear] + idle * .6;
       }
-      target = free ? (c.thr ? Math.max(air ? 0 : wr, red * (air ? .62 : c.slipping ? .78 : .72)) : Math.max(idle, wr * (c.grounded ? 1 : .5))) : Math.max(idle, wr);
+      target = free ? (c.thr ? Math.max(air ? 0 : wr, red * (air ? .62 : c.slipping ? .78 : .72)) : air ? idle * 1.5 : Math.max(idle, wr)) : Math.max(idle, wr);
       if (c.boost > 0) target += 500;
     }
     target = Math.min(target, P.red + 80);
