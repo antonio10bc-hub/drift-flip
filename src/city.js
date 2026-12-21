@@ -8,6 +8,7 @@ import { createIndustrial } from './city-industrial.js';
 import { createChongqing } from './city-chongqing.js';
 import { createSkyRails } from './city-skyrails.js';
 import { createTowers } from './city-towers.js';
+import { fixRamps } from './flow-fixes.js';
 export { Batch };
 
 const TAU = Math.PI * 2, rnd = (a = 0, b = 1) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -98,9 +99,10 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   };
   function ramp(x, z, yaw, w, L, H, b = 0, cols = [0xa8a8b2, 0xb4b4be], lip = true) {
     const [X, Z] = W(x, z), Y = WY(yaw); w *= K; L *= K; const s = { k: 'k', x: X, z: Z, yaw: Y, w, L, H, b, end: L, s: Math.sin(Y), c: Math.cos(Y) }; surfs.push(s);
-    const n = Math.max(8, Math.round(L / 1.3));
+    const n = Math.max(8, Math.round(L / 1.3)), b0 = B.b.length, g0 = B.g.length;
     for (let i = 0; i < n; i++) { const h = b + (i + .6) / n * H, u = (i + .5) * L / n; B.box(w, h, L / n, cols[i % cols.length], X + s.s * u, h / 2, Z + s.c * u, Y); }
     if (lip) B.box(w + .2, .22, .3, 0xf2c230, X + s.s * (L - .15), b + H, Z + s.c * (L - .15), Y, false, true);
+    s.parts = [b0, B.b.length, g0, B.g.length];   // para fixRamps
     return s;
   }
   const qpH = (R, u) => R - Math.sqrt(R * R - u * u);
@@ -692,6 +694,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       decoR(16, .25, 13, 0x262c36, -84, SHIP_H + .14, -332, 0, false);
       decoR(16.6, .3, 13.6, 0xf2c230, -84, SHIP_H + .24, -332, 0, false);
       shipStack(-104, -332, 3, 3, 2);                                                               // plataforma de aterrizaje (16,2 m)
+      ramp(-76.7, -332, -Math.PI / 2, 7.6, 18, 5.2, SHIP_H, CR, false);                             // si el salto se queda corto, sube a la de aterrizaje
       shipStack(-62, -341.2, 3, 2, 3);
       shipStack(-104, -341.2, 3, 2, 3);
       // colectores y tuberías industriales de cubierta (plateadas y amarillas) + 2 raíles largos paralelos
@@ -1356,6 +1359,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   water.rotation.x = -Math.PI / 2; water.position.set(0, .14, -283 - 410); water.userData.u = waterU; scene.add(water);
 
   towMod.late();   // pasarelas sobre la calle del barrio chino y ruta de jardín: lo último, para no mover nada
+  fixRamps(surfs, B);
   for (const m of B.statMeshes(M)) world.add(m);
   const win = new THREE.Mesh(Batch.geo(WB.g), M.win); win.visible = false; world.add(win);
   const brkApi = makeBrkApi(BR, list, M, world);

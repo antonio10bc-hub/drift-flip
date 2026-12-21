@@ -4,16 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Drift Flip</title>
+<meta name="description" content="Derrapa, salta y grinda con tu coche por una ciudad-skatepark y nueve circuitos del mundo. Gratis, en el navegador.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Drift Flip">
+<meta property="og:title" content="Drift Flip">
+<meta property="og:description" content="Derrapa, salta y grinda con tu coche por una ciudad-skatepark y nueve circuitos del mundo. Gratis, en el navegador.">
+<meta property="og:image" content="https://drift-flip.vercel.app/icons/compartir.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/icons/icon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#111111">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap">
 <link rel="stylesheet" href="/src/styles.css">
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
+<div id="load" role="progressbar" aria-label="DRIFT FLIP">
+  <svg class="lg" viewBox="-60 -60 4400 1800" aria-hidden="true"><g id="lgT"><path d="M853 -368Q853 -257 803 -174Q753 -91 653 -46Q553 0 407 0Q318 0 226 0Q134 0 40 -1Q48 -198 48 -368Q48 -540 40 -727Q159 -737 360 -737Q548 -737 657 -692Q766 -646 810 -566Q853 -485 853 -368ZM435 -199Q528 -199 559 -244Q590 -289 590 -368Q590 -444 558 -491Q525 -538 435 -538Q338 -538 290 -532V-199ZM1548 -250Q1560 -234 1565 -225L1727 0H1455Q1411 -82 1316 -232H1169V0H933Q941 -194 941 -363Q941 -532 933 -726H1169V-725H1374Q1576 -725 1656 -660Q1736 -595 1736 -484Q1736 -397 1694 -337Q1651 -277 1548 -250ZM1169 -533V-419H1304Q1389 -419 1432 -424Q1476 -430 1493 -442Q1510 -454 1510 -477Q1510 -499 1494 -511Q1478 -523 1434 -528Q1390 -533 1304 -533ZM2397 -527Q2278 -533 2221 -534V-192Q2279 -193 2397 -199V0H1816V-199Q1931 -193 1991 -192V-534Q1931 -533 1816 -527V-726H2397ZM3257 -539H2713V-434Q2764 -433 2866 -433Q3042 -433 3224 -439V-243Q3042 -250 2840 -250Q2756 -250 2713 -249V0H2477Q2485 -194 2485 -363Q2485 -532 2477 -726H3257ZM4196 -516Q4039 -521 3891 -522V0H3641V-522Q3492 -521 3337 -516V-726H4196Z" transform="translate(0,760)"/><path d="M820 -539H276V-434Q327 -433 429 -433Q605 -433 787 -439V-243Q605 -250 403 -250Q319 -250 276 -249V0H40Q48 -194 48 -363Q48 -532 40 -726H820ZM1144 -202Q1434 -204 1624 -212Q1611 -161 1608 -114Q1605 -67 1605 0H900Q908 -194 908 -363Q908 -532 900 -726H1144ZM2285 -527Q2166 -533 2109 -534V-192Q2167 -193 2285 -199V0H1704V-199Q1819 -193 1879 -192V-534Q1819 -533 1704 -527V-726H2285ZM2819 -725Q3018 -725 3096 -654Q3174 -584 3174 -456Q3174 -368 3143 -306Q3112 -245 3034 -210Q2956 -176 2819 -176H2611V0H2365Q2373 -194 2373 -363Q2373 -532 2365 -726H2611V-725ZM2749 -369Q2832 -369 2874 -376Q2915 -382 2932 -399Q2948 -416 2948 -449Q2948 -482 2932 -498Q2917 -515 2876 -521Q2834 -527 2749 -527H2611V-369Z" transform="translate(511,1580)"/></g></svg>
+  <div class="car"><i></i></div>
+  <div class="bar"><i></i></div>
+</div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap">
 <canvas id="c"></canvas>
 <div class="hud box" id="spd">0<small>KM/H</small><i id="spdB"></i></div>
 <button class="hud box" id="skyc" aria-label="CICLO DÍA Y NOCHE" title="CICLO DÍA/NOCHE · CLIC PARA AVANZAR HORA"><svg id="skySvg" viewBox="0 0 40 40" aria-hidden="true"><defs><clipPath id="skyClip"><circle cx="20" cy="20" r="15.5"/></clipPath></defs><circle cx="20" cy="20" r="17" fill="#111"/><g clip-path="url(#skyClip)"><rect id="skyBg" x="4" y="4" width="32" height="32" fill="#5ab2ec"/><g id="skyOrb"><g transform="translate(20,10.5)"><circle r="4.2" fill="#ffe25a" stroke="#111" stroke-width="1.4"/><path d="M0-6.8v1.5M0 5.3v1.5M-6.8 0h1.5M5.3 0h1.5M-4.7-4.7l1.1 1.1M3.6 3.6l1.1 1.1M4.7-4.7l-1.1 1.1M-3.6 3.6l-1.1 1.1" stroke="#ffe25a" stroke-width="1.3" stroke-linecap="square"/></g><g transform="translate(20,29.5)"><path d="M1.2-4.2a4.3 4.3 0 1 0 3.3 7.1A3.4 3.4 0 0 1 1.2-4.2z" fill="#f4f6ff" stroke="#111" stroke-width="1.2"/><circle cx="-5.5" cy="-2.2" r="1" fill="#fff"/><circle cx="5.2" cy="-3.2" r=".85" fill="#fff"/><circle cx="-4.2" cy="3.6" r=".8" fill="#bfe8ff"/></g></g><g id="skyWxR" opacity="0" stroke="#9ce4ff" stroke-width="1.4" stroke-linecap="square"><path d="M11 8l-1.5 4M17 7l-1.5 4M23 9l-1.5 4M29 8l-1.5 4M14 15l-1.5 4M26 16l-1.5 4"/></g><g id="skyWxF" opacity="0" stroke="#f0f4f8" stroke-width="2" stroke-linecap="square"><path d="M7 15h14M17 19h16M8 23h17"/></g><g id="skyWxH" opacity="0" stroke="#ffd27a" stroke-width="1.6" stroke-linecap="square"><path d="M8 17h12M18 21h14M10 24h10"/></g><rect x="3" y="24.5" width="34" height="13" fill="#111"/><rect x="3" y="24" width="34" height="2" fill="#ff1f3d"/></g><circle cx="20" cy="20" r="15.5" fill="none" stroke="#111" stroke-width="2.2"/><path d="M20 1.2l2.6 4.4h-5.2z" fill="#ff1f3d" stroke="#111" stroke-width="1"/></svg><span class="skt"><span class="skr"><b id="skyHr">07:40</b><s id="skyMode" title="CICLO ACTIVO"></s></span><i id="skyPh">MAÑANA</i></span></button>
@@ -70,6 +84,7 @@
   <p class="go">HAZ CLIC PARA CONDUCIR</p>
 </div></div>
 <div id="sel" hidden>
+  <button id="selM" aria-label="QUITAR SONIDO"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2z"/><path class="w" d="M11.5 5.5a3.5 3.5 0 0 1 0 5M13.5 3.5a6.5 6.5 0 0 1 0 9"/><path class="x" d="M11 6l4 4M15 6l-4 4"/></svg></button>
   <div class="top"><h1>DRIFT FLIP</h1><p>ELIGE DÓNDE CONDUCIR</p></div>
   <div class="hint"><span><i><kbd>A</kbd><kbd>D</kbd></i><em>GIRAR</em></span><span><i><kbd class="w">↵</kbd></i><em class="ek">ENTRAR</em></span><span><i><kbd class="w">ESC</kbd></i><em>ATRÁS</em></span></div>
   <div class="card"><small class="kana"></small><h2></h2><p class="desc"></p><p class="stats"></p>
@@ -79,7 +94,6 @@
 <div id="selopt" hidden><div class="oc"></div></div>
 <div id="selfl"></div>
 <script type="module" src="/src/game.js"></script>
-<script type="module" src="/src/touch.js"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>

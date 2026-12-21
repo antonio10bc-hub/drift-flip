@@ -1,4 +1,5 @@
 // Drift Flip · Interfaz de carrera (puesto, vueltas, parciales por sector, semáforo, última vuelta, aviso de rivales/rebufo, meta y minimapa).
+import { t } from './i18n.js';
 export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt, racePlace, raceProg, MMS, mmX, RHW, rails, getS, TAU }) {
   const box = $('race'), cd = $('rcd'), lb = $('rlb'), end = $('rend'), fl = $('rfl');
   box.innerHTML = '<div class="rp"><b id="rPos">1</b><span><i id="rSuf">º</i><small>DE 5</small></span></div><div class="rm"><div class="rl">VUELTA <b id="rLap">1</b><small>/' + LAPS + '</small></div><div class="rt" id="rTime">0:00.0</div><div class="rx" id="rLast"></div></div>';
@@ -9,6 +10,8 @@ export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt
   const ePos = $('rPos'), eLap = $('rLap'), eTime = $('rTime'), eLast = $('rLast'), eN = $('rcdN'), eH = $('rcdH'), lamps = [...cd.querySelectorAll('i')];
   let place = 0, tLb = 0, cdT = 0, spT = 0, fnT = 0, lastWr = '';
   const kick = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+
+  end.addEventListener('click', e => { const b = e.target.closest('[data-key]'); if (b) for (const n of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(n, { code: b.dataset.key, key: b.dataset.key })); });   // los botones de la meta hacen lo mismo que su tecla
 
   const RHUD = {
     reset() {
@@ -50,7 +53,7 @@ export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt
       const win = d.place === 1;
       end.innerHTML = `<small>META · ゴール</small><b class="${win ? 'w' : ''}">${d.place}<i>º</i></b><p>${win ? '¡VICTORIA!' : d.place <= 3 ? 'PODIO' : 'PUESTO ' + d.place}</p>`
         + `<div class="md">${d.medal ? `<i style="background:${MEDAL_C[d.medal]}">${MEDAL[d.medal]}${d.newMedal ? ' · ¡NUEVA!' : ''}</i>` : '<i class="no">SIN MEDALLA</i>'}<small>ORO ${fmtT(d.mt[0])} · PLATA ${fmtT(d.mt[1])} · BRONCE ${fmtT(d.mt[2])}</small></div>`
-        + `<div class="tt"><span>TOTAL <b>${fmtT(d.total)}</b>${d.rec ? '<em>RÉCORD</em>' : ''}</span><span>MEJOR VUELTA <b>${fmtT(RACE.best)}</b>${d.lapRec ? '<em>RÉCORD</em>' : ''}</span></div><p class="k">P REPETIR · TAB CIRCUITOS</p>`;
+        + `<div class="tt"><span>TOTAL <b>${fmtT(d.total)}</b>${d.rec ? '<em>RÉCORD</em>' : ''}</span><span>MEJOR VUELTA <b>${fmtT(RACE.best)}</b>${d.lapRec ? '<em>RÉCORD</em>' : ''}</span></div><p class="k"><button data-key="KeyP"><b>P</b>REPETIR</button><button data-key="Tab"><b>TAB</b>CIRCUITOS</button></p>`;
       end.hidden = false; kick(end, 'pop'); lb.hidden = true; wrEl.hidden = true;
     },
     flash(c) { fl.style.background = `radial-gradient(circle,transparent 35%,${c}88)`; fl.style.transition = 'none'; fl.style.opacity = 1; void fl.offsetWidth; fl.style.transition = 'opacity .45s ease-out'; fl.style.opacity = 0; },
@@ -67,7 +70,7 @@ export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt
       if (tLb <= 0 && !lb.hidden) {
         tLb = .25;
         const me = raceProg();
-        const rows = [{ me: true, p: me, name: 'TÚ', col: '#ff1f3d' }, ...RACE.riv.list.map(r => ({ p: RACE.riv.prog(r), name: r.name, col: r.def.col }))].sort((a, b) => b.p - a.p);
+        const rows = [{ me: true, p: me, name: t('TÚ'), col: '#ff1f3d' }, ...RACE.riv.list.map(r => ({ p: RACE.riv.prog(r), name: r.name, col: r.def.col }))].sort((a, b) => b.p - a.p);
         lb.innerHTML = rows.map((r, j) => `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i>${j + 1} ${r.name}${j ? `<small>+${Math.max(0, Math.round(rows[0].p - r.p))} M</small>` : ''}</li>`).join('');
       }
     },

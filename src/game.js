@@ -1,4 +1,5 @@
 // Drift Flip: conducción arcade voxel en una ciudad-skatepark (derrapes, trucos aéreos, half pipes y grind en barras).
+import { stage, loaded, loadGlobe } from './loading.js';   // el primero: pantalla de carga
 import { t } from './i18n.js';
 import { JOY } from './mobile.js';
 import * as THREE from 'three';
@@ -8,7 +9,7 @@ import { createAcoustics } from './acoustics.js';
 import { buildRace, makeRivals, medalTimes, HW as RHW } from './race.js';
 import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js';
-import { makeSelector, ISLANDS } from './selector.js';
+import { makeSelector, ISLANDS, globeSpots } from './selector.js';
 import { bake } from './bake.js';
 import { rig } from './rig.js';
 import { occScan, occGrid } from './cam-occ.js';
@@ -17,6 +18,7 @@ import { makeLocuras2 } from './locuras2.js';
 import { Grid, Ring, boxAABB, surfAABB, railAABB, brkAABB } from './grid.js';
 import { SEEDS, FIX } from './fixed.js';
 import { flowRails } from './flow.js';
+import { fixRails, followRamp } from './flow-fixes.js';
 import { createRender, INK, RAIL } from './render.js';
 import { createParticles, SMOKE_COLS as smokeCols } from './particles.js';
 import { createHudFx } from './hud-fx.js';
@@ -34,6 +36,9 @@ import { createCityVistas } from './city-vistas.js';
 THREE.ColorManagement.enabled = false;
 // el mundo se genera siempre igual: mientras se construye (ciudad, enlaces, relleno, carteles, letras, circuito) Math.random usa una semilla fija
 const RAND = Math.random, seeded = seed => { let a = seed | 0; const f = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.st = () => a; return f; };
+const GLOBE_P = loadGlobe(globeSpots());   // el globo del menú se calcula en otro hilo mientras aquí se monta la ciudad
+await stage(.3);
+let worldReady; const WORLD_READY = new Promise(r => worldReady = r), FONTS = WORLD_READY.then(() => document.fonts?.ready);   // lo que llega solo (letra, módulos aparte) espera a que esté todo montado
 Math.random = seeded(20261206);
 // cada trozo del mundo (pieza, enlace, tramo de calle, bloque de decorado) arranca con su semilla guardada en src/fixed.js: así cambiar uno no mueve los demás
 // (una clave nueva que aún no está en la tabla saca su semilla de su propio nombre)
@@ -382,9 +387,11 @@ world.add(dashM);
     if (two) { const P = ringPath(hc, 1, R); for (let s0 = 0; s0 < P.len; s0 += 6) { const q = pathAt(P, s0); part(world, .25, .012, 3, 0xf4f4f0, q.x, .068, q.z, false).rotation.y = q.yaw; } }
   }
 }
+await stage(.5, RAND);
 GB.reindex(); GS.reindex();   // con la rejilla puesta, las consultas de flowRails no recorren el mapa entero (el mapa aún crece: después se quita)
 flowRails({ boxesNear: (x, z, out) => GB.near(x, z, out), surfsNear: (x, z, out) => GS.near(x, z, out), rails, railGeo, groundH, onRoad, keep: FIX.letters || [] });   // finales limpios: ninguna barra te suelta contra un muro (src/flow.js)
 GB.invalidate(); GS.invalidate();
+fixRails(rails, railGeo);
 buildRails();
 // entorno exterior completo: metrópolis ortogonal en 3 cinturones + montañas vóxel de Chongqing + autopistas con tráfico + 2 puentes atirantados + bahía sur viva
 const HORIZON_CITY = createCityHorizon({ world, BOX, grad, seeded, WORLD, SOUTH_LIMIT });
@@ -2152,7 +2159,7 @@ function buildPorticos(zones, first, grp) { for (const z of zones) {
   PORT[z] = { cv, tex, g }; drawSign(z);
 } }
 buildPorticos(ZONES, ZFIRST, world);
-document.fonts?.ready.then(() => Object.keys(PORT).forEach(drawSign));
+FONTS.then(() => Object.keys(PORT).forEach(drawSign));
 // flecha guía (sutil): al completar una pieza apunta a la entrada de la siguiente; se apaga si te desvías
 const guideM = new THREE.MeshBasicMaterial({ color: 0xf2c230, transparent: true, opacity: 0, depthWrite: false, fog: false });
 const guide = new THREE.Group(); for (const k of [-1, 1]) { const b = new THREE.Mesh(BOX, guideM); b.scale.set(.36, .06, 2.4); b.position.set(k * .75, 0, -.65); b.rotation.y = -k * .62; guide.add(b); }
@@ -2656,7 +2663,7 @@ function renderCirc() {
     const r = RACE.rec[c.id] || {};
     return `<div class="cr${RACE.on && RACE.id === c.id && !RACE.cls ? ' on' : ''}" data-go="${c.id}"><img alt="" src="${thumbOf(c.id)}"><span><b>${c.name}</b><small>${r.total != null ? 'MEJOR ' + fmtT(r.total) + (r.place ? ' · ' + ordinal(r.place) : '') : (TRACK[c.id].L / 1000).toFixed(1).replace('.', ',') + ' KM · ' + LAPS + ' VUELTAS'}${r.medal ? ` · <em style="color:${MEDAL_C[r.medal]}">${MEDAL[r.medal]}</em>` : ' · ORO ' + fmtT(medalTimes(TRACK[c.id])[0])}</small></span></div>`;
   }).join('')
-    + (RACE.on ? `<button class="ex" data-exit="1">VOLVER A LA CIUDAD</button>` : '')
+    + (RACE.on ? `<button class="ex" data-exit="1">VOLVER A LA CIUDAD</button><button class="ex" data-close="1">CERRAR</button>` : '')
     + `<p>P REPETIR CARRERA · O VOLVER A LA PISTA${RACE.on ? ' · TAB CERRAR' : ''}</p>`;
 }
 function closeGarage() { garageEl.close(); mapEl.hidden = true; circEl.hidden = true; for (const k in pressed) pressed[k] = false; }
@@ -2664,6 +2671,7 @@ function showCirc(on) { if (on) { (RACE.on ? document.body : mapEl.querySelector
 circEl.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'), b = e.target.closest('button');
   if (g) { closeGarage(); enterRace(g.dataset.go); MAP_ID = g.dataset.go; try { localStorage.setItem('driftflip.mundo', MAP_ID); } catch (e) {} }
+  else if (b?.dataset.close) { b.blur(); showCirc(false); }
   else if (b?.dataset.exit) { closeGarage(); exitRace(); MAP_ID = 'ciudad'; try { localStorage.setItem('driftflip.mundo', MAP_ID); } catch (e) {} zoneMsg('CIUDAD'); }
 });
 
@@ -2692,11 +2700,13 @@ setEl.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) ret
 setEl.addEventListener('click', e => { e.stopPropagation(); const cb = e.target.closest('[data-cal]'); if (cb) { SET.cal = (SET.cal + +cb.dataset.cal + CALS.length) % CALS.length; RND.quality.choose(SET.cal); applySet(); syncSet(); AU.sfx('ui', 'click'); return; } const lb = e.target.closest('[data-look]'); if (lb) { lookCtl.step(+lb.dataset.look); $('setLook').textContent = setLookLabel(); setPv(); AU.sfx('ui', 'click'); return; } if (e.target.closest('#setSnd')) { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM', key: 'm' })); return; } if (e.target.id === 'setR') { Object.assign(SET, SET_DEF); syncSet(); applySet(); AU.sfx('ui', 'click'); } else if (e.target.id === 'setX' || e.target === setEl) toggleSet(false); });
 start.querySelector('[data-set]')?.addEventListener('click', e => { e.stopPropagation(); toggleSet(true); });
 start.addEventListener('click', () => { start.hidden = true; running = true; AU.init(); engineStart(); });
-// sonido: la preferencia (M) se recuerda entre visitas; el motor arranca (motor de arranque) la primera vez que se oye en marcha
-function sndLabel() { const b = $('setSnd'); b.lastChild.textContent = AU.muted ? 'SONIDO · NO' : 'SONIDO · SÍ'; b.classList.toggle('on', !AU.muted); }   // botón de sonido de AJUSTES (tecla M)
+// sonido: encendido de serie y desde el primer clic o tecla (antes no deja el navegador); la preferencia (M) se recuerda entre visitas; el motor arranca (motor de arranque) la primera vez que se oye en marcha
+function sndLabel() { const b = $('setSnd'); b.lastChild.textContent = AU.muted ? 'SONIDO · NO' : 'SONIDO · SÍ'; b.classList.toggle('on', !AU.muted); const m = $('selM'); m.classList.toggle('off', AU.muted); m.setAttribute('aria-label', AU.muted ? 'ACTIVAR SONIDO' : 'QUITAR SONIDO'); }   // botones de sonido de AJUSTES y del menú (tecla M)
 sndLabel();
 function engineStart() { if (!AU.muted && !AU.started && AU.ctx) { AU.started = true; AU.sfx('start'); } }
-try { if (localStorage.getItem('driftflip.sonido') === '1') { AU.setMuted(false); sndLabel(); } } catch (e) {}
+{ let on = true; try { on = localStorage.getItem('driftflip.sonido') !== '0'; } catch (e) {} AU.setMuted(!on); sndLabel(); }
+for (const n of ['pointerup', 'keydown']) addEventListener(n, () => AU.init(), { once: true });
+$('selM').addEventListener('click', e => { e.stopPropagation(); e.currentTarget.blur(); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM', key: 'm' })); });
 addEventListener('keydown', e => {
   if (PHOTO?.ph) return;
   if (running && !SEL.on && garageEl.hidden && !GR.on && mapEl.hidden && setEl.hidden && e.target.tagName !== 'INPUT') {   // modo creador (J): sus teclas van primero
@@ -2857,7 +2867,7 @@ const SIGN_MATS = SIGN_ADS.map(([t1, t2, bg, fg, ac], idx) => {
     x.fillText(t2, 128, 100);
     tex.needsUpdate = true;
   };
-  draw(); document.fonts?.ready.then(draw);
+  draw(); FONTS.then(draw);
   return new THREE.MeshBasicMaterial({ map: tex });
 });
 function makeSign(p, i, grp) {
@@ -2883,13 +2893,13 @@ seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, 
 CITYFX = createCityFx({ world: cityWorld, fx: CITY.fx, skyBeacons, stadiumMasts: CWALL.stadiumMasts, LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), fmt, waterMat: CITY.water.material });
 // detalle fino de fachadas, vecinos y ventanas que se encienden una a una: módulo aparte (src/city-detail.js)
 const CITY_BOXES = [...boxes], CITY_RAILS = [...rails], CITY_SURFS = [...surfs];   // copia: al entrar en un circuito, las listas cambian
-import('./city-detail.js').then(m => {
+Promise.all([import('./city-detail.js'), WORLD_READY]).then(([m]) => {
   CDET = m.createCityDetail({ world: cityWorld, M: CITY.M, grad, fx: CITY.fx, boxes: CITY_BOXES, rails: CITY_RAILS, railNear, surfs: CITY_SURFS });
   RND.setWin(CITY.win, m.windowsByDusk(CITY.win));
 }).catch(e => console.warn('detalle de la ciudad:', e));
 if (LIGHT_C) CITYFX.setNight(clamp(Math.max(LIGHT_C.night || 0, LIGHT_C.lamp || 0, (LIGHT_C.head?.[1] || 0) / 2), 0, 1), LIGHT_C.night != null ? clamp(LIGHT_C.night, 0, 1) : (LIGHT_C.win ? 1 : 0));
 setTimeout(() => { for (const c of WORLD_CIRCUITS) c.deco?.().catch(() => {}); }, 4000);   // los decorados de los circuitos se bajan ya, sin prisa (así están al entrar)
-import('./drones.js').then(m => {   // espectáculo de drones sobre Hongyadong: se carga aparte y monta los coches cuando le tocan
+Promise.all([import('./drones.js'), WORLD_READY]).then(([m]) => {   // espectáculo de drones sobre Hongyadong: se carga aparte y monta los coches cuando le tocan
   DRONES = m.createDrones({ world: cityWorld, classes: Object.keys(CLASES), fmt, mine: () => CAR.cfg, cfgOf: cl => CLSCAR[cl] || { clase: cl, ...CLASES[cl].base }, mkCar: cfg => makeCar(part, { cfg, persist: false }) });
   if (LIGHT_C) DRONES.setNight(LIGHT_C.night != null ? clamp(LIGHT_C.night, 0, 1) : (LIGHT_C.win ? 1 : 0));
 });
@@ -2937,7 +2947,7 @@ seedAt('g:ex'); EX = (() => {
   // carteles gigantes que pide una pieza (sitio fijo); los normales no se ponen cerca
   const big = CITY.anchors.filter(a => a.type === 'bigsign').map(a => ({ x: a.x, z: a.z, y: a.y, yaw: a.yaw, sc: 2.6, col: a.col }));
   const magA = CITY.anchors.find(a => a.type === 'crane'), clear = c => !big.some(b => Math.hypot(b.x - c.x, b.z - c.z) < 20) && !(magA && Math.hypot(magA.gx - c.x, magA.gz - c.z) < 16);   // ni junto al gigante ni bajo el imán
-  const free = FIX.signs?.map(([x, y, z, yaw, ci]) => ({ x, y, z, yaw, ci })) || spread(sc.filter(clear), 22).map((p, i) => ({ ...p, ci: (i + big.length) % SC.length }));   // congelados en src/fixed.js
+  const free = FIX.signs?.map(([x, y, z, yaw, ci]) => followRamp({ x, y, z, yaw, ci })) || spread(sc.filter(clear), 22).map((p, i) => ({ ...p, ci: (i + big.length) % SC.length }));   // congelados en src/fixed.js
   const signs = [...big, ...free].map((p, i) => makeSign(p, i, world));
   // ---- letras: D R I F T F L I P sobre barras repartidas por la ciudad (la primera, en la barra infinita) ----
   const WORD = 'DRIFTFLIP';
@@ -2950,7 +2960,7 @@ seedAt('g:ex'); EX = (() => {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.NoColorSpace;
     const draw = () => { const x = cv.getContext('2d'); x.clearRect(0, 0, 64, 64); x.fillStyle = '#0f0f1b'; x.fillRect(4, 4, 56, 56); x.fillStyle = '#d83a4a'; x.fillRect(8, 8, 48, 48);
       x.font = "40px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#0f0f1b'; x.fillText(WORD[i], 33, 37); x.fillStyle = '#f2c230'; x.fillText(WORD[i], 32, 34); tex.needsUpdate = true; };
-    draw(); document.fonts?.ready.then(draw);
+    draw(); FONTS.then(draw);
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, fog: false, depthWrite: false })); m.scale.set(2.2, 2.2, 1);
     m.position.set(p.x, p.h + 1.9, p.z); m.visible = !got.has(i); world.add(m);
     return { ...p, i, m, y: p.h + 1.9, cat: i === catI, key: -1 };
@@ -2963,6 +2973,7 @@ seedAt('g:ex'); EX = (() => {
   hudL();
   return { pops, signs, letters, got, hudL, WORD };
 })();
+await stage(.65, RAND);
 // mapa terminado: rejillas de colisión y fusión del decorado estático en mallas por zona de 160 m (de ~3.300 mallas a unas decenas)
 reindex();
 bake(cityWorld, { geo: BOX, chunk: 160 });
@@ -3143,7 +3154,8 @@ function enterMap(id) {   // cambia de mapa: intercambia cajas, rampas y barras,
 }
 // ================= MAPA DEL MUNDO (src/selector.js): al empezar y con Z, globo voxel con un diorama de cada mapa para elegir dónde conducir =================
 const selEl = $('sel'), selFl = $('selfl');
-const SEL = makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad });
+await stage(.8, RAND);
+const SEL = makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, GLOBE: await GLOBE_P });
 try { const m = localStorage.getItem('driftflip.mundo'); if (CIRCUIT_BY_ID[m]) MAP_ID = m; } catch (e) {}
 let selFirst = true;
 // coche de cada clase para su tarjeta: el que llevas si es de esa clase, si no el último que montaste de ella (el mismo que te pondrá la copa)
@@ -3307,6 +3319,7 @@ function interpPose(a) {
   sky.position.copy(camera.position);
 }
 function frame(now) {
+  if (shown < 3 && ++shown === 3) loaded();   // con dos fotogramas ya pintados, fuera la pantalla de carga
   if (ATS.run) { ATS.frame(); last = now; requestAnimationFrame(frame); return; }   // ?autotest: solo simulación, sin dibujar
   const raw = (now - last) / 1000, dt = Math.max(0, Math.min(.05, raw)); last = now;   // el primer rAF puede llegar con un now anterior a last
   const rp = isRP(), ph = PHOTO.ph, fly = PHOTO.fly, md = MODES.active();
@@ -3358,8 +3371,11 @@ function frame(now) {
   if (ph && ph.snap) { ph.snap = false; PHOTO.savePhoto(); }
   requestAnimationFrame(frame);
 }
-_booted = true;
+_booted = true; worldReady();
+await stage(.9);
+let shown = 0; last = performance.now();
 requestAnimationFrame(frame);
+import('./touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
   window.__dbg = { get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }

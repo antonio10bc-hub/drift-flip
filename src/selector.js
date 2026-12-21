@@ -1,10 +1,9 @@
-// Drift Flip · MUNDO: pantalla para elegir mapa. La Tierra de verdad en vóxeles (src/earth.js; en la propia escena del juego, muy lejos de la ciudad)
+// Drift Flip · MUNDO: pantalla para elegir mapa. La Tierra de verdad en vóxeles (src/earth.js y src/globe.js; en la propia escena del juego, muy lejos de la ciudad)
 // con cada mapa en su sitio real: primero la CIUDAD y después los 9 circuitos del mundo (src/circuits.js). Cada sitio es un anillo pintado en el
 // terreno con un rombo de luz; al elegirlo, su maqueta (src/marks.js) aparece encima como holograma (src/holo.js).
 // Al elegir, el globo gira hasta poner delante el sitio. Todo tiene vida: nubes que orbitan, el avión y el coche de la órbita.
 import * as THREE from 'three';
 import { CIRCUITS, TRACK } from './circuits.js';
-import { isLand, coast, relief, biome } from './earth.js';
 import { makeMarks, THEME } from './marks.js';
 import { makeHolo } from './holo.js';
 import { makeSkyFx } from './skyfx.js';
@@ -20,33 +19,9 @@ export const ISLANDS = [
     desc: c.desc, stats: (TRACK[c.id].L / 1000).toFixed(1).replace('.', ',') + ' KM · 3 VUELTAS · 4 RIVALES' })).sort((a, b) => east(a) - east(b) || b.lat - a.lat),
 ];
 
-// el globo en sectores, cada uno con su malla, su eje (dir) y su apertura (ang) para saltarse los que quedan detrás. slot[q]: [atributo de color, primer vértice]
-// del cuadrado q, para teñir los anillos. (Vértices propios y de 4 en 4 bytes: compartir uno solo grande, o 3 bytes sueltos, atasca el primer dibujo)
-function globeSectors(mat, scale, pos, nor, col, nq, R) {
-  const N = 3, B = Array.from({ length: 6 * N * N }, () => ({ ids: [], dir: new THREE.Vector3() })), v = new THREE.Vector3(), cell = t => Math.min(N - 1, Math.floor((t * .5 + .5) * N)), slot = new Array(nq);
-  const at = q => { const o = q * 12; return v.set(pos[o] + pos[o + 6], pos[o + 1] + pos[o + 7], pos[o + 2] + pos[o + 8]).normalize(); };   // centro del cuadrado: media de dos esquinas opuestas
-  for (let q = 0; q < nq; q++) {
-    at(q); const ax = Math.abs(v.x), ay = Math.abs(v.y), az = Math.abs(v.z), m = Math.max(ax, ay, az), f = m === ax ? 0 : m === ay ? 1 : 2;
-    const [a, b, c] = f === 0 ? [v.x, v.y, v.z] : f === 1 ? [v.y, v.x, v.z] : [v.z, v.x, v.y], s = B[(f * 2 + (a > 0 ? 1 : 0)) * N * N + cell(b / m) * N + cell(c / m)];
-    s.ids.push(q); s.dir.add(v);
-  }
-  const sectors = B.filter(s => s.ids.length).map(s => {
-    s.dir.normalize(); let min = 1; const n = s.ids.length, P = new Int16Array(n * 16), D = new Int8Array(n * 16), C = new Uint8Array(n * 16).fill(255), ix = new Uint32Array(n * 6), colA = new THREE.BufferAttribute(C, 4, true);
-    s.ids.forEach((q, i) => {
-      min = Math.min(min, at(q).dot(s.dir)); slot[q] = [colA, i * 4];
-      for (let k = 0; k < 4; k++) for (let a = 0; a < 3; a++) { const o = (q * 4 + k) * 3 + a, t = (i * 4 + k) * 4 + a; P[t] = pos[o]; D[t] = nor[o]; C[t] = col[o]; }
-      const v0 = i * 4; ix.set([v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3], i * 6);
-    });
-    const g = new THREE.BufferGeometry(), ang = Math.acos(min), k = 1 / scale;
-    g.setAttribute('position', new THREE.BufferAttribute(P, 4)); g.setAttribute('normal', new THREE.BufferAttribute(D, 4, true)); g.setAttribute('color', colA);
-    g.setIndex(new THREE.BufferAttribute(ix, 1)); g.boundingSphere = new THREE.Sphere(s.dir.clone().multiplyScalar(R * k), (2 * Math.sin(ang / 2) * R + 6) * k);
-    const m = new THREE.Mesh(g, mat); m.scale.setScalar(scale);
-    return { m, dir: s.dir, ang };
-  });
-  return { sectors, slot };
-}
-
-export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }) {
+// dirección de cada sitio en el globo, para src/globe.js
+export const globeSpots = () => ISLANDS.map(I => { const a = I.lat * Math.PI / 180, o = I.lon * Math.PI / 180; return { id: I.id, x: Math.cos(a) * Math.sin(o), y: Math.sin(a), z: Math.cos(a) * Math.cos(o) }; });
+export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, GLOBE }) {
   // encuadre: el sitio elegido en el horizonte del globo, de lado, con la maqueta en holograma encima; el globo desplazado en pantalla
   // hacia el hueco que deja el póster rojo de la izquierda (en vertical, hacia arriba, encima del póster de abajo)
   const V = { tlat: 52, cam: [0, 40, 70], look: [0, 50, 38], fov: 46 };
@@ -70,91 +45,33 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad }
   }
   // ---------- el globo: la Tierra de verdad en vóxeles (src/earth.js): mares someros junto a la costa, playas, biomas, cordilleras con nieve y polos ----------
   // La ciudad es una isla en mitad del Atlántico, el doble de grande que el anillo de un circuito.
-  const D2R = Math.PI / 180, GR = 58, VS = .5;   // medio vóxel: el doble de cubos por lado que antes, superficie más lisa (la máscara de tierra es de medio grado, justo un vóxel)
+  const D2R = Math.PI / 180, { GR, VS } = GLOBE;
   const dirOf = (lat, lon) => new THREE.Vector3(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon));
   const spots = ISLANDS.map(I => dirOf(I.lat * D2R, I.lon * D2R));
-  const noise = v => .5 * Math.sin(2.1 * v.x + 1.3 * v.z + .5) + .38 * Math.sin(3.7 * v.y - 2.2 * v.x + 1.1) + .27 * Math.sin(5.3 * v.z + 4.1 * v.y - .7) + .16 * Math.sin(9.1 * v.x - 7.3 * v.z + 2.3) + .1 * Math.sin(13 * v.y + 11 * v.x);
-  const fine = v => Math.sin(31 * v.x + 17 * v.y) * Math.sin(23 * v.z - 29 * v.y) + .5 * Math.sin(57 * v.x - 41 * v.z);
-  const BIO = {   // [suelo, copa], y cuánto se levanta
-    grass: [0x6ab85a, 0x5aa84a, 1], taiga: [0x4a8a4a, 0x2f6f3f, 2], tundra: [0x9aa88a, 0xb0b8a0, 1], desert: [0xe8c87a, 0xd8b068, 1],
-    savanna: [0xb8b85a, 0xa8a848, 1], jungle: [0x3f9a3a, 0x2a7a2a, 2], ice: [0xf4f8fc, 0xffffff, 1],
-  };
   const globe = new THREE.Group(); root.add(globe);
-  // anillo de cada sitio pintado en los propios vóxeles del globo (se funde con el terreno); cambia de color al pasar por encima o elegirlo
-  const RING = [.041, .052], CORE = .012, rings = ISLANDS.map(() => ({ cells: [], st: -1 }));
+  const rings = GLOBE.rings;   // anillo de cada sitio, pintado en los propios vóxeles: sus celdas las busca src/globe.js
   {
-    const cellM = new Map(), v = new THREE.Vector3(), BASE_A = .12, GR2 = GR * GR, RIN2 = (GR - VS * 1.05) ** 2, nSpots = spots.length;   // solo se recorre la cáscara esférica
-    // celdas en la rejilla de VS (índices enteros) → color; lo que se apila encima también cae en la rejilla, así se pueden quitar las caras tapadas
-    const KEY = (i, j, k) => ((i + 256) * 512 + (j + 256)) * 512 + (k + 256);
-    const put = (x, y, z, c) => { const key = KEY(Math.round(x / VS), Math.round(y / VS), Math.round(z / VS)); cellM.set(key, c); return key; };
-    const addCell = (x, y, z) => {
-      const d = Math.hypot(x, y, z); if (d > GR || d <= GR - VS * 1.05) return;
-      v.set(x, y, z).divideScalar(d);
-      const lat = Math.asin(v.y) / D2R, lon = Math.atan2(v.x, v.z) / D2R;
-      let near = -1, ni = 0; for (let i = 0; i < nSpots; i++) { const a = spots[i].dot(v); if (a > near) { near = a; ni = i; } }
-      const ang = Math.acos(Math.min(1, near)), site = ISLANDS[ni].id;
-      let land = isLand(lat, lon), c, up = 0, top = null;
-      if (site === 'ciudad' && ang < BASE_A * 1.25) land = true;   // la isla de la ciudad
-      if (!land) {
-        const cd = coast(lat, lon), pole = Math.abs(lat) > 77;
-        c = pole ? 0xe4eef6 : cd <= 1 ? 0x4a9ad0 : cd <= 3 ? 0x3a86c4 : 0x2a62a0;
-        if (site === 'ciudad' && ang < BASE_A * 1.7) c = 0x5ab0d8;   // laguna clara alrededor de la isla
-        if (pole && fine(v) > .3) up = 1, top = 0xffffff;
-      } else {
-        const b = biome(lat, lon), [g0, g1, u] = BIO[b], h = relief(lat, lon), n = fine(v), cd = coast(lat, lon);
-        c = g0; up = u; top = n > .4 ? g1 : g0;
-        if (b === 'desert' && n > .6) up = 2, top = 0xd8a858;   // dunas
-        if (b === 'grass' && noise(v) > .35) up = 2, top = 0x3f8f3a;   // bosques
-        if (h) { up = 1 + h * 2; top = h >= 3 ? 0xf4f6fa : h === 2 ? (n > 0 ? 0x8a8070 : 0x9a8c78) : 0x9a8460; }
-        if (cd === 0 && !h && b !== 'ice' && b !== 'tundra') { c = 0xe8d8a0; up = 0; top = null; }   // playa
-        if (ang < .07 && up > 1) { up = 1; if (h) top = h >= 3 ? 0xf4f6fa : 0x9a8460; }   // bajo cada sitio el terreno se allana: las montañas no tapan el monumento ni su circuito
-        if (site === 'ciudad' && ang > BASE_A * .9 && ang < BASE_A * 1.25) { c = 0xf0e0a8; up = 0; top = null; }   // playa de la isla
-      }
-      const rs = site === 'ciudad' ? 2 : 1, inRing = ang > RING[0] * rs && ang < RING[1] * rs, inCore = ang < CORE * rs;   // en la isla de la ciudad, el anillo también al doble
-      if (inRing || inCore) { up = Math.min(up, land ? 1 : 0); if (up) top = c; }
-      let kTop = put(x, y, z, c);
-      for (let k = 1; k <= up; k++) kTop = put(x + v.x * VS * k, y + v.y * VS * k, z + v.z * VS * k, k === up ? top : land ? 0x8a7a5a : 0xdde8f0);
-      if (inRing || inCore) rings[ni].cells.push([kTop, up ? top : c, inCore]);
-    };
-    for (let x = -GR; x <= GR; x += VS) for (let y = -GR; y <= GR; y += VS) {
-      const r2 = GR2 - x * x - y * y; if (r2 < 0) continue;
-      const zMax = Math.floor(Math.sqrt(r2) / VS) * VS, ri2 = RIN2 - x * x - y * y, zMin = ri2 > 0 ? (Math.floor(Math.sqrt(ri2) / VS) + 1) * VS : 0;   // en la rejilla de VS
-      for (let z = zMin; z <= zMax; z += VS) { addCell(x, y, z); if (z > 0) addCell(x, y, -z); }
-    }
-    // una sola malla con solo las caras que se ven (entre dos celdas vecinas no se dibuja nada): ~4 veces menos triángulos que cubos sueltos
-    const FACES = [[1, 0, 0, 0, 1, 0, 0, 0, 1], [-1, 0, 0, 0, 0, 1, 0, 1, 0], [0, 1, 0, 0, 0, 1, 1, 0, 0], [0, -1, 0, 1, 0, 0, 0, 0, 1], [0, 0, 1, 1, 0, 0, 0, 1, 0], [0, 0, -1, 0, 1, 0, 1, 0, 0]];   // normal, u, v (u × v = normal)
-    let nq = 0; for (const key of cellM.keys()) for (const F of FACES) if (!cellM.has(key + (F[0] * 512 + F[1]) * 512 + F[2])) nq++;
-    const pos = new Int16Array(nq * 12), nor = new Int8Array(nq * 12), col = new Uint8Array(nq * 12), vr = new Map();
-    let q = 0;
-    for (const [key, c] of cellM) {
-      const i = Math.floor(key / 262144) - 256, j = Math.floor(key / 512) % 512 - 256, k = key % 512 - 256, r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255, q0 = q;
-      for (const F of FACES) {
-        if (cellM.has(key + (F[0] * 512 + F[1]) * 512 + F[2])) continue;
-        for (let n = 0; n < 4; n++) {   // en cuartos de VS: centro·2 + normal ± u ± v
-          const su = n === 1 || n === 2 ? 1 : -1, sv = n >= 2 ? 1 : -1, o = (q * 4 + n) * 3;
-          pos[o] = i * 2 + F[0] + su * F[3] + sv * F[6]; pos[o + 1] = j * 2 + F[1] + su * F[4] + sv * F[7]; pos[o + 2] = k * 2 + F[2] + su * F[5] + sv * F[8];
-          nor[o] = F[0] * 127; nor[o + 1] = F[1] * 127; nor[o + 2] = F[2] * 127; col[o] = r; col[o + 1] = g; col[o + 2] = b;
-        }
-        q++;
-      }
-      vr.set(key, [q0, q - q0]);
-    }
-    const { sectors, slot } = globeSectors(new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, vertexColors: true }), VS / 2, pos, nor, col, nq, GR);
-    globe.userData.sectors = sectors; globe.userData.quads = vr; globe.userData.slot = slot;
-    for (const s of globe.userData.sectors) globe.add(s.m);
+    const mat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, vertexColors: true }), scale = VS / 2, k = 1 / scale;
+    globe.userData.sectors = GLOBE.sectors.map(({ P, D, C, ix, dir, ang }) => {
+      const g = new THREE.BufferGeometry(), d = new THREE.Vector3(dir.x, dir.y, dir.z), colA = new THREE.BufferAttribute(C, 4, true);
+      g.setAttribute('position', new THREE.BufferAttribute(P, 4)); g.setAttribute('normal', new THREE.BufferAttribute(D, 4, true)); g.setAttribute('color', colA);
+      g.setIndex(new THREE.BufferAttribute(ix, 1)); g.boundingSphere = new THREE.Sphere(d.clone().multiplyScalar(GR * k), (2 * Math.sin(ang / 2) * GR + 6) * k);
+      const m = new THREE.Mesh(g, mat); m.scale.setScalar(scale); globe.add(m);
+      return { m, dir: d, ang, colA };
+    });
     // para el ratón: una esfera invisible en vez de recorrer cientos de miles de cubos
     const hitG = new THREE.Mesh(new THREE.SphereGeometry(GR + VS, 32, 16), new THREE.MeshBasicMaterial({ visible: false })); globe.add(hitG); globe.userData.hit = hitG;
   }
   const _ca = new THREE.Color(), _cb = new THREE.Color();
   function paintRing(k, stt) {   // 0 reposo · 1 encima · 2 elegido
     const r = rings[k]; if (r.st === stt) return; r.st = stt;
-    const acc = THEME[ISLANDS[k].id][1], { quads, slot } = globe.userData;
-    for (const [key, c, core] of r.cells) {
+    const acc = THEME[ISLANDS[k].id][1], { sectors } = globe.userData;
+    for (const [slots, c, core] of r.cells) {
       _ca.setHex(c); _cb.setHex(acc);
       if (stt === 2) _ca.copy(_cb).lerp(_ca.setHex(0xffffff), core ? .5 : .2); else _ca.lerp(_cb, core ? .75 : stt ? .7 : .4);
-      const [q0, n] = quads.get(key), R8 = _ca.r * 255 | 0, G8 = _ca.g * 255 | 0, B8 = _ca.b * 255 | 0;
-      for (let q = q0; q < q0 + n; q++) {
-        const [A, v0] = slot[q]; for (let u = v0 * 4; u < v0 * 4 + 16; u += 4) { A.array[u] = R8; A.array[u + 1] = G8; A.array[u + 2] = B8; }
+      const R8 = _ca.r * 255 | 0, G8 = _ca.g * 255 | 0, B8 = _ca.b * 255 | 0;
+      for (const [si, v0] of slots) {
+        const A = sectors[si].colA; for (let u = v0 * 4; u < v0 * 4 + 16; u += 4) { A.array[u] = R8; A.array[u + 1] = G8; A.array[u + 2] = B8; }
         A.addUpdateRange(v0 * 4, 16); A.needsUpdate = true;
       }
     }

@@ -6,7 +6,7 @@ const FREE = 26, MIN_GAIN = 7;     // m libres que se quieren tras la barra; mej
 const CAR = 1.25, WALL = 266;      // medio ancho del coche con holgura; a partir de aquí manda la pared del borde
 
 export function flowRails({ boxesNear, surfsNear, rails, railGeo, groundH, onRoad, keep = [] }) {
-  const qB = [], qS = [];
+  const qB = [], qS = []; let qR = rails;   // qR: barras a tiro del extremo que se mira
   // ¿qué para al coche en (x, z) a altura y, yendo hacia (dx, dz)? (mismas reglas que blocked() en game.js)
   const stops = (x, z, y, dx, dz, self) => {
     for (const b of boxesNear(x, z, qB)) if (!b.dyn && b.h - y > .6 && !(b.y0 && y + 1.5 < b.y0) && Math.abs(x - b.x) < b.hw + CAR && Math.abs(z - b.z) < b.hd + CAR) return true;
@@ -17,7 +17,7 @@ export function flowRails({ boxesNear, surfsNear, rails, railGeo, groundH, onRoa
       const h = s.k === 'k' ? s.b + s.H * u / s.L : s.R - Math.sqrt(s.R * s.R - Math.min(u, s.dm) ** 2);
       if (h - y > .6 && dx * s.s + dz * s.c < .85) return true;   // de frente se sube; de lado o por detrás es un muro
     }
-    for (const r of rails) {
+    for (const r of qR) {
       if (r === self || r.moving || r.own || x < r.minx || x > r.maxx || z < r.minz || z > r.maxz) continue;
       for (const g of r.segs) {
         const t = clamp((x - g.ax) * g.dx + (z - g.az) * g.dz, 0, g.len), h = g.ah + g.dh * t - y;
@@ -50,12 +50,13 @@ export function flowRails({ boxesNear, surfsNear, rails, railGeo, groundH, onRoa
     for (const end of [1, 0]) {
       const e = r.segs.at(-1), all = [...r.segs.map(g => [g.ax, g.az, g.ah]), [e.ax + e.dx * e.len, e.az + e.dz * e.len, e.ah + e.dh * e.len]], pts = end ? all : all.reverse();
       const [x, z, h] = pts.at(-1), [px, pz] = pts.at(-2), l = Math.hypot(x - px, z - pz), dx = (x - px) / l, dz = (z - pz) / l;
+      const far = FREE + 13 + 6 + 13; qR = rails.filter(q => q !== r && !q.moving && !q.own && x > q.minx - far && x < q.maxx + far && z > q.minz - far && z < q.maxz + far);
       const low = h - groundH(x, z, h) < 2.2 ? groundH(x, z, h) : h, f0 = free(x, z, low, dx, dz, r);
       if (f0 >= FREE) continue;
       const letters = keep.filter(L => near(pts, L));
       let best = null;
       for (const cut of [0, 3, 6]) for (const arc of [6, 9, 13]) for (const deg of [20, 32, 45, 60, 75, 90]) for (const side of [1, -1]) {
-        if (cut + arc > r.len * .6) continue;
+        if (cut + arc > r.len * .6 || (best && deg * .25 + cut + (arc < 9 ? 2 : 0) >= best.cost)) continue;   // ni libre del todo mejoraría lo que ya hay
         const P = cutAt(pts, cut + arc), a0 = Math.atan2(dx, dz), N = Math.ceil(deg / 12), st = P.at(-1), tan = P.length > 1 ? Math.atan2(st[0] - P.at(-2)[0], st[1] - P.at(-2)[1]) : a0;
         let [cx, cz] = st, ok = true, A = tan;
         for (let i = 1; i <= N; i++) {

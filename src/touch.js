@@ -15,6 +15,7 @@ if (MOB || document.body.classList.contains('touch')) blockGestures();
 function mobile() {
   document.body.classList.add('touch', 'mob');
   const rot = document.createElement('div'); rot.id = 'rot'; rot.textContent = 'GIRA EL MÓVIL EN VERTICAL'; document.body.append(rot);
+  if (matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) try { screen.orientation?.lock?.('portrait')?.catch(() => {}); } catch {}   // instalado como app: se queda en vertical
   const R = 105, DEAD = 14, CURVE = 1.8, SWT = 160, BRK = 46;   // px de giro completo, zona muerta, curva de respuesta (suave cerca del centro), ventana del deslizamiento (ms), tirar hacia abajo para frenar
   const SW = () => Math.max(120, innerWidth * .32);   // deslizamiento mínimo: un gesto exagerado (un tercio de pantalla en SWT ms) para no saltar sin querer al conducir
   const ring = document.createElement('div'); ring.id = 'joy'; ring.innerHTML = '<i></i>'; ring.hidden = true; document.body.append(ring);

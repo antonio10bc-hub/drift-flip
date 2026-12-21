@@ -115,7 +115,7 @@ export const CIRCUITS = [
     } },
 
   // ================= 2 · TOKIO BAHÍA =================
-  { id: 'tokio', deco: () => import('./deco/tokio.js'), gold: 106, rivalK: 1.08, name: 'TOKIO BAHÍA', kana: '東京ベイ', lat: 35.5, lon: 139.8, look: 'NOCHE NEÓN', gp: 'TOKYO BAY GP', tune: { wet: .8, fog: [0x3a2462, 90, 600], hemi: [0xa098dc, 0x5a4a78, 2.2], sun: [0x9a90ff, 1.1, 60, 120, -40], cityGlow: [.85, .26, .7], sky: [[.34, .16, .42], [.13, .08, .28], [.02, .02, .09], [.9, .92, 1], [.9, .92, 1]] }, lamps: { col: 0xff6ad8, every: 30, post: 0x4a4a5a }, side: 1.5, pillars: true,
+  { id: 'tokio', deco: () => import('./deco/tokio.js'), gold: 92, rivalK: 1.08, name: 'TOKIO BAHÍA', kana: '東京ベイ', lat: 35.5, lon: 139.8, look: 'NOCHE NEÓN', gp: 'TOKYO BAY GP', tune: { wet: .8, fog: [0x3a2462, 90, 600], hemi: [0xa098dc, 0x5a4a78, 2.2], sun: [0x9a90ff, 1.1, 60, 120, -40], cityGlow: [.85, .26, .7], sky: [[.34, .16, .42], [.13, .08, .28], [.02, .02, .09], [.9, .92, 1], [.9, .92, 1]] }, lamps: { col: 0xff6ad8, every: 30, post: 0x4a4a5a }, side: 1.5, pillars: true,
     desc: 'AUTOPISTA ELEVADA SOBRE LA BAHÍA, MOJADA Y LLENA DE NEÓN: BARANDILLAS QUE SON BARRAS Y BAJADA POR UN PARKING.',
     col: { ground: 0x3a3a4a, road: 0x5a5a6c, side: 0x6a6a7a, kerb: [0xff4fd8, 0xf4f4f8], skirt: 0x7a7a88, water: 0x1a2a4a, kick: 0x6a6a7a },
     auto: { pat: { rr: 3, wr: 2, hl: 2, kr: 1, fb: 1 }, deco: (K, p, sd, k) => { K.box(.3, 4, .3, 0x4a4a5a, p.x, p.y + 2, p.z, false); K.glowBox(.3, 1.6, 2.6, [0xff4fd8, 0x40e0ff, 0xf2e040, 0x5aff8a, 0xff7a3a][k % 5], p.x, p.y + 4.4, p.z, p.h); } },   // letreros de neón
@@ -331,7 +331,7 @@ export const CIRCUITS = [
     } },
 
   // ================= 6 · YUCATÁN =================
-  { id: 'yucatan', deco: () => import('./deco/yucatan.js'), gold: 102, name: 'YUCATÁN', kana: 'ユカタン', lat: 20.7, lon: -88.6, look: 'NOCTURNO LLUVIA', gp: 'GP YUCATÁN', tune: { fog: [0x2c564e, 70, 460], hemi: [0x86c0a8, 0x2c5242, 2.1], sun: [0x9ac8d8, 1.1, 60, 120, -40], rim: [0xffa050, .8], sky: [[.16, .3, .28], [.08, .16, .16], [.02, .05, .05], [.5, .6, .55], [.5, .6, .55]] }, lamps: { col: 0xff9a40, every: 30, h: 4.5, post: 0x5a3a24, lantern: true, pool: .26 }, dash: false,
+  { id: 'yucatan', deco: () => import('./deco/yucatan.js'), gold: 89, name: 'YUCATÁN', kana: 'ユカタン', lat: 20.7, lon: -88.6, look: 'NOCTURNO LLUVIA', gp: 'GP YUCATÁN', tune: { fog: [0x2c564e, 70, 460], hemi: [0x86c0a8, 0x2c5242, 2.1], sun: [0x9ac8d8, 1.1, 60, 120, -40], rim: [0xffa050, .8], sky: [[.16, .3, .28], [.08, .16, .16], [.02, .05, .05], [.5, .6, .55], [.5, .6, .55]] }, lamps: { col: 0xff9a40, every: 30, h: 4.5, post: 0x5a3a24, lantern: true, pool: .26 }, dash: false,
     desc: 'SELVA DE NOCHE BAJO LA TORMENTA, CON ANTORCHAS: LIANAS QUE SE GRINDAN, UNA PIRÁMIDE QUE SE SUBE POR LA ESCALINATA Y EL SALTO DEL CENOTE.',
     col: { ground: 0x4a8a3a, road: 0xa8a294, side: 0x7a8a6a, kerb: [0xd8d0b8, 0x6a7a5a], line: 0xc8c0a8, skirt: 0x9a9080, water: 0x2a8ab0, kick: 0x9a9488 },
     auto: { pat: { wr: 2, hl: 2, rr: 1, kr: 1, fb: 1 }, deco: (K, p) => { K.box(1.4, 3.6, .8, 0x9a9080, p.x, p.y + 1.8, p.z, false, p.h); K.box(.3, 2.4, .3, 0x5a3a24, p.x + 1.4, p.y + 1.2, p.z, false); K.glowBox(.6, .8, .6, 0xff9a40, p.x + 1.4, p.y + 2.7, p.z); } },   // estelas mayas con antorcha
@@ -419,7 +419,7 @@ export const CIRCUITS = [
     } },
 
   // ================= 8 · EVEREST (id 'alpes': semilla y récords) =================
-  { id: 'alpes', deco: () => import('./deco/alpes.js'), gold: 139, rivalK: 1.15, name: 'EVEREST', kana: 'エベレスト', lat: 28, lon: 86.9, look: 'GOLDEN HOUR', gp: 'GP EVEREST', tune: { sun: [0xffa898, 2.5, -140, 40, 40], fog: [0xdcb8d0, 140, 680], hemi: [0xc8d8ff, 0x5a68b8, 1.35], sky: [[1, .72, .6], [.7, .62, .86], [.2, .3, .68], [1, .8, .6], [1, .8, .6]] }, lamps: { col: 0xffd890, every: 40 }, grip: .62, dash: false,
+  { id: 'alpes', deco: () => import('./deco/alpes.js'), gold: 127, rivalK: 1.15, name: 'EVEREST', kana: 'エベレスト', lat: 28, lon: 86.9, look: 'GOLDEN HOUR', gp: 'GP EVEREST', tune: { sun: [0xffa898, 2.5, -140, 40, 40], fog: [0xdcb8d0, 140, 680], hemi: [0xc8d8ff, 0x5a68b8, 1.35], sky: [[1, .72, .6], [.7, .62, .86], [.2, .3, .68], [1, .8, .6], [1, .8, .6]] }, lamps: { col: 0xffd890, every: 40 }, grip: .62, dash: false,
     desc: 'PUERTO NEVADO DEL HIMALAYA AL ATARDECER, CON LA NIEVE ROSA: POCO AGARRE, CABLES DEL TELEFÉRICO SOBRE LA CARRETERA Y UN TRAMPOLÍN DE SALTOS DE ESQUÍ EN LA BAJADA.',
     col: { ground: 0xeef2f8, road: 0x8a90a0, side: 0xe0e6ee, kerb: [0xd83a4a, 0xf4f4f8], skirt: 0x7a7e8a, line: 0xd8dce4, kick: 0xb8c0cc },
     auto: { pat: { kr: 2, bk: 2, dk: 1, wr: 1, fb: 1 }, deco: (K, p) => { K.box(1.8, 1.6, 1.8, 0xf4f8fc, p.x, p.y + .8, p.z, false); K.box(1.2, 1.1, 1.2, 0xf4f8fc, p.x, p.y + 2.1, p.z, false); K.box(.3, .2, .5, 0xff8a30, p.x, p.y + 2.2, p.z + .7, false); K.box(1, .5, 1, 0x2a2a3a, p.x, p.y + 2.9, p.z, false); } },   // muñecos de nieve
@@ -465,7 +465,7 @@ export const CIRCUITS = [
     } },
 
   // ================= 9 · GRAN MURALLA =================
-  { id: 'muralla', deco: () => import('./deco/muralla.js'), gold: 114, name: 'GRAN MURALLA', kana: '万里の長城', lat: 40.4, lon: 116, look: 'NIEBLA ESPESA', gp: 'GP GRAN MURALLA', tune: { fog: [0xe2cdb0, 30, 320], sun: [0xffe0b0, 1.7, -120, 70, 60], sunDir: [-.7, .34, .4], sat: .95, con: .14, fogAmt: .6, cloud: .6, storm: 0, hemi: [0xf0e6e0, 0x8a7a80, 1.4], sky: [[.94, .82, .66], [.8, .8, .78], [.52, .66, .74], [.9, .84, .76], [.9, .84, .76]] }, lamps: { col: 0xff4a32, every: 30, h: 5, post: 0x5a2a20, lantern: true, pool: .24 }, side: .8, dash: false,
+  { id: 'muralla', deco: () => import('./deco/muralla.js'), gold: 98, name: 'GRAN MURALLA', kana: '万里の長城', lat: 40.4, lon: 116, look: 'NIEBLA ESPESA', gp: 'GP GRAN MURALLA', tune: { fog: [0xe2cdb0, 30, 320], sun: [0xffe0b0, 1.7, -120, 70, 60], sunDir: [-.7, .34, .4], sat: .95, con: .14, fogAmt: .6, cloud: .6, storm: 0, hemi: [0xf0e6e0, 0x8a7a80, 1.4], sky: [[.94, .82, .66], [.8, .8, .78], [.52, .66, .74], [.9, .84, .76], [.9, .84, .76]] }, lamps: { col: 0xff4a32, every: 30, h: 5, post: 0x5a2a20, lantern: true, pool: .24 }, side: .8, dash: false,
     desc: 'POR ENCIMA DE LA MURALLA ENTRE LA NIEBLA Y LOS FAROLILLOS: ALMENAS CON BARRA, TORRES CON TEJADO PARA ATAJAR Y TRAMOS ROTOS SOBRE EL VACÍO.',
     col: { ground: 0x7aa860, road: 0x9a8a78, side: 0x8a7a68, kerb: [0xb8a890, 0x8a7a68], line: 0xb0a088, skirt: 0xa89880, kick: 0xa89880 },
     auto: { pat: { fb: 2, rr: 2, hl: 1, kr: 1 }, deco: (K, p) => { K.box(.5, 3, .5, 0x8a2a20, p.x, p.y + 1.5, p.z, false); K.glowBox(.9, 1.2, .9, 0xff4a32, p.x, p.y + 3.4, p.z); } },   // farolillos (solo donde la muralla toca el suelo)

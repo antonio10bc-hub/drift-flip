@@ -77,7 +77,8 @@ Esta es la regla que más se ha repetido en los cambios por zonas.
 5. **Final limpio siempre.** Toda barra o rampa acaba con sitio para caer y corregir: delante de la salida, entre 14 m (despacio) y 26 m (rápido) sin muros. Si sube a un edificio, arriba hay salida: salto, bajada u otra barra; nunca su fachada. Caerse a mitad deja el coche rodando y cerca de otra entrada.
    - [src/flow.js](src/flow.js) desvía al construir la ciudad los últimos metros de las barras cuya salida da a un muro. Es una red de seguridad: lo primero es colocar bien la pieza. Una barra que deba quedarse recta lleva `.straight = true`.
    - Los pasos entre celdas prefieren el sitio con 14 m libres detrás (`clearFirst`), y si de una celda suelta se sale contra una torre, no se pone nada.
-   - **Se comprueba solo**: `?autotest=ciudad` ([src/flow-test.js](src/flow-test.js)) lanza un coche por cada barra y rampa a varias velocidades y lista los choques (`[FLUJO]`; `fallos` en el sentido de la marcha, `contramarcha` al revés). Hoy da 17 y 26, casi todos a velocidad extrema o muy lenta: un cambio del mapa no debe subirlos.
+   - **Se comprueba solo**: `?autotest=ciudad` ([src/flow-test.js](src/flow-test.js)) lanza un coche por cada barra y rampa a varias velocidades y lista los choques (`[FLUJO]`; `fallos` en el sentido de la marcha, `contramarcha` al revés). Hoy da 0 y 26: ningún cambio del mapa debe subirlos. Se mide sobre el build (`vite preview`), no con `npm run dev`: el minificador quita llamadas a `Math.random` sin usar y el mapa de desarrollo no es idéntico al publicado.
+   - **Lo que no arregla `flow.js` se corrige a mano** en [src/flow-fixes.js](src/flow-fixes.js): una tabla con el giro, los metros o el trazado mínimos de cada rampa o barra. Se aplica con la ciudad ya colocada, así no cambia ninguna otra pieza, y los carteles congelados siguen a su rampa.
 
 ## 5. Calles: nunca suelo muerto
 
@@ -347,6 +348,7 @@ Lo que cuesta no es lo grande que es el mapa, sino lo que se dibuja en cada foto
 6. **Presupuesto por vista, a calidad alta:** hasta unas 700 llamadas de dibujo y 1,5 millones de triángulos en la peor vista de la ciudad.
 7. **Los mapas grandes se cargan al entrar** (`import()` en `src/modes.js`) y sueltan su memoria al salir.
 8. **El arranque se mide.** Atributos de vértice de 4 en 4 bytes (nunca 3 sueltos) y consultas de choque con la rejilla (`GB`, `GS`) también al montar el mapa. Si `scripts/check.sh` tarda bastante más que antes en `smoke`, el cambio ha metido un atasco.
+9. **Mientras carga se ve la pantalla de carga, nunca el juego a medias** (`#load` en `index.html`, [src/loading.js](src/loading.js)): el coche del centro cambia sin parar sobre el logo gigante y la barra avanza de izquierda a derecha. Es HTML y CSS puro, para que se mueva aunque el hilo principal esté ocupado. Lo que monte el arranque va entre los `await stage(…)` de `game.js`, y lo pesado que no necesite Three.js, en un worker (como el globo del menú, `src/globe-worker.js`).
 
 ## Lista de comprobación: pieza nueva
 

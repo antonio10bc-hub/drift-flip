@@ -29,7 +29,7 @@ Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
 | 1 (en el aire) | Abrir el paracaídas a mano; otra vez lo suelta |
 | H | Mostrar/ocultar la barra de teclas (se oculta sola a los 8 s) |
 | L | Repetición de los últimos 10 s con cámaras de cine (L o Esc para salir) |
-| P · M · K | Reiniciar · sonido · resolución |
+| P · M · K | Reiniciar · sonido (empieza encendido) · resolución |
 | T | En modo foto o repetición: cambiar filtro entre los 9 estilos de hora del día y tiempo (Actual, Pastel de mañana, Mediodía duro, Calima, Niebla espesa, Golden hour, Hora azul, Noche neón, Nocturno lluvia) |
 | C → ESTILO | En ajustes: estilo visual del juego (los mismos 9; se guarda) |
 | G | Taller (ver abajo) · en el móvil, botón de la llave |
