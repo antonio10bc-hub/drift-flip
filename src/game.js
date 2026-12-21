@@ -4,6 +4,7 @@ import { MOB, JOY } from './mobile.js';
 import * as THREE from 'three';
 import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, CLASES, CLS_TAG } from './car.js';
 import { makeAudio } from './audio.js';
+import { createAcoustics } from './acoustics.js';
 import { buildRace, makeRivals, medalTimes, HW as RHW } from './race.js';
 import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js';
@@ -2256,7 +2257,7 @@ function buildRaceOnce(id) {
   seedAt('c:' + id);   // cada circuito con su semilla: siempre igual
   const R = buildRace(def, T, { group: raceGroup, part, kicker, slope, platform, qp, railPath, rails, surfs, M: CITY.M, grad, glow, tint, holo: HOLO_M, seed: seedAt });
   boxes.push(...R.solid); buildRails();
-  RACE.riv = makeRivals(R, { group: raceGroup, makeCar, part, groundH, railAt, spawn, dust: (x, y, z) => dustRing(x, y, z, 12, 6, .5), sfx: (n, ...a) => { if (n === 'honk') AU.sfx('honk', ...a); } });
+  RACE.riv = makeRivals(R, { group: raceGroup, makeCar, part, groundH, railAt, spawn, dust: (x, y, z) => dustRing(x, y, z, 12, 6, .5), sfx: (n, a, ...b) => { if (n === 'honk') AU.sfx('honk', a, ...b); else AU.sfx(n === 'grindOn' ? 'rivalGrind' : 'rivalLand', a.x, a.y, a.z); } });
   Math.random = RAND;
   bake(raceGroup, { geo: BOX, chunk: 160 });   // los rivales y lo que se mueve van marcados como dinámicos
   Object.assign(RACE, { R, id, def, T, grip: def.grip ?? 1, rivCls: null, occ: null });
@@ -2698,6 +2699,7 @@ addEventListener('keydown', e => {
 addEventListener('resize', resize); resize();
 // voz del motor del coche montado (el taller la cambia con carChanged)
 AU.setCar(CAR.cfg); AU.setClock(() => simT);
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (!AU.muted) AU.init(); }, { once: true, passive: true });   // con el sonido encendido de otras veces, la música del menú entra con el primer gesto
 addEventListener('click', e => { if (e.target.closest && e.target.closest('#circ button')) AU.sfx('ui', 'click'); });   // el taller suena por su cuenta (hooks de makeGarage)
 // ---------- taller: el coche flota quieto en el sitio, cámara orbital con el ratón y los controles siguen animándolo ----------
 const GR = { lift: 0, yaw: 0, pitch: .12, dist: 10, spin: 0, trick: null, drag: null, on: false, tgt: null };
@@ -2772,6 +2774,7 @@ REPLAY = createReplay({
 });
 // estado para el sonido: coche (o la repetición) + oyente (cámara) + modo activo (WorldMode)
 const _cd = new THREE.Vector3();
+const spaceAt = createAcoustics(GB), SPACE0 = { cov: 0, wall: 0, pass: 0 };
 function audioFrame(dt) {
   const garage = !garageEl.hidden || GR.on, fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
   const paused = !isRP() && (!mapEl.hidden || !setEl.hidden || !!PHOTO.ph || !!CREATOR?.paused);   // mapa, ajustes o foto: el juego se para y su sonido también
@@ -2784,7 +2787,9 @@ function audioFrame(dt) {
     rot: paused ? 0 : Math.min(1, tk + (S.grounded || S.grind || S.wall || garage ? 0 : Math.abs(S.w) / 6) + (S.vflip ? .3 : 0)), air: !paused && !S.grounded && !S.grind && !S.wall && !garage, balT: bm ? clamp((Math.abs(bm.bal) - .55) / .45, 0, 1) : 0, draft: RACE.on ? Math.max(RACE.draft > 0 ? clamp(RACE.draft / 1.3, 0, 1) : 0, RACE.gust || 0) : 0 };
   camera.getWorldDirection(_cd); const P = car.position, L = camera.position, md = MODES.active();
   const holo = [[WORLD - P.x, WORLD, P.z], [WORLD + P.x, -WORLD, P.z], [WORLD - P.z, P.x, WORLD], [P.z + 470, P.x, -470]].sort((p, q) => p[0] - q[0])[0];   // muro del límite más cercano
+  const sp = isRP() || paused || garage ? SPACE0 : spaceAt(S), surf = md.isRace ? { sabana: 1, alpes: 2 }[RACE.id] || 0 : 0;   // acústica del sitio y firme (1 tierra, 2 nieve)
   const env = { lx: L.x, ly: L.y, lz: L.z, lfx: _cd.x, lfz: _cd.z, cx: P.x, cy: P.y + .6, cz: P.z, replay: isRP(), frozen: garage || hitstop > 0 || paused, garage, paused, race: md.isRace,
+    cov: sp.cov, wall: sp.wall, pass: sp.pass, surf, wet: LIGHT_C ? Math.max(LIGHT_C.wet || 0, LIGHT_C.rain || 0) : 0, hold: isRP() && !!REPLAY.state.pause, slow: RACE.slow > 0 || MSLOW.t > 0,
     rain: LIGHT_C ? (LIGHT_C.rain || 0) : 0, night: LIGHT_C ? (LIGHT_C.night ?? (LIGHT_C.win ? 1 : 0)) : 0,
     holo: md.isRace ? null : { x: holo[1], y: P.y + 2, z: holo[2], d: holo[0] },
     ...md.audioEnv(L, S, magPos), music: !(RACE.on && RACE.cd > 0), mult: S.combo ? S.combo.mult : 0, finalLap: RACE.on && RACE.lapN === LAPS - 1 && !RACE.done };
@@ -3304,7 +3309,7 @@ function frame(now) {
   }
   { const pdt = ph || (hitstop > 0 && !rp) || (rp && REPLAY.state.pause) ? 0 : RACE.slow > 0 || MSLOW.t > 0 ? dt * .3 : dt; updParts(pdt); DEB.update(pdt); }
   carFx(dt);
-  if (running) audioFrame(dt); else AU.idle();   // selector o pantalla de inicio: calla el mundo y suena el menú
+  if (running) audioFrame(dt); else AU.idle(dt);   // selector o pantalla de inicio: calla el mundo y suena el menú
   poolStep();
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
   { const pA = .5 + .5 * Math.sin(now * .009), pB = 1 - pA; BOOST_M_A.color.copy(_bc1).lerp(_bc2, pA); BOOST_M_B.color.copy(_bc1).lerp(_bc2, pB); }

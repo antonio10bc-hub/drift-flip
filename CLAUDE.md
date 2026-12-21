@@ -10,6 +10,7 @@ Cada push a `main` despliega en producción (Vercel, https://drift-flip.vercel.a
 - No pongas `?v=N` en imports ni en `index.html`: Vite ya añade hashes a `/assets/*`. Lo que necesita ruta fija (`/favicon.ico`, `/icons/*`, `/manifest.webmanifest`, `/sw.js`) va en `public/`.
 - Los estilos van solo en `src/styles.css`, para que haya un único sitio donde buscarlos (nada de `<style>` desde JS ni en `index.html`).
 - Los mapas o escenas grandes se cargan con `import()` dinámico, como `src/airport.js`, porque el bundle principal ya ronda 1 MB. Usan `src/map-kit.js` y se registran en `src/modes.js`.
+- Sonido: el coche se sintetiza en `src/audio-dsp.js` (AudioWorklet, se carga como texto: sin imports), la mezcla y los efectos en `src/audio.js`, la música en `src/audio-music.js` + `src/music/`. Un sonido continuo nuevo tiene que callar en pausa, menú y cambio de mapa (`A.reset`).
 - Todo texto visible nuevo necesita su línea `ES|EN` en `src/i18n.js`; si falta, en inglés sale en español.
 
 ## Comprobar y publicar

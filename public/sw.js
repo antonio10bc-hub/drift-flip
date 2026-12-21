@@ -19,6 +19,19 @@ self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET' || !/^https?:/.test(r.url)) return;
   const u = new URL(r.url);
+  if (r.headers.has('range')) {   // música: el navegador la pide a trozos; se guarda entera y se sirve el trozo
+    if (u.origin !== self.location.origin || !/^\/assets\//.test(u.pathname)) return;
+    e.respondWith(
+      caches.open(C).then(async c => {
+        let hit = await c.match(u.href);
+        if (!hit) { const res = await fetch(u.href); if (res.status !== 200) return res; await c.put(u.href, res.clone()); hit = res; }
+        const b = await hit.arrayBuffer(), m = /bytes=(\d*)-(\d*)/.exec(r.headers.get('range')) || [], n = b.byteLength;
+        const from = m[1] ? +m[1] : m[2] ? Math.max(0, n - m[2]) : 0, to = m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1;
+        return new Response(b.slice(from, to + 1), { status: 206, headers: { 'Content-Type': hit.headers.get('Content-Type') || 'audio/mpeg', 'Content-Range': `bytes ${from}-${to}/${n}`, 'Content-Length': to - from + 1, 'Accept-Ranges': 'bytes' } });
+      })
+    );
+    return;
+  }
   const immutable = u.origin === self.location.origin && (/^\/assets\//.test(u.pathname) || /^\/icons\//.test(u.pathname));
   if (immutable) {
     e.respondWith(
