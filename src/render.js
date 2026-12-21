@@ -1,5 +1,6 @@
 // Drift Flip · Render retro (objetivo de baja resolución + post-proceso), cielo, materiales y estilos de luz (LOOKS).
 import * as THREE from 'three';
+import { LOD } from './boxes.js';
 
 export const INK = 0x0f0f1b;
 export const RAIL = 0xf2c230;
@@ -142,7 +143,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
   function setOut(o) { OUT = o; resize(); }
   function resize() {
     const w = OUT ? OUT.w : innerWidth, h = OUT ? OUT.h : innerHeight; gl.setSize(w, h, false);
-    const th = Math.min(OUT ? OUT.lines : LINES, h), tw = Math.round(th * w / h);
+    const th = Math.min(OUT ? OUT.lines : LINES, h), tw = Math.round(th * w / h); LOD.lines = th;
     target.setSize(tw, th); graded.setSize(tw, th); post.uniforms.uTex.value.set(1 / tw, 1 / th);
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
@@ -179,7 +180,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       uDisc: V3(1, .96, .8), uGlow: V3(1, .85, .5), uCityGlow: V3(.6, .75, .9),
       uTime: F(0), uNight: F(0), uCloud: F(.42), uStorm: F(0), uHaze: F(.05), uFogAmt: F(0), uFlash: F(0),
     },
-    vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w * .999999; }`,
     fragmentShader: `uniform vec3 uSun, uMoon, uHor, uMid, uTop, uDisc, uGlow, uCityGlow;
     uniform float uTime, uNight, uCloud, uStorm, uHaze, uFogAmt, uFlash;
     varying vec3 vD;
@@ -381,6 +382,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
   }));
+  sky.renderOrder = 10;   // lo último de lo opaco y pegado al fondo: el sombreado de las nubes, lo más caro, solo se paga donde se ve cielo
   scene.add(sky);
 
   // ---------- ciclo día-noche dinámico + clima aleatorio + relámpagos ----------

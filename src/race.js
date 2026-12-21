@@ -2,6 +2,8 @@
 // alturas, huecos sobre el agua o el vacío, asfalto, pianos, meta, elementos de juego a lo largo de la pista y 4 rivales IA.
 // Cada circuito es una escena aparte del mapa abierto: game.js intercambia cajas/rampas/barras al entrar y salir.
 import * as THREE from 'three';
+import { boxGeo, boxMeshes, settle } from './boxes.js';
+import { rig } from './rig.js';
 import { buildEnv } from './race-env.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
@@ -81,24 +83,6 @@ export function makeTrack(def) {
     sAt: (x, z) => near(x, z) };
 }
 
-// ---------- fusión de cajas (mismo truco que city.js: pocas llamadas de dibujo) ----------
-const BASE = new THREE.BoxGeometry(1, 1, 1), BP = BASE.attributes.position.array, BN = BASE.attributes.normal.array, BI = BASE.index.array;
-export function batchGeo(list, color = true) {
-  const n = list.length, pos = new Float32Array(n * 72), nor = new Float32Array(n * 72), col = color ? new Float32Array(n * 72) : null, idx = new Uint32Array(n * 36), C = new THREE.Color();
-  list.forEach(([w, h, d, c, x, y, z, ry], k) => {
-    if (color) C.setHex(c);
-    const cs = ry ? Math.cos(ry) : 1, sn = ry ? Math.sin(ry) : 0;
-    for (let v = 0; v < 24; v++) {
-      const o = k * 72 + v * 3, lx = BP[v * 3] * w, lz = BP[v * 3 + 2] * d, nx = BN[v * 3], nz = BN[v * 3 + 2];
-      pos[o] = x + lx * cs + lz * sn; pos[o + 1] = y + BP[v * 3 + 1] * h; pos[o + 2] = z - lx * sn + lz * cs;
-      nor[o] = nx * cs + nz * sn; nor[o + 1] = BN[v * 3 + 1]; nor[o + 2] = -nx * sn + nz * cs;
-      if (color) { col[o] = C.r; col[o + 1] = C.g; col[o + 2] = C.b; }
-    }
-    for (let i = 0; i < 36; i++) idx[k * 36 + i] = BI[i] + k * 24;
-  });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  if (color) g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); return g;
-}
 // banda del suelo que sigue la pista entre dos desplazamientos laterales, a la altura de cada nodo (se corta en los huecos)
 function ribbon(CL, o0, o1, dy, step = 1, skipGap = true) {
   const n = Math.ceil(CL.length / step), pos = [], idx = [];
@@ -636,10 +620,10 @@ export function buildRace(def, TR, H) {
   buildEnv(def, { box, K, R, group, part, ownM, grad });   // ambiente del sitio (src/race-env.js): suelo, nubes, pájaros, partículas, barcos y público
 
   const glowM = ownM(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
-  add(batchGeo(B), M.toon); add(batchGeo(BH, false), M.hull);
-  if (GL.length) add(batchGeo(GL), glowM);
-  R.lo = [];
-  if (LB.length) R.lo.push(add(batchGeo(LB), M.toon)); if (LBH.length) R.lo.push(add(batchGeo(LBH, false), M.hull)); if (LGL.length) R.lo.push(add(batchGeo(LGL), glowM));
+  const lot = (L, m, o) => { const ms = L.length ? boxMeshes(boxGeo(L, !o), L, m, o) : []; for (const x of ms) group.add(x); return ms; };
+  settle(B, GL); settle(LB, LGL);
+  lot(B, M.toon); lot(BH, M.hull, { hull: true }); lot(GL, glowM);
+  R.lo = [...lot(LB, M.toon), ...lot(LBH, M.hull, { hull: true }), ...lot(LGL, glowM)];
   R.dispose = () => { for (const m of ownedMats) m.dispose(); for (const t of ownedTex) t.dispose(); ownedMats.length = ownedTex.length = 0; };
   return R;
 }
@@ -720,7 +704,7 @@ export function makeRivals(R, H) {
     C.car.userData.dyn = true; group.add(C.car);
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.7), new THREE.MeshBasicMaterial({ color: 0x0f0f1b, transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 })); sh.rotation.x = -Math.PI / 2; sh.userData.dyn = true; group.add(sh);
     const route = buildRoute(R, def, i, railAt);
-    list.push({ def, name: def.name, C, sh, route, colN: parseInt(def.col.slice(1), 16), boost: 0, s: 0, s0: 0, p0: 0, v: 0, y: 0, vy: 0, gvy: 0, air: false, rail: false, off: 0, offV: 0, yaw: 0, drift: 0, trick: null, cd: 0, x: 0, z: 0, vx: 0, vz: 0 });
+    list.push({ rig: rig([C.car]), def, name: def.name, C, sh, route, colN: parseInt(def.col.slice(1), 16), boost: 0, s: 0, s0: 0, p0: 0, v: 0, y: 0, vy: 0, gvy: 0, air: false, rail: false, off: 0, offV: 0, yaw: 0, drift: 0, trick: null, cd: 0, x: 0, z: 0, vx: 0, vz: 0 });
   });
   const at = (r, s) => { const rt = r.route, n = rt.length, f = ((s % rt.L) + rt.L) % rt.L, i = Math.min(n - 1, Math.floor(f / rt.L * n)), a = rt[i], b = rt[(i + 1) % n], t = clamp(f / rt.L * n - i, 0, 1); return { a, b, t, i }; };
   function place(r) { const { a, b, t } = at(r, r.s); r.x = a.x + (b.x - a.x) * t; r.z = a.z + (b.z - a.z) * t; r.y = groundH(r.x, r.z, R.cl[TR.near(r.x, r.z)].y + 2); r.yaw = a.h; r.air = r.rail = false; r.vy = r.gvy = 0; r.trick = null; r.off = r.offV = 0; r.drift = 0; }
@@ -831,10 +815,13 @@ export function makeRivals(R, H) {
     }
     return hit;
   }
-  function dispose() { for (const r of list) { r.C.car.removeFromParent(); r.C.dispose?.(); r.sh.removeFromParent(); r.sh.geometry.dispose(); r.sh.material.dispose(); } }
+  const unrig = r => { for (const m of r.rig) { m.removeFromParent(); m.geometry.dispose(); m.skeleton.dispose(); } r.rig = []; };
+  function dispose() { for (const r of list) { unrig(r); r.C.car.removeFromParent(); r.C.dispose?.(); r.sh.removeFromParent(); r.sh.geometry.dispose(); r.sh.material.dispose(); } }
   function restyle(cls) {   // copa de una clase: todos los rivales de esa clase y con nombre de la clase (cls null: clases al azar)
     used.clear(); list.forEach((r, i) => { r.name = (CUP_NAMES[cls] || [])[i] || r.def.name; });
+    for (const r of list) unrig(r);
     for (const r of list) for (let k = 0; k < 30; k++) { if (cls) { r.C.setClase(cls); r.C.random(); } else r.C.random(true); if (!used.has(r.C.cfg.pintura)) { used.add(r.C.cfg.pintura); break; } }
+    for (const r of list) r.rig = rig([r.C.car]);
   }
   return { list, update, collide, grid, prog, dispose, restyle };
 }

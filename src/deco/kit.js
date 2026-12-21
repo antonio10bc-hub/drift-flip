@@ -7,15 +7,13 @@
 // Todo sale de un generador propio (createRng) o de la posición: el decorado no toca Math.random ni mueve nada del circuito.
 import * as THREE from 'three';
 import { createRng } from '../map-kit.js';
+import { boxGeo, boxMeshes, instancedZones, settle, sizedGeo } from '../boxes.js';
 
 export const TAU = Math.PI * 2;
 export const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 export const hp = (x, z, k = 0) => { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };   // azar fijo por posición
 export const shade = (c, f) => (Math.min(255, (c >> 16 & 255) * f) << 16) | (Math.min(255, (c >> 8 & 255) * f) << 8) | Math.min(255, (c & 255) * f);
 export const rngFor = key => createRng(hashStr(key));
-
-const BASE = new THREE.BoxGeometry(1, 1, 1), BP = BASE.attributes.position.array, BN = BASE.attributes.normal.array, BI = BASE.index.array;
-const _m = new THREE.Matrix4(), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Matrix3();
 
 // ---------- cajas fusionadas: [w, h, d, color, x, y, z, ry, rx, rz] ----------
 export class Bat {
@@ -27,40 +25,12 @@ export class Bat {
   }
   glow(w, h, d, c, x, y, z, ry = 0, rx = 0, rz = 0) { this.g.push([w, h, d, c, x, y, z, ry, rx, rz]); }   // sin sombreado ni niebla
   lamp(w, h, d, c, x, y, z, ry = 0) { this.l.push([w, h, d, c, x, y, z, ry, 0, 0]); }   // bombilla: mate de día, luce de noche (M.lamp)
-  static geo(list, color = true) {
-    const n = list.length, pos = new Float32Array(n * 72), nor = new Float32Array(n * 72), col = color ? new Float32Array(n * 72) : null, idx = new Uint32Array(n * 36), C = new THREE.Color();
-    for (let k = 0; k < n; k++) {
-      const [w, h, d, c, x, y, z, ry, rx, rz] = list[k];
-      if (color) C.setHex(c);
-      if (rx || rz) {   // caja inclinada: matriz completa
-        _m.compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(w, h, d)); _n.getNormalMatrix(_m);
-        for (let v = 0; v < 24; v++) {
-          const o = k * 72 + v * 3;
-          _v.set(BP[v * 3], BP[v * 3 + 1], BP[v * 3 + 2]).applyMatrix4(_m); pos[o] = _v.x; pos[o + 1] = _v.y; pos[o + 2] = _v.z;
-          _v.set(BN[v * 3], BN[v * 3 + 1], BN[v * 3 + 2]).applyMatrix3(_n).normalize(); nor[o] = _v.x; nor[o + 1] = _v.y; nor[o + 2] = _v.z;
-          if (color) { col[o] = C.r; col[o + 1] = C.g; col[o + 2] = C.b; }
-        }
-      } else {
-        const cs = ry ? Math.cos(ry) : 1, sn = ry ? Math.sin(ry) : 0;
-        for (let v = 0; v < 24; v++) {
-          const o = k * 72 + v * 3, lx = BP[v * 3] * w, lz = BP[v * 3 + 2] * d, nx = BN[v * 3], nz = BN[v * 3 + 2];
-          pos[o] = x + lx * cs + lz * sn; pos[o + 1] = y + BP[v * 3 + 1] * h; pos[o + 2] = z - lx * sn + lz * cs;
-          nor[o] = nx * cs + nz * sn; nor[o + 1] = BN[v * 3 + 1]; nor[o + 2] = -nx * sn + nz * cs;
-          if (color) { col[o] = C.r; col[o + 1] = C.g; col[o + 2] = C.b; }
-        }
-      }
-      for (let i = 0; i < 36; i++) idx[k * 36 + i] = BI[i] + k * 24;
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    if (color) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); return g;
-  }
-  // mallas en el grupo (cuerpo, contorno, brillo, bombillas); un lote grande se parte en trozos para no pasar de ~60.000 cajas por malla
+  static geo(list, color = true) { return boxGeo(list, color, true); }
   addTo(group, M) {
-    const out = [], CH = 60000;
-    const put = (list, mat, color = true) => { for (let i = 0; i < list.length; i += CH) { const m = new THREE.Mesh(Bat.geo(list.slice(i, i + CH), color), mat); group.add(m); out.push(m); } };
-    put(this.b, M.toon); put(this.h, M.hull, false); put(this.g, M.glow); put(this.l, M.lamp);
+    const out = [], put = (list, mat, hull = false) => { if (list.length) out.push(...boxMeshes(Bat.geo(list, !hull), list, mat, { hull })); };
+    settle(this.b, this.g, this.l);
+    put(this.b, M.toon); put(this.h, M.hull, true); put(this.g, M.glow); put(this.l, M.lamp);
+    for (const m of out) group.add(m);
     this.b = []; this.h = []; this.g = []; this.l = [];
     return out;
   }
@@ -70,7 +40,7 @@ export class Bat {
 const _o = new THREE.Object3D(), _c = new THREE.Color();
 export class Prefab {
   // draw(B): dibuja la pieza en un Bat, con el suelo en y = 0 y mirando hacia +z
-  constructor(draw) { const B = new Bat(); draw(B); this.B = B; this.at = []; }
+  constructor(draw) { const B = new Bat(); draw(B); settle(B.b, B.g, B.l); this.B = B; this.at = []; }
   // tint: ≤ 2 aclara u oscurece la pieza; un color 0xRRGGBB la pinta (las piezas que se pintan se dibujan en blanco)
   put(x, y, z, ry = 0, s = 1, tint = 1) { this.at.push(x, y, z, ry, s, tint); return this; }
   get n() { return this.at.length / 6; }
@@ -80,13 +50,11 @@ export class Prefab {
     let tinted = false; for (let i = 0; i < n; i++) if (this.at[i * 6 + 5] !== 1) { tinted = true; break; }
     for (const [list, mat, tint] of lists) {
       if (!list.length) continue;
-      const im = new THREE.InstancedMesh(Bat.geo(list, mat !== M.hull), mat, n);
-      for (let i = 0; i < n; i++) {
-        const a = this.at, k = i * 6; _o.position.set(a[k], a[k + 1], a[k + 2]); _o.rotation.set(0, a[k + 3], 0); _o.scale.setScalar(a[k + 4]); _o.updateMatrix();
-        im.setMatrixAt(i, _o.matrix);
-        if (tint && tinted) im.setColorAt(i, a[k + 5] > 2 ? _c.setHex(a[k + 5]) : _c.setScalar(a[k + 5]));   // tinte: un número ≤ 2 aclara u oscurece; un color (0xRRGGBB) pinta la pieza (coches, sombrillas)
-      }
-      im.computeBoundingSphere(); group.add(im); out.push(im);
+      const at = (i, m, c) => {
+        const a = this.at, k = i * 6, t = a[k + 5]; _o.position.set(a[k], a[k + 1], a[k + 2]); _o.rotation.set(0, a[k + 3], 0); _o.scale.setScalar(a[k + 4]); _o.updateMatrix(); m.copy(_o.matrix);
+        if (t > 2) c.setHex(t); else c.setScalar(t);   // tinte: un número ≤ 2 aclara u oscurece; un color (0xRRGGBB) pinta la pieza (coches, sombrillas)
+      };
+      for (const im of instancedZones(n, at, sizedGeo(list, mat !== M.hull, mat === M.hull), mat, { cell: 200, tint: tint && tinted, lod: 'cajas' })) { group.add(im); out.push(im); }
     }
     return out;
   }
