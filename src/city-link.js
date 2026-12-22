@@ -25,14 +25,7 @@ export function buildLink(K) {
 
   // ===================== SUELO =====================
   seedAt('a:n-suelo'); world();
-  const zm = (LINK_Z0 + LINK_Z1) / 2, zd = LINK_Z1 - LINK_Z0;
-  B.box(552, .012, zd, ASPH, 0, .01, zm, 0, false);
-  for (let i = -3; i <= 3; i++) { B.box(54, .02, 54, 0x8a8e98, i * CELL, .024, CZ, 0, false); B.box(51.6, .02, 51.6, 0x9ca0aa, i * CELL, .032, CZ, 0, false); }
-  for (const x of [-200, -120, -40, 40, 120, 200]) {
-    for (let z = LINK_Z0 + 4; z < LINK_Z1 - 2; z += 7) if (Math.abs(z - 360) > 14) B.box(.35, .02, 3, 0xe8dca0, x, .034, z, 0, false);
-    for (let k = -3; k <= 3; k++) B.box(1.4, .02, 4, WHITE, x + k * 3, .036, 370, 0, false);   // paso de cebra a la entrada del aeropuerto
-  }
-  for (let x = -266; x < 268; x += 7) if (Math.abs(Math.abs(x) % 80 - 40) > 13) B.box(3, .02, .35, 0xe8dca0, x, .034, 360, 0, false);
+  // el suelo del barrio lo pinta src/air-ground.js, con el resto del norte
 
   // ===================== AUTOPISTA =====================
   const D = DECK, F = D.flat, zS = D.z - D.w / 2, zN = D.z + D.w / 2;

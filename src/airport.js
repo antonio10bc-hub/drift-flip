@@ -495,13 +495,9 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
     pistas: { S: [PI.avion, PI.rotonda], T: [PI.escalerilla, PI.deshielo, PI.balizas, PI.pasarela] },
   };
   const rot = Object.fromEntries(AIR_ZONES.map(z => [z, { S: 0, T: 0 }]));
-  const FLOOR = { terminal: [0xd4d8e0, 0xccd0d8, 0xdcdfe6], llegadas: [0xb8bcc4, 0xc0c4cc, 0xb0b4bc], hangares: [0x9aa49a, 0xa2aba0, 0x949e94], pistas: [0x8c9096, 0x94989e, 0x868a90], carga: [0xa8a090, 0xb0a898, 0xa09888] };
   const yawOf = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]);
   const TAXI_RING = 120;   // por el anillo de calles que rodea la terminal circulan los vehículos de rampa: carriles a ±5 m libres
-  function floorBlob(cols) {
-    B.box(IN * 2 + 2, .03, IN * 2 + 2, cols[0], T.cx, .016, T.cz, 0, false);
-    for (let k = 0; k < 6; k++) { const a = rnd(0, TAU), r = rnd(4, 10), s = rnd(10, 18); B.box(s, .04 + k * .002, s * rnd(.5, 1), cols[k % cols.length], T.cx + Math.cos(a) * r, .02, T.cz + Math.sin(a) * r, Math.round(rnd(0, 3)) * Math.PI / 2, false); }
-  }
+  const floorBlob = () => { for (let k = 0; k < 30; k++) Math.random(); };   // el suelo lo pinta src/air-ground.js; aquí solo se gasta el mismo azar que antes, para que no se mueva nada
   function hall() { for (const x of [-24, 24]) for (const z of [-24, 24]) column(x, z, ROOF.y0); }   // vestíbulo de la terminal: columnas que sujetan la cubierta
   // relleno: rompibles donde no estorban (nunca en la línea de marcha ni encima de nada)
   function scatter(zone, turn, b0, s0, r0) {
@@ -525,7 +521,7 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
     let pc = (ASSIGN[zone] || {})[c.join(',')]; const t = turn ? 'T' : 'S';
     if (!pc || pc.t !== t) { const L = ROT[zone][t]; pc = L[rot[zone][t]++ % L.length]; }
     const apron = zone === 'pistas';
-    if (!apron) floorBlob(FLOOR[zone]); arrow(0, -24, 0); if (turn) arrow(24, 0, Math.PI / 2); else arrow(0, 24, 0);
+    if (!apron) floorBlob(); arrow(0, -24, 0); if (turn) arrow(24, 0, Math.PI / 2); else arrow(0, 24, 0);
     if (zone === 'terminal') hall();
     const b0 = boxes.length, s0 = surfs.length, r0 = rails.length; PF = {};
     pc.f(); if (PF.entry) entry = PF.entry;
@@ -590,14 +586,9 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
     const cut = vert ? Math.abs(c) < APRON.x : c < APRON.z1;   // línea que cruza la plataforma: se corta en ella
     const parts = vert ? [[cut ? APRON.z1 : Math.abs(c) === 200 ? -49 : -270, 270]] : c === -200 ? [] : c === -120 ? [[-129, 129]] : [[-270, 270]];
     for (const [a, b] of parts) {
-      const L = b - a, m = (a + b) / 2, [w, d, x, z] = vert ? [18, L, c, m] : [L, 18, m, c];
-      B.box(w, .02, d, 0x3c3e46, x, .022, z, 0, false); B.box(vert ? .35 : L, .02, vert ? L : .35, YEL, x, .034, z, 0, false);
     }
-    for (let t = -262; t <= 262; t += 16) for (const e of [-9.3, 9.3]) { const [X, Z] = vert ? [c + e, t] : [t, c + e]; if (!inApron(X, Z)) B.box(.4, .35, .4, 0x3a8ae8, X, .18, Z, 0, false, true); }
+    for (let t = -262; t <= 262; t += 16) for (const e of [-9.3, 9.3]) { const [X, Z] = vert ? [c + e, t] : [t, c + e]; if (!inApron(X, Z) && Math.abs(X) > 130) B.box(.4, .35, .4, 0x3a8ae8, X, .18, Z, 0, false, true); }
   }
-  B.box(APRON.x * 2, .02, APRON.z1 - APRON.z0, 0x9ea2a8, 0, .018, (APRON.z0 + APRON.z1) / 2, 0, false);
-  for (const x of [-80, 0, 80]) { B.box(.4, .02, APRON.z1 - APRON.z0 - 16, YEL, x, .03, (APRON.z0 + APRON.z1) / 2 - 8, 0, false); }   // líneas de guiado hacia la pista
-  B.box(APRON.x * 2 - 16, .02, .4, YEL, 0, .03, -200, 0, false);
   function lk(a, b) { return (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])) ? a + '|' + b : b + '|' + a; }
   const pieceOf = c => pieces.find(p => p.cell[0] === c[0] && p.cell[1] === c[1]);
   function footBusy(cx, cz, rho, hw, hl, pad = .8) {   // ¿choca un rectángulo con algo ya construido o con el borde?
@@ -726,6 +717,7 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   buildLink({ B, seedAt, setT, W, WY, solid, deco, paint, ramp, qp, rail, platform, suitcases, cart, stanchions, palm, drums, pallets, cone, arrow, screen, car, taxi, bus, boxes, surfs, rails, pieces, anchors });
   buildTower({ B, setT, solid, deco, paint, arrow, rail, rails, boxes, anchors });
   buildAround({ B, seedAt });
+  buildGround({ B, BR, seedAt, list, boxes, surfs, rails });
   fixRamps(surfs, B, AIR_RAMPS);   // salidas corregidas a mano (src/flow-fixes.js)
 
   for (const m of B.statMeshes(M)) world.add(m);
@@ -824,6 +816,7 @@ export { LINK_CIRCUIT, makeLinkTrain } from './city-link.js';
 export { makeTerminalLife } from './air-terminal.js';
 import { buildYards } from './air-yards.js';
 import { buildAround } from './air-around.js';
+import { buildGround } from './air-ground.js';
 export { makeAround } from './air-around.js';
 export { makeYardLife } from './air-yards.js';
 export { makeConvoys } from './air-convoys.js';

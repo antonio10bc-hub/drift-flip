@@ -14,7 +14,6 @@ const SC = { x: -200, z: 785, top: 16, ring: 5.6 }, LIFT = { x: -186, z0: 892, z
 export function buildYards(K) {
   const { B, setT, solid, deco, paint, ramp, rail, belts, arrow, screen, drums, pallets } = K;
   setT(0, 640, PI, 1);   // con este marco se escribe en coordenadas del mundo
-  for (const s of [-1, 1]) deco(143, .02, 236, 0x9a9ea4, s * 200.5, .02, 808, 0, false);
   // ===================== HANGAR GIGANTE =====================
   const { x0, x1, z0, z1, top, y0, door } = HG, slab = (a, b, c, d) => { solid(b - a, top - y0, d - c, 0xd8dce2, (a + b) / 2, (c + d) / 2, y0, true, true); };
   slab(x0, x1, z0, 760); slab(x0, x1, 826, z1); slab(x0, 188, 760, 826); slab(212, 245.5, 760, 826); slab(245.5, x1, 760, 773); slab(245.5, x1, 797, 826); slab(255.2, x1, 773, 797);

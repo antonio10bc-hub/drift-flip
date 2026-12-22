@@ -3096,9 +3096,14 @@ function airSigns(A) {
     let L = lots.get(k); if (!L) { L = new THREE.Group(); L.userData.dyn = true; o.parent.add(L); lots.set(k, L); L.userData.at = [cx, cz, far]; }
     L.add(o);
   };
-  for (const c of cones) if (c.g.parent === airGroup || c.g.parent === cityWorld) lot(c.g, 260);
+  for (const c of cones) if (c.g.parent === airGroup || c.g.parent === cityWorld) lot(c.g, 220);
   for (const o of [...EX.signs.map(s => s.g), ...AIR.signs.map(s => s.g), ...gates]) if (o?.parent === airGroup || o?.parent === cityWorld) lot(o, 420);
-  AIR.cull = () => { const p = camera.position; for (const L of lots.values()) { const [x, z, far] = L.userData.at; L.visible = Math.hypot(p.x - x, p.z - z) < far; } };
+  // lo pequeño y suelto (coches, faroles, adornos con movimiento) deja de dibujarse cuando ocuparía 2 o 3 píxeles: desde el aeropuerto, la ciudad queda a casi 1 km.
+  // Se apaga con la capa de la malla y no con visible, que lo usa cada cosa para lo suyo
+  const SMALL = []; for (const w of [cityWorld, airGroup]) w.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.parent === w) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const s = o.geometry.boundingSphere, r = s.radius + s.center.length(); if (r < 9) SMALL.push([o, Math.max(420, r * 190) ** 2]); });
+  let cullK = 0;
+  const cullSmall = () => { const p = camera.position, n = SMALL.length; for (let k = Math.ceil(n / 12); k--;) { const [o, far] = SMALL[cullK = (cullK + 1) % n], e = o.matrixWorld.elements; o.layers.mask = (p.x - e[12]) ** 2 + (p.y - e[13]) ** 2 + (p.z - e[14]) ** 2 < far ? 1 : 0; } };
+  AIR.cull = () => { if (SMALL.length) cullSmall(); const p = camera.position; for (const L of lots.values()) { const [x, z, far] = L.userData.at; L.visible = Math.hypot(p.x - x, p.z - z) < far; } };
   const north = swapSets(city, false); world = cityWorld;
   boxes.push(...north.b); surfs.push(...north.s); rails.push(...north.r);
   airGroup.updateMatrixWorld(true); for (const o of airGroup.children) if (!o.userData.dyn) o.traverse(q => { if (!q.userData.dyn) q.matrixAutoUpdate = false; });
