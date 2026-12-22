@@ -3082,6 +3082,7 @@ function airSigns(A) {
   AIR.Y = AIR.mod.makeYardLife({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, sfx: (...a) => AU.sfx(...a), S: () => S });
   AIR.B = AIR.mod.makeBarrioLife({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, sfx: (...a) => AU.sfx(...a), S: () => S });
   AIR.H = AIR.mod.makeStories({ world: airGroup, part, glow, BOX, bake, railPath, rails, drawPoly, mat, RAIL, HULL, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), S: () => S });
+  AIR.E = AIR.mod.makeEdges({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL });
   AIR.O = AIR.mod.makeAround({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, S: () => S });
   if (LIGHT_C) AIR.O.setNight(LIGHT_C.night ?? (LIGHT_C.win ? 1 : 0));
   const zones = ['nudo', ...AIR_ZONES, ...LINK_ZONES], r0 = city.r.length;

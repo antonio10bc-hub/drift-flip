@@ -79,6 +79,7 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
     // El aeropuerto y el pasillo aéreo de su pista quedan libres: el monte que caería dentro se va detrás de la pista
     const rr = Math.max(baseW, baseD) * 0.6, ax = Math.abs(cx) - rr;
     if ((ax < DECK.x1 + 8 && cz + rr > WORLD) || (ax < 560 && cz + rr > 900)) cz = Math.max(cz, NORTH_LIMIT + 150 + rr);
+    else if (ax < 540 && cz + rr > 600) cx = Math.sign(cx) * (540 + rr);   // los laterales del norte (air-edges.js) quedan delante de los montes
     let curY = -1.5;
     let ox = 0, oz = 0;
     const cs = Math.cos(ry), sn = Math.sin(ry);
@@ -737,7 +738,7 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
   // =========================================================================
   // MALLAS ESTÁTICAS: cajas instanciadas por zona (boxes.js)
   // =========================================================================
-  const outNorth = e => { const m = Math.max(e.sx, e.sz) > 45 && e.sy > 15 ? 80 : 0; return !((Math.abs(e.x) < DECK.x1 + m && e.z > WORLD - m && e.z < NORTH_LIMIT + m) || (m && Math.abs(e.x) < 560 && e.z > 880 && e.z < NORTH_LIMIT + m)); };   // dentro del nudo y del aeropuerto, nada
+  const outNorth = e => { const m = Math.max(e.sx, e.sz) > 45 && e.sy > 15 ? 80 : 0; return !((Math.abs(e.x) < DECK.x1 + m && e.z > WORLD - m && e.z < NORTH_LIMIT + m) || (m && Math.abs(e.x) < 600 && e.z > 620 && e.z < NORTH_LIMIT + m)); };   // dentro del nudo y del aeropuerto, nada
   const buildInstancedStatic = (all, material) => {
     const parts = all.filter(outNorth);
     const g = new THREE.Group(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();

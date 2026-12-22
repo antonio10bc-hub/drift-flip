@@ -720,6 +720,7 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   const tools = buildZones({ B, BR, list, cones, seedAt, setT, W, solid, deco, palm, suitcases, stanchions, cone, drums, pallets, cart, brk, boxes, surfs, rails, pieces }, LIT, AIR_DZ);
   buildStories({ B, setT, seedAt, solid, deco, arrow, rail, rails, railPath, brk, suitcases, stanchions, cone, drums, pallets, cart, anchors }, tools);
   buildAround({ B, seedAt });
+  buildEdges({ B, seedAt }, LIT);
   buildGround({ B, BR, seedAt, list, boxes, surfs, rails });
   fixRamps(surfs, B, AIR_RAMPS);   // salidas corregidas a mano (src/flow-fixes.js)
 
@@ -820,6 +821,8 @@ export { LINK_CIRCUIT, makeLinkTrain } from './city-link.js';
 export { makeTerminalLife } from './air-terminal.js';
 import { buildYards } from './air-yards.js';
 import { buildAround } from './air-around.js';
+import { buildEdges } from './air-edges.js';
+export { makeEdges } from './air-edges.js';
 import { buildGround } from './air-ground.js';
 export { makeAround } from './air-around.js';
 export { makeStories } from './air-stories.js';

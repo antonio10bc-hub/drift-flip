@@ -936,6 +936,8 @@ export function createCityHorizon({
   // y, a los lados, los edificios bajan de altura hacia el norte para que se vean llegar los aviones
   const AX = PLAY_X + .4, AZ0 = PLAY_N - 8, AZ1 = NORTH_LIMIT + 20;
   const LOW = [1, 1, 1, 1, 1, .86, .72, .6, .52, .46, .42];
+  // a los lados del norte, hasta x = ±520, los distritos los pone src/air-edges.js
+  const edge = (x, z, hx = 0, hz = 0) => Math.abs(x) - hx < 520 && z - hz > 326 && z < 1180;
   function clearNorth(data) {
     const out = [];
     for (let o = 0; o < data.length; o += 8) {
@@ -949,7 +951,7 @@ export function createCityHorizon({
         if (x1 > AX) out.push((x1 + AX) / 2, y, (a + z1) / 2, x1 - AX, h, z1 - a, ry, col);
         continue;
       }
-      if (inside) continue;
+      if (inside || edge(x, z, hx, hz)) continue;
       const k = z > 340 ? LOW[Math.min(10, Math.round(z / 80))] : 1;
       out.push(x, y * k, z, w, h * k, d, ry, col);
     }
@@ -1002,7 +1004,7 @@ export function createCityHorizon({
     neonMat.opacity = neonBaseOp * (0.955 + 0.045 * Math.sin(t * 1.45));
   }
 
-  const beacons = skyBeacons.filter(([x, , z]) => !(Math.abs(x) < AX && z > AZ0)).map(([x, y, z]) => [x, z > 340 ? y * LOW[Math.min(10, Math.round(z / 80))] : y, z]);
+  const beacons = skyBeacons.filter(([x, , z]) => !(Math.abs(x) < AX && z > AZ0) && !edge(x, z)).map(([x, y, z]) => [x, z > 340 ? y * LOW[Math.min(10, Math.round(z / 80))] : y, z]);
   return { group, skyBeacons: beacons, update, setNight, solidMesh, winMesh, neonMesh };
   } finally {
     Math.random = _savedRandom;
