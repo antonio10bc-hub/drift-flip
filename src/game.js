@@ -8,7 +8,7 @@ import { makeAudio } from './audio.js';
 import { createAcoustics } from './acoustics.js';
 import { buildRace, makeRivals, medalTimes, HW as RHW } from './race.js';
 import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js';
-import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js';
+import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, NORTH_LIMIT, LINK_Z0, LINK_Z1, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js';
 import { makeSelector, ISLANDS, globeSpots } from './selector.js';
 import { bake } from './bake.js';
 import { rig } from './rig.js';
@@ -28,6 +28,7 @@ import { createAutotest } from './autotest.js';
 import { createLeaps } from './leap.js';
 import { createRaceHud } from './race-hud.js';
 import { createModes } from './modes.js';
+import { joinBrk } from './map-kit.js';
 import { createMinimap } from './minimap.js';
 import { createCityFx } from './city-fx.js';
 import { createRain } from './rain.js';
@@ -36,6 +37,7 @@ import { createCityVistas } from './city-vistas.js';
 THREE.ColorManagement.enabled = false;
 // el mundo se genera siempre igual: mientras se construye (ciudad, enlaces, relleno, carteles, letras, circuito) Math.random usa una semilla fija
 const RAND = Math.random, seeded = seed => { let a = seed | 0; const f = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.st = () => a; return f; };
+const AIR_MOD = import('./airport.js');   // el norte del mapa se baja aparte mientras se monta la ciudad
 const GLOBE_P = loadGlobe(globeSpots());   // el globo del menú se calcula en otro hilo mientras aquí se monta la ciudad
 await stage(.3);
 let worldReady; const WORLD_READY = new Promise(r => worldReady = r), FONTS = WORLD_READY.then(() => document.fonts?.ready);   // lo que llega solo (letra, módulos aparte) espera a que esté todo montado
@@ -65,8 +67,8 @@ for (let y = 0; y < TN; y++) for (let x = 0; x < TN; x++) {
   const i = (y * TN + x) * 4; td[i] = v; td[i + 1] = v + 1; td[i + 2] = v + 7; td[i + 3] = 255;
 }
 const gtex = new THREE.DataTexture(td, TN, TN); gtex.wrapS = gtex.wrapT = THREE.RepeatWrapping;
-gtex.magFilter = THREE.NearestFilter; gtex.minFilter = THREE.NearestMipmapNearestFilter; gtex.generateMipmaps = true; gtex.repeat.set(56, 56); gtex.needsUpdate = true;
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(2240, 2240), new THREE.MeshToonMaterial({ map: gtex, gradientMap: grad }));
+gtex.magFilter = THREE.NearestFilter; gtex.minFilter = THREE.NearestMipmapNearestFilter; gtex.generateMipmaps = true; gtex.repeat.set(80, 80); gtex.needsUpdate = true;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200), new THREE.MeshToonMaterial({ map: gtex, gradientMap: grad }));
 ground.rotation.x = -Math.PI / 2; ground.renderOrder = -6; scene.add(ground);   // primero el suelo y encima sus capas (boxes.js)
 let world = new THREE.Group(); scene.add(world);
 const cityWorld = world;
@@ -315,7 +317,7 @@ function groundH(x, z, y = Infinity) {
 function gradH(x, z, y) { const e = .35; return [(groundH(x + e, z, y) - groundH(x - e, z, y)) / (2 * e), (groundH(x, z + e, y) - groundH(x, z - e, y)) / (2 * e)]; }
 
 // ---------- el mapa: cuadrícula de 7×7 celdas de 80 m (piezas y circuitos en src/city.js) ----------
-const WORLD = 272;
+const WORLD = 272;   // límite este y oeste (y norte de los circuitos); el norte del mapa es NORTH_LIMIT
 // barra infinita: anillo amarillo en el cielo sobre la calle exterior, siempre visible (sin niebla); se sube por las barras-ascensor
 const RING = (() => {
   const h = 200, R = 24, pts = [];
@@ -339,8 +341,8 @@ const BWALL = (() => {
         float e = step(.88, max(f.x, f.y)), fill = step(hs(c + floor(uT * 5.)), a * .7) * .3, scan = step(.92, fract(vW.y * .08 - uT * .6)) * .35;
         float k = smoothstep(14., 4., d), al = a * (e * .85 + fill + scan) + uHit * a * .4;
         gl_FragColor = vec4(mix(vec3(.54, .85, .94), vec3(.85, .23, .29), max(k * .6, uHit)), clamp(al, 0., .9)); }` });
-  const g = new THREE.Group(), H = 260, z0 = -470, zL = WORLD - z0;
-  for (const [w, x, z, ry] of [[zL, WORLD, (WORLD + z0) / 2, Math.PI / 2], [zL, -WORLD, (WORLD + z0) / 2, Math.PI / 2], [WORLD * 2, 0, WORLD, 0], [WORLD * 2, 0, z0, 0]]) {
+  const g = new THREE.Group(), H = 260, z0 = -470, zL = NORTH_LIMIT - z0;
+  for (const [w, x, z, ry] of [[zL, WORLD, (NORTH_LIMIT + z0) / 2, Math.PI / 2], [zL, -WORLD, (NORTH_LIMIT + z0) / 2, Math.PI / 2], [WORLD * 2, 0, NORTH_LIMIT, 0], [WORLD * 2, 0, z0, 0]]) {
     const o = new THREE.Mesh(new THREE.PlaneGeometry(w, H), m); o.position.set(x, H / 2 - 2, z); o.rotation.y = ry; o.renderOrder = 10; o.frustumCulled = false; g.add(o); }
   scene.add(g); HOLO_M = m; return u;
 })();
@@ -705,9 +707,9 @@ envTick = () => {
   const wu = CITY.water?.userData?.u;
   if (wu) wu.uTime.value = now;
   if (CLOUDS && cityWorld.visible) for (const cl of CLOUDS.list) { cl.cg.position.x += cl.v * dt; if (cl.cg.position.x > 470) cl.cg.position.x = -470; }
-  if (cityWorld.visible && !AIR.on && !RACE.on) {
+  if (cityWorld.visible && !RACE.on) {
     HORIZON_CITY.update(dt, now);
-    VISTAS.update(dt, now);
+    VISTAS.update(dt, now); AIR.cull?.();
     DRONES?.update(dt, camera.position);
     // niebla atmosférica adaptada a la altura: desde 108 m (Torre Apex / Sky-Rails) deja ver el skyline exterior y las montañas sin cortes bruscos
     if (LIGHT_C && !PHOTO?.fly && (!_booted || !SEL.on)) {
@@ -742,7 +744,7 @@ const applyLights = c => {
   HORIZON_CITY.setNight(night, c);
   VISTAS.setNight(night, c);
   // niebla atmosférica ampliada para el skyline exterior y montañas (sin tocar NIEBLA ESPESA ni carreras)
-  if (!_booted || (!RACE.on && !AIR?.on && !PHOTO?.fly && !SEL.on)) {
+  if (!_booted || (!RACE.on && !PHOTO?.fly && !SEL.on)) {
     const fogA = clamp(c.fogAmt || 0, 0, 1);
     const altBoost = clamp((camera.position.y - 22) * 2.5, 0, 260) * (1 - fogA);
     scene.fog.near = c.fog[1] + (1 - fogA) * 55;
@@ -993,7 +995,7 @@ function megaShock(x, z, r) {
   const md = MODES.active(), BK = md.hasBreakables && md.brk;
   if (BK) for (const o of bkGrid(BK).range(x - r, z - r, x + r, z + r, [])) if (!o.broken && Math.hypot(o.x - x, o.z - z) < r) brkSmash(BK, o, true);
   if (md.hasCones) for (const c of cones) { if (c.fly || !c.g.parent || !c.g.parent.visible) continue; const dx = c.g.position.x - x, dz = c.g.position.z - z, d = Math.hypot(dx, dz); if (d > r) continue; c.fly = true; c.v.set(dx / d * 12 + S.vx * .3, 8, dz / d * 12 + S.vz * .3); c.w.set(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)); }
-  if (!AIR.on) {
+  {
     for (const P of PARKED) { if (P.fly) continue; const dx = P.x - x, dz = P.z - z, d = Math.hypot(dx, dz); if (d > r) continue; P.fly = { vx: dx / d * 9 + S.vx * .3, vy: rnd(6, 9), vz: dz / d * 9 + S.vz * .3, rx: rnd(-6, 6), rz: rnd(-6, 6) }; P.t = simT; P.box.h = 0; dxAdd(40000, 60); }
     for (const c of TRAFFIC.cars) { if (c.fly || Math.hypot(c.box.x - x, c.box.z - z) > r) continue; if (TRAFFIC.smash(c, S)) dxAdd(80000, 80); }
   }
@@ -1021,7 +1023,7 @@ function megaHit(b) {
     dxAdd(r.value, r.collapse ? 2000 : r.small ? 40 : r.fresh ? 150 : 30, !r.small);
     return true;
   }
-  const tc = !AIR.on && TRAFFIC.cars.find(c => c.box === b || c.cab === b);
+  const tc = TRAFFIC.cars.find(c => c.box === b || c.cab === b);
   if (tc && TRAFFIC.smash(tc, S)) {
     S.vx *= .88; S.vz *= .88; score += 150; bigHit(b.x, 1, b.z, .7);
     AU.sfx('smash', 'metal', b.x, .8, b.z, 1.6); AU.sfx('crash', .7); dustRing(b.x, 0, b.z, 14, 6, .9);
@@ -1075,9 +1077,9 @@ function pickTrick(q) {   // A/D se leen mantenidas; W solo si se tocó junto a 
 const VMAX = 44, RACE_VMAX = 65, RAIL_VMAX = 125, ACC = 24, G = 34;   // RACE_VMAX (~234 km/h): techo suave en circuitos al encadenar turbos/wallrides/trucos
 const TB_LO = 1.1, TB_HI = 2.6, TB_MAX = 3.2, TB_CD = 3.5;   // turbo de derrape: azul desde TB_LO, naranja desde TB_HI; cooldown tras lanzarlo
 let S, teleported = false;
-var AIR = { on: false, A: null, J: null, signs: [], mod: null, loading: null };   // aeropuerto (src/airport.js): escena aparte que se carga bajo demanda la primera vez que se elige
+var AIR = { A: null, J: null, T: null, signs: [], mod: null };   // norte del mapa: el nudo y el aeropuerto (src/city-link.js, src/airport.js), con su avión de carga (J) y su tren (T)
 function reset() {
-  const sp0 = AIR.on ? AIR.A.spawn : CITY.spawn;
+  const sp0 = CITY.spawn;
   S = { x: sp0.x, z: sp0.z, y: 0, yaw: sp0.yaw, vx: 0, vz: 0, vy: 0, w: 0, grounded: true, grip: 13, sSm: 0, drifting: false, driftT: 0, driftScore: 0, noDrift: 0,
     boost: 0, trick: null, gvy: 0, trauma: 0, comp: 0, compV: 0, pitch: 0, pitchV: 0, lean: 0, leanV: 0, prevVf: 0, launch: 0, airT: 0,
     surfP: 0, surfR: 0, camRef: 0, camOcc: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, lip: null, airYaw: 0, spinK: 0, sinceDone: 9, slip: 0, chute: null, chK: 0, chV: 0, apex: null };
@@ -1086,7 +1088,6 @@ function reset() {
   extrasReset();
   if (MEGA) { MEGA.restoreAll(); CITYFX?.restoreAllLed(); CDET?.restore(); }
   if (typeof MRAIL !== 'undefined') railRestoreAll();
-  if (AIR.A) AIR.A.brk.restore();
   if (typeof CITY !== 'undefined') { CITY.brk.restore(); CITYFX?.clearGeysers(); FXL.filter(e => !'bcC'.includes(e[1])); }
 }
 reset();
@@ -1192,7 +1193,7 @@ function bankCombo() {
   const rec = total > BEST.combo && total >= 500; if (total > BEST.combo) BEST.combo = total; saveBest();
   HFX.bank(total, c.mult, rec, RACE.on && total >= 120); AU.sfx('bank', total, rec);
   CITYFX?.onBank(total, c.mult);
-  if (!RACE.on && !AIR.on) DRONES?.onBank(total, c.mult);   // combo grande: tus puntos en el cielo de Hongyadong
+  if (!RACE.on) DRONES?.onBank(total, c.mult);   // combo grande: tus puntos en el cielo de Hongyadong
   if (RACE.on && total >= 120) raceTurbo(total);
 }
 // circuitos: el combo cobrado se convierte en velocidad (más combo, más empujón y más turbo)
@@ -1481,23 +1482,28 @@ function trackWallStep(dt) {
   if (pressed.Space) exitWall(true);
   else if (!src.ok(i) || (!src.long && (w.t > 2.2 || S.y > gy + 4.4 || (w.t > .3 && S.y < gy + .35)))) exitWall(false);
 }
-// ---- ciudad: el borde norte, este y oeste es una pared de wallride continua (roja y blanca, esquinas redondeadas); el sur es el muelle ----
+// ---- el borde del mapa es una pared de wallride continua (roja y blanca, esquinas redondeadas): oeste y este de punta a punta y el norte, detrás de
+// la pista; el sur es el muelle. A la altura de la pista queda abierta a los dos lados: por ahí entra y sale el avión de carga ----
 const CWALL = (() => {
-  const W = 270.5, Rc = 14, zS = -252, cl = [], c = W - Rc;
+  const W = 270.5, Rc = 14, zS = -252, zN = NORTH_LIMIT - 1.5, GAP = [940, 1000], c = W - Rc, cn = zN - Rc, runs = [];
+  let cl;
+  const start = () => runs.push(cl = []);
   const seg = (ax, az, bx, bz) => { const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L)); for (let k = 0; k < n; k++) { const t = k / n; cl.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t }); } };
   const arc = (cx, cz, a0, a1) => { const n = Math.round(Math.abs(a1 - a0) * Rc); for (let k = 0; k < n; k++) { const a = a0 + (a1 - a0) * k / n; cl.push({ x: cx + Math.cos(a) * Rc, z: cz + Math.sin(a) * Rc }); } };
-  seg(-W, zS, -W, c); arc(-c, c, Math.PI, Math.PI / 2); seg(-c, W, c, W); arc(c, c, Math.PI / 2, 0); seg(W, c, W, zS); cl.push({ x: W, z: zS });
-  for (let i = 0; i < cl.length; i++) { const a = cl[Math.max(0, i - 1)], b = cl[Math.min(cl.length - 1, i + 1)], d = Math.hypot(b.x - a.x, b.z - a.z) || 1; cl[i].dx = (b.x - a.x) / d; cl[i].dz = (b.z - a.z) / d; cl[i].y = 0; }
+  start(); seg(-W, zS, -W, GAP[0]); cl.push({ x: -W, z: GAP[0] });
+  start(); seg(-W, GAP[1], -W, cn); arc(-c, cn, Math.PI, Math.PI / 2); seg(-c, zN, c, zN); arc(c, cn, Math.PI / 2, 0); seg(W, cn, W, GAP[1]); cl.push({ x: W, z: GAP[1] });
+  start(); seg(W, GAP[0], W, zS); cl.push({ x: W, z: zS });
+  for (const cl of runs) for (let i = 0; i < cl.length; i++) { const a = cl[Math.max(0, i - 1)], b = cl[Math.min(cl.length - 1, i + 1)], d = Math.hypot(b.x - a.x, b.z - a.z) || 1; cl[i].dx = (b.x - a.x) / d; cl[i].dz = (b.z - a.z) / d; cl[i].y = 0; }
   const stadiumMasts = [];
   // en sentido horario visto desde arriba (oeste → norte → este) la izquierda (-dz, dx) mira hacia fuera: el coche va a la derecha (off < 0)
-  for (let i = 0; i < cl.length; i += 2) {
+  for (const cl of runs) for (let i = 0; i < cl.length; i += 2) {
     const p = cl[i], yaw = Math.atan2(p.dx, p.dz), x = p.x - p.dz * .1, z = p.z + p.dx * .1, red = (i >> 2) % 2, eps = red ? .06 : 0;
     const o = part(world, .8 + eps, 5, 2.15, red ? 0xd83a4a : 0xf4f4e8, x, 2.5, z, false); o.rotation.y = yaw;
     const h = part(world, .89 + eps, 5.09, 2.24, 0, x, 2.5, z, false, HULL); h.rotation.y = yaw;
     const b = part(world, .92 + eps, .55, 2.18, 0x585c6a, x, .28, z, false); b.rotation.y = yaw;     // zócalo de hormigón
     const g = part(world, .9 + eps, .16, 2.18, 0, x, 4.98, z, false, glow(0xf2c230)); g.rotation.y = yaw;
     // mástiles con focos de estadio por detrás del muro (hacia fuera: nunca estorban al wallride)
-    if (i % 48 === 12) {
+    if (i % 48 === 12 && p.z < WORLD) {   // solo en la ciudad: en el aeropuerto taparían los aviones
       const fx = p.x - p.dz * 2.0, fz = p.z + p.dx * 2.0;
       const fg = new THREE.Group(); fg.position.set(fx, 0, fz); fg.rotation.y = yaw; world.add(fg);
       part(fg, .55, 11.5, .55, 0x383c48, 0, 5.75, 0);
@@ -1508,21 +1514,21 @@ const CWALL = (() => {
       stadiumMasts.push(fg);
     }
   }
-  const src = { cl, closed: false, off: -1.3, wsd: 1, ok: i => i > 1 && i < cl.length - 2, y: () => 0 };
-  return { cl, src, W, stadiumMasts };
+  const srcs = runs.map(cl => ({ cl, closed: false, off: -1.3, wsd: 1, ok: i => i > 1 && i < cl.length - 2, y: () => 0 }));
+  return { srcs, W, zN, stadiumMasts };
 })();
 // choque y entrada: el coche no pasa la pared; si llega rodando junto a ella con velocidad, sube solo (como en las curvas de los circuitos)
 function cityWallEdge() {
-  if (RACE.on || AIR.on || S.wall || S.grind || S.y > 4.6) return;
-  if (Math.abs(S.x) < 262 && S.z < 262) return;
-  const cl = CWALL.cl; let bi = -1, bd = 1e9;
-  for (let i = 0; i < cl.length; i += 2) { const d = (S.x - cl[i].x) ** 2 + (S.z - cl[i].z) ** 2; if (d < bd) { bd = d; bi = i; } }
-  if (bd > 36) return;
+  if (RACE.on || S.wall || S.grind || S.y > 4.6) return;
+  if (Math.abs(S.x) < 262 && S.z < CWALL.zN - 9) return;
+  let src = null, cl = null, bi = -1, bd = 37;
+  for (const q of CWALL.srcs) for (let i = 0; i < q.cl.length; i += 2) { const d = (S.x - q.cl[i].x) ** 2 + (S.z - q.cl[i].z) ** 2; if (d < bd) { bd = d; bi = i; src = q; cl = q.cl; } }
+  if (!src || bd > 36) return;
   for (const j of [bi - 1, bi + 1]) if (cl[j]) { const d = (S.x - cl[j].x) ** 2 + (S.z - cl[j].z) ** 2; if (d < bd) { bd = d; bi = j; } }
   const p = cl[bi], lx = -p.dz, lz = p.dx, off = (S.x - p.x) * lx + (S.z - p.z) * lz;   // off < 0: dentro de la ciudad
   if (off < -1.3 || bi < 2 || bi > cl.length - 3) return;
   const vn = S.vx * lx + S.vz * lz, tan = S.vx * p.dx + S.vz * p.dz;
-  if (Math.abs(tan) > 12 && vn > .5 && S.railCd <= 0) { trackWallStart(bi, -1, tan, CWALL.src); return; }   // al salir, un respiro antes de volver a engancharse
+  if (Math.abs(tan) > 12 && vn > .5 && S.railCd <= 0) { trackWallStart(bi, -1, tan, src); return; }   // al salir, un respiro antes de volver a engancharse
   S.x += lx * (-1.3 - off); S.z += lz * (-1.3 - off);
   if (vn > 0) { S.vx -= lx * vn * 1.2; S.vz -= lz * vn * 1.2; if (vn > 5) { S.trauma = Math.min(1, S.trauma + vn / 40); AU.sfx('crash', clamp(vn / 25, .2, .7)); } }
 }
@@ -1560,7 +1566,7 @@ function step(dt) {
   const spd0 = Math.hypot(vf, vl);
   let hitImp = 0;
 
-  const apexRide = !AIR.on && !RACE.on && LOC.ridingApex();
+  const apexRide = !RACE.on && LOC.ridingApex();
   if (S.grind || S.wall || S.lip || S.mag || apexRide) { S.chute = null; S.apex = null; S.chuteCut = false; }   // barra, pared, tubo o imán: se pliega y la caída se mide de nuevo desde ahí
   if (S.grind) {
     // ---- grind: avanza por la barra, sin perder la dirección ----
@@ -1672,7 +1678,7 @@ function step(dt) {
     const ox = S.x, oz = S.z, nx = S.x + S.vx * dt, nz = S.z + S.vz * dt;
     if (autoRail()) { /* se sube a la barra */ }
     else {
-      if (!AIR.on && S.y < .9 && Math.hypot(S.vx, S.vz) > (megaOn() ? 4 : 13)) parkHit(nx, nz);   // coche aparcado: a más de 13 m/s sale volando en vez de pararte (en destrucción masiva, a casi nada)
+      if (S.y < .9 && Math.hypot(S.vx, S.vz) > (megaOn() ? 4 : 13)) parkHit(nx, nz);   // coche aparcado: a más de 13 m/s sale volando en vez de pararte (en destrucción masiva, a casi nada)
       const blk = blocked(nx, nz);
       if (blk && (!S.grounded || turnWallNear(nx, nz)) && tryWall(nx, nz)) { /* entra en wallride (en las paredes de giro, también rodando) */ }
       else if (blk && megaOn() && (blkB ? megaHit(blkB) : blkO && megaThru(blkO))) { S.x = nx; S.z = nz; }   // destrucción masiva: lo atraviesas rompiéndolo
@@ -1685,7 +1691,8 @@ function step(dt) {
     if (Math.abs(S.x) > WORLD) { S.x = clamp(S.x, -WORLD, WORLD); if (Math.abs(S.vx) > 3) BWALL.uHit.value = 1; hitImp = Math.max(hitImp, Math.abs(S.vx)); S.vx *= -.4; }
     // el borde del muelle es un muro a ras de suelo; por el aire (saltos, barra del barco, cable de la grúa) se puede pasar sobre el agua
     const zMin = MODES.active().zMin(S);
-    if (S.z > WORLD || S.z < zMin) { S.z = clamp(S.z, zMin, WORLD); if ((S.z >= WORLD || S.z <= -470) && Math.abs(S.vz) > 3) BWALL.uHit.value = 1; hitImp = Math.max(hitImp, Math.abs(S.vz)); S.vz *= -.4; }
+    const zMax = RACE.on ? WORLD : NORTH_LIMIT;
+    if (S.z > zMax || S.z < zMin) { S.z = clamp(S.z, zMin, zMax); if ((S.z >= zMax || S.z <= -470) && Math.abs(S.vz) > 3) BWALL.uHit.value = 1; hitImp = Math.max(hitImp, Math.abs(S.vz)); S.vz *= -.4; }
     cityWallEdge();
 
     // cuarto de tubo: al cruzar la zona casi vertical sale hacia arriba y vuelve a caer en la curva
@@ -1816,7 +1823,7 @@ function step(dt) {
   }
 
   // coches aparcados que salieron volando (parkHit): caen y vuelven a su plaza al rato, cuando ya no estás cerca
-  if (md.hasBreakables && !AIR.on) for (const P of PARKED) {
+  if (md.hasBreakables) for (const P of PARKED) {
     if (P.fly) {
       const f = P.fly; f.vy -= 26 * dt; P.g.position.x += f.vx * dt; P.g.position.y = Math.max(0, P.g.position.y + f.vy * dt); P.g.position.z += f.vz * dt;
       if (P.g.position.y > 0) { P.g.rotation.x += f.rx * dt; P.g.rotation.z += f.rz * dt; } else { f.vx *= .9; f.vz *= .9; f.vy = Math.abs(f.vy) > 4 ? -f.vy * .3 : 0; }
@@ -2033,7 +2040,7 @@ function segHit(a, b, pad = .4) {   // fracción del recorrido a→b libre hasta
 const qO = [];
 // se recorre la primera vez que hace falta (al abrir la repetición en ese mapa), no al cargarlo; null = hay que recorrerlo
 let OCC_CITY = null;
-const occNow = () => RACE.on ? (RACE.occ ||= occGrid(occScan(raceGroup))) : AIR.on ? (AIR.occ ||= occGrid(occScan(airGroup))) : (OCC_CITY ||= occGrid(occScan(cityWorld)));
+const occNow = () => RACE.on ? (RACE.occ ||= occGrid(occScan(raceGroup))) : (OCC_CITY ||= occGrid(occScan(cityWorld)));
 function camVis(x0, z0, x1, z1) {
   camBoxes.length = 0;
   for (const b of GB.range(x0, z0, x1, z1, qB3)) if (b.h > 1 && (!b.dyn || (b.h > 8 && b.hw > 1.5 && b.hd > 1.5))) camBoxes.push(b);   // de lo que se mueve, solo lo grande (edificio que se dobla, torre que gira)
@@ -2121,7 +2128,7 @@ function endDrift(ok) {
 }
 
 // ---------- navegación: piezas del circuito, minimapa, mapa (Tab), pórticos con récord, guía y reinicios (O / al agua) ----------
-// cada mapa (ciudad, aeropuerto) tiene sus piezas, zonas y circuitos: la navegación usa los del mapa en el que estás (useNav)
+// piezas, zonas y circuitos de todo el mapa (ciudad, nudo y aeropuerto)
 let PIECES, ZONES, ZFIRST, PIECE_AT;
 const ZCOL = { parque: '#5ad06a', centro: '#8ad8f0', poligono: '#ff8a30', puerto: '#e86a8a' }, ZNAME = { ...DISTRICT_NAME };
 const sameCell = (a, b) => a[0] === b[0] && a[1] === b[1];
@@ -2135,8 +2142,10 @@ function linkPieces(pieces, circ) {   // pieza siguiente del circuito (las suelt
 }
 const firstOf = (pieces, zones) => Object.fromEntries(zones.map(z => [z, pieces.find(p => p.zone === z && p.idx === 0)]));
 function useNav(n) { PIECES = n.pieces; ZONES = n.zones; ZFIRST = n.first; PIECE_AT = new Map(PIECES.map(p => [p.cell.join(','), p])); }
-const NAV_CITY = { pieces: CITY.pieces, zones: ['parque', 'centro', 'poligono', 'puerto'] };
-linkPieces(NAV_CITY.pieces, CIRCUITS); NAV_CITY.first = firstOf(NAV_CITY.pieces, NAV_CITY.zones); useNav(NAV_CITY);
+const NAV = { pieces: [...CITY.pieces], zones: ['parque', 'centro', 'poligono', 'puerto'] };   // al montar el norte se le suman el nudo y el aeropuerto
+linkPieces(NAV.pieces, CIRCUITS); NAV.first = firstOf(NAV.pieces, NAV.zones); useNav(NAV);
+// zona del mapa en un punto: barrios de la ciudad, el nudo y zonas del aeropuerto
+const areaOf = (x, z) => z < LINK_Z0 ? districtOf(x, z) : z < LINK_Z1 ? 'nudo' : AIR.mod.airDistrictOf(x, z);
 const ZREC = (() => { try { return JSON.parse(localStorage.getItem('driftflip.zonas')) || {}; } catch (e) { return {}; } })();
 const fmtT = t => t == null ? '—' : Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
 const N = { cur: null, vis: false, last: null, run: null, guide: null };
@@ -2172,7 +2181,7 @@ function placeAt(e) {   // teletransporte limpio a una entrada (parado, mirando 
   camYaw.v = e.yaw; camPos.set(S.x - Math.sin(e.yaw) * 8, S.y + 4, S.z - Math.cos(e.yaw) * 8); camLook.set(S.x + Math.sin(e.yaw) * 3, S.y + 1.1, S.z + Math.cos(e.yaw) * 3); teleported = true; AU.teleport();
 }
 function restartPiece() {   // O: vuelve a la entrada de la pieza en la que estás
-  const p = pieceAt(S.x, S.z) || N.cur; loseCombo(); placeAt(p ? p.entry : AIR.on ? AIR.A.spawn : CITY.spawn); N.cur = null; N.guide = null;
+  const p = pieceAt(S.x, S.z) || N.cur; loseCombo(); placeAt(p ? p.entry : CITY.spawn); N.cur = null; N.guide = null;
   if (p) pop('PIEZA ' + (p.idx >= 0 ? (p.idx + 1) + '/' + p.n : ''), '#fff'); AU.sfx('ui', 'part');
 }
 function pieceDone(c) {
@@ -2210,7 +2219,7 @@ function nav(dt) {
 // minimapa: arriba a la derecha, gira con el coche. Pieza actual, siguiente (contorno amarillo) y barras cercanas
 const mmC = $('mmc'), mmX = mmC.getContext('2d'), mmT = $('mmt'), MMS = mmC.width, MMR = 95;
 // minimapa: foto aérea real (src/minimap.js), gira con el coche; pieza siguiente en rojo, letras, objetivos y el coche
-const MMA = createMinimap({ gl, scene, car, get S() { return S; }, boxes, get AIR() { return AIR; }, pieces: () => PIECES,
+const MMA = createMinimap({ gl, scene, car, get S() { return S; }, boxes, pieces: () => PIECES,
   daylightBake: () => {
     const prevLook = RND.getLook(), dayIdx = LOOKS.findIndex(l => l[0] === 'ACTUAL');
     if (dayIdx >= 0 && prevLook !== dayIdx) setLook(dayIdx);
@@ -2230,24 +2239,24 @@ function drawMini() {
     { x.beginPath(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v], k) => { const [a, b] = P(nxt.cx + u * IN, nxt.cz + v * IN); k ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath(); x.setLineDash([5, 4]); x.strokeStyle = RED; x.lineWidth = 2; x.stroke(); x.setLineDash([]); }
   }
   const OUT = '#fff';
-  if (!AIR.on) for (const L of EX.letters) if (!EX.got.has(L.i)) { const [a, b] = P(L.x, L.z); if (inV(a, b, 4)) { x.fillStyle = RED; x.fillRect(a - 3, b - 3, 6, 6); x.strokeStyle = OUT; x.lineWidth = 1.5; x.strokeRect(a - 3, b - 3, 6, 6); } }
-  for (const [X, Z, c] of (AIR.on ? [AIR.J.marker()] : LOC.markers())) { const [a, b] = P(X, Z); if (inV(a, b)) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = OUT; x.lineWidth = 1.5; x.stroke(); } }
+  for (const L of EX.letters) if (!EX.got.has(L.i)) { const [a, b] = P(L.x, L.z); if (inV(a, b, 4)) { x.fillStyle = RED; x.fillRect(a - 3, b - 3, 6, 6); x.strokeStyle = OUT; x.lineWidth = 1.5; x.strokeRect(a - 3, b - 3, 6, 6); } }
+  for (const [X, Z, c] of [...LOC.markers(), AIR.J.marker()]) { const [a, b] = P(X, Z); if (inV(a, b)) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = OUT; x.lineWidth = 1.5; x.stroke(); } }
   x.beginPath(); x.moveTo(o, o - 8); x.lineTo(o + 5.5, o + 5); x.lineTo(o, o + 2); x.lineTo(o - 5.5, o + 5); x.closePath();
   x.fillStyle = '#fff'; x.fill(); x.strokeStyle = INK; x.lineWidth = 2; x.stroke();
-  const z = cur ? cur.zone : AIR.on ? AIR.mod.airDistrictOf(S.x, S.z) : districtOf(S.x, S.z);
+  const z = cur ? cur.zone : areaOf(S.x, S.z);
   const txt = t(RN ? ZNAME[RN.zone] + ' ' + (RN.k + 1) + '/' + ZFIRST[RN.zone].n + ' · ' + fmtT(simT - RN.t0) : ZNAME[z] + ' · RÉCORD ' + fmtT(ZREC[z]));
   if (mmT.textContent !== txt) mmT.textContent = txt;
 }
 // mapa completo (Tab): foto aérea, entradas de zona y tu posición; 1-4 o clic para ir a la entrada de una zona
-const mapEl = $('map'), mpC = $('mapc'), mpX = mpC.getContext('2d'), CS = mpC.width / 7;
-const mpx = (X, Z) => [(3.5 - X / CELL) * CS, (3.5 - Z / CELL) * CS];
+const mapEl = $('map'), mpC = $('mapc'), mpX = mpC.getContext('2d'), CS = mpC.width / 7, MTOP = 13.1;   // MTOP: borde de arriba, en celdas
+const mpx = (X, Z) => [(3.5 - X / CELL) * CS, (MTOP - Z / CELL) * CS];
 function drawMap() {   // vista aérea: la misma foto del minimapa, sin circuitos ni piezas; encima, entradas de zona y tu coche
   const x = mpX; x.fillStyle = '#18181b'; x.fillRect(0, 0, mpC.width, mpC.height);
   const { B, c } = MMA.photo(), k = CS / CELL;
-  x.save(); x.imageSmoothingEnabled = true; x.setTransform(-k / c.ppmX, 0, 0, -k / c.ppmZ, (3.5 - B.x0 / CELL) * CS, (3.5 - B.z0 / CELL) * CS); x.drawImage(c, 0, 0); x.restore();
-  ZONES.forEach((z, i) => { const [a, b] = mpx(ZFIRST[z].entry.x, ZFIRST[z].entry.z); x.fillStyle = '#f4f4e8'; x.strokeStyle = '#0f0f1b'; x.lineWidth = 3; x.beginPath(); x.arc(a, b, 10, 0, TAU); x.fill(); x.stroke(); x.fillStyle = '#0f0f1b'; x.font = "13px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.fillText(i + 1, a, b + 5); });
-  const [a, b] = mpx(S.x, S.z), an = S.yaw; x.save(); x.translate(a, b); x.rotate(-an + Math.PI); x.beginPath(); x.moveTo(0, -9); x.lineTo(7, 7); x.lineTo(-7, 7); x.closePath(); x.fillStyle = '#d83a4a'; x.fill(); x.strokeStyle = '#f4f4e8'; x.lineWidth = 2; x.stroke(); x.restore();
-  $('mapl').innerHTML = ZONES.map((z, i) => `<div data-z="${z}"><span class="k sm" style="background:${ZCOL[z]}">${i + 1}</span><b style="color:${ZCOL[z]}">${ZNAME[z]}</b><small>${ZFIRST[z].n} PIEZAS · RÉCORD ${fmtT(ZREC[z])}</small></div>`).join('');
+  x.save(); x.imageSmoothingEnabled = true; x.setTransform(-k / c.ppmX, 0, 0, -k / c.ppmZ, (3.5 - B.x0 / CELL) * CS, (MTOP - B.z0 / CELL) * CS); x.drawImage(c, 0, 0); x.restore();
+  ZONES.forEach((z, i) => { const [a, b] = mpx(ZFIRST[z].entry.x, ZFIRST[z].entry.z); x.fillStyle = '#f4f4e8'; x.strokeStyle = '#0f0f1b'; x.lineWidth = 3; x.beginPath(); x.arc(a, b, 15, 0, TAU); x.fill(); x.stroke(); x.fillStyle = '#0f0f1b'; x.font = "20px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.fillText((i + 1) % 10, a, b + 7); });
+  const [a, b] = mpx(S.x, S.z), an = S.yaw; x.save(); x.translate(a, b); x.rotate(-an + Math.PI); x.beginPath(); x.moveTo(0, -14); x.lineTo(11, 11); x.lineTo(-11, 11); x.closePath(); x.fillStyle = '#d83a4a'; x.fill(); x.strokeStyle = '#f4f4e8'; x.lineWidth = 2; x.stroke(); x.restore();
+  $('mapl').innerHTML = ZONES.map((z, i) => `<div data-z="${z}"><span class="k sm" style="background:${ZCOL[z]}">${(i + 1) % 10}</span><b style="color:${ZCOL[z]}">${ZNAME[z]}</b><small>${ZFIRST[z].n} PIEZAS · RÉCORD ${fmtT(ZREC[z])}</small></div>`).join('');
 }
 function goZone(z) { placeAt(ZFIRST[z].entry); S.combo = null; N.cur = N.run = N.guide = null; toggleMap(false); zoneMsg(ZNAME[z]); }
 function toggleMap(on = mapEl.hidden) { mapEl.hidden = !on; if (on) drawMap(); for (const k in pressed) pressed[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }
@@ -2257,10 +2266,10 @@ addEventListener('keydown', e => {
   if (mapEl.hidden) return;
   if (e.code === 'Escape') toggleMap(false);
   if (e.code === 'KeyZ') { toggleMap(false); openSel(true); return; }
-  const d = /^Digit([1-5])$/.exec(e.code); if (d && ZONES[d[1] - 1]) goZone(ZONES[d[1] - 1]);
+  const d = /^Digit(\d)$/.exec(e.code), z = d && ZONES[(+d[1] + 9) % 10]; if (z) goZone(z);
 });
 $('mapl').addEventListener('click', e => { const z = e.target.closest('[data-z]'); if (z) goZone(z.dataset.z); });
-mpC.addEventListener('click', e => { const r = mpC.getBoundingClientRect(), X = (3.5 - (e.clientX - r.left) / r.width * 7) * CELL, Z = (3.5 - (e.clientY - r.top) / r.height * 8) * CELL, p = pieceAt(X, Z); if (p) goZone(p.idx < 0 ? 'centro' : p.zone); });
+mpC.addEventListener('click', e => { const r = mpC.getBoundingClientRect(), X = (3.5 - (e.clientX - r.left) / r.width * 7) * CELL, Z = (MTOP - (e.clientY - r.top) / r.height * mpC.height / CS) * CELL, p = pieceAt(X, Z); if (p) goZone(p.idx < 0 ? 'centro' : p.zone); });
 
 // ---------- CIRCUITOS DEL MUNDO (src/circuits.js + src/race.js): carrera de 3 vueltas contra 4 rivales, cada circuito en su escena ----------
 const LAPS = 3;
@@ -2313,7 +2322,7 @@ function enterRace(id, cls = null) {
   if (!RACE.on) {
     RACE.back = { x: S.x, z: S.z, yaw: S.yaw };
     RACE.city = swapSets(RACE.set); RACE.on = true;
-    cityWorld.visible = false; airGroup.visible = false; if (WATER) WATER.visible = false; ground.visible = false; raceGroup.visible = true; guide.visible = false; N.cur = N.run = N.guide = null;
+    cityWorld.visible = false; if (WATER) WATER.visible = false; ground.visible = false; raceGroup.visible = true; guide.visible = false; N.cur = N.run = N.guide = null;
     elRace.hidden = false; const lets = $('lets'); if (lets) lets.hidden = true;
   }
   setLook(raceLook(RACE.def));   // cada circuito tiene su luz: un estilo de la ciudad con su ajuste
@@ -2323,11 +2332,11 @@ function enterRace(id, cls = null) {
 function exitRace(keep = false) {
   if (!RACE.on) return;
   RACE.set = swapSets(RACE.city); RACE.on = false; RACE.slow = 0; if (KP.m) KP.m.visible = false;
-  cityWorld.visible = !AIR.on; airGroup.visible = AIR.on; if (WATER) WATER.visible = !AIR.on; ground.visible = true; raceGroup.visible = false; RHUD.hide();
-  const lets = $('lets'); if (lets) lets.hidden = AIR.on;
+  cityWorld.visible = true; if (WATER) WATER.visible = true; ground.visible = true; raceGroup.visible = false; RHUD.hide();
+  const lets = $('lets'); if (lets) lets.hidden = false;
   setLook(RND.getBase()); clearSkids(); clearParts(); REC.clear(); FXL.clear(); AU.reset();
   if (keep) return;
-  const b = RACE.back || (AIR.on ? AIR.A.spawn : CITY.spawn); placeAt({ x: b.x, z: b.z, yaw: b.yaw }); S.combo = null; elCombo.hidden = true;
+  const b = RACE.back || CITY.spawn; placeAt({ x: b.x, z: b.z, yaw: b.yaw }); S.combo = null; elCombo.hidden = true;
 }
 function raceStart() {   // a la parrilla: semáforo, rivales en su sitio, vueltas a cero
   S.combo = null; elCombo.hidden = true;
@@ -2722,7 +2731,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV' && isRP() && !PHOTO?.ph) { REPLAY.recVideo(); return; }
   if (e.code === 'KeyT' && isRP() && !PHOTO?.ph) { nextFilt(); return; }
   if (e.code === 'KeyG' && !running && !SEL.on) start.click();   // abrir el taller también arranca el juego
-  if (e.code === 'KeyB' && !e.repeat && running && !isRP() && e.target.tagName !== 'INPUT') { AU.sfx('claxon', CAR.cfg.claxon); if (!AIR.on && !RACE.on) CITYFX?.scarePigeons(S.x, S.z, 36); }   // sin autorrepetición: mantener B no apila bocinazos   // claxon elegido en el taller
+  if (e.code === 'KeyB' && !e.repeat && running && !isRP() && e.target.tagName !== 'INPUT') { AU.sfx('claxon', CAR.cfg.claxon); if (!RACE.on) CITYFX?.scarePigeons(S.x, S.z, 36); }   // sin autorrepetición: mantener B no apila bocinazos   // claxon elegido en el taller
   if (e.code === 'KeyM' && !e.repeat) { AU.init(); const muted = AU.toggle(); try { localStorage.setItem('driftflip.sonido', muted ? '0' : '1'); } catch (er) {} sndLabel(); if (!muted && running) engineStart(); }
   if (e.code === 'F9' && RACE.on && running) { e.preventDefault(); if (AUTO.on) AUTO.stop(); else AUTO.start(); pop(AUTO.on ? 'PILOTO AUTOMÁTICO' : 'PILOTO MANUAL', '#fff'); return; }
   if (e.code === 'KeyK') toggleLines();
@@ -2821,7 +2830,7 @@ function audioFrame(dt) {
     skid: paused ? 0 : S.skid || 0, gMat: S.grind ? railMat(S.grind.r) : 0, gSpd: S.grind ? S.grind.spd : 0, gSlide: S.grind && S.grind.slide, wallSpd: S.wall && !paused ? S.wall.spd : 0,
     rot: paused ? 0 : Math.min(1, tk + (S.grounded || S.grind || S.wall || garage ? 0 : Math.abs(S.w) / 6) + (S.vflip ? .3 : 0)), air: !paused && !S.grounded && !S.grind && !S.wall && !garage, balT: bm ? clamp((Math.abs(bm.bal) - .55) / .45, 0, 1) : 0, draft: RACE.on ? Math.max(RACE.draft > 0 ? clamp(RACE.draft / 1.3, 0, 1) : 0, RACE.gust || 0) : 0 };
   camera.getWorldDirection(_cd); const P = car.position, L = camera.position, md = MODES.active();
-  const holo = [[WORLD - P.x, WORLD, P.z], [WORLD + P.x, -WORLD, P.z], [WORLD - P.z, P.x, WORLD], [P.z + 470, P.x, -470]].sort((p, q) => p[0] - q[0])[0];   // muro del límite más cercano
+  const holo = [[WORLD - P.x, WORLD, P.z], [WORLD + P.x, -WORLD, P.z], [NORTH_LIMIT - P.z, P.x, NORTH_LIMIT], [P.z + 470, P.x, -470]].sort((p, q) => p[0] - q[0])[0];   // muro del límite más cercano
   const sp = isRP() || paused || garage ? SPACE0 : spaceAt(S), surf = md.isRace ? { sabana: 1, alpes: 2 }[RACE.id] || 0 : 0;   // acústica del sitio y firme (1 tierra, 2 nieve)
   const env = { lx: L.x, ly: L.y, lz: L.z, lfx: _cd.x, lfz: _cd.z, cx: P.x, cy: P.y + .6, cz: P.z, replay: isRP(), frozen: garage || hitstop > 0 || paused, garage, paused, race: md.isRace,
     cov: sp.cov, wall: sp.wall, pass: sp.pass, surf, wet: LIGHT_C ? Math.max(LIGHT_C.wet || 0, LIGHT_C.rain || 0) : 0, hold: isRP() && !!REPLAY.state.pause, slow: RACE.slow > 0 || MSLOW.t > 0,
@@ -2974,6 +2983,56 @@ seedAt('g:ex'); EX = (() => {
   return { pops, signs, letters, got, hudL, WORD };
 })();
 await stage(.65, RAND);
+// ================= EL NORTE: el nudo (src/city-link.js) y el aeropuerto (src/airport.js), que se cargan aparte y se montan con la ciudad ya terminada =================
+// Va en airGroup, dentro del mundo de la ciudad: se ve, se oculta y se graba con ella. Se construye con las listas vacías y al final se suman a las de la ciudad.
+const airGroup = new THREE.Group(); airGroup.userData.dyn = true; cityWorld.add(airGroup);
+// carteles del aeropuerto: al final de cada salto (rampa con hueco delante), sin amontonarse; más los gigantes que piden las piezas
+function airSigns(A) {
+  const cand = [];
+  for (const s of surfs) {
+    if (s.k !== 'k' || s.dyn) continue; const top = s.b + s.H; if (top - s.b < 1.8) continue;
+    const ex = s.x + s.s * s.L, ez = s.z + s.c * s.L; if (groundH(ex + s.s * 2.5, ez + s.c * 2.5, top) > top - 1) continue;
+    const d = 7 + (top - s.b) * .3, x = ex + s.s * d, z = ez + s.c * d, y = top + 1.3;
+    if (groundH(x, z, y) > y - 3.2 || boxes.some(b => b.h > y - 3 && !(b.y0 > y + 2) && Math.abs(b.x - x) < b.hw + 4 && Math.abs(b.z - z) < b.hd + 4)) continue;
+    cand.push({ x, z, y, yaw: s.yaw });
+  }
+  const big = A.anchors.filter(a => a.type === 'bigsign').map(a => ({ x: a.x, z: a.z, y: a.y, yaw: a.yaw, sc: 2.6, col: a.col })), free = [];
+  for (const c of cand) if (!big.some(b => Math.hypot(b.x - c.x, b.z - c.z) < 20) && !free.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 34)) free.push({ ...c, ci: (free.length + big.length) % SIGN_SC.length });
+  return [...big, ...free].map((p, i) => makeSign(p, i, airGroup));
+}
+{
+  AIR.mod = await AIR_MOD; Object.assign(ZCOL, AIR.mod.AIR_COL); Object.assign(ZNAME, AIR.mod.AIR_NAME);
+  const { buildAirport, makeJumbo, makeLinkTrain, AIR_ZONES, AIR_CIRCUITS_W, AIR_ZC, LINK_CIRCUIT } = AIR.mod;
+  const city = swapSets({ b: [], s: [], r: [] }, false), nCone = cones.length; world = airGroup;
+  const A = AIR.A = buildAirport({ world: airGroup, boxes, surfs, rails, grad, railPath, arcPts, seedAt });
+  for (const b of boxes) if (b.z > LINK_Z0) b.st = 1;
+  for (const [x, z] of A.cones) cone(x, z);
+  buildRails();
+  AIR.signs = airSigns(A);
+  seedAt('a:jumbo'); AIR.J = makeJumbo({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, addCombo, showTrick, pop, sfx: (...a) => AU.sfx(...a), spawn, V, zc: AIR_ZC, S: () => S });
+  AIR.T = makeLinkTrain({ world: airGroup, part, glow, BOX, bake, HULL, boxes, deckCars: VISTAS.deckCars, sfx: (...a) => AU.sfx(...a), S: () => S });
+  const zones = ['nudo', ...AIR_ZONES], r0 = city.r.length;
+  for (const p of A.pieces) { p.r0 += r0; p.r1 += r0; }   // sus barras van detrás de las de la ciudad
+  NAV.pieces.push(...A.pieces); NAV.zones.push(...zones); linkPieces(NAV.pieces, { ...CIRCUITS, ...AIR_CIRCUITS_W, nudo: LINK_CIRCUIT });
+  NAV.first = firstOf(NAV.pieces, NAV.zones); useNav(NAV);
+  const before = new Set(airGroup.children); buildPorticos(zones, ZFIRST, airGroup); const gates = airGroup.children.filter(o => !before.has(o));
+  for (const g of [...cones.slice(nCone).map(c => c.g), ...AIR.signs.map(s => s.g)]) bake(g, { geo: BOX });
+  bake(airGroup, { geo: BOX, chunk: 160 });
+  joinBrk(CITY.brk, A.brk);
+  // carteles, pórticos y conos son grupos sueltos (muchas llamadas de dibujo): van por zonas de 160 m que se ocultan de lejos (AIR.cull)
+  const lots = new Map();
+  const lot = (o, far) => {
+    const cx = Math.round(o.position.x / 160) * 160, cz = Math.round(o.position.z / 160) * 160, k = [cx, cz, far, o.parent.id].join();
+    let L = lots.get(k); if (!L) { L = new THREE.Group(); L.userData.dyn = true; o.parent.add(L); lots.set(k, L); L.userData.at = [cx, cz, far]; }
+    L.add(o);
+  };
+  for (const c of cones) if (c.g.parent === airGroup || c.g.parent === cityWorld) lot(c.g, 260);
+  for (const o of [...EX.signs.map(s => s.g), ...AIR.signs.map(s => s.g), ...gates]) if (o?.parent === airGroup || o?.parent === cityWorld) lot(o, 420);
+  AIR.cull = () => { const p = camera.position; for (const L of lots.values()) { const [x, z, far] = L.userData.at; L.visible = Math.hypot(p.x - x, p.z - z) < far; } };
+  const north = swapSets(city, false); world = cityWorld;
+  boxes.push(...north.b); surfs.push(...north.s); rails.push(...north.r);
+  airGroup.updateMatrixWorld(true); for (const o of airGroup.children) if (!o.userData.dyn) o.traverse(q => { if (!q.userData.dyn) q.matrixAutoUpdate = false; });
+}
 // mapa terminado: rejillas de colisión y fusión del decorado estático en mallas por zona de 160 m (de ~3.300 mallas a unas decenas)
 reindex();
 bake(cityWorld, { geo: BOX, chunk: 160 });
@@ -2990,8 +3049,8 @@ rig(EX.signs.map(s => s.g), { parent: cityWorld, margin: Infinity, rigid: true }
 // lo quieto no recalcula su matriz en cada fotograma
 cityWorld.updateMatrixWorld(true); for (const o of cityWorld.children) if (!o.userData.dyn) o.traverse(q => { if (!q.userData.dyn) q.matrixAutoUpdate = false; });
 
-const MODES = createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini });
-MEGA = createMega({ scene, BOX, grad, HULL, boxes, GB, D: DEB, getStat: () => MODES.active().stat,
+const MODES = createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini });
+MEGA = createMega({ scene, BOX, grad, HULL, boxes, GB, D: DEB, getStat: z => MODES.active().stat?.(z),
   onBrk: R => { const md = MODES.active(), BK = md.hasBreakables && md.brk; if (!BK) return; for (const o of bkGrid(BK).range(R[0] - 1, R[2] - 1, R[3] + 1, R[5] + 1, [])) if (!o.broken && o.h > R[1] && o.x + o.r > R[0] && o.x - o.r < R[3] && o.z + o.r > R[2] && o.z - o.r < R[5]) brkSmash(BK, o); } });
 
 function extrasStep(dt, spd) {
@@ -3101,56 +3160,13 @@ function openCreator() {
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) rpc.addEventListener(ev, () => { clearInterval(hold); hold = null; });
 }
 
-// ================= AEROPUERTO (src/airport.js): segundo mapa, escena aparte (como CIRCUITOS) que se monta la primera vez que se elige =================
-const airGroup = new THREE.Group(); airGroup.visible = false; scene.add(airGroup);
-let NAV_AIR = null;
-// carteles del aeropuerto: al final de cada salto (rampa con hueco delante), sin amontonarse; más los gigantes que piden las piezas
-function airSigns(A) {
-  const cand = [];
-  for (const s of surfs) {
-    if (s.k !== 'k' || s.dyn) continue; const top = s.b + s.H; if (top - s.b < 1.8) continue;
-    const ex = s.x + s.s * s.L, ez = s.z + s.c * s.L; if (groundH(ex + s.s * 2.5, ez + s.c * 2.5, top) > top - 1) continue;
-    const d = 7 + (top - s.b) * .3, x = ex + s.s * d, z = ez + s.c * d, y = top + 1.3;
-    if (groundH(x, z, y) > y - 3.2 || boxes.some(b => b.h > y - 3 && !(b.y0 > y + 2) && Math.abs(b.x - x) < b.hw + 4 && Math.abs(b.z - z) < b.hd + 4)) continue;
-    cand.push({ x, z, y, yaw: s.yaw });
-  }
-  const big = A.anchors.filter(a => a.type === 'bigsign').map(a => ({ x: a.x, z: a.z, y: a.y, yaw: a.yaw, sc: 2.6, col: a.col })), free = [];
-  for (const c of cand) if (!big.some(b => Math.hypot(b.x - c.x, b.z - c.z) < 20) && !free.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 34)) free.push({ ...c, ci: (free.length + big.length) % SIGN_SC.length });
-  return [...big, ...free].map((p, i) => makeSign(p, i, airGroup));
-}
-async function buildAirOnce() {
-  if (AIR.A) return;
-  if (!AIR.mod) { AIR.mod = await (AIR.loading || (AIR.loading = import('./airport.js'))); Object.assign(ZCOL, AIR.mod.AIR_COL); Object.assign(ZNAME, AIR.mod.AIR_NAME); }
-  if (AIR.A) return;
-  const { buildAirport, makeJumbo, AIR_ZONES, AIR_CIRCUITS, RUNWAY } = AIR.mod;
-  const city = swapSets({ b: [], s: [], r: [] }, false), was = world; world = airGroup;
-  const A = buildAirport({ world: airGroup, boxes, surfs, rails, grad, railPath, arcPts, seedAt }); for (const b of boxes) b.st = 1;
-  for (const [x, z] of A.cones) cone(x, z);
-  buildRails();
-  NAV_AIR = { pieces: A.pieces, zones: AIR_ZONES }; linkPieces(A.pieces, AIR_CIRCUITS); NAV_AIR.first = firstOf(A.pieces, AIR_ZONES);
-  buildPorticos(AIR_ZONES, NAV_AIR.first, airGroup);
-  AIR.signs = airSigns(A);
-  seedAt('a:jumbo'); AIR.J = makeJumbo({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, addCombo, showTrick, pop, sfx: (...a) => AU.sfx(...a), spawn, V, zc: RUNWAY.zc, S: () => S });
-  bake(airGroup, { geo: BOX, chunk: 160 });
-  for (const g of [...cones.filter(c => c.g.parent === airGroup).map(c => c.g), ...AIR.signs.map(s => s.g)]) bake(g, { geo: BOX });
-  Math.random = RAND;
-  AIR.A = A; AIR.set = swapSets(city); world = was;
-}
 let MAP_ID = 'ciudad';
-function enterMap(id) {   // cambia de mapa: intercambia cajas, rampas y barras, navegación y lo que se ve
+function enterCity() {   // desde el selector: a la ciudad (sale del circuito si hace falta), en la salida
   MEGA?.restoreAll(); railRestoreAll();
-  const air = id === 'aeropuerto';
-  if (air && !AIR.A) return buildAirOnce().then(() => enterMap(id));
   if (RACE.on) exitRace();
-  if (air !== AIR.on) {
-    if (air) AIR.city = swapSets(AIR.set); else AIR.set = swapSets(AIR.city);
-    AIR.on = air; cityWorld.visible = !air; airGroup.visible = air; if (WATER) WATER.visible = !air;
-    useNav(air ? NAV_AIR : NAV_CITY);
-  }
   clearSkids(); clearParts(); REC.clear(); FXL.clear(); AU.reset(); guide.visible = false; N.cur = N.run = N.guide = N.last = null;
-  placeAt(air ? AIR.A.spawn : CITY.spawn); S.combo = null; elCombo.hidden = true; S.dist = null;
-  const lets = $('lets'); if (lets) lets.hidden = air;
-  MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {}
+  placeAt(CITY.spawn); S.combo = null; elCombo.hidden = true; S.dist = null;
+  MAP_ID = 'ciudad'; try { localStorage.setItem('driftflip.mundo', MAP_ID); } catch (e) {}
 }
 // ================= MAPA DEL MUNDO (src/selector.js): al empezar y con Z, globo voxel con un diorama de cada mapa para elegir dónde conducir =================
 const selEl = $('sel'), selFl = $('selfl');
@@ -3188,7 +3204,7 @@ SEL.card = (I, i, nope) => {
   {   // cartel del récord en el cielo del globo
     const r = RACE.rec[I.id] || {}, cups = Object.keys(CLASES).map(cl => RACE.rec[I.id + '|' + cl]?.medal).filter(Boolean);
     const cupTxt = cups.length ? ' · COPAS ' + cups.length + '/5' : '';   // medallas de las copas de clase
-    const sg = !CIRCUIT_BY_ID[I.id] ? { top: 'PASEO LIBRE', big: '54 PIEZAS', sub: 'SIN CRONO · 4 ZONAS', col: '#f2c230' }
+    const sg = !CIRCUIT_BY_ID[I.id] ? { top: 'PASEO LIBRE', big: '110 PIEZAS', sub: 'SIN CRONO · 10 ZONAS', col: '#f2c230' }
       : r.medal ? { top: 'MEDALLA DE ' + MEDAL[r.medal], big: fmtT(r.total), sub: (r.place ? ordinal(r.place) + ' PUESTO' : '') + (r.lap != null ? ' · VUELTA ' + fmtT(r.lap) : ''), col: MEDAL_C[r.medal] }
       : r.total != null ? { top: 'SIN MEDALLA', big: fmtT(r.total), sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#8a8aa0' }
       : { top: 'SIN CORRER', big: 'A ESTRENAR', sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#0f0f1b' };
@@ -3266,7 +3282,7 @@ SEL.onBack = SEL_BACK;
 const selPick = (id, cls = null) => {
   const same = id === MAP_ID && !selFirst, circ = CIRCUIT_BY_ID[id]; closeSel();
   if (circ) { if (!same || !RACE.on || RACE.cls !== cls) enterRace(id, cls); MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {} }   // circuito: carrera desde la parrilla
-  else if (!same || selFirst || RACE.on) enterMap(id);
+  else if (!same || selFirst || RACE.on) enterCity();
   selFl.classList.remove('go'); void selFl.offsetWidth; selFl.classList.add('go');
   AU.init(); AU.sfx('travel'); zoneMsg(circ ? circ.name + (cls ? ' · COPA ' + CLASES[cls].label : '') : 'CIUDAD');
   if (selFirst) { selFirst = false; start.hidden = false; fitStart(); } else running = true;
@@ -3377,7 +3393,7 @@ let shown = 0; last = performance.now();
 requestAnimationFrame(frame);
 import('./touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {

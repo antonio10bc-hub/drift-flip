@@ -293,8 +293,8 @@ body:has(#start:not([hidden])) :is(.hud, #tlines, #tflash, #rfl) { visibility: h
 
 /* ===== Mapa 2D y Ajustes ===== */
 #map .mg { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
-#mapc { border: 3px solid var(--ink); width: min(420px, 80vw); height: auto; image-rendering: auto; position: static; cursor: pointer; }
-#mapl > div { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; padding: 7px 9px; margin-bottom: 7px; cursor: pointer; font-size: 12px; transition: transform .12s ease-out, box-shadow .12s ease-out; }
+#mapc { border: 3px solid var(--ink); width: auto; height: min(1056px, 78vh); max-width: 80vw; image-rendering: auto; position: static; cursor: pointer; }
+#mapl > div { display: grid; grid-template-columns: auto 1fr; gap: 1px 8px; align-items: center; padding: 3px 9px; margin-bottom: 4px; cursor: pointer; font-size: 12px; transition: transform .12s ease-out, box-shadow .12s ease-out; }
 #mapl > div:hover { background-color: #fff; transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--red); }
 #mapl .k { grid-row: span 2; }
 #mapl b { font-weight: 400; }

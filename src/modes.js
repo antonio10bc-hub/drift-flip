@@ -1,11 +1,13 @@
-// Drift Flip · Interfaz uniforme WorldMode (ciudad, aeropuerto, circuitos y futuros mapas).
-// Centraliza las diferencias por modo en un único contrato en lugar de repartir condicionales RACE.on / AIR.on por todo el motor.
-export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini }) {
+// Drift Flip · Interfaz uniforme WorldMode (ciudad —con el nudo y el aeropuerto al norte—, circuitos y futuros mapas).
+// Centraliza las diferencias por modo en un único contrato en lugar de repartir condicionales RACE.on por todo el motor.
+import { LINK_Z0 as NORTH } from './city.js';
+
+export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini }) {
+  let signs = null;
   const registry = {
     ciudad: {
       id: 'ciudad',
       isRace: false,
-      isAirport: false,
       hasDistricts: true,
       hasBreakables: true,
       hasCones: true,
@@ -13,14 +15,15 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, T
       hasPops: true,
       get spawn() { return CITY.spawn; },
       get brk() { return CITY.brk; },
-      get stat() { return CITY.stat; },
-      get signs() { return EX.signs; },
+      stat(z) { return z < NORTH ? CITY.stat : AIR.A.stat; },
+      get signs() { return signs ||= [...EX.signs, ...AIR.signs]; },
       zMin(S) { return S.grounded && S.y < .5 ? -SOUTH_LIMIT : -470; },
-      districtAt(x, z) { return districtOf(x, z); },
+      districtAt(x, z) { return areaOf(x, z); },
       waterAt(x, z) { return LOC.water(x, z); },
       drawMini() { drawMini(); },
       snapWorld() {
         const a = [BOSS.x, BOSS.z, BOSS.yaw, BOSS.ph, CRANE ? CRANE.th : 0];
+        AIR.J.snap(a); AIR.T.snap(a);
         for (const B of BENDS) a.push(B.e);
         for (const p of EX.pops) a.push(p.k);
         for (const c of TRAFFIC.cars) a.push(c.g.position.x, c.g.position.z, c.g.rotation.y);
@@ -28,11 +31,11 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, T
         return a;
       },
       applyWorld(w) {
-        if (!w || w.race || w.air) return;
+        if (!w || w.race) return;
         BOSS.g.position.set(w[0], 0, w[1]); BOSS.g.rotation.y = w[2];
         for (const L of BOSS.legs) L.lg.rotation.x = Math.sin(w[3] + L.off) * .4;
         if (CRANE) CRANE.head.rotation.y = w[4];
-        let i = 5;
+        let i = AIR.T.show(w, AIR.J.show(w, 5));
         for (const B of BENDS) B.set(smooth(w[i++]));
         for (const p of EX.pops) p.g.scale.y = w[i++];
         for (const c of TRAFFIC.cars) { c.g.position.set(w[i], 0, w[i + 1]); c.g.rotation.y = w[i + 2]; i += 3; }
@@ -41,11 +44,15 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, T
       updateWorld(dt, S, live) {
         TRAFFIC.update(dt, S);
         loco(dt, live);
+        AIR.J.update(dt, live); AIR.T.update(dt, live);
       },
       audioEnv(L, S, magPos) {
         let ringPos = null;
         const rn = railNear(RING, L.x, L.z);
         if (rn && rn.d < 140) ringPos = { x: rn.x, y: rn.h, z: rn.z };
+        if (L.z > NORTH) {   // el nudo y el aeropuerto tienen su propio paisaje sonoro (audio.js: AMB_MAP 'air:…')
+          return { dist: 'centro', ambId: 'air:' + areaOf(L.x, L.z), sea: 0, ring: false, ringPos: null, traffic: AIR.T.near(L), crane: null, boss: null };
+        }
         return {
           dist: districtOf(L.x, L.z),
           sea: clamp((-SOUTH_LIMIT + 60 - L.z) / 60, 0, 1),
@@ -58,34 +65,9 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, T
         };
       },
     },
-    aeropuerto: {
-      id: 'aeropuerto',
-      isRace: false,
-      isAirport: true,
-      hasDistricts: true,
-      hasBreakables: true,
-      hasCones: true,
-      hasLetters: false,
-      hasPops: false,
-      get spawn() { return AIR.A.spawn; },
-      get brk() { return AIR.A.brk; },
-      get stat() { return AIR.A && AIR.A.stat; },
-      get signs() { return AIR.signs; },
-      zMin() { return -466; },
-      districtAt(x, z) { return AIR.mod.airDistrictOf(x, z); },
-      waterAt() { return false; },
-      drawMini() { drawMini(); },
-      snapWorld() { const a = []; AIR.J.snap(a); a.air = true; return a; },
-      applyWorld(w) { if (w && w.air && AIR.J) AIR.J.show(w, 0); },
-      updateWorld(dt, _S, live) { AIR.J.update(dt, live); },
-      audioEnv(L) {   // paisaje sonoro por zona del aeropuerto (audio.js: AMB_MAP 'air:…')
-        return { dist: 'centro', ambId: 'air:' + AIR.mod.airDistrictOf(L.x, L.z), sea: 0, ring: false, ringPos: null, traffic: [], crane: null, boss: null };
-      },
-    },
     race: {
       id: 'race',
       isRace: true,
-      isAirport: false,
       hasDistricts: false,
       hasBreakables: false,
       hasCones: false,
@@ -132,6 +114,6 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, T
   return {
     register(id, mode) { registry[id] = mode; },
     get(id) { return registry[id]; },
-    active() { return RACE.on ? registry.race : AIR.on ? registry.aeropuerto : registry.ciudad; },
+    active() { return RACE.on ? registry.race : registry.ciudad; },
   };
 }

@@ -66,6 +66,15 @@ export function makeBrkApi(BR, list, M, world) {
   };
 }
 
+// suma los rompibles de otro lote a uno que ya existe (cada objeto recuerda de cuál es)
+export function joinBrk(base, add) {
+  const own = { smash: base.smash, parts: base.parts, fix: base.fix, restore: base.restore }, of = o => o.lot || own;
+  for (const o of add.list) o.lot = { smash: add.smash, parts: add.parts, fix: add.fix };
+  base.list.push(...add.list); base._g = base._gl = null;
+  base.smash = o => of(o).smash(o); base.parts = o => of(o).parts(o); base.fix = o => of(o).fix(o);
+  base.restore = () => { own.restore(); add.restore(); };
+}
+
 // ---------- barras móviles en marco local ([x, y, z], z hacia delante) ----------
 export function makeMoverRail(railPath, rails, drawPoly, MT) {
   function moverRail(g, pts, opt = {}) {

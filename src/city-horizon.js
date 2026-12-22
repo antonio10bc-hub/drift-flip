@@ -931,7 +931,32 @@ export function createCityHorizon({
   }
 
   // ==================== EMPAQUETADO: cajas instanciadas por zona (boxes.js) ====================
-  function buildInstanced(data, material) {
+  // El nudo y el aeropuerto ocupan el norte: aquí se quita el relleno que caería dentro (el azar ya está gastado: lo demás no se mueve)
+  // y, a los lados, los edificios bajan de altura hacia el norte para que se vean llegar los aviones
+  const AX = PLAY_X + .4, AZ0 = PLAY_N - 8, AZ1 = 1060;
+  const LOW = [1, 1, 1, 1, 1, .86, .72, .6, .52, .46, .42];
+  function clearNorth(data) {
+    const out = [];
+    for (let o = 0; o < data.length; o += 8) {
+      let [x, y, z, w, h, d, ry, col] = data.slice(o, o + 8); const side = Math.abs(Math.sin(ry)) > .7, hx = (side ? d : w) / 2, hz = (side ? w : d) / 2;
+      const inside = x - hx < AX && x + hx > -AX && z + hz > AZ0 && z - hz < AZ1;
+      if (h < 1 && y < 1) {   // suelo y calles: solo se recorta el trozo de dentro
+        if (!inside || side) { if (!inside) out.push(x, y, z, w, h, d, ry, col); continue; }
+        const x0 = x - hx, x1 = x + hx, z0 = z - hz, z1 = z + hz, a = Math.max(z0, AZ0);
+        if (a > z0) out.push(x, y, (z0 + a) / 2, w, h, a - z0, ry, col);
+        if (x0 < -AX) out.push((x0 - AX) / 2, y, (a + z1) / 2, -AX - x0, h, z1 - a, ry, col);
+        if (x1 > AX) out.push((x1 + AX) / 2, y, (a + z1) / 2, x1 - AX, h, z1 - a, ry, col);
+        continue;
+      }
+      if (inside) continue;
+      const k = z > 340 ? LOW[Math.min(10, Math.round(z / 80))] : 1;
+      out.push(x, y * k, z, w, h * k, d, ry, col);
+    }
+    return out;
+  }
+
+  function buildInstanced(all, material) {
+    const data = clearNorth(all);
     const g = new THREE.Group(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler();
     g.userData.dyn = true; g.userData.noMini = true;
     g.add(...instancedZones((data.length / 8) | 0, (k, M, C) => {
@@ -976,7 +1001,8 @@ export function createCityHorizon({
     neonMat.opacity = neonBaseOp * (0.955 + 0.045 * Math.sin(t * 1.45));
   }
 
-  return { group, skyBeacons, update, setNight, solidMesh, winMesh, neonMesh };
+  const beacons = skyBeacons.filter(([x, , z]) => !(Math.abs(x) < AX && z > AZ0)).map(([x, y, z]) => [x, z > 340 ? y * LOW[Math.min(10, Math.round(z / 80))] : y, z]);
+  return { group, skyBeacons: beacons, update, setNight, solidMesh, winMesh, neonMesh };
   } finally {
     Math.random = _savedRandom;
   }

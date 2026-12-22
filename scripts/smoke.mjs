@@ -82,7 +82,10 @@ await S('Page.navigate', { url: base + urlPath });
 while (!loaded && Date.now() - t0 < timeout) await sleep(100);
 let waited = true;
 if (waitExpr) { waited = false; while (Date.now() - t0 < timeout) { if (await evalJS(`!!(${waitExpr})`)) { waited = true; break; } await sleep(500); } }
-else await sleep(settle);
+else {   // primero a que arranque (Chrome sin ventana puede tardar 5 s en pintar el primer fotograma) y luego el margen para que salgan los errores
+  while (Date.now() - t0 < timeout && !errors.length && !await evalJS('!!window.__dbg')) await sleep(250);
+  await sleep(settle);
+}
 
 // 4 · resultado
 const booted = await evalJS('!!window.__dbg');   // game.js lo publica en localhost al terminar de arrancar

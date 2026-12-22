@@ -134,7 +134,7 @@ export function createDebris({ scene, BOX, grad, HULL, groundH, onFx, isReplay, 
 }
 
 // ---------- modo DESTRUCCIÓN MASIVA ----------
-// boxes / GB: cajas de colisión y su rejilla · getStat(): lote estático del mapa (Batch con .geo) · D: trozos
+// boxes / GB: cajas de colisión y su rejilla · getStat(z): lote estático del mapa en ese punto (Batch con .geo: la ciudad y el norte tienen el suyo) · D: trozos
 const hit3 = (a, b) => a[0] < b[3] && a[3] > b[0] && a[1] < b[4] && a[4] > b[1] && a[2] < b[5] && a[5] > b[2];
 const vol = a => Math.max(0, a[3] - a[0]) * Math.max(0, a[4] - a[1]) * Math.max(0, a[5] - a[2]);
 const inter = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.max(a[2], b[2]), Math.min(a[3], b[3]), Math.min(a[4], b[4]), Math.min(a[5], b[5])];
@@ -200,7 +200,7 @@ export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBr
 
   // quita del mapa todo lo que cae dentro de R (colisión, cajas visibles y parches). Devuelve la cicatriz, los trozos y las cajas originales tocadas
   function carve(R, t) {
-    const B = getStat(); if (!B || !B.geo) return null;
+    const B = getStat((R[2] + R[5]) / 2); if (!B || !B.geo) return null;
     let sc = null; const touched = new Set(), origs = new Set();
     const cand = GB.range(R[0], R[2], R[3], R[5], qb).slice();
     for (const bx of cand) {
@@ -233,7 +233,7 @@ export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBr
         if (!(bb[o] < R[3] && bb[o + 3] > R[0] && bb[o + 1] < R[4] && bb[o + 4] > R[1] && bb[o + 2] < R[5] && bb[o + 5] > R[2])) continue;
         const a = [bb[o], bb[o + 1], bb[o + 2], bb[o + 3], bb[o + 4], bb[o + 5]], e = E[k];
         if (isFloor(a)) continue;
-        setEntry(B, L, k, false); sc.hid.push([L, k]);
+        setEntry(B, L, k, false); sc.hid.push([L, k, B]);
         const iv = inter(a, R), va = vol(a);
         if (va > colV) { colV = va; col = e[3]; }
         if (!ax[k] || vol(iv) > va * .6) chunks.push(partOfEntry(e));
@@ -338,10 +338,9 @@ export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBr
     for (let k = 0; k < 3; k++) { a.A[k] = Math.min(a.A[k], b.A[k]); a.A[k + 3] = Math.max(a.A[k + 3], b.A[k + 3]); }
   }
   function heal(sc) {
-    const B = getStat();
     for (const b of sc.add) delBox(b);
     for (const b of sc.off) { b.off = false; b.holes = 0; }
-    if (B) for (const [L, k] of sc.hid) setEntry(B, L, k, true);
+    for (const [L, k, B] of sc.hid) setEntry(B, L, k, true);
     patches = patches.filter(p => p.sc !== sc); rebuild();
     const i = scars.indexOf(sc); if (i >= 0) scars.splice(i, 1);
   }

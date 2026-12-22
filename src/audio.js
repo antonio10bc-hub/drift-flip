@@ -38,7 +38,7 @@ const AMB_MAP = {
   'race:rio': { city: .15, sea: .25, leaves: .1, ev: 'parque' }, 'race:capadocia': { wind: .3, ev: 'monte' }, 'race:yucatan': { leaves: .3, ev: 'parque' },
   'race:sidney': { sea: .45, city: .1, ev: 'puerto' }, 'race:alpes': { wind: .5, ev: 'monte' }, 'race:muralla': { wind: .35, leaves: .05, ev: 'monte' },
   'air:runway': { jet: .6, wind: .15, ev: 'aero' }, 'air:pistas': { jet: .45, wind: .1, ev: 'aero' }, 'air:terminal': { jet: .18, city: .12, ev: 'aero' },
-  'air:llegadas': { jet: .2, city: .15, ev: 'aero' }, 'air:hangares': { jet: .25, ind: .05, ev: 'aero' }, 'air:carga': { jet: .25, ind: .04, ev: 'aero' },
+  'air:nudo': { city: .2, jet: .1, wind: .06, ev: 'centro' }, 'air:llegadas': { jet: .2, city: .15, ev: 'aero' }, 'air:hangares': { jet: .25, ind: .05, ev: 'aero' }, 'air:carga': { jet: .25, ind: .04, ev: 'aero' },
 }, AMB_DEF = { city: .08, wind: .1, ev: 'none' };
 
 

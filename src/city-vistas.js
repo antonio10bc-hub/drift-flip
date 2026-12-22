@@ -3,6 +3,7 @@
 // Cero colisiones, cero mutación de Math.random global, cero intrusión en la zona jugable, ≤ 6 draw calls.
 import * as THREE from 'three';
 import { instancedZones } from './boxes.js';
+import { DECK, deckY, NORTH_LIMIT } from './city.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -75,6 +76,9 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
   const MTN_HIGH = [0x5d6e7e, 0x6b7c8c];   // risco y cumbre gris azulado
 
   const addMountainPeak = (cx, cz, baseW, baseD, totalH, tiers, ry, highPalette) => {
+    // El aeropuerto y el pasillo aéreo de su pista quedan libres: el monte que caería dentro se va detrás de la pista
+    const rr = Math.max(baseW, baseD) * 0.6, ax = Math.abs(cx) - rr;
+    if ((ax < DECK.x1 + 8 && cz + rr > WORLD) || (ax < 560 && cz + rr > 900)) cz = Math.max(cz, NORTH_LIMIT + 150 + rr);
     let curY = -1.5;
     let ox = 0, oz = 0;
     const cs = Math.cos(ry), sn = Math.sin(ry);
@@ -154,13 +158,12 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
 
   // =========================================================================
   // 2. AUTOPISTAS ELEVADAS MULTINIVEL ESTILO CHONGQING (INTERCAMBIADORES HUANGJUEWAN)
-  //    Nivel 1 (y = 18 m): N-S x = ±304  |  Nivel 2 (y = 29 m): E-O z = +304
-  //    Nivel 3 (y = 40..46 m): Skyway Norte z = +464 & Skyways Ext. x = ±464 (y = 20 → 40 m)
+  //    Nivel 1 (y = 18 m): N-S x = ±304  |  Nivel 2 (y = 29 m): E-O z = +304, que cruza la ciudad como autopista del NUDO (city-link.js)
+  //    Skyways Ext. x = ±464 (y = 20 m)
   //    Separación vertical estricta ≥ 9 m en todo cruce + rampas curvas 4D + codos a puentes
   // =========================================================================
   const L1_Y = 18;
   const L2_Y = 29;
-  const L3_Y = 40;
   const OUTER_EW_Y = 20;
   const VIADUCT_W = 14;
   const SKYWAY_W = 12;
@@ -191,8 +194,8 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
   };
 
   const pierSafe = (roadId, px, pz, deckY, pierR = 1.9) => {
-    // Prohibido cualquier pilar dentro o rozando la caja jugable [-278..278] x [-472..278]
-    if (Math.abs(px) < 282 && pz < 282 && pz > -476) return false;
+    // Prohibido cualquier pilar dentro o rozando la zona jugable (ciudad, nudo y aeropuerto)
+    if (Math.abs(px) < 282 && pz < NORTH_LIMIT + 10 && pz > -476) return false;
     for (let i = 0; i < deckCorridors.length; i++) {
       const s = deckCorridors[i];
       if (s.roadId === roadId) continue;
@@ -371,25 +374,6 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
     }
   };
 
-  // Helper: muestreo de curva Bézier cúbica 2D
-  const sampleCubic2D = (p0, p1, p2, p3, steps, includeLast = true) => {
-    const out = [];
-    const end = includeLast ? steps : steps - 1;
-    for (let i = 0; i <= end; i++) {
-      const t = i / steps;
-      const mt = 1 - t;
-      const b0 = mt * mt * mt;
-      const b1 = 3 * mt * mt * t;
-      const b2 = 3 * mt * t * t;
-      const b3 = t * t * t;
-      out.push([
-        b0 * p0[0] + b1 * p1[0] + b2 * p2[0] + b3 * p3[0],
-        b0 * p0[1] + b1 * p1[1] + b2 * p2[1] + b3 * p3[1],
-      ]);
-    }
-    return out;
-  };
-
   // Helper: convierte puntos 2D locales (u, v) del intercambiador en puntos 3D del mundo con perfil Y suave
   const localUVToWorld3D = (sx, uvPts, yFn) => {
     const n = uvPts.length;
@@ -419,8 +403,11 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
 
   // --- B. NIVEL 2 (y = 29 m): Autopista principal Norte E-O (z = +304, x = -620..620) ---
   // Pasa 11 m por ENCIMA del Nivel 1 en x = ±304 y 9 m por ENCIMA de los Skyways Ext. en x = ±464
-  const l2NorthPts = buildStraightAxisPts('x', 304, -620, 620, L2_Y, 24);
-  buildCurvedDeck(l2NorthPts, VIADUCT_W, {
+  // Entre x = ±272 el tablero es de verdad (city-link.js): aquí solo se dibuja lo de fuera, que se acerca a su eje antes de empalmar
+  const l2Z = x => { const t = clamp((Math.abs(x) - 276) / 104, 0, 1); return DECK.z + (304 - DECK.z) * t * t * (3 - 2 * t); };
+  const l2Pt = x => [x, deckY(x), l2Z(x)];
+  const l2Side = Array.from({ length: 19 }, (_, i) => DECK.x1 + (620 - DECK.x1) * i / 18);
+  for (const sx of [-1, 1]) buildCurvedDeck(l2Side.map(x => l2Pt(sx * x)), VIADUCT_W, {
     hasMedian: true,
     neonCol: COL_NEON_AMBER,
     doubleLamp: true,
@@ -429,67 +416,18 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
     skipEndPiers: 22,
     skipPiersAt: px => Math.abs(Math.abs(px) - 304) < 22 || Math.abs(Math.abs(px) - 464) < 20,
   });
+  const l2NorthPts = [...l2Side.map(x => l2Pt(-x)).reverse(), l2Pt(-DECK.flat), l2Pt(DECK.flat), ...l2Side.map(l2Pt)];
 
   // Pórticos gemelos (straddle bents) para el Nivel 2 sobre x = ±304 (L1) y x = ±464 (Skyways Ext.)
   for (const sx of [-1, 1]) {
-    buildStraddleBent(sx * 304, 304, L2_Y, VIADUCT_W, 'x', 11.0);
+    buildStraddleBent(sx * 304, l2Z(304), L2_Y, VIADUCT_W, 'x', 11.0);
     buildStraddleBent(sx * 464, 304, L2_Y, VIADUCT_W, 'x', 10.0);
   }
 
-  // --- C. NIVEL 3 (y = 40..46 m): Skyway Exterior Norte (z = +464, x = -620..620) ---
-  // Ondula majestuosamente en el skyline central hasta y = 46 m; plano a y = 40 m en |x| >= 280
-  const outerNorthY = x => {
-    const ax = Math.abs(x);
-    if (ax < 280) return L3_Y + 6.0 * (0.5 + 0.5 * Math.cos((Math.PI * ax) / 280));
-    return L3_Y;
-  };
-  const l3NorthPts = buildStraightAxisPts('x', 464, -620, 620, outerNorthY, 32);
-  buildCurvedDeck(l3NorthPts, SKYWAY_W, {
-    hasMedian: true,
-    neonCol: COL_NEON_CYAN,
-    doubleLamp: true,
-    pierSpacing: 52,
-    lampSpacing: 60,
-    skipEndPiers: 22,
-    skipPiersAt: px => Math.abs(Math.abs(px) - 304) < 22,
-  });
-
-  // Pórticos gemelos altos para el Skyway Exterior Norte sobre Nivel 1 en x = ±304 (22 m de gálibo)
-  for (const sx of [-1, 1]) {
-    buildStraddleBent(sx * 304, 464, L3_Y, SKYWAY_W, 'x', 11.0);
-  }
-
-  // --- D. SKYWAYS EXTERIORES OESTE & ESTE (x = ±464, z = -160..392 → curva 90° R=72 m a (±392, 464)) ---
-  // Pasan a y = 20 m (9 m BAJO el Nivel 2 en z = 304), suben suavemente y empalman a ras con el Skyway Norte
+  // --- C. SKYWAYS EXTERIORES OESTE & ESTE (x = ±464, y = 20 m): rectos, a los lados de la ciudad y del aeropuerto ---
   const outerSkywaySidePts = [];
   for (const sx of [-1, 1]) {
-    const pts = [];
-    // Tramo recto a y = 20 m desde z = -160 hasta z = 324 (10 segmentos)
-    for (let i = 0; i <= 10; i++) {
-      const z = -160 + (324 - (-160)) * (i / 10);
-      pts.push([sx * 464, OUTER_EW_Y, z]);
-    }
-    // Ascenso recto z = 324..392 (68 m) + curva 90° R = 72 m hasta (sx * 392, 464) (113.1 m)
-    // Alcanza y = 40 m al 76% de la curva para entrar completamente nivelado en el empalme a ras
-    const straightRise = 68.0;
-    const arcR = 72.0;
-    const arcLen = arcR * (Math.PI * 0.5);
-    const climbSpan = straightRise + arcLen * 0.76;
-    for (let i = 1; i <= 4; i++) {
-      const f = i / 4;
-      const z = 324 + straightRise * f;
-      const y = OUTER_EW_Y + (L3_Y - OUTER_EW_Y) * smoothstep((straightRise * f) / climbSpan);
-      pts.push([sx * 464, y, z]);
-    }
-    const arcSteps = 16;
-    for (let i = 1; i <= arcSteps; i++) {
-      const f = i / arcSteps;
-      const ang = f * (Math.PI * 0.5);
-      const x = sx * (392 + arcR * Math.cos(ang));
-      const z = 392 + arcR * Math.sin(ang);
-      const y = OUTER_EW_Y + (L3_Y - OUTER_EW_Y) * smoothstep((straightRise + arcLen * f) / climbSpan);
-      pts.push([x, y, z]);
-    }
+    const pts = buildStraightAxisPts('z', sx * 464, -160, 620, OUTER_EW_Y, 16);
     outerSkywaySidePts.push({ sx, pts });
     buildCurvedDeck(pts, SKYWAY_W, {
       hasMedian: true,
@@ -499,12 +437,11 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
       lampSpacing: 58,
       skipEndPiers: 22,
       skipPiersAt: (_px, pz) => Math.abs(pz - 304) < 18,
-      skipBarriersAtEnds: true,
     });
   }
 
   // --- E. INTERCAMBIADORES ESPAGUETI MULTINIVEL DE CHONGQING EN (-304, 304) Y (+304, 304) ---
-  // 5 rampas curvas por cada esquina (10 rampas totales), todas con separación vertical ≥ 20 m en cruces
+  // 2 rampas curvas por cada esquina, por fuera: el lado de dentro es el nudo jugable
   const interchangeRamps = [];
   for (const sx of [-1, 1]) {
     // 1) Rampa Lazo Sur-Exterior (Cuadrante IV: Nivel 1 → Nivel 2, y = 18 → 29 m, R = 74.5 m)
@@ -520,34 +457,7 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
       interchangeRamps.push({ name: 'loop_se', pts, cars: 3, isHeadlight: sx > 0 });
     }
 
-    // 2) Viaducto Aéreo Semidireccional 4º Nivel (Nivel 2 → cima y = 41.5 m → Nivel 1, 22+ m sobre todo)
-    {
-      const spanA = sampleCubic2D([-142, 3.5], [-102, 3.5], [-68, 44], [0, 46], 16, false);
-      const spanB1 = sampleCubic2D([0, 46], [26, 47.5], [36, 66], [30, 90], 10, false);
-      const spanB2 = sampleCubic2D([30, 90], [22, 114], [3.5, 130], [3.5, 162], 12, true);
-      const uvAll = [...spanA, ...spanB1, ...spanB2];
-      const nA = spanA.length;
-      const cumS = new Float64Array(uvAll.length);
-      for (let i = 1; i < uvAll.length; i++) {
-        cumS[i] = cumS[i - 1] + Math.hypot(uvAll[i][0] - uvAll[i - 1][0], uvAll[i][1] - uvAll[i - 1][1]);
-      }
-      const peakS = cumS[nA];
-      const totS = cumS[uvAll.length - 1];
-      const pts = uvAll.map(([u, v], i) => {
-        const s = cumS[i];
-        let y;
-        if (s <= peakS) {
-          y = L2_Y + (41.5 - L2_Y) * smoothstep(s / peakS);
-        } else {
-          y = 41.5 - (41.5 - L1_Y) * smoothstep((s - peakS) / Math.max(1e-4, totS - peakS));
-        }
-        return [sx * (304 + u), y, 304 + v];
-      });
-      buildCurvedDeck(pts, RAMP_W, { neonCol: COL_NEON_CYAN, pierSpacing: 42, lampSpacing: 46, skipEndPiers: 22, skipBarriersAtEnds: true });
-      interchangeRamps.push({ name: 'sky_flyover', pts, cars: 6, isHeadlight: true });
-    }
-
-    // 3) Rampa Conectora Norte-Exterior (Cuadrante I: Nivel 1 → Nivel 2, y = 18 → 29 m, R = 74.5 m)
+    // 2) Rampa Conectora Norte-Exterior (Cuadrante I: Nivel 1 → Nivel 2, y = 18 → 29 m, R = 74.5 m)
     {
       const uv = [];
       const steps = 16;
@@ -558,32 +468,6 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
       const pts = localUVToWorld3D(sx, uv, f => L1_Y + (L2_Y - L1_Y) * smoothstep(f));
       buildCurvedDeck(pts, RAMP_W, { neonCol: COL_NEON_AMBER, pierSpacing: 40, lampSpacing: 44, skipEndPiers: 20, skipBarriersAtEnds: true });
       interchangeRamps.push({ name: 'conn_ne', pts, cars: 3, isHeadlight: sx < 0 });
-    }
-
-    // 4) Rampa de Enlace al Skyway Exterior (Nivel 2 → Skyway Norte, y = 29 → 40 m, arco R = 76 m)
-    {
-      const s1 = [];
-      for (let i = 0; i < 14; i++) {
-        const ang = (i / 14) * (Math.PI * 0.5);
-        s1.push([172 - 76 * Math.sin(ang), 79.5 - 76 * Math.cos(ang)]);
-      }
-      const s2 = sampleCubic2D([96, 79.5], [96, 130], [74, 157.2], [28, 157.2], 14, true);
-      const pts = localUVToWorld3D(sx, [...s1, ...s2], f => L2_Y + (L3_Y - L2_Y) * smoothstep(f));
-      buildCurvedDeck(pts, RAMP_W, { neonCol: COL_NEON_CYAN, pierSpacing: 44, lampSpacing: 48, skipEndPiers: 22, skipBarriersAtEnds: true });
-      interchangeRamps.push({ name: 'skyway_conn', pts, cars: 4, isHeadlight: false });
-    }
-
-    // 5) Rampa Conectora Norte-Interior (Cuadrante II: Nivel 1 → Nivel 2, y = 18 → 29 m, R = 68.5 m)
-    {
-      const uv = [];
-      const steps = 16;
-      for (let i = 0; i <= steps; i++) {
-        const ang = (i / steps) * (Math.PI * 0.5);
-        uv.push([-72 + 68.5 * Math.cos(ang), 72 - 68.5 * Math.sin(ang)]);
-      }
-      const pts = localUVToWorld3D(sx, uv, f => L1_Y + (L2_Y - L1_Y) * smoothstep(f));
-      buildCurvedDeck(pts, RAMP_W, { neonCol: COL_NEON_AMBER, pierSpacing: 38, lampSpacing: 44, skipEndPiers: 18, skipBarriersAtEnds: true });
-      interchangeRamps.push({ name: 'conn_ni', pts, cars: 2, isHeadlight: sx > 0 });
     }
   }
 
@@ -853,7 +737,9 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
   // =========================================================================
   // MALLAS ESTÁTICAS: cajas instanciadas por zona (boxes.js)
   // =========================================================================
-  const buildInstancedStatic = (parts, material) => {
+  const outNorth = e => { const m = Math.max(e.sx, e.sz) > 45 && e.sy > 15 ? 80 : 0; return !((Math.abs(e.x) < DECK.x1 + m && e.z > WORLD - m && e.z < NORTH_LIMIT + m) || (m && Math.abs(e.x) < 560 && e.z > 880 && e.z < NORTH_LIMIT + m)); };   // dentro del nudo y del aeropuerto, nada
+  const buildInstancedStatic = (all, material) => {
+    const parts = all.filter(outNorth);
     const g = new THREE.Group(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
     g.userData.dyn = true; g.userData.noMini = true;
     g.add(...instancedZones(parts.length, (k, M, C) => { const e = parts[k]; M.compose(p.set(e.x, e.y, e.z), q.set(e.qx, e.qy, e.qz, e.qw), s.set(e.sx, e.sy, e.sz)); C.setHex(e.col); }, BOX, material));
@@ -974,31 +860,20 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
   addTwoWaySplineTraffic(l1EastPts, { countPerLane: 16, laneOff: 3.4 });
 
   // Nivel 2: Autopista Norte E-O (z = +304, y = 29 m) — 44 vehículos
-  addTwoWaySplineTraffic(l2NorthPts, { countPerLane: 22, laneOff: 3.4 });
+  const l2First = trafficCars.length;
+  addTwoWaySplineTraffic(l2NorthPts, { countPerLane: 22, laneOff: -3.4 });   // signo contrario: por la derecha, como en la ciudad
+  const deckCars = trafficCars.slice(l2First);   // cruzan el tablero jugable: city-link.js les pone colisión y los frena detrás del coche
 
-  // Nivel 3: Skyway Exterior Norte (z = +464, y = 40..46 m) — 32 vehículos
-  addTwoWaySplineTraffic(l3NorthPts, { countPerLane: 16, laneOff: 2.8, speedMin: 28, speedMax: 40 });
+  // Skyways Exteriores Oeste & Este — 14 + 14 = 28 vehículos
+  for (const side of outerSkywaySidePts) addTwoWaySplineTraffic(side.pts, { countPerLane: 7, laneOff: 2.8, speedMin: 26, speedMax: 36 });
 
-  // Skyways Exteriores Oeste & Este con subida y curva 90° (y = 20 → 40 m, carril interior sur empalmando con z = 461.2) — 14 + 14 = 28 vehículos
-  for (const side of outerSkywaySidePts) {
-    // Flujo expreso continuo por el carril sur (laneOff = -2.8 en ambos sentidos mantiene z = 461.2 sin cruzar mediana)
-    addSplineTraffic(side.pts, {
-      count: 14,
-      laneOff: -2.8,
-      reverse: side.sx > 0,
-      isHeadlight: side.sx < 0,
-      speedMin: 26,
-      speedMax: 36,
-    });
-  }
-
-  // 10 Rampas curvas multinivel en los dos intercambiadores Chongqing — 36 vehículos
+  // Rampas curvas de los dos intercambiadores Chongqing
   for (const r of interchangeRamps) {
     addSplineTraffic(r.pts, {
       count: r.cars,
       laneOff: 0,
       reverse: false,
-      isHeadlight: r.name === 'sky_flyover' ? 'mix' : r.isHeadlight,
+      isHeadlight: r.isHeadlight,
       speedMin: 22,
       speedMax: 30,
     });
@@ -1171,6 +1046,7 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
       const cx = seg.ax + seg.dx * t;
       const cyBase = seg.ay + seg.dy * t;
       const cz = seg.az + seg.dz * t;
+      c.x = cx; c.y = cyBase; c.z = cz;
       _Q.slerpQuaternions(seg.q0, seg.q1, t);
       _FWD.set(0, 0, 1).applyQuaternion(_Q);
       _UPV.set(0, 1, 0).applyQuaternion(_Q);
@@ -1252,7 +1128,7 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
     if (step > 0) {
       for (let i = 0; i < trafficCars.length; i++) {
         const c = trafficCars[i];
-        c.u += c.speed * step;
+        c.u += c.speed * step * (c.brake ?? 1);
         if (c.u >= 1) c.u -= Math.floor(c.u);
       }
       for (let s = 0; s < SHIP_SPECS.length; s++) {
@@ -1291,5 +1167,5 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
   syncTraffic();
   syncShips(0, true);
 
-  return { group, skyBeacons, update, setNight };
+  return { group, skyBeacons, update, setNight, deckCars };
 }

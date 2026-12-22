@@ -1,22 +1,23 @@
 // Drift Flip · minimapa: foto aérea real del mundo 3D (render ortográfico desde arriba, horneado una vez por mapa a 2 px/m)
 // que se recorta girado bajo el coche; encima van la pieza siguiente, letras, objetivos y el coche (game.js drawMini).
+import { NORTH_LIMIT } from './city.js';
 import * as THREE from 'three';
 
 const PPM = 2;
 
 export function createMinimap(D) {
-  // D: { gl, scene, car, S, boxes, AIR, pieces() }
+  // D: { gl, scene, car, S, boxes, pieces() }
   let bk = null, bkKey = '';
   const bounds = () => {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (const b of D.boxes) { if (b.dyn || b.hw > 400) continue; x0 = Math.min(x0, b.x - b.hw); x1 = Math.max(x1, b.x + b.hw); z0 = Math.min(z0, b.z - b.hd); z1 = Math.max(z1, b.z + b.hd); }
     for (const p of D.pieces()) { x0 = Math.min(x0, p.cx - 60); x1 = Math.max(x1, p.cx + 60); z0 = Math.min(z0, p.cz - 60); z1 = Math.max(z1, p.cz + 60); }
-    x0 = Math.max(x0, -700); x1 = Math.min(x1, 700); z0 = Math.max(z0, -800); z1 = Math.min(z1, 700);
+    x0 = Math.max(x0, -700); x1 = Math.min(x1, 700); z0 = Math.max(z0, -800); z1 = NORTH_LIMIT;
     return { x0: x0 - 40, z0: z0 - 40, W: Math.ceil((x1 - x0 + 80) * PPM), H: Math.ceil((z1 - z0 + 80) * PPM) };
   };
 
   function bakePhoto(B) {   // render ortográfico desde arriba, siempre con luz diurna limpia y sin niebla ni coche
-    const { gl, scene, car } = D, W = Math.min(B.W, 2048), H = Math.min(B.H, 2048), sx = W / B.W, sz = H / B.H;
+    const { gl, scene, car } = D, W = Math.min(B.W, 2048), H = Math.min(B.H, gl.capabilities.maxTextureSize, 4096), sx = W / B.W, sz = H / B.H;
     const wW = B.W / PPM, wH = B.H / PPM, cx = B.x0 + wW / 2, cz = B.z0 + wH / 2;
     const cam = new THREE.OrthographicCamera(-wW / 2, wW / 2, wH / 2, -wH / 2, 1, 2000); cam.position.set(cx, 900, cz); cam.up.set(0, 0, -1); cam.lookAt(cx, 0, cz);
     const rt = new THREE.WebGLRenderTarget(W, H), px = new Uint8Array(W * H * 4), prev = gl.getRenderTarget(), fn = scene.fog && scene.fog.near, ff = scene.fog && scene.fog.far, cv = car.visible;
@@ -34,7 +35,7 @@ export function createMinimap(D) {
   }
 
   function photo() {   // la foto aérea horneada (se rehace al cambiar de mapa); la usa también el mapa completo (Tab)
-    const key = (D.AIR.on ? 'a' : 'c') + D.pieces().length;
+    const key = 'c' + D.pieces().length;
     if (key !== bkKey) { const B = bounds(); bk = { B, c: bakePhoto(B) }; bkKey = key; }
     return bk;
   }

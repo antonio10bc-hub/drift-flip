@@ -12,7 +12,7 @@ La idea de fondo: **el coche es un skate y la ciudad es un skatepark.** Cada cos
 2. **El margen de 14 m del borde de cada celda siempre es calle** (solo suelo). Entre dos piezas quedan 28 m de calle. Nada de una pieza invade la calle. La única excepción es lo que va **por encima** (cables entre barcos, la barra infinita, el monorraíl o el dirigible) o una **anomalía declarada** (el canal del puerto). Las excepciones se declaran como zona reservada (`RES`) para que las calles no pongan nada encima, o se construyen **al final de la ciudad** (`towMod.late()` en [src/city-towers.js](src/city-towers.js), después de calles, mobiliario y sky-rails), que ya no mueve nada: así van las pasarelas rojas sobre la calle del barrio chino y la ruta de jardín de la urbanización.
 3. **Marco local fijo:** se entra por z = −32 avanzando hacia +z. Las rectas (`t: 'S'`) salen por z = +32 y los giros (`t: 'T'`) por x = +32. La pieza se diseña una vez y el sistema la gira y la refleja.
 4. **Escala:** las piezas genéricas se dibujan a K = 0,75 con un pequeño desplazamiento al azar para que no parezcan calcadas. Las piezas medidas a mano (puerto, fábrica, half pipe, tejado) van a K = 1 y sin desplazamiento. Las alturas nunca se escalan.
-5. **Un mapa mide 7×7 celdas** con límite de muro holográfico (solo se ve al acercarse). Más allá de la última fila puede haber mar (al caer, vuelves donde lo dejaste).
+5. **Un mapa mide 7×7 celdas** con límite de muro holográfico (solo se ve al acercarse). El mundo son dos mapas unidos por una fila de celdas: la ciudad, el nudo y, al norte, el aeropuerto (§12.1). Más allá de la última fila puede haber mar (al caer, vuelves donde lo dejaste).
 
 ## 2. Zonas: cada una con su identidad
 
@@ -77,7 +77,7 @@ Esta es la regla que más se ha repetido en los cambios por zonas.
 5. **Final limpio siempre.** Toda barra o rampa acaba con sitio para caer y corregir: delante de la salida, entre 14 m (despacio) y 26 m (rápido) sin muros. Si sube a un edificio, arriba hay salida: salto, bajada u otra barra; nunca su fachada. Caerse a mitad deja el coche rodando y cerca de otra entrada.
    - [src/flow.js](src/flow.js) desvía al construir la ciudad los últimos metros de las barras cuya salida da a un muro. Es una red de seguridad: lo primero es colocar bien la pieza. Una barra que deba quedarse recta lleva `.straight = true`.
    - Los pasos entre celdas prefieren el sitio con 14 m libres detrás (`clearFirst`), y si de una celda suelta se sale contra una torre, no se pone nada.
-   - **Se comprueba solo**: `?autotest=ciudad` ([src/flow-test.js](src/flow-test.js)) lanza un coche por cada barra y rampa a varias velocidades y lista los choques (`[FLUJO]`; `fallos` en el sentido de la marcha, `contramarcha` al revés). Hoy da 0 y 26: ningún cambio del mapa debe subirlos. Se mide sobre el build (`vite preview`), no con `npm run dev`: el minificador quita llamadas a `Math.random` sin usar y el mapa de desarrollo no es idéntico al publicado.
+   - **Se comprueba solo**: `?autotest=ciudad` ([src/flow-test.js](src/flow-test.js)) lanza un coche por cada barra y rampa a varias velocidades y lista los choques (`[FLUJO]`; `fallos` en el sentido de la marcha, `contramarcha` al revés). Hoy la ciudad y el nudo dan 0 y 32: ningún cambio del mapa debe subirlos. El aeropuerto se cuenta aparte (`aeropuerto`): da 25 y 19 en piezas anteriores a esta prueba, pendientes de repaso; tampoco deben subir. Se mide sobre el build (`vite preview`), no con `npm run dev`: el minificador quita llamadas a `Math.random` sin usar y el mapa de desarrollo no es idéntico al publicado.
    - **Lo que no arregla `flow.js` se corrige a mano** en [src/flow-fixes.js](src/flow-fixes.js): una tabla con el giro, los metros o el trazado mínimos de cada rampa o barra. Se aplica con la ciudad ya colocada, así no cambia ninguna otra pieza, y los carteles congelados siguen a su rampa.
 
 ## 5. Calles: nunca suelo muerto
@@ -108,7 +108,7 @@ Gran parte de los cambios de la v=54 a la v=63 fueron **quitar**: postes que for
 
 1. **Barras amarillas y solo con curvas amplias.** Altura normal entre 1 y 1,7 m. Cada barra tiene una forma clara de subir: una rampa alineada o un salto que cae en ella. Ir rápido y alineado hacia una barra te sube sola (auto-enganche).
 2. **Toda cara vertical de 2,5 m o más es de wallride** (en el aire): bases de edificios, muros de contenedores, chimeneas, laterales de plataformas y cajas, y la trasera y los laterales de rampas y cuartos de tubo (`WALL_MIN` en `game.js`). En las bajas el coche sube solo hasta cerca del borde. Una pared de giro (roja y blanca, con flechas amarillas) te gira 90° hacia donde sigue la pieza.
-3. **El borde de la ciudad es una pared de wallride** (norte, este y oeste; el sur es el muelle): roja y blanca, de 5 m, con esquinas redondeadas que se recorren de un lado a otro. Como en las curvas de los circuitos, se entra rodando junto a ella con velocidad, sin saltar. Va por fuera de la cuadrícula (la franja de 6 m junto al límite), así que no toca piezas ni calles.
+3. **El borde del mapa es una pared de wallride** (este y oeste de punta a punta y norte, detrás de la pista; el sur es el muelle; a la altura de la pista se abre para el avión): roja y blanca, de 5 m, con esquinas redondeadas que se recorren de un lado a otro. Como en las curvas de los circuitos, se entra rodando junto a ella con velocidad, sin saltar. Va por fuera de la cuadrícula (la franja de 6 m junto al límite), así que no toca piezas ni calles.
 4. **Lo que se alcanza se puede pisar:** si se llega a la parte de arriba de un muro, se puede caer encima (`top`) y sigue siendo pared de wallride. Nada de superficies trampa.
 5. **El código de color también es un idioma:**
    - amarillo con brillo, visible a través de la niebla: se usa (labios de rampa, barras, bordes de plataforma);
@@ -145,7 +145,11 @@ Gran parte de los cambios de la v=54 a la v=63 fueron **quitar**: postes que for
 
 ## 12. Varios mapas
 
-1. **Cada mapa es una escena aparte** (como CIRCUITOS): su propio módulo (`src/city.js`, `src/airport.js`), sus listas de cajas, rampas y barras, sus piezas, zonas y circuitos. Al cambiar de mapa se intercambia todo eso con `swapSets` y la navegación con `useNav`; nada de un mapa existe en el otro.
+1. **Un solo mundo, módulos aparte:** la ciudad (`src/city.js`), el nudo (`src/city-link.js`) y el aeropuerto (`src/airport.js`, girado 180° para entrar por llegadas y dejar la pista al fondo) se recorren sin cambiar de escena. Los circuitos sí son escenas aparte.
+   - El norte se diseña en coordenadas propias y `relocate` lo lleva a su sitio al final. Se monta con las listas vacías (`swapSets`), y sus cajas, rampas, barras, piezas y zonas se suman a las de la ciudad con todo ya colocado: así no mueve nada de lo que había.
+   - **Entre dos mapas va una fila de celdas con las dos cosas a la vez:** una conexión rápida por arriba y un barrio jugable por debajo. Nunca terreno vacío.
+   - **El nudo:** la autopista E-O a 18 m (z = 284) lleva tráfico con colisión, que frena detrás de ti. Se sube por seis rampas y por el parking en espiral, y dos ramales (x = ±40) bajan a la cubierta de la terminal. El tren colgante (x = 52) es una barra de la ciudad a la terminal. Los pilares nunca van en la boca ni en el centro de una calle.
+   - **El decorado del horizonte se abre al norte:** los edificios bajan de altura hacia el aeropuerto y no hay montes en el pasillo aéreo de la pista.
 2. **Todas las reglas de este documento valen para cada mapa:** cuadrícula de 7×7 con margen de calle, zonas con su mecánica estrella, circuitos de entrada a salida, enlaces alineados, barras dobles en las calles sin paso y una locura.
 3. **Las calles cambian de piel, no de función:** en la ciudad son calles con tráfico; en el aeropuerto, calles de rodaje con su línea amarilla y luces azules. Las barras y enlaces siguen las mismas reglas, salvo que en el aeropuerto un tercio de los tramos sueltos se deja vacío: son pistas para correr y derrapar.
 4. **Lo que está fuera de la cuadrícula se declara:** el mar del puerto, la pista de despegue del aeropuerto, la cubierta de la terminal y sus rampas (van por encima de las calles) y la plataforma (explanada sin calles por dentro).
@@ -181,7 +185,7 @@ Aprendido del aeropuerto v=64, que se sentía plano y lleno.
 
 ## 16. Circuitos del mundo
 
-El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js](src/circuits.js), motor común en [src/race.js](src/race.js)). El aeropuerto queda guardado en el código, pero ya no sale en el menú, y el circuito urbano se ha quitado.
+El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js](src/circuits.js), motor común en [src/race.js](src/race.js)). El aeropuerto no sale en el menú porque es el norte de la CIUDAD, y el circuito urbano se ha quitado.
 
 1. **Un circuito es un trazado cerrado**, definido por esquinas `[x, z, radio, altura]` en orden de marcha. Una esquina alineada con sus vecinas es un punto de paso y solo sirve para dar altura (la escalinata de la pirámide, el tablero del puente). Todo cabe en ±250 m.
 2. **Carrera de 3 vueltas contra 4 rivales**, con salida en parrilla y semáforo, puesto en directo, récord de tiempo total y de vuelta y medalla por circuito (§18.12). P vuelve a empezar la carrera y O vuelve a la pista. **El cronómetro cuenta tiempo real**: la cámara lenta de un choque se ve, pero no regala décimas.
@@ -346,7 +350,7 @@ Lo que cuesta no es lo grande que es el mapa, sino lo que se dibuja en cada foto
 4. **Dos caras de distinto color nunca comparten plano.** El lote separa solas las que coinciden (unos 3 cm), pero no arregla dos adornos del mismo tamaño en el mismo sitio. Las capas de suelo de hasta 7 cm se pintan en orden, de la más baja a la más alta.
 5. **Todo detalle nuevo baja con la calidad.** `RND.quality.level` vale 0 (completo), 1 (medio) o 2 (bajo); se prueba con `?calidad=0`, `1` o `2`. Nada que afecte a la conducción depende de ese nivel.
 6. **Presupuesto por vista, a calidad alta:** hasta unas 700 llamadas de dibujo y 1,5 millones de triángulos en la peor vista de la ciudad.
-7. **Los mapas grandes se cargan al entrar** (`import()` en `src/modes.js`) y sueltan su memoria al salir.
+7. **Los mapas grandes van en su propio trozo** (`import()`): el aeropuerto se baja mientras se monta la ciudad y se añade al final del arranque. Los carteles, pórticos y conos van en grupos por zonas que se ocultan de lejos (`AIR.cull`).
 8. **El arranque se mide.** Atributos de vértice de 4 en 4 bytes (nunca 3 sueltos) y consultas de choque con la rejilla (`GB`, `GS`) también al montar el mapa. Si `scripts/check.sh` tarda bastante más que antes en `smoke`, el cambio ha metido un atasco.
 9. **Mientras carga se ve la pantalla de carga, nunca el juego a medias** (`#load` en `index.html`, [src/loading.js](src/loading.js)): el coche del centro cambia sin parar sobre el logo gigante y la barra avanza de izquierda a derecha. Es HTML y CSS puro, para que se mueva aunque el hilo principal esté ocupado. Lo que monte el arranque va entre los `await stage(…)` de `game.js`, y lo pesado que no necesite Three.js, en un worker (como el globo del menú, `src/globe-worker.js`).
 

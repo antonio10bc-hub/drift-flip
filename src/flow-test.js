@@ -1,7 +1,10 @@
 // Drift Flip · Prueba de recorridos de la ciudad (?autotest=ciudad): un coche simulado recorre cada barra en los dos sentidos y cada rampa,
 // a varias velocidades, y sigue unos segundos sin girar, girando a la izquierda y girando a la derecha. Es un fallo cuando ninguna de las tres
 // salidas evita el choque, o cuando de frente se choca en el aire y tampoco se libra por uno de los lados (DISENO.md §4.5).
-// Resultado en window.__autotest = { done, fallos, contramarcha, lista } y en la consola ([FLUJO]). Se carga aparte: no pesa en el juego.
+// El aeropuerto se cuenta aparte: sus piezas son anteriores a esta prueba y tienen pendiente su repaso.
+// Resultado en window.__autotest = { done, fallos, contramarcha, lista, aeropuerto: { fallos, contramarcha, lista } } y en la consola ([FLUJO]). Se carga aparte: no pesa en el juego.
+import { LINK_Z1 } from './city.js';
+
 const EXIT = 3;          // segundos que sigue el coche tras soltarse
 const NEAR = 22;         // m rodados tras aterrizar que hacen falta para que un choque ya sea cosa del jugador
 const LOST = 5;          // m/s perdidos en un fotograma: eso es un choque
@@ -98,9 +101,11 @@ export function createFlowTest({ K, getS, step, clearHitstop, placeAt, railAt, r
         const { value, done } = it.next();
         if (value) { const k = [value.tipo, value.desde, value.hasta, value.marcha].join('|'); if (!found.has(k)) found.set(k, value); }
         if (!done) continue;
-        it = null; const all = [...found.values()], lista = all.filter(f => f.marcha);
+        it = null;
+        const count = q => { const lista = q.filter(f => f.marcha); return { fallos: lista.length, contramarcha: q.length - lista.length, lista, reves: q.filter(f => !f.marcha) }; };
+        const all = [...found.values()], air = f => +f.desde.split(',')[1] > LINK_Z1, { lista, ...sum } = count(all.filter(f => !air(f)));
         for (const f of lista) console.log('[FLUJO]', JSON.stringify(f));
-        window.__autotest = { done: true, fallos: lista.length, contramarcha: all.length - lista.length, lista };
+        window.__autotest = { done: true, ...sum, lista, aeropuerto: count(all.filter(air)) };
         return;
       }
     },

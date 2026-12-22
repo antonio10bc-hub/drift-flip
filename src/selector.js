@@ -14,7 +14,7 @@ const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = 
 const east = I => ((I.lon + 40) % 360 + 360) % 360;
 export const ISLANDS = [
   { id: 'ciudad', lat: 30, lon: -40, name: 'CIUDAD', kana: 'シティ', play: true, pos: [-40, 0, 0], w: 50, d: 44,
-    desc: 'LA CIUDAD-SKATEPARK: PARQUE, RASCACIELOS, BARRIO HONGYADONG, JARDÍN, POLÍGONO Y PUERTO. BARRA INFINITA, MONORRAÍL, GRÚA IMÁN, BALLENA, GRAN BICHO Y DRONES.', stats: '54 PIEZAS · 4 ZONAS' },
+    desc: 'LA CIUDAD-SKATEPARK: PARQUE, RASCACIELOS, BARRIO HONGYADONG, JARDÍN, POLÍGONO Y PUERTO. BARRA INFINITA, MONORRAÍL, GRÚA IMÁN, BALLENA, GRAN BICHO Y DRONES. AL NORTE, POR EL NUDO DE AUTOPISTA, EL AEROPUERTO.', stats: '110 PIEZAS · 10 ZONAS' },
   ...CIRCUITS.map(c => ({ id: c.id, lat: c.lat, lon: c.lon, name: c.name, kana: c.kana, play: true, w: 34, d: 34, circuit: true,
     desc: c.desc, stats: (TRACK[c.id].L / 1000).toFixed(1).replace('.', ',') + ' KM · 3 VUELTAS · 4 RIVALES' })).sort((a, b) => east(a) - east(b) || b.lat - a.lat),
 ];
