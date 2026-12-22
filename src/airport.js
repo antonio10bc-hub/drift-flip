@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { CELL, IN } from './city.js';
 import { Batch, makeBrkApi, makeMoverRail } from './map-kit.js';
 import { buildLink } from './city-link.js';
+import { fixRamps, AIR_RAMPS } from './flow-fixes.js';
 
 const TAU = Math.PI * 2, rnd = (a = 0, b = 1) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const INK = 0x0f0f1b, YEL = 0xf2c230, WHITE = 0xf0f2f4;
@@ -84,9 +85,10 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   // rampa: se dibuja desde su base b; con hang > 0 es una rampa colgada (solo una losa de ese grosor: por debajo se pasa)
   function ramp(x, z, yaw, w, L, H, b = 0, cols = [0xa8a8b2, 0xb4b4be], lip = true, hang = 0) {
     const [X, Z] = W(x, z), Y = WY(yaw); const s = { k: 'k', x: X, z: Z, yaw: Y, w, L, H, b, end: L, s: Math.sin(Y), c: Math.cos(Y) }; if (hang) s.hang = true; surfs.push(s);
-    const n = Math.max(8, Math.round(L / 1.3));
+    const n = Math.max(8, Math.round(L / 1.3)), b0 = B.b.length, g0 = B.g.length;
     for (let i = 0; i < n; i++) { const h = b + (i + .6) / n * H, u = (i + .5) * L / n, y0 = hang ? Math.max(0, h - hang) : b; B.box(w, h - y0, L / n, cols[i % cols.length], X + s.s * u, y0 + (h - y0) / 2, Z + s.c * u, Y); }
     if (lip) B.box(w + .2, .22, .3, YEL, X + s.s * (L - .15), b + H, Z + s.c * (L - .15), Y, false, true);
+    s.parts = [b0, B.b.length, g0, B.g.length];   // para fixRamps
     return s;
   }
   const qpH = (R, u) => R - Math.sqrt(R * R - u * u);
@@ -681,6 +683,7 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   relocate({ B, BR, list, cones, anchors, pieces, spawn, boxes, surfs, rails });
   // EL NUDO (src/city-link.js): se construye con este mismo kit, ya en coordenadas del mundo, y va en los mismos lotes
   buildLink({ B, seedAt, setT, W, WY, solid, deco, paint, ramp, qp, rail, platform, suitcases, cart, stanchions, palm, drums, pallets, cone, arrow, screen, car, taxi, bus, boxes, surfs, rails, pieces, anchors });
+  fixRamps(surfs, B, AIR_RAMPS);   // salidas corregidas a mano (src/flow-fixes.js)
 
   for (const m of B.statMeshes(M)) world.add(m);
   const brkApi = makeBrkApi(BR, list, M, world);

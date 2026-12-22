@@ -2,7 +2,7 @@
 // Se aplican con la ciudad ya colocada, para que ninguna otra pieza cambie de sitio: cada arreglo es el mínimo que pasa ?autotest=ciudad.
 // Ojo: el mapa de `npm run dev` no es idéntico al publicado (el minificador quita llamadas a Math.random que no se usan), así que esto se ajusta
 // y se comprueba siempre sobre el build (`vite preview`). Las piezas se buscan por su posición original; si alguna no aparece se avisa en la consola.
-const RAMPS = [   // [x, z, giro en radianes, metros hacia delante (negativo: hacia atrás)]
+const RAMPS = [   // [x, z, giro en radianes, metros hacia delante (negativo: hacia atrás), metros de lado]
   [-63.111, 159.171, 0, -4],
   [-238.697, 65.852, 0, -4],
   [-245.765, 212, -.14, 0],
@@ -22,15 +22,30 @@ const RAILS = [   // [x0, z0, x1, z1 (extremos), { cut: metros que se quitan al 
   [-76, 149, -85, 162, { pts: [[-76.24, 148.67, 2.52], [-78.86, 148.97, 3.5], [-81.56, 150.17, 3.5], [-83.51, 152.42, 3.5], [-83.77, 153.27, 3.33], [-84.77, 157.65, 1.73], [-85.2, 162.13, .12]] }],
 ];
 
+// El aeropuerto (coordenadas del mapa, ya girado): mismo formato
+export const AIR_RAMPS = [
+  [-240, 502, 0, 5], [-240, 822, 0, 5], [-160, 618, 0, 5],   // contenedores: la bajada va pegada a la pila (el hueco de 5 m daba contra su canto)
+  [-88, 505.5, 0, 0, 2], [-88, 489.5, 0, 0, 2], [-88, 473.5, 0, 0, 2],   // taxis del bordillo: se salta por un lado y se cae junto a la fila, no contra el siguiente
+  [-18, 720, 0, 2], [-28, 720, 0, -2], [-52, 720, 0, 6], [-19, 553, .14, 0], [-56, 560, .28, -2],   // vestíbulo de la terminal
+  [-27, 385, .14, 0], [-18, 458, -.14, 0], [72.5, 480, .14, 0],   // taxis, coches de alquiler y techo del autobús
+  [214, 394, .14, 0], [166, 532, .14, 0], [-52, 794, .14, 0], [-213, 391, -.28, 0],
+];
+export const AIR_RAILS = [
+  [69, 638.4, 69, 616, { cut: 4 }],
+  [107, 405, 133, 405, { cut: 4 }],
+  [206.5, 882.9, 193.5, 882.9, { cut: 2 }],
+  [-220, 384.4, -254, 384.4, { cut: 12 }],   // suelta sobre el andén, no contra su canto
+];
+
 const moved = [];   // rampas movidas, para llevar detrás lo que va con ellas
 
 // batch: lote de la ciudad; cada rampa guarda en `parts` qué cajas del lote son suyas: [desde, hasta, desdeBrillo, hastaBrillo]
-export function fixRamps(surfs, batch) {
-  for (const [x, z, turn, ahead] of RAMPS) {
+export function fixRamps(surfs, batch, list = RAMPS) {
+  for (const [x, z, turn, ahead, side = 0] of list) {
     const s = surfs.find(s => s.parts && Math.hypot(s.x - x, s.z - z) < .1);
     if (!s) { console.warn('[flow-fixes] no está la rampa', x, z); continue; }
     const X = s.x, Z = s.z, c = Math.cos(turn), n = Math.sin(turn);
-    s.x += s.s * ahead; s.z += s.c * ahead; s.yaw += turn; s.s = Math.sin(s.yaw); s.c = Math.cos(s.yaw);
+    s.x += s.s * ahead + s.c * side; s.z += s.c * ahead - s.s * side; s.yaw += turn; s.s = Math.sin(s.yaw); s.c = Math.cos(s.yaw);
     moved.push({ X, Z, turn, s, c, n });
     const move = e => { const dx = e[4] - X, dz = e[6] - Z; e[4] = s.x + dx * c + dz * n; e[6] = s.z + dz * c - dx * n; e[7] += turn; };
     const [b0, b1, g0, g1] = s.parts;
@@ -47,8 +62,8 @@ export function followRamp(p) {
   return p;
 }
 
-export function fixRails(rails, railGeo) {
-  for (const [x0, z0, x1, z1, fix] of RAILS) {
+export function fixRails(rails, railGeo, list = RAILS) {
+  for (const [x0, z0, x1, z1, fix] of list) {
     const r = rails.find(r => { const a = r.segs[0], e = r.segs.at(-1); return !r.moving && Math.hypot(a.ax - x0, a.az - z0) < 1 && Math.hypot(e.ax + e.dx * e.len - x1, e.az + e.dz * e.len - z1) < 1; });
     if (!r) { console.warn('[flow-fixes] no está la barra', x0, z0, x1, z1); continue; }
     let pts = fix.pts;

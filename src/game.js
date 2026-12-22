@@ -18,7 +18,7 @@ import { makeLocuras2 } from './locuras2.js';
 import { Grid, Ring, boxAABB, surfAABB, railAABB, brkAABB } from './grid.js';
 import { SEEDS, FIX } from './fixed.js';
 import { flowRails } from './flow.js';
-import { fixRails, followRamp } from './flow-fixes.js';
+import { fixRails, followRamp, AIR_RAILS } from './flow-fixes.js';
 import { createRender, INK, RAIL } from './render.js';
 import { createTrails, TRAIL_FX } from './trails.js';
 import { createParticles, SMOKE_COLS as smokeCols } from './particles.js';
@@ -3065,6 +3065,7 @@ function airSigns(A) {
   const A = AIR.A = buildAirport({ world: airGroup, boxes, surfs, rails, grad, railPath, arcPts, seedAt });
   for (const b of boxes) if (b.z > LINK_Z0) b.st = 1;
   for (const [x, z] of A.cones) cone(x, z);
+  fixRails(rails, railGeo, AIR_RAILS);
   buildRails();
   AIR.signs = airSigns(A);
   seedAt('a:jumbo'); AIR.J = makeJumbo({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, addCombo, showTrick, pop, sfx: (...a) => AU.sfx(...a), spawn, V, zc: AIR_ZC, S: () => S });

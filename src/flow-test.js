@@ -1,7 +1,7 @@
 // Drift Flip · Prueba de recorridos de la ciudad (?autotest=ciudad): un coche simulado recorre cada barra en los dos sentidos y cada rampa,
 // a varias velocidades, y sigue unos segundos sin girar, girando a la izquierda y girando a la derecha. Es un fallo cuando ninguna de las tres
 // salidas evita el choque, o cuando de frente se choca en el aire y tampoco se libra por uno de los lados (DISENO.md §4.5).
-// El aeropuerto se cuenta aparte: sus piezas son anteriores a esta prueba y tienen pendiente su repaso.
+// El aeropuerto se cuenta aparte, para ver de un vistazo a qué mitad del mapa pertenece un fallo.
 // Resultado en window.__autotest = { done, fallos, contramarcha, lista, aeropuerto: { fallos, contramarcha, lista } } y en la consola ([FLUJO]). Se carga aparte: no pesa en el juego.
 import { LINK_Z1 } from './city.js';
 
