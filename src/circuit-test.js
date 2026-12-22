@@ -4,7 +4,7 @@
 // Resultado en window.__autotest = { done, fallos, zonas: { terminal: { ok, tiempo, reintentos, malas, justas } } } y en la consola ([CIRCUITO]).
 const V = 21, LANES = [0, 4.5, -4.5, 9, -9], STUCK = 3;
 
-export function createCircuitTest({ K, getS, step, clearHitstop, placeAt, NAV, reindex, boxes }) {
+export function createCircuitTest({ K, getS, step, clearHitstop, placeAt, NAV, reindex, boxes, surfs, rails }) {
   const keys = () => { for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space']) K[k] = false; };
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   // trazada de una pieza: recta o cuarto de vuelta de 32 m, a `lane` metros del eje
@@ -45,7 +45,8 @@ export function createCircuitTest({ K, getS, step, clearHitstop, placeAt, NAV, r
   let it = null; const zonas = {};
   return {
     begin() {
-      for (const b of boxes) if (b.dyn) b.off = true; reindex();
+      for (const list of [boxes, surfs, rails]) for (let i = list.length - 1; i >= 0; i--) if (list[i].dyn || list[i].moving) list.splice(i, 1);   // lo que se mueve no cuenta
+      reindex();
       const only = /[?&]zona=(\w+)/.exec(location.search)?.[1], zs = NAV.zones.filter(z => !only || z === only);
 it = (function* () { for (const z of zs) { zonas[z] = yield* zone(z); console.log('[CIRCUITO]', z, JSON.stringify(zonas[z])); } })();
     },

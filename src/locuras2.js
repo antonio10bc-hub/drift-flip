@@ -1,6 +1,7 @@
 // Drift Flip · LOCURAS 2: puente levadizo del puerto, ballena, dirigible, monorraíl, torre giratoria, barrio pinball y ascensor imán Apex.
 // city.js reserva el sitio (anclas, cajas, vía del tren, canal); aquí se monta lo que se mueve y su lógica.
 // Barras móviles: se definen en el marco local del objeto ([x, y, z], z hacia delante) y cada frame se recolocan en el mundo.
+import { rig } from './rig.js';
 import * as THREE from 'three';
 import { bake } from './bake.js';
 import { makeMoverRail } from './map-kit.js';
@@ -628,7 +629,7 @@ export function makeLocuras2(H) {
       bcn.rotation.z = ang;
       bcn.userData.dyn = true;
     }
-    bake(ringMesh, { geo: BOX });
+    bake(ringMesh, { geo: BOX }); rig([ringMesh], { margin: 3 });   // 22 mallas → 4: con la vista desde el aeropuerto salían 88 llamadas por los cuatro aros
     return { x: a.x, y: a.y, z: a.z, yaw, r, col, baseCol: new THREE.Color(col), g, ringMesh, glowM, accentM, cd: 0, hitT: 0, phase: idx * 1.3 };
   });
   function updateApexHoops(dt, live, s) {

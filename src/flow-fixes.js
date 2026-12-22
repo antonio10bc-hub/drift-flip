@@ -28,7 +28,7 @@ export const AIR_RAMPS = [
   [-88, 505.5, 0, 0, 2], [-88, 489.5, 0, 0, 2], [-88, 473.5, 0, 0, 2],   // taxis del bordillo: se salta por un lado y se cae junto a la fila, no contra el siguiente
   [-19, 713, .14, 0],   // pasillos rodantes: el salto se aparta del ventanal de las puertas de embarque
   [-27, 385, .14, 0], [-18, 458, -.14, 0], [72.5, 480, .14, 0],   // taxis, coches de alquiler y techo del autobús
-  [214, 394, .14, 0], [166, 532, .14, 0], [-52, 794, .14, 0], [-213, 391, -.28, 0],
+  [214, 394, .14, 0], [166, 532, .14, 0], [-213, 391, -.28, 0],
 ];
 export const AIR_RAILS = [
   [78.4, 709, 56, 709, { cut: 4 }],

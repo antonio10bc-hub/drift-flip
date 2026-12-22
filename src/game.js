@@ -2287,7 +2287,7 @@ function drawMini() {
   }
   const OUT = '#fff';
   for (const L of EX.letters) if (!EX.got.has(L.i)) { const [a, b] = P(L.x, L.z); if (inV(a, b, 4)) { x.fillStyle = RED; x.fillRect(a - 3, b - 3, 6, 6); x.strokeStyle = OUT; x.lineWidth = 1.5; x.strokeRect(a - 3, b - 3, 6, 6); } }
-  for (const [X, Z, c] of [...LOC.markers(), AIR.J.marker(), ...AIR.Q.markers()]) { const [a, b] = P(X, Z); if (inV(a, b)) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = OUT; x.lineWidth = 1.5; x.stroke(); } }
+  for (const [X, Z, c] of [...LOC.markers(), AIR.J.marker(), ...AIR.Q.markers(), ...AIR.C.markers()]) { const [a, b] = P(X, Z); if (inV(a, b)) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = OUT; x.lineWidth = 1.5; x.stroke(); } }
   x.beginPath(); x.moveTo(o, o - 8); x.lineTo(o + 5.5, o + 5); x.lineTo(o, o + 2); x.lineTo(o - 5.5, o + 5); x.closePath();
   x.fillStyle = '#fff'; x.fill(); x.strokeStyle = INK; x.lineWidth = 2; x.stroke();
   const z = cur ? cur.zone : areaOf(S.x, S.z);
@@ -3076,6 +3076,7 @@ function airSigns(A) {
   AIR.T = makeLinkTrain({ world: airGroup, part, glow, BOX, bake, HULL, boxes, deckCars: VISTAS.deckCars, sfx: (...a) => AU.sfx(...a), S: () => S });
   AIR.Q = AIR.mod.makeSquadron({ world: airGroup, part, glow, BOX, bake, railPath, rails, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), spawn, V, grab: grabRail, railAt, kickFx: () => { turboKick(1, 'rail'); AU.sfx('railBoost'); }, S: () => S });
   AIR.V = AIR.mod.makeTerminalLife({ world: airGroup, part, glow, BOX, bake, boxes, rails, railAt, mat, S: () => S });
+  AIR.C = AIR.mod.makeConvoys({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, sfx: (...a) => AU.sfx(...a), anchors: A.anchors, S: () => S });
   const zones = ['nudo', ...AIR_ZONES], r0 = city.r.length;
   for (const p of A.pieces) { p.r0 += r0; p.r1 += r0; }   // sus barras van detrás de las de la ciudad
   NAV.pieces.push(...A.pieces); NAV.zones.push(...zones); linkPieces(NAV.pieces, { ...CIRCUITS, ...AIR_CIRCUITS_W, nudo: LINK_CIRCUIT, spurs: { cells: [...CIRCUITS.spurs.cells, ...AIR.mod.AIR_SPURS_W.cells], to: [...CIRCUITS.spurs.to, ...AIR.mod.AIR_SPURS_W.to] } });
@@ -3484,7 +3485,7 @@ if (/[?&]autotest/.test(location.search)) { closeSel(); selFirst = false; runnin
     FT.begin(); ATS.frame = FT.frame; ATS.run = true;
   });
   else if (/autotest=circuitos/.test(location.search)) import('./circuit-test.js').then(m => {   // circuitos de zona enteros
-    const CT = m.createCircuitTest({ K, getS: () => S, step: dt => { step(dt); teleported = false; }, clearHitstop: () => { hitstop = 0; }, placeAt, NAV, reindex, boxes }); CT.begin(); ATS.frame = CT.frame; ATS.run = true;
+    const CT = m.createCircuitTest({ K, getS: () => S, step: dt => { step(dt); teleported = false; }, clearHitstop: () => { hitstop = 0; }, placeAt, NAV, reindex, boxes, surfs, rails }); CT.begin(); ATS.frame = CT.frame; ATS.run = true;
   });
   else ATS.begin();
 }
