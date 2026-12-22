@@ -1100,6 +1100,7 @@ const elSkyC = $('skyc'), elSkyOrb = $('skyOrb'), elSkyBg = $('skyBg'), elSkyHr 
 const elSkyWxR = $('skyWxR'), elSkyWxF = $('skyWxF'), elSkyWxH = $('skyWxH');
 const STATIC_T = { 'PASTEL DE MAÑANA': .11, 'NIEBLA ESPESA': .15, ACTUAL: .23, 'MEDIODÍA DURO': .38, CALIMA: .44, 'GOLDEN HOUR': .55, 'HORA AZUL': .66, 'NOCHE NEÓN': .88, 'NOCTURNO LLUVIA': .90 };
 let _skyClkKey = '';
+const dayNow = () => RND.cycle.active ? RND.cycle.time : STATIC_T[LOOKS[RND.getLook()]?.[0]];   // hora 0..1 para la música
 function updateSkyClock() {
   if (!elSkyC) return;
   const hide = _booted && (RACE.on || SEL.on);
@@ -2841,7 +2842,7 @@ function audioFrame(dt) {
     cov: sp.cov, wall: sp.wall, pass: sp.pass, surf, wet: LIGHT_C ? Math.max(LIGHT_C.wet || 0, LIGHT_C.rain || 0) : 0, hold: isRP() && !!REPLAY.state.pause, slow: RACE.slow > 0 || MSLOW.t > 0,
     rain: LIGHT_C ? (LIGHT_C.rain || 0) : 0, night: LIGHT_C ? (LIGHT_C.night ?? (LIGHT_C.win ? 1 : 0)) : 0,
     holo: md.isRace ? null : { x: holo[1], y: P.y + 2, z: holo[2], d: holo[0] },
-    ...md.audioEnv(L, S, magPos), music: !(RACE.on && RACE.cd > 0), mult: S.combo ? S.combo.mult : 0, finalLap: RACE.on && RACE.lapN === LAPS - 1 && !RACE.done };
+    ...md.audioEnv(L, S, magPos), day: dayNow(), music: !(RACE.on && RACE.cd > 0), mult: S.combo ? S.combo.mult : 0, finalLap: RACE.on && RACE.lapN === LAPS - 1 && !RACE.done };
   AU.update(dt, c, env, REPLAY.state ? REPLAY.state.t : simT);
 }
 // ================= EXTRAS: rampas hidráulicas, carteles rompibles, letras D-R-I-F-T-F-L-I-P y modo foto =================
@@ -3217,7 +3218,7 @@ SEL.card = (I, i, nope) => {
   selPrev = i;
 };
 let selPrev = 0;   // sitio anterior del globo: la muesca suena más aguda hacia delante y más grave hacia atrás
-SEL.onHover = () => AU.sfx('tick', 'hover'); SEL.onGo = () => AU.sfx('ui', 'go');
+SEL.onHover = () => AU.sfx('tick', 'hover'); SEL.onGo = () => { AU.sfx('ui', 'go'); AU.sfx('dive'); };
 const SELI = ISLANDS.map((_, k) => k);
 // el nombre y la kana del póster se encogen hasta caber en una línea (el póster se estrecha con la ventana y los nombres largos no caben)
 function fitSel() {
@@ -3378,7 +3379,7 @@ function frame(now) {
   carFx(dt);
   post.uniforms.uSea.value = cityWorld.visible && !RACE.on ? -283 : -1e6;
   RAIN.step(ph || (rp && REPLAY.state.pause) ? 0 : dt, SEL.on || !garageEl.hidden || GR.on ? 0 : LIGHT_C?.rain || 0, LIGHT_C, running ? S.y : 0, RND.quality.level);
-  if (running) audioFrame(dt); else AU.idle(dt);   // selector o pantalla de inicio: calla el mundo y suena el menú
+  if (running) audioFrame(dt); else AU.idle(dt, SEL.on ? null : { scene: RACE.on ? 'race' : 'city', id: 'race:' + RACE.id, on: !RACE.on, day: dayNow() });   // selector o pantalla de inicio: calla el mundo y suena el menú
   poolStep();
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
   { const pA = .5 + .5 * Math.sin(now * .009), pB = 1 - pA; BOOST_M_A.color.copy(_bc1).lerp(_bc2, pA); BOOST_M_B.color.copy(_bc1).lerp(_bc2, pB); }
