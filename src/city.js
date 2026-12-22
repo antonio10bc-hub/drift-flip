@@ -2,6 +2,7 @@
 // Todo el decorado estático se fusiona en pocas mallas (color por vértice) para no disparar las llamadas de dibujo.
 import * as THREE from 'three';
 import { skinMat } from './floor.js';
+import { SEA, seaMat, seaMesh } from './sea.js';
 import { Batch, makeBrkApi, createRng } from './map-kit.js';
 import { rig } from './rig.js';
 import { createPark } from './city-park.js';
@@ -1294,76 +1295,8 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   for (const [bx, bz, bc] of [[-232, -296, 0xd83a4a], [218, -296, 0x2ea86a], [-238, -358, 0x2ea86a], [224, -358, 0xd83a4a], [-40, -290, 0x2ea86a], [-24, -290, 0xd83a4a]]) {
     fx.buoys.push([bx, bz, bc]);
   }
-  const waterU = {
-    uTime: { value: 0 },
-    uDeep: { value: new THREE.Color(0x1f5f92) },
-    uMid: { value: new THREE.Color(0x2f7eb2) },
-    uLight: { value: new THREE.Color(0x52a6d4) },
-    uFoam: { value: new THREE.Color(0xdaf2ff) },
-    uFogColor: { value: new THREE.Color(0xbfe6f4) },
-    uFogNear: { value: 150 },
-    uFogFar: { value: 700 },
-    uSunDir: { value: new THREE.Vector3(-.45, .38, .8).normalize() },
-    uMoonDir: { value: new THREE.Vector3(.3, .5, -.8).normalize() },
-    uSunCol: { value: new THREE.Color(0xfff4d0) },
-    uNight: { value: 0 },
-    uCityCol: { value: new THREE.Color(0x40e0ff) },
-  };
-  const waterMat = new THREE.ShaderMaterial({
-    uniforms: waterU,
-    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-    vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform float uTime, uFogNear, uFogFar, uNight; uniform vec3 uDeep, uMid, uLight, uFoam, uFogColor, uSunDir, uMoonDir, uSunCol, uCityCol; varying vec3 vW;
-      void main(){
-        vec2 p = vW.xz * .065;
-        float w1 = sin(p.x * 1.4 + uTime * .9 + sin(p.y * 1.1 - uTime * .5) * .9);
-        float w2 = cos(p.y * 1.8 - uTime * 1.15 + sin(p.x * .9 + uTime * .4) * .7);
-        float h = (w1 + w2) * .5;
-        vec3 col = h > .42 ? uLight : h > -.22 ? uMid : uDeep;
-        // destello de crestas escalonadas estilo anime
-        float glint = step(.78, sin(p.x * 2.9 - p.y * 1.7 + uTime * 1.6) * cos(p.y * 2.3 + uTime * 1.1));
-        col = mix(col, uFoam, glint * .38);
-        // normal ondulada y destello especular de sol / luna estilo toon
-        vec3 N = normalize(vec3(cos(vW.x * .16 + uTime * 1.4) * .09 + cos(vW.z * .22 - uTime * 1.1) * .05, 1.0, sin(vW.z * .18 + uTime * 1.2) * .09));
-        vec3 V = normalize(cameraPosition - vW);
-        vec3 Hs = normalize(normalize(uSunDir) + V);
-        float specS = pow(max(dot(N, Hs), 0.0), 48.0);
-        float sunBand = step(.28, specS) * .55 + step(.62, specS) * .45;
-        float sunW = (1.0 - uNight) * smoothstep(0.02, 0.14, uSunDir.y);
-        col = mix(col, mix(uSunCol, vec3(1.0), .35), clamp(sunBand * sunW * .78, 0.0, 1.0));
-        vec3 Hm = normalize(normalize(uMoonDir) + V);
-        float specM = pow(max(dot(N, Hm), 0.0), 36.0);
-        float moonBand = step(.28, specM) * .55 + step(.62, specM) * .45;
-        float moonW = uNight * smoothstep(0.02, 0.16, uMoonDir.y);
-        col = mix(col, vec3(0.75, 0.88, 1.0), clamp(moonBand * moonW * .72, 0.0, 1.0));
-        // reflejos de neón nocturnos de Chongqing junto al puerto y canal
-        if (uNight > 0.1) {
-          float nearCity = smoothstep(-430.0, -245.0, vW.z) * smoothstep(320.0, 140.0, abs(vW.x));
-          float nightVis = smoothstep(0.1, 0.65, uNight) * nearCity;
-          if (nightVis > 0.005) {
-            float waveBreak = sin(vW.x * 0.24 + sin(vW.z * 0.15 + uTime * 2.1) * 1.6);
-            float ripple = 0.5 + 0.5 * sin(vW.z * 0.52 - uTime * 3.4 + sin(vW.x * 0.18) * 2.0);
-            float streak = smoothstep(0.32, 0.88, abs(waveBreak)) * smoothstep(0.28, 0.85, ripple);
-            float qStreak = step(0.25, streak) * 0.5 + step(0.62, streak) * 0.5;
-            float bandId = mod(floor(vW.x * 0.048 + sin(vW.z * 0.03) * 0.35), 3.0);
-            vec3 cCyan = mix(vec3(0.22, 0.88, 1.0), uCityCol, 0.45);
-            vec3 neonCol = bandId < 0.5 ? cCyan : (bandId < 1.5 ? vec3(1.0, 0.24, 0.62) : vec3(1.0, 0.78, 0.28));
-            float fres = 0.45 + 0.55 * pow(1.0 - max(V.y, 0.0), 2.0);
-            col += neonCol * qStreak * nightVis * fres * 0.48;
-          }
-        }
-        // espuma viva junto al borde del muelle (z ≈ -283)
-        float shore = abs(vW.z + 283.2);
-        float f1 = 1. - smoothstep(.2, 2.8 + sin(vW.x * .16 + uTime * 2.2) * .9, shore);
-        float f2 = step(.68, sin(shore * 2.2 - uTime * 2.8 + sin(vW.x * .12) * 2.)) * (1. - smoothstep(2.5, 9., shore));
-        col = mix(col, uFoam, clamp(f1 * .85 + f2 * .45, 0., 1.));
-        float d = length(cameraPosition - vW);
-        float fog = clamp((d - uFogNear) / max(1., uFogFar - uFogNear), 0., 1.);
-        gl_FragColor = vec4(mix(col, uFogColor, fog), 1.);
-      }`,
-  });
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(2240, 820), waterMat);
-  water.rotation.x = -Math.PI / 2; water.position.set(0, .14, -283 - 410); water.userData.u = waterU; scene.add(water);
+  const water = seaMesh(new THREE.PlaneGeometry(2240, 820), seaMat({ quay: true }));   // el mar (src/sea.js)
+  water.rotation.x = -Math.PI / 2; water.position.set(0, .14, -283 - 410); water.userData.u = SEA; scene.add(water);
 
   towMod.late();   // pasarelas sobre la calle del barrio chino y ruta de jardín: lo último, para no mover nada
   fixRamps(surfs, B);

@@ -6,6 +6,7 @@
 // - Noche mejorada: balizas parpadeantes, boyas balanceándose y haces volumétricos (dirigible, estadio, monorraíl)
 import * as THREE from 'three';
 import { rig } from './rig.js';
+import { seaMesh } from './sea.js';
 import { createLedFacades } from './city-led.js';
 
 const TAU = Math.PI * 2;
@@ -175,7 +176,7 @@ export function createCityFx({ world, fx, skyBeacons = [], stadiumMasts = [], LO
   // ==================== 2c. ESTANQUE ANIMADO DEL GRAN PARQUE CENTRAL ====================
   if (fx.parkPond && waterMat) {
     const pp = fx.parkPond;
-    const pond = new THREE.Mesh(new THREE.PlaneGeometry(pp.w, pp.d), waterMat);
+    const pond = seaMesh(new THREE.PlaneGeometry(pp.w, pp.d), waterMat);
     pond.rotation.x = -Math.PI / 2;
     pond.position.set(pp.x, .24, pp.z);
     pond.userData.dyn = true;

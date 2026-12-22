@@ -3,6 +3,7 @@
 // Cada circuito es una escena aparte del mapa abierto: game.js intercambia cajas/rampas/barras al entrar y salir.
 import * as THREE from 'three';
 import { floorMat, skinMat } from './floor.js';
+import { seaMat, seaMesh, setShore, shoreTex } from './sea.js';
 import { boxGeo, boxMeshes, settle } from './boxes.js';
 import { rig } from './rig.js';
 import { buildEnv } from './race-env.js';
@@ -135,9 +136,10 @@ export function buildRace(def, TR, H) {
 
   // suelo del circuito y agua
   add(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), floorMat(cover(ownM(new THREE.MeshToonMaterial({ color: C.ground, gradientMap: grad }))), { wild: true, sand: false }));
+  const seas = [];   // agua (src/sea.js); la espuma de la orilla se calcula al final, con todo puesto
   for (const w of def.water || []) {
     const g = w.c ? new THREE.CircleGeometry(w.c[2], 32).rotateX(-Math.PI / 2).translate(w.c[0], 0, w.c[1]) : new THREE.PlaneGeometry(Math.min(1400, w[2] - w[0]), Math.min(1400, w[3] - w[1])).rotateX(-Math.PI / 2).translate((Math.max(-700, w[0]) + Math.min(700, w[2])) / 2, 0, (Math.max(-700, w[1]) + Math.min(700, w[3])) / 2);
-    add(g, toon(C.water ?? 0x2f88c0, 2));
+    const calm = !!w.c || Math.min(w[2] - w[0], w[3] - w[1]) < 60, m = ownM(seaMat({ calm, tint: C.water ?? 0x2f88c0, offset: 2 })); group.add(seaMesh(g, m)); seas.push(m);
   }
   // asfalto, arcén, bordes y pianos
   add(ribbon(CL, -HWS, HWS, .02), floorMat(cover(toon(C.side, 1), { road: true }), { road: true, sand: false }));
@@ -629,6 +631,10 @@ export function buildRace(def, TR, H) {
   buildEnv(def, { box, K, R, group, part, ownM, grad });   // ambiente del sitio (src/race-env.js): suelo, nubes, pájaros, partículas, barcos y público
 
   drifts(def, { box, CL, HWS, edge: E });
+  if (seas.length) {
+    const road = new Set(); for (const p of CL) if (!p.gap && p.y < 1.5) for (let a = -HWS; a <= HWS; a += 2) for (let b = -HWS; b <= HWS; b += 2) if (a * a + b * b < HWS * HWS) road.add(Math.floor((p.x + a) / 2) * 4096 + Math.floor((p.z + b) / 2));
+    const s = shoreTex([-320, -320, 320, 360], (x, z) => !TR.rawWater(x, z) || road.has(Math.floor(x / 2) * 4096 + Math.floor(z / 2)), R.solid.filter(b => (b.y0 || 0) < 1.5 && !b.dyn)); ownedTex.push(s.tex); for (const m of seas) setShore(m, s);
+  }
   const toonM = R.toonM = ownM(skinMat(CV ? cover(M.toon) : M.toon.clone()));   // el decorado detallado (loadDeco) usa el mismo
   const glowM = ownM(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
   const lot = (L, m, o) => { const ms = L.length ? boxMeshes(boxGeo(L, !o), L, m, o) : []; for (const x of ms) group.add(x); return ms; };

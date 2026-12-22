@@ -3,6 +3,7 @@
 // Barras móviles: se definen en el marco local del objeto ([x, y, z], z hacia delante) y cada frame se recolocan en el mundo.
 import { rig } from './rig.js';
 import * as THREE from 'three';
+import { seaMesh } from './sea.js';
 import { bake } from './bake.js';
 import { makeMoverRail } from './map-kit.js';
 
@@ -31,7 +32,7 @@ export function makeLocuras2(H) {
   const CA = anchors.find(a => a.type === 'canal');
   const BRIDGE = CA && (() => {
     const cx = (CA.x0 + CA.x1) / 2, Lf = (CA.x1 - CA.x0) / 2, TH = 35 * D2R;
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(CA.x1 - CA.x0, CA.z1 - CA.z0), waterMat || new THREE.MeshToonMaterial({ color: 0x2f78a8, gradientMap: grad }));
+    const water = (waterMat ? seaMesh : (g, m) => new THREE.Mesh(g, m))(new THREE.PlaneGeometry(CA.x1 - CA.x0, CA.z1 - CA.z0), waterMat || new THREE.MeshToonMaterial({ color: 0x2f78a8, gradientMap: grad }));
     water.rotation.x = -Math.PI / 2; water.position.set(cx, .12, (CA.z0 + CA.z1) / 2); world.add(water);
     const leaves = [1, -1].map(sd => {   // sd = 1: hoja oeste (bisagra en x0, el tablero va hacia +x)
       const hx = sd > 0 ? CA.x0 : CA.x1, piv = dynGroup(hx, 0, CA.bz);

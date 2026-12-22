@@ -4,6 +4,7 @@ import { t } from './i18n.js';
 import { JOY } from './mobile.js';
 import * as THREE from 'three';
 import { floorMat, skinAll } from './floor.js';
+import { seaMat, seaLife, setShore, shoreTex } from './sea.js';
 import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, accentOf, bodySet, CLASES, CLS_TAG } from './car.js';
 import { makeAudio } from './audio.js';
 import { createAcoustics } from './acoustics.js';
@@ -713,7 +714,7 @@ envTick = () => {
   if (CLOUDS && cityWorld.visible) for (const cl of CLOUDS.list) { cl.cg.position.x += cl.v * dt; if (cl.cg.position.x > 470) cl.cg.position.x = -470; }
   if (cityWorld.visible && !RACE.on) {
     HORIZON_CITY.update(dt, now);
-    VISTAS.update(dt, now); AIR.cull?.(); if (EX?.holo) lettersFx(dt);
+    VISTAS.update(dt, now); SEALIFE.update(dt, now, camera.position, wu.uFoam.value); AIR.cull?.(); if (EX?.holo) lettersFx(dt);
     DRONES?.update(dt, camera.position);
     // niebla atmosférica adaptada a la altura: desde 108 m (Torre Apex / Sky-Rails) deja ver el skyline exterior y las montañas sin cortes bruscos
     if (LIGHT_C && !PHOTO?.fly && (!_booted || !SEL.on)) {
@@ -764,6 +765,7 @@ const applyLights = c => {
     if (wu.uNight) wu.uNight.value = night;
     if (wu.uCityCol) wu.uCityCol.value.setRGB(...(c.cityGlow || [.25, .85, 1]));
     _wSky.setRGB(...c.sky[1]); _wSun.setRGB(...c.sky[3]);
+    wu.uStorm.value = clamp((c.storm || 0) + (c.rain || 0) * .5, 0, 1); wu.uRain.value = c.rain || 0; wu.uSkyA.value.setRGB(...c.sky[0]); wu.uSkyB.value.setRGB(...c.sky[1]);
     wu.uDeep.value.setHex(0x1d5b8e).lerp(_wSky, .18).lerp(_wNight.setHex(0x0c1a34), night);
     wu.uMid.value.setHex(0x2d7cb0).lerp(_wSky, .22).lerp(_wNight.setHex(0x162c52), night);
     wu.uLight.value.setHex(0x54a8d6).lerp(_wSun, .2).lerp(_wNight.setHex(0x284c7c), night);
@@ -2358,7 +2360,7 @@ const CLSCAR = (() => { try { return JSON.parse(localStorage.getItem('driftflip.
 function rememberCar() { CLSCAR[CAR.cfg.clase] = { ...CAR.cfg }; try { localStorage.setItem('driftflip.porclase', JSON.stringify(CLSCAR)); } catch (e) {} }
 const saveRec = () => { try { localStorage.setItem('driftflip.circuitos', JSON.stringify(RACE.rec)); } catch (e) {} };
 const raceGroup = new THREE.Group(); raceGroup.visible = false; scene.add(raceGroup);
-const WATER = CITY.water;
+const WATER = CITY.water; const CALM_SEA = seaMat({ calm: true });   // el canal y el estanque del parque: agua quieta
 const elRace = $('race');
 function swapSets(to, index = true) { const cur = { b: boxes.splice(0), s: surfs.splice(0), r: rails.splice(0) }; boxes.push(...to.b); surfs.push(...to.s); rails.push(...to.r); if (index) reindex(); else unindex(); return cur; }
 function buildRaceOnce(id) {
@@ -3005,8 +3007,8 @@ function makeSign(p, i, grp) {
 }
 // ================= LOCURAS 2 (src/locuras2.js): puente levadizo, ballena, dirigible, monorraíl, torre giratoria y barrio pinball =================
 seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors: CITY.anchors, addCombo, showTrick, pop,
-  sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S, waterMat: CITY.water.material, pressed });
-CITYFX = createCityFx({ world: cityWorld, fx: CITY.fx, skyBeacons, stadiumMasts: CWALL.stadiumMasts, LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), fmt, waterMat: CITY.water.material });
+  sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S, waterMat: CALM_SEA, pressed });
+CITYFX = createCityFx({ world: cityWorld, fx: CITY.fx, skyBeacons, stadiumMasts: CWALL.stadiumMasts, LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), fmt, waterMat: CALM_SEA });
 // detalle fino de fachadas, vecinos y ventanas que se encienden una a una: módulo aparte (src/city-detail.js)
 const CITY_BOXES = [...boxes], CITY_RAILS = [...rails], CITY_SURFS = [...surfs];   // copia: al entrar en un circuito, las listas cambian
 Promise.all([import('./city-detail.js'), WORLD_READY]).then(([m]) => {
@@ -3176,6 +3178,8 @@ for (const cls of new Set(PARKED.map(P => P.cls))) for (const m of rig(PARKED.fi
 TRAFFIC.fuse(cityWorld);
 for (const s of EX.signs) for (const o of s.g.children) if (o.material.map) o.userData.noRig = true;
 rig(EX.signs.map(s => s.g), { parent: cityWorld, margin: Infinity, rigid: true });
+setShore(WATER.material, shoreTex([-304, -480, 304, -282], null, boxes.filter(b => b.z - b.hd < -283 && (b.y0 || 0) < 2 && !b.dyn)));   // espuma alrededor de cascos y muelles
+const SEALIFE = seaLife({ parent: cityWorld, toon: CITY.M.toon });
 skinAll(cityWorld, [airGroup, car]);   // textura de la ciudad en lo que no son coches (src/floor.js)
 // lo quieto no recalcula su matriz en cada fotograma
 cityWorld.updateMatrixWorld(true); for (const o of cityWorld.children) if (!o.userData.dyn) o.traverse(q => { if (!q.userData.dyn) q.matrixAutoUpdate = false; });
@@ -3541,7 +3545,7 @@ let shown = 0; last = performance.now();
 requestAnimationFrame(frame);
 import('./touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { SEALIFE, RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {

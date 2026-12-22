@@ -92,9 +92,10 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     vec3 wpos(vec2 uv){ vec4 q = uInv * vec4(vec3(uv, texture2D(tDepth, uv).r) * 2. - 1., 1.); return q.xyz / q.w; }
     float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
     vec3 wetGround(vec3 c, float w){
-      vec3 p = wpos(U), dx1 = wpos(U + vec2(uTex.x, 0.)) - p, dx2 = p - wpos(U - vec2(uTex.x, 0.)), dy1 = wpos(U + vec2(0., uTex.y)) - p, dy2 = p - wpos(U - vec2(0., uTex.y));
+      vec3 p = wpos(U); bool sea = p.z < uSea && p.y < .4; if (!sea && uWet < .01) return c;
+      vec3 dx1 = wpos(U + vec2(uTex.x, 0.)) - p, dx2 = p - wpos(U - vec2(uTex.x, 0.)), dy1 = wpos(U + vec2(0., uTex.y)) - p, dy2 = p - wpos(U - vec2(0., uTex.y));
       vec3 n = normalize(cross(dot(dx1, dx1) < dot(dx2, dx2) ? dx1 : dx2, dot(dy1, dy1) < dot(dy2, dy2) ? dy1 : dy2)); if (n.y < 0.) n = -n;
-      float dist = 1. / w, fade = 1. - smoothstep(70., 150., dist), up = smoothstep(.93, .985, n.y) * fade; if (up < .01 || (p.z < uSea && p.y < .4)) return c;   // el mar ya tiene su agua
+      float dist = 1. / w, fade = 1. - smoothstep(70., 150., dist), up = smoothstep(.93, .985, n.y) * fade; if (up < .01) return c;
       // charcos en bloques de 20 cm: crecen con la lluvia y se secan de fuera adentro
       vec2 b = floor(p.xz * 5.) / 5.; float nz = vn(b * .13 + 3.) * .62 + vn(b * .41) * .38, th = mix(.95, .53, uWet), pud = smoothstep(th, th + .03, nz);
       vec3 N = vec3(0., 1., 0.), V = normalize(p - uCam);
@@ -102,6 +103,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
         vec2 g = p.xz * 1.25, id = floor(g), f = fract(g) - .5; float tt = uTime * 1.4 + h(id) * 9., k = fract(tt); vec2 o = (vec2(h(id + floor(tt)), h(id + floor(tt) + 5.)) - .5) * .4;
         float r = length(f - o), wv = sin((r - k * .5) * 60.) * smoothstep(.09, .0, abs(r - k * .5)) * (1. - k); N.xz += normalize(f - o + 1e-4) * wv * .13 * uRain; }
       N.xz += (vec2(vn(p.xz * 2.2 + uTime * .6), vn(p.xz * 2.2 - uTime * .5 + 9.)) - .5) * .022;
+      if (sea) { vec2 sb = floor(p.xz * 2.) / 2.; pud = .7; N = vec3((vn(sb * .5 + uTime * .5) - .5) * .09, 1., (vn(sb * .5 - uTime * .4 + 9.) - .5) * .09); }   // el mar: reflejo roto en bloques de barcos, grúas y muelles
       vec3 R = reflect(V, normalize(N)); R.y = max(R.y, .015); R = normalize(R);
       vec3 rc = mix(uSkyA, uSkyB, smoothstep(0., .55, R.y)); float t = .35, hit = 0., pt = 0.; vec2 uvh = vec2(0.);
       float gr = uSteps > 12. ? 1.38 : 1.8;
@@ -116,8 +118,10 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
         vec2 e = smoothstep(vec2(0.), vec2(.08), uvh) * smoothstep(vec2(0.), vec2(.08), 1. - uvh); vec3 hc = texture2D(tDiffuse, uvh).rgb;
         if (pud < .99) { vec3 bl = hc; for (int i = 1; i <= 4; i++) { float o = float(i * i) * 1.6 * uTex.y; bl += texture2D(tDiffuse, uvh + vec2(0., o)).rgb + texture2D(tDiffuse, uvh - vec2(0., o)).rgb; } hc = mix(bl / 9., hc, pud); }   // fuera del charco, reflejo corrido en vertical
         rc = mix(rc, hc, e.x * e.y); }
+      if (sea && hit < .5) return c;   // el cielo ya lo refleja src/sea.js
       float fz = pow(1. - max(dot(-V, vec3(0., 1., 0.)), 0.), 3.), lum = max(rc.r, max(rc.g, rc.b));
       float kP = mix(.32, .88, fz), kD = mix(.05, .3, fz) + .5 * smoothstep(.2, .7, lum - min(rc.r, min(rc.g, rc.b)) * .6) * fz;
+      if (sea) return mix(c, rc, mix(.16, .62, fz) * up);
       vec3 wetc = c * mix(1., .74, uWet);
       return mix(c, mix(wetc, rc * mix(vec3(1.), vec3(.86, .93, 1.), .6), mix(kD, kP, pud) * min(1., uWet * 1.25)), up); }
     void main(){ U = vUv; float fr = 0.;
@@ -138,7 +142,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
             float zq = texture2D(tDepth, q).r * 2. - 1., wq = ((uFar + uNear) - zq * (uFar - uNear)) / (2. * uFar * uNear), cq = clamp(abs(1. - wq / uFocus) * 1.4, 0., 1.);
             float wt = clamp(cq * uDof - rr + 1., 0., 1.); acc += texture2D(tDiffuse, q).rgb * wt; ws += wt; }
           c = acc / ws; } }
-      if (uWet > .01 && w > 1. / 150.) c = wetGround(c, w);
+      if ((uWet > .01 || (uSea > -1e5 && uLite < 1.5)) && w > 1. / 150.) c = wetGround(c, w);
       vec3 s0 = hot(vec2(0.)); float self = smoothstep(0., .35, max(s0.r, max(s0.g, s0.b)));
       if (uBloom > .001) {
         vec3 b = (hot(vec2(1.,0.)) + hot(vec2(-1.,0.)) + hot(vec2(0.,1.)) + hot(vec2(0.,-1.))) * .5 + (uLite > 1.5 ? vec3(0.) : (hot(vec2(1.,1.)) + hot(vec2(-1.,1.)) + hot(vec2(1.,-1.)) + hot(vec2(-1.,-1.))) * .3);
@@ -174,7 +178,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     if (u.uFish.value > 0) { u.uAsp.value = camera.aspect; u.uFishA.value = Math.min(1.45, Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.hypot(camera.aspect, 1))); }
     for (const o of scene.children) o.matrixWorldAutoUpdate = o.visible;   // los mapas escondidos no recalculan matrices
     gl.setRenderTarget(target); gl.render(scene, camera);
-    if (u.uWet.value > .01 || u.uHeat.value > .01) {
+    if (u.uWet.value > .01 || u.uHeat.value > .01 || u.uSea.value > -1e5) {
       u.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); u.uInv.value.copy(u.uVP.value).invert(); u.uCam.value.setFromMatrixPosition(camera.matrixWorld);
       u.uSkyA.value.copy(sky.material.uniforms.uHor.value); u.uSkyB.value.copy(sky.material.uniforms.uMid.value);
     }
