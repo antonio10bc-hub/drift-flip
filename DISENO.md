@@ -276,7 +276,7 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 
    **El tiempo cambia poco a poco y deja huella** ([src/rain.js](src/rain.js) y el suelo mojado de `src/render.js`): primero se nubla, luego llueve, el suelo sigue mojado un rato y se seca. La lluvia son gotas en 3D que se inclinan con tu velocidad, salpicaduras de píxel donde caen y charcos en bloques que crecen y reflejan lo que tienen encima. `wet` moja (y quita agarre); `gloss` solo da brillo al suelo y no toca la conducción. De noche la lluvia trae rayos; la de tarde, solo en el ciclo dinámico, acaba en arcoíris con el golden hour.
 
-   **El suelo nunca es un color liso** ([src/floor.js](src/floor.js)). `floorMat(material)` le pinta la textura en el sombreador, en bloques del mundo, sin una llamada de dibujo más. La llevan solas las capas de suelo de los lotes (ciudad y aeropuerto) y, a mano, el suelo base, las rondas, la cubierta y la pista, el arcén y el terreno de los circuitos. **Elige el dibujo por el color**: oscuro es asfalto (grano, parches, grietas, aceite), gris medio es hormigón en losas de 5 m, claro son baldosas de 2 m y verde es césped. Las rayas blancas y los colores vivos quedan limpios. En el asfalto claro de los circuitos el grano es suave, para que se lean los pétalos, el confeti y las rodadas.
+   **El suelo nunca es un color liso** ([src/floor.js](src/floor.js)). `floorMat(material)` le pinta la textura en el sombreador, en bloques del mundo, sin una llamada de dibujo más. La llevan solas las capas de suelo de los lotes (ciudad y aeropuerto) y, a mano, el suelo base, las rondas, la cubierta y la pista, el arcén y el terreno de los circuitos. **Elige el dibujo por el color**: oscuro es asfalto (manchas grandes, algún parche y aceite), gris medio es hormigón en losas de 5 m, claro son baldosas de 2 m y verde es césped. Las rayas blancas y los colores vivos quedan limpios. **Pocos detalles y suaves**: bloques de 25 cm, grano apenas visible y nada de grietas, churretes ni motas; se probó con más y competía con el coche. En el asfalto claro de los circuitos es más suave aún, para que se lean los pétalos, el confeti y las rodadas.
 
    Cada clima deja su huella con `fl: [rocío, calor, sol bajo, arena]` en su estilo de `src/render.js`, y cambia poco a poco con el ciclo:
 
@@ -289,9 +289,9 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
    | Golden hour | Reguero dorado hacia el sol |
    | Hora azul y noche | Más reflejo de neón (`gloss`) |
 
-   Es solo dibujo: no toca el agarre. En calidad baja se quitan grietas, aceite, destellos y temblor.
+   Es solo dibujo: no toca el agarre. En calidad baja se quitan aceite, destellos y temblor.
 
-   **En la ciudad, edificios, árboles y mobiliario llevan la misma textura que el suelo** (`skinMat` y `skinAll`, en el mismo archivo; a prueba, de momento solo en la ciudad principal): mismo bloque de 12,5 cm y mismo contraste, para que nada parezca de otro juego. También va por color: obra con churretes y grietas, madera con veta, copas con hojas y cristal casi liso. Barras, rampas amarillas y avisos quedan limpios. Va pegada a cada malla, así que vale para lo que se mueve (el bicho, las grúas). Los coches (`userData.car`) siguen lisos.
+   **En la ciudad, edificios, árboles y mobiliario llevan la misma textura que el suelo** (`skinMat` y `skinAll`, en el mismo archivo; a prueba, de momento solo en la ciudad principal): mismo bloque de 25 cm y mismo contraste, para que nada parezca de otro juego. También va por color: obra en paños con el pie algo sucio, madera con veta, copas con hojas y cristal casi liso. Barras, rampas amarillas y avisos quedan limpios. Va pegada a cada malla, así que vale para lo que se mueve (el bicho, las grúas). Los coches (`userData.car`) siguen lisos.
 
    **El cielo es del mismo mundo de bloques**: luna de vóxeles grande, con cráteres y halo de aros planos; sol con aros; nubes en bloques de tonos planos. Nada de manchas borrosas.
 

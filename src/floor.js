@@ -1,5 +1,5 @@
 // Drift Flip · TEXTURA DEL SUELO Y HUELLA DEL CLIMA (DISENO.md §17.4). floorMat(material) le pinta en el sombreador, en bloques del mundo:
-// · en seco, lo que es cada suelo según su color: asfalto (grano, parches, grietas, aceite), baldosas, hormigón en losas y césped.
+// · en seco, lo que es cada suelo según su color: asfalto (manchas grandes, algún parche y aceite), baldosas, hormigón en losas y césped.
 //   Las rayas blancas y los colores vivos (flechas, dianas, avisos) quedan limpios: lo que se usa para jugar siempre se lee.
 // · encima, lo del clima (campo fl de cada estilo en render.js: [rocío, calor, sol bajo, arena]). Los reflejos y charcos van en el post-proceso.
 // Es solo dibujo: ni una llamada más y no toca el agarre.
@@ -8,7 +8,7 @@ import * as THREE from 'three';
 // los comparten todos los suelos; los pone render.js
 export const FLOOR = {
   uFlW: { value: new THREE.Vector4() }, uFlSun: { value: new THREE.Vector3(0, 1, 0) },
-  uFlLow: { value: 0 },   // 1 en calidad baja: sin grietas, aceite ni destellos
+  uFlLow: { value: 0 },   // 1 en calidad baja: sin aceite ni destellos
 };
 
 const HEAD = `
@@ -19,9 +19,9 @@ const HEAD = `
 
 const FRAG = `
   {
-    vec3 c = diffuseColor.rgb; vec2 q = vFlP.xz, b = (floor(q * 8.) + .5) * .125, b4 = (floor(q * 4.) + .5) * .25;
+    vec3 c = diffuseColor.rgb; vec2 q = vFlP.xz, b = (floor(q * 4.) + .5) * .25, b4 = (floor(q * 4.) + .5) * .25;
     float px = sqrt(length(dFdx(q)) * length(dFdy(q))), dist = length(vFlP - cameraPosition), mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), l = dot(c, vec3(.299, .587, .114));
-    float fine = 1. - smoothstep(.07, .2, px), mid = 1. - smoothstep(.2, .6, px), k = 1., hb = flH(b), asph = 0.;   // lo que mide menos de un píxel se funde
+    float fine = 1. - smoothstep(.14, .4, px), mid = 1. - smoothstep(.2, .6, px), k = 1., hb = flH(b), asph = 0.;   // lo que mide menos de un píxel se funde
     bool grass = c.g - max(c.r, c.b) > .05 && mn < .5, mark = !grass && (mx - mn > .34 || mn > .9);
     #ifdef FLOOR_ROAD
       grass = mark = false; asph = 1.;
@@ -29,35 +29,30 @@ const FRAG = `
       if (!grass && !mark && l < .36) asph = 1.;
     #endif
     float big = flV(q * .045 + 5.) * .6 + flV(b4 * .19) * .4;   // manchas grandes: gastado y sucio
-    if (mark) k = 1. - .05 * fine * step(.8, hb);
+    if (mark) k = 1.;
     else if (grass) {
-      k = 1. + (step(.66, hb) * .13 - step(hb, .3) * .13) * fine + (step(.5, fract((q.x + q.y) * .125)) - .5) * .07 + (floor(big * 4.) / 4. - .4) * .16;
+      k = 1. + (step(.66, hb) - step(hb, .3)) * .06 * fine + (step(.5, fract((q.x + q.y) * .125)) - .5) * .07 + (floor(big * 4.) / 4. - .4) * .13;
       if (uFlLow < .5) c = mix(c, flH(b + 9.) > .5 ? vec3(1., .95, .75) : vec3(1., .82, .3), step(.996, flH(b + 3.)) * step(.55, big) * fine);   // florecillas
     }
     #ifdef FLOOR_WILD
-      else k = 1. + (step(.7, hb) - step(hb, .25)) * .07 * fine + (floor(big * 5.) / 5. - .4) * .2 - step(.965, flH(floor(q * 2.5))) * .14 * mid;   // tierra con piedras
+      else k = 1. + (step(.7, hb) - step(hb, .25)) * .03 * fine + (floor(big * 5.) / 5. - .4) * .2 - step(.965, flH(floor(q * 2.5))) * .09 * mid;   // tierra con piedras
     #else
     else if (asph > .5) {
-      float lt = mix(1., .36, smoothstep(.2, .5, l));   // en el asfalto claro de los circuitos el grano es suave: encima van pétalos, confeti y rodadas
-      k = 1. + (step(.72, hb) * .16 - step(hb, .22) * .15) * fine * lt + (floor(big * 5.) / 5. - .4) * .3 * mix(.6, 1., lt);
+      float lt = mix(1., .5, smoothstep(.2, .5, l));   // en el asfalto claro de los circuitos, más suave: encima van pétalos, confeti y rodadas
+      k = 1. + (step(.72, hb) - step(hb, .22)) * .06 * fine * lt + (floor(big * 4.) / 4. - .4) * .24 * mix(.7, 1., lt);
       vec2 g = q / vec2(9., 7.), id = floor(g), f = (fract(g) - .5) * vec2(9., 7.); float r = flH(id + 31.);   // parche: rectángulo más oscuro con su junta
-      if (r < .3) { vec2 s = vec2(1.1 + r * 6., .8 + flH(id + 7.) * 1.6), d = s - abs(f - (vec2(flH(id + 3.), flH(id + 13.)) - .5) * 2.); float e = min(d.x, d.y); k *= 1. - step(0., e) * (.13 + .17 * step(e, .13) * mid); }
+      if (r < .16) { vec2 s = vec2(1.1 + r * 6., .8 + flH(id + 7.) * 1.6), d = s - abs(f - (vec2(flH(id + 3.), flH(id + 13.)) - .5) * 2.); float e = min(d.x, d.y); k *= 1. - step(0., e) * (.09 + .08 * step(e, .13) * mid); }
       if (uFlLow < .5) {
-        float cr = abs(flV(b * .42 + flV(b * 1.3) * .5) - .5); k *= 1. - .36 * step(cr, .016) * step(.57, flV(q * .07 + 40.)) * mid;   // grietas
         vec2 o = q / 11., oi = floor(o); float oh = flH(oi + 71.);   // manchas de aceite
-        if (oh < .34) { float d = length((fract(o) - .3 - .4 * vec2(flH(oi + 2.), flH(oi + 5.))) * 11. + (vec2(flV(b * 1.7), flV(b * 1.7 + 8.)) - .5) * .9); k *= 1. - (.2 * step(d, .5 + oh * 1.8) + .14 * step(d, .25 + oh)) * mid; }
+        if (oh < .16) { float d = length((fract(o) - .3 - .4 * vec2(flH(oi + 2.), flH(oi + 5.))) * 11. + (vec2(flV(b * 1.7), flV(b * 1.7 + 8.)) - .5) * .9); k *= 1. - .16 * step(d, .6 + oh * 3.) * mid; }
       }
     }
     else {
       float slab = step(l, .64), T = mix(2., 5., slab); vec2 id = floor(q / T), f = fract(q / T) * T; float h = flH(id + 17.);   // baldosas de 2 m o losas de hormigón de 5 m
-      if (slab < .5 && h > .78) { f = mod(f, 1.); id = floor(q) + 900.; T = 1.; h = flH(id); }   // algunas, partidas en cuatro
+      if (slab < .5 && h > .9) { f = mod(f, 1.); id = floor(q) + 900.; T = 1.; h = flH(id); }   // algunas, partidas en cuatro
       float j = min(min(f.x, f.y), min(T - f.x, T - f.y));
-      k = 1. + (floor(h * 4.) / 3. - .5) * mix(.13, .1, slab) + (floor(big * 5.) / 5. - .4) * .14 + (step(.82, hb) - step(hb, .14)) * .045 * fine;
-      k *= 1. - (step(j, .063) * .22 + step(j, .19) * step(flH(b4 + 51.), .16) * .1) * mid;   // junta y cantos comidos
-      if (uFlLow < .5) {
-        k *= 1. - .16 * step(.985, flH(floor(q * 5.) + 23.)) * fine;   // chicles y goterones
-        k *= 1. - .24 * step(abs(flV(b * .4 + flV(b * 1.2) * .5) - .5), .012) * step(mix(.66, .56, slab), flV(q * .08 + 61.)) * mid;
-      }
+      k = 1. + (floor(h * 3.) / 2. - .5) * .08 + (floor(big * 4.) / 4. - .4) * .1;
+      k *= 1. - step(j, .063) * .15 * mid;   // junta
     }
     #endif
     c *= k; if (asph > .5) c += (k - .97) * .1;   // el asfalto oscuro también enseña el dibujo
@@ -106,34 +101,31 @@ export function floorMat(m, { road = false, wild = false, sand = true } = {}) {
 }
 
 // ---------- lo que no es suelo: edificios, árboles y mobiliario ----------
-// Mismo bloque (12,5 cm) y mismo contraste que el suelo, para que no parezcan de dos juegos distintos. Se elige por color: verde y rosa son
+// Mismo bloque (25 cm) y mismo contraste que el suelo, para que no parezcan de dos juegos distintos. Se elige por color: verde y rosa son
 // copas, marrón es madera, azul es cristal y lo demás, obra. El amarillo de barras y rampas y los blancos de aviso quedan limpios.
 // Va pegado a cada malla, así que también vale para lo que se mueve (el bicho, las grúas). En lo fijo, malla y mundo coinciden.
 const SKIN = `
   {
     vec3 c = diffuseColor.rgb, N = normalize(vFlN), p = vFlP; bool top = abs(N.y) > .5; vec2 tg = top ? vec2(1., 0.) : normalize(vec2(-N.z, N.x));
-    vec2 q = top ? p.xz : vec2(dot(p.xz, tg), p.y), b = (floor(q * 8. + .01) + .5) * .125, b4 = (floor(q * 4. + .01) + .5) * .25;
-    float px = sqrt(length(dFdx(q)) * length(dFdy(q))), fine = 1. - smoothstep(.07, .2, px), mid = 1. - smoothstep(.2, .6, px), k = 1.;
+    vec2 q = top ? p.xz : vec2(dot(p.xz, tg), p.y), b = (floor(q * 4. + .01) + .5) * .25, b4 = (floor(q * 2. + .01) + .5) * .5;
+    float px = sqrt(length(dFdx(q)) * length(dFdy(q))), fine = 1. - smoothstep(.14, .4, px), mid = 1. - smoothstep(.2, .6, px), k = 1.;
     float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), l = dot(c, vec3(.299, .587, .114)), ch = mx - mn, hb = flH(b + 3.), h4 = flH(b4 + 5.);
     float big = flV(q * .06 + 5.) * .6 + flV(b4 * .22 + 9.) * .4, grain = step(.72, hb) - step(hb, .24);
     bool play = c.r > .75 && c.g > .5 && c.b < .4, leaf = (c.g - max(c.r, c.b) > .05 && mn < .5) || (c.r > .7 && c.b - c.g > .06 && ch > .15), wood = c.r > c.g && c.g > c.b && l < .45 && ch > .08 && ch < .4, glass = c.b - c.r > .09 && !leaf;
     if (play) k = 1.;
-    else if (leaf) k = 1. + (step(.62, h4) - step(h4, .34)) * .13 * mid + grain * .08 * fine + (floor(big * 4.) / 4. - .4) * .18;   // hojas
+    else if (leaf) k = 1. + (step(.64, h4) - step(h4, .34)) * .08 * mid + (floor(big * 4.) / 4. - .4) * .14;   // hojas
     else if (wood) {   // veta a lo largo de lo más alto
-      float s = floor((top ? q.y : q.x) * 8.); k = 1. + (flH(vec2(s, floor((top ? q.x : q.y) * 1.3 + flH(vec2(s, 2.)) * 5.))) - .5) * .3 * mid + grain * .05 * fine;
+      float s = floor((top ? q.y : q.x) * 4.); k = 1. + (flH(vec2(s, floor((top ? q.x : q.y) * 1.3 + flH(vec2(s, 2.)) * 5.))) - .5) * .15 * mid;
     } else if (glass) {   // cristal y chapa azul: casi liso, con paños de otro tono
-      k = 1. + (floor(flH(floor(q / vec2(1.5, 3.)) + 21.) * 4.) / 3. - .5) * .1 + grain * .035 * fine;
+      k = 1. + (floor(flH(floor(q / vec2(1.5, 3.)) + 21.) * 4.) / 3. - .5) * .08;
     } else {
-      float dk = mix(1.25, .8, smoothstep(.2, .6, l)); k = 1. + grain * .1 * dk * fine + (floor(big * 5.) / 5. - .4) * .16;
-      if (ch < .3) { vec2 P = vec2(3., 1.5), id = floor(q / P); id.x = floor(q.x / P.x + .5 * mod(id.y, 2.)); k += (floor(flH(id + 17.) * 4.) / 3. - .5) * .07; }   // paños de obra a matajunta
+      k = 1. + grain * .035 * fine + (floor(big * 4.) / 4. - .4) * .12;
+      if (ch < .3) { vec2 P = vec2(3., 1.5), id = floor(q / P); id.x = floor(q.x / P.x + .5 * mod(id.y, 2.)); k += (floor(flH(id + 17.) * 3.) / 2. - .5) * .06; }   // paños de obra a matajunta
       if (uFlLow < .5 && !top) {
-        k *= 1. - .15 * step(.6, flV(vec2(floor(q.x * 4.) * .6, q.y * .1 + 30.))) * step(.42, flV(vec2(floor(q.x * 8.) * 1.7, q.y * .35))) * mid;   // churretes de lluvia
         #ifndef USE_SKINNING
-        k *= 1. - .2 * step(p.y, .25 + flV(vec2(b.x * 1.6, 3.)) * 1.1) * mid;   // el pie de la pared, sucio
+        k *= 1. - .12 * step(p.y, .3 + flV(vec2(b.x * .8, 3.)) * .8) * mid;   // el pie de la pared, sucio
         #endif
-        k *= 1. - .24 * step(abs(flV(b * .4 + flV(b * 1.2) * .5) - .5), .011) * step(.62, flV(q * .09 + 61.)) * mid;   // grietas
       }
-      if (uFlLow < .5) k *= 1. - .13 * step(.985, flH(floor(q * 4.) + 23.)) * fine;   // desconchones
     }
     if (!leaf) k = mix(k, 1., .6 * smoothstep(.5, .75, ch));   // los colores vivos se ensucian menos: suelen ser barras y avisos
     c *= k; if (l < .3 && !play) c += (k - .98) * .08; diffuseColor.rgb = c;
