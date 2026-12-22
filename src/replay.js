@@ -5,13 +5,14 @@
 // (posición del coche promediada y rumbo de su velocidad, no del morro): nada tiembla, y la pausa, el fotograma a
 // fotograma y el vídeo ven exactamente lo mismo.
 import { startRec } from './rec.js';
-export function createReplay({ getCreator, REC, FXL, canvas, camera, sky, post, pressed, V, clamp, rnd, TAU, groundH, camVis, camClose, segHit, clearParts, spawn, frac, skSet, ZERO, getBrk, worldSnap, applyWorld, getCarNodes, tailSet, TAIL_BRK, chuteVis, getS, getSimT, addSimT, AU, homeLook, setLook, resetFilt, syncPrevPose, $ }) {
+export function createReplay({ getCreator, REC, FXL, canvas, camera, sky, post, pressed, V, clamp, rnd, TAU, groundH, camVis, camClose, segHit, clearParts, spawn, frac, skSet, trSet, ZERO, getBrk, worldSnap, applyWorld, getCarNodes, tailSet, TAIL_BRK, chuteVis, getS, getSimT, addSimT, AU, homeLook, setLook, resetFilt, syncPrevPose, $ }) {
   let RP = null, VREC = null;
 
   function fxPlay(e, on = true) {
     if (e[1] === 'p') { if (on) spawn(e[2], e[3], e[4].clone(), e[5], e[6], e[7]); }
     else if (e[1] === 'd') { if (on) frac(e[2], e[3], { ...e[4], rec: false }); }   // trozos rígidos (misma semilla: salen igual)
     else if (e[1] === 's') skSet(e[2], on ? e[3] : ZERO);
+    else if (e[1] === 'h') trSet(e[2], on ? e[3] : null);   // huellas especiales (trails.js)
     else if (e[1] === 'c' || e[1] === 'C') { const b = (e[1] === 'c') === on; e[2].broken = b; e[2].g.visible = !b; }
     else {
       const BK = getBrk();

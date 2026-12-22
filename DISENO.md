@@ -86,7 +86,7 @@ Esta es la regla que más se ha repetido en los cambios por zonas.
 2. **Las calles sin paso llevan barras largas dobles** que recorren varias manzanas (suben a 3,7 m sobre los cruces) y se cortan en tramos alternos: para no perder el grind hay que saltar a la paralela (TRANSFER).
 3. **Los tramos sueltos llevan mobiliario jugable:** escalera con barandillas, banco-bordillo, quiosco o coche aparcado con trampolín.
 4. **El tráfico va por carreteras asfaltadas con líneas blancas** (anillo exterior de doble sentido y anillo interior de un sentido). Nada se construye en un carril: `footBusy` lo comprueba. Entre grúas y camiones con barra circulan dos coches de calle por carril, de las cinco clases del taller. Se crean con su propia semilla (`g:trafico-clases`) y después se devuelve el azar a `g:traffic`, para no mover nada. Si te pones delante, los coches de calle se apartan hacia el otro lado y te pitan con el claxon de su clase.
-5. **Aparcamientos de clase:** uno por clase del taller, en un tramo libre de calle de su zona (clásico y deportivo en la ciudad, truck en el polígono, rally en el parque, rarezas en el puerto). Se colocan con `footBusy` al final de la ciudad, con su propia semilla (`aparc`; los coches, `g:aparc:<clase>`), así que no mueven nada. Cada uno lleva cuatro coches, un trampolín para saltar la fila y un poste con el color de la clase. Encima de los coches se aterriza, y contra ellos a más de 13 m/s salen volando y vuelven a su plaza al rato.
+5. **Aparcamientos de clase:** uno por clase del taller, en un tramo libre de calle de su zona (de calle y deportivo en la ciudad, truck en el polígono, otro de coches de calle en el parque, donde estaba el de rally, y rarezas en el puerto). Se colocan con `footBusy` al final de la ciudad, con su propia semilla (`aparc`; los coches, `g:aparc:<semilla>`), así que no mueven nada. Cada uno lleva cuatro coches, un trampolín para saltar la fila y un poste con el color de la clase. Encima de los coches se aterriza, y contra ellos a más de 13 m/s salen volando y vuelven a su plaza al rato.
 
 ## 6. Elegir, no perderse
 
@@ -121,7 +121,8 @@ Gran parte de los cambios de la v=54 a la v=63 fueron **quitar**: postes que for
 2. **Cartel gigante (CARTELAZO, +600) para el gran momento de una pieza o de un enlace**, como mucho uno por momento clave. Sale de un ancla `bigsign` de la pieza y lleva color fijo.
 3. **Las letras D-R-I-F-T-F-L-I-P van sobre barras o en un vuelo** (la I de la catapulta). Se reparten una o dos por zona y salen en el minimapa.
 4. **Los rompibles no frenan en seco** y se reponen (los de cristal al rato, el resto al reiniciar). Romper siempre es premio, nunca castigo. Al romperse se parten en **pocos trozos grandes y regulares** (`src/destroy.js`: árbol por la mitad, farola en tramos, cartel en placas, caja en tablas); solo el cristal estalla en esquirlas. Un rompible nuevo se hace con cajas del lote `BR`: sus cajas son los trozos.
-   - **Destrucción masiva (X o botón bajo el turbo):** todo lo que es caja del lote estático del mapa (`B`, cajas con `st`) se rompe: lo pequeño entero, lo grande con un agujero por donde pasas. Camiones y coches salen volando. Todo vuelve a los 10 s si no estás encima ni dentro. Las planchas de suelo (bajas y anchas: menos de 3 m de alto y más de 5 m de lado) no se rompen nunca. Por eso **la colisión de una caja del mapa debe coincidir con su caja visible** en `B`. Sin récords de zona y apagada en carreras.
+   - **Destrucción masiva (siempre encendida; X la apaga hasta recargar):** todo lo que es caja del lote estático del mapa (`B`, cajas con `st`) se rompe: lo pequeño entero, lo grande con un agujero por donde pasas. Camiones y coches salen volando. Todo vuelve a los 10 s si no estás encima ni dentro. Las planchas de suelo (bajas y anchas: menos de 3 m de alto y más de 5 m de lado) no se rompen nunca. Por eso **la colisión de una caja del mapa debe coincidir con su caja visible** en `B`. Cuenta para los récords de zona y está apagada en carreras.
+   - **Contra un edificio manda el wallride:** solo se rompe a más de 24 m/s (unos 86 km/h) y casi de frente (más de 55° con la pared). En diagonal se sube a la pared, también rodando desde 12 m/s; más despacio es un choque normal. Lo pequeño se rompe desde 7–14 m/s según su tamaño, los coches desde 11, las barras y rampas desde 12, y a menos de 7 m/s un árbol o una farola te para. Los umbrales están en `BRK_SP` (`game.js`).
 5. **Una locura por zona:** un objeto gigante que se ve de lejos, que no se derrota pero se usa (se grinda, te lanza, se mueve). Mejor si conecta zonas: la grúa catapulta a otros barrios y la barra infinita rodea la ciudad. Al saltar de algo que se mueve conservas su velocidad.
 
 ## 10. Caer sin castigo
@@ -189,7 +190,7 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 
 1. **Un circuito es un trazado cerrado**, definido por esquinas `[x, z, radio, altura]` en orden de marcha. Una esquina alineada con sus vecinas es un punto de paso y solo sirve para dar altura (la escalinata de la pirámide, el tablero del puente). Todo cabe en ±250 m.
 2. **Carrera de 3 vueltas contra 4 rivales**, con salida en parrilla y semáforo, puesto en directo, récord de tiempo total y de vuelta y medalla por circuito (§18.12). P vuelve a empezar la carrera y O vuelve a la pista. **El cronómetro cuenta tiempo real**: la cámara lenta de un choque se ve, pero no regala décimas.
-   - **Copas de clase**: cada circuito tiene además una copa por clase de coche (DEP, TRU, RAL, CLÁ, RAR en el menú de circuitos). En la copa, los cuatro rivales son de esa clase y tú corres con el último coche que montaste de esa clase. Récords y medallas van aparte (`id|clase` en `driftflip.circuitos`). Si cambias de clase en el taller durante la copa, la carrera pasa a ser libre.
+   - **Copas de clase**: cada circuito tiene además una copa por clase de coche (deportivo, truck, de calle y rarezas; la de rally se quitó con su clase y sus récords siguen guardados sin enseñarse). En la copa, los cuatro rivales son de esa clase y tú corres con el último coche que montaste de esa clase. Récords y medallas van aparte (`id|clase` en `driftflip.circuitos`). Si cambias de clase en el taller durante la copa, la carrera pasa a ser libre.
 3. **Cada circuito tiene su luz** (§17.4) y **su mecánica estrella, que no se repite en otro circuito**:
 
    | Circuito | Mecánica estrella | Gran momento |
@@ -270,6 +271,23 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
      | Sídney | Torres de muro cortina y de retícula, con zócalo y azotea con jardín; el horizonte con franjas de ventanas; eucaliptos y jacarandas; parques con caminos, bancos, farolas y gente |
      | Everest | Abetos nevados; albergues de piedra con tejado de chapa de color, ventanas encendidas y leña; estupas, muros de piedras pintadas, banderas de oración, yaks, rocas y hielo; un campamento de tiendas y un monasterio con tejado dorado |
      | Gran Muralla | Pinos de copas planas, caquis, bambú y abetos; aldeas de casas de patio con tejado de puntas levantadas y farolillos; una pagoda de siete pisos; altares, bancales, rocas y hierba |
+
+9. **El suelo cuenta dónde estás** (`cover` en `src/circuits.js`, [src/cover.js](src/cover.js)). Solo dibujo: no toca el agarre ni choca.
+
+   | Circuito | Lo que cubre el suelo |
+   |---|---|
+   | Everest | Nieve casi por completo, con rodadas, algún claro de asfalto, montones junto a la barrera y nevada |
+   | Sabana | Arena que se come la pista desde los bordes, con rodadas |
+   | Capadocia | Polvo claro en los bordes |
+   | Costa Azul | Arena de playa en el arcén |
+   | Río | Confeti de carnaval |
+   | Sídney | Pétalos de jacaranda |
+   | Gran Muralla | Pétalos de cerezo |
+   | Tokio y Yucatán | Mojados (`wet`), sin nada encima |
+
+   - La capa se pinta en el sombreador, en bloques del mundo, sobre lo que mira hacia arriba (asfalto, suelo, tejados, copas): ni una llamada de dibujo más. **Barras, rampas, flechas y aros quedan limpios**, porque lo que se usa para jugar siempre se lee.
+   - Se espesa hacia la barrera y se aclara en la trazada, para que se distinga la pista. Los montones van pegados a la barrera, con su propio azar (`id:manto`).
+   - Las ruedas levantan lo que hay en el suelo (`spray`).
 
 ### 17.5 Textos de acción (`src/hud-fx.js`)
 
@@ -352,7 +370,7 @@ Lo que cuesta no es lo grande que es el mapa, sino lo que se dibuja en cada foto
 6. **Presupuesto por vista, a calidad alta:** hasta unas 700 llamadas de dibujo y 1,5 millones de triángulos en la peor vista de la ciudad.
 7. **Los mapas grandes van en su propio trozo** (`import()`): el aeropuerto se baja mientras se monta la ciudad y se añade al final del arranque. Los carteles, pórticos y conos van en grupos por zonas que se ocultan de lejos (`AIR.cull`).
 8. **El arranque se mide.** Atributos de vértice de 4 en 4 bytes (nunca 3 sueltos) y consultas de choque con la rejilla (`GB`, `GS`) también al montar el mapa. Si `scripts/check.sh` tarda bastante más que antes en `smoke`, el cambio ha metido un atasco.
-9. **Mientras carga se ve la pantalla de carga, nunca el juego a medias** (`#load` en `index.html`, [src/loading.js](src/loading.js)): el coche del centro cambia sin parar sobre el logo gigante y la barra avanza de izquierda a derecha. Es HTML y CSS puro, para que se mueva aunque el hilo principal esté ocupado. Lo que monte el arranque va entre los `await stage(…)` de `game.js`, y lo pesado que no necesite Three.js, en un worker (como el globo del menú, `src/globe-worker.js`).
+9. **Mientras carga se ve la pantalla de carga, nunca el juego a medias** (`#load` en `index.html`, [src/loading.js](src/loading.js)): el rojo con trama del menú, rayos, «ドリフト・フリップ» gigante, una franja de tinta con líneas de velocidad y la barra en blanco liso sobre tinta con la punta inclinada (nada de rayas rojas y blancas: parecen de Navidad). **El logo no se mueve**: lleva contorno de tinta y sombra dura blanca, y solo le pasan un brillo y dos destellos a saltos de píxel. Todo se anima con `transform` y `opacity`, porque el hilo principal está ocupado montando la ciudad. Lo que monte el arranque va entre los `await stage(…)` de `game.js`, y lo pesado que no necesite Three.js, en un worker (como el globo del menú, `src/globe-worker.js`).
 
 ## Lista de comprobación: pieza nueva
 

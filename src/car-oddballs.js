@@ -1,5 +1,6 @@
 // RAREZAS: vehículos enteros que hacen de coche (autobús escolar, perrito caliente, limusina, tanque, tren, anfibio, nave, bomberos,
-// carroza dragón, submarino, furgoneta de helados, tuk-tuk pagoda, buggy dinosaurio, carrito del súper, sofá y bañera)
+// carroza dragón, submarino, furgoneta de helados, tuk-tuk pagoda, buggy dinosaurio, carrito del súper, sofá, bañera, pato de goma,
+// zapatilla, piano de cola, barco pirata y carroza calabaza)
 // y tres deportivos de verdad con más detalle (real: llevan estrella en su icono).
 // Solo se ven: la caja de colisión, la física y la conducción son las de cualquier coche, aunque el vehículo sea más largo o más ancho.
 // Cada uno es una variante del CUERPO de la clase RAREZAS; car.js no monta el resto de piezas de forma cuando la clase es esta.
@@ -512,6 +513,91 @@ export const VEH = {
       put(1.92, .2, .12, P.m, 0, .4, -2.22); put(1.5, .06, .1, DK, 0, .28, -2.24); put(.16, .16, .12, 0x9a8a7a, -.6, .32, -2.28);   // paragolpes, difusor y escape de titanio
       arch(put, .975, 1.42, .96); arch(put, .975, -1.38, .96);
       return { tips: [[.95, 1.16, -2.08], [-.95, 1.16, -2.08]], ex: [[-.6, .32, -2.36], [-.6, .32, -2.36]] };
+    } },
+
+  // las nuevas, siempre al final: el código DF-… guarda la posición de cada una
+  pato: { label: 'PATO DE GOMA', paint: { m: 0xf8cc2e, d: 0xd8a41e, a: 0xff7a20 }, ch: { ws: 1, vk: 1, wz: [1.3, -1.25] }, set: { ruedas: 'serie' },
+    draw(put, P, X) {
+      put(1.6, .14, 3.4, DK, 0, .32, 0, false);
+      put(1.7, .3, 3.9, P.m, 0, .52, -.05); put(2.0, .56, 3.7, P.m, 0, .86, -.1); put(1.8, .24, 3.3, P.m, 0, 1.24, -.2);   // barriga
+      put(1.5, .2, 1.3, P.m, 0, 1.4, -1.15); put(1.1, .24, .7, P.m, 0, 1.56, -1.75); put(.8, .22, .5, P.m, 0, 1.74, -2.0); put(.5, .14, .3, P.m, 0, 1.9, -2.16);   // cola respingona
+      for (const s of SS) { put(.16, .44, 1.7, P.m, s * 1.04, 1.0, -.45); put(.14, .3, .4, P.m, s * 1.04, 1.1, -1.42); put(.17, .05, 1.2, P.d, s * 1.05, .84, -.4, false); put(.17, .05, .9, P.d, s * 1.05, .96, -.5, false); }   // alas
+      put(1.2, .3, 1.1, P.m, 0, 1.46, .95); put(1.44, .84, 1.36, P.m, 0, 1.98, 1.02); put(1.2, .2, 1.1, P.m, 0, 2.48, 1.02); put(1.2, .7, .2, P.m, 0, 1.96, 1.76);   // cabeza
+      put(.9, .16, .5, P.a, 0, 1.86, 2.04); put(.74, .1, .3, P.a, 0, 1.94, 2.0); put(.8, .1, .4, 0xd85a14, 0, 1.73, 1.98);   // pico
+      put(.12, .16, .3, P.m, 0, 2.62, .9); put(.12, .1, .2, P.m, 0, 2.72, .74);
+      for (const s of SS) { put(.05, .32, .3, 0x16161c, s * .735, 2.12, 1.32, false); put(.055, .1, .1, W, s * .738, 2.2, 1.38, false); put(.24, .28, .04, 0x16161c, s * .42, 2.16, 1.865, false); X.head(.17, .2, .06, s * .42, 2.16, 1.87); X.tail(.22, .16, .06, s * .6, .92, -1.96); put(.14, .14, .24, SILV, s * .45, .42, -2.0); }
+      arch(put, 1.005, 1.3, 1); arch(put, 1.005, -1.25, 1);
+      return { tips: [[1.1, 1.2, -1.6], [-1.1, 1.2, -1.6]], ex: [[.45, .42, -2.16], [-.45, .42, -2.16]] };
+    } },
+
+  zapatilla: { label: 'ZAPATILLA', paint: { m: 0xd8343e, d: 0xa82430, a: W }, ch: { ws: .95, vk: 1.02, wz: [1.55, -1.5] }, set: { ruedas: 'serie' },
+    draw(put, P, X) {
+      put(1.96, .3, 4.7, W, 0, .5, 0); put(1.7, .28, .2, W, 0, .5, 2.44); put(1.7, .28, .16, W, 0, .5, -2.42); put(1.98, .05, 4.5, P.m, 0, .56, 0, false); put(1.8, .1, 4.4, 0x3a3a46, 0, .33, 0, false);   // suela
+      put(1.8, .34, 1.2, W, 0, .8, 1.72); put(1.6, .14, .9, W, 0, 1.02, 1.6);   // puntera de goma
+      put(1.84, .5, 3.4, P.m, 0, .9, -.5); put(1.7, .24, 2.6, P.m, 0, 1.24, -.86); put(1.64, .3, 1.9, P.m, 0, 1.48, -1.2); put(1.58, .3, 1.5, P.m, 0, 1.76, -1.36);   // empeine y caña
+      put(1.2, .04, 1.1, 0x16161c, 0, 1.9, -1.3, false); for (const s of SS) put(.18, .12, 1.4, P.d, s * .7, 1.93, -1.34); put(1.5, .14, .2, P.d, 0, 1.95, -2.02);
+      put(.76, .16, .9, P.d, 0, 1.4, .3); put(.76, .3, .4, P.d, 0, 1.68, -.25); put(.76, .36, .14, P.d, 0, 1.98, -.5);   // lengüeta
+      for (const [y, z] of [[1.2, .92], [1.42, .56], [1.52, .24], [1.68, -.05], [1.88, -.3]]) { put(1.0, .07, .12, W, 0, y + .04, z, false); for (const s of SS) put(.1, .08, .1, DK, s * .56, y + .02, z, false); }   // cordones
+      for (const s of SS) { put(.32, .12, .14, W, s * .26, 2.04, -.3); put(.1, .3, .1, W, s * .34, 1.88, -.2, false); }
+      for (const s of SS) {   // raya del costado y talón
+        for (let i = 0; i < 6; i++) put(.03, .16, .34, P.a, s * .926, .78 + i * .055, .5 - i * .28, false); put(.03, .3, .3, P.a, s * .926, .98, -1.2, false);
+        put(.34, .2, .05, DK, s * .55, .76, 2.32, false); X.head(.28, .14, .06, s * .55, .76, 2.33); X.tail(.2, .3, .06, s * .6, 1.0, -2.22); put(.13, .13, .24, SILV, s * .5, .3, -2.4);
+      }
+      put(.6, .8, .06, W, 0, 1.3, -2.14, false); put(.3, .2, .1, P.d, 0, 2.04, -2.12);
+      arch(put, .985, 1.55, .95); arch(put, .985, -1.5, .95);
+      return { tips: [[.9, 1.8, -2.0], [-.9, 1.8, -2.0]], ex: [[.5, .3, -2.56], [-.5, .3, -2.56]] };
+    } },
+
+  piano: { label: 'PIANO DE COLA', paint: { m: 0x26262e, d: 0x16161c, a: GOLD }, ch: { ws: .9, vk: 1.05, wz: [1.5, -1.5] }, set: { ruedas: 'cromo' },
+    draw(put, P, X) {
+      put(1.7, .12, 3.8, DK, 0, .36, 0, false);
+      put(2.2, .5, 2.6, P.m, 0, .78, .7); put(1.9, .5, 1.0, P.m, -.15, .78, -1.0); put(1.4, .5, .7, P.m, -.4, .78, -1.8);   // la caja se estrecha en curva
+      put(2.24, .04, 2.6, P.a, 0, .58, .7, false); put(1.94, .04, 1.0, P.a, -.15, .58, -1.0, false); put(1.44, .04, .7, P.a, -.4, .58, -1.8, false);
+      put(1.9, .03, 2.1, 0xc88a3a, 0, 1.045, .3, false); put(1.6, .03, 1.0, 0xc88a3a, -.15, 1.045, -1.0, false); for (let i = 0; i < 9; i++) put(.02, .02, 2.6 - i * .16, GOLD, .7 - i * .17, 1.07, .0 + i * .02, false);   // arpa y cuerdas
+      put(2.2, .1, .6, P.m, 0, .84, 2.26); put(1.96, .07, .46, W, 0, .92, 2.28, false); for (let i = 0; i < 14; i++) { put(.015, .075, .46, GREY, -.91 + i * .14, .922, 2.28, false); if (![2, 6, 9, 13].includes(i)) put(.08, .06, .26, 0x16161c, -.91 + i * .14, .975, 2.17, false); }   // teclado
+      for (const s of SS) put(.12, .26, .62, P.m, s * 1.05, .92, 2.25); put(2.2, .34, .1, P.m, 0, 1.12, 1.96); put(.9, .4, .05, P.d, 0, 1.46, 1.86); put(.36, .3, .02, W, -.2, 1.46, 1.895, false); put(.36, .3, .02, W, .2, 1.46, 1.895, false);   // atril con partitura
+      for (let i = 0; i < 6; i++) put(.34, .07, 2.2 - i * .1, P.m, -1.0 + i * .22, 1.2 + i * .19, .2 - i * .06);   // tapa abierta, en escalones
+      put(.05, 1.0, .05, P.a, .75, 1.55, .5);
+      for (const s of SS) { put(.1, .2, .1, GOLD, s * .85, 1.38, 1.9); put(.08, .16, .08, W, s * .85, 1.54, 1.9, false); X.head(.1, .12, .1, s * .85, 1.68, 1.9); X.head(.22, .14, .06, s * .8, .68, 2.03); put(.26, .3, .3, P.m, s * .85, .5, 2.1); }
+      for (const x of [-.9, .1]) X.tail(.24, .14, .06, x, .84, -2.17); put(.5, .06, .3, GOLD, -.4, .42, -2.1); for (const x of [-.6, -.2]) put(.12, .12, .2, GOLD, x, .4, -2.24);
+      put(.9, .16, .5, 0x8a2434, 0, .98, 2.86); put(.7, .5, .08, DK, 0, .68, 2.86, false); put(.12, .1, .7, DK, 0, .44, 2.5, false);   // banqueta
+      arch(put, 1.105, 1.5, .9); arch(put, 1.0, -1.5, .9);
+      return { tips: [[1.1, 1.0, -.6], [-1.1, 1.0, -2.0]], ex: [[-.2, .4, -2.38], [-.6, .4, -2.38]] };
+    } },
+
+  pirata: { label: 'BARCO PIRATA', paint: { m: 0x8a5a32, d: 0x5e3c20, a: 0xc83a3a }, ch: { ws: 1.1, vk: 1.12, wz: [1.5, -1.5] }, set: { ruedas: 'radios' },
+    draw(put, P, X) {
+      put(1.5, .3, 4.2, P.d, 0, .46, 0); put(1.9, .4, 4.6, P.m, 0, .78, 0); put(2.1, .3, 4.3, P.m, 0, 1.1, -.2); put(1.5, .5, .4, P.m, 0, .98, 2.4); put(.9, .5, .36, P.m, 0, 1.1, 2.7); put(.4, .4, .3, P.d, 0, 1.24, 2.96);   // casco y proa
+      put(.14, .14, .9, P.d, 0, 1.5, 3.2); put(.1, .1, .5, P.d, 0, 1.66, 3.75, false); put(.3, .34, .2, GOLD, 0, 1.2, 3.14); put(1.8, .04, 3.4, 0xc89a5a, 0, 1.27, .3, false);   // bauprés, mascarón y cubierta
+      for (const s of SS) {
+        for (const y of [.66, .82, .98]) put(.03, .03, 4.4, P.d, s * (y > .96 ? 1.055 : .955), y, -.1, false); put(.1, .2, 3.2, P.m, s * 1.0, 1.36, .4); put(.12, .06, 3.3, GOLD, s * 1.0, 1.48, .4, false);
+        for (const z of [.9, .1, -.7]) { put(.04, .24, .28, P.a, s * 1.06, 1.12, z, false); put(.3, .14, .14, 0x26262e, s * 1.14, 1.12, z); put(.02, .08, .08, 0x101018, s * 1.295, 1.12, z, false); }   // cañones
+      }
+      put(2.1, .7, 1.2, P.m, 0, 1.6, -1.8); put(2.2, .1, 1.3, P.d, 0, 1.98, -1.8); put(1.5, .4, .1, P.d, 0, 1.52, -1.17, false); put(.4, .5, .04, DK, 0, 1.52, -1.1, false);   // castillo de popa
+      for (const x of [-.6, 0, .6]) { put(.4, .34, .04, GOLD, x, 1.62, -2.42, false); put(.3, .24, .05, 0, x, 1.62, -2.425, false, X.glow(0xffd070)); }
+      for (const s of SS) { put(.1, .24, 1.3, P.m, s * 1.02, 2.14, -1.8); X.tail(.16, .22, .08, s * .92, 2.2, -2.44); put(.2, .24, .16, GOLD, s * .7, 1.44, 2.3); X.head(.16, .18, .06, s * .7, 1.44, 2.4); put(.14, .14, .24, 0x26262e, s * .45, .5, -2.3); }
+      put(1.9, .22, .1, P.m, 0, 2.14, -2.4); put(.08, .5, .5, P.d, 0, 2.26, -1.5, false);
+      put(.16, 2.5, .16, P.d, 0, 2.5, .3); put(1.9, .08, .1, P.d, 0, 3.4, .36); put(2.1, .08, .1, P.d, 0, 2.2, .36);   // palo y vergas
+      put(1.8, 1.1, .06, 0x26262e, 0, 2.8, .46); put(1.7, .9, .06, 0x26262e, 0, 2.8, .52);
+      put(.6, .4, .03, W, 0, 2.94, .56, false); put(.4, .18, .03, W, 0, 2.68, .56, false); for (const s of SS) { put(.14, .14, .035, 0x26262e, s * .14, 2.92, .562, false); put(.5, .08, .025, W, s * .4, 2.52, .56, false); put(.12, .12, .025, W, s * .66, 2.58, .56, false); } put(.03, .12, .035, 0x26262e, 0, 2.66, .562, false);   // calavera
+      put(.5, .24, .5, P.m, 0, 3.72, .3); put(.03, .5, .03, P.d, 0, 4.05, .3, false); put(.03, .24, .5, P.a, 0, 4.18, .05, false);
+      arch(put, .96, 1.5, 1.1); arch(put, .96, -1.5, 1.1);
+      return { tips: [[1.05, 2.2, -2.3], [-1.05, 2.2, -2.3]], ex: [[.45, .5, -2.46], [-.45, .5, -2.46]] };
+    } },
+
+  calabaza: { label: 'CARROZA CALABAZA', paint: { m: 0xf0801e, d: 0xc85e10, a: GOLD }, ch: { ws: 1.35, vk: 1.18, fw: .8, wz: [1.75, -1.35] }, set: { ruedas: 'radios', llantaC: 'oro' },
+    draw(put, P, X) {
+      const LEAF = 0x4a9a3a, STEM = 0x3a7a30;
+      put(.9, .14, 4.2, P.a, 0, .56, .1); for (const z of [1.75, -1.35]) put(2.0, .1, .12, P.a, 0, .5, z); for (const z of [2.2, 2.4]) put(.7 - (z - 2.2), .16, .24, P.a, 0, .66 + (z - 2.2) * .6, z);   // bastidor dorado
+      put(1.5, 1.7, 1.9, P.m, 0, 1.55, -.25); put(1.9, 1.3, 1.5, P.m, 0, 1.52, -.25); put(1.3, 1.3, 2.4, P.m, 0, 1.52, -.25); put(1.1, 1.86, 1.4, P.m, 0, 1.55, -.25);   // gajos
+      for (const s of SS) { for (const z of [-.7, .2]) put(.05, 1.2, .07, P.d, s * .955, 1.52, z, false); for (const z of [.96, -1.46]) put(.07, 1.2, .05, P.d, s * .36, 1.52, z, false); }
+      for (const s of SS) { put(.05, .86, .66, P.a, s * .965, 1.5, -.25, false); put(.055, .46, .5, 0, s * .97, 1.64, -.25, false, X.glow(0xffe0a0)); put(.06, .46, .05, P.a, s * .975, 1.64, -.25, false); put(.06, .24, .5, P.d, s * .975, 1.24, -.25, false); put(.07, .06, .06, W, s * .98, 1.36, -.02, false); }   // puertas con luz dentro
+      put(.56, .44, .05, P.a, 0, 1.68, .97, false); put(.44, .32, .055, P.gl, 0, 1.68, .975, false);
+      put(.7, .14, .7, STEM, 0, 2.52, -.25); put(.3, .36, .3, STEM, 0, 2.72, -.25); put(.26, .2, .4, STEM, 0, 2.94, -.36); for (const [x, z] of [[.5, .2], [-.5, .2], [.5, -.7], [-.5, -.7]]) { put(.44, .08, .4, LEAF, x, 2.44, z); put(.2, .1, .2, LEAF, x * 1.6, 2.3, z * 1.1 - .02); }
+      for (const s of SS) { for (let i = 0; i < 4; i++) put(.08, .08, .3, LEAF, s * (.6 + i * .06), .74 + i * .1, 1.2 + (i % 2) * .16, false); put(.14, .14, .5, P.a, s * .8, .76, 1.75); put(.2, .06, 1.3, P.a, s * 1.02, .98 + .1, -1.35); put(.16, .06, .9, P.a, s * 1.02, .94, 1.75); }   // zarcillos y guardabarros
+      put(1.2, .14, .6, 0x8a2434, 0, 1.02, 1.55); put(1.2, .4, .14, 0x8a2434, 0, 1.26, 1.22); put(1.26, .12, .64, P.a, 0, .92, 1.55);   // pescante
+      for (const s of SS) { put(.05, .5, .05, P.a, s * .72, 1.24, 1.86); put(.2, .06, .2, P.a, s * .72, 1.74, 1.86); X.head(.15, .2, .15, s * .72, 1.6, 1.86); put(.2, .06, .2, P.a, s * .72, 1.48, 1.86, false); X.tail(.16, .22, .08, s * .5, 1.0, -1.52); put(.12, .12, .3, P.a, s * .3, .6, -2.05); }
+      return { tips: [[.95, 2.0, -1.0], [-.95, 2.0, -1.0]], ex: [[.3, .6, -2.24], [-.3, .6, -2.24]] };
     } },
 };
 export const VEH_KEYS = Object.keys(VEH);

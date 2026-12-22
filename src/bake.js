@@ -6,6 +6,7 @@ import * as THREE from 'three';
 const MATS = new Map();   // material fusionado por "clase" (tipo, niebla, cara, transparencia, gradiente): compartido entre todas las fusiones
 // kind: 'rig' para las mallas con huesos (rig.js): un material que se alterna entre mallas con y sin huesos se recompila en cada cambio
 export function mergedMat(m, kind = '') {
+  if (m.userData.merged) return m.userData.merged;   // acabados especiales del coche (finishes.js): traen ya su material de fusión
   const toon = m.isMeshToonMaterial;
   const k = [kind, toon ? 't' : 'b', m.fog, m.side, m.transparent, m.opacity, m.depthWrite, toon && m.gradientMap ? m.gradientMap.uuid : '', m.blending].join('|');
   let o = MATS.get(k);

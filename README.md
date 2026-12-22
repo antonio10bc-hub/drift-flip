@@ -41,7 +41,8 @@ Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
 | F | Modo foto: todo se congela, cámara libre (arrastrar, rueda/pellizco, Q/E) y GUARDAR descarga un PNG |
 
 **Taller** (`src/car.js`, tecla **G**): el coche flota sobre su sitio y se prueba con WASD/espacio/Q/E; se gira arrastrando y se acerca con la rueda. Ocho pestañas (1-8), ↑↓ eligen pieza, ←→ la cambian, **Z** deshace y ALEATORIO monta algo con criterio (casi todo de serie, una sola serigrafía).
-- **Carrocería:** 9 cuerpos (con ensanche de remaches, furgoneta y pickup), 9 capós (cierres, toma shaker, V8 a la vista), techos, accesorio de techo (aleta, toma NACA, monopatín, tabla de surf, antena), retrovisores (también en las aletas) y ventanas (red, lamas, visera, deflectores).
+- **Clases:** DEPORTIVO (10 carrocerías, `car-sport.js`), TRUCK (10) y DE CALLE (18 coches normales, de ahora y antiguos; ambos en `car-street.js`) y RAREZAS (24 vehículos, `car-oddballs.js`).
+- **Carrocería:** los cuerpos de cada clase, 9 capós (cierres, toma shaker, V8 a la vista), techos, accesorio de techo (aleta, toma NACA, monopatín, tabla de surf, antena), retrovisores (también en las aletas) y ventanas (red, lamas, visera, deflectores).
 - **Aero:** alerones (GT neón incluido), parachoques (canards, morro kaido, anilla colgante, faldillas), faldones y escapes (titanio, takeyari bosozoku).
 - **Ruedas:** 15 llantas, neumáticos (perfil bajo, estirados, slick, letras blancas), color de llanta, pinzas de color, discos que se ponen al rojo al frenar, altura (a ras, rally, monstruo), caída de rueda y ancho de vía.
 - **Pintura:** 24 colores, acabados (mate, metalizado, perlado, cromado, óxido, carbono), techo bicolor, color de acento y lunas (claras dejan ver el interior).

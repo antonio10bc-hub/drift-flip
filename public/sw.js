@@ -1,6 +1,6 @@
 // Juego sin conexión: cache-first para assets inmutables con hash (/assets/*, /icons/*) y network-first para navegación/HTML
-const C = 'driftflip-v6';
-const CORE = ['/', '/manifest.webmanifest', '/favicon.ico', '/icons/icon-192.png', '/icons/logo.webp'];
+const C = 'driftflip-v9';
+const CORE = ['/', '/manifest.webmanifest', '/favicon.ico', '/icons/icon-192.png', '/icons/carga-logo-rojo.webp', '/icons/carga-brillo.webp'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();

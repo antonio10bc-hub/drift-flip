@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { createRng } from './map-kit.js';
 import { bake } from './bake.js';
+import { LOD } from './boxes.js';
 
 const TAU = Math.PI * 2;
 const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
@@ -113,6 +114,7 @@ export function buildEnv(def, X) {
     const o = new THREE.Object3D(), wrap = (v, c, a) => c + (((v - c + a / 2) % a) + a) % a - a / 2, [wx, wz] = Mo.wind ?? [1, .4];
     K.anim((t, dt, riv, S, cam) => {
       const c = cam ? cam.position : S; if (!c) return;
+      const n = im.count = Math.round(P.length * (LOD.px > 1.5 ? .4 : LOD.px > 1 ? .7 : 1));   // menos en calidad media y baja
       for (let i = 0; i < n; i++) {
         const q = P[i]; let sc = q.s, rx = 0, ry = 0;
         if (kind === 'nieve') { q.x += (wx + Math.sin(t * .8 + q.ph) * .8) * dt; q.z += wz * dt; q.y -= (1.6 + q.v) * dt; }

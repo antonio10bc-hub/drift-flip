@@ -24,13 +24,15 @@ Object.assign(ENGINES, {
   clasico: { vol: 0.72, knock: 0.12, gear: 0.2, cyl: 8, amp: [1, .55, 1, .7, .95, .5, 1, .65], tim: [1.2, .84, 1.15, .88, 1.18, .85, 1.12, .9], res: [[68, 28, 1], [250, 100, .55], [900, 400, .22]], comb: 3.4, fb: .48, rough: .55, drive: 2.2, nz: .3, crackle: .9, turbo: 0, red: 5800, idle: 700 },   // V8 gordo y perezoso
   petardo: { vol: 0.92, knock: 0.3, gear: 0.2, cyl: 2, amp: [1, .6], tim: [1.3, .7], res: [[200, 80, 1], [900, 300, .7], [3200, 1000, .4]], comb: 1.2, fb: .2, rough: .8, drive: 3.5, nz: .6, crackle: 1.6, turbo: 0, red: 9500, idle: 1200 },   // rarezas: bicilíndrico de juguete
 });
-const CLASS_VOICE = { deportivo: 'v10', truck: 'diesel', rally: 'rally', clasico: 'clasico', rarezas: 'petardo' };
-const HONK_CLS = { x: { f: [415, 525], w: 'sawtooth', bp: 480, d: .3 }, deportivo: { f: [560, 700], w: 'square', bp: 640, d: .22 }, truck: { f: [150, 190, 226], w: 'sawtooth', bp: 260, d: .6 }, rally: { f: [470, 590], w: 'sawtooth', bp: 520, d: .18 }, clasico: { f: [330, 415], w: 'triangle', bp: 380, d: .45 }, rarezas: { f: [780, 1040], w: 'square', bp: 900, d: .14 } };
-const CLASS_HORN = { deportivo: 'doble', truck: 'barco', rally: 'triple', clasico: 'cucaracha', rarezas: 'pato' };
-// rarezas: cada vehículo (CUERPO) con su motor y su claxon
-const VEH_VOICE = { bus: 'diesel', perrito: 'petardo', limusina: 'clasico', tanque: 'diesel', tren: 'diesel', anfibio: 'rally', nave: 'v10', bomberos: 'diesel', dragon: 'clasico', submarino: 'diesel', helados: 'petardo', tuktuk: 'petardo', dino: 'rally', carrito: 'v10', sofa: 'clasico', banera: 'petardo', berlinetta: 'v10', biturbo: 'rally', gtazul: 'rally' };
-const VEH_HORN = { bus: 'doble', perrito: 'pato', limusina: 'melodia', tanque: 'barco', tren: 'barco', anfibio: 'bocinita', nave: 'triple', bomberos: 'triple', dragon: 'melodia', submarino: 'barco', helados: 'melodia', tuktuk: 'bocinita', dino: 'barco', carrito: 'triple', sofa: 'cucaracha', banera: 'pato', berlinetta: 'doble', biturbo: 'doble', gtazul: 'doble' };
-const vehOf = c => c && c.clase === 'rarezas' ? c.cuerpo : null;
+const CLASS_VOICE = { deportivo: 'v10', truck: 'diesel', clasico: 'clasico', rarezas: 'petardo' };
+const HONK_CLS = { x: { f: [415, 525], w: 'sawtooth', bp: 480, d: .3 }, deportivo: { f: [560, 700], w: 'square', bp: 640, d: .22 }, truck: { f: [150, 190, 226], w: 'sawtooth', bp: 260, d: .6 }, clasico: { f: [330, 415], w: 'triangle', bp: 380, d: .45 }, rarezas: { f: [780, 1040], w: 'square', bp: 900, d: .14 } };
+const CLASS_HORN = { deportivo: 'doble', truck: 'barco', clasico: 'cucaracha', rarezas: 'pato' };
+// rarezas y coches de calle: cada uno (CUERPO) con su motor y su claxon
+const VEH_VOICE = { bus: 'diesel', perrito: 'petardo', limusina: 'clasico', tanque: 'diesel', tren: 'diesel', anfibio: 'rally', nave: 'v10', bomberos: 'diesel', dragon: 'clasico', submarino: 'diesel', helados: 'petardo', tuktuk: 'petardo', dino: 'rally', carrito: 'v10', sofa: 'clasico', banera: 'petardo', berlinetta: 'v10', biturbo: 'rally', gtazul: 'rally', pato: 'petardo', zapatilla: 'petardo', piano: 'v10', pirata: 'diesel', calabaza: 'clasico',
+  cinque: 'petardo', micro: 'petardo', escarabajo: 'petardo', kombi: 'petardo', cuatrolatas: 'petardo', utilitario: 'doble', berlina: 'doble', hatch: 'doble', familiar: 'doble', suv: 'diesel', mono: 'diesel', furgon: 'diesel', taxi: 'diesel' };   // y los de calle: los V8 se quedan para los antiguos
+const VEH_HORN = { bus: 'doble', perrito: 'pato', limusina: 'melodia', tanque: 'barco', tren: 'barco', anfibio: 'bocinita', nave: 'triple', bomberos: 'triple', dragon: 'melodia', submarino: 'barco', helados: 'melodia', tuktuk: 'bocinita', dino: 'barco', carrito: 'triple', sofa: 'cucaracha', banera: 'pato', berlinetta: 'doble', biturbo: 'doble', gtazul: 'doble', pato: 'pato', zapatilla: 'bocinita', piano: 'melodia', pirata: 'barco', calabaza: 'melodia',
+  cinque: 'bocinita', micro: 'bocinita', cuatrolatas: 'bocinita', utilitario: 'doble', berlina: 'doble', hatch: 'doble', familiar: 'doble', suv: 'doble', mono: 'doble', furgon: 'doble', taxi: 'doble' };
+const vehOf = c => c && (c.clase === 'rarezas' || c.clase === 'clasico') ? c.cuerpo : null;
 const GEARS = [500, 300, 212, 162, 130, 105, 87];   // rpm por m/s en cada marcha
 // paisaje sonoro de los circuitos (race:id) y del aeropuerto (air:zona): peso de cada capa de ambiente y sucesos al azar (ev)
 const AMB_MAP = {
@@ -281,6 +283,14 @@ export function makeAudio() {
     },
     rivalGrind(x, y, z) { const o = out([x, y, z, 10], .7, .2, 1.2), t = now(); modal(o, t, [[534, .3, .5], [1382, .2, .4], [2960, .1, .25]], .6); nz(o, t, { type: 'highpass', f: 3500, d: .5, v: .25, h: .2 }); },   // un rival engancha una barra
     rivalLand(x, y, z) { const o = out([x, y, z, 10], .8, .2, 1), t = now(); thump(o, t, 95, 40, .25, .8); nz(o, t, { f: 1000, Q: 6, d: .15, v: .3 }); },   // un rival cae de un salto
+    // del menú al sitio: la música del menú se frena como un plato mientras la cámara se lanza (0,9 s) y sube el soplido; el golpe cae con el destello
+    dive() {
+      const t = now(), T = .92, s = G(.5); s.connect(revIn); reap(4, s); MUS.exit();
+      for (const o of [uiB, s]) { nz(o, t, { buf: PINK, f: 260, f2: 5200, Q: 1.3, d: .12, sweep: T, v: 1, a: T }); nz(o, t + T, { type: 'highpass', f: 5200, f2: 1800, d: 1.3, v: .22 }); }
+      for (const [k, d] of [[.5, -8], [.5, 8], [.75, 0]]) tone(uiB, t, { type: 'sawtooth', f: MUS.root * k, f2: MUS.root * k * 4, det: d, sweep: T, d: .08, v: .1, a: T, lp: 2600 });
+      for (let i = 0; i < 7; i++) nz(uiB, t + T * (1 - Math.pow(1 - i / 7, 1.7)), { f: 2400 + i * 260, Q: 3, d: .014, v: .5 + i * .12 });   // carraca que se acelera
+      thump(uiB, t + T, 125, 36, .6, 1); thump(s, t + T, 90, 40, .4, .6); modal(uiB, t + T, [[210, .3, .5], [540, .2, .3], [1270, .12, .2]], .35);
+    },
     travel() { const t = now(), s = G(.5); s.connect(revIn); reap(2.4, s); nz(uiB, t, { buf: PINK, f: 200, f2: 3500, Q: .9, d: .9, v: .35, a: .25 }); nz(s, t + .3, { buf: PINK, type: 'lowpass', f: 1200, f2: 200, d: 1, v: .4 }); thump(uiB, t + .55, 90, 35, .5, .45); },   // viaje a otro mapa: ráfaga de aire y aterrizaje suave
     // ---- pared y tubo ----
     wallOn() { const t = now(); thump(carIn, t, 75, 38, .25, .8); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 1000, d: .25, v: .7 }); nz(carIn, t, { f: 1300, Q: 6, d: .25, v: .25 }); },   // rueda contra hormigón
@@ -413,7 +423,14 @@ export function makeAudio() {
       else if (kind === 'del') { nz(o, t, { buf: PINK, f: 1200, f2: 400, d: .15, v: .25 }); }
       else if (kind === 'mute') { nz(o, t, { f: 2800, Q: 3, d: .015, v: 3 }); tone(o, t, { f: 1200, d: .03, v: .2 }); }
       else if (kind === 'open' || kind === 'close') { const up = kind === 'open'; nz(o, t, { f: 2800, Q: 3, d: .015, v: 3 }); nz(o, t, { buf: PINK, f: up ? 700 : 2200, f2: up ? 2200 : 700, Q: 1.5, d: .12, v: .6 }); }   // panel: clic + barrido (sube al abrir, baja al cerrar)
-      else { nz(o, t, { f: 2800, Q: 3, d: .015, v: 3 }); nz(o, t + .025, { f: 1700, Q: 3, d: .012, v: 1.6 }); }   // clic mecánico
+      else { nz(o, t, { f: 2800, Q: 3, d: .015, v: 3 }); nz(o, t + .025, { f: 1700, Q: 3, d: .012, v: 1.6 }); modal(o, t, [[260, .035, .6], [1450, .018, .3]], .5); if (kind === 'go') { thump(o, t, 170, 58, .2, .5); modal(o, t + .045, [[620, .09, .5], [1430, .07, .3]], .35); } }   // clic mecánico con cuerpo; 'go': el cerrojo de «a jugar»
+    },
+    // moverse por los menús: muescas de una rueda mecánica. p: sentido (move: 1 | -1) o posición 0..1 (slide)
+    tick(kind, p = 0) {
+      const t = now(), o = uiB, L = { hover: .3, move: .85, slide: .5 }[kind] || .85, k = (kind === 'hover' ? 1.3 : kind === 'slide' ? .8 + p * .55 : p < 0 ? .9 : 1.04) * rnd(.975, 1.025);
+      nz(o, t, { f: 3400 * k, Q: 2, d: .008, v: 2.6 * L }); modal(o, t, [[1750 * k, .024, .5], [2900 * k, .015, .3], [4600 * k, .009, .15]], .6 * L);
+      if (kind !== 'hover') modal(o, t, [[330 * k, .032, .6]], .6 * L);   // el «toc» de debajo
+      if (kind === 'move') nz(o, t + .032, { f: 2100 * k, Q: 3, d: .009, v: 1 * L });   // y la muesca que vuelve
     },
     garageIn() { const t = now(), o = uiB; tone(o, t, { type: 'sawtooth', f: 70, f2: 120, d: .9, v: .12, lp: 500, a: .1 }); nz(o, t, { type: 'highpass', f: 2500, d: .7, v: .12, a: .1 }); modal(o, t + .8, [[180, .2, .5], [420, .15, .3]], .25); },   // elevador hidráulico
     replayIn() { const t = now(), o = uiB; nz(o, t, { buf: PINK, f: 4000, f2: 300, Q: 2, d: .5, v: .35 }); tone(o, t, { type: 'sawtooth', f: 900, f2: 120, d: .45, v: .06, lp: 2500 }); },   // rebobinado de cinta
@@ -422,12 +439,13 @@ export function makeAudio() {
   // un sonido puntual: suena ya y se apunta para la repetición
   let clock = () => 0;
   // separación mínima entre dos disparos del mismo sonido: evita que se apilen (choques en cadena, rompibles en racimo, claxon mantenido…)
-  const GAP = { pass: .16, crowd: 1, rivalGrind: .15, rivalLand: .15, crash: .08, land: .1, badLand: .25, smash: .03, honk: .4, grindOn: .08, grindOff: .08, wallOn: .15, wallJump: .1, sky: .4, turbo: .15, turboReady: .2, bank: .15, lose: .3, clean: .15, holoZap: .15, bumper: .08, magGrab: .3, catapult: .3, roar: .6, fire: .25, boing: .2, dragon: .6, trumpet: .6, stampede: .4, claw: .5, clawDrop: .3, samba: .15, burner: .5, puff: .12, toucan: .3, leaf: .12, hop: .12, yeti: .6, snow: .3, whoosh: .2, cork: .4, squeak: .12, claxon: .15, trick: .08, jump: .08, draftGo: .5, lip: .2, manual: .2, chute: .3, splash: .5, bell: 1, horn: 1, thunder: 1, ui: .03, count: .2 }, lastAt = {};
-  const NOREC = ['ui', 'garageIn', 'replayIn', 'replayOut', 'start', 'travel'];
+  const GAP = { pass: .16, crowd: 1, rivalGrind: .15, rivalLand: .15, crash: .08, land: .1, badLand: .25, smash: .03, honk: .4, grindOn: .08, grindOff: .08, wallOn: .15, wallJump: .1, sky: .4, turbo: .15, turboReady: .2, bank: .15, lose: .3, clean: .15, holoZap: .15, bumper: .08, magGrab: .3, catapult: .3, roar: .6, fire: .25, boing: .2, dragon: .6, trumpet: .6, stampede: .4, claw: .5, clawDrop: .3, samba: .15, burner: .5, puff: .12, toucan: .3, leaf: .12, hop: .12, yeti: .6, snow: .3, whoosh: .2, cork: .4, squeak: .12, claxon: .15, trick: .08, jump: .08, draftGo: .5, lip: .2, manual: .2, chute: .3, splash: .5, bell: 1, horn: 1, thunder: 1, ui: .03, tick: .028, count: .2 }, lastAt = {};
+  const NOREC = ['ui', 'tick', 'dive', 'garageIn', 'replayIn', 'replayOut', 'start', 'travel'];
   A.sfx = (name, ...args) => {
     if (!ac || !SFX[name]) return;   // suena aunque esté en mute (master a 0): así la repetición y el vídeo exportado tienen audio
     const pt = performance.now() / 1000; if (GAP[name] && pt - (lastAt[name] ?? -9) < GAP[name]) return; lastAt[name] = pt;
     if (!replay && !NOREC.includes(name)) AEV.push([clock(), name, args]);
+    if (name === 'ui' || name === 'tick') A.uiAt = pt;   // para no doblar el clic de un botón que ya suena por su cuenta (game.js)
     if (ac.state !== 'running' && (muted || document.hidden)) return;   // reloj parado (iOS, segundo plano, mute): se graba pero no se programa (si no, todo sonaría de golpe al volver)
     try { SFX[name](...args); } catch (e) { /* un sonido nunca debe parar el juego */ }
   };
@@ -549,7 +567,7 @@ export function makeAudio() {
     if (env.apex) { const a = env.apex, f0 = 92 + (a.riding ? 68 : a.ready ? 18 : 0); EM.set(EM.apex, a.x, a.y, a.z, a.riding ? .42 : a.ready ? .22 : .06, 18); ramp(EM.apex.o1.frequency, f0, .12); ramp(EM.apex.o2.frequency, f0 * 1.5, .12); ramp(EM.apex.f.frequency, a.riding ? 920 : a.ready ? 520 : 340, .15); }
     else if (EM.apex) ramp(EM.apex.g.gain, 0, .15);
     for (const e of EM.v) if (!e.used) ramp(e.g.gain, 0, .15);
-    MUS.tick(dt, { scene: env.race ? 'race' : 'city', on: !!env.music && live, id: env.ambId || 'ciudad', mult: env.mult || 0, spd: v[12], finalLap: !!env.finalLap, paused, garage: !!env.garage, replay: !!env.replay });
+    MUS.tick(dt, { scene: env.race ? 'race' : 'city', on: !!env.music && live, id: env.ambId || 'ciudad', day: env.day, mult: env.mult || 0, spd: v[12], finalLap: !!env.finalLap, paused, garage: !!env.garage, replay: !!env.replay });
   };
   // corta en seco los sonidos del mundo que aún suenan (colas largas: puente, ballena, rugido…) al cambiar de mapa o entrar/salir de la repetición
   function cutScene() {
@@ -571,10 +589,12 @@ export function makeAudio() {
     splashUntil = 0;
   };
   // fuera del juego (selector de mapas, pantalla de inicio): el mundo y el coche callan y suena la música del menú
-  A.idle = (dt = .016) => {
+  // dest: sitio ya elegido que espera el clic de empezar ({ scene, on, day }): suena su música, no la del menú
+  A.idle = (dt = .016, dest = null) => {
     if (!ac) return; mode = 'menu';
     ramp(play.gain, 0, .15);
-    MUS.tick(dt, { scene: 'menu', on: ac.state === 'running' || (!muted && !document.hidden) });
+    const live = ac.state === 'running' || (!muted && !document.hidden);
+    MUS.tick(dt, dest ? { ...dest, on: dest.on && live } : { scene: 'menu', on: live });
   };
   // ---- sucesos de ambiente al azar (lejanos, con mucha reverb) ----
   const AMB = { t: 2 };
