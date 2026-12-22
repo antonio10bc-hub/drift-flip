@@ -12,6 +12,7 @@ import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT,
 import { makeSelector, ISLANDS, globeSpots } from './selector.js';
 import { bake } from './bake.js';
 import { rig } from './rig.js';
+import { makeHoloLetters } from './holo-letters.js';
 import { occScan, occGrid } from './cam-occ.js';
 import { createDebris, createMega, partsOfGroup, boxSize } from './destroy.js';
 import { makeLocuras2 } from './locuras2.js';
@@ -710,7 +711,7 @@ envTick = () => {
   if (CLOUDS && cityWorld.visible) for (const cl of CLOUDS.list) { cl.cg.position.x += cl.v * dt; if (cl.cg.position.x > 470) cl.cg.position.x = -470; }
   if (cityWorld.visible && !RACE.on) {
     HORIZON_CITY.update(dt, now);
-    VISTAS.update(dt, now); AIR.cull?.();
+    VISTAS.update(dt, now); AIR.cull?.(); if (EX?.holo) lettersFx(dt);
     DRONES?.update(dt, camera.position);
     // niebla atmosférica adaptada a la altura: desde 108 m (Torre Apex / Sky-Rails) deja ver el skyline exterior y las montañas sin cortes bruscos
     if (LIGHT_C && !PHOTO?.fly && (!_booted || !SEL.on)) {
@@ -1692,7 +1693,7 @@ function step(dt) {
       if (S.drifting && S.slip > .85) tw *= clamp((1.25 - S.slip) / .4, -.6, 1);   // contravolante automático: el derrape no se convierte en trompo
       S.w += (tw - S.w) * Math.min(1, dt * (S.drifting || hb ? 5 : 12));
       const wetK = LIGHT_C ? clamp(Math.max(LIGHT_C.wet || 0, LIGHT_C.rain || 0), 0, 1) : 0;
-      const gt = (hb ? .8 : S.drifting ? 2.3 * CAR.tune.drift : 13) * (RACE.on ? RACE.grip : 1) * (1 - wetK * .16);   // puesta a punto + mojado en lluvia: derrape más fluido
+      const gt = (hb ? .8 : S.drifting ? 2.3 * CAR.tune.drift : 13) * (RACE.on ? RACE.grip : AIR.X.slip(S)) * (1 - wetK * .16);   // puesta a punto + mojado en lluvia: derrape más fluido
       S.grip = gt < S.grip ? gt : S.grip + (gt - S.grip) * Math.min(1, dt * 2.5);
       const vl0 = vl; vl *= Math.exp(-S.grip * dt);
       if (vf > 2 && vf < VMAX * 1.05 && S.grip < 12.5) vf += Math.abs(vl0 - vl) * .6;   // al recuperar agarre, la velocidad lateral pasa a la marcha
@@ -2287,12 +2288,12 @@ function drawMini() {
     { x.beginPath(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v], k) => { const [a, b] = P(nxt.cx + u * IN, nxt.cz + v * IN); k ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath(); x.setLineDash([5, 4]); x.strokeStyle = RED; x.lineWidth = 2; x.stroke(); x.setLineDash([]); }
   }
   const OUT = '#fff';
-  for (const L of EX.letters) if (!EX.got.has(L.i)) { const [a, b] = P(L.x, L.z); if (inV(a, b, 4)) { x.fillStyle = RED; x.fillRect(a - 3, b - 3, 6, 6); x.strokeStyle = OUT; x.lineWidth = 1.5; x.strokeRect(a - 3, b - 3, 6, 6); } }
-  for (const [X, Z, c] of [...LOC.markers(), AIR.J.marker(), AIR.H.marker(), ...AIR.Q.markers(), ...AIR.C.markers()]) { const [a, b] = P(X, Z); if (inV(a, b)) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = OUT; x.lineWidth = 1.5; x.stroke(); } }
+  for (const L of EX.letters) if (!L.W.got.has(L.i) && !L.off) { const [a, b] = P(L.x, L.z); if (inV(a, b, 4)) { x.fillStyle = L.W.css; x.fillRect(a - 3, b - 3, 6, 6); x.strokeStyle = OUT; x.lineWidth = 1.5; x.strokeRect(a - 3, b - 3, 6, 6); } }
+  for (const [X, Z, c] of [...LOC.markers(), AIR.J.marker(), AIR.H.marker(), ...AIR.Q.markers(), ...AIR.C.markers(), ...AIR.X.markers()]) { const [a, b] = P(X, Z); if (inV(a, b)) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = OUT; x.lineWidth = 1.5; x.stroke(); } }
   x.beginPath(); x.moveTo(o, o - 8); x.lineTo(o + 5.5, o + 5); x.lineTo(o, o + 2); x.lineTo(o - 5.5, o + 5); x.closePath();
   x.fillStyle = '#fff'; x.fill(); x.strokeStyle = INK; x.lineWidth = 2; x.stroke();
   const z = cur ? cur.zone : areaOf(S.x, S.z);
-  const txt = t(RN ? ZNAME[RN.zone] + ' ' + (RN.k + 1) + '/' + ZFIRST[RN.zone].n + ' · ' + fmtT(simT - RN.t0) : ZNAME[z] + ' · RÉCORD ' + fmtT(ZREC[z]));
+  const txt = t(AIR.X.hud() || (RN ? ZNAME[RN.zone] + ' ' + (RN.k + 1) + '/' + ZFIRST[RN.zone].n + ' · ' + fmtT(simT - RN.t0) : ZNAME[z] + ' · RÉCORD ' + fmtT(ZREC[z])));
   if (mmT.textContent !== txt) mmT.textContent = txt;
 }
 // mapa completo (Tab): foto aérea, entradas de zona y tu posición; 1-4 o clic para ir a la entrada de una zona
@@ -3024,27 +3025,23 @@ seedAt('g:ex'); EX = (() => {
   const signs = [...big, ...free].map((p, i) => makeSign(p, i, world));
   // ---- letras: D R I F T F L I P sobre barras repartidas por la ciudad (la primera, en la barra infinita) ----
   const WORD = 'DRIFTFLIP';
-  let got = new Set(); try { got = new Set(JSON.parse(localStorage.getItem('driftflip.letras')) || []); } catch (e) {}
+  const word = (w, key, css, prize) => { let got = new Set(); try { got = new Set(JSON.parse(localStorage.getItem(key)) || []); } catch (e) {} return { w, key, css, prize, got }; };
+  const W = word(WORD, 'driftflip.letras', '#ff1f3d', 10000), WA = word('AEROPUERTO', 'driftflip.letras.aeropuerto', '#18b8e8', 15000);   // la del norte se coloca al montar el aeropuerto (airLetters)
   const rc = rails.filter(r => !r.own && !r.moving && !r.boss && r.len > 6).map(r => { const m = railAt(r, r.len / 2); return { x: m.x, z: m.z, h: m.h }; });
   const sk = railAt(RING, RING.len * .37), spots = FIX.letters?.map(([x, z, h]) => ({ x, z, h })) || spread(rc, WORD.length, [{ x: sk.x, z: sk.z, h: sk.h }]);   // congeladas en src/fixed.js
   // una I va en el aire, en el vuelo de la catapulta de la grúa imán (la del polígono, si cayó allí; si no, la segunda)
   const catI = CRANE ? ([2, 7].find(i => districtOf(spots[i].x, spots[i].z) === 'poligono') ?? 7) : -1;
   const letters = spots.map((p, i) => {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.NoColorSpace;
-    const draw = () => { const x = cv.getContext('2d'); x.clearRect(0, 0, 64, 64); x.fillStyle = '#0f0f1b'; x.fillRect(4, 4, 56, 56); x.fillStyle = '#d83a4a'; x.fillRect(8, 8, 48, 48);
-      x.font = "40px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#0f0f1b'; x.fillText(WORD[i], 33, 37); x.fillStyle = '#f2c230'; x.fillText(WORD[i], 32, 34); tex.needsUpdate = true; };
-    draw(); FONTS.then(draw);
-    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, fog: false, depthWrite: false })); m.scale.set(2.2, 2.2, 1);
-    m.position.set(p.x, p.h + 1.9, p.z); m.visible = !got.has(i); world.add(m);
-    return { ...p, i, m, y: p.h + 1.9, cat: i === catI, key: -1 };
+    return { ...p, i, W, ch: WORD[i], col: 0xff2f55, a: W.got.has(i) ? 0 : 1, y: p.h + 1.9, cat: i === catI, key: -1 };
   });
   // aviso para quien edita el mapa: carteles congelados sin su rampa debajo y letras sin su barra (pasa si se cambia una pieza)
   for (const s of free) if (!sc.some(c => Math.hypot(c.x - s.x, c.z - s.z) < 3)) console.warn('Drift Flip: cartel congelado sin su rampa en', s.x.toFixed(1), s.z.toFixed(1), '(src/fixed.js)');
   letters.forEach(L => { if (!L.cat && L.i && !rails.some(r => { const n = railNear(r, L.x, L.z); return n && n.d < 1.5 && Math.abs(n.h - L.h) < 1.5; })) console.warn('Drift Flip: letra', WORD[L.i], 'congelada sin su barra en', L.x.toFixed(1), L.z.toFixed(1), '(src/fixed.js)'); });
   const elL = document.createElement('small'); elL.id = 'lets'; $('pts').append(elL);
-  const hudL = () => { elL.innerHTML = [...WORD].map((c, i) => `<i${got.has(i) ? ' class="g"' : ''}>${c}</i>`).join(''); };
+  let north = false;
+  const hudL = (n = north) => { north = n; const Q = n ? WA : W; elL.classList.toggle('air', n); elL.innerHTML = [...Q.w].map((c, i) => `<i${Q.got.has(i) ? ' class="g"' : ''}>${c}</i>`).join(''); };   // la palabra del mapa en el que estás
   hudL();
-  return { pops, signs, letters, got, hudL, WORD };
+  return { pops, signs, letters, hudL, WA, get north() { return north; } };
 })();
 await stage(.65, RAND);
 // ================= EL NORTE: el nudo (src/city-link.js) y el aeropuerto (src/airport.js), que se cargan aparte y se montan con la ciudad ya terminada =================
@@ -3083,6 +3080,7 @@ function airSigns(A) {
   AIR.B = AIR.mod.makeBarrioLife({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, sfx: (...a) => AU.sfx(...a), S: () => S });
   AIR.H = AIR.mod.makeStories({ world: airGroup, part, glow, BOX, bake, railPath, rails, drawPoly, mat, RAIL, HULL, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), S: () => S });
   AIR.E = AIR.mod.makeEdges({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL });
+  AIR.X = AIR.mod.makeEvents({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, addCombo, showTrick, pop, sfx: (...a) => AU.sfx(...a), spawn, V, jumbo: AIR.J, squad: AIR.Q, train: AIR.T, S: () => S });
   AIR.O = AIR.mod.makeAround({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, S: () => S });
   if (LIGHT_C) AIR.O.setNight(LIGHT_C.night ?? (LIGHT_C.win ? 1 : 0));
   const zones = ['nudo', ...AIR_ZONES, ...LINK_ZONES], r0 = city.r.length;
@@ -3112,6 +3110,16 @@ function airSigns(A) {
   boxes.push(...north.b); surfs.push(...north.s); rails.push(...north.r);
   airGroup.updateMatrixWorld(true); for (const o of airGroup.children) if (!o.userData.dyn) o.traverse(q => { if (!q.userData.dyn) q.matrixAutoUpdate = false; });
 }
+// ---- letras de AEROPUERTO, de la más fácil a la más difícil: cada una va sobre una barra señalada, y muchas se mueven con ella ----
+{
+  const by = l => rails.find(r => r.label === l), WA = EX.WA, RS = [[rails.find(r => r.bag), .25], [by('¡AVIÓN RODANDO!'), .5], [by('¡TREN DEL AEROPUERTO!'), .6], [by('¡CORREO AÉREO!'), .6], [AIR.H.ring, null], [by('¡AVIÓN COLGADO!'), .5], [by('¡LOMO DEL AVIÓN!'), .55], [by('¡LANZAMIENTO!'), .5], [by('¡TIROLINA A LA TERMINAL!'), .45], [rails.find(r => r.sqd === 0), .6]];
+  RS.forEach(([r, f], i) => {
+    if (!r) { console.warn('Drift Flip: letra', WA.w[i], 'de AEROPUERTO sin su barra'); return; }
+    const at = f == null ? railNear(r, 200, 837).s : r.len * f, L = { i, W: WA, ch: WA.w[i], col: 0x2fd8ff, a: WA.got.has(i) ? 0 : 1, rail: r, at, x: 0, y: 0, z: 0, key: -1 };
+    EX.letters.push(L); letterPos(L);
+  });
+  EX.holo = makeHoloLetters(cityWorld, EX.letters, FONTS);
+}
 // mapa terminado: rejillas de colisión y fusión del decorado estático en mallas por zona de 160 m (de ~3.300 mallas a unas decenas)
 reindex();
 bake(cityWorld, { geo: BOX, chunk: 160 });
@@ -3132,6 +3140,11 @@ const MODES = createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, are
 MEGA = createMega({ scene, BOX, grad, HULL, boxes, GB, D: DEB, getStat: z => MODES.active().stat?.(z),
   onBrk: R => { const md = MODES.active(), BK = md.hasBreakables && md.brk; if (!BK) return; for (const o of bkGrid(BK).range(R[0] - 1, R[2] - 1, R[3] + 1, R[5] + 1, [])) if (!o.broken && o.h > R[1] && o.x + o.r > R[0] && o.x - o.r < R[3] && o.z + o.r > R[2] && o.z - o.r < R[5]) brkSmash(BK, o); } });
 
+function letterPos(L) { const q = railAt(L.rail, L.at); L.off = !!L.rail.off || q.h > 300; L.x = q.x; L.y = q.h + 1.9; L.z = q.z; }   // sobre su barra, vaya donde vaya
+function lettersFx(dt) {   // en cada fotograma (también en la repetición): posición, flotar y deshacerse al cogerla
+  for (const L of EX.letters) { if (L.a <= 0) continue; if (L.rail) letterPos(L); if (L.W.got.has(L.i)) L.a = Math.max(0, L.a - dt * 2.2); }
+  EX.holo.update(simT); const n = S.z > LINK_Z0; if (n !== EX.north) EX.hudL(n);
+}
 function extrasStep(dt, spd) {
   const md = MODES.active();
   if (md.isRace) return;
@@ -3155,14 +3168,14 @@ function extrasStep(dt, spd) {
   }
   // letras
   if (md.hasLetters) for (const L of EX.letters) {
-    if (EX.got.has(L.i)) continue;
-    if (L.cat && !S.mag && !S.cat && L.key !== CRANE.n) { L.key = CRANE.n; const q = catSpot(CRANE.cat[CRANE.n % CRANE.cat.length]); L.x = q.x; L.y = q.y; L.z = q.z; L.m.position.set(q.x, q.y, q.z); }   // sigue al próximo destino de la grúa
-    L.m.position.y = L.y + Math.sin(simT * 3 + L.i) * .25;
-    if (Math.hypot(S.x - L.x, S.y + .6 - L.m.position.y, S.z - L.z) > 3) continue;
-    EX.got.add(L.i); L.m.visible = false; EX.hudL(); try { localStorage.setItem('driftflip.letras', JSON.stringify([...EX.got])); } catch (e) {}
-    for (let i = 0; i < 18; i++) spawn(i % 2 ? 0xf2c230 : 0xd83a4a, L.m.position, V(rnd(-5, 5), rnd(2, 7), rnd(-5, 5)), rnd(.6, 1.1), rnd(.2, .4), { g: 14 });
-    if (EX.got.size === EX.WORD.length) { score += 10000; pop('¡DRIFTFLIP COMPLETO! +10.000', '#fff'); AU.sfx('sky'); }
-    else { score += 500; pop('LETRA ' + EX.WORD[L.i] + ' · ' + EX.got.size + '/' + EX.WORD.length, '#fff'); AU.sfx('clean'); }
+    if (L.W.got.has(L.i)) continue;
+    if (L.cat && !S.mag && !S.cat && L.key !== CRANE.n) { L.key = CRANE.n; const q = catSpot(CRANE.cat[CRANE.n % CRANE.cat.length]); L.x = q.x; L.y = q.y; L.z = q.z; }   // sigue al próximo destino de la grúa
+    if (L.rail) letterPos(L);
+    if (L.off || Math.hypot(S.x - L.x, S.y + .6 - L.y, S.z - L.z) > 3) continue;
+    const Q = L.W, at = V(L.x, L.y, L.z); Q.got.add(L.i); EX.hudL(Q === EX.WA); try { localStorage.setItem(Q.key, JSON.stringify([...Q.got])); } catch (e) {}
+    for (let i = 0; i < 26; i++) spawn(i % 3 ? L.col : 0xffffff, at, V(rnd(-6, 6), rnd(2, 8), rnd(-6, 6)), rnd(.6, 1.1), rnd(.18, .38), { g: 12, basic: true });
+    if (Q.got.size === Q.w.length) { score += Q.prize; pop('¡' + Q.w + ' COMPLETO! +' + fmt(Q.prize), '#fff'); AU.sfx('sky'); }
+    else { score += 500; pop('LETRA ' + Q.w[L.i] + ' · ' + Q.got.size + '/' + Q.w.length, '#fff'); AU.sfx('clean'); }
   }
 }
 

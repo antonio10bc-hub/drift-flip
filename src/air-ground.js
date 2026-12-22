@@ -216,4 +216,36 @@ export function buildGround(K) {
   for (const s of [-1, 1]) for (let i = 2; i <= 3; i++) for (let j = 5; j <= 8; j++) edgeSet(s * i * CELL, j * CELL, s < 0 ? SETS.carga : SETS.hangar, 7, 23.6);
   for (const x of [-118, 118]) for (let z = 784; z < 940; z += 26) put(pick(['foco', 'aviso', 'extintor', 'grupo']), x, z, x < 0 ? HP : -HP);
   for (const s of [-1, 1]) for (const z of [430, 450]) put('bolardos', s * 133, z, HP);
+
+  // ===================== CUBIERTA DE LA TERMINAL: solo pintura, nada que estorbe =====================
+  // Fondo gris azulado (el blanco se comía el relieve), circuito de derrape alrededor del atrio, tres pasillos de color hacia los trampolines y dianas donde se aterriza
+  seedAt('a:suelo-cubierta'); DZ = 0;
+  // Va en una sola textura (6 puntos por metro): apilar placas a esta altura parpadearía, porque la cubierta no es una capa de suelo
+  const PPM = 6, x0 = -124, x1 = 124, z0 = 688, z1 = 910, cv = document.createElement('canvas'); cv.width = (x1 - x0) * PPM; cv.height = (z1 - z0) * PPM;
+  { const T = 0, Q = { base: 0, tint: 1, joint: 2, road: 3, mark: 4, top: 5, text: 6 }, ZT = 800, H = 27, BASE = 0x8c98ac, ops = [];
+    const L = (w, d, c, x, z, top, ry = 0) => ops.push([top, w, d, c, x, z, ry]), rect = (a, b, c, d, col, top) => L(b - a, d - c, col, (a + b) / 2, (c + d) / 2, top);
+    const around = (w, c, top, r = H) => { rect(-w, w, ZT - w, ZT - r, c, top); rect(-w, w, ZT + r, ZT + w, c, top); rect(-w, -r, ZT - r, ZT + r, c, top); rect(r, w, ZT - r, ZT + r, c, top); };   // marco cuadrado alrededor del atrio
+    rect(x0, x1, z0, ZT - H, BASE, Q.base); rect(x0, x1, ZT + H, z1, BASE, Q.base); rect(x0, -H, ZT - H, ZT + H, BASE, Q.base); rect(H, x1, ZT - H, ZT + H, BASE, Q.base);
+    const hole = (x, z, m) => Math.abs(x) < H + m && Math.abs(z - ZT) < H + m;
+    for (let x = x0 + 8; x < x1; x += 16) for (let z = z0 + 8; z < z1; z += 16) if (!hole(x, z, 9) && R() < .4) L(15.6, 15.6, shade(BASE, pick([.92, .96, 1.05, 1.09])), x, z, Q.tint);
+    for (let x = x0 + 16; x < x1; x += 16) if (Math.abs(x) > H) L(.18, z1 - z0, shade(BASE, .78), x, (z0 + z1) / 2, Q.joint); for (let z = z0 + 16; z < z1; z += 16) if (Math.abs(z - ZT) > H) L(x1 - x0, .18, shade(BASE, .78), 0, z, Q.joint);
+    // circuito de derrape: anillo oscuro de 20 m con pianos rojos y blancos en las esquinas y flechas de sentido
+    around(66, 0x4a5164, Q.road, 44); for (const r of [44.6, 65.4]) for (const s of [-1, 1]) { L(r * 2, .5, WHITE, 0, ZT + s * r, Q.mark); L(.5, r * 2, WHITE, s * r, ZT, Q.mark); }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let k = 0; k < 9; k++) { const c = k & 1 ? WHITE : RED; L(2.2, 1.6, c, sx * (65 - k * 2.2), ZT + sz * 67, Q.top); L(1.6, 2.2, c, sx * 67, ZT + sz * (65 - k * 2.2), Q.top); }
+    const chev = (x, z, yaw, c, k = 1) => { const f = [Math.sin(yaw), Math.cos(yaw)]; for (const s of [-1, 1]) L(1.1 * k, 4.4 * k, c, x + f[1] * s * 1.35 * k, z - f[0] * s * 1.35 * k, Q.top, yaw - s * .75); };
+    for (const o of [-24, 0, 24]) { chev(o, ZT - 55, HP, 0x58e4ff); chev(o, ZT + 55, -HP, 0x58e4ff); chev(55, ZT + o, 0, 0x58e4ff); chev(-55, ZT + o, Math.PI, 0x58e4ff); }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const a0 = rnd(0, 6), r = rnd(9, 13); for (const o of [-.8, .8]) for (let i = 0; i < 12; i++) { const a = a0 + i * .13, q = r + o; L(.42, q * .13 + .1, 0x363c4c, sx * 55 + Math.cos(a) * q - Math.cos(a0 + .8) * r, ZT + sz * 55 - Math.sin(a) * q + Math.sin(a0 + .8) * r, Q.road + .5, a); } }   // rodadas
+    // pasillos hacia los tres trampolines del norte: el color crece hasta el borde
+    for (const [x, c] of [[-118, ORANGE], [0, YEL], [118, 0x3ab87a]]) { const a = x ? 846 : 870; L(9, 896 - a, shade(c, .62), x, (a + 896) / 2, Q.road); for (const s of [-1, 1]) L(.5, 896 - a, c, x + s * 4.5, (a + 896) / 2, Q.mark); for (let z = a + 5; z < 894; z += 9) chev(x, z, 0, c, .9); }
+    const word = (s, x, z, k, c, yaw) => { const d = [Math.sin(yaw), Math.cos(yaw)]; [...s].forEach((ch, n) => { const G = FONT[ch], o = (n - (s.length - 1) / 2) * 4; if (G) G.forEach((row, j) => [...row].forEach((v, i) => { if (v !== '1') return; const u = (o + i - 1) * k, f = (2 - j) * k * 1.25; L(k, k * 1.27, c, x - d[1] * u, z + d[1] * f, Q.text); })); }); };
+    word('PISTA', -34, 884, 1.7, WHITE, 0); word('PISTA', 34, 884, 1.7, WHITE, 0); word('CIUDAD', 0, 712, 2, WHITE, Math.PI); for (const x of [-30, 30]) chev(x, 712, Math.PI, WHITE, 1.2);
+    // dianas: donde caen la tirolina, la escuadrilla y los saltos del hangar
+    for (const [x, z, c] of [[-84, 884, 0x40c8e8], [84, 884, 0xff6ab0], [-88, 716, 0xff6ab0], [88, 716, 0x40c8e8]]) [[15, c], [12, WHITE], [9, c], [5.4, WHITE], [2.4, RED]].forEach(([s, k], i) => { L(s, s, k, x, z, Q.road + i * .1); L(s, s, k, x, z, Q.road + i * .1 + .05, Math.PI / 4); });
+    // bordes de aviso: el atrio (hay hueco) en negro y amarillo; el canto de la cubierta, en rojo y blanco
+    for (let k = 0; k < 28; k++) { const u = -27 + k * 2 + 0, c = k & 1 ? YEL : INK; for (const s of [-1, 1]) { L(2, 1.6, c, u, ZT + s * 28, Q.top); L(1.6, 2, c, s * 28, ZT + u, Q.top); } }
+    for (let x = x0 + 1.5; x < x1; x += 3) { const c = (x - x0) / 3 & 1 ? WHITE : RED; if (Math.abs(Math.abs(x) - 40) > 7 && Math.abs(Math.abs(x) - 118) > 7) L(3, 1.2, c, x, z0 + .8, Q.top); L(3, 1.2, c, x, z1 - .8, Q.top); }
+    const g = cv.getContext('2d'); ops.map((o, i) => [o, i]).sort((a, b) => a[0][0] - b[0][0] || a[1] - b[1]).forEach(([[, w, d, c, x, z, ry]]) => { g.setTransform(PPM, 0, 0, PPM, (x - x0) * PPM, (z - z0) * PPM); g.rotate(-ry); g.fillStyle = '#' + (c & 0xffffff).toString(16).padStart(6, '0'); g.fillRect(-w / 2, -d / 2, w, d); });
+    g.setTransform(PPM, 0, 0, PPM, 0, 0); g.clearRect(-H - x0, ZT - H - z0, H * 2, H * 2);   // el atrio
+  }
+  return { cv, x0, x1, z0, z1 };   // airport.js la coloca sobre la cubierta
 }

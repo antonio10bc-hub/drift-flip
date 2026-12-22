@@ -721,10 +721,16 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   buildStories({ B, setT, seedAt, solid, deco, arrow, rail, rails, railPath, brk, suitcases, stanchions, cone, drums, pallets, cart, anchors }, tools);
   buildAround({ B, seedAt });
   buildEdges({ B, seedAt }, LIT);
-  buildGround({ B, BR, seedAt, list, boxes, surfs, rails });
+  const deck = buildGround({ B, BR, seedAt, list, boxes, surfs, rails });
+  buildEvents({ B });
   fixRamps(surfs, B, AIR_RAMPS);   // salidas corregidas a mano (src/flow-fixes.js)
 
   for (const m of B.statMeshes(M)) { m.userData.k = .7; world.add(m); }   // los detalles de menos de 1 píxel no se dibujan (en la ciudad, .7)
+  {   // la pintura de la cubierta de la terminal
+    const { cv, x0, x1, z0, z1 } = deck, tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.magFilter = THREE.NearestFilter; tex.anisotropy = 8;
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), new THREE.MeshToonMaterial({ map: tex, gradientMap: grad, alphaTest: .5 }));
+    o.position.set((x0 + x1) / 2, ROOF.top + .05, (z0 + z1) / 2); o.userData.dyn = true; world.add(o);
+  }
   const brkApi = makeBrkApi(BR, list, M, world);
   return { M, brk: brkApi, stat: B, anchors, cones, spawn, pieces };
 }
@@ -766,15 +772,15 @@ export function makeJumbo(H) {
   const YAW = Math.PI / 2;
   const mk = (ox, oz, hw, hd, top) => { const b = { x: 0, z: 0, hw, hd, h: top, floor: true, dyn: true, off: false, ox: -ox, oz: -oz, top }; boxes.push(b); return b; };
   const parts = [mk(3.4, 0, 20.4, 2.7, 7.4), mk(1, 12, 4.5, 9, 3.75), mk(1, -12, 4.5, 9, 3.75)];   // ox/oz: desplazamiento respecto al avión, en coordenadas propias (el techo llega hasta la cola)
-  const J = { t: 0, x: -430, y: 0, v: 0, pitch: 0, dx: 0, dz: 0, aboard: false, lifted: false, roll: false };
-  const A = 3.4, VR = 38, TR = VR / A, WX = JUMBO_X, ROLL = 32, X0 = WX - .5 * A * TR * TR;
+  const J = { t: 0, n: 0, x: -430, y: 0, v: 0, pitch: 0, dx: 0, dz: 0, aboard: false, lifted: false, roll: false, race: false, hold: false };   // race: sale a tope (carrera de src/air-events.js); hold: espera fuera del mapa
+  const A = 3.4, VR = 38, TR = VR / A, WX = JUMBO_X, ROLL = 32, X0 = WX - .5 * A * TR * TR, AR = 9, TRR = Math.sqrt(2 * (WX - X0) / AR);   // AR: aceleración en carrera; despega en el mismo sitio, pero antes
   const pose = t => {
     if (t < 12) { const k = t / 12; return [430 - (430 - WX) * (1 - (1 - k) * (1 - k)), 0, 2 * (430 - WX) / 12 * (1 - k), 0]; }
     if (t < ROLL) return [WX, 0, 0, 0];
-    const u = t - ROLL; if (u < TR) return [WX - .5 * A * u * u, 0, A * u, u > TR - 1.2 ? (u - TR + 1.2) / 1.2 * .08 : 0];
-    const w = u - TR; return [X0 - (VR * w + .75 * w * w), 4 * w + .3 * w * w, VR + 1.5 * w, .08];
+    const u = t - ROLL, a = J.race ? AR : A, T1 = J.race ? TRR : TR, v1 = a * T1; if (u < T1) return [WX - .5 * a * u * u, 0, a * u, u > T1 - 1.2 ? (u - T1 + 1.2) / 1.2 * .08 : 0];
+    const w = u - T1; return [X0 - (v1 * w + .75 * w * w), 4 * w + .3 * w * w, v1 + 1.5 * w, .08];
   };
-  const END = ROLL + TR + 11.5;
+  const end = () => ROLL + (J.race ? TRR : TR) + 11.5;
   // rampa de embarque hidráulica detrás de la cola: plana mientras el avión llega rodando por encima; sube cuando para y baja 6 s después de que empiece a rodar
   const RLEN = 20, RTOP = 7.4, rx0 = -(WX + 24 + RLEN), rg = new THREE.Group(); rg.userData.dyn = true; rg.position.set(rx0, 0, zc); rg.rotation.y = Math.PI / 2; world.add(rg);
   for (let i = 0; i < 16; i++) { const h = (i + .6) / 16 * RTOP, u = (i + .5) * RLEN / 16; part(rg, 4.4, h, RLEN / 16, i % 2 ? 0xd8dce4 : 0xb8bcc4, 0, h / 2, u); }
@@ -793,13 +799,13 @@ export function makeJumbo(H) {
   const onIt = s => s.grind ? movers.includes(s.grind.r) : parts.some(b => !b.off && Math.abs(s.x - b.x) <= b.hw && Math.abs(s.z - b.z) <= b.hd && Math.abs(s.y - b.h) < .7);
   J.update = (dt, live) => {
     const s = S();
-    J.t += dt; if (J.t > END) { J.t = 0; J.lifted = J.roll = false; }
+    J.t += dt; if (J.t > end()) { if (J.hold) J.t = end(); else { J.t = 0; J.n++; J.lifted = J.roll = J.race = false; } }
     J.place(dt);
     // en el aire, las cajas solo existen si estás encima (si no, pasar por debajo te subiría al avión)
     J.free = Math.max(0, (J.free || 0) - dt);   // tras soltarte, el avión deja de ser suelo un rato (si no, te volvería a recoger)
     for (const b of parts) b.off = J.free > 0 || (J.y > .4 && !(Math.abs(s.x - b.x) <= b.hw + 1 && Math.abs(s.z - b.z) <= b.hd + 1 && s.y > b.h - 2.5));
     if (live && s.grounded && !s.grind) for (const b of parts) { if (b.off || Math.abs(s.y - b.h) > .45 || Math.abs(s.x - b.x) > b.hw || Math.abs(s.z - b.z) > b.hd) continue; s.x += J.dx; s.z += J.dz; break; }
-    const aboard = live && onIt(s);
+    const aboard = J.aboard = live && onIt(s);
     if (J.t > ROLL && !J.roll) { J.roll = true; sfx('horn', J.x, 4, zc); }
     if (J.y > 2.5 && !J.lifted) { J.lifted = true; sfx('catapult', J.x, 4, zc); if (aboard) showTrick('¡DESPEGUE!', addCombo('DESPEGUE', 800)); }
     if (aboard && J.y > 26) {   // ya muy alto: te suelta en el aire y caes con el paracaídas dentro del mapa
@@ -810,13 +816,15 @@ export function makeJumbo(H) {
   };
   J.place();
   return {
-    J, update: J.update,
+    J, update: J.update, end, ROLL,
     marker: () => [J.x, zc, '#f4f4e8'],
-    snap(a) { a.push(J.t); },
-    show(w, i) { J.t = w[i]; J.place(0); return i + 1; },
+    snap(a) { a.push(J.t, J.race ? 1 : 0); },
+    show(w, i) { J.t = w[i]; J.race = !!w[i + 1]; J.place(0); return i + 2; },
   };
 }
 export { makeBarrioLife } from './air-barrio.js';
+export { makeEvents } from './air-events.js';
+import { buildEvents } from './air-events.js';
 export { LINK_CIRCUIT, makeLinkTrain } from './city-link.js';
 export { makeTerminalLife } from './air-terminal.js';
 import { buildYards } from './air-yards.js';

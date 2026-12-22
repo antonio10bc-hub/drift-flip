@@ -171,6 +171,7 @@ export function makeSquadron(H) {
   }
   J.on = true; place(0);
   return { J, planes, aim, update, get flying() { return sq; }, get run() { return run; },
+    next: () => { const w = (-60 - X0 + (N - 1) * GAP) / V - LEAD, now = J.t > w - 1.5 && J.t < w + 3; return { t: now ? 0 : J.t <= w ? w - J.t : PERIOD - J.t + w, now }; },   // s hasta el mejor momento para tirarse de la torre (panel de salidas)
     markers: () => J.on ? planes.filter(p => !p.r.off).map(p => [p.o.x, p.o.z, '#ff8a9a']) : [],
     snap(a) { a.push(J.t); }, show(w, i) { J.t = w[i]; place(0); return i + 1; } };
 }

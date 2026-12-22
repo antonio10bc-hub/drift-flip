@@ -38,7 +38,7 @@ export function createHudFx({ $, fmt, setTxt, setSty, clamp }) {
     trick(name, pts) {
       const rep = name.endsWith(' ↓');   // repetido en el mismo combo: vale menos
       tier = rep ? 1 : tierOf(pts);
-      hero(rep ? name.slice(0, -2) : name, '+' + fmt(pts) + (rep ? ' · REPETIDO' : ''), 't' + tier + (rep ? ' rep' : ''), TRICK_T, grow);
+      hero(rep ? name.slice(0, -2) : name, pts == null ? '' : '+' + fmt(pts) + (rep ? ' · REPETIDO' : ''), 't' + tier + (rep ? ' rep' : ''), TRICK_T, grow);
       slam(rep ? 1.15 : 1.35 + tier * .2, 240);
     },
     bank(total, m, rec, turbo) {

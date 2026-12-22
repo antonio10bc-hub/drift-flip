@@ -236,6 +236,7 @@ export function makeLinkTrain(H) {
       }
     },
     near: L => cars.filter(({ box }) => !box.off && Math.abs(box.x - L.x) < 90).map(({ c }, id) => ({ id, x: c.x, z: c.z, v: 26 * (c.brake ?? 1), tow: false })),
+    next: () => { const t = (legs[2].t0 - J.t + tot) % tot; return { t, now: t <= STOP }; },   // s hasta que sale de la terminal hacia la ciudad (panel de salidas)
     snap(a) { a.push(J.t); },
     show(w, i) { J.t = w[i]; place(); return i + 1; },
   };
