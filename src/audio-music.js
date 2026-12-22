@@ -18,6 +18,8 @@ import medianoche from './music/medianoche.mp3?url';
 import peralte from './music/peralte.mp3?url';
 import hormigon from './music/hormigon.mp3?url';
 import ronda from './music/ronda.mp3?url';
+import alba from './music/alba.mp3?url';
+import ocaso from './music/ocaso.mp3?url';
 
 // root: nota de cada tema (Hz); los acordes de trucos y premios (audio.js: stab) suenan en su tono
 const TRACKS = {
@@ -25,6 +27,8 @@ const TRACKS = {
   // ciudad y aeropuerto
   asfalto: { url: asfalto, root: 164.81 }, neon: { url: neon, root: 196 }, meta: { url: meta, root: 146.83 },
   medianoche: { url: medianoche, root: 130.81 }, peralte: { url: peralte, root: 174.61 }, hormigon: { url: hormigon, root: 233.08 }, ronda: { url: ronda, root: 146.83 },
+  // ciudad en calma: amanecer y atardecer
+  alba: { url: alba, root: 246.94 }, ocaso: { url: ocaso, root: 220 },
   // circuitos (capadocia está en mi hijaz: los acordes menores de los premios le encajan desde la)
   costa: { url: costa, root: 220 }, tokio: { url: tokio, root: 246.94 }, sabana: { url: sabana, root: 185 }, rio: { url: rio, root: 196 }, capadocia: { url: capadocia, root: 220 },
   yucatan: { url: yucatan, root: 146.83 }, sidney: { url: sidney, root: 164.81 }, everest: { url: everest, root: 130.81 }, muralla: { url: muralla, root: 220 },
@@ -45,6 +49,10 @@ export function makeMusic() {
     if (!bag.length) { bag = [...CITY]; for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag[0] === last) bag.push(bag.shift()); }
     return bag[0];
   };
+  // al salir o ponerse el sol, la ciudad se calma: entra despacio el tema tranquilo de esa hora, suena entero y vuelve la baraja.
+  // Una vez por amanecer y por atardecer; con un combo grande en marcha espera a que acabe
+  let calm = null;
+  const sunAt = t => t == null ? null : t > .07 && t < .17 ? 'alba' : t > .49 && t < .68 ? 'ocaso' : null;
   const pick = key => { if (key === 'menu') return 'garaje'; if (key !== 'city') return RACES[key.slice(5)] || 'meta'; last = peek(); bag.shift(); return last; };
   const fade = (d, v, tc) => { const p = d.g.gain, t = H.now(); p.cancelScheduledValues(t); p.setTargetAtTime(v, t, tc); };
   const play = d => { const p = d.el.play(); if (p) p.catch(() => {}); };   // sin permiso todavía: se reintenta en el siguiente gesto o segundo
@@ -54,21 +62,23 @@ export function makeMusic() {
     play(d); fade(d, 1, tc * .6);
   }
   function stop(tc) { if (cur) { fade(cur, 0, tc); cur.off = H.now() + tc * 5; cur = null; M.now = null; } }
-  // s: { scene: 'menu' | 'city' | 'race', id: 'race:<circuito>' en carrera, on, mult, spd, finalLap, paused, garage, replay }
+  // s: { scene: 'menu' | 'city' | 'race', id: 'race:<circuito>' en carrera, on, day: hora del ciclo 0..1, mult, spd, finalLap, paused, garage, replay }
   M.tick = (dt, s) => {
     if (!H) return; const t = H.now();
     for (const d of dk) if (d.off && t > d.off) { d.off = 0; d.el.pause(); }
     if (!s.on) { if (cur) stop(.12); scene = null; return; }   // semáforo: silencio; el tema entra con el ¡YA!
     if (asleep) asleep = false;
     const key = s.scene === 'race' ? s.id : s.scene;
-    if (key !== scene) { scene = key; start(pick(key), s.scene === 'race' ? .05 : .45); }
+    const sun = key === 'city' ? sunAt(s.day) : calm;
+    if (key !== scene) { scene = key; const c = sun && sun !== calm; if (c) calm = sun; start(c ? sun : pick(key), s.scene === 'race' ? .05 : .45); }
     else if (cur) {
       const el = cur.el;
       if (el.ended || (el.duration && el.currentTime > el.duration - FADE)) start(pick(scene), .5);
       else if (el.paused && (tryT -= dt) <= 0) { tryT = 1; play(cur); }
       const rate = s.finalLap ? 1.05 : 1; if (el.playbackRate !== rate) el.playbackRate = rate;   // última vuelta: aprieta el paso
     }
-    const far = s.paused || s.garage, k = s.scene === 'menu' ? .75 : s.scene === 'race' ? 1 : Math.min(1, .35 + (s.spd || 0) / 55 + Math.min(s.mult || 0, 5) * .13);
+    if (sun !== calm) { if (!sun) calm = null; else if ((s.mult || 0) < 3 && !s.paused && !s.garage && !s.replay) { calm = sun; start(sun, 1.6); } }
+    const chill = M.now === 'alba' || M.now === 'ocaso', far = s.paused || s.garage, k = chill ? .8 : s.scene === 'menu' ? .75 : s.scene === 'race' ? 1 : Math.min(1, .35 + (s.spd || 0) / 55 + Math.min(s.mult || 0, 5) * .13);
     open += (k - open) * Math.min(1, dt * (k > open ? 2.5 : .5));
     H.ramp(M.lp.frequency, far ? 620 : 1800 + open * open * 15000, far ? .12 : .25); H.ramp(M.out.gain, far ? .5 : s.replay ? .6 : .62 + open * .38, .25);
   };
