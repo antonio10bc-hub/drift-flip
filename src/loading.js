@@ -1,4 +1,4 @@
-// Drift Flip · pantalla de carga (#load en index.html, estilos en styles.css). Las nubes, el brillo y el raíl que hace de barra se mueven solo con transform:
+// Drift Flip · pantalla de carga (#load en index.html, estilos en styles.css). Los rayos, el japonés, el brillo y la barra se mueven solo con transform:
 // siguen vivos aunque el hilo principal esté montando la ciudad. game.js va contando por dónde va con stage().
 // Tiene que ser el primer import de game.js: mientras carga se come las teclas y los toques, que aún no tienen quién los atienda.
 const el = document.getElementById('load'), bar = el?.querySelector('.bar'), pc = el?.querySelector('.pc');

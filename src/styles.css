@@ -27,17 +27,21 @@ body.touch canvas { touch-action: none; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 
 /* ===== Pantalla de carga (src/loading.js) =====
-   El logo no se mueve: solo le pasa la luz, a saltos de píxel. Se mueven las nubes, las chispas y el raíl amarillo, que es la barra.
-   Todo con transform y opacity: sigue fluido aunque el hilo principal esté montando la ciudad. Ciudad y nubes son recortes del propio juego. */
-@font-face { font-family: 'Dela carga'; src: url(data:font/woff2;base64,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) format('woff2'); }   /* solo cifras: la de Google aún no ha llegado */
-#load { --lw: min(60vw, 92vh); --bar: max(21px, 3.6vh); position: fixed; inset: 0; z-index: 100; overflow: hidden; transition: opacity .35s; pointer-events: auto;
-  background: linear-gradient(#1c4fc4 0 13%, #2a69d1 13% 25%, #3a8fe0 25% 37%, #4aa4e9 37% 50%, #59b8f0 50% 62%, #86cdf3 62% 74%, #bfe6f5 74%); }
+   El logo no se mueve: solo le pasa la luz, a saltos de píxel. Detrás se mueven los rayos, el japonés gigante y las líneas de la franja, con el rojo y la trama del menú.
+   Todo con transform y opacity: sigue fluido aunque el hilo principal esté montando la ciudad. */
+@font-face { font-family: 'Dela carga'; src: url(data:font/woff2;base64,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) format('woff2'); }   /* solo cifras y ドリフト・フリップ: la de Google aún no ha llegado */
+#load { --lw: min(60vw, 92vh); --bar: max(20px, 3.4vh); position: fixed; inset: 0; z-index: 100; overflow: hidden; transition: opacity .35s; background: var(--red); font-family: 'Dela carga', var(--font); }
 #load.out { opacity: 0; pointer-events: none; }
 #load > * { position: absolute; }
-#load .dots { inset: 0; background: radial-gradient(circle, #fff 1.6px, transparent 2.1px) 0 0 / 10px 10px; opacity: .32; -webkit-mask: linear-gradient(transparent 38%, #000 85%); mask: linear-gradient(transparent 38%, #000 85%); }
-#load .cl { left: 0; top: 3%; height: max(20vh, 15vw); aspect-ratio: 40 / 3; background: url(/icons/carga-nubes.webp) 0 0 / 50% 100%; image-rendering: pixelated; animation: ldCloud 60s linear infinite; }
-#load .cl.n { top: 20%; height: max(34vh, 25vw); animation-duration: 34s; animation-delay: -13s; }
-#load .ct { left: 50%; bottom: 0; width: max(104vw, 128vh); aspect-ratio: 1920 / 842; transform: translate(-50%, 31%); background: url(/icons/carga-ciudad.webp) 0 0 / 100% 100%; }
+#load .ray { left: 50%; top: 47%; width: 240vmax; height: 240vmax; margin: -120vmax; background: repeating-conic-gradient(#e0122f 0 7deg, transparent 7deg 15deg); animation: ldRay 50s linear infinite; }
+#load .dots { inset: 0; background: radial-gradient(circle, rgba(0, 0, 0, .2) 1.5px, transparent 2px) 0 0 / 8px 8px; }
+#load .kn { left: -6%; white-space: nowrap; font-size: 27vh; line-height: 1; color: #fff; opacity: .24; transform: rotate(-7deg); }
+#load .kn span { display: inline-block; animation: ldKana 26s linear infinite; }
+#load .kn.u { top: -4%; }
+#load .kn.d { bottom: 1%; }
+#load .kn.d span { animation-direction: reverse; }
+#load .slab { left: -10%; right: -10%; top: 47%; height: calc(var(--lw) * .37); transform: translateY(-50%) rotate(-7deg); background: var(--ink); border-block: 10px solid #fff; box-shadow: 0 0 0 8px var(--ink); overflow: hidden; }
+#load .slab::before { content: ''; position: absolute; inset: 0 -340px 0 -80px; background: linear-gradient(90deg, transparent 0 40px, #2c2c2c 40px 48px, transparent 48px 92px, #3a0a12 92px 122px, transparent 122px 190px, #242424 190px 194px, transparent 194px) 0 0 / 260px 100%; transform: skewX(-10deg); animation: ldSlab .9s linear infinite; }
 #load .lg { left: 50%; top: 47%; width: var(--lw); aspect-ratio: 1296 / 814; transform: translate(-50%, -50%); user-select: none; }
 #load .lg img { display: block; width: 100%; height: 100%; }
 #load .sh { position: absolute; inset: 0; overflow: hidden; -webkit-mask: url(/icons/carga-brillo.webp) 0 0 / 100% 100%; mask: url(/icons/carga-brillo.webp) 0 0 / 100% 100%; }
@@ -46,30 +50,17 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; i
   background: linear-gradient(#fff, #fff) 50% / 8% 100% no-repeat, linear-gradient(#fff, #fff) 50% / 100% 8% no-repeat, linear-gradient(#fff, #fff) 50% / 26% 26% no-repeat; }
 #load .sp.a { left: 14.1%; top: 25.8%; }
 #load .sp.b { left: 80.9%; top: 64.7%; animation-delay: -.9s; }
-#load .pc { right: max(16px, 2.4vw, env(safe-area-inset-right, 0px)); bottom: calc(var(--bar) * 2 + max(14px, 2.6vh)); padding: .45em .8em .5em; font: 400 clamp(15px, 2vw, 26px)/1 'Dela carga', var(--font); background: var(--ink); color: #fff; border-bottom: 4px solid var(--red); transform: skewX(-12deg); }
-/* la barra de carga es un raíl de grind */
-#load .bar { left: 0; right: 0; bottom: 0; height: calc(var(--bar) * 2); }
-#load .bar::before { content: ''; position: absolute; inset: 40% 0 0; background: repeating-linear-gradient(90deg, var(--ink) 0 14px, transparent 14px 120px); }
-#load .tb { position: absolute; left: 0; right: 0; top: 0; box-sizing: border-box; height: var(--bar); overflow: hidden; border-block: 4px solid var(--ink); background: linear-gradient(#5d6076 0 34%, #3b3d50 34%); }
-#load .tb i, #load .tip { transform: translateX(var(--p, 4%)); transition: transform .7s cubic-bezier(.2, .7, .3, 1); }
-#load .tb i { position: absolute; inset: 0 100% 0 -100%; width: 100%; background: linear-gradient(#ffe25a 0 34%, var(--rail) 34% 72%, #c08f12 72%); }
-#load .tip { position: absolute; left: 0; top: calc(var(--bar) * .5); width: 100%; height: 0; }
-#load .tip b { position: absolute; left: -6px; top: -5px; width: 12px; height: 12px; background: #fff; box-shadow: 0 0 0 3px var(--ink); animation: ldChip .5s steps(6) infinite; }
-#load .tip b:nth-child(3n+2) { background: #ffe25a; }
-#load .tip b:nth-child(3n) { background: #ff9a1f; }
-#load .tip b:nth-child(1) { --x: 70px; --y: -60px; animation-delay: -0.00s; }
-#load .tip b:nth-child(2) { --x: 40px; --y: -90px; animation-delay: -0.07s; }
-#load .tip b:nth-child(3) { --x: -50px; --y: -80px; animation-delay: -0.14s; }
-#load .tip b:nth-child(4) { --x: -90px; --y: -40px; animation-delay: -0.21s; }
-#load .tip b:nth-child(5) { --x: 90px; --y: -20px; animation-delay: -0.28s; }
-#load .tip b:nth-child(6) { --x: -70px; --y: 20px; animation-delay: -0.35s; }
-#load .tip b:nth-child(7) { --x: 10px; --y: -110px; animation-delay: -0.42s; }
-@media (orientation: portrait) { #load { --lw: min(90vw, 60vh); } }
-@keyframes ldCloud { to { transform: translateX(-50%); } }
+#load .pc { right: max(16px, 2.4vw, env(safe-area-inset-right, 0px)); bottom: calc(var(--bar) + max(14px, 2.6vh)); padding: .45em .8em .5em; font-size: clamp(15px, 2vw, 26px); line-height: 1; background: var(--ink); color: #fff; border-bottom: 4px solid #fff; transform: skewX(-12deg); }
+/* la barra de carga es la cinta roja y blanca de los menús */
+#load .bar { left: 0; right: 0; bottom: 0; box-sizing: border-box; height: var(--bar); overflow: hidden; background: var(--ink); border-top: 4px solid var(--ink); }
+#load .bar i { position: absolute; top: 0; bottom: 0; left: -100%; width: 100%; background: repeating-linear-gradient(115deg, var(--red) 0 24px, #fff 24px 48px); transform: translateX(var(--p, 4%)); transition: transform .7s cubic-bezier(.2, .7, .3, 1); }
+@media (orientation: portrait) { #load { --lw: min(90vw, 60vh); } #load .kn { font-size: 16vh; } #load .kn.u { top: 8%; } #load .kn.d { bottom: 12%; } }
+@keyframes ldRay { to { transform: rotate(1turn); } }
+@keyframes ldKana { to { transform: translateX(-50%); } }
+@keyframes ldSlab { from { transform: skewX(-10deg); } to { transform: translateX(-260px) skewX(-10deg); } }
 @keyframes ldSheen { 0%, 45% { transform: translateX(0) skewX(-18deg); } 80%, 100% { transform: translateX(640%) skewX(-18deg); } }
 @keyframes ldSpark { 0%, 62%, 100% { transform: scale(.3); opacity: 0; } 30% { transform: scale(.55); opacity: 1; } 38% { transform: scale(1); opacity: 1; } 46% { transform: scale(1.3); opacity: 1; } 54% { transform: scale(.7); opacity: 1; } }
-@keyframes ldChip { to { transform: translate(var(--x), var(--y)) scale(.2); } }
-@media (prefers-reduced-motion: reduce) { #load .cl, #load .sh::before, #load .sp, #load .tip b { animation: none; } #load .sh, #load .tip { display: none; } }
+@media (prefers-reduced-motion: reduce) { #load .ray, #load .kn span, #load .slab::before, #load .sh::before, #load .sp { animation: none; } #load .sh { display: none; } }
 
 /* ===== HUD base y placas ===== */
 .hud { position: fixed; pointer-events: none; font-family: var(--font); color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
