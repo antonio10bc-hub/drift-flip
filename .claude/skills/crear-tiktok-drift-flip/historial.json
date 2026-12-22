@@ -1,0 +1,77 @@
+{
+  "videos": [
+    {
+      "slug": "mi-novia-vs-yo",
+      "titulo": "MI NOVIA VS YO · ¿QUIÉN ES QUIÉN?",
+      "formato": "comparativa a pantalla partida",
+      "gancho": "arriba un coche lento en gris, abajo uno de fuego en neón",
+      "giro": "el lento soy yo; ella remonta de última a primera y me dobla",
+      "vehiculos": [
+        "A POR EL PAN",
+        "VOLCÁN"
+      ],
+      "mapa": "tokio",
+      "musica": "",
+      "texto": "Le dije a mi novia que yo conducía mejor 💀🔥 ¿Quién es quién en tu casa? Etiquétalo 👇 #drift #novia #parejas #coches #gaming #juegosgratis #driftflip",
+      "referencias": [],
+      "publicado": null,
+      "resultados": null,
+      "aprendido": "",
+      "fecha": "2026-12-22",
+      "commit": null
+    },
+    {
+      "slug": "quien-salta-al-pato",
+      "titulo": "¿QUIÉN SALTA AL PATO?",
+      "formato": "eliminatoria con fila de iconos que se tachan",
+      "gancho": "un GT vuela hacia la cara de un pato de goma gigante",
+      "giro": "llega un patito: el gigante es su madre",
+      "vehiculos": [
+        "GT AMARILLO",
+        "RUTA ESCOLAR",
+        "MOSTAZA",
+        "RETIRADA",
+        "VOLCÁN",
+        "HORA DEL BAÑO"
+      ],
+      "mapa": "sidney",
+      "musica": "costa",
+      "texto": "Nadie puede saltar al pato 🦆 (espera al último) ¿Qué le lanzo ahora? 👇 #juegos #gaming #coches #humor #pato #indiegame #driftflip",
+      "referencias": [
+        {
+          "url": "https://www.tiktok.com/@juanvaret/video/7713924931762883862",
+          "visitas": "3,1 M",
+          "compartidos": "10.700",
+          "consultado": "2026-12-22",
+          "idea": "fila de coches que se tachan contra algo gigante"
+        },
+        {
+          "url": "https://www.tiktok.com/@the.beamng.enjoyer/video/7676658758012947744",
+          "visitas": "4 M",
+          "compartidos": "233.000",
+          "consultado": "2026-12-22",
+          "idea": "choque absurdo de 6 s: el humor físico se comparte"
+        },
+        {
+          "url": "https://www.tiktok.com/@leftleftleftgame/video/7692828618405203222",
+          "visitas": "5,5 M",
+          "compartidos": "82.000",
+          "consultado": "2026-12-22",
+          "idea": "comedia de copiloto en 13 s"
+        },
+        {
+          "url": "https://www.tiktok.com/@sobresaltaok/video/7717660086692367617",
+          "visitas": "200.000",
+          "compartidos": "12.000",
+          "consultado": "2026-12-22",
+          "idea": "un animal donde no toca (triceratops en una carrera)"
+        }
+      ],
+      "publicado": null,
+      "resultados": null,
+      "aprendido": "Al revisarlo después, varias coletillas duraban menos de 0,3 s: desde entonces lo avisa la orden hoja.",
+      "fecha": "2026-12-22",
+      "commit": "78d40aa"
+    }
+  ]
+}
