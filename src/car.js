@@ -1299,6 +1299,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const cyc = (k, d) => { const before = JSON.stringify(C.cfg); C.cycle(k, d); if (JSON.stringify(C.cfg) !== before) { hist.push(before); if (hist.length > 40) hist.shift(); sfx('part'); changed(); } };
   const selCls = cl => { const before = JSON.stringify(C.cfg); if (C.setClase(cl)) { hist.push(before); if (hist.length > 40) hist.shift(); sfx('part'); changed(); hooks.clase && hooks.clase(cl); } else sfx('click'); };
   const undo = () => { if (!hist.length) return; C.load(JSON.parse(hist.pop())); sfx('del'); changed(); };
+  let bdAt = '', bdRow = 0;   // pestaña+clase y fila del último pintado: si no cambian, el panel conserva su scroll
   const render = () => {
     if (!pv) markTried(C.cfg);
     const keys = rowKeys(), used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0); row = Math.max(0, Math.min(row, keys.length - 1));
@@ -1308,6 +1309,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
         + `<div class="ft"><button data-r="1">${styleMsg || 'ALEATORIO'}</button></div>`;
       return;
     }
+    const at = tab + cl, top = at === bdAt ? el.querySelector('.bd')?.scrollTop || 0 : 0;
     el.innerHTML = `<div class="hd"><h2>TALLER</h2>${saved() ? '' : '<button class="ns" data-ns="1">● SIN GUARDAR</button>'}<button data-x="1">✕</button></div>`
       + '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '</div><hr>'
       + '<div class="tb">' + TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab ? 'on' : ''}"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${TAB_IC[i]}</svg><small>${i + 1}</small><b class="tip">${t[0]}</b></button>`).join('') + `</div><h3 class="tn">${TABS[tab][0]}</h3><hr><div class="bd">`
@@ -1328,6 +1330,9 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
       + `<div class="ft"><button data-r="1">${styleMsg || 'ALEATORIO'}</button><button data-u="1"${hist.length ? '' : ' disabled'}>DESHACER (Z)</button></div>`
       + `<div class="hl${helpOn ? '' : ' off'}"><button data-help="1">TECLAS ${helpOn ? '▾' : '▸'}</button>`
       + (helpOn ? '<div>' + HELP.map(([k, t]) => `<span><b>${k}</b> ${t}</span>`).join('') + '</div>' : '') + '</div>';
+    const bd = el.querySelector('.bd'); bd.scrollTop = top;
+    if (at === bdAt && row !== bdRow) bd.children[row]?.scrollIntoView({ block: 'nearest' });   // con el teclado, la fila elegida siempre a la vista
+    bdAt = at; bdRow = row;
   };
   // ---- submenú MIS COCHES: tarjetas con miniatura; clic para ponértelo, otro clic para quitarlo ----
   const sub = document.createElement('div'); sub.id = 'mycars'; sub.className = 'hud box'; sub.hidden = true;
