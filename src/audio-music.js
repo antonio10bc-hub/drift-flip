@@ -5,18 +5,47 @@ import asfalto from './music/asfalto.mp3?url';
 import neon from './music/neon.mp3?url';
 import meta from './music/meta.mp3?url';
 import garaje from './music/garaje.mp3?url';
+import costa from './music/costa.mp3?url';
+import tokio from './music/tokio.mp3?url';
+import sabana from './music/sabana.mp3?url';
+import rio from './music/rio.mp3?url';
+import capadocia from './music/capadocia.mp3?url';
+import yucatan from './music/yucatan.mp3?url';
+import sidney from './music/sidney.mp3?url';
+import everest from './music/everest.mp3?url';
+import muralla from './music/muralla.mp3?url';
+import medianoche from './music/medianoche.mp3?url';
+import peralte from './music/peralte.mp3?url';
+import hormigon from './music/hormigon.mp3?url';
+import ronda from './music/ronda.mp3?url';
 
 // root: nota de cada tema (Hz); los acordes de trucos y premios (audio.js: stab) suenan en su tono
-const TRACKS = { asfalto: { url: asfalto, root: 164.81 }, neon: { url: neon, root: 196 }, meta: { url: meta, root: 146.83 }, garaje: { url: garaje, root: 164.81 } };
-const LISTS = { city: ['asfalto', 'neon'], race: ['meta', 'asfalto'], menu: ['garaje'] };
+const TRACKS = {
+  garaje: { url: garaje, root: 164.81 },
+  // ciudad y aeropuerto
+  asfalto: { url: asfalto, root: 164.81 }, neon: { url: neon, root: 196 }, meta: { url: meta, root: 146.83 },
+  medianoche: { url: medianoche, root: 130.81 }, peralte: { url: peralte, root: 174.61 }, hormigon: { url: hormigon, root: 233.08 }, ronda: { url: ronda, root: 146.83 },
+  // circuitos (capadocia está en mi hijaz: los acordes menores de los premios le encajan desde la)
+  costa: { url: costa, root: 220 }, tokio: { url: tokio, root: 246.94 }, sabana: { url: sabana, root: 185 }, rio: { url: rio, root: 196 }, capadocia: { url: capadocia, root: 220 },
+  yucatan: { url: yucatan, root: 146.83 }, sidney: { url: sidney, root: 164.81 }, everest: { url: everest, root: 130.81 }, muralla: { url: muralla, root: 220 },
+};
+const CITY = ['asfalto', 'neon', 'meta', 'medianoche', 'peralte', 'hormigon', 'ronda'];
+const RACES = { costa: 'costa', tokio: 'tokio', sabana: 'sabana', rio: 'rio', capadocia: 'capadocia', yucatan: 'yucatan', sidney: 'sidney', alpes: 'everest', muralla: 'muralla' };   // cada circuito, su tema
 const FADE = 2.2;
 
 export function makeMusic() {
-  const M = { root: 164.81, out: null, now: null }, dk = [], idx = { city: 0, race: 0, menu: 0 }; let H = null, cur = null, scene = null, open = 0, asleep = true, tryT = 0;
+  const M = { root: 164.81, out: null, now: null }, dk = []; let H = null, cur = null, scene = null, open = 0, asleep = true, tryT = 0;
   M.init = h => {   // dos platos para fundir de un tema a otro
     H = h; const { G, F, chain } = h; M.lp = F('lowpass', 900, .5); M.duckG = G(1); M.out = G(.8); chain(M.lp, M.duckG, M.out, h.out);
     for (let i = 0; i < 2; i++) { const el = new Audio(); el.preload = 'none'; el.playsInline = true; const g = G(0); chain(h.ac.createMediaElementSource(el), g, M.lp); dk.push({ el, g, name: null, off: 0, primed: false }); }
   };
+  // ciudad: baraja que no repite tema hasta que han sonado todos (ni el último de una vuelta abre la siguiente)
+  let bag = [], last = null;
+  const peek = () => {
+    if (!bag.length) { bag = [...CITY]; for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag[0] === last) bag.push(bag.shift()); }
+    return bag[0];
+  };
+  const pick = key => { if (key === 'menu') return 'garaje'; if (key !== 'city') return RACES[key.slice(5)] || 'meta'; last = peek(); bag.shift(); return last; };
   const fade = (d, v, tc) => { const p = d.g.gain, t = H.now(); p.cancelScheduledValues(t); p.setTargetAtTime(v, t, tc); };
   const play = d => { const p = d.el.play(); if (p) p.catch(() => {}); };   // sin permiso todavía: se reintenta en el siguiente gesto o segundo
   function start(name, tc) {
@@ -25,16 +54,17 @@ export function makeMusic() {
     play(d); fade(d, 1, tc * .6);
   }
   function stop(tc) { if (cur) { fade(cur, 0, tc); cur.off = H.now() + tc * 5; cur = null; M.now = null; } }
-  // s: { scene: 'menu' | 'city' | 'race', on, mult, spd, finalLap, paused, garage, replay }
+  // s: { scene: 'menu' | 'city' | 'race', id: 'race:<circuito>' en carrera, on, mult, spd, finalLap, paused, garage, replay }
   M.tick = (dt, s) => {
     if (!H) return; const t = H.now();
     for (const d of dk) if (d.off && t > d.off) { d.off = 0; d.el.pause(); }
     if (!s.on) { if (cur) stop(.12); scene = null; return; }   // semáforo: silencio; el tema entra con el ¡YA!
     if (asleep) asleep = false;
-    if (s.scene !== scene) { scene = s.scene; const L = LISTS[scene]; start(L[idx[scene] % L.length], scene === 'race' ? .05 : .45); }
+    const key = s.scene === 'race' ? s.id : s.scene;
+    if (key !== scene) { scene = key; start(pick(key), s.scene === 'race' ? .05 : .45); }
     else if (cur) {
       const el = cur.el;
-      if (el.ended || (el.duration && el.currentTime > el.duration - FADE)) { const L = LISTS[scene]; start(L[++idx[scene] % L.length], .5); }
+      if (el.ended || (el.duration && el.currentTime > el.duration - FADE)) start(pick(scene), .5);
       else if (el.paused && (tryT -= dt) <= 0) { tryT = 1; play(cur); }
       const rate = s.finalLap ? 1.05 : 1; if (el.playbackRate !== rate) el.playbackRate = rate;   // última vuelta: aprieta el paso
     }
@@ -46,7 +76,7 @@ export function makeMusic() {
   M.sleep = () => { asleep = true; for (const d of dk) d.el.pause(); };   // silencio o segundo plano: no gasta datos ni batería
   M.wake = () => { if (cur && cur.el.paused) play(cur); };
   M.prime = () => {   // iOS: cada plato necesita sonar una vez dentro de un gesto para poder arrancar luego solo
-    for (const d of dk) if (!d.primed) { d.primed = true; if (d !== cur) { if (!d.el.src) d.el.src = TRACKS[LISTS.city[0]].url; const p = d.el.play(); if (p) p.then(() => { if (d !== cur) d.el.pause(); }).catch(() => { d.primed = false; }); } }
+    for (const d of dk) if (!d.primed) { d.primed = true; if (d !== cur) { if (!d.el.src) d.el.src = TRACKS[peek()].url; const p = d.el.play(); if (p) p.then(() => { if (d !== cur) d.el.pause(); }).catch(() => { d.primed = false; }); } }
   };
   return M;
 }

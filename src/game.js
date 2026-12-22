@@ -886,7 +886,7 @@ function snapObj(obj, o = {}, c = obj) {   // o.clear: sin fondo (PNG transparen
   thumbScene.remove(obj);
   return cv.toDataURL();
 }
-const garageEl = makeGarage(CAR, snapCar, { sfx: n => AU.sfx('ui', n), change: carChanged, clase: showClass, tab: i => { GR.tgt = GR_VIEW[i]; } });
+const garageEl = makeGarage(CAR, snapCar, { sfx: n => n === 'prev' || n === 'next' ? AU.sfx('tick', 'move', n === 'next' ? 1 : -1) : AU.sfx('ui', n), change: carChanged, clase: showClass, tab: i => { GR.tgt = GR_VIEW[i]; } });
 // escaparate al elegir clase: cartel, vuelta completa sobre la plataforma, acelerón y su claxon
 const clsBan = document.createElement('div'); clsBan.id = 'clsban'; clsBan.hidden = true; document.body.append(clsBan);
 function showClass(cl) {
@@ -2735,7 +2735,18 @@ addEventListener('resize', resize); resize();
 // voz del motor del coche montado (el taller la cambia con carChanged)
 AU.setCar(CAR.cfg); AU.setClock(() => simT);
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (!AU.muted) AU.init(); }, { once: true, passive: true });   // con el sonido encendido de otras veces, la música del menú entra con el primer gesto
-addEventListener('click', e => { if (e.target.closest && e.target.closest('#circ button')) AU.sfx('ui', 'click'); });   // el taller suena por su cuenta (hooks de makeGarage)
+// ---- clics de los menús: muesca al pasar por encima de un botón (o al llegar con el tabulador), al arrastrar un deslizador, y clic en todo botón que no traiga ya su sonido.
+// Los botones .hud (salvo los paneles del taller, circuitos y meta) y los táctiles son mandos de juego, no menús: se quedan fuera
+{
+  const btnOf = e => { const b = e.target.closest?.('button, input[type=range], [role=button]'); return b && !b.disabled && !b.closest('.hud:not(#garage, #mycars, #circ, #rend), #tc') ? b : null; };
+  const keyOf = b => b.id + JSON.stringify(b.dataset) + (b.getAttribute('aria-label') || '') + b.textContent;   // el taller repinta sus botones a cada cambio: el mismo botón repintado bajo el ratón no vuelve a sonar (ni el que llega solo, con el ratón quieto)
+  let over = null, px = -1, py = -1;
+  addEventListener('pointermove', e => { px = e.clientX; py = e.clientY; }, { capture: true, passive: true });
+  addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const b = btnOf(e), k = b && keyOf(b); if (k && k !== over && !e.buttons && (e.clientX !== px || e.clientY !== py)) AU.sfx('tick', 'hover'); over = k; }, { capture: true, passive: true });
+  addEventListener('focusin', e => { const b = btnOf(e); if (b && b.matches(':focus-visible')) AU.sfx('tick', 'move', 1); });
+  addEventListener('input', e => { const i = e.target; if (i.type === 'range') AU.sfx('tick', 'slide', (i.value - i.min) / (i.max - i.min || 1)); }, true);
+  addEventListener('click', e => { if (!btnOf(e) || e.target.type === 'range') return; const t = performance.now() / 1000; setTimeout(() => { if (!((AU.uiAt || 0) >= t)) AU.sfx('ui', 'click'); }); }, true);
+}
 // ---------- taller: el coche flota quieto en el sitio, cámara orbital con el ratón y los controles siguen animándolo ----------
 const GR = { lift: 0, yaw: 0, pitch: .12, dist: 10, spin: 0, trick: null, drag: null, on: false, tgt: null };
 // vista de cada pestaña del taller: [giro respecto al morro, inclinación, distancia] (carrocería, aero, ruedas, pintura, serigrafía, luces, cabina, motor)
@@ -3199,8 +3210,11 @@ SEL.card = (I, i, nope) => {
   c.querySelector('[data-s=go]').textContent = !I.play ? 'PRÓXIMAMENTE' : CIRCUIT_BY_ID[I.id] ? 'ENTRAR' : !selFirst && I.id === MAP_ID ? 'SEGUIR AQUÍ' : 'JUGAR';
   fitSel();
   selEl.querySelector('.dots').innerHTML = SELI.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('');
-  if (nope) { c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); AU.sfx('lose'); } else AU.sfx('ui', 'click');
+  if (nope) { c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); AU.sfx('lose'); } else { const n = SELI.length, d = (i - selPrev + n) % n; AU.sfx('tick', 'move', d && d <= n / 2 ? 1 : -1); }
+  selPrev = i;
 };
+let selPrev = 0;   // sitio anterior del globo: la muesca suena más aguda hacia delante y más grave hacia atrás
+SEL.onHover = () => AU.sfx('tick', 'hover'); SEL.onGo = () => AU.sfx('ui', 'go');
 const SELI = ISLANDS.map((_, k) => k);
 // el nombre y la kana del póster se encogen hasta caber en una línea (el póster se estrecha con la ventana y los nombres largos no caben)
 function fitSel() {
@@ -3230,11 +3244,11 @@ function openOpt(I) {
   SEL.opt = true; SEL.setSign(null);
   SEL.setIslets(Object.keys(CLASES).map(cl => ({ obj: makeCar(part, { cfg: CAR.cfg.clase === cl ? CAR.cfg : CLSCAR[cl] || { clase: cl, ...CLASES[cl].base }, persist: false }).car, acc: CLS_ACC[cl] || 0xffffff })));
   optEl.classList.remove('in', 'out'); optEl.hidden = false; selEl.classList.add('opt', 'p4');
-  selEl.querySelector('[data-s=go]').textContent = 'JUGAR'; optHint.textContent = 'JUGAR'; optHl(0); layoutOpt(); void optEl.offsetWidth; optEl.classList.add('in'); AU.sfx('ui', 'open');
+  selEl.querySelector('[data-s=go]').textContent = 'JUGAR'; optHint.textContent = 'JUGAR'; optSel = 0; optHl(0); layoutOpt(); void optEl.offsetWidth; optEl.classList.add('in'); AU.sfx('ui', 'open');
   return true;
 }
 function closeOpt() { selEl.classList.remove('p4'); SEL.select(SEL.index); AU.sfx('ui', 'close'); }   // vuelve al póster del sitio (y su cartel); quita las islitas
-function optHl(k) { optSel = k; SEL.optHl = k; [...optBox.children].forEach((b, j) => b.classList.toggle('hl', j === k)); }
+function optHl(k) { if (k !== optSel) { const n = optBox.children.length; AU.sfx('tick', 'move', (k - optSel + n) % n <= n / 2 ? 1 : -1); } optSel = k; SEL.optHl = k; [...optBox.children].forEach((b, j) => b.classList.toggle('hl', j === k)); }
 function optGo(k) { const b = optBox.children[k]; if (!b) return; optEl.classList.add('out'); selEl.classList.remove('p4'); SEL.confirm(b.dataset.opt || null); }
 function layoutOpt() {   // ficha en el póster: solo la del modo señalado, grande, encima de los botones (◀ ▶ cambian de modo); las islitas del cielo señalan cuál
   const row = selEl.querySelector('.card .row').getBoundingClientRect(), f = n => n.toFixed(1);
@@ -3250,11 +3264,10 @@ SEL.onOptKey = e => {   // dentro del sitio: ←→ ↑↓ recorren gran premio 
   else if (c === 'ArrowDown' || c === 'KeyS' || c === 'ArrowRight' || c === 'KeyD') optHl((optSel + 1) % n);
   else if (c === 'Enter' || c === 'Space') optGo(optSel);
   else return false;
-  if (c !== 'Enter' && c !== 'Space' && c !== 'Escape' && c !== 'Backspace') AU.sfx('ui', 'click');
   return true;
 };
 selEl.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
-  const n = SELI.length; if (SEL.opt && (a === 'prev' || a === 'next')) { const m = optBox.children.length; optHl((optSel + (a === 'prev' ? m - 1 : 1)) % m); AU.sfx('ui', 'click'); } else if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') { b.blur(); if (SEL.opt) optGo(optSel); else SEL.enter(); } else if (a === 'back') SEL_BACK(); });
+  const n = SELI.length; if (SEL.opt && (a === 'prev' || a === 'next')) { const m = optBox.children.length; optHl((optSel + (a === 'prev' ? m - 1 : 1)) % m); } else if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') { b.blur(); if (SEL.opt) optGo(optSel); else SEL.enter(); } else if (a === 'back') SEL_BACK(); });
 function openSel(back = false) {
   running = false; circEl.hidden = true; mapEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
   selEl.hidden = false; requestAnimationFrame(fitSel); selEl.classList.toggle('back', back); selFl.classList.remove('go'); document.body.classList.add('sel'); start.hidden = true;

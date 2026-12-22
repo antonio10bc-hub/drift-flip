@@ -1378,7 +1378,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
       const to = dg ? +dg[1] - 1 : (i + (e.code === 'ArrowLeft' ? -1 : 1) + n) % n; if (to < n) selCls(CLS_KEYS[to]);
     }
     else if (dg) setTab(+dg[1] - 1);
-    else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { e.preventDefault(); if (keys.length) row = (row + (e.code === 'ArrowUp' ? -1 : 1) + keys.length) % keys.length; sfx('click'); }
+    else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { e.preventDefault(); if (keys.length) row = (row + (e.code === 'ArrowUp' ? -1 : 1) + keys.length) % keys.length; sfx(e.code === 'ArrowUp' ? 'prev' : 'next'); }
     else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
       e.preventDefault(); const dir = e.code === 'ArrowLeft' ? -1 : 1;
       if (!M) return;

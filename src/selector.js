@@ -127,7 +127,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
     const h = ray.intersectObjects([...ilt.map(o => o.hit), isl[st.i].hit], false)[0]; if (!h) return -1;
     return h.object.userData.ilt != null ? h.object.userData.ilt + 1 : 0;
   }
-  addEventListener('pointermove', e => { if (!st.on || st.go) return; if (st.opt) { const k = isletAt(e.clientX, e.clientY); if (k >= 0) st.onOptHover?.(k); document.body.style.cursor = k >= 0 ? 'pointer' : ''; return; } st.hov = hitAt(e.clientX, e.clientY); });
+  addEventListener('pointermove', e => { if (!st.on || st.go) return; if (st.opt) { const k = isletAt(e.clientX, e.clientY); if (k >= 0) st.onOptHover?.(k); document.body.style.cursor = k >= 0 ? 'pointer' : ''; return; } const h = hitAt(e.clientX, e.clientY); if (h !== st.hov) { st.hov = h; if (h >= 0 && h !== st.i) st.onHover?.(h); } });
   addEventListener('pointerdown', e => {
     if (!st.on || st.go || e.target.closest?.('#sel .card, #sel button, #sel .hint, #selopt button')) return;
     const i = hitAt(e.clientX, e.clientY);
@@ -145,7 +145,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
   });
   function select(i) { st.opt = false; setIslets(null); st.i = i; st.card?.(isl[i].I, i); }
   function enter() { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } if (!st.onEnter?.(I)) confirm(); }   // ENTRAR: un sitio con modos los abre (onEnter); si no, a jugar
-  function confirm(cls = null) { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } st.go = { t: 0, id: I.id, cls }; }   // cls: copa de una clase (tarjetas de modo)
+  function confirm(cls = null) { const I = isl[st.i].I; if (!I.play) { st.card?.(I, st.i, true); return; } st.go = { t: 0, id: I.id, cls }; st.onGo?.(); }   // cls: copa de una clase (tarjetas de modo)
   // ---------- islitas de modos: al ENTRAR en un sitio, 5 islitas en arco por detrás de la isla, cada una con el coche de su clase en holograma ----------
   const ilt = [], ITH = .24, ISP = .13, ISH = -.035, IH = 5, padG = new THREE.CylinderGeometry(1, 1.25, .5, 6), iHold = new THREE.Group();   // ISH: el arco, un poco girado hacia la izquierda
   const iClr = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
@@ -233,7 +233,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
     get opt() { return st.opt; }, set opt(v) { st.opt = v; }, set onEnter(f) { st.onEnter = f; }, set onOptKey(f) { st.onOptKey = f; }, set onOptBack(f) { st.onOptBack = f; }, set onOptPick(f) { st.onOptPick = f; }, set onOptHover(f) { st.onOptHover = f; }, set optHl(k) { st.optHl = k; }, get islePx() { return st.ipx; }, setIslets,
     get anchorPx() { return st.px; },
     get sitePx() { return { x: (st.sp.x + 1) / 2 * innerWidth, y: (1 - st.sp.y) / 2 * innerHeight }; },
-    set onPick(f) { st.onPick = f; }, set onBack(f) { st.onBack = f; }, set card(f) { st.card = f; },
+    set onPick(f) { st.onPick = f; }, set onHover(f) { st.onHover = f; }, set onGo(f) { st.onGo = f; }, set onBack(f) { st.onBack = f; }, set card(f) { st.card = f; },
     get index() { return st.i; },
   };
 }

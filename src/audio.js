@@ -413,7 +413,14 @@ export function makeAudio() {
       else if (kind === 'del') { nz(o, t, { buf: PINK, f: 1200, f2: 400, d: .15, v: .25 }); }
       else if (kind === 'mute') { nz(o, t, { f: 2800, Q: 3, d: .015, v: 3 }); tone(o, t, { f: 1200, d: .03, v: .2 }); }
       else if (kind === 'open' || kind === 'close') { const up = kind === 'open'; nz(o, t, { f: 2800, Q: 3, d: .015, v: 3 }); nz(o, t, { buf: PINK, f: up ? 700 : 2200, f2: up ? 2200 : 700, Q: 1.5, d: .12, v: .6 }); }   // panel: clic + barrido (sube al abrir, baja al cerrar)
-      else { nz(o, t, { f: 2800, Q: 3, d: .015, v: 3 }); nz(o, t + .025, { f: 1700, Q: 3, d: .012, v: 1.6 }); }   // clic mecánico
+      else { nz(o, t, { f: 2800, Q: 3, d: .015, v: 3 }); nz(o, t + .025, { f: 1700, Q: 3, d: .012, v: 1.6 }); modal(o, t, [[260, .035, .6], [1450, .018, .3]], .5); if (kind === 'go') { thump(o, t, 170, 58, .2, .5); modal(o, t + .045, [[620, .09, .5], [1430, .07, .3]], .35); } }   // clic mecánico con cuerpo; 'go': el cerrojo de «a jugar»
+    },
+    // moverse por los menús: muescas de una rueda mecánica. p: sentido (move: 1 | -1) o posición 0..1 (slide)
+    tick(kind, p = 0) {
+      const t = now(), o = uiB, L = { hover: .3, move: .85, slide: .5 }[kind] || .85, k = (kind === 'hover' ? 1.3 : kind === 'slide' ? .8 + p * .55 : p < 0 ? .9 : 1.04) * rnd(.975, 1.025);
+      nz(o, t, { f: 3400 * k, Q: 2, d: .008, v: 2.6 * L }); modal(o, t, [[1750 * k, .024, .5], [2900 * k, .015, .3], [4600 * k, .009, .15]], .6 * L);
+      if (kind !== 'hover') modal(o, t, [[330 * k, .032, .6]], .6 * L);   // el «toc» de debajo
+      if (kind === 'move') nz(o, t + .032, { f: 2100 * k, Q: 3, d: .009, v: 1 * L });   // y la muesca que vuelve
     },
     garageIn() { const t = now(), o = uiB; tone(o, t, { type: 'sawtooth', f: 70, f2: 120, d: .9, v: .12, lp: 500, a: .1 }); nz(o, t, { type: 'highpass', f: 2500, d: .7, v: .12, a: .1 }); modal(o, t + .8, [[180, .2, .5], [420, .15, .3]], .25); },   // elevador hidráulico
     replayIn() { const t = now(), o = uiB; nz(o, t, { buf: PINK, f: 4000, f2: 300, Q: 2, d: .5, v: .35 }); tone(o, t, { type: 'sawtooth', f: 900, f2: 120, d: .45, v: .06, lp: 2500 }); },   // rebobinado de cinta
@@ -422,12 +429,13 @@ export function makeAudio() {
   // un sonido puntual: suena ya y se apunta para la repetición
   let clock = () => 0;
   // separación mínima entre dos disparos del mismo sonido: evita que se apilen (choques en cadena, rompibles en racimo, claxon mantenido…)
-  const GAP = { pass: .16, crowd: 1, rivalGrind: .15, rivalLand: .15, crash: .08, land: .1, badLand: .25, smash: .03, honk: .4, grindOn: .08, grindOff: .08, wallOn: .15, wallJump: .1, sky: .4, turbo: .15, turboReady: .2, bank: .15, lose: .3, clean: .15, holoZap: .15, bumper: .08, magGrab: .3, catapult: .3, roar: .6, fire: .25, boing: .2, dragon: .6, trumpet: .6, stampede: .4, claw: .5, clawDrop: .3, samba: .15, burner: .5, puff: .12, toucan: .3, leaf: .12, hop: .12, yeti: .6, snow: .3, whoosh: .2, cork: .4, squeak: .12, claxon: .15, trick: .08, jump: .08, draftGo: .5, lip: .2, manual: .2, chute: .3, splash: .5, bell: 1, horn: 1, thunder: 1, ui: .03, count: .2 }, lastAt = {};
-  const NOREC = ['ui', 'garageIn', 'replayIn', 'replayOut', 'start', 'travel'];
+  const GAP = { pass: .16, crowd: 1, rivalGrind: .15, rivalLand: .15, crash: .08, land: .1, badLand: .25, smash: .03, honk: .4, grindOn: .08, grindOff: .08, wallOn: .15, wallJump: .1, sky: .4, turbo: .15, turboReady: .2, bank: .15, lose: .3, clean: .15, holoZap: .15, bumper: .08, magGrab: .3, catapult: .3, roar: .6, fire: .25, boing: .2, dragon: .6, trumpet: .6, stampede: .4, claw: .5, clawDrop: .3, samba: .15, burner: .5, puff: .12, toucan: .3, leaf: .12, hop: .12, yeti: .6, snow: .3, whoosh: .2, cork: .4, squeak: .12, claxon: .15, trick: .08, jump: .08, draftGo: .5, lip: .2, manual: .2, chute: .3, splash: .5, bell: 1, horn: 1, thunder: 1, ui: .03, tick: .028, count: .2 }, lastAt = {};
+  const NOREC = ['ui', 'tick', 'garageIn', 'replayIn', 'replayOut', 'start', 'travel'];
   A.sfx = (name, ...args) => {
     if (!ac || !SFX[name]) return;   // suena aunque esté en mute (master a 0): así la repetición y el vídeo exportado tienen audio
     const pt = performance.now() / 1000; if (GAP[name] && pt - (lastAt[name] ?? -9) < GAP[name]) return; lastAt[name] = pt;
     if (!replay && !NOREC.includes(name)) AEV.push([clock(), name, args]);
+    if (name === 'ui' || name === 'tick') A.uiAt = pt;   // para no doblar el clic de un botón que ya suena por su cuenta (game.js)
     if (ac.state !== 'running' && (muted || document.hidden)) return;   // reloj parado (iOS, segundo plano, mute): se graba pero no se programa (si no, todo sonaría de golpe al volver)
     try { SFX[name](...args); } catch (e) { /* un sonido nunca debe parar el juego */ }
   };
