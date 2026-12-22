@@ -21,6 +21,34 @@
       "commit": null
     },
     {
+      "slug": "quien-gana-la-meta",
+      "titulo": "¿QUIÉN GANA LA CARRERA?",
+      "formato": "carrera de dos coches con cartel de podio; montaje (la bañera no gana en el juego)",
+      "gancho": "un GT amarillo y una bañera en paralelo, con la pregunta ¿QUIÉN GANA?",
+      "giro": "gana la bañera; el cartel de meta dice ¡PODIO!",
+      "vehiculos": [
+        "GT AMARILLO",
+        "HORA DEL BAÑO"
+      ],
+      "mapa": "sidney",
+      "musica": "costa",
+      "texto": "¿Quién gana la carrera? 🛁🏁 ¿Tú qué harías? 👇 #juegos #gaming #coches #humor #indiegame #driftflip",
+      "referencias": [
+        {
+          "url": "https://www.tiktok.com/@speedy5622/video/7687605969941056775",
+          "visitas": "32,4 M",
+          "compartidos": "20.570",
+          "consultado": "2026-12-22",
+          "idea": "vs. de coches con marcador: se entiende sin palabras"
+        }
+      ],
+      "publicado": null,
+      "resultados": null,
+      "aprendido": "Sin resultados aún. Montaje de 8,4 s: corto para la guía de 15–30 s; probar una versión más larga antes de decidir el formato.",
+      "fecha": "2026-12-22",
+      "commit": "87a0b79"
+    },
+    {
       "slug": "quien-salta-al-pato",
       "titulo": "¿QUIÉN SALTA AL PATO?",
       "formato": "eliminatoria con fila de iconos que se tachan",
@@ -72,6 +100,214 @@
       "aprendido": "Al revisarlo después, varias coletillas duraban menos de 0,3 s: desde entonces lo avisa la orden hoja.",
       "fecha": "2026-12-22",
       "commit": "78d40aa"
+    },
+    {
+      "slug": "quien-gana-la-meta",
+      "titulo": "",
+      "formato": "",
+      "gancho": "",
+      "giro": "",
+      "vehiculos": [],
+      "mapa": "",
+      "musica": "",
+      "texto": "",
+      "publicado": null,
+      "resultados": null,
+      "aprendido": "",
+      "fecha": "2026-12-22",
+      "commit": "87a0b79c1cdb"
+    },
+    {
+      "slug": "primera-clase",
+      "titulo": "MI PRIMERA CLASE DE CONDUCIR",
+      "formato": "comedia de copiloto con diálogos y contador de faltas",
+      "gancho": "un coche con la L cruzado derrapando y el profe pidiendo «Gire a la derecha»",
+      "giro": "nadie contesta al alumno: el profe saltó en el STOP y baja en paracaídas con el suspenso; se puede volver a ver el momento",
+      "vehiculos": [
+        "SEGUNDA MANO",
+        "PATRULLA",
+        "COCHE DE EMPRESA"
+      ],
+      "mapa": "costa",
+      "musica": "asfalto",
+      "texto": "88 faltas y sigo pensando que voy bien 🚗💨 ¿En qué segundo saltó el profe? 👇 #aprendiendoamanejar #humor #coches #gaming #videojuegos #indiegame #driftflip",
+      "publicado": null,
+      "resultados": null,
+      "aprendido": "Sin resultados aún. Prueba si la comedia con diálogos y un detalle escondido (cuándo salta el profe) hace volver a verlo.",
+      "fecha": "2026-12-23",
+      "commit": "87a0b79",
+      "referencias": [
+        {
+          "url": "https://www.tiktok.com/@valchirinos02/video/7695637008621833493",
+          "visitas": "4 M",
+          "compartidos": "158.000",
+          "consultado": "2026-12-23",
+          "idea": "clase de conducir con su padre, 12 s; el rótulo «pov» fijo arriba lo explica sin sonido"
+        },
+        {
+          "url": "https://www.tiktok.com/@09consuu/video/7714889008303688968",
+          "visitas": "6,3 M",
+          "compartidos": "157.000",
+          "consultado": "2026-12-23",
+          "idea": "«Se acabó la clase»: aprender a conducir, 9 s"
+        },
+        {
+          "url": "https://www.tiktok.com/@lywrith_/video/7694013922050968863",
+          "visitas": "7,5 M",
+          "compartidos": "274.000",
+          "consultado": "2026-12-23",
+          "idea": "un copiloto que da órdenes en un juego de coches"
+        }
+      ]
+    },
+    {
+      "slug": "ya-llego",
+      "titulo": "TU AMIGO CUANDO DICE «YA LLEGO»",
+      "formato": "chat contra realidad",
+      "gancho": "una furgoneta huye de una bola de nieve gigante",
+      "giro": "llega, avisa… y el que no está listo eres tú: «ME DUCHO Y BAJO»",
+      "vehiculos": [
+        "LLEGO EN 5 MIN",
+        "CRETÁCICO",
+        "SOBREMESA",
+        "RETIRADA",
+        "MEDIANOCHE",
+        "REBAJAS",
+        "PERISCOPIO",
+        "NOCTURNO EN DO",
+        "AL ABORDAJE"
+      ],
+      "mapa": "alpes",
+      "musica": "everest",
+      "texto": "«Estoy aparcando» 🤡 Etiqueta al que siempre dice que ya llega 👇 #amigos #humor #parati #coches #gaming #indiegame #driftflip",
+      "publicado": null,
+      "resultados": null,
+      "aprendido": "Sin resultados aún. Prueba el formato chat contra realidad, pensado para etiquetar a un amigo.",
+      "fecha": "2026-12-23",
+      "commit": "87a0b79",
+      "referencias": [
+        {
+          "url": "https://www.tiktok.com/@davecantuu/video/7695154870092893460",
+          "visitas": "8,3 M",
+          "compartidos": "120.000",
+          "consultado": "2026-12-23",
+          "idea": "una situación entre amigos en el coche que todos conocen, 14 s"
+        },
+        {
+          "url": "https://www.tiktok.com/@l3ogaming/video/7717359081874312479",
+          "visitas": "457.000",
+          "compartidos": "22.000",
+          "consultado": "2026-12-23",
+          "idea": "humor de juegos en español con giro, 23 s; muchos compartidos por visita"
+        }
+      ]
+    },
+    {
+      "slug": "limusina-infinita",
+      "titulo": "¿DÓNDE ACABA ESTA LIMUSINA?",
+      "formato": "recorrido casi en plano secuencia con cuentametros",
+      "gancho": "una limusina que se pierde en el horizonte",
+      "giro": "detrás del maletero está su propio morro: da la vuelta entera al circuito",
+      "vehiculos": [
+        "ALFOMBRA ROJA",
+        "TARIFA 2",
+        "SEGUNDA MANO",
+        "EL DEL ABUELO"
+      ],
+      "mapa": "sidney",
+      "musica": "ronda",
+      "texto": "1.283 metros de limusina y solo un baño 🚽 ¿Qué le pongo ahora? 👇 #limusina #humor #coches #gaming #gamedev #indiegame #driftflip",
+      "publicado": null,
+      "resultados": null,
+      "aprendido": "Sin resultados aún. La cámara tiene que frenar en cada parada: a velocidad constante los rótulos llegaban tarde.",
+      "fecha": "2026-12-23",
+      "commit": "87a0b79",
+      "referencias": [
+        {
+          "url": "https://www.tiktok.com/@sove6093/video/7705781717428194582",
+          "visitas": "7 M",
+          "compartidos": "54.000",
+          "consultado": "2026-12-23",
+          "idea": "pide ideas en comentarios: 25.000 comentarios"
+        },
+        {
+          "url": "https://www.tiktok.com/@zerobeamng/video/7682844385184353543",
+          "visitas": "15,7 M",
+          "compartidos": "114.000",
+          "consultado": "2026-12-23",
+          "idea": "una exageración con número («100 badenes») y contador de avance"
+        }
+      ]
+    },
+    {
+      "slug": "cada-salto-crece",
+      "titulo": "CADA SALTO CRECE EL DOBLE",
+      "formato": "escalada con multiplicador",
+      "gancho": "un dino de juguete en el aire y la regla: cada salto, el doble",
+      "giro": "un salto de más y ya no cabe ni en la Tierra; la luna lo mira asustada",
+      "vehiculos": [
+        "CRETÁCICO",
+        "TARIFA 2",
+        "RUTA ESCOLAR"
+      ],
+      "mapa": "tokio",
+      "musica": "tokio",
+      "texto": "Solo iba a dar un salto más… 🦖🌍 1 = que salte otra vez · 2 = por favor, no 👇 #dinosaurio #humor #gaming #videojuegos #gamedev #indiegame #driftflip",
+      "publicado": null,
+      "resultados": null,
+      "aprendido": "Sin resultados aún. De noche el dinosaurio verde se perdía: con luz de atardecer se ve. Al crecer, la cámara tiene que alejarse con él.",
+      "fecha": "2026-12-23",
+      "commit": "650567c",
+      "referencias": [
+        {
+          "url": "https://www.tiktok.com/@zerobeamng/video/7682844385184353543",
+          "visitas": "15,7 M",
+          "compartidos": "114.000",
+          "consultado": "2026-12-23",
+          "idea": "escalada: se queda uno a ver hasta dónde llega"
+        },
+        {
+          "url": "https://www.tiktok.com/@playbloxng/video/7707829266410507542",
+          "visitas": "2,3 M",
+          "compartidos": "33.000",
+          "consultado": "2026-12-23",
+          "idea": "coches que salen volando, humor físico de 9 s"
+        }
+      ]
+    },
+    {
+      "slug": "donde-esta-la-zapatilla",
+      "titulo": "¿DÓNDE ESTÁ LA ZAPATILLA?",
+      "formato": "juego interactivo: trile con cuenta atrás",
+      "gancho": "un vaso gigante cae sobre una zapatilla con ruedas",
+      "giro": "estaba en el 1, pero en el 3 hay otra: las zapatillas van a pares; en el 2, el calcetín",
+      "vehiculos": [
+        "TALLA 45"
+      ],
+      "mapa": "capadocia",
+      "musica": "capadocia",
+      "texto": "¿La seguiste hasta el final? 👟👀 Di tu número sin mentir 👇 #reto #adivina #juegos #gaming #humor #indiegame #driftflip",
+      "publicado": null,
+      "resultados": null,
+      "aprendido": "Sin resultados aún. Prueba si un juego con respuesta 1, 2 o 3 trae más comentarios que compartidos.",
+      "fecha": "2026-12-23",
+      "commit": "87a0b79",
+      "referencias": [
+        {
+          "url": "https://www.tiktok.com/@km8bng/video/7710176263003999510",
+          "visitas": "11,8 M",
+          "compartidos": "7.000",
+          "consultado": "2026-12-23",
+          "idea": "una pregunta que solo se resuelve viéndolo entero; pocos compartidos: por eso aquí se participa"
+        },
+        {
+          "url": "https://www.tiktok.com/@sove6093/video/7705781717428194582",
+          "visitas": "7 M",
+          "compartidos": "54.000",
+          "consultado": "2026-12-23",
+          "idea": "pedir algo fácil de escribir en comentarios"
+        }
+      ]
     }
   ]
 }

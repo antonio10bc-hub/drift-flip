@@ -28,3 +28,10 @@ Mínimo 5 búsquedas distintas, en español y en inglés, de los últimos 6 mese
 ## Qué guardar
 
 En `historial.json`, en `referencias` del vídeo nuevo: enlace, visitas, compartidos, fecha de consulta y una frase con lo que se aprovecha. Sirve para comparar la próxima vez, no para saltarse la búsqueda.
+
+## Pistas de la última búsqueda (23-12-2026; compruébalas antes de usarlas)
+
+Son datos de unos pocos vídeos de búsqueda, no una regla:
+- La comedia corta de copilotos y clases de conducir se compartía mucho: entre el 2,5 % y el 4 % de las visitas.
+- El drift «satisfactorio» se compartía poco, cerca del 0,3 %.
+- Pedir ideas al público traía muchos comentarios: 25.000 en un vídeo de 7 M de visitas.

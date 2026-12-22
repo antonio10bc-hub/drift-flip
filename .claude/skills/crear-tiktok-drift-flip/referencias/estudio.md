@@ -48,7 +48,7 @@ Los planos se dibujan por separado y en paralelo: ninguno puede depender de lo q
 
 ## Rótulos
 
-`titulo`, `chip`, `truco`, `franja`, `bocadillo`, `tarjeta`, `fila` (iconos que se tachan, con `retratos([...nombres])`) y las piezas sueltas `T`, `R`, `at`. `E hoja` avisa si un texto dura poco, es pequeño o cae bajo la interfaz de TikTok. Los márgenes están en `ZONA`.
+`titulo`, `chip`, `truco`, `franja`, `bocadillo`, `dialogo` (frase con el nombre de quien habla; `dcha: true` para el otro lado, sirve de chat), `tarjeta`, `fila` (iconos que se tachan, con `retratos([...nombres])`) y las piezas sueltas `T`, `R`, `at`. `E hoja` avisa si un texto dura poco, es pequeño o cae bajo la interfaz de TikTok. Los márgenes están en `ZONA`.
 
 ## Si el juego ha cambiado
 
