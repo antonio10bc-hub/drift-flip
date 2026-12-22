@@ -13,7 +13,7 @@ import { makeSelector, ISLANDS, globeSpots } from './selector.js';
 import { bake } from './bake.js';
 import { rig } from './rig.js';
 import { makeHoloLetters } from './holo-letters.js';
-import { occScan, occGrid } from './cam-occ.js';
+import { occScan, occGrid, occBrk, moversAt } from './cam-occ.js';
 import { createDebris, createMega, partsOfGroup, boxSize } from './destroy.js';
 import { makeLocuras2 } from './locuras2.js';
 import { Grid, Ring, boxAABB, surfAABB, railAABB, brkAABB } from './grid.js';
@@ -2086,13 +2086,21 @@ function segHit(a, b, pad = .4) {   // fracción del recorrido a→b libre hasta
 // se ve sin colisión (src/cam-occ.js: edificios lejos de la pista, árboles, decorado), en el rectángulo [x0, x1] × [z0, z1]
 const qO = [];
 // se recorre la primera vez que hace falta (al abrir la repetición en ese mapa), no al cargarlo; null = hay que recorrerlo
-let OCC_CITY = null;
-const occNow = () => RACE.on ? (RACE.occ ||= occGrid(occScan(raceGroup))) : (OCC_CITY ||= occGrid(occScan(cityWorld)));
+let OCC_CITY = null, occN = 0;   // occN: rompibles que había al recorrerla (al cargarse el aeropuerto se suman los suyos y hay que repetirlo)
+function occNow() {
+  const md = MODES.active(), bk = md.hasBreakables && md.brk, scan = root => { const L = occScan(root); return occGrid(bk ? occBrk(L, bk) : L); };
+  if (RACE.on) return RACE.occ ||= scan(raceGroup);
+  if (!OCC_CITY || occN !== CITY.brk.list.length) { OCC_CITY = scan(cityWorld); occN = CITY.brk.list.length; }
+  return OCC_CITY;
+}
+let MOV = [];   // lo grande que se mueve, donde lo pinta ahora la repetición (camMovers, una vez por fotograma)
+const camMovers = (x, z) => { MOV = moversAt(occNow().movers, x, z, 160); };
 function camVis(x0, z0, x1, z1) {
   camBoxes.length = 0;
+  for (const b of MOV) if (b.x + b.hw > x0 && b.x - b.hw < x1 && b.z + b.hd > z0 && b.z - b.hd < z1) camBoxes.push(b);
   for (const b of GB.range(x0, z0, x1, z1, qB3)) if (b.h > 1 && (!b.dyn || (b.h > 8 && b.hw > 1.5 && b.hd > 1.5))) camBoxes.push(b);   // de lo que se mueve, solo lo grande (edificio que se dobla, torre que gira)
   const og = occNow();
-  if (og) for (const b of og.range(x0, z0, x1, z1, qO)) camBoxes.push(b);
+  if (og) for (const b of og.range(x0, z0, x1, z1, qO)) if (!b.brk?.broken) camBoxes.push(b);
 }
 // ¿algo pequeño o plano (banco, toldo, letrero, público) delante del objetivo? Solo en los últimos `r` m hasta la cámara: a lo
 // lejos no tapa el coche, pero pegado a la cámara llena la pantalla
@@ -2101,9 +2109,19 @@ function camClose(car, cam, r = 4) {
   const og = occNow(); if (!og) return false;
   const d = car.distanceTo(cam); _cc.copy(car).sub(cam).multiplyScalar(Math.min(1, r / Math.max(d, .01))).add(cam);
   camBoxes.length = 0;
-  for (const b of og.small.range(Math.min(_cc.x, cam.x) - .5, Math.min(_cc.z, cam.z) - .5, Math.max(_cc.x, cam.x) + .5, Math.max(_cc.z, cam.z) + .5, qO)) camBoxes.push(b);
+  for (const b of og.small.range(Math.min(_cc.x, cam.x) - .5, Math.min(_cc.z, cam.z) - .5, Math.max(_cc.x, cam.x) + .5, Math.max(_cc.z, cam.z) + .5, qO)) if (!b.brk?.broken) camBoxes.push(b);
   return camBoxes.length > 0 && segHit(_cc, cam, .25) < 1;
 }
+// ¿una barra a menos de 1,5 m de la cámara? Son finas y no tapan el coche, pero ahí llenan la pantalla
+function camRail(c) {
+  for (const b of MOV) if (Math.abs(b.x - c.x) < b.hw + 3 && Math.abs(b.z - c.z) < b.hd + 3 && c.y < b.h + 4 && c.y > (b.y0 || 0) - 3) return true;   // ni pegada a un camión o un avión que se mueve, ni subida en él
+  for (const r of GR_.near(c.x, c.z, qR3)) for (const q of r.segs) {
+    const u = clamp((c.x - q.ax) * q.dx + (c.z - q.az) * q.dz, 0, q.len), y = q.ah + q.dh * u;
+    if (Math.hypot(c.x - q.ax - q.dx * u, c.y - y, c.z - q.az - q.dz * u) < 1.5) return true;
+  }
+  return false;
+}
+const qR3 = [];
 function pullIn(from, cam) {   // acerca la cámara al coche si algo se interpone (nunca a menos de 1,5 m)
   const h = segHit(from, cam); if (h >= 1) return;
   const d = from.distanceTo(cam); cam.sub(from).multiplyScalar(Math.max(h * .92, Math.min(1, 1.5 / Math.max(d, .01)))).add(from);
@@ -2321,7 +2339,7 @@ addEventListener('keydown', e => {
 $('mapl').addEventListener('click', e => { const z = e.target.closest('[data-z]'); if (z) goZone(z.dataset.z); });
 mpC.addEventListener('click', e => { const r = mpC.getBoundingClientRect(), X = (3.5 - (e.clientX - r.left) / r.width * 7) * CELL, Z = (MTOP - (e.clientY - r.top) / r.height * mpC.height / CS) * CELL, p = pieceAt(X, Z); if (p) goZone(p.idx < 0 && Z < LINK_Z0 ? 'centro' : p.zone); });
 
-// ---------- CIRCUITOS DEL MUNDO (src/circuits.js + src/race.js): carrera de 3 vueltas contra 4 rivales, cada circuito en su escena ----------
+// ---------- CIRCUITOS DEL MUNDO (src/circuits.js + src/race.js): carrera de 3 vueltas contra 9 rivales, cada circuito en su escena ----------
 const LAPS = 3;
 const RACE = { on: false, cls: null, rivCls: null, id: null, def: null, T: null, R: null, riv: null, set: null, city: null, slow: 0, idx: -1, lap: null, lapN: 0, go: null, cd: 0, last: null, cps: 0, back: null, grip: 1, done: null, t: 0, hitCd: 0, rec: {} };
 try { const o = JSON.parse(localStorage.getItem('driftflip.circuitos') || '{}'); for (const k in o) if (o[k] && typeof o[k] === 'object') RACE.rec[k] = o[k]; } catch (e) {}
@@ -2689,14 +2707,14 @@ function raceStep(dt, real = dt) {
       const dx = r.x - S.x, dz = r.z - S.z, al = dx * fx + dz * fz, la = dx * fz - dz * fx;
       if (Math.abs(r.y - S.y) > 3.5) continue;
       if (al > 3 && al < 22 && Math.abs(la) < 3.4 && sp > 18 && S.grounded) {
-        items.push({ cls: 'draft', col: '#3ad8ff', txt: `▲ REBUFO · ${r.name} ${Math.round(al)} M` });
+        items.push({ d: al - 100, cls: 'draft', col: '#3ad8ff', txt: `▲ REBUFO · ${r.name} ${Math.round(al)} M` });
       } else if (al < 2 && al > -22 && Math.abs(la) < 9) {
         const side = la > 1.2 ? '◀ ' : la < -1.2 ? '▶ ' : '▼ ';
-        const ram = r.def.ram && (r.warn > 0 || Math.abs(al) < 10);
-        items.push({ cls: ram ? 'ram' : 'near', col: r.def.col, txt: `${side}${r.name} ${Math.max(1, Math.round(-al))} M${ram ? ' !' : ''}` });
+        const ram = r.def.aggr && (r.warn > 0 || Math.abs(al) < 10);
+        items.push({ d: Math.abs(al) - (ram ? 50 : 0), cls: ram ? 'ram' : 'near', col: r.def.col, txt: `${side}${r.name} ${Math.max(1, Math.round(-al))} M${ram ? ' !' : ''}` });
       }
     }
-    RHUD.radar(items.slice(0, 2));
+    RHUD.radar(items.sort((a, b) => a.d - b.d).slice(0, 2));   // los dos que más importan: rebufo, BRASA y el más cercano
   } else RHUD.radar([]);
   // caer al vacío (por un hueco o una abertura): de vuelta a la pista
   const ty = CL[i].y;
@@ -2873,7 +2891,7 @@ function garageStep(dt) {
 }
 // ---------- repetición y exportación a vídeo (src/replay.js) ----------
 REPLAY = createReplay({
-  getCreator: () => CREATOR, REC, FXL, canvas, camera, sky, post, pressed, V, clamp, rnd, TAU, groundH, camVis, camClose, segHit,
+  getCreator: () => CREATOR, REC, FXL, canvas, camera, sky, post, pressed, V, clamp, rnd, TAU, groundH, camVis, camClose, camRail, camMovers, segHit,
   clearParts, spawn, frac: DEB.frac, skSet, trSet: TRL.set, ZERO, getBrk: () => MODES.active().brk,
   worldSnap: () => MODES.active().snapWorld(),
   applyWorld: w => MODES.active().applyWorld(w),
@@ -3046,7 +3064,7 @@ seedAt('g:ex'); EX = (() => {
 await stage(.65, RAND);
 // ================= EL NORTE: el nudo (src/city-link.js) y el aeropuerto (src/airport.js), que se cargan aparte y se montan con la ciudad ya terminada =================
 // Va en airGroup, dentro del mundo de la ciudad: se ve, se oculta y se graba con ella. Se construye con las listas vacías y al final se suman a las de la ciudad.
-const airGroup = new THREE.Group(); airGroup.userData.dyn = true; cityWorld.add(airGroup);
+const airGroup = new THREE.Group(); airGroup.userData.dyn = airGroup.userData.still = true; cityWorld.add(airGroup);
 // carteles del aeropuerto: al final de cada salto (rampa con hueco delante), sin amontonarse; más los gigantes que piden las piezas
 function airSigns(A) {
   const cand = [];

@@ -47,7 +47,7 @@ export function makeBrkApi(BR, list, M, world) {
       for (const e of L) { idx.set(src.subarray(e.st[i] * 36, e.en[i] * 36), q); q += (e.en[i] - e.st[i]) * 36; }
       for (const k in geos[i].attributes) g.setAttribute(k, geos[i].attributes[k]);
       g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingSphere = new THREE.Box3().setFromPoints(L.flatMap(e => [new THREE.Vector3(e.x - 6, 0, e.z - 6), new THREE.Vector3(e.x + 6, 9, e.z + 6)])).getBoundingSphere(new THREE.Sphere());
-      const o = new THREE.Mesh(g, m), s = g.boundingSphere;
+      const o = new THREE.Mesh(g, m), s = g.boundingSphere; o.userData.noOcc = true;   // la cámara de la repetición los saca de la lista (occBrk)
       o.onBeforeRender = (r, sc, cam) => g.setDrawRange(0, cam.isPerspectiveCamera && box.setFromMatrixPosition(cam.matrixWorld).distanceTo(s.center) - s.radius > FAR_BRK ? -1 : Infinity);   // -1: ni siquiera cuenta como llamada de dibujo
       world.add(o);
     }

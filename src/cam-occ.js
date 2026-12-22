@@ -38,7 +38,7 @@ function push(L, i, M, out, max, dyn) {
   const y = e[1] * cx + e[5] * cy + e[9] * cz + e[13], top = y + hh, bot = y - hh;
   const span = Math.max(hw, hd) * 2, thin = Math.min(hw, hd) * 2, dy = hh * 2;
   if (span > max || top < .5) return;
-  const small = dyn || top < MIN_TOP || dy < MIN_DY || span < MIN_SPAN || thin < MIN_THIN;
+  const small = dyn || top < MIN_TOP || dy < MIN_DY || span < MIN_SPAN || (thin < MIN_THIN && !(span > 2.5 && dy > 2));   // un cartel o una valla publicitaria es fino, pero tapa
   if (small && (span + thin + dy - Math.max(span, dy) - Math.min(thin, dy) < .3)) return;   // la medida de en medio: un poste o un cable no cuentan
   const b = { x: e[0] * cx + e[4] * cy + e[8] * cz + e[12], z: e[2] * cx + e[6] * cy + e[10] * cz + e[14], hw, hd, h: top, floor: false, occ: true };
   if (bot > .3) b.y0 = bot;
@@ -70,17 +70,18 @@ const occMat = m => m && !(m.transparent && (m.opacity < .7 || m.depthWrite === 
 
 // Recorre root (ya horneado) y devuelve las cajas de lo que se ve (y en .small, lo pequeño o plano)
 export function occScan(root) {
-  const out = []; out.small = [];
+  const out = []; out.small = []; out.movers = [];
   root.updateMatrixWorld(true);
   const cache = new Map(), M = new THREE.Matrix4();
   // dyn: dentro de algo que se mueve (público, barcos, rivales): no veta planos (no estará donde ahora), pero la cámara no se pega
   const visit = (o, dyn) => {
-    if (!o.visible || o.userData.noOcc) return;
-    dyn ||= !!o.userData.dyn;
+    if ((!o.visible && !o.userData.at) || o.userData.noOcc) return;   // at: lote escondido solo por estar lejos ahora
+    dyn = !o.userData.still && (dyn || !!o.userData.dyn);   // still: grupo que no se fusiona (dyn) pero está quieto, como el aeropuerto entero
     if (o.isMesh || o.isInstancedMesh) {
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
       if (occMat(m)) {
-        const L = localBoxes(o.geometry, cache), max = L.mesh ? MAX_MESH : MAX_SPAN;
+        const L = localBoxes(o.geometry, cache); if (dyn) mover(o, L, out.movers);
+        const max = L.mesh ? MAX_MESH : MAX_SPAN;
         if (L.mesh && !o.isInstancedMesh && L.length && Math.max(L[3] - L[0], L[5] - L[2]) > MAX_MESH) { if (!dyn && o.geometry.attributes.position.count <= VOX_MAX) voxel(o, out); }
         else if (o.isInstancedMesh) {
           for (let k = 0, N = o.userData.sizes ? o.userData.sizes.length : o.count; k < N; k++) { o.getMatrixAt(k, _e); M.multiplyMatrices(o.matrixWorld, _e); for (let i = 0; i < L.length; i += 6) push(L, i, M, out, max, dyn); }
@@ -92,5 +93,39 @@ export function occScan(root) {
   for (const c of root.children) visit(c, false);   // la raíz puede estar escondida (el circuito, hasta que se entra en él)
   return out;
 }
+// Lo grande que se mueve (aviones, camiones, trenes: cajas de más de 5 m). Se apunta la pieza y su caja; dónde está, lo dice moversAt en cada fotograma
+function mover(o, L, out) {
+  const e = o.matrixWorld.elements, sc = Math.hypot(e[0], e[1], e[2]), n = o.isInstancedMesh ? o.count : 1;
+  if (n > 64) return;   // público, equipaje, espuma
+  for (let i = 0; i < L.length; i += 6) {
+    const d = [L[i + 3] - L[i], L[i + 4] - L[i + 1], L[i + 5] - L[i + 2]].map(v => v * sc).sort((a, b) => a - b);
+    if (d[2] > 5 && d[2] < 90 && d[1] > 1.2) for (let k = 0; k < n; k++) out.push({ o, k, L, i });
+  }
+}
+// las que están ahora a menos de r m de (x, z), como cajas
+export function moversAt(list, x, z, r) {
+  const out = []; out.small = []; let last = null, M = null;
+  for (const m of list) {
+    if (m.o !== last) { last = m.o; m.o.updateWorldMatrix(true, false); }
+    if (!m.o.visible) continue;
+    M = m.o.matrixWorld; if (m.o.isInstancedMesh) { m.o.getMatrixAt(m.k, _e); M = _mm.multiplyMatrices(M, _e); }
+    const e = M.elements; if (Math.abs(e[12] - x) > r || Math.abs(e[14] - z) > r) { if (m.o.isInstancedMesh || Math.abs(e[12]) + Math.abs(e[14]) > 1) continue; }
+    push(m.L, m.i, M, out, MAX_SPAN, false);
+  }
+  return out;
+}
+const _mm = new THREE.Matrix4();
+// Rompibles (árboles, bancos, quioscos: makeBrkApi): sus mallas comparten los vértices de todo el mapa, así que sus cajas salen de
+// la lista. Cada una sabe de qué objeto es (brk): roto ya no tapa
+export function occBrk(out, bk) {
+  const M = new THREE.Matrix4(), L = [0, 0, 0, 0, 0, 0];
+  for (const o of bk.list) {
+    const a = out.length, b = out.small.length;
+    for (const p of bk.parts(o)) { L[0] = -(L[3] = p.w / 2); L[1] = -(L[4] = p.h / 2); L[2] = -(L[5] = p.d / 2); push(L, 0, M.makeRotationY(p.ry).setPosition(p.x, p.y, p.z), out, MAX_SPAN, false); }
+    for (let i = a; i < out.length; i++) out[i].brk = o;
+    for (let i = b; i < out.small.length; i++) out.small[i].brk = o;
+  }
+  return out;
+}
 // rejilla de consulta (rectángulos) para una lista de occScan
-export const occGrid = list => { const g = new Grid(list, boxAABB, 16, 0); g.reindex(); g.small = new Grid(list.small || [], boxAABB, 8, 0); g.small.reindex(); return g; };
+export const occGrid = list => { const g = new Grid(list, boxAABB, 16, 0); g.reindex(); g.small = new Grid(list.small || [], boxAABB, 8, 0); g.small.reindex(); g.movers = list.movers || []; return g; };
