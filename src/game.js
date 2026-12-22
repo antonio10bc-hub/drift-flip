@@ -2193,7 +2193,8 @@ linkPieces(NAV.pieces, CIRCUITS); NAV.first = firstOf(NAV.pieces, NAV.zones); us
 // zona del mapa en un punto: barrios de la ciudad, el nudo y zonas del aeropuerto
 const areaOf = (x, z) => z < LINK_Z0 ? districtOf(x, z) : z < LINK_Z1 ? 'nudo' : AIR.mod.airDistrictOf(x, z);
 const ZREC = (() => { try { return JSON.parse(localStorage.getItem('driftflip.zonas')) || {}; } catch (e) { return {}; } })();
-if (ZREC.v !== 2) { delete ZREC.terminal; ZREC.v = 2; }   // la terminal estrenó circuito: su récord empieza de cero
+if (!(ZREC.v >= 2)) delete ZREC.terminal;
+if (ZREC.v !== 3) { delete ZREC.hangares; delete ZREC.carga; ZREC.v = 3; }   // circuitos nuevos: su récord empieza de cero
 const fmtT = t => t == null ? '—' : Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
 const N = { cur: null, vis: false, last: null, run: null, guide: null };
 // pórtico de salida en la primera pieza de cada zona: sin colisión (no estorba), con cartel del récord
@@ -3077,6 +3078,7 @@ function airSigns(A) {
   AIR.Q = AIR.mod.makeSquadron({ world: airGroup, part, glow, BOX, bake, railPath, rails, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), spawn, V, grab: grabRail, railAt, kickFx: () => { turboKick(1, 'rail'); AU.sfx('railBoost'); }, S: () => S });
   AIR.V = AIR.mod.makeTerminalLife({ world: airGroup, part, glow, BOX, bake, boxes, rails, railAt, mat, S: () => S });
   AIR.C = AIR.mod.makeConvoys({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, sfx: (...a) => AU.sfx(...a), anchors: A.anchors, S: () => S });
+  AIR.Y = AIR.mod.makeYardLife({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, sfx: (...a) => AU.sfx(...a), S: () => S });
   const zones = ['nudo', ...AIR_ZONES], r0 = city.r.length;
   for (const p of A.pieces) { p.r0 += r0; p.r1 += r0; }   // sus barras van detrás de las de la ciudad
   NAV.pieces.push(...A.pieces); NAV.zones.push(...zones); linkPieces(NAV.pieces, { ...CIRCUITS, ...AIR_CIRCUITS_W, nudo: LINK_CIRCUIT, spurs: { cells: [...CIRCUITS.spurs.cells, ...AIR.mod.AIR_SPURS_W.cells], to: [...CIRCUITS.spurs.to, ...AIR.mod.AIR_SPURS_W.to] } });
@@ -3270,7 +3272,7 @@ SEL.card = (I, i, nope) => {
   {   // cartel del récord en el cielo del globo
     const r = RACE.rec[I.id] || {}, cups = Object.keys(CLASES).map(cl => RACE.rec[I.id + '|' + cl]?.medal).filter(Boolean);
     const cupTxt = cups.length ? ' · COPAS ' + cups.length + '/' + Object.keys(CLASES).length : '';   // medallas de las copas de clase
-    const sg = !CIRCUIT_BY_ID[I.id] ? { top: 'PASEO LIBRE', big: '110 PIEZAS', sub: 'SIN CRONO · 10 ZONAS', col: '#f2c230' }
+    const sg = !CIRCUIT_BY_ID[I.id] ? { top: 'PASEO LIBRE', big: '98 PIEZAS', sub: 'SIN CRONO · 10 ZONAS', col: '#f2c230' }
       : r.medal ? { top: 'MEDALLA DE ' + MEDAL[r.medal], big: fmtT(r.total), sub: (r.place ? ordinal(r.place) + ' PUESTO' : '') + (r.lap != null ? ' · VUELTA ' + fmtT(r.lap) : ''), col: MEDAL_C[r.medal] }
       : r.total != null ? { top: 'SIN MEDALLA', big: fmtT(r.total), sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#8a8aa0' }
       : { top: 'SIN CORRER', big: 'A ESTRENAR', sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#0f0f1b' };

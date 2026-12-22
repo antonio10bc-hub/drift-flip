@@ -24,16 +24,15 @@ const RAILS = [   // [x0, z0, x1, z1 (extremos), { cut: metros que se quitan al 
 
 // El aeropuerto (coordenadas del mapa, ya girado): mismo formato
 export const AIR_RAMPS = [
-  [-240, 502, 0, 5], [-240, 822, 0, 5], [-160, 618, 0, 5],   // contenedores: la bajada va pegada a la pila (el hueco de 5 m daba contra su canto)
+  [-240, 502, 0, 5],   // contenedores: la bajada va pegada a la pila (el hueco de 5 m daba contra su canto)
   [-88, 505.5, 0, 0, 2], [-88, 489.5, 0, 0, 2], [-88, 473.5, 0, 0, 2],   // taxis del bordillo: se salta por un lado y se cae junto a la fila, no contra el siguiente
   [-19, 713, .14, 0],   // pasillos rodantes: el salto se aparta del ventanal de las puertas de embarque
   [-27, 385, .14, 0], [-18, 458, -.14, 0], [72.5, 480, .14, 0],   // taxis, coches de alquiler y techo del autobús
-  [214, 394, .14, 0], [166, 532, .14, 0], [-213, 391, -.28, 0],
+  [-213, 391, -.28, 0],
 ];
 export const AIR_RAILS = [
   [78.4, 709, 56, 709, { cut: 4 }],
   [107, 405, 133, 405, { cut: 4 }],
-  [206.5, 882.9, 193.5, 882.9, { cut: 2 }],
   [-220, 384.4, -254, 384.4, { cut: 12 }],   // suelta sobre el andén, no contra su canto
 ];
 

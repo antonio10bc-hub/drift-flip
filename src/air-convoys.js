@@ -19,28 +19,26 @@ function loop(x0, x1, z0, z1, R) {
   } };
 }
 
-export function makeConvoys(H) {
-  const { world, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, sfx, anchors, S } = H;
+// piezas para montar cosas que se mueven (las usa también src/air-yards.js): body = suelos, barras y cajas que giran y suben juntos y llevan a quien va encima; copies = modelo instanciado
+export function bodyKit({ world, part, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL }) {
   const { moverRail, placeRail } = makeMoverRail(railPath, rails, drawPoly, { r: mat(RAIL), i: HULL, s: mat(0x2a2a36) });
-  const P = (g, w, h, d, c, x, y, z, hull, m) => part(g, w, h, d, c, x, y, z, hull, m);
-  const wheels = (g, zs, x) => { for (const z of zs) for (const s of [-1, 1]) P(g, .4, .9, .9, INK, s * x, .45, z, false); };
-  // cuerpo que se mueve: decks = suelos [x, z, giro, ancho, largo, desnivel, altura, desde el suelo], bars = barras, hit = cajas [x, z, ancho, largo, alto]
+  // cuerpo que se mueve: decks = suelos [x, z, giro, ancho, largo, desnivel, altura, desde el suelo], bars = barras, hit = cajas [x, z, ancho, largo, alto, grosor si va en alto]
   function body({ decks = [], bars = [], hit = [] }) {
     const D = decks.map(([x, z, ry, w, L, dh, b, solid]) => { const s = { k: 'k', x: 0, z: 0, yaw: 0, w, L, H: dh, b, end: L, s: 0, c: 1, dyn: true, hang: !solid, lx: x, lz: z, ry }; surfs.push(s); return s; });
     const Rl = bars.map(([pts, opt]) => { const g = new THREE.Group(), r = moverRail(g, pts, opt); return r; });
-    const Bx = hit.map(([x, z, w, L, h]) => { const b = { x: 0, z: 0, hw: w / 2, hd: L / 2, h, dyn: true, floor: false, lx: x, lz: z, w, L }; boxes.push(b); return b; });
-    const at = { x: 0, z: 0, yaw: 0 };
+    const Bx = hit.map(([x, z, w, L, h, y1]) => { const b = { h0: h, y1, x: 0, z: 0, hw: w / 2, hd: L / 2, h, dyn: true, floor: false, lx: x, lz: z, w, L }; boxes.push(b); return b; });
+    const at = { x: 0, z: 0, yaw: 0, y: 0 }; for (const q of D) q.b0 = q.b;
     const under = s => { if (!s.grounded || s.grind) return false; for (const q of D) { const dx = s.x - q.x, dz = s.z - q.z, u = dx * q.s + dz * q.c, v = dx * q.c - dz * q.s; if (u >= 0 && u <= q.end && Math.abs(v) <= q.w / 2 && Math.abs(s.y - q.b - q.H * u / q.L) < .6) return true; } return false; };
-    return { at, bars: Rl, decks: D, place(x, z, yaw, dt, rider) {
+    return { at, bars: Rl, decks: D, place(x, z, yaw, dt, rider, y = 0) {
       const c = Math.cos(yaw), n = Math.sin(yaw);
       if (rider && dt > 0 && under(rider)) {   // viaja con el cuerpo, giro incluido
         const c0 = Math.cos(at.yaw), n0 = Math.sin(at.yaw), dx = rider.x - at.x, dz = rider.z - at.z, lx = dx * c0 - dz * n0, lz = dx * n0 + dz * c0, dy = Math.atan2(Math.sin(yaw - at.yaw), Math.cos(yaw - at.yaw));
-        rider.x = x + lx * c + lz * n; rider.z = z - lx * n + lz * c; if (Math.abs(dy) < .2) { rider.yaw += dy; const vx = rider.vx, vz = rider.vz, k = Math.cos(dy), m = Math.sin(dy); rider.vx = vx * k + vz * m; rider.vz = vz * k - vx * m; }
+        rider.y += y - at.y; rider.x = x + lx * c + lz * n; rider.z = z - lx * n + lz * c; if (Math.abs(dy) < .2) { rider.yaw += dy; const vx = rider.vx, vz = rider.vz, k = Math.cos(dy), m = Math.sin(dy); rider.vx = vx * k + vz * m; rider.vz = vz * k - vx * m; }
       }
-      at.x = x; at.z = z; at.yaw = yaw;
-      for (const s of D) { s.x = x + s.lx * c + s.lz * n; s.z = z - s.lx * n + s.lz * c; s.yaw = yaw + s.ry; s.s = Math.sin(s.yaw); s.c = Math.cos(s.yaw); }
-      for (const r of Rl) placeRail(r, x, 0, z, yaw, dt);
-      for (const b of Bx) { b.x = x + b.lx * c + b.lz * n; b.z = z - b.lx * n + b.lz * c; const e = Math.abs(c), f = Math.abs(n), k = Math.min(e, f) > .1; b.off = k; b.hw = (e > f ? b.w : b.L) / 2; b.hd = (e > f ? b.L : b.w) / 2; }   // en la curva, las cajas (rectas) se apagan
+      at.x = x; at.z = z; at.yaw = yaw; at.y = y;
+      for (const s of D) { s.b = s.b0 + y; s.x = x + s.lx * c + s.lz * n; s.z = z - s.lx * n + s.lz * c; s.yaw = yaw + s.ry; s.s = Math.sin(s.yaw); s.c = Math.cos(s.yaw); }
+      for (const r of Rl) placeRail(r, x, y, z, yaw, dt);
+      for (const b of Bx) { if (b.y1) { b.h = b.h0 + y; b.y0 = b.h - b.y1; } b.x = x + b.lx * c + b.lz * n; b.z = z - b.lx * n + b.lz * c; const e = Math.abs(c), f = Math.abs(n), k = Math.min(e, f) > .1; b.off = k; b.hw = (e > f ? b.w : b.L) / 2; b.hd = (e > f ? b.L : b.w) / 2; }   // en la curva, las cajas (rectas) se apagan
     } };
   }
   // un modelo repetido: una malla instanciada por material
@@ -48,8 +46,16 @@ export function makeConvoys(H) {
   function copies(n, make) {
     const g = new THREE.Group(); make(g); bake(g, { geo: BOX }); g.updateMatrixWorld(true); const L = [];
     g.traverse(o => { if (!o.isMesh) return; const m = new THREE.InstancedMesh(o.geometry, o.material, n); m.userData.dyn = m.userData.noMini = true; m.frustumCulled = false; m.renderOrder = o.renderOrder; L.push([m, o.matrixWorld.clone()]); world.add(m); });
-    return { set(i, x, z, yaw) { _m.compose(_p.set(x, 0, z), _q.setFromEuler(_e.set(0, yaw, 0)), _1); for (const [m, b] of L) { m.setMatrixAt(i, _M.multiplyMatrices(_m, b)); m.instanceMatrix.needsUpdate = true; } } };
+    return { set(i, x, z, yaw, y = 0) { _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(0, yaw, 0)), _1); for (const [m, b] of L) { m.setMatrixAt(i, _M.multiplyMatrices(_m, b)); m.instanceMatrix.needsUpdate = true; } } };
   }
+  return { body, copies };
+}
+
+export function makeConvoys(H) {
+  const { world, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, sfx, anchors, S } = H;
+  const P = (g, w, h, d, c, x, y, z, hull, m) => part(g, w, h, d, c, x, y, z, hull, m);
+  const wheels = (g, zs, x) => { for (const z of zs) for (const s of [-1, 1]) P(g, .4, .9, .9, INK, s * x, .45, z, false); };
+  const { body, copies } = bodyKit(H);
 
   // ---------- AVIONES RODANDO ----------
   const NP = 3, STEP = 51, VP = 8.5, PL = loop(-40, 120, 840, 920, 21), TOP = 5.6;

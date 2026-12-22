@@ -36,9 +36,9 @@ const localDistrict = (x, z) => z < -290 ? 'runway' : airZoneOf(ci(Math.round(x 
 export const AIR_CIRCUITS = {
   terminal: { cells: [[0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1]], closed: true },   // anillo alrededor del carrusel (AIR_SPURS)
   llegadas: { cells: [[1, 2], [1, 3], [0, 3], [0, 2], [-1, 2], [-1, 3]], prev: [1, 1], next: [-2, 3] },
-  hangares: { cells: [[-2, 3], [-3, 3], [-3, 2], [-3, 1], [-3, 0], [-3, -1], [-3, -2], [-3, -3], [-2, -3], [-2, -2], [-2, -1], [-2, 0], [-2, 1], [-2, 2]], closed: true },
+  hangares: { cells: [[-2, 3], [-3, 3], [-3, 2], [-3, 1], [-3, 0], [-2, 0], [-2, 1], [-2, 2]], closed: true },
   pistas: { cells: [[-1, -2], [0, -2], [1, -2], [1, -3], [0, -3], [-1, -3]], closed: true },
-  carga: { cells: [[2, 3], [3, 3], [3, 2], [3, 1], [3, 0], [3, -1], [3, -2], [3, -3], [2, -3], [2, -2], [2, -1], [2, 0], [2, 1], [2, 2]], closed: true },
+  carga: { cells: [[2, 3], [3, 3], [3, 2], [3, 1], [3, 0], [2, 0], [2, 1], [2, 2]], closed: true },
 };
 
 // piezas sueltas (fuera de un circuito) y a cuál apuntan
@@ -152,10 +152,11 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
     const r = rail([[x, z0, h], [x, z1, h1]]); r.lift = lift; r.metal = true; return r;
   };
   // cinta en rampa por puntos: losa fina escalonada (por debajo se pasa) con la barra por el centro y maletas a los lados
-  const belts = (P, lift) => {
+  const belts = (P, lift, closed = false) => {   // closed: P repite al final su primer punto
     for (let i = 1; i < P.length; i++) { const [xa, za, ha] = P[i - 1], [xb, zb, hb] = P[i], L = Math.hypot(xb - xa, zb - za), n = Math.max(1, Math.round(L / 1.2)), ry = Math.atan2(xb - xa, zb - za);
       for (let k = 0; k < n; k++) { const t = (k + .5) / n, x = xa + (xb - xa) * t, z = za + (zb - za) * t, h = ha + (hb - ha) * t - .75; deco(4.2, .4, L / n + .05, k % 2 ? 0x1a1a24 : 0x2a2a36, x, Math.max(.2, h), z, ry, false); for (const e of [-2.2, 2.2]) deco(.2, .5, L / n + .05, YEL, x + e * Math.cos(ry), Math.max(.3, h + .1), z - e * Math.sin(ry), ry, false); } }
-    return Object.assign(rail(P, true), { lift, metal: true, steady: .5, bag: true });
+    if (closed) railPath(P.slice(0, -1).map(([x, z, h]) => [...W(x, z), h]), true, true); else rail(P, true);
+    return Object.assign(rails[rails.length - 1], { lift, metal: true, steady: .5, bag: true });
   };
   const arch = (x, z) => { for (const a of [-1.8, 1.8]) deco(.4, 3.6, .6, 0xc8ccd4, x + a, 1.8, z, 0); deco(4, .5, .6, 0xc8ccd4, x, 3.75, z, 0); deco(.5, .25, .62, 0x5ad06a, x, 3.75, z, 0, false, true); };
   const screen = (x, y, z, w = 3, ry = 0) => { deco(w, 1.4, .3, 0x1a2a4a, x, y, z, ry); for (let k = 0; k < 3; k++) deco(w * .8, .14, .32, k % 2 ? 0xf2c230 : 0x8ad8f0, x, y + .4 - k * .4, z, ry, false, true); };
@@ -381,6 +382,11 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
       rail(corner(19));
     } },
   };
+  // ---- (sigue HANGARES) pantalla antichorro en curva: el cuarto de tubo de fuera acompaña el giro. Va en la esquina del mapa: para lo que venga lanzado antes del muro ----
+  HA.antichorro = { t: 'T', f() {
+    const C = [0xd83a4a, 0xf4f4f0]; qp(-11, -6, -Math.PI / 2, 30, 9, C); qp(8, 11, 0, 30, 9, C);
+    rail(corner(20)); for (const [x, z] of [[20, -22], [14, -18]]) cone(x, z);
+  } };
   // ---- CARGA: contenedores de avión, cintas y el carguero gigante (se cruza por dentro) ----
   const CA = {
     carguero: { t: 'S', noScatter: true, f() {   // CARGUERO GIGANTE: entras por el morro abierto, cruzas la bodega y sales por la rampa de cola; cinta al ala y barras en el lomo
@@ -431,6 +437,13 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
       for (const [x, z] of [[18, -22], [22, -18]]) suitcases(x, z);
     } },
   };
+  CA.escaner = { t: 'T', f() {   // túnel de rayos X: la cinta en curva pasa por dentro; por fuera, rampa al techo y barra que baja hacia la salida
+    solid(36, .6, 10, 0x5a6878, -2, -9, 6.4, true, true); deco(36.1, .3, 10.1, YEL, -2, 6.85, -9, 0, false, true);
+    solid(2.6, 6.4, 10, 0x5a6878, -7.5, -9); solid(1.6, 6.4, 1.6, 0x5a6878, 14.5, -13.2); solid(1.6, 6.4, 1.6, 0x5a6878, -19, -5);
+    for (const z of [-13.6, -4.4]) deco(20, .5, .2, 0x5ad06a, 4, 5.9, z, 0, false, true); screen(-7.5, 4, -14.2, 2.4);
+    ramp(-16, -30.5, 0, 6, 16.5, 7, 0, [0x8a8e96, 0x9a9ea6], false); rail([[-11, -5.4, 7.6], [8, -5.4, 7.6], [25.5, -3.6, 1.2]]);
+    const r = rail(corner(21)); r.lift = 18; r.metal = true;
+  } };
   // ---- PLATAFORMA (las pistas): explanada abierta para correr. Una cosa grande por celda, sin relleno, sin enlaces ni calles por dentro ----
   const PI = {
     pasarela: { t: 'T', f() {   // pasarela de embarque (losa: por debajo se pasa): subes al tubo y, desde la rotonda, el brazo que gira (src/air-convoys.js) te lanza hacia la salida o hacia el centro
@@ -471,8 +484,8 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   const ASSIGN = {
     terminal: { '0,1': TE.mostradores, '-1,1': TE.escaleras, '-1,0': TE.controles, '-1,-1': TE.mirador, '0,-1': TE.pasarelas, '1,-1': TE.puertas, '1,0': TE.dutyfree, '1,1': TE.jardin, '0,0': TE.carrusel },
     llegadas: { '1,2': LL.bordillo, '1,3': LL.parking, '0,3': LL.taxis, '0,2': LL.alquiler, '-1,2': LL.autobuses, '-1,3': LL.helipuerto },
-    hangares: { '-3,0': HA.hangar },
-    carga: { '3,0': CA.carguero },
+    hangares: { '-2,3': HA.jet, '-3,3': HA.antichorro, '-3,2': HA.avionetas, '-3,1': HA.hangar, '-3,0': HA.taller, '-2,0': HA.helis, '-2,1': HA.motores, '-2,2': HA.combustible },
+    carga: { '2,3': CA.almacen, '3,3': CA.muelles, '3,2': CA.uld, '3,1': CA.carguero, '3,0': CA.carros, '2,0': CA.escaner, '2,1': CA.cinta, '2,2': CA.pales },
     pistas: { '-1,-2': PI.escalerilla, '0,-2': PI.avion, '1,-2': PI.pasarela, '1,-3': PI.deshielo, '0,-3': PI.rotonda, '-1,-3': PI.balizas },
   };
   const ROT = {
@@ -572,10 +585,10 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   for (let k = -5; k <= 5; k++) B.box(1.1, .02, 7, 0xf4f4f0, 80 + k * 2.2, .04, TAXI_RING, 0, false);   // paso de la terminal a llegadas (sin enlace: por aquí cruza el tráfico)
   B.box(3100, .01, 1226, 0x86b86a, 0, .006, -347, 0, false);   // césped de fondo, desde el barrio del nudo hasta detrás de la pista
   // la plataforma (explanada de las pistas) no tiene calles por dentro: es un solo asfalto claro con líneas de guiado
-  const inApron = (x, z) => Math.abs(x) < APRON.x - 8 && z < APRON.z1 - 8;
+  const inApron = (x, z) => Math.abs(x) < APRON.x - 8 && z < APRON.z1 - 8 || Math.abs(x) > 128 && z < -50;   // tampoco las explanadas del hangar gigante y la clasificadora (src/air-yards.js)
   for (const c of [-200, -120, -40, 40, 120, 200]) for (const vert of [true, false]) {
     const cut = vert ? Math.abs(c) < APRON.x : c < APRON.z1;   // línea que cruza la plataforma: se corta en ella
-    const parts = !cut ? [[-270, 270]] : vert ? [[APRON.z1, 270]] : [[-270, -APRON.x], [APRON.x, 270]];
+    const parts = vert ? [[cut ? APRON.z1 : Math.abs(c) === 200 ? -49 : -270, 270]] : c === -200 ? [] : c === -120 ? [[-129, 129]] : [[-270, 270]];
     for (const [a, b] of parts) {
       const L = b - a, m = (a + b) / 2, [w, d, x, z] = vert ? [18, L, c, m] : [L, 18, m, c];
       B.box(w, .02, d, 0x3c3e46, x, .022, z, 0, false); B.box(vert ? .35 : L, .02, vert ? L : .35, YEL, x, .034, z, 0, false);
@@ -616,6 +629,7 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   function linkConn({ from, to }) {
     seedAt('a:l' + lk(from, to));
     const mx = (from[0] + to[0]) / 2 * CELL, mz = (from[1] + to[1]) / 2 * CELL, rho = Math.atan2(to[0] - from[0], to[1] - from[1]), c = Math.cos(rho), s = Math.sin(rho);
+    if (lk(from, to) === '3,1|3,2') return;   // recta libre delante del carguero: a su bodega se entra centrado
     if (pieceOf(from).noLinkOut || (from[0] === to[0] && from[1] + to[1] === 5 && Math.abs(from[0]) <= 1)) return;   // por la calle central de llegadas circula el tren de autobuses: sin enlaces
     const hint = pieceOf(from).exitAt, e = pieceOf(to).entry, [px, pz] = hint || [e.x, e.z], lat = clamp((px - mx) * c - (pz - mz) * s, hint ? -9 : -5, hint ? 9 : 5);
     const at = (u, v) => [mx + u * c + v * s, mz - u * s + v * c];
@@ -668,7 +682,7 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   const onRing = (ln, g) => Math.abs(ln.C) === TAXI_RING && Math.abs(g.S) <= TAXI_RING;
   for (const ln of lines) {
     const rho = ln.vert ? 0 : Math.PI / 2, P = (o, s) => ln.vert ? [ln.C + o, s] : [s, ln.C + o];
-    const free = ln.segs.map(g => links.has(lk(g.a, g.b)) || (airZoneOf(...g.a) === 'pistas' && airZoneOf(...g.b) === 'pistas') || (ln.vert && ln.C === -120 && g.S === -240) ? null : (onRing(ln, g) ? PAIRS.slice(0, 1) : PAIRS).filter(pr => pr.every(o => { const [x, z] = P(o, g.S); return !footBusy(x, z, rho, .6, 23); })));
+    const free = ln.segs.map(g => links.has(lk(g.a, g.b)) || (airZoneOf(...g.a) === 'pistas' && airZoneOf(...g.b) === 'pistas') || (ln.vert && ln.C === -120 && g.S === -240) || (ln.vert ? Math.abs(ln.C) === 200 && g.S < -40 || Math.abs(ln.C) === 120 && g.S === -160 : ln.C < 0 && Math.abs(g.S) > (ln.C === -40 ? 160 : 120)) ? null : (onRing(ln, g) ? PAIRS.slice(0, 1) : PAIRS).filter(pr => pr.every(o => { const [x, z] = P(o, g.S); return !footBusy(x, z, rho, .6, 23); })));
     const crossFree = (k, pr) => pr.every(o => { const [x, z] = P(o, ln.segs[k].S + 40); return !footBusy(x, z, rho, .6, 17); });
     for (let k = 0; k < ln.segs.length;) {
       if (!free[k]) { k++; continue; }
@@ -704,6 +718,8 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   for (let z = R.zc - 14; z <= R.zc + 14; z += 2) B.box(.25, 1.4, .25, z % 4 ? 0xd83a4a : 0xf4f4f0, R.x0 - 4, .7, z);
   B.box(.3, 7, .3, 0x5a5e66, -180, 3.5, R.z1 + 12); B.box(1.2, 1, 3, 0xff8a30, -180, 6.6, R.z1 + 13.6); B.box(1, .8, 1.6, 0xf4f4f0, -180, 6.6, R.z1 + 15.8);
   anchors.push({ type: 'jumbo', zc: R.zc });
+
+  buildYards({ B, setT, solid, deco, paint, ramp, rail, belts, arrow, screen, drums, pallets, platform, cone });
 
   relocate({ B, BR, list, cones, anchors, pieces, spawn, boxes, surfs, rails });
   // EL NUDO (src/city-link.js): se construye con este mismo kit, ya en coordenadas del mundo, y va en los mismos lotes
@@ -805,5 +821,7 @@ export function makeJumbo(H) {
 }
 export { LINK_CIRCUIT, makeLinkTrain } from './city-link.js';
 export { makeTerminalLife } from './air-terminal.js';
+import { buildYards } from './air-yards.js';
+export { makeYardLife } from './air-yards.js';
 export { makeConvoys } from './air-convoys.js';
 export { makeSquadron } from './air-tower.js';
