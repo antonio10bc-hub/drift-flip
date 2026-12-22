@@ -267,6 +267,23 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
      | Everest | Abetos nevados; albergues de piedra con tejado de chapa de color, ventanas encendidas y leña; estupas, muros de piedras pintadas, banderas de oración, yaks, rocas y hielo; un campamento de tiendas y un monasterio con tejado dorado |
      | Gran Muralla | Pinos de copas planas, caquis, bambú y abetos; aldeas de casas de patio con tejado de puntas levantadas y farolillos; una pagoda de siete pisos; altares, bancales, rocas y hierba |
 
+9. **El suelo cuenta dónde estás** (`cover` en `src/circuits.js`, [src/cover.js](src/cover.js)). Solo dibujo: no toca el agarre ni choca.
+
+   | Circuito | Lo que cubre el suelo |
+   |---|---|
+   | Everest | Nieve casi por completo, con rodadas, algún claro de asfalto, montones junto a la barrera y nevada |
+   | Sabana | Arena que se come la pista desde los bordes, con rodadas |
+   | Capadocia | Polvo claro en los bordes |
+   | Costa Azul | Arena de playa en el arcén |
+   | Río | Confeti de carnaval |
+   | Sídney | Pétalos de jacaranda |
+   | Gran Muralla | Pétalos de cerezo |
+   | Tokio y Yucatán | Mojados (`wet`), sin nada encima |
+
+   - La capa se pinta en el sombreador, en bloques del mundo, sobre lo que mira hacia arriba (asfalto, suelo, tejados, copas): ni una llamada de dibujo más. **Barras, rampas, flechas y aros quedan limpios**, porque lo que se usa para jugar siempre se lee.
+   - Se espesa hacia la barrera y se aclara en la trazada, para que se distinga la pista. Los montones van pegados a la barrera, con su propio azar (`id:manto`).
+   - Las ruedas levantan lo que hay en el suelo (`spray`).
+
 ### 17.5 Textos de acción (`src/hud-fx.js`)
 
 - **Un solo mensaje protagonista** (truco, combo cobrado o combo perdido), inclinado y a la izquierda: nunca en el centro, que es del coche y de la trazada. Debajo, el combo en marcha y el derrape.

@@ -1783,14 +1783,17 @@ function step(dt) {
   const burn = S.launch > 0 && S.launch < .9 && vf < 9;
   const slide = S.grounded && ((S.drifting && slip > .1) || (hb && spd > 4) || (brk && vf > 14) || burn);
   const wetVfx = LIGHT_C ? clamp(Math.max(LIGHT_C.wet || 0, LIGHT_C.rain || 0), 0, 1) : 0;
+  const cvSpray = RACE.on && RACE.def.cover?.spray;
   for (let k = 0; k < 2; k++) {
     const wp = toWorld(k ? -.88 : .88, 0, -1.4);
     if (wetVfx > .25 && S.grounded && spd > 8 && Math.random() < wetVfx * (slide ? .85 : clamp((spd - 8) / 36, .18, .55))) {
       spawn(Math.random() < .45 ? 0xd8f2ff : 0x8ccae8, wp.clone().setY(wp.y + .18), V(-fx * (spd * .28) + rnd(-1.4, 1.4), rnd(1.4, 3.6), -fz * (spd * .28) + rnd(-1.4, 1.4)), rnd(.28, .55), rnd(.16, .34), { g: 16, basic: true });
     }
+    // nieve o arena que levantan las ruedas (def.cover.spray): solo efecto, el agarre no cambia
+    if (cvSpray && S.grounded && spd > 7) for (let n = fxN('humo', slide ? .8 : clamp((spd - 7) / 45, .08, .4)); n > 0; n--) spawn(cvSpray[Math.random() * cvSpray.length | 0], wp.clone().setY(wp.y + .15), V(-fx * spd * .2 + rnd(-2, 2), rnd(1.2, slide ? 4.6 : 3), -fz * spd * .2 + rnd(-2, 2)), rnd(.35, .7), rnd(.14, .36), { g: 13 });
     if (slide) {
       skidSeg(k, wp);
-      for (let n = fxN('humo', .62 * (burn ? .9 : clamp(slip * 2.5 + (hb ? .4 : 0), .25, 1))); n > 0; n--) spawn(wetVfx > .45 ? 0xaad4ec : smokeColor(CAR.cfg, smokeCols), wp.clone().setY(wp.y + .3), V(S.vx * .15 + rnd(-1.5, 1.5), rnd(1, 2.4), S.vz * .15 + rnd(-1.5, 1.5)), rnd(.5, .85), rnd(.38, .7), { drag: 1.5, grow: true });
+      for (let n = fxN('humo', .62 * (burn ? .9 : clamp(slip * 2.5 + (hb ? .4 : 0), .25, 1))); n > 0; n--) spawn(wetVfx > .45 ? 0xaad4ec : cvSpray ? cvSpray[n % cvSpray.length | 0] : smokeColor(CAR.cfg, smokeCols), wp.clone().setY(wp.y + .3), V(S.vx * .15 + rnd(-1.5, 1.5), rnd(1, 2.4), S.vz * .15 + rnd(-1.5, 1.5)), rnd(.5, .85), rnd(.38, .7), { drag: 1.5, grow: true });
       if (lvl) for (let i = 0; i < 2; i++) spawn(lvl === 2 ? (i ? 0xffb030 : 0xff6a20) : (i ? 0x8ad8f0 : 0x3a8af0), wp.clone().setY(wp.y + .15), V(-fx * 6 + rnd(-3, 3), rnd(2, 6), -fz * 6 + rnd(-3, 3)), .3, .14, { g: 20, basic: true });
     } else skLast[k] = null;
   }
@@ -2298,7 +2301,7 @@ function buildRaceOnce(id) {
 function loadDeco(def, R) {
   def.deco().then(m => {
     if (RACE.R !== R) return;   // ya se cambió de circuito
-    const out = m.build(R, { group: raceGroup, M: CITY.M, anim: f => R.anim.push(f) });
+    const out = m.build(R, { group: raceGroup, M: Object.create(CITY.M, { toon: { value: R.toonM } }), anim: f => R.anim.push(f) });
     for (const o of R.lo || []) o.visible = false;   // el dibujo sencillo de las piezas que el detallado redibuja
     if (out?.solids?.length) { if (RACE.on) { boxes.push(...out.solids); reindex(); } else RACE.set.b.push(...out.solids); }
     RACE.occ = null;   // la cámara de la repetición vuelve a mirar lo que se ve (con el decorado y sin el dibujo sencillo)

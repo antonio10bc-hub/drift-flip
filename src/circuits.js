@@ -520,10 +520,20 @@ const ENV = {
     birds: { col: [0xf4f4f0, 0xc8ccd4], flocks: 3, ground: 4 }, crowd: { roof: 0x2a7ab8 },
     boats: [{ axis: 'z', at: [-110, 60], from: -640, to: -270, n: 6, kind: ['vela', 'vela', 'lancha', 'vela'], v: 3, col: [0xf4f4f0, 0x1f3f8a] }] },
   alpes: { ground: { patch: [0xe4eaf2, 0xf8fafe, 0xdce2ee, 0xc8d0dc], bits: [0x8a8e9a, 0x6a7080, 0xf4f8fc], size: [.4, 1.4], nb: 500 }, clouds: { col: 0xffe8ec, col2: 0xf8d8e0, n: 12, y: [60, 110] },
-    birds: { col: [0x1e1e24, 0x2a2a30], flocks: 2, h: [40, 80] }, motes: { kind: 'nieve', col: [0xffffff, 0xf4f0f8], n: 220, size: [.1, .2], op: .9, wind: [1.2, .5] }, crowd: { roof: 0x3a7ad8 } },
+    birds: { col: [0x1e1e24, 0x2a2a30], flocks: 2, h: [40, 80] }, motes: { kind: 'nieve', col: [0xffffff, 0xf4f0f8], n: 650, size: [.08, .2], op: .9, wind: [2.2, .9] }, crowd: { roof: 0x3a7ad8 } },
   muralla: { ground: { patch: [0x6a9a50, 0x84b46a, 0x729e56, 0x5e8e48], bits: [0x5a8a3a, 0xe890b0, 0xf4f4f0], size: [.2, .5], nb: 400 },
     birds: { col: [0x1e1e24, 0x2a2a30], flocks: 3, ground: 3, h: [25, 50] }, motes: { kind: 'petalos', col: [0xf8b8cc, 0xf4c8d8, 0xffffff], n: 110, size: [.18, .28], op: .9, wind: [.8, .3] }, crowd: { roof: 0xc8342a, cols: [0xc8342a, 0xf2c230] } },
 };
-for (const c of CIRCUITS) c.env = ENV[c.id];
+// lo que cubre el suelo de cada circuito (src/cover.js, DISENO.md §17.9): solo dibujo. Tokio y Yucatán ya van mojados
+const COVER = {
+  alpes: { kind: 'manto', col: [0xf8faff, 0xdfe6f6, 0x94a2c8], road: .69, side: 1, off: 1, ruts: 1, glint: .5, drift: { h: [.22, .6], p: .95 }, spray: [0xffffff, 0xf0f4ff, 0xdce6f6] },
+  sabana: { kind: 'manto', col: [0xe4c078, 0xd6ac62, 0xb48a4c], road: .4, side: .8, off: .5, ruts: .7, drift: { h: [.12, .3], p: .5 }, spray: [0xe8c890, 0xd8b070] },
+  capadocia: { kind: 'manto', col: [0xf0d4b0, 0xe4c09a, 0xc49a74], road: .3, side: .72, off: .4, ruts: .5, drift: { h: [.1, .26], p: .4 }, spray: [0xf0dcc0, 0xe0c09c] },
+  costa: { kind: 'manto', col: [0xdccb9e, 0xd0bc8a, 0xb09668], road: .18, side: .6, off: .3, ruts: .3, drift: { h: [.08, .2], p: .3 } },
+  rio: { kind: 'sueltos', col: [0xf2c230, 0xe85a9a, 0x40c8d8], road: .5, side: .9, off: .25 },
+  sidney: { kind: 'sueltos', col: [0x9a6ae0, 0xb48af0, 0x7a50c8], road: .45, side: .95, off: .6 },
+  muralla: { kind: 'sueltos', col: [0xf8b8cc, 0xfcd8e4, 0xe890b0], road: .36, side: .95, off: .8 },
+};
+for (const c of CIRCUITS) { c.env = ENV[c.id]; c.cover = COVER[c.id]; }
 export const CIRCUIT_BY_ID = Object.fromEntries(CIRCUITS.map(c => [c.id, c]));
 export const TRACK = Object.fromEntries(CIRCUITS.map(c => [c.id, makeTrack(c)]));

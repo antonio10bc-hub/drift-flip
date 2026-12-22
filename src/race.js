@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { boxGeo, boxMeshes, settle } from './boxes.js';
 import { rig } from './rig.js';
 import { buildEnv } from './race-env.js';
+import { coverMat, drifts } from './cover.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;
@@ -86,16 +87,17 @@ export function makeTrack(def) {
 // banda del suelo que sigue la pista entre dos desplazamientos laterales, a la altura de cada nodo (se corta en los huecos)
 function ribbon(CL, o0, o1, dy, step = 1, skipGap = true) {
   const n = Math.ceil(CL.length / step), pos = [], idx = [];
-  let prev = -1;
+  const cov = []; let prev = -1;
   for (let k = 0; k <= n; k++) {
     const p = CL[(k * step) % CL.length], [lx, lz] = lat(p);
     if (skipGap && p.gap) { prev = -1; continue; }
-    const v = pos.length / 3; pos.push(p.x + lx * o0, p.y + dy, p.z + lz * o0, p.x + lx * o1, p.y + dy, p.z + lz * o1);
+    const v = pos.length / 3; cov.push(o0, k * step, o1, k * step); pos.push(p.x + lx * o0, p.y + dy, p.z + lz * o0, p.x + lx * o1, p.y + dy, p.z + lz * o1);
     if (prev >= 0) idx.push(prev, prev + 1, v, prev + 1, v + 1, v);   // cara hacia arriba: con DoubleSide, una cara de espaldas da la vuelta a la normal y el asfalto solo recibía la luz del suelo (oscuro)
     prev = v;
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
   const nr = new Float32Array(pos.length); for (let i = 1; i < nr.length; i += 3) nr[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nr, 3));
+  g.setAttribute('aCover', new THREE.Float32BufferAttribute(cov, 2));   // para lo que cubre el suelo (src/cover.js)
   return g;
 }
 // pared vertical bajo el borde de la pista elevada (de la altura del asfalto hasta y0)
@@ -126,19 +128,20 @@ export function buildRace(def, TR, H) {
   const ownedMats = [], ownedTex = [];
   const ownM = m => { ownedMats.push(m); return m; };
   const toon = (c, o) => ownM(new THREE.MeshToonMaterial({ color: c, gradientMap: grad, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -o, polygonOffsetUnits: -o * 4 }));
+  const CV = def.cover, cover = (m, o) => CV ? ownM(coverMat(m, CV, { hw: HW, hws: HWS, ...o })) : m;   // nieve, arena, pétalos… (src/cover.js)
   const add = (g, m) => { const o = new THREE.Mesh(g, m); group.add(o); return o; };
   const C = def.col;
 
   // suelo del circuito y agua
-  add(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), ownM(new THREE.MeshToonMaterial({ color: C.ground, gradientMap: grad })));
+  add(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), cover(ownM(new THREE.MeshToonMaterial({ color: C.ground, gradientMap: grad }))));
   for (const w of def.water || []) {
     const g = w.c ? new THREE.CircleGeometry(w.c[2], 32).rotateX(-Math.PI / 2).translate(w.c[0], 0, w.c[1]) : new THREE.PlaneGeometry(Math.min(1400, w[2] - w[0]), Math.min(1400, w[3] - w[1])).rotateX(-Math.PI / 2).translate((Math.max(-700, w[0]) + Math.min(700, w[2])) / 2, 0, (Math.max(-700, w[1]) + Math.min(700, w[3])) / 2);
     add(g, toon(C.water ?? 0x2f88c0, 2));
   }
   // asfalto, arcén, bordes y pianos
-  add(ribbon(CL, -HWS, HWS, .02), toon(C.side, 1));
-  add(ribbon(CL, -HW, HW, .05), toon(C.road, 3));
-  for (const s of [-1, 1]) add(ribbon(CL, s * (HW - .9), s * (HW - .55), .07), toon(C.line ?? 0xe8ecdc, 5));
+  add(ribbon(CL, -HWS, HWS, .02), cover(toon(C.side, 1), { road: true }));
+  add(ribbon(CL, -HW, HW, .05), cover(toon(C.road, 3), { road: true }));
+  for (const s of [-1, 1]) add(ribbon(CL, s * (HW - .9), s * (HW - .55), .07), cover(toon(C.line ?? 0xe8ecdc, 5), { road: true }));
   if (def.skirt !== false) {   // pista elevada: pared o pilares hasta el suelo
     const sm = toon(C.skirt ?? 0x8a8a94, 0);
     if (def.pillars) {
@@ -624,11 +627,13 @@ export function buildRace(def, TR, H) {
 
   buildEnv(def, { box, K, R, group, part, ownM, grad });   // ambiente del sitio (src/race-env.js): suelo, nubes, pájaros, partículas, barcos y público
 
+  drifts(def, { box, CL, HWS, edge: E });
+  const toonM = R.toonM = cover(M.toon);   // el decorado detallado (loadDeco) usa el mismo
   const glowM = ownM(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
   const lot = (L, m, o) => { const ms = L.length ? boxMeshes(boxGeo(L, !o), L, m, o) : []; for (const x of ms) group.add(x); return ms; };
   settle(B, GL); settle(LB, LGL);
-  lot(B, M.toon); lot(BH, M.hull, { hull: true }); lot(GL, glowM);
-  R.lo = [...lot(LB, M.toon), ...lot(LBH, M.hull, { hull: true }), ...lot(LGL, glowM)];
+  lot(B, toonM); lot(BH, M.hull, { hull: true }); lot(GL, glowM);
+  R.lo = [...lot(LB, toonM), ...lot(LBH, M.hull, { hull: true }), ...lot(LGL, glowM)];
   R.dispose = () => { for (const m of ownedMats) m.dispose(); for (const t of ownedTex) t.dispose(); ownedMats.length = ownedTex.length = 0; };
   return R;
 }
