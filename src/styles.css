@@ -178,18 +178,8 @@ body.touch #mmc, body.touch #mmt { display: none; }
 #tb.cd #tbl { color: var(--grey-2); }
 #tb.df #tbf { background: #e8f8ff; box-shadow: 0 0 10px #bfeaff; }
 #tb.df #tbl { color: #e8f8ff; }
-/* destrucción masiva (X): botón bajo la barra del turbo; encendido en rojo y latiendo; en carreras, apagado y gris */
-#mega { left: max(16px, env(safe-area-inset-left, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px)); width: 40px; height: 40px; padding: 0; display: grid; place-items: center; pointer-events: auto; cursor: pointer; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--red); -webkit-text-stroke: 0; transition: transform .1s ease-out, box-shadow .1s ease-out; }
-#mega .ic { width: 22px; height: 22px; margin: 0; }
-#mega b { position: absolute; right: -6px; top: -8px; font: 400 10px var(--font); background: var(--red); color: #fff; padding: 1px 4px; border: 2px solid var(--ink); }
-#mega:hover { background: var(--ink); color: #fff; }
-#mega:active { transform: translate(3px, 3px); box-shadow: none; }
-#mega.on { background: var(--red); color: #fff; box-shadow: 3px 3px 0 var(--ink), 0 0 16px var(--red); animation: megap .5s steps(2) infinite; }
-#mega.dis { background: var(--grey-2); color: var(--ink); box-shadow: none; animation: none; opacity: .6; }
-@keyframes megap { 50% { box-shadow: 3px 3px 0 var(--ink), 0 0 4px var(--red); } }
-body.touch #mega { display: none; }
 /* daños en € y combo de destrucción (solo con el modo encendido) */
-#dx { left: max(64px, calc(env(safe-area-inset-left, 0px) + 64px)); bottom: max(16px, env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; -webkit-text-stroke: 4px var(--ink); }
+#dx { left: max(16px, env(safe-area-inset-left, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; -webkit-text-stroke: 4px var(--ink); }
 #dx[hidden] { display: none; }
 #dx i { font-style: normal; font-size: 13px; }
 #dx b { font-weight: 400; font-size: 24px; color: var(--red); font-style: oblique 10deg; }
@@ -807,7 +797,7 @@ body.touch #qk { display: none; }
 @media (prefers-reduced-motion: reduce) { #selopt .car img, #selopt .sp, #selopt .fx, #selopt path, #selopt button { animation: none !important; } }
 
 /* ===== Móvil en vertical (html.mob, src/mobile.js): interfaz mínima y control por gestos ===== */
-html.mob :is(#tc, #mm, #mega, #qk [data-key="KeyF"], #qk b, #pts small, #tbl, #sel .hint, #set .tk) { display: none !important; }
+html.mob :is(#tc, #mm, #qk [data-key="KeyF"], #qk b, #pts small, #tbl, #sel .hint, #set .tk) { display: none !important; }
 html.mob #spd { font-size: 18px; padding: 5px 8px 8px; left: max(10px, env(safe-area-inset-left, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); }
 html.mob #spd small { font-size: 9px; margin-left: 3px; }
 html.mob #spd small::after { content: none; }

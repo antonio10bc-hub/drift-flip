@@ -151,6 +151,9 @@ function sub(A, R) {
 const isFloor = a => a[4] - a[1] < 3 && Math.min(a[3] - a[0], a[5] - a[2]) > 5;
 const boxA = b => [b.x - b.hw, b.y0 || 0, b.z - b.hd, b.x + b.hw, b.h, b.z + b.hd];
 
+// tamaño de una caja: lo pequeño (`small`) estalla entero, lo grande se agujerea
+export const boxSize = b => { const h = b.h - (b.y0 || 0), V = b.hw * b.hd * 4 * h; return { V, small: V <= 120 && Math.max(b.hw, b.hd) <= 4 && h <= 14 }; };
+
 export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBrk }) {
   // parches: lo que queda de cada caja agujereada, dientes del borde y marcas negras, en mallas instanciadas
   const PMAX = 1800, GMAX = 160;
@@ -289,9 +292,8 @@ export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBr
 
   // choque contra la caja b (estática del mapa o resto de un agujero). c: { x, y, z, vx, vz, t }
   function hit(b, c) {
-    const A = boxA(b), sx = A[3] - A[0], sy = A[4] - A[1], sz = A[5] - A[2], V = sx * sy * sz, sp = Math.hypot(c.vx, c.vz);
+    const A = boxA(b), { V, small } = boxSize(b), sp = Math.hypot(c.vx, c.vz);
     if (isFloor(A)) return null;
-    const small = V <= 120 && Math.max(sx, sz) <= 8 && sy <= 14;
     let R, i0 = 0, sg = 1;
     if (small) R = [A[0] - .15, A[1] - .15, A[2] - .15, A[3] + .15, A[4] + .15, A[5] + .15];
     else {   // agujero: más ancho, alto y hondo cuanto más rápido entras (si queda poco, hasta el final)

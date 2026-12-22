@@ -13,7 +13,7 @@ import { makeSelector, ISLANDS, globeSpots } from './selector.js';
 import { bake } from './bake.js';
 import { rig } from './rig.js';
 import { occScan, occGrid } from './cam-occ.js';
-import { createDebris, createMega, partsOfGroup } from './destroy.js';
+import { createDebris, createMega, partsOfGroup, boxSize } from './destroy.js';
 import { makeLocuras2 } from './locuras2.js';
 import { Grid, Ring, boxAABB, surfAABB, railAABB, brkAABB } from './grid.js';
 import { SEEDS, FIX } from './fixed.js';
@@ -920,7 +920,7 @@ const { spawn, clearParts: clearP0, updParts, dustRing, skid, skSet, skFlush, sk
 const DEB = createDebris({ scene, BOX, grad, HULL, groundH: (x, z, y) => groundH(x, z, y), onFx: e => FXL.push(e), isReplay: isRP, getSimT: () => simT });
 const clearParts = () => { clearP0(); DEB.clear(); };
 let MEGA = null;   // se crea cuando ya existen los modos (necesita el lote estático del mapa activo)
-const MEGA_ON = { v: (() => { try { return localStorage.getItem('driftflip.masiva') === '1'; } catch (e) { return false; } })() };
+const MEGA_ON = { v: !/[?&]autotest/.test(location.search) };   // siempre encendido al entrar; X lo apaga hasta recargar (la prueba de recorridos mide el mapa con las paredes enteras)
 const megaOn = () => MEGA_ON.v && !RACE.on;
 let blkB = null, blkO = null;   // caja (o barra / rampa) que ha bloqueado el último blocked()
 
@@ -998,11 +998,37 @@ function megaShock(x, z, r) {
     for (const c of TRAFFIC.cars) { if (c.fly || Math.hypot(c.box.x - x, c.box.z - z) > r) continue; if (TRAFFIC.smash(c, S)) dxAdd(80000, 80); }
   }
 }
+// velocidades (m/s) a partir de las que se rompe cada cosa: por debajo es un choque normal. Los edificios piden ir rápido Y casi de frente; si no, wallride
+const BRK_SP = { wall: 24, low: 14, car: 11, rail: 12, pole: 7, shock: 28 }, HEAD_ON = .82;   // HEAD_ON: seno del ángulo con la pared (≈ 55°)
+let megaT = -9;   // última pared grande reventada
+const GROUND_WALL = 12;   // rodando a partir de esta velocidad, rozar un edificio en diagonal ya es wallride (sin saltar)
+const inBox = b => Math.abs(S.x - b.x) < b.hw && Math.abs(S.z - b.z) < b.hd;
+// cara de la caja contra la que vas y cuánto de la velocidad va contra ella; `ride`: vale para wallride (no es bajita, ni un poste, ni la esquina)
+function wallHit(b) {
+  const ex = Math.abs(S.x - b.x) - b.hw, ez = Math.abs(S.z - b.z) - b.hd, alongX = ez > ex;
+  return { vn: alongX ? Math.max(0, -S.vz * Math.sign(S.z - b.z)) : Math.max(0, -S.vx * Math.sign(S.x - b.x)),
+    ride: b.h - (b.y0 || 0) >= WALL_MIN && S.y <= b.h - 1.5 && Math.min(ex, ez) <= -1 && (alongX ? b.hw : b.hd) >= 1.5 };
+}
+const tunnel = b => b.scar && inBox(b.orig) || simT - megaT < 1;   // dentro de un edificio o justo después de reventar una pared: sigues abriendo túnel aunque hayas perdido velocidad
+function megaBreaks(b, sp) {   // ¿se rompe esta caja del mapa a esta velocidad?
+  if (tunnel(b)) return sp > 4;
+  const s = boxSize(b); if (s.small) return sp > clamp(7 + s.V / 15, 7, 14);
+  const h = wallHit(b); if (h.ride) return h.vn > BRK_SP.wall && h.vn > sp * HEAD_ON;
+  return sp > (b.h - (b.y0 || 0) < WALL_MIN ? BRK_SP.low : BRK_SP.wall);
+}
+// rodando contra un edificio en diagonal: sube a la pared en vez de romperla o rebotar
+function groundWall(b, nx, nz) {
+  if (!S.grounded || !b || !b.st && !b.scar || boxSize(b).small || tunnel(b)) return false;
+  const sp = Math.hypot(S.vx, S.vz); if (sp < GROUND_WALL || wallHit(b).vn > sp * HEAD_ON) return false;
+  return tryWall(nx, nz, b);
+}
 // choque contra una caja del mapa, un camión o un coche de calle. Devuelve true si lo atraviesas
 function megaHit(b) {
-  const sp = Math.hypot(S.vx, S.vz); if (sp < 4 || !MEGA) return false;
+  const sp = Math.hypot(S.vx, S.vz); if (!MEGA) return false;
   if (b.st || b.scar) {
+    if (!megaBreaks(b, sp)) return false;
     const r = MEGA.hit(b, { x: S.x, y: S.y, z: S.z, vx: S.vx, vz: S.vz, t: simT }); if (!r) return false;
+    if (!r.small) megaT = simT;
     const k = 1 - r.slow; S.vx *= k; S.vz *= k;
     const cx = (r.R[0] + r.R[3]) / 2, cz = (r.R[2] + r.R[5]) / 2;
     if (r.fresh) {
@@ -1011,7 +1037,7 @@ function megaHit(b) {
       AU.sfx('smash', 'concrete', cx, S.y + 1, cz, r.small ? 1.2 : 2); AU.sfx('crash', r.small ? .35 : .75);
       dustRing(S.x, S.y, S.z, r.small ? 8 : 12, r.small ? 4 : 6, r.small ? .5 : .65);
       if (!r.small) { bigHit(cx, S.y + 1, cz, 1); for (let i = 0; i < 10; i++) spawn(i % 2 ? 0xd8d4cc : 0xb8b4ac, V(cx + rnd(-3, 3), S.y + rnd(.5, 4), cz + rnd(-3, 3)), V(rnd(-1, 1), rnd(.2, 1), rnd(-1, 1)), rnd(2.5, 4), rnd(1.2, 2), { drag: 1.5, grow: true }); }   // polvo que se queda flotando en el agujero
-      if (sp > 18) megaShock(S.x, S.z, 9);
+      if (sp > BRK_SP.shock) megaShock(S.x, S.z, 7);
     } else { S.trauma = Math.min(1, S.trauma + .1); AU.sfx('smash', 'concrete', cx, S.y + 1, cz, .9); }
     if (r.collapse) {   // derrumbe: lo de arriba se viene abajo
       const c = r.collapse; bigHit(c.x, c.y, c.z, 1.6); S.trauma = 1; AU.sfx('smash', 'concrete', c.x, c.y + 4, c.z, 3); showTrick('¡DERRUMBE!', addCombo('DERRUMBE', 2000));
@@ -1021,6 +1047,7 @@ function megaHit(b) {
     dxAdd(r.value, r.collapse ? 2000 : r.small ? 40 : r.fresh ? 150 : 30, !r.small);
     return true;
   }
+  if (sp < BRK_SP.car) return false;
   const tc = !AIR.on && TRAFFIC.cars.find(c => c.box === b || c.cab === b);
   if (tc && TRAFFIC.smash(tc, S)) {
     S.vx *= .88; S.vz *= .88; score += 150; bigHit(b.x, 1, b.z, .7);
@@ -1028,14 +1055,14 @@ function megaHit(b) {
     for (let i = 0; i < 14; i++) spawn(i % 2 ? 0xffe070 : 0xffffff, V(b.x, 1, b.z), V(rnd(-8, 8), rnd(3, 9), rnd(-8, 8)), rnd(.25, .5), rnd(.1, .2), { basic: true, g: 20 });   // chispas
     DEB.frac([{ w: 1.8, h: .5, d: .5, c: 0x3a3a46, x: b.x, y: .6, z: b.z, ry: 0 }, { w: .9, h: .3, d: .9, c: 0xf4f4ec, x: b.x, y: 1.2, z: b.z, ry: 0 }], { x: S.x, z: S.z, vx: S.vx, vz: S.vz }, { size: 1, H: 2 });
     dxAdd(120000, 150, true);
-    if (sp > 18) megaShock(S.x, S.z, 8);
+    if (sp > BRK_SP.shock) megaShock(S.x, S.z, 7);
     return true;
   }
   return false;
 }
 // barras de grind y rampas por detrás o de lado: se atraviesan saltando chispas y trozos (la barra sigue ahí)
 function megaThru(o) {
-  const sp = Math.hypot(S.vx, S.vz); if (sp < 4) return false;
+  const sp = Math.hypot(S.vx, S.vz); if (sp < BRK_SP.rail) return false;
   const key = o.rail || o.surf; if (simT - (key._mt || -9) < .4) { return true; } key._mt = simT;
   S.vx *= .965; S.vz *= .965; S.trauma = Math.min(1, S.trauma + .15);
   for (let i = 0; i < 16; i++) spawn(i % 2 ? 0xffe070 : 0xffffff, V(o.x, o.y, o.z), V(S.vx * .3 + rnd(-7, 7), rnd(2, 8), S.vz * .3 + rnd(-7, 7)), rnd(.25, .5), rnd(.08, .16), { basic: true, g: 22 });
@@ -1351,10 +1378,10 @@ function endManual(ok) {
 const WALL_MIN = 2.5;   // altura mínima de una cara para hacer wallride
 const turnWallNear = (x, z) => GB.near(x, z, qB3).some(b => b.turn);
 const boxFace = (b, alongX, n) => ({ b, n, e: alongX ? [1, 0] : [0, 1], half: alongX ? b.hw : b.hd, top: () => b.h, cx: alongX ? b.x : b.x + n[0] * b.hw, cz: alongX ? b.z + n[1] * b.hd : b.z });
-function wallFaces(nx, nz) {   // caras candidatas junto al punto
+function wallFaces(nx, nz, only) {   // caras candidatas junto al punto (`only`: rodando, solo la de esa caja)
   const out = [];
   for (const b of GB.near(nx, nz, qB3)) {
-    if (b.off || b.h - (b.y0 || 0) < WALL_MIN || S.y > b.h - 1.5 || (b.y0 && S.y + 1 < b.y0) || (S.grounded && !b.turn)) continue;
+    if (b.off || b.h - (b.y0 || 0) < WALL_MIN || S.y > b.h - 1.5 || (b.y0 && S.y + 1 < b.y0) || (S.grounded && !b.turn && b !== only)) continue;
     const ex = Math.abs(nx - b.x) - b.hw, ez = Math.abs(nz - b.z) - b.hd;
     if (Math.max(ex, ez) > 3.5 || Math.max(ex, ez) < -.5 || Math.min(ex, ez) > -1) continue;
     const alongX = ez > ex, f = boxFace(b, alongX, alongX ? [0, Math.sign(nz - b.z)] : [Math.sign(nx - b.x), 0]);
@@ -1382,9 +1409,9 @@ function wallStart(f, d, spd, vy) {
   S.airYaw = 0; S.wall = { ...f, d, tx: f.e[0] * d, tz: f.e[1] * d, spd, t: 0 };
   S.vy = vy; S.trick = null; S.vflip = null; S.trauma = Math.min(1, S.trauma + .2);
 }
-function tryWall(nx, nz) {
-  if (S.railCd > 0 || S.y < .3) return false;
-  for (const f of wallFaces(nx, nz)) {
+function tryWall(nx, nz, only) {
+  if (S.railCd > 0 || S.y < .3 && !only) return false;
+  for (const f of wallFaces(nx, nz, only)) {
     const b = f.b, sp = Math.hypot(S.vx, S.vz);
     let vt = S.vx * f.e[0] + S.vz * f.e[1];   // dirección a lo largo de la pared: la de la velocidad, o la del morro si vas casi de frente
     if (b && b.turn) {   // pared de giro: siempre te lleva hacia su lado (aunque llegues de frente o rodando), con un saltito
@@ -1398,6 +1425,7 @@ function tryWall(nx, nz) {
     if (Math.abs(vt) < 6) { const ft = Math.sin(S.yaw) * f.e[0] + Math.cos(S.yaw) * f.e[1]; if (sp < 8 || Math.abs(ft) < .2) return false; vt = Math.sign(ft) * sp; }
     // un barrel roll hacia la pared siempre engancha (cuenta como hecho); otros trucos, a partir de la mitad
     if (S.trick && !S.trick.done) { if (!S.trick.T.lat && S.trick.t / S.trick.T.dur < .5) return false; finishTrick(); }
+    if (S.grounded) { S.grounded = false; if (S.drifting) endDrift(true); S.manual = null; }
     const d = Math.sign(vt), spd = Math.max(Math.abs(vt), sp * .85);
     const a = (nx - f.cx) * f.e[0] + (nz - f.cz) * f.e[1], room = Math.max(.6, f.top(a) - 1 - S.y);   // en paredes bajas sube solo hasta cerca del borde
     wallStart(f, d, spd, Math.min(clamp(Math.max(S.vy, 0) + 5 + spd * .15, 7, 13), Math.max(3, Math.sqrt(2 * G * .26 * room))));   // sube por la pared
@@ -1673,9 +1701,10 @@ function step(dt) {
     const ox = S.x, oz = S.z, nx = S.x + S.vx * dt, nz = S.z + S.vz * dt;
     if (autoRail()) { /* se sube a la barra */ }
     else {
-      if (!AIR.on && S.y < .9 && Math.hypot(S.vx, S.vz) > (megaOn() ? 4 : 13)) parkHit(nx, nz);   // coche aparcado: a más de 13 m/s sale volando en vez de pararte (en destrucción masiva, a casi nada)
+      if (!AIR.on && S.y < .9 && Math.hypot(S.vx, S.vz) > (megaOn() ? BRK_SP.car : 13)) parkHit(nx, nz);   // coche aparcado: a más de 13 m/s sale volando en vez de pararte (en destrucción masiva, un poco antes)
       const blk = blocked(nx, nz);
       if (blk && (!S.grounded || turnWallNear(nx, nz)) && tryWall(nx, nz)) { /* entra en wallride (en las paredes de giro, también rodando) */ }
+      else if (blk && megaOn() && groundWall(blkB, nx, nz)) { /* edificio en diagonal, rodando: wallride */ }
       else if (blk && megaOn() && (blkB ? megaHit(blkB) : blkO && megaThru(blkO))) { S.x = nx; S.z = nz; }   // destrucción masiva: lo atraviesas rompiéndolo
       else if (!blk) { S.x = nx; S.z = nz; }
       else if (blkO?.side && glance(blkO, dt)) { /* roza el costado de una rampa o de una barra: sigue a lo largo */ }
@@ -1816,6 +1845,9 @@ function step(dt) {
   if (spd > 3 && md.hasBreakables) for (const o of bkGrid(BK).near(S.x, S.z, qBk)) {
     if (o.broken) continue; const dx = o.x - S.x, dz = o.z - S.z, rr = o.r + 1.5;
     if (dx * dx + dz * dz > rr * rr || S.y > o.h) continue;
+    if (spd < BRK_SP.pole && S.grounded && megaOn() && !o.glass && o.h > 3) {   // árboles y farolas: muy despacio te paran, no se rompen
+      const d = Math.hypot(dx, dz) || 1, vn = (S.vx * dx + S.vz * dz) / d; if (vn > 0) { S.vx -= dx / d * vn * 1.2; S.vz -= dz / d * vn * 1.2; } continue;
+    }
     brkSmash(BK, o);
   }
 
@@ -2073,12 +2105,11 @@ function splash() {   // caer al mar: chapuzón y vuelta al muelle (o a la orill
 const qBk = [];
 const bkGrid = bk => bk._g || (bk._g = new Grid(bk.list, brkAABB, 16, 2), bk._g.reindex(), bk._g);
 const bkGlass = bk => bk._gl || (bk._gl = bk.list.filter(o => o.glass || o.hydrant || o.vending || o.cafe));
-const elDx = $('dx'), elDxd = $('dxd'), elDxn = $('dxn'), elMega = $('mega'), elTb = $('tb'), elTbf = $('tbf'), elTbl = $('tbl'), elFlash = $('tflash'), elLines = $('tlines');
+const elDx = $('dx'), elDxd = $('dxd'), elDxn = $('dxn'), elTb = $('tb'), elTbf = $('tbf'), elTbl = $('tbl'), elFlash = $('tflash'), elLines = $('tlines');
 function turboHud(lvl) {
   const cd = S.turboCd > 0, dk = RACE.on && RACE.draft > 0 && !cd && !S.drifting ? clamp(RACE.draft / 1.3, 0, 1) : 0;   // en la estela: la barra se llena de REBUFO
   const cls = 'hud ' + (cd ? 'cd' : lvl === 2 ? 'l2' : lvl === 1 ? 'l1' : dk ? 'df' : ''); if (elTb.className !== cls) elTb.className = cls;
-  const mc = 'hud' + (MEGA_ON.v ? ' on' : '') + (RACE.on ? ' dis' : ''); if (elMega.className !== mc) elMega.className = mc;   // botón de destrucción masiva (en carreras no vale)
-  const dxOn = megaOn(); if (elDx.hidden === dxOn) elDx.hidden = !dxOn;   // daños en € y combo DESTRUCCIÓN ×N
+  const dxOn = megaOn() && DX.dmg > 0; if (elDx.hidden === dxOn) elDx.hidden = !dxOn;   // daños en € y combo DESTRUCCIÓN ×N
   if (dxOn) { setTxt(elDxd, 'DAÑOS ' + eur(DX.dmg)); setTxt(elDxn, DX.n >= 2 ? 'DESTRUCCIÓN ×' + DX.n : ''); }
   setSty(elTbf, 'height', ((cd ? S.turboCd / TB_CD : S.drifting ? (S.turboT || 0) / TB_MAX : dk || (S.tbBank || 0) / TB_MAX) * 100).toFixed(1) + '%');
   setTxt(elTbl, cd ? 'ESPERA' : lvl ? '¡SUELTA!' : dk ? 'REBUFO' : 'TURBO');
@@ -2184,7 +2215,7 @@ function pieceDone(c) {
   if (R && R.zone === c.zone && c.idx === R.k + 1) {
     R.k++;
     if (R.k === c.n - 1) {   // circuito completo
-      const t = simT - R.t0, rec = !megaOn() && (ZREC[c.zone] == null || t < ZREC[c.zone]);   // con destrucción masiva no hay récord
+      const t = simT - R.t0, rec = ZREC[c.zone] == null || t < ZREC[c.zone];
       if (rec) { ZREC[c.zone] = t; try { localStorage.setItem('driftflip.zonas', JSON.stringify(ZREC)); } catch (e) {} drawSign(c.zone); }
       pop((rec ? '¡RÉCORD ' : 'CIRCUITO ') + ZNAME[c.zone] + (rec ? '! ' : ' ') + fmtT(t), rec ? '#f2c230' : ZCOL[c.zone]); AU.sfx('bank', 1000, rec); N.run = null;
     }
@@ -2682,12 +2713,11 @@ circEl.addEventListener('click', e => {
 // ---------- bucle ----------
 let last = performance.now(), running = false;
 const start = $('start');
-function toggleMega() {   // X o el botón bajo el turbo: DESTRUCCIÓN MASIVA (se recuerda entre visitas)
+function toggleMega() {   // X: apaga o enciende la DESTRUCCIÓN MASIVA (al recargar vuelve encendida)
   if (RACE.on) { pop('EN CARRERA NO HAY DESTRUCCIÓN MASIVA', '#fff'); return; }
-  MEGA_ON.v = !MEGA_ON.v; try { localStorage.setItem('driftflip.masiva', MEGA_ON.v ? '1' : '0'); } catch (e) {}
+  MEGA_ON.v = !MEGA_ON.v;
   pop(MEGA_ON.v ? '¡DESTRUCCIÓN MASIVA!' : 'DESTRUCCIÓN MASIVA · NO', MEGA_ON.v ? '#ff1f3d' : '#fff'); AU.sfx('ui', 'click');
 }
-$('mega').addEventListener('click', e => { e.currentTarget.blur(); if (running) toggleMega(); });
 $('qk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: b.dataset.key, key: b.dataset.key.slice(3).toLowerCase() })); });   // accesos rápidos: hacen lo mismo que su tecla
 { const pts = $('pts'), mm = $('mm'), fit = () => { mm.style.top = Math.round(pts.getBoundingClientRect().bottom + 22) + 'px'; }; new ResizeObserver(fit).observe(pts); addEventListener('resize', fit); }   // minimapa siempre bajo la caja de puntos (crece con récord y letras), con aire
 // ---------- menú de ajustes ----------
