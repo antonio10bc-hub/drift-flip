@@ -20,6 +20,7 @@ import { SEEDS, FIX } from './fixed.js';
 import { flowRails } from './flow.js';
 import { fixRails, followRamp } from './flow-fixes.js';
 import { createRender, INK, RAIL } from './render.js';
+import { createTrails, TRAIL_FX } from './trails.js';
 import { createParticles, SMOKE_COLS as smokeCols } from './particles.js';
 import { createHudFx } from './hud-fx.js';
 import { createReplay } from './replay.js';
@@ -50,7 +51,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // ---------- render retro, cielo, materiales y estilos de luz (src/render.js) ----------
 const canvas = document.getElementById('c');
 let envTick = null;
-const RND = createRender({ canvas, onBeforeRender: () => { skFlush(); envTick?.(); }, getRace: () => RACE, onFiltSfx: () => AU.sfx('ui', 'click') });
+const RND = createRender({ canvas, onBeforeRender: () => { skFlush(); TRL.flush(isRP() ? REPLAY.state.t : simT + demoT); envTick?.(); }, getRace: () => RACE, onFiltSfx: () => AU.sfx('ui', 'click') });
 const { gl, scene, camera, post, present, resize, toggleLines, IS_TOUCH, SUN_DIR, HORIZON, grad, BOX, HULL, RAILM, mat, glow, part, sky, sun, rim, hemi, LOOKS, NLOOK, DEF_LOOK, setLook, lookCtl, raceLook, homeLook, filtLook, nextFilt, resetFilt } = RND;
 
 // ---------- suelo: losas de hormigón urbanas alineadas con la cuadrícula de 80 m ----------
@@ -819,7 +820,7 @@ function carFx(dt) {
   const brake = gar ? (K.KeyS || K.Space) && Math.abs(GR.spin) > 4 : (K.KeyS || K.Space) && S.grounded && Math.hypot(S.vx, S.vz) > 6; FXC.brk = brake;
   FXC.heat = clamp(FXC.heat + (brake ? dt * 1.6 : -dt * .5), 0, 1); CAR.discM.color.copy(_cold).lerp(_hot, FXC.heat);
   FXC.pop += ((POP_ON ? 1 : 0) - FXC.pop) * Math.min(1, dt * 5); CAR.setPop(FXC.pop);
-  CAR.tick(t, dt);
+  CAR.tick(t, dt, gar ? .3 + clamp(GR.spin / 60, 0, .7) : clamp(Math.hypot(S.vx, S.vz) / VMAX * .75 + (S.drifting ? .3 : 0) + (S.boost > 0 ? .4 : 0), 0, 1));
 }
 // efectos propios de cada clase: humo de diésel, petardazos, confeti y pompas
 const CFX = { thr: false, t: 0 };
@@ -833,6 +834,7 @@ function classFx(dt, spd, thr, slide) {
 }
 function confetti(n = 30) { if (CAR.cfg.clase !== 'rarezas') return; const p = car.position; for (let i = 0; i < n; i++) spawn(new THREE.Color().setHSL(Math.random(), .95, .6).getHex(), V(p.x, p.y + 1.4, p.z), V(rnd(-5, 5), rnd(4, 9), rnd(-5, 5)), rnd(.9, 1.5), .12, { g: 9, drag: .8, basic: true }); }
 function carChanged() {
+  if (GR.on && GR.hu !== CAR.cfg.huella) { GR.hu = CAR.cfg.huella; GR.demo = trailOn() ? 0 : null; TRL.clear(); }
   AU.setCar(CAR.cfg); if (LIGHT_C) applyLights(LIGHT_C); rememberCar(); CREATOR?.mine();   // modo creador: este pasa a ser «tu coche» (al salir vuelve este)
   if (RACE.on && RACE.cls && CAR.cfg.clase !== RACE.cls) { RACE.cls = null; zoneMsg('CARRERA LIBRE'); }   // cambiar de clase en plena copa la convierte en libre
 }   // voz del motor y color de faros del coche recién montado
@@ -911,7 +913,15 @@ const fxN = (k, n) => { const v = n * FXK[k]; return (v | 0) + (Math.random() < 
 const isRP = () => !!(REPLAY && REPLAY.state);
 const RAIN = createRain({ scene, camera, groundH, touch: IS_TOUCH });
 const PARTS = createParticles({ scene, BOX, grad, V, rnd, TAU, isReplay: isRP, getSimT: () => simT, onFx: e => FXL.push(e) });
-const { spawn, clearParts: clearP0, updParts, dustRing, skid, skSet, skFlush, skidSeg, clearSkids, skLast, ZERO } = PARTS;
+const { spawn, clearParts: clearP0, updParts, dustRing, skid, skSet, skFlush, skidSeg, clearSkids: clearSk0, skLast, ZERO } = PARTS;
+let demoT = 0;   // en el taller simT está parado: reloj de la muestra de huellas
+const TRL = createTrails({ scene, isReplay: isRP, getSimT: () => simT + demoT, onFx: e => FXL.push(e) });   // huellas especiales (src/trails.js)
+const clearSkids = () => { clearSk0(); TRL.clear(); };
+const trailOn = () => CAR.cfg.huella !== 'goma';
+function trailSeg(k, p, rec) {   // tramo de huella especial de la rueda k, con lo que salta de ella
+  const h = CAR.cfg.huella, F = TRAIL_FX[h]; TRL.seg(k, p, h, CAR.neonM.color, rec);
+  if (F && Math.random() < F.p) spawn(F.c[Math.random() * 3 | 0], p.clone().setY(p.y + .12), V(rnd(-1.6, 1.6), rnd(...F.v), rnd(-1.6, 1.6)), rnd(...F.l), rnd(...F.s), F.o);
+}
 
 // trozos rígidos de lo que se rompe y modo DESTRUCCIÓN MASIVA (src/destroy.js)
 const DEB = createDebris({ scene, BOX, grad, HULL, groundH: (x, z, y) => groundH(x, z, y), onFx: e => FXL.push(e), isReplay: isRP, getSimT: () => simT });
@@ -1105,7 +1115,7 @@ function reset() {
   S = { x: sp0.x, z: sp0.z, y: 0, yaw: sp0.yaw, vx: 0, vz: 0, vy: 0, w: 0, grounded: true, grip: 13, sSm: 0, drifting: false, driftT: 0, driftScore: 0, noDrift: 0,
     boost: 0, trick: null, gvy: 0, trauma: 0, comp: 0, compV: 0, pitch: 0, pitchV: 0, lean: 0, leanV: 0, prevVf: 0, launch: 0, airT: 0,
     surfP: 0, surfR: 0, camRef: 0, camOcc: 0, vflip: null, grind: null, railCd: 0, combo: null, manual: null, manK: 0, wall: null, wallRoll: 0, lip: null, airYaw: 0, spinK: 0, sinceDone: 9, slip: 0, chute: null, chK: 0, chV: 0, apex: null };
-  skLast[0] = skLast[1] = null; teleported = true;
+  skLast[0] = skLast[1] = null; TRL.lift(0); TRL.lift(1); teleported = true;
   for (const c of cones) { c.fly = false; c.g.position.copy(c.home); c.g.rotation.set(0, 0, 0); }
   extrasReset();
   if (MEGA) { MEGA.restoreAll(); CITYFX?.restoreAllLed(); CDET?.restore(); }
@@ -1818,9 +1828,10 @@ function step(dt) {
     }
     // nieve o arena que levantan las ruedas (def.cover.spray): solo efecto, el agarre no cambia
     if (cvSpray && S.grounded && spd > 7) for (let n = fxN('humo', slide ? .8 : clamp((spd - 7) / 45, .08, .4)); n > 0; n--) spawn(cvSpray[Math.random() * cvSpray.length | 0], wp.clone().setY(wp.y + .15), V(-fx * spd * .2 + rnd(-2, 2), rnd(1.2, slide ? 4.6 : 3), -fz * spd * .2 + rnd(-2, 2)), rnd(.35, .7), rnd(.14, .36), { g: 13 });
+    if (trailOn()) { if (slide || (S.boost > 0 && S.grounded)) trailSeg(k, wp); else TRL.lift(k); }   // las especiales salen también con el turbo
     if (slide) {
-      skidSeg(k, wp);
-      for (let n = fxN('humo', .62 * (burn ? .9 : clamp(slip * 2.5 + (hb ? .4 : 0), .25, 1))); n > 0; n--) spawn(wetVfx > .45 ? 0xaad4ec : cvSpray ? cvSpray[n % cvSpray.length | 0] : smokeColor(CAR.cfg, smokeCols), wp.clone().setY(wp.y + .3), V(S.vx * .15 + rnd(-1.5, 1.5), rnd(1, 2.4), S.vz * .15 + rnd(-1.5, 1.5)), rnd(.5, .85), rnd(.38, .7), { drag: 1.5, grow: true });
+      if (!trailOn()) skidSeg(k, wp);
+      for (let n = fxN('humo', (trailOn() ? .1 : .62) * (burn ? .9 : clamp(slip * 2.5 + (hb ? .4 : 0), .25, 1))); n > 0; n--) spawn(wetVfx > .45 ? 0xaad4ec : cvSpray ? cvSpray[n % cvSpray.length | 0] : smokeColor(CAR.cfg, smokeCols), wp.clone().setY(wp.y + .3), V(S.vx * .15 + rnd(-1.5, 1.5), rnd(1, 2.4), S.vz * .15 + rnd(-1.5, 1.5)), rnd(.5, .85), rnd(.38, .7) * (trailOn() ? .55 : 1), { drag: 1.5, grow: true });
       if (lvl) for (let i = 0; i < 2; i++) spawn(lvl === 2 ? (i ? 0xffb030 : 0xff6a20) : (i ? 0x8ad8f0 : 0x3a8af0), wp.clone().setY(wp.y + .15), V(-fx * 6 + rnd(-3, 3), rnd(2, 6), -fz * 6 + rnd(-3, 3)), .3, .14, { g: 20, basic: true });
     } else skLast[k] = null;
   }
@@ -2200,7 +2211,7 @@ function placeAt(e) {   // teletransporte limpio a una entrada (parado, mirando 
   S.x = e.x; S.z = e.z; S.yaw = e.yaw; S.y = groundH(e.x, e.z, e.y ?? 1); S.vx = S.vz = S.vy = S.w = 0;
   S.grounded = true; S.trick = S.vflip = S.wall = S.manual = S.grind = S.lip = S.mag = S.skipRail = S.hop = null; S.cat = S.slam = S.elevBail = false; S.chute = S.apex = null; S.chK = S.chV = 0; S.leap = null;
   S.airYaw = S.airT = S.wallRoll = S.pitch = S.lean = 0; S.drifting = false; S.driftT = S.driftScore = 0; S.trauma = .3; S.camRef = S.y; S.camOcc = 0; S.railCd = .3;
-  elBal.hidden = true; skLast[0] = skLast[1] = null;
+  elBal.hidden = true; skLast[0] = skLast[1] = null; TRL.lift(0); TRL.lift(1);
   camYaw.v = e.yaw; camPos.set(S.x - Math.sin(e.yaw) * 8, S.y + 4, S.z - Math.cos(e.yaw) * 8); camLook.set(S.x + Math.sin(e.yaw) * 3, S.y + 1.1, S.z + Math.cos(e.yaw) * 3); teleported = true; AU.teleport();
 }
 function restartPiece() {   // O: vuelve a la entrada de la pieza en la que estás
@@ -2789,7 +2800,7 @@ addEventListener('wheel', e => { if (!garageEl.hidden && !e.target.closest?.('#g
 function garageStep(dt) {
   const open = !garageEl.hidden;
   if (!GR.on) {   // entrar: parar el coche en el suelo y olvidar estados de movimiento
-    AU.sfx('garageIn'); GR.on = true; GR.yaw = camYaw.v + Math.PI * .8; GR.pitch = .12; GR.trick = null; GR.spin = 0; GR.tgt = null;
+    AU.sfx('garageIn'); GR.on = true; GR.hu = CAR.cfg.huella; GR.yaw = camYaw.v + Math.PI * .8; GR.pitch = .12; GR.trick = null; GR.spin = 0; GR.tgt = null;
     S.grind = null; S.trick = null; S.vflip = null; S.drifting = false; S.combo = null; S.manual = null; S.wall = null; S.lip = null; S.airYaw = 0; S.wallRoll = 0; elBal.hidden = true; S.vx = S.vz = S.vy = S.w = 0; S.chute = S.apex = null; S.chK = S.chV = 0; chuteVis(0);
     S.y = groundH(S.x, S.z, S.y + .6); S.grounded = true; S.pitch = S.lean = 0;
     // taller limpio: fuera textos temporales (turbo +N, trucos…) y efectos de pantalla que se quedarían congelados
@@ -2804,7 +2815,7 @@ function garageStep(dt) {
   GR.lift += ((open ? 3.2 : 0) - GR.lift) * Math.min(1, dt * 4);
   if (!open) {   // salir: caída en picado desde donde flota y aterrizaje con golpe (lo resuelve la física normal)
     const h = groundH(S.x, S.z, S.y + .6); S.y = h + GR.lift; S.grounded = false; S.vy = -30; S.airT = 0; S.slam = true;
-    GR.on = false; GR.lift = 0; GR.trick = null; GR.show = null; camPos.copy(camera.position); return false;
+    GR.on = false; GR.lift = 0; GR.trick = null; GR.show = null; GR.demo = null; TRL.clear(); demoT = 0; camPos.copy(camera.position); return false;
   }
   let tR = 0, tP = 0, tY = 0;
   if (GR.trick) { const T = GR.trick.T; GR.trick.t += dt; const p = clamp(GR.trick.t / T.dur, 0, 1), e = (1 - (1 - p) ** 2.4) * TAU; tR = (T.roll || 0) * e; tP = (T.pitch || 0) * e; tY = (T.yaw || 0) * e; if (p >= 1) GR.trick = null; }
@@ -2836,13 +2847,18 @@ function garageStep(dt) {
   camera.position.lerp(cp, Math.min(1, dt * (open ? 8 : 3))); pullIn(c, camera.position); camera.lookAt(c);
   camera.fov += (55 - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); sky.position.copy(camera.position);
   post.uniforms.uVig.value = .28; elSpd._v = 0; elSpd.firstChild.nodeValue = 0;
+  demoT += dt;
+  if (GR.demo != null) {   // huella recién elegida: se dibuja una rosquilla de muestra en el suelo, bajo el coche
+    for (let i = 0; i < 2; i++) { GR.demo += dt * 1.7; for (const k of [0, 1]) { const r = k ? 3.1 : 4.7, x = S.x + Math.sin(GR.demo) * r, z = S.z + Math.cos(GR.demo) * r; trailSeg(k, V(x, groundH(x, z, S.y + .6), z), false); } }
+    if (GR.demo > TAU * 1.5) { GR.demo = null; TRL.lift(0); TRL.lift(1); }
+  }
   S.skid = hb && GR.spin > 4 ? .5 : 0;
   return true;
 }
 // ---------- repetición y exportación a vídeo (src/replay.js) ----------
 REPLAY = createReplay({
   getCreator: () => CREATOR, REC, FXL, canvas, camera, sky, post, pressed, V, clamp, rnd, TAU, groundH, camVis, camClose, segHit,
-  clearParts, spawn, frac: DEB.frac, skSet, ZERO, getBrk: () => MODES.active().brk,
+  clearParts, spawn, frac: DEB.frac, skSet, trSet: TRL.set, ZERO, getBrk: () => MODES.active().brk,
   worldSnap: () => MODES.active().snapWorld(),
   applyWorld: w => MODES.active().applyWorld(w),
   getCarNodes: () => ({ car, tilt, body, wheels, tailM, shadow }),
@@ -3421,7 +3437,7 @@ let shown = 0; last = performance.now();
 requestAnimationFrame(frame);
 import('./touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {
