@@ -301,6 +301,7 @@ body:has(#start:not([hidden])) :is(.hud, #tlines, #tflash, #rfl) { visibility: h
 #mapl .k { grid-row: span 2; }
 #mapl b { font-weight: 400; }
 #mapl small { font-size: 11px; }
+@media (max-height: 820px) { #mapl > div { grid-template-columns: auto 1fr auto; padding: 2px 8px; margin-bottom: 3px; } #mapl .k { grid-row: auto; } #mapl small { font-size: 10px; } }   /* doce zonas: en pantallas bajas, una línea por zona */
 #map .mh { font-size: 11px; line-height: 1.4; margin: 6px 0 0; }
 
 #set h3 { font: 400 11px/1 var(--font); margin: 12px 0 6px; }

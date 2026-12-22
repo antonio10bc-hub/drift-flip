@@ -5,10 +5,11 @@
 // lanzamiento, si hay un avión a tiro, el salto se corrige hacia el último que alcances (cuantos más queden por delante, más larga la cadena);
 // de cada lomo se salta al siguiente y el primero te deja en la cubierta. Un truco a medias al llegar hace fallar el enganche.
 import * as THREE from 'three';
+import { AIR_DZ } from './city.js';
 
 const TAU = Math.PI * 2, G = 34, YEL = 0xf2c230, WHITE = 0xf0f2f4, INK = 0x0f0f1b, RED = 0xd83a4a;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-export const TOWER = { x: -150, z: 934, top: 88 };
+export const TOWER = { x: -150, z: 934 + AIR_DZ, top: 88 };
 const DIR = -.35;   // giro del lanzamiento respecto al este: converge con la fila de aviones
 const AE = -Math.PI / 2 + DIR, OX = Math.cos(AE) * 5, OZ = Math.sin(AE) * 5;   // la espiral acaba aquí, mirando ya al lanzamiento
 const LAUNCH = [];  // trazado del lanzamiento [x, z, altura]
@@ -49,7 +50,7 @@ export function buildTower(K) {
   L.boosts = [{ a: 15, b: L.len - .5 }];
   for (const f of [.42, .62, .86]) { const [px, pz, h] = LAUNCH[Math.floor(f * (LAUNCH.length - 1))]; for (const s of [-1, 1]) { const qx = px - Math.sin(DIR) * s * 2.2, qz = pz + Math.cos(DIR) * s * 2.2; B.box(.9, h - 1, .9, 0x8a92a0, qx, (h - 1) / 2, qz, -DIR); K.boxes.push({ x: qx, z: qz, hw: .45, hd: .45, h: h - 1, floor: false }); } B.box(.6, .6, 5.2, 0x8a92a0, px, h - 1, pz, -DIR); }
   // TIROLINA a la cubierta de la terminal
-  const zip = [], a0 = [X + 3, Z - 10, top + .25], b0 = [-66, 728, 16]; for (let i = 0; i <= 14; i++) { const t = i / 14; zip.push([a0[0] + (b0[0] - a0[0]) * t, a0[1] + (b0[1] - a0[1]) * t, a0[2] + (b0[2] - a0[2]) * t - Math.sin(t * Math.PI) * 9]); }
+  const zip = [], a0 = [X + 3, Z - 10, top + .25], b0 = [-66, 728 + AIR_DZ, 16]; for (let i = 0; i <= 14; i++) { const t = i / 14; zip.push([a0[0] + (b0[0] - a0[0]) * t, a0[1] + (b0[1] - a0[1]) * t, a0[2] + (b0[2] - a0[2]) * t - Math.sin(t * Math.PI) * 9]); }
   Object.assign(rail(zip, true), { label: '¡TIROLINA A LA TERMINAL!', comboName: 'TIROLINA', comboPts: 300, straight: true });
   anchors.push({ type: 'tower', x: X, z: Z });
   return L;
@@ -57,7 +58,7 @@ export function buildTower(K) {
 
 // ===================== LA ESCUADRILLA =====================
 const N = 6, GAP = 62, V = 40, PERIOD = 105, FIRST = 38, LEN = 30;
-const X0 = -1050, ZA = 898, ZB = 640, XC = 110, RC = (ZA - ZB) / 2, SA = XC - X0, SB = SA + Math.PI * RC, SEND = SB + 900;
+const X0 = -1050, ZA = 898 + AIR_DZ, ZB = 640 + AIR_DZ, XC = 110, RC = (ZA - ZB) / 2, SA = XC - X0, SB = SA + Math.PI * RC, SEND = SB + 900;
 const LEAD = 2.4;   // s desde que arrancas en la terraza hasta el final del lanzamiento
 const LIFE = (SEND + N * GAP) / V;
 const lerpK = (v, a, b) => clamp((v - a) / (b - a), 0, 1), sm = k => k * k * (3 - 2 * k);
@@ -136,7 +137,7 @@ export function makeSquadron(H) {
       s.vx += r.vx; s.vz += r.vz; toPlane(k - 1, T, rel); return true;
     }
     const full = run && run.n >= N; s.vx += r.vx; s.vz += r.vz; const sp = Math.hypot(s.vx, s.vz) || 1;
-    const tx = clamp(s.x + s.vx / sp * 60, -80, 85), tz = 596, D = Math.hypot(tx - s.x, tz - s.z);
+    const tx = clamp(s.x + s.vx / sp * 60, -80, 85), tz = 596 + AIR_DZ, D = Math.hypot(tx - s.x, tz - s.z);
     if (D < 230) { const T = clamp(D / 62, 1.1, 2.6); takeoff(s.vx, 0, s.vz); s.railCd = .5; steer(tx, 15.6, tz, T); sq = { end: true, t: T, tx, tz }; } else { takeoff(s.vx * .8, 9, s.vz * .8); s.railCd = .4; }
     if (full) showTrick('¡ESCUADRILLA COMPLETA!', addCombo('ESCUADRILLA COMPLETA', 3000)); else showTrick('¡SALTO DEL AVIÓN!', addCombo('PARACAIDISTA', 800));
     run = null; return true;
@@ -147,7 +148,7 @@ export function makeSquadron(H) {
   function update(dt, live) {
     J.t += dt; if (J.t >= PERIOD) { J.t = 0; J.warned = false; }
     place(dt); rad.rotation.y += dt * 1.6;
-    const s = S(), near = s && s.z > 374;
+    const s = S(), near = s && s.z > 374 + AIR_DZ;
     if (live && !J.warned && J.t < 3) { J.warned = true; if (near) { sfx('horn', TOWER.x, 40, TOWER.z); showTrick('¡ESCUADRILLA A LA VISTA!', null); } }
     // semáforo: ámbar mientras vienen (cuenta atrás), verde con los aviones que alcanzas si te tiras ya
     if (s && Math.hypot(s.x - TOWER.x, s.z - TOWER.z) < 90) {

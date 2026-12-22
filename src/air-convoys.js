@@ -3,13 +3,14 @@
 // autobuses con el techo corrido (y rampa detrás) da vueltas con los taxis. Y la pasarela de embarque gira. Todo lo que se mueve lleva sus suelos
 // como superficies que giran con él, y a quien va encima se lo llevan.
 import * as THREE from 'three';
+import { AIR_DZ } from './city.js';
 import { makeMoverRail } from './map-kit.js';
 
 const YEL = 0xf2c230, WHITE = 0xf0f2f4, INK = 0x0f0f1b, RED = 0xd83a4a, BLUE = 0x3a8ae8, GLASS = 0x2a3a5a;
 const D2R = Math.PI / 180;
 
 // circuito rectangular de esquinas redondas: punto y rumbo a s metros
-function loop(x0, x1, z0, z1, R) {
+export function loop(x0, x1, z0, z1, R) {
   const a = x1 - x0 - 2 * R, b = z1 - z0 - 2 * R, q = R * Math.PI / 2, len = 2 * (a + b) + 4 * q, P = [];
   let s = 0; for (const [L, x, z, yaw, cx, cz] of [[a, x0 + R, z0, 90, x1 - R, z0 + R], [b, x1, z0 + R, 0, x1 - R, z1 - R], [a, x1 - R, z1, -90, x0 + R, z1 - R], [b, x0, z1 - R, 180, x0 + R, z0 + R]]) { P.push({ s, L, x, z, yaw: yaw * D2R, cx, cz }); s += L + q; }
   return { len, at(s, o) {
@@ -58,7 +59,7 @@ export function makeConvoys(H) {
   const { body, copies } = bodyKit(H);
 
   // ---------- AVIONES RODANDO ----------
-  const NP = 3, STEP = 51, VP = 8.5, PL = loop(-40, 120, 840, 920, 21), TOP = 5.6;
+  const NP = 3, STEP = 51, VP = 8.5, PL = loop(-40, 120, 840 + AIR_DZ, 920 + AIR_DZ, 21), TOP = 5.6;
   const planeModel = copies(NP, g => {
     P(g, 4.2, 4.2, 25, WHITE, 0, 3.5, 0); P(g, 3.6, 3.6, 2.6, WHITE, 0, 3.3, 13.6); P(g, 2.4, 2.4, 1.8, WHITE, 0, 3.1, 15.4); P(g, 2.6, .6, .3, GLASS, 0, 4.4, 14.9, false);
     P(g, 4.28, .6, 25, 0x2ea88a, 0, 2.6, 0, false); P(g, 4.28, .45, 22, GLASS, 0, 4.1, 0, false); P(g, 13, .4, 2.8, WHITE, 0, 4.9, -11);
@@ -78,7 +79,7 @@ export function makeConvoys(H) {
     bars: [[[[0, TOP + .5, -12.5], [0, TOP + .5, 11]], { label: '¡AVIÓN RODANDO!', comboName: 'AVIÓN RODANDO', comboPts: 250, steady: .8 }], ...[-1, 1].map(s => [[[s * 2.8, 3.6, .4], [s * 11, 3.6, -3.6]], { label: '¡ALA!', comboName: 'ALA', comboPts: 200 }])] }) }));
 
   // ---------- TREN DE AUTOBUSES Y TAXIS ----------
-  const BL = loop(-100, 100, 432, 448, 8), NB = 3, BLEN = 13.5, VB = 8, RT = 3.4;
+  const BL = loop(-100, 100, 432 + AIR_DZ, 448 + AIR_DZ, 8), NB = 3, BLEN = 13.5, VB = 8, RT = 3.4;
   const busModel = copies(NB, g => {
     P(g, 3, 2.8, 12, 0x3a8ae8, 0, 2, 0); P(g, 3.06, 1, 11, GLASS, 0, 2.4, 0, false); P(g, 3.06, .3, 12.04, WHITE, 0, 1.3, 0, false); P(g, 2.7, 2.4, 1.6, INK, 0, 1.95, 6.7, false);
     P(g, .22, .22, BLEN, YEL, 0, RT + .5, .75, true); for (const z of [-5, -1, 3, 7]) P(g, .18, .5, .18, 0x4a4a56, 0, RT + .25, z, false); wheels(g, [-4, 4], 1.45);

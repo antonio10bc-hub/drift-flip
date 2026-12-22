@@ -2,6 +2,7 @@
 // a ras de suelo y pone mobiliario rompible en los bordes de las celdas, así que no mueve ni tapa ninguna línea.
 // Dos mundos con una frontera clara. Lado público (el nudo y llegadas): calles con carriles, cruces, aceras y un pavimento distinto por celda.
 // Lado aire (carga, hangares, plataforma): hormigón continuo con juntas, viales de servicio, puestos numerados, manchas y rodadas. En medio, la terminal.
+import { AIR_DZ } from './city.js';
 import { shade } from './deco/kit.js';
 
 const YEL = 0xf2c230, WHITE = 0xf0f0ea, INK = 0x1c1e28, RED = 0xc83a3a, BLUE = 0x2e6ac8, GREEN = 0x3a9a5a, ORANGE = 0xf08030;
@@ -13,7 +14,8 @@ const FONT = { A: ['010', '101', '111', '101', '101'], B: ['110', '101', '110', 
 
 export function buildGround(K) {
   const { B, BR, seedAt, list, boxes, surfs, rails } = K, R = Math.random, rnd = (a, b) => a + R() * (b - a), pick = a => a[R() * a.length | 0];
-  const L = (w, d, c, x, z, top, ry = 0) => B.box(w, .01, d, c, x, top - .005, z, ry, false);
+  let DZ = 0;   // el nudo se escribe en su sitio; el aeropuerto, en sus coordenadas de antes más AIR_DZ
+  const L = (w, d, c, x, z, top, ry = 0) => B.box(w, .01, d, c, x, top - .005, z + DZ, ry, false);
   const rect = (x0, x1, z0, z1, c, top) => L(x1 - x0, z1 - z0, c, (x0 + x1) / 2, (z0 + z1) / 2, top);
   const frame = (x, z, w, d, t, c, top) => { for (const s of [-1, 1]) { L(w, t, c, x, z + s * (d - t) / 2, top); L(t, d, c, x + s * (w - t) / 2, z, top); } };
   // texto pintado: se lee yendo hacia yaw; s = lado de cada punto
@@ -47,21 +49,22 @@ export function buildGround(K) {
   // ===================== LADO PÚBLICO: calles con carriles, cruces y aceras =====================
   seedAt('a:suelo-publico');
   const ROAD = 0x42454e, CX = [-200, -120, -40, 40, 120, 200], PX = [-120, -40, 40, 120];
-  rect(-276, 276, 268, 374, ROAD, Y.base); rect(-133, 133, 374, 511, ROAD, Y.base);
+  rect(-276, 276, 268, 534, ROAD, Y.base); rect(-133, 133, 534, 671, ROAD, Y.base);
   const near = (t, l, r) => l.some(c => Math.abs(t - c) < r);
   function street(vert, c, a, b, X) {   // doble sentido con cuatro carriles: raya doble al centro, discontinua entre carriles y línea de borde
     const sk = r => t => near(t, X, r);
     for (const o of [-.35, .35]) dash(vert, c + o, a, b, 4, 4.02, .22, YEL, Y.mark, sk(17)); for (const o of [-6.4, 6.4]) dash(vert, c + o, a, b, 7, 3, .24, WHITE, Y.mark, sk(18)); for (const o of [-12.2, 12.2]) dash(vert, c + o, a, b, 4, 4.02, .2, 0xc8ccd0, Y.mark, sk(14));
     for (const x of X) if (x > a && x < b) for (const s of [-1, 1]) { const t = x + s * 25; if (t < a + 3 || t > b - 3) continue; const o = s * (vert ? 1 : -1); arrowUp(vert ? c + o * 3.4 : t, vert ? t : c + o * 3.4, vert ? (s > 0 ? Math.PI : 0) : -s * HP); L(vert ? 11.4 : .6, vert ? .6 : 11.4, WHITE, vert ? c + o * 6.2 : x + s * 18.6, vert ? x + s * 18.6 : c + o * 6.2, Y.mark); }
   }
-  street(false, 360, -270, 270, CX); street(false, 440, -131, 131, PX);
-  for (const x of CX) street(true, x, 296, 374, [360]); for (const x of PX) street(true, x, 374, 510, [440]);
-  for (const [X, z] of [[CX, 360], [PX, 440]]) for (const x of X) {   // cruces: pasos de cebra, tapa y rodadas
-    for (const s of [-1, 1]) { if (!(z === 360 && s > 0 && Math.abs(x) > 130)) for (let k = -5; k <= 5; k++) L(.95, 3.2, WHITE, x + k * 2.2, z + s * 15.2, Y.mark); if (z === 360 || Math.abs(x + s * 15) < 130) for (let k = -5; k <= 5; k++) L(3.2, .95, WHITE, x + s * 15.2, z + k * 2.2, Y.mark); }
+  const HZ = [360, 440, 520];
+  for (const z of HZ) street(false, z, -270, 270, CX); street(false, 600, -131, 131, PX);
+  for (const x of CX) street(true, x, 296, 534, HZ); for (const x of PX) street(true, x, 534, 670, [600]);
+  for (const [X, z] of [...HZ.map(z => [CX, z]), [PX, 600]]) for (const x of X) {   // cruces: pasos de cebra, tapa y rodadas
+    for (const s of [-1, 1]) { if (!(z === 520 && s > 0 && Math.abs(x) > 130)) for (let k = -5; k <= 5; k++) L(.95, 3.2, WHITE, x + k * 2.2, z + s * 15.2, Y.mark); if (z < 530 || Math.abs(x + s * 15) < 130) for (let k = -5; k <= 5; k++) L(3.2, .95, WHITE, x + s * 15.2, z + k * 2.2, Y.mark); }
     cover(x + 2, z - 3); if (R() < .6) skid(x + rnd(-4, 4), z + rnd(-4, 4), rnd(0, 6.28), rnd(8, 13), rnd(1, 2), ROAD);
   }
-  wear(-265, 265, 347, 373, ROAD, 26); wear(-125, 125, 427, 453, ROAD, 16); for (const x of CX) wear(x - 12, x + 12, 296, 346, ROAD, 5);
-  for (let x = -240; x <= 240; x += 40) { drain(false, 372.6, x - 1.6, x + 1.6); drain(false, 347.4, x + 9, x + 12); }
+  for (const z of HZ) wear(-265, 265, z - 13, z + 13, ROAD, 26); wear(-125, 125, 587, 613, ROAD, 16); for (const x of CX) for (const z of [320, 400, 480]) wear(x - 12, x + 12, z - 24, z + 26, ROAD, 5);
+  for (let x = -240; x <= 240; x += 40) for (const z of HZ) { drain(false, z + 12.6, x - 1.6, x + 1.6); drain(false, z - 12.6, x + 9, x + 12); }
 
   // acera: bordillo claro, franja de losas y dentro el pavimento propio de la celda
   function pavement(cx, cz, kerb, walk, inner) {
@@ -88,17 +91,34 @@ export function buildGround(K) {
     [-1, 4, 0, 0xc8b8a0, 0xe4d4b8, (x, z) => { PAT.damero(x, z, 0xc87a5a, 9); L(H * 2, 5, 0xa82a3a, x, z, Y.stain); for (const s of [-1, 1]) L(H * 2, .35, 0xe4b43c, x, z + s * 2.2, Y.mark); }],
     [-2, 4, GREEN, 0xa8aca8, 0x565a62, (x, z) => { PAT.plazas(x, z, 0xe8f0e8, true); L(H * 2, .5, 0x5ad06a, x, z - 8.5, Y.mark); L(H * 2, .5, 0x5ad06a, x, z + 8.5, Y.mark); wear(x - 20, x + 20, z - 20, z + 20, 0x565a62, 8); }],
     [-3, 4, YEL, 0xacaca8, 0x54565e, (x, z) => { for (let k = -2; k <= 2; k++) L(H * 2, .22, YEL, x, z + k * 7, Y.mark); text('TAXI', x - 2, z - 3.6, .9, YEL, -HP); text('BUS', x + 4, z + 10.6, .9, WHITE, -HP); wear(x - 20, x + 20, z - 20, z + 20, 0x54565e, 8); }],
-    [-1, 6, RED, 0xc0c4cc, 0xccd0d8, (x, z) => { PAT.listas(x, z, 0xb4bcc8); text('STOP', x, z - 17, .9, RED); }],
-    [-1, 5, 0, 0xacb0b8, 0x585b64, (x, z) => { PAT.plazas(x, z, WHITE, true); for (const s of [-1, 1]) arrowUp(x + s * 5, z, s > 0 ? 0 : Math.PI); text('P2', x, z + 16, .9, 0x4a86e0); }],
-    [0, 5, YEL, 0xc4c0b0, 0x5a5a5e, (x, z) => { for (const k of [-14, -7, 7, 14]) L(.25, H * 2, YEL, x + k, z, Y.mark); text('TAXI', x, z + 12, 1.1, YEL); text('TAXI', x, z - 14, 1.1, YEL, Math.PI); }],
-    [0, 6, GREEN, 0xb8c0b8, 0xb0b8b4, (x, z) => { PAT.rombos(x, z, 0x8ab49a); }],
-    [1, 6, BLUE, 0xb8c0cc, 0x586070, (x, z) => { for (const k of [-14, -7, 7, 14]) L(.3, H * 2, 0x8ab8f0, x + k, z, Y.mark); text('BUS', x, z + 13, 1.2, WHITE); text('BUS', x, z - 14, 1.2, WHITE, Math.PI); hatch(x, z, 9, 10, YEL); }],
-    [1, 5, ORANGE, 0xb4b0a8, 0x8a8e96, (x, z) => { PAT.losas(x, z, 0x7a7e88, 7); frame(x, z, 40, 40, .6, YEL, Y.mark); frame(x, z, 37.6, 37.6, .3, WHITE, Y.mark); }],
+    [-1, 8, RED, 0xc0c4cc, 0xccd0d8, (x, z) => { PAT.listas(x, z, 0xb4bcc8); text('STOP', x, z - 17, .9, RED); }],
+    [-1, 7, 0, 0xacb0b8, 0x585b64, (x, z) => { PAT.plazas(x, z, WHITE, true); for (const s of [-1, 1]) arrowUp(x + s * 5, z, s > 0 ? 0 : Math.PI); text('P2', x, z + 16, .9, 0x4a86e0); }],
+    [0, 7, YEL, 0xc4c0b0, 0x5a5a5e, (x, z) => { for (const k of [-14, -7, 7, 14]) L(.25, H * 2, YEL, x + k, z, Y.mark); text('TAXI', x, z + 12, 1.1, YEL); text('TAXI', x, z - 14, 1.1, YEL, Math.PI); }],
+    [0, 8, GREEN, 0xb8c0b8, 0xb0b8b4, (x, z) => { PAT.rombos(x, z, 0x8ab49a); }],
+    [1, 8, BLUE, 0xb8c0cc, 0x586070, (x, z) => { for (const k of [-14, -7, 7, 14]) L(.3, H * 2, 0x8ab8f0, x + k, z, Y.mark); text('BUS', x, z + 13, 1.2, WHITE); text('BUS', x, z - 14, 1.2, WHITE, Math.PI); hatch(x, z, 9, 10, YEL); }],
+    [1, 7, ORANGE, 0xb4b0a8, 0x8a8e96, (x, z) => { PAT.losas(x, z, 0x7a7e88, 7); frame(x, z, 40, 40, .6, YEL, Y.mark); frame(x, z, 37.6, 37.6, .3, WHITE, Y.mark); }],
+    // hoteles: rosa y turquesa
+    [3, 5, 0xe8609a, 0xd8c0b8, 0xe0b0a4, (x, z) => { PAT.damero(x, z, 0xc88a90, 9); }],
+    [2, 5, 0xd8a840, 0xc8c0d0, 0x8a7a9a, (x, z) => { PAT.listas(x, z, 0x9a8aac, 6); L(H * 2, 7, 0x6a3a6a, x, z, Y.stain); for (const s of [-1, 1]) L(H * 2, .3, 0xffd060, x, z + s * 3.2, Y.mark); }],
+    [1, 5, RED, 0xc4ccd4, 0xd8e4ea, (x, z) => { PAT.damero(x, z, 0x2a2c38, 11); }],
+    [1, 6, 0x38b0c8, 0xd8d0c0, 0xe8dcc8, (x, z) => { PAT.rombos(x, z, 0x6ac0cc); }],
+    [2, 6, 0x2a8ac8, 0xb0bcc4, 0x5a6870, (x, z) => { PAT.losas(x, z, 0x4a5860, 7); for (const s of [-1, 1]) L(H * 2, .4, 0x3ae0e0, x, z + s * 7, Y.mark); arrowUp(x - 15, z, HP, WHITE, 1.4); }],
+    [3, 6, 0x8a5ad0, 0xa8a0b0, 0x4a4656, (x, z) => { PAT.plazas(x, z, 0xd8c8f0, true); wear(x - 20, x + 20, z - 20, z + 20, 0x4a4656, 6); }],
+    // el mercado: barro, albero y adoquín
+    [-1, 5, 0x3a9a8a, 0xc8b8a0, 0xc88a68, (x, z) => { PAT.damero(x, z, 0xb87858, 14); }],
+    [-2, 5, 0, 0xc0ac94, 0xb8a084, (x, z) => { PAT.losas(x, z, 0xa08a70, 4.2); L(5, H * 2, 0xa89074, x, z, Y.joint); cover(x + 9, z + 3); }],
+    [-3, 5, YEL, 0xa8a49c, 0x6a6660, (x, z) => { PAT.losas(x, z, 0x5a5650, 10.5); for (const s of [-1, 1]) L(H * 2, .4, YEL, x, z + s * 11, Y.mark); wear(x - 20, x + 20, z - 20, z + 20, 0x6a6660, 16); }],
+    [-3, 6, 0xc85a4a, 0xccb498, 0xd0a078, (x, z) => { PAT.rombos(x, z, 0xb87858); }],
+    [-2, 6, 0, 0xc4b8a4, 0xa8a090, (x, z) => { PAT.losas(x, z, 0x908878, 3); L(8, 8, 0xb85a4a, x + 16, z - 15, Y.stain, HP / 2); L(8, 8, 0x3a8a8a, x - 16, z + 15, Y.stain, HP / 2); }],
+    [-1, 6, GREEN, 0xbcae98, 0x9a8a78, (x, z) => { PAT.listas(x, z, 0x8a7a68, 10); }],
+    // en medio: el parque y el avión-bar
+    [0, 5, GREEN, 0xc8c4b4, 0x88b468, (x, z) => { for (let k = 0; k < 40; k++) L(rnd(1, 3), rnd(1, 3), k & 1 ? 0x7ca85c : 0x94c074, x + rnd(-19, 19), z + rnd(-19, 19), Y.joint + k * .00005); for (const v of [0, 1]) L(v ? 5 : H * 2, v ? H * 2 : 5, 0xd8ccb0, x, z, Y.stain); }],
+    [0, 6, 0xd8a840, 0xc4b8a8, 0xb89a78, (x, z) => { PAT.listas(x, z, 0xa88a68, 12); frame(x, z, 41, 41, .4, 0xffd060, Y.mark); }],
   ];
   for (const [i, j, kerb, walk, inner, f] of PUB) { pavement(i * CELL, j * CELL, kerb, walk, inner); f(i * CELL, j * CELL); }
 
   // ===================== TERMINAL: suelo pulido, con un color por sala y caminos que guían =====================
-  seedAt('a:suelo-terminal');
+  seedAt('a:suelo-terminal'); DZ = AIR_DZ;
   rect(-133, 133, 511, 769, 0x7e828a, Y.base); rect(-127, 127, 526, 753, 0xc2c8d2, Y.slab);
   for (let x = -120; x <= 120; x += 8) L(.12, 226, 0xa4acb8, x, 639.5, Y.joint); for (let z = 530; z < 752; z += 8) L(252, .12, 0xa4acb8, 0, z, Y.joint);
   for (let i = -15; i < 15; i++) for (let j = 0; j < 28; j++) if ((i * 7 + j * 3) % 5 === 0) L(8, 8, 0xb4bcca, i * 8 + 4, j * 8 + 534, Y.tint);
@@ -179,7 +199,7 @@ export function buildGround(K) {
     bidones: [1.1, 1.3, [BLUE, RED, 0x2e9a5a], p => { [[-.6, 0, BLUE], [.6, .1, RED], [0, -.9, 0x2e9a5a]].forEach(([x, z, c]) => { p(.9, 1.15, .9, c, x, .58, z); p(.94, .1, .94, INK, x, .8, z); }); p(1.2, .02, .9, 0x3a3a40, .9, .05, .7); }],
     bobina: [1.1, 2, [0xb08a5a, INK], p => { for (const x of [-.6, .6]) p(.2, 1.9, 1.9, 0xb08a5a, x, .95, 0); p(1, 1.2, 1.2, INK, 0, .95, 0); }],
   };
-  const put = (k, x, z, ry) => { const [r, h, cols, f] = M[k]; if (!free(x, z, r)) return false; const st = [BR.b.length, BR.h.length, BR.g.length]; f(P(x, z, ry)); list.push({ x, z, r, h, cols, st, en: [BR.b.length, BR.h.length, BR.g.length], broken: false }); return true; };
+  const put = (k, x, z, ry) => { z += DZ; const [r, h, cols, f] = M[k]; if (!free(x, z, r)) return false; const st = [BR.b.length, BR.h.length, BR.g.length]; f(P(x, z, ry)); list.push({ x, z, r, h, cols, st, en: [BR.b.length, BR.h.length, BR.g.length], broken: false }); return true; };
   const SETS = {
     calle: ['farola', 'arbol', 'banco', 'papelera', 'jardinera', 'rotulo', 'buzon', 'parada', 'arbol', 'bolardos'],
     hangar: ['foco', 'grupo', 'herramientas', 'motor', 'extintor', 'aviso', 'bidones', 'bobina'],
@@ -191,7 +211,8 @@ export function buildGround(K) {
     const K0 = R() * set.length | 0; let k = 0;
     for (const [a, t, ry] of S) { if (k >= n) break; const [x, z] = a === 0 ? [t, off] : a === 1 ? [off, t] : a === 2 ? [t, -off] : [-off, t]; for (let q = 0; q < 3; q++) if (put(set[(K0 + k + q) % set.length], cx + x, cz + z, ry)) { k++; break; } }
   }
-  for (const [i, j] of PUB) edgeSet(i * CELL, j * CELL, SETS.calle, 10, 24.4);
+  DZ = 0; for (const [i, j] of PUB) edgeSet(i * CELL, j * CELL, SETS.calle, 10, 24.4);
+  DZ = AIR_DZ;
   for (const s of [-1, 1]) for (let i = 2; i <= 3; i++) for (let j = 5; j <= 8; j++) edgeSet(s * i * CELL, j * CELL, s < 0 ? SETS.carga : SETS.hangar, 7, 23.6);
   for (const x of [-118, 118]) for (let z = 784; z < 940; z += 26) put(pick(['foco', 'aviso', 'extintor', 'grupo']), x, z, x < 0 ? HP : -HP);
   for (const s of [-1, 1]) for (const z of [430, 450]) put('bolardos', s * 133, z, HP);

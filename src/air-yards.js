@@ -3,19 +3,22 @@
 // cubierta (20 m), desde la que se salta al tejado de la terminal. Clasificadora: rampa y cintas a un piso a 16 m con tres salidas de color, un anillo
 // de cintas a 5,6 m y una grúa que sube un contenedor contigo encima.
 import * as THREE from 'three';
+import { AIR_DZ } from './city.js';
 import { bodyKit } from './air-convoys.js';
 
 const YEL = 0xf2c230, WHITE = 0xf0f2f4, INK = 0x0f0f1b, RED = 0xd83a4a, BLUE = 0x3a8ae8, GREEN = 0x5ad06a, ORANGE = 0xff8a30, GLASS = 0x2a3a5a, STEEL = 0x6a7480, PI = Math.PI;
 const GREY = [0x8a8e96, 0x9a9ea6];
-const HG = { x0: 142, x1: 258, z0: 718, z1: 858, top: 20, y0: 18.8, door: 13 };   // nave
-const DOOR = { x: 200, w: 84 }, PLANE = { x: 200, y: 9, a: 774, b: 810 };          // puertas y recorrido del avión colgado
-const SC = { x: -200, z: 785, top: 16, ring: 5.6 }, LIFT = { x: -186, z0: 892, z1: 807, h: 2.6 };   // clasificadora y contenedor de la grúa
+const HANGAR = { x0: 142, x1: 258, z0: 718, z1: 858, top: 20, y0: 18.8, door: 13 };   // nave
+const DOOR = { x: 200, w: 84 }, HUNG = { x: 200, y: 9, a: 774, b: 810 };          // puertas y recorrido del avión colgado
+const SC = { x: -200, z: 785, top: 16, ring: 5.6 }, HOIST = { x: -186, z0: 892, z1: 807, h: 2.6 };   // clasificadora y contenedor de la grúa
+
+const up = (o, ...k) => ({ ...o, ...Object.fromEntries(k.map(q => [q, o[q] + AIR_DZ])) });
 
 export function buildYards(K) {
   const { B, setT, solid, deco, paint, ramp, rail, belts, arrow, screen, drums, pallets } = K;
   setT(0, 640, PI, 1);   // con este marco se escribe en coordenadas del mundo
   // ===================== HANGAR GIGANTE =====================
-  const { x0, x1, z0, z1, top, y0, door } = HG, slab = (a, b, c, d) => { solid(b - a, top - y0, d - c, 0xd8dce2, (a + b) / 2, (c + d) / 2, y0, true, true); };
+  const { x0, x1, z0, z1, top, y0, door } = HANGAR, slab = (a, b, c, d) => { solid(b - a, top - y0, d - c, 0xd8dce2, (a + b) / 2, (c + d) / 2, y0, true, true); };
   slab(x0, x1, z0, 760); slab(x0, x1, 826, z1); slab(x0, 188, 760, 826); slab(212, 245.5, 760, 826); slab(245.5, x1, 760, 773); slab(245.5, x1, 797, 826); slab(255.2, x1, 773, 797);
   const wall = (w, d, x, z, b = 0, h = y0) => { solid(w, h - b, d, 0x7a8a96, x, z, b); if (!b) deco(w + .1, 1.4, d + .1, 0x4a5662, x, .7, z, 0, false); deco(w + .12, .9, d + .12, GREEN, x, Math.max(b + 1.4, 15.2), z, 0, false); };
   wall(3, z1 - z0, x1 - 1.5, (z0 + z1) / 2);
@@ -73,10 +76,10 @@ export function buildYards(K) {
   for (const e of [-1, 1]) for (const u of [-27, -9, 9, 27]) { deco(.6, 4.6, .6, 0x8a8e96, cx + e * (Q + 2.6), 2.3, cz + u, 0, false); if (Math.abs(u) > 10) deco(.6, 4.6, .6, 0x8a8e96, cx + u, 2.3, cz + e * (Q + 2.6), 0, false); }
   screen(-178, D + 7, 799, 6); screen(-218, D + 7.5, 799.5, 6);
   // grúa de contenedores: dos pórticos y la viga por la que corre el carro; rampa para subirse al contenedor
-  for (const z of [899, 846]) { for (const e of [-1, 1]) solid(1, 25, 1, YEL, LIFT.x + e * 7, z); deco(15, 1.4, 1.2, YEL, LIFT.x, 25.6, z, 0); }
-  for (const e of [-1, 1]) { solid(1, 9, 1, YEL, LIFT.x + e * 7, 798, D, true); } deco(15, 1.4, 1.2, YEL, LIFT.x, 25.6, 798, 0);
-  for (const e of [-1, 1]) deco(.8, 1, 104, YEL, LIFT.x + e * 2.4, 26.6, 849, 0);
-  ramp(LIFT.x, 908, PI, 5, 9.6, LIFT.h, 0, [ORANGE, 0xffa050], false); arrow(LIFT.x, 914, PI);
+  for (const z of [899, 846]) { for (const e of [-1, 1]) solid(1, 25, 1, YEL, HOIST.x + e * 7, z); deco(15, 1.4, 1.2, YEL, HOIST.x, 25.6, z, 0); }
+  for (const e of [-1, 1]) { solid(1, 9, 1, YEL, HOIST.x + e * 7, 798, D, true); } deco(15, 1.4, 1.2, YEL, HOIST.x, 25.6, 798, 0);
+  for (const e of [-1, 1]) deco(.8, 1, 104, YEL, HOIST.x + e * 2.4, 26.6, 849, 0);
+  ramp(HOIST.x, 908, PI, 5, 9.6, HOIST.h, 0, [ORANGE, 0xffa050], false); arrow(HOIST.x, 914, PI);
   for (const x of [-250, -234, -218, -170, -158]) deco(.4, .02, 46, YEL, x, .05, 872, 0, false); for (let k = 0; k < 10; k++) deco(9, .02, 1.2, k % 2 ? INK : GREEN, -200, .05, 858 + k * 1.2, 0, false);
   // patio de contenedores: subida, pasillo alto con barra en los dos cantos y pilas para wallride
   const CC = [RED, BLUE, GREEN, ORANGE, 0x8a3ab0, 0x2ea88a];
@@ -87,6 +90,7 @@ export function buildYards(K) {
 }
 
 export function makeYardLife(H) {
+  const HG = up(HANGAR, 'z0', 'z1'), PLANE = up(HUNG, 'a', 'b'), LIFT = up(HOIST, 'z0', 'z1');   // aquí, en coordenadas del mundo
   const { world, part, glow, BOX, bake, boxes, sfx, S } = H, { body, copies } = bodyKit(H);
   const P = (g, w, h, d, c, x, y, z, hull, m) => part(g, w, h, d, c, x, y, z, hull, m);
   // puertas: dos hojas por puerta que suben una detrás de otra

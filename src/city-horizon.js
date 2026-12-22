@@ -2,6 +2,7 @@
 // Módulo 100% determinista (sin Math.random global), sin colisiones, fuera de la ciudad jugable y del océano sur,
 // empaquetado en exactamente 3 InstancedMesh (sólidos + ventanas nocturnas + acentos neón) = 3 draw calls totales.
 import * as THREE from 'three';
+import { NORTH_LIMIT } from './city.js';
 import { instancedZones } from './boxes.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -933,7 +934,7 @@ export function createCityHorizon({
   // ==================== EMPAQUETADO: cajas instanciadas por zona (boxes.js) ====================
   // El nudo y el aeropuerto ocupan el norte: aquí se quita el relleno que caería dentro (el azar ya está gastado: lo demás no se mueve)
   // y, a los lados, los edificios bajan de altura hacia el norte para que se vean llegar los aviones
-  const AX = PLAY_X + .4, AZ0 = PLAY_N - 8, AZ1 = 1060;
+  const AX = PLAY_X + .4, AZ0 = PLAY_N - 8, AZ1 = NORTH_LIMIT + 20;
   const LOW = [1, 1, 1, 1, 1, .86, .72, .6, .52, .46, .42];
   function clearNorth(data) {
     const out = [];

@@ -2,17 +2,18 @@
 // Al norte, la otra mitad del aeropuerto: carretera de acceso con tráfico, segunda pista donde aterrizan y despegan aviones, dos terminales satélite,
 // aparcamientos, radares, bomberos y depósitos. A los lados, las luces de aproximación de la pista principal. De noche se encienden pistas, focos y ventanas.
 import * as THREE from 'three';
+import { AIR_DZ } from './city.js';
 import { bodyKit } from './air-convoys.js';
 
 const YEL = 0xf2c230, WHITE = 0xf0f2f4, INK = 0x0f0f1b, RED = 0xd83a4a, BLUE = 0x3a8ae8, GREEN = 0x5ad06a, ORANGE = 0xff8a30, GLASS = 0x2a3a5a, STEEL = 0x6a7480, ROAD = 0x3c3e46;
 const ROADZ = 1058, R2 = 1108, RW = 26, XL = 540, MAIN = 970;   // carretera, segunda pista (eje y ancho), medio largo y eje de la pista principal
 const T2 = [{ x: -270, c: BLUE }, { x: 250, c: GREEN }], TZ = 1172, RADAR = { x: -20, z: 1160 };
-const LIT = [];     // ventanas que se encienden de noche: [ancho, alto, fondo, x, y, z, color]
+export const LIT = [];     // ventanas que se encienden de noche: [ancho, alto, fondo, x, y, z, color]
 const PARK = [[-460, 1160], [-90, 1172], [90, 1166]];
 
 export function buildAround({ B, seedAt }) {
-  seedAt('a:alrededores'); LIT.length = 0;
-  const b = (w, h, d, c, x, y, z, hull = false, glow = false, ry = 0) => B.box(w, h, d, c, x, y, z, ry, hull, glow), R = Math.random;
+  seedAt('a:alrededores');
+  const b = (w, h, d, c, x, y, z, hull = false, glow = false, ry = 0) => B.box(w, h, d, c, x, y, z + AIR_DZ, ry, hull, glow), R = Math.random;
   // carretera de acceso con valla
   b(XL * 2, .04, 11, ROAD, 0, .05, ROADZ); for (let x = -XL; x < XL; x += 16) b(6, .04, .35, WHITE, x, .08, ROADZ);
   for (const z of [1048, 1068]) { b(XL * 2, .18, .18, 0x9aa2ac, 0, 2.4, z); for (let x = -XL; x <= XL; x += 18) b(.25, 2.6, .25, 0x7a828c, x, 1.3, z); }
@@ -61,7 +62,7 @@ export function makeAround(H) {
   const P = (g, w, h, d, c, x, y, z, hull, m) => part(g, w, h, d, c, x, y, z, hull, m);
   const inst = (geo, m, n) => { const o = new THREE.InstancedMesh(geo, m, n); o.userData.dyn = o.userData.noMini = true; o.frustumCulled = false; world.add(o); return o; };
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
-  const put = (o, i, x, y, z, w, h, d, ry = 0, rx = 0) => o.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, 0)), _s.set(w, h, d)));
+  const put = (o, i, x, y, z, w, h, d, ry = 0, rx = 0) => o.setMatrixAt(i, _m.compose(_p.set(x, y, z + AIR_DZ), _q.setFromEuler(_e.set(rx, ry, 0)), _s.set(w, h, d)));
   // ventanas encendidas
   const winM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }), win = inst(BOX, winM, LIT.length);
   LIT.forEach(([w, h, d, x, y, z, c], i) => { put(win, i, x, y, z, w, h, d); win.setColorAt(i, _c.setHex(c)); });
@@ -96,11 +97,11 @@ export function makeAround(H) {
   const J = { t: 6, night: 0 };
   function place() {
     const t = J.t % LOOP, a = landing(t), d = takeoff(t); fly.a = a || { x: 0, y: -90, p: 0 }; fly.d = d || { x: 0, y: -90, p: 0 };
-    PL.set(0, fly.a.x, R2, Math.PI / 2, fly.a.y, -fly.a.p); PL.set(1, fly.d.x, R2, Math.PI / 2, fly.d.y, -fly.d.p);
-    rad.set(0, RADAR.x, RADAR.z, J.t * 1.1);
+    PL.set(0, fly.a.x, R2 + AIR_DZ, Math.PI / 2, fly.a.y, -fly.a.p); PL.set(1, fly.d.x, R2 + AIR_DZ, Math.PI / 2, fly.d.y, -fly.d.p);
+    rad.set(0, RADAR.x, RADAR.z + AIR_DZ, J.t * 1.1);
     const W = XL * 2, wrap = v => ((v % W) + W) % W - XL;
-    for (let i = 0; i < NC; i++) { const s = i & 1 ? 1 : -1; cars.set(i, wrap(i * 79 + s * J.t * (15 + i % 3)), ROADZ - s * 2.7, s * Math.PI / 2); }
-    for (let i = 0; i < 4; i++) { const s = i & 1 ? 1 : -1; lorry.set(i, wrap(i * 263 + 40 + s * J.t * 14.5), ROADZ - s * 2.7, s * Math.PI / 2); }
+    for (let i = 0; i < NC; i++) { const s = i & 1 ? 1 : -1; cars.set(i, wrap(i * 79 + s * J.t * (15 + i % 3)), ROADZ + AIR_DZ - s * 2.7, s * Math.PI / 2); }
+    for (let i = 0; i < 4; i++) { const s = i & 1 ? 1 : -1; lorry.set(i, wrap(i * 263 + 40 + s * J.t * 14.5), ROADZ + AIR_DZ - s * 2.7, s * Math.PI / 2); }
     const f = (J.t * 9) % 14; APP.forEach(([, , , k, o], i) => { if (!o) app.setColorAt(i, _c.setHex(Math.abs(8 - k - f) < .7 ? 0xffffff : 0x5a5848)); }); app.instanceColor.needsUpdate = true;
   }
   place();
@@ -109,7 +110,7 @@ export function makeAround(H) {
     update(dt) { J.t = (J.t + dt) % (LOOP * 1080); place(); },
     setNight(n) { J.night = n; const k = Math.max(0, Math.min(1, (n - .1) / .5)); winM.opacity = k; haloM.opacity = k * .8; win.visible = hs.visible = k > .01; },
     // cuánto suena el reactor más cercano (0 a 1) para la capa de ambiente
-    jet(L, extra = []) { let k = 0; for (const [q, r, v] of [[fly.a, 520, .7], [fly.d, 620, 1]]) if (q.y > -50) k = Math.max(k, v * (1 - Math.hypot(q.x - L.x, R2 - L.z, q.y - L.y) / r)); for (const q of extra) k = Math.max(k, .5 * (1 - Math.hypot(q.x - L.x, q.z - L.z) / 70)); return Math.max(0, k); },
+    jet(L, extra = []) { let k = 0; for (const [q, r, v] of [[fly.a, 520, .7], [fly.d, 620, 1]]) if (q.y > -50) k = Math.max(k, v * (1 - Math.hypot(q.x - L.x, R2 + AIR_DZ - L.z, q.y - L.y) / r)); for (const q of extra) k = Math.max(k, .5 * (1 - Math.hypot(q.x - L.x, q.z - L.z) / 70)); return Math.max(0, k); },
     snap(a) { a.push(J.t); }, show(w, i) { J.t = w[i]; place(); return i + 1; },
   };
 }

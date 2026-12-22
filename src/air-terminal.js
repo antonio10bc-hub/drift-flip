@@ -1,6 +1,7 @@
 // Drift Flip · LA TERMINAL VIVA (DISENO.md §12.1): la gran cinta de equipajes que da la vuelta al carrusel por dentro del edificio,
 // los toboganes de evacuación y el mirador de la cubierta, y los vehículos de rampa que circulan por las calles de rodaje de alrededor.
 import * as THREE from 'three';
+import { AIR_DZ } from './city.js';
 import { rig } from './rig.js';
 
 const YEL = 0xf2c230, WHITE = 0xf0f2f4, INK = 0x0f0f1b, ORANGE = 0xff8a30;
@@ -47,7 +48,7 @@ export function buildTerminal(K) {
 }
 
 // ---- lo que se mueve: maletas y vehículos (coordenadas del mundo) ----
-const ZC = 640, RING = 120, RC = 14, SIDE = (RING - RC) * 2, ARC = RC * Math.PI / 2, LAP = 4 * (SIDE + ARC);
+const ZC = 640 + AIR_DZ, RING = 120, RC = 14, SIDE = (RING - RC) * 2, ARC = RC * Math.PI / 2, LAP = 4 * (SIDE + ARC);
 function ringAt(s, o) {   // anillo de calles alrededor de la terminal: punto y rumbo en el eje
   s = ((s % LAP) + LAP) % LAP; const k = s / (SIDE + ARC) | 0, u = s - k * (SIDE + ARC), a = k * Math.PI / 2; let x, z, t;
   if (u < SIDE) { x = RING; z = -SIDE / 2 + u; t = 0; } else { t = (u - SIDE) / RC; x = RING - RC + Math.cos(t) * RC; z = RING - RC + Math.sin(t) * RC; }

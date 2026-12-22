@@ -33,7 +33,8 @@ export const zoneOf = (i, j) => j <= -3 ? (Math.abs(i) <= 2 ? 'puerto' : 'centro
 export const districtOf = (x, z) => zoneOf(ci(Math.round(x / CELL)), ci(Math.round(z / CELL), -4));
 export const DISTRICT_NAME = { puerto: 'PUERTO', centro: 'CIUDAD', poligono: 'POLÍGONO', parque: 'PARQUE' };
 // norte: la ciudad acaba en z = 268, sigue EL NUDO (autopista y barrio, src/city-link.js) y, desde z = 374, el aeropuerto girado 180° (src/airport.js)
-export const NORTH_LIMIT = 1040, LINK_Z0 = 268, LINK_Z1 = 374;
+export const AIR_DZ = 160;   // lo que subió el aeropuerto al ampliar el barrio del nudo a tres filas: sus módulos escriben las z de antes y suman esto
+export const NORTH_LIMIT = 1040 + AIR_DZ, LINK_Z0 = 268, LINK_Z1 = 374 + AIR_DZ;
 // autopista del nudo: tablero llano a 18 m que sube en los extremos hasta empalmar con el viaducto del horizonte (src/city-vistas.js)
 export const DECK = { z: 284, w: 16, y: 18, flat: 212, x1: 272, top: 29 };
 export const deckY = x => { const a = Math.abs(x); return a <= DECK.flat ? DECK.y : a >= DECK.x1 ? DECK.top : DECK.y + (DECK.top - DECK.y) * (a - DECK.flat) / (DECK.x1 - DECK.flat); };

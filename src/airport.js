@@ -9,9 +9,10 @@
 // Lo que está en alto es una losa (.y0): por debajo se pasa, así que no hay muros invisibles bajo alas, fuselajes ni la cubierta.
 // Cada trozo arranca su azar desde su propia semilla (claves 'a:…'), así que tocar una pieza no mueve las demás.
 import * as THREE from 'three';
-import { CELL, IN } from './city.js';
+import { AIR_DZ, CELL, IN, LINK_Z1 } from './city.js';
 import { Batch, makeBrkApi, makeMoverRail } from './map-kit.js';
 import { buildLink } from './city-link.js';
+import { BARRIO_CIRCUITS, BARRIO_SPURS, barrioOf } from './air-barrio.js';
 import { buildTerminal } from './air-terminal.js';
 import { buildTower } from './air-tower.js';
 import { fixRamps, AIR_RAMPS } from './flow-fixes.js';
@@ -22,15 +23,16 @@ const ci = v => Math.max(-3, Math.min(3, v));
 
 // ---------- zonas y circuitos ----------
 export const AIR_ZONES = ['terminal', 'llegadas', 'hangares', 'pistas', 'carga'];
-export const AIR_NAME = { nudo: 'EL NUDO', terminal: 'TERMINAL', llegadas: 'LLEGADAS', hangares: 'HANGARES', pistas: 'PLATAFORMA', carga: 'CARGA', runway: 'PISTA DE DESPEGUE' };
-export const AIR_COL = { nudo: '#b08af0', terminal: '#8ad8f0', llegadas: '#f2c230', hangares: '#5ad06a', pistas: '#e86a8a', carga: '#ff8a30' };
+export const LINK_ZONES = ['hoteles', 'mercado'];   // los distritos del barrio van al final para no cambiar las teclas del mapa
+export const AIR_NAME = { nudo: 'EL NUDO', hoteles: 'HOTELES', mercado: 'EL MERCADO', terminal: 'TERMINAL', llegadas: 'LLEGADAS', hangares: 'HANGARES', pistas: 'PLATAFORMA', carga: 'CARGA', runway: 'PISTA DE DESPEGUE' };
+export const AIR_COL = { nudo: '#b08af0', hoteles: '#ff6ab0', mercado: '#40c8b0', terminal: '#8ad8f0', llegadas: '#f2c230', hangares: '#5ad06a', pistas: '#e86a8a', carga: '#ff8a30' };
 export const airZoneOf = (i, j) => Math.abs(i) <= 1 ? (j >= 2 ? 'llegadas' : j <= -2 ? 'pistas' : 'terminal') : i <= -2 ? 'hangares' : 'carga';
 export const RUNWAY = { x0: -262, x1: 262, z0: -348, z1: -312, zc: -330 };
 // CUBIERTA de la terminal (losa a 15 m sobre las 3×3 celdas del centro y sus calles, con el atrio del carrusel abierto) y PLATAFORMA (explanada de las pistas)
 export const ROOF = { x: 126, z0: -112, z1: 114, hole: 26, top: 15.4, y0: 14.8 };
 export const APRON = { x: 120, z0: -312, z1: -120 };
 export const JUMBO_X = 190;   // donde espera el avión de carga antes de despegar (junto a su camión escalera y su rampa de embarque)
-const Z0 = 640;   // el centro del aeropuerto cae en (0, 640) del mundo
+const Z0 = 640 + AIR_DZ;   // el centro del aeropuerto cae en (0, 800) del mundo
 const localDistrict = (x, z) => z < -290 ? 'runway' : airZoneOf(ci(Math.round(x / CELL)), ci(Math.round(z / CELL)));
 // terminal (centro) → llegadas (norte) → hangares; pistas y carga son circuitos cerrados. La salida de cada pieza apunta a la siguiente.
 export const AIR_CIRCUITS = {
@@ -45,11 +47,11 @@ export const AIR_CIRCUITS = {
 export const AIR_SPURS = { cells: [[0, 0]], to: [[0, 1]] };
 
 // ---------- al mundo ----------
-export const airDistrictOf = (x, z) => localDistrict(-x, Z0 - z);
+export const airDistrictOf = (x, z) => z < 360 ? 'nudo' : z < LINK_Z1 ? barrioOf(x) : localDistrict(-x, Z0 - z);
 export const AIR_ZC = Z0 - RUNWAY.zc;   // eje de la pista
 const wCell = ([i, j]) => [-i, Z0 / CELL - j];
-export const AIR_CIRCUITS_W = Object.fromEntries(Object.entries(AIR_CIRCUITS).map(([k, c]) => [k, { ...c, cells: c.cells.map(wCell), next: c.next && wCell(c.next), prev: c.prev && wCell(c.prev) }]));
-export const AIR_SPURS_W = { cells: AIR_SPURS.cells.map(wCell), to: AIR_SPURS.to.map(wCell) };
+export const AIR_CIRCUITS_W = Object.fromEntries(Object.entries(AIR_CIRCUITS).map(([k, c]) => [k, { ...c, cells: c.cells.map(wCell), next: c.next && wCell(c.next), prev: c.prev && wCell(c.prev) }]).concat(Object.entries(BARRIO_CIRCUITS)));
+export const AIR_SPURS_W = { cells: [...AIR_SPURS.cells.map(wCell), ...BARRIO_SPURS.cells], to: [...AIR_SPURS.to.map(wCell), ...BARRIO_SPURS.to] };
 // gira 180° y traslada todo lo construido (las cajas son simétricas: su giro no cambia)
 function relocate({ B, BR, list, cones, anchors, pieces, spawn, boxes, surfs, rails }) {
   const flip = o => { o.x = -o.x; o.z = Z0 - o.z; }, turn = o => { flip(o); o.yaw += Math.PI; };
@@ -579,14 +581,10 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   // o mobiliario: camión escalera, bancos, carros o tractor con trampolín.
   setT(0, 0, 0, 1);
   for (let k = -5; k <= 5; k++) B.box(1.1, .02, 7, 0xf4f4f0, 80 + k * 2.2, .04, TAXI_RING, 0, false);   // paso de la terminal a llegadas (sin enlace: por aquí cruza el tráfico)
-  B.box(3100, .01, 1226, 0x86b86a, 0, .006, -347, 0, false);   // césped de fondo, desde el barrio del nudo hasta detrás de la pista
+  B.box(3100, .01, 1226 + AIR_DZ, 0x86b86a, 0, .006, -347 + AIR_DZ / 2, 0, false);   // césped de fondo, desde el barrio del nudo hasta detrás de la pista
   // la plataforma (explanada de las pistas) no tiene calles por dentro: es un solo asfalto claro con líneas de guiado
   const inApron = (x, z) => Math.abs(x) < APRON.x - 8 && z < APRON.z1 - 8 || Math.abs(x) > 128 && z < -50;   // tampoco las explanadas del hangar gigante y la clasificadora (src/air-yards.js)
   for (const c of [-200, -120, -40, 40, 120, 200]) for (const vert of [true, false]) {
-    const cut = vert ? Math.abs(c) < APRON.x : c < APRON.z1;   // línea que cruza la plataforma: se corta en ella
-    const parts = vert ? [[cut ? APRON.z1 : Math.abs(c) === 200 ? -49 : -270, 270]] : c === -200 ? [] : c === -120 ? [[-129, 129]] : [[-270, 270]];
-    for (const [a, b] of parts) {
-    }
     for (let t = -262; t <= 262; t += 16) for (const e of [-9.3, 9.3]) { const [X, Z] = vert ? [c + e, t] : [t, c + e]; if (!inApron(X, Z) && Math.abs(X) > 130) B.box(.4, .35, .4, 0x3a8ae8, X, .18, Z, 0, false, true); }
   }
   function lk(a, b) { return (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])) ? a + '|' + b : b + '|' + a; }
@@ -714,7 +712,7 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
 
   relocate({ B, BR, list, cones, anchors, pieces, spawn, boxes, surfs, rails });
   // EL NUDO (src/city-link.js): se construye con este mismo kit, ya en coordenadas del mundo, y va en los mismos lotes
-  buildLink({ B, seedAt, setT, W, WY, solid, deco, paint, ramp, qp, rail, platform, suitcases, cart, stanchions, palm, drums, pallets, cone, arrow, screen, car, taxi, bus, boxes, surfs, rails, pieces, anchors });
+  buildLink({ B, seedAt, setT, W, WY, solid, deco, paint, ramp, qp, rail, platform, suitcases, cart, stanchions, palm, drums, pallets, cone, arrow, screen, car, taxi, bus, brk, boxes, surfs, rails, pieces, anchors });
   buildTower({ B, setT, solid, deco, paint, arrow, rail, rails, boxes, anchors });
   buildAround({ B, seedAt });
   buildGround({ B, BR, seedAt, list, boxes, surfs, rails });
@@ -812,6 +810,7 @@ export function makeJumbo(H) {
     show(w, i) { J.t = w[i]; J.place(0); return i + 1; },
   };
 }
+export { makeBarrioLife } from './air-barrio.js';
 export { LINK_CIRCUIT, makeLinkTrain } from './city-link.js';
 export { makeTerminalLife } from './air-terminal.js';
 import { buildYards } from './air-yards.js';
