@@ -3,7 +3,7 @@ import { stage, loaded, loadGlobe } from './loading.js';   // el primero: pantal
 import { t } from './i18n.js';
 import { JOY } from './mobile.js';
 import * as THREE from 'three';
-import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, accentOf, CLASES, CLS_TAG } from './car.js';
+import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, accentOf, bodySet, CLASES, CLS_TAG } from './car.js';
 import { makeAudio } from './audio.js';
 import { createAcoustics } from './acoustics.js';
 import { buildRace, makeRivals, medalTimes, HW as RHW } from './race.js';
@@ -439,7 +439,7 @@ function parkHit(x, z) {
 const PARKED = (() => {
   const keep = Math.random, out = [];
   for (const a of CITY.anchors.filter(a => a.type === 'parking')) {
-    seedAt('g:aparc:' + a.cls);
+    seedAt('g:aparc:' + a.seed);
     a.spots.forEach(([x, z], k) => {
       const C = makeCar(part, { persist: false }); C.setClase(a.cls); if (k) C.random();   // la primera plaza: el coche de serie de la clase
       const g = C.car, yaw = a.rho + (k % 2 ? -1 : 1) * Math.PI / 2; g.position.set(x, 0, z); g.rotation.y = yaw; g.userData.dyn = true; world.add(g);
@@ -821,14 +821,11 @@ function carFx(dt) {
   FXC.pop += ((POP_ON ? 1 : 0) - FXC.pop) * Math.min(1, dt * 5); CAR.setPop(FXC.pop);
   CAR.tick(t, dt);
 }
-// efectos propios de cada clase: humo de diésel, grava, petardazos, confeti y pompas
+// efectos propios de cada clase: humo de diésel, petardazos, confeti y pompas
 const CFX = { thr: false, t: 0 };
 function classFx(dt, spd, thr, slide) {
   const cl = CAR.cfg.clase, ex = () => (Math.random() < .5 ? exL : exR).getWorldPosition(V()), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
   if (cl === 'truck' && thr && S.grounded && Math.random() < (spd < 12 ? .7 : .25)) { const g = .18 + Math.random() * .14; spawn(new THREE.Color(g, g, g * 1.1).getHex(), ex(), V(rnd(-.6, .6) - fx * 2, rnd(2, 3.5), rnd(-.6, .6) - fz * 2), rnd(.7, 1.1), rnd(.3, .55), { drag: 1.5, grow: true }); }
-  if (cl === 'rally' && slide) for (let k = 0; k < 2; k++) { const wp = toWorld(k ? -.88 : .88, .1, -1.4);
-    if (Math.random() < .6) spawn([0x8a6a44, 0x6a5034, 0xa88a5a][Math.random() * 3 | 0], wp, V(-fx * 5 + rnd(-3, 3), rnd(2, 5), -fz * 5 + rnd(-3, 3)), rnd(.4, .7), rnd(.08, .16), { g: 22 });
-    if (Math.random() < .3) spawn(0xb8a07a, wp.setY(wp.y + .2), V(rnd(-1, 1), rnd(.5, 1.5), rnd(-1, 1)), rnd(.8, 1.2), rnd(.5, .9), { drag: 2, grow: true }); }
   if (cl === 'deportivo' && CFX.thr && !thr && spd > 15) CFX.al = .25;   // antidesfase al soltar gas: llamaradas azules durante un cuarto de segundo
   if (CFX.al > 0) { CFX.al -= dt; if (cl === 'deportivo') for (let i = 0; i < 3; i++) spawn([0xffffff, 0x8ad8f0, 0x3a8af0][i % 3], ex(), V(-fx * rnd(3, 6), rnd(0, 1), -fz * rnd(3, 6)), .25, .22, { basic: true }); }
   if (cl === 'clasico' && thr && S.grounded && spd < 10 && Math.random() < .15) spawn(0x9a9aa4, ex(), V(rnd(-.4, .4) - fx, rnd(.6, 1.2), rnd(-.4, .4) - fz), 1.2, .35, { drag: 1, grow: true });   // humito de carburador
@@ -3232,7 +3229,7 @@ SEL.card = (I, i, nope) => {
   c.querySelector('.kana').textContent = I.kana; c.querySelector('h2').textContent = I.name; c.querySelector('.desc').textContent = I.desc; c.querySelector('.stats').textContent = I.stats + (CIRCUIT_BY_ID[I.id] ? (RACE.rec[I.id]?.medal ? ' · MEDALLA DE ' + MEDAL[RACE.rec[I.id].medal] : ' · ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0])) : '');
   {   // cartel del récord en el cielo del globo
     const r = RACE.rec[I.id] || {}, cups = Object.keys(CLASES).map(cl => RACE.rec[I.id + '|' + cl]?.medal).filter(Boolean);
-    const cupTxt = cups.length ? ' · COPAS ' + cups.length + '/5' : '';   // medallas de las copas de clase
+    const cupTxt = cups.length ? ' · COPAS ' + cups.length + '/' + Object.keys(CLASES).length : '';   // medallas de las copas de clase
     const sg = !CIRCUIT_BY_ID[I.id] ? { top: 'PASEO LIBRE', big: '54 PIEZAS', sub: 'SIN CRONO · 4 ZONAS', col: '#f2c230' }
       : r.medal ? { top: 'MEDALLA DE ' + MEDAL[r.medal], big: fmtT(r.total), sub: (r.place ? ordinal(r.place) + ' PUESTO' : '') + (r.lap != null ? ' · VUELTA ' + fmtT(r.lap) : ''), col: MEDAL_C[r.medal] }
       : r.total != null ? { top: 'SIN MEDALLA', big: fmtT(r.total), sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#8a8aa0' }
@@ -3268,7 +3265,7 @@ addEventListener('resize', fitSel);
 // el gran premio (tu coche) y la copa de cada clase. Tarjeta = coche renderizado que se sale de su casilla (idle; acelera al señalarla), nombre, récord e icono de medalla
 const optEl = $('selopt'), optBox = optEl.querySelector('.oc'), optHint = selEl.querySelector('.hint .ek');
 let optSel = 0;
-const CLS_ACC = { deportivo: 0xff8a30, truck: 0xe0483a, rally: 0x3a9ae0, clasico: 0xf2d27a, rarezas: 0xff4ac0 };   // color del holograma de cada islita
+const CLS_ACC = { deportivo: 0xff8a30, truck: 0xe0483a, clasico: 0xf2d27a, rarezas: 0xff4ac0 };   // color del holograma de cada islita
 function optCard(cls, name, sub, rec, img, tro) { const m = rec.medal; return `<button data-opt="${cls}"><s class="sp"></s><s class="fx"></s><u class="car${tro ? ' tro' : ''}"><img alt="" src="${img}"></u><span><b>${name}</b><small>${sub}</small></span><i class="md${m ? '' : ' no'}"${m ? ` style="--mc:${MEDAL_C[m]}"` : ''}></i></button>`; }
 function openOpt(I) {
   const def = CIRCUIT_BY_ID[I.id]; if (!def) return false;
@@ -3424,7 +3421,7 @@ let shown = 0; last = performance.now();
 requestAnimationFrame(frame);
 import('./touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, enterMap, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {
@@ -3434,7 +3431,7 @@ if (/[?&]piezas/.test(location.search)) {
   const show = cl => {
     const P = CLASES[cl].p, my = ++job, todo = [];
     pv.innerHTML = '<div class="hd"><h2>PIEZAS</h2>' + Object.keys(CLASES).map(c => `<button data-c="${c}"${c === cl ? ' class="on"' : ''}>${CLASES[c].label}</button>`).join('') + '</div>'
-      + Object.entries(P).filter(([, l]) => l && l.length > 1).map(([k, l]) => `<h3>${k}</h3><div class="g">` + l.map(v => { todo.push({ clase: cl, ...CLASES[cl].base, [k]: v }); return `<figure><img alt="" data-i="${todo.length - 1}"><figcaption>${v}</figcaption></figure>`; }).join('') + '</div>').join('');
+      + Object.entries(P).filter(([, l]) => l && l.length > 1).map(([k, l]) => `<h3>${k}</h3><div class="g">` + l.map(v => { todo.push({ clase: cl, ...CLASES[cl].base, ...(k === 'cuerpo' ? bodySet(cl, v) : {}), [k]: v }); return `<figure><img alt="" data-i="${todo.length - 1}"><figcaption>${v}</figcaption></figure>`; }).join('') + '</div>').join('');
     const imgs = pv.querySelectorAll('img[data-i]'); let i = 0;
     const step = () => { if (my !== job) return; for (const t = performance.now(); i < todo.length && performance.now() - t < 12; i++) imgs[i].src = snapCar(todo[i]); if (i < todo.length) requestAnimationFrame(step); };
     requestAnimationFrame(step);

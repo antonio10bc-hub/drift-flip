@@ -1013,13 +1013,13 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   cable([[-166, -312, 16.0], [-174, -310, 17.0], [-180, -304, 17.2], [-182, -292, 15.8], [-182, -274, 11.0], [-181, -258, 5.5], [-178, -248, 2.5], [-173, -244, 1.5], [-168, -243, 1.3]]);
   // 4. Desembarque heroico desde la punta de proa rodeando el bulbo → muelle de llegada
   cable([[-185, -325, 16.2], [-196, -325, 17.8], [-204, -320, 18.2], [-208, -310, 17.6], [-206, -294, 15.5], [-198, -274, 10.5], [-192, -256, 5.5], [-186, -244, 2.5], [-180, -238, 1.5], [-174, -237, 1.3]]);
-  // aparcamientos de clase: uno por clase del taller, en un tramo libre de calle de su zona (después de todo lo demás y con semilla propia: no mueve nada).
+  // aparcamientos de clase: uno por clase del taller (dos los de calle), en un tramo libre de calle de su zona (después de todo lo demás y con semilla propia: no mueve nada).
   // Suelo con plazas, trampolín para saltar por encima de los coches y poste con el color de la clase; los coches los pone game.js (anchor 'parking').
   seedAt('aparc');
   {
-    const LOTS = [['clasico', 'centro', 0xf2c230, [120, 40]], ['truck', 'poligono', 0x8a6a3a, [200, 200]], ['rally', 'parque', 0x5ad06a, [40, -40]], ['deportivo', 'centro', 0xff3a8a, [-120, 120]], ['rarezas', 'puerto', 0x8ad8f0, [0, -200]]];
+    const LOTS = [['clasico', 'centro', 0xf2c230, [120, 40]], ['truck', 'poligono', 0x8a6a3a, [200, 200]], ['clasico', 'parque', 0x5ad06a, [40, -40], 'rally'], ['deportivo', 'centro', 0xff3a8a, [-120, 120]], ['rarezas', 'puerto', 0x8ad8f0, [0, -200]]];
     const used = [];
-    for (const [cls, zone, col, [px, pz]] of LOTS) {
+    for (const [cls, zone, col, [px, pz], seed = cls] of LOTS) {
       const cand = [];
       for (const ln of lines) for (const g of ln.segs) for (const t of [-24, -12, 0, 12, 24]) for (const o of [0, 6, -6, 10, -10]) {
         const x = ln.vert ? ln.C + o : g.S + t, z = ln.vert ? g.S + t : ln.C + o;
@@ -1036,7 +1036,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       ramp(0, -12, 0, 5, 5, 1.6);   // trampolín: salta por encima de la fila de coches
       decoR(.3, 4, .3, 0x3a3a46, 5, 2, -9); decoR(2.4, 1.4, .3, col, 4.2, 4.2, -9, 0, true, true);   // poste con el color de la clase
       const spots = [-3.4, .2, 3.8, 7.4].map(v => W(0, v));
-      anchors.push({ type: 'parking', cls, x, z, rho, col, spots });
+      anchors.push({ type: 'parking', cls, seed, x, z, rho, col, spots });
     }
   }
   // barrios unificados (parque central, complejo industrial, centro Chongqing, calles asfaltadas y sky-rails entre azoteas)

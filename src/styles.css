@@ -625,7 +625,6 @@ body.replay #rcd, body.replay #rlb, body.replay #rend { display: none; }
 #clsban b { display: block; font: 400 64px var(--font); color: #fff; transform: skewX(-10deg); text-shadow: 5px 5px 0 var(--red), 0 0 24px rgba(0,0,0,.35); letter-spacing: 2px; }
 #clsban span { display: inline-block; margin-top: 6px; padding: 3px 12px; background: var(--ink); color: #fff; font: 400 14px var(--font); transform: skewX(-10deg); }
 #clsban[data-cls=truck] b { text-shadow: 5px 5px 0 #7a5a3a, 0 0 24px rgba(0,0,0,.35); }
-#clsban[data-cls=rally] b { text-shadow: 5px 5px 0 #3a6ad8, 0 0 24px rgba(0,0,0,.35); }
 #clsban[data-cls=clasico] b { text-shadow: 5px 5px 0 #d8a83a, 0 0 24px rgba(0,0,0,.35); }
 #clsban[data-cls=rarezas] b { text-shadow: 5px 5px 0 #f08ab8, 0 0 24px rgba(0,0,0,.35); }
 #clsban.go { animation: clsIn 1.9s ease-out both; }

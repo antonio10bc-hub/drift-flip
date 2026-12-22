@@ -24,13 +24,15 @@ Object.assign(ENGINES, {
   clasico: { vol: 0.72, knock: 0.12, gear: 0.2, cyl: 8, amp: [1, .55, 1, .7, .95, .5, 1, .65], tim: [1.2, .84, 1.15, .88, 1.18, .85, 1.12, .9], res: [[68, 28, 1], [250, 100, .55], [900, 400, .22]], comb: 3.4, fb: .48, rough: .55, drive: 2.2, nz: .3, crackle: .9, turbo: 0, red: 5800, idle: 700 },   // V8 gordo y perezoso
   petardo: { vol: 0.92, knock: 0.3, gear: 0.2, cyl: 2, amp: [1, .6], tim: [1.3, .7], res: [[200, 80, 1], [900, 300, .7], [3200, 1000, .4]], comb: 1.2, fb: .2, rough: .8, drive: 3.5, nz: .6, crackle: 1.6, turbo: 0, red: 9500, idle: 1200 },   // rarezas: bicilíndrico de juguete
 });
-const CLASS_VOICE = { deportivo: 'v10', truck: 'diesel', rally: 'rally', clasico: 'clasico', rarezas: 'petardo' };
-const HONK_CLS = { x: { f: [415, 525], w: 'sawtooth', bp: 480, d: .3 }, deportivo: { f: [560, 700], w: 'square', bp: 640, d: .22 }, truck: { f: [150, 190, 226], w: 'sawtooth', bp: 260, d: .6 }, rally: { f: [470, 590], w: 'sawtooth', bp: 520, d: .18 }, clasico: { f: [330, 415], w: 'triangle', bp: 380, d: .45 }, rarezas: { f: [780, 1040], w: 'square', bp: 900, d: .14 } };
-const CLASS_HORN = { deportivo: 'doble', truck: 'barco', rally: 'triple', clasico: 'cucaracha', rarezas: 'pato' };
-// rarezas: cada vehículo (CUERPO) con su motor y su claxon
-const VEH_VOICE = { bus: 'diesel', perrito: 'petardo', limusina: 'clasico', tanque: 'diesel', tren: 'diesel', anfibio: 'rally', nave: 'v10', bomberos: 'diesel', dragon: 'clasico', submarino: 'diesel', helados: 'petardo', tuktuk: 'petardo', dino: 'rally', carrito: 'v10', sofa: 'clasico', banera: 'petardo', berlinetta: 'v10', biturbo: 'rally', gtazul: 'rally' };
-const VEH_HORN = { bus: 'doble', perrito: 'pato', limusina: 'melodia', tanque: 'barco', tren: 'barco', anfibio: 'bocinita', nave: 'triple', bomberos: 'triple', dragon: 'melodia', submarino: 'barco', helados: 'melodia', tuktuk: 'bocinita', dino: 'barco', carrito: 'triple', sofa: 'cucaracha', banera: 'pato', berlinetta: 'doble', biturbo: 'doble', gtazul: 'doble' };
-const vehOf = c => c && c.clase === 'rarezas' ? c.cuerpo : null;
+const CLASS_VOICE = { deportivo: 'v10', truck: 'diesel', clasico: 'clasico', rarezas: 'petardo' };
+const HONK_CLS = { x: { f: [415, 525], w: 'sawtooth', bp: 480, d: .3 }, deportivo: { f: [560, 700], w: 'square', bp: 640, d: .22 }, truck: { f: [150, 190, 226], w: 'sawtooth', bp: 260, d: .6 }, clasico: { f: [330, 415], w: 'triangle', bp: 380, d: .45 }, rarezas: { f: [780, 1040], w: 'square', bp: 900, d: .14 } };
+const CLASS_HORN = { deportivo: 'doble', truck: 'barco', clasico: 'cucaracha', rarezas: 'pato' };
+// rarezas y coches de calle: cada uno (CUERPO) con su motor y su claxon
+const VEH_VOICE = { bus: 'diesel', perrito: 'petardo', limusina: 'clasico', tanque: 'diesel', tren: 'diesel', anfibio: 'rally', nave: 'v10', bomberos: 'diesel', dragon: 'clasico', submarino: 'diesel', helados: 'petardo', tuktuk: 'petardo', dino: 'rally', carrito: 'v10', sofa: 'clasico', banera: 'petardo', berlinetta: 'v10', biturbo: 'rally', gtazul: 'rally', pato: 'petardo', zapatilla: 'petardo', piano: 'v10', pirata: 'diesel', calabaza: 'clasico',
+  cinque: 'petardo', micro: 'petardo', escarabajo: 'petardo', kombi: 'petardo', cuatrolatas: 'petardo', utilitario: 'doble', berlina: 'doble', hatch: 'doble', familiar: 'doble', suv: 'diesel', mono: 'diesel', furgon: 'diesel', taxi: 'diesel' };   // y los de calle: los V8 se quedan para los antiguos
+const VEH_HORN = { bus: 'doble', perrito: 'pato', limusina: 'melodia', tanque: 'barco', tren: 'barco', anfibio: 'bocinita', nave: 'triple', bomberos: 'triple', dragon: 'melodia', submarino: 'barco', helados: 'melodia', tuktuk: 'bocinita', dino: 'barco', carrito: 'triple', sofa: 'cucaracha', banera: 'pato', berlinetta: 'doble', biturbo: 'doble', gtazul: 'doble', pato: 'pato', zapatilla: 'bocinita', piano: 'melodia', pirata: 'barco', calabaza: 'melodia',
+  cinque: 'bocinita', micro: 'bocinita', cuatrolatas: 'bocinita', utilitario: 'doble', berlina: 'doble', hatch: 'doble', familiar: 'doble', suv: 'doble', mono: 'doble', furgon: 'doble', taxi: 'doble' };
+const vehOf = c => c && (c.clase === 'rarezas' || c.clase === 'clasico') ? c.cuerpo : null;
 const GEARS = [500, 300, 212, 162, 130, 105, 87];   // rpm por m/s en cada marcha
 // paisaje sonoro de los circuitos (race:id) y del aeropuerto (air:zona): peso de cada capa de ambiente y sucesos al azar (ev)
 const AMB_MAP = {

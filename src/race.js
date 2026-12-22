@@ -642,7 +642,7 @@ export function buildRace(def, TR, H) {
 // cada rival tiene su carácter: CHISPA toma todos los saltos y siempre hace truco, NEÓN grinda todas las barras,
 // BRASA te busca para empujarte y MENTA lleva la línea limpia (solo lo obligatorio y poco más)
 // nombres de los rivales en cada copa de clase (mismo carácter que en la libre: salta, grinda, agresivo y limpio)
-const CUP_NAMES = { truck: ['BULLDOZER', 'DIÉSEL', 'TRONCO', 'BARRO'], rally: ['GRAVA', 'CUNETA', 'POLVO', 'PIEDRA'], clasico: ['GOMINA', 'CROMO', 'LA ABUELA', 'DOMINGO'], rarezas: ['TURBOBÚS', 'SALCHICHA', 'ORUGA', 'MANGUERA'] };
+const CUP_NAMES = { truck: ['BULLDOZER', 'DIÉSEL', 'TRONCO', 'BARRO'], clasico: ['GOMINA', 'CROMO', 'LA ABUELA', 'DOMINGO'], rarezas: ['TURBOBÚS', 'SALCHICHA', 'ORUGA', 'MANGUERA'] };
 const RIVALS = [
   { name: 'CHISPA', col: '#ff8a30', lane: -1.5, vmax: 42.5, take: 'kick' },
   { name: 'NEÓN', col: '#8ad8f0', lane: 1.5, vmax: 43.5, take: 'rail' },
