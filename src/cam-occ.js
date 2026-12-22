@@ -69,12 +69,14 @@ function voxel(o, out) {
 const occMat = m => m && !(m.transparent && (m.opacity < .7 || m.depthWrite === false)) && m.side !== THREE.BackSide && m.visible !== false;
 
 // Recorre root (ya horneado) y devuelve las cajas de lo que se ve (y en .small, lo pequeño o plano)
-export function occScan(root) {
+export function occScan(root) { const g = occSteps(root); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+// lo mismo a trozos (uno por malla), para repartirlo entre fotogramas y no dar un tirón
+export function* occSteps(root) {
   const out = []; out.small = []; out.movers = [];
   root.updateMatrixWorld(true);
   const cache = new Map(), M = new THREE.Matrix4();
   // dyn: dentro de algo que se mueve (público, barcos, rivales): no veta planos (no estará donde ahora), pero la cámara no se pega
-  const visit = (o, dyn) => {
+  const visit = function* (o, dyn) {
     if ((!o.visible && !o.userData.at) || o.userData.noOcc) return;   // at: lote escondido solo por estar lejos ahora
     dyn = !o.userData.still && (dyn || !!o.userData.dyn);   // still: grupo que no se fusiona (dyn) pero está quieto, como el aeropuerto entero
     if (o.isMesh || o.isInstancedMesh) {
@@ -88,9 +90,10 @@ export function occScan(root) {
         } else for (let i = 0; i < L.length; i += 6) push(L, i, o.matrixWorld, out, max, dyn);
       }
     }
-    for (const c of o.children) visit(c, dyn);
+    if (o.isMesh) yield;
+    for (const c of o.children) yield* visit(c, dyn);
   };
-  for (const c of root.children) visit(c, false);   // la raíz puede estar escondida (el circuito, hasta que se entra en él)
+  for (const c of root.children) yield* visit(c, false);   // la raíz puede estar escondida (el circuito, hasta que se entra en él)
   return out;
 }
 // Lo grande que se mueve (aviones, camiones, trenes: cajas de más de 5 m). Se apunta la pieza y su caja; dónde está, lo dice moversAt en cada fotograma

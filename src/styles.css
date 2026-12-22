@@ -536,27 +536,65 @@ body.replay #rcd, body.replay #rlb, body.replay #rend, body.replay #rsplit, body
 #rlb li.me small { color: #fff; }
 #rlb li.me i { background: #fff !important; }
 
-#rend { z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -55%); background: var(--paper); color: var(--ink); border: 4px solid var(--ink); box-shadow: 10px 10px 0 var(--red); padding: 12px 26px 14px; text-align: center; -webkit-text-stroke: 0; min-width: 260px; }
-#rend > small { display: inline-block; background: var(--ink); color: #fff; font-size: 12px; padding: 4px 10px; transform: skewX(-10deg); letter-spacing: .15em; }
-#rend > b { display: block; font-weight: 400; font-size: 96px; line-height: 1.05; color: #fff; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--ink); }
-#rend > b.w { color: var(--red); }
-#rend > b i { font-style: normal; font-size: 40px; }
-#rend > p { margin: 0 0 8px; font-size: 20px; transform: skewX(-10deg); }
-#rend .tt { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--grey); }
-#rend .tt b { font-weight: 400; font-size: 16px; color: var(--ink); margin-left: 6px; }
-#rend .md { margin: 2px 0 10px; }
-#rend .md i { display: inline-block; font-style: normal; color: var(--ink); font-size: 18px; padding: 3px 14px; border: 3px solid var(--ink); transform: skewX(-10deg); box-shadow: 4px 4px 0 var(--ink); }
-#rend .md i.no { background: #e8e8e0; color: var(--grey); font-size: 13px; }
-#rend .md small { display: block; margin-top: 8px; font-size: 10px; color: var(--grey); }
-#rend em { font-style: normal; background: var(--red); color: #fff; font-size: 10px; padding: 2px 6px; margin-left: 6px; }
-#rend p.k { display: flex; gap: 10px; justify-content: center; margin: 14px 0 0; padding: 0; border: 0; box-shadow: none; background: none; transform: none; }
-#rend p.k button { font: 400 13px/1 var(--font); background: var(--ink); color: #fff; border: 0; padding: 11px 14px; cursor: pointer; pointer-events: auto; }
-#rend p.k button:first-child { background: var(--red); }
-#rend p.k b { font-weight: 400; font-size: 10px; background: #fff; color: var(--ink); padding: 2px 5px; margin-right: 7px; }
-#rend.pop { animation: rEnd .5s cubic-bezier(.2, 1.5, .4, 1); }
-@keyframes rEnd { from { transform: translate(-50%, -55%) scale(.4) rotate(-8deg); opacity: 0; } to { transform: translate(-50%, -55%) scale(1); opacity: 1; } }
+/* meta: bandas de cine, rótulo a toda pantalla y, después, clasificación a la izquierda y resultado a la derecha. El centro queda libre: ahí sigue la carrera */
+body.fin .hud:not(#rend, #garage, #mycars, #circ), body.fin :is(#tc, #joy, #tlines, #tflash) { display: none !important; }
+body:has(#circ:not([hidden])) #rend > :not(.bar) { visibility: hidden; }
+#rend { --bar: 7vh; --sk: skewX(-10deg); z-index: 3; inset: 0; overflow: hidden; -webkit-text-stroke: 0; }
+#rend .bar { position: absolute; left: 0; right: 0; height: var(--bar); background: var(--ink); animation: finBar .5s cubic-bezier(.2, .8, .3, 1) both; }
+#rend .bar.t { top: 0; --y: -100%; }
+#rend .bar.b { bottom: 0; --y: 100%; }
+@keyframes finBar { from { transform: translateY(var(--y)); } }
+#rend .ttl { position: absolute; left: 0; right: 0; top: 56%; text-align: center; opacity: 0; animation: finTtl 2.1s linear; }
+#rend .ttl > i { position: absolute; left: -10%; right: -10%; top: 50%; height: clamp(90px, 17vw, 210px); transform: translateY(-50%) rotate(-3deg); background: conic-gradient(var(--ink) 25%, #fff 0 50%, var(--ink) 0 75%, #fff 0) 0 0 / 36px 36px; border: solid var(--ink); border-width: 6px 0; box-shadow: inset 0 0 0 100vmax rgba(255, 31, 61, .86); animation: finBand 2.1s cubic-bezier(.2, .9, .2, 1) both; }
+#rend .ttl b { position: relative; display: block; font-weight: 400; font-size: clamp(50px, 13vw, 170px); line-height: 1; white-space: nowrap; color: #fff; -webkit-text-stroke: clamp(8px, 1.2vw, 16px) var(--ink); paint-order: stroke fill; text-shadow: .05em .06em 0 var(--ink); transform: rotate(-3deg) skewX(-10deg); animation: finSlam .45s .12s cubic-bezier(.2, 1.5, .4, 1) both; }
+#rend .ttl small { position: relative; display: inline-block; background: var(--ink); color: var(--rail); font-size: clamp(14px, 2vw, 24px); letter-spacing: .4em; padding: 5px 10px 5px 18px; transform: rotate(-3deg) skewX(-10deg); margin-bottom: 8px; }
+@keyframes finTtl { 0%, 84% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes finBand { 0% { clip-path: inset(0 100% 0 0); } 14%, 84% { clip-path: inset(0); } 100% { clip-path: inset(0 0 0 100%); } }
+@keyframes finSlam { from { scale: 2.6; opacity: 0; } to { scale: 1; opacity: 1; } }
+#rend .cls { position: absolute; left: max(24px, env(safe-area-inset-left, 0px)); bottom: calc(var(--bar) + 22px); margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; width: 250px; font-size: 13px; }
+#rend .cls li { display: flex; align-items: center; gap: 8px; height: 27px; box-sizing: border-box; padding-right: 10px; background: rgba(17, 17, 17, .86); color: #fff; transform: var(--sk); animation: finL .4s var(--d) cubic-bezier(.2, .9, .3, 1.1) both; }
+#rend .cls li > b { font-weight: 400; width: 30px; line-height: 27px; text-align: center; background: #fff; color: var(--ink); }
+#rend .cls li > i { width: 7px; height: 15px; }
+#rend .cls li small { margin-left: auto; font-size: 11px; color: #ddd; }
+#rend .cls li.run { color: #bbb; }
+#rend .cls li.run small { font-size: 9px; color: var(--grey-2); animation: blink 1.2s steps(2) infinite; }
+#rend .cls li.me { background: var(--red); box-shadow: 4px 4px 0 var(--ink); margin: 2px -14px 4px 0; height: 33px; font-size: 15px; }
+#rend .cls li.me > b { line-height: 33px; background: var(--ink); color: #fff; }
+#rend .cls li.me > i { display: none; }
+#rend .cls li.me small { color: #fff; font-size: 13px; }
+@keyframes finL { from { opacity: 0; translate: -120% 0; } }
+#rend .res { position: absolute; right: max(30px, env(safe-area-inset-right, 0px)); bottom: calc(var(--bar) + 26px); width: 330px; box-sizing: border-box; padding: 0 18px 16px; background: var(--paper); color: var(--ink); border: 4px solid var(--ink); box-shadow: 8px 8px 0 var(--red); animation: finR .5s 2s cubic-bezier(.2, .9, .3, 1.1) both; }
+@keyframes finR { from { opacity: 0; translate: 120% 0; } }
+#rend .res p { margin: 0; }
+#rend .res u { text-decoration: none; background: var(--red); color: #fff; font-size: 10px; line-height: 1; padding: 4px 7px; transform: var(--sk); display: inline-block; }
+#rend .pos { display: flex; align-items: flex-end; gap: 12px; margin: -34px 0 12px; }
+#rend .pos > b { font-weight: 400; font-size: 118px; line-height: 1; color: var(--red); -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--ink); transform: skewX(-8deg); animation: finSlam .45s 2.35s cubic-bezier(.2, 1.5, .4, 1) both; }
+#rend .res.w .pos > b { color: var(--rail); }
+#rend .pos > b i { font-style: normal; font-size: .42em; vertical-align: top; line-height: 1.5; }
+#rend .pos span { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding-bottom: 2px; }
+#rend .pos small { font-size: 10px; color: var(--grey); }
+#rend .pos em { font-style: normal; font-size: 32px; line-height: 1; }
+#rend .mds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#rend .mds div { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0 7px; background: #ececec; color: var(--grey); border: 2px solid #c4c4c4; }
+#rend .mds i { width: 26px; height: 26px; box-sizing: border-box; border: 3px dashed #aaa; border-radius: 50%; }
+#rend .mds b { font-weight: 400; font-size: 12px; }
+#rend .mds small { font-size: 10px; }
+#rend .mds .on { background: #fff; color: var(--ink); border-color: var(--ink); }
+#rend .mds .on i { border: 3px solid var(--ink); background: linear-gradient(125deg, transparent 38%, rgba(255, 255, 255, .85) 38% 52%, transparent 52%) var(--mc); animation: finMed .5s 2.8s cubic-bezier(.2, 1.6, .4, 1) both; }
+#rend .mds .on:nth-child(2) i { animation-delay: 3s; }
+#rend .mds .on:nth-child(3) i { animation-delay: 3.2s; }
+#rend .mds .top { background: var(--mc); box-shadow: 3px 3px 0 var(--ink); }
+@keyframes finMed { from { scale: 3; opacity: 0; rotate: -90deg; } to { scale: 1; opacity: 1; rotate: 0deg; } }
+#rend .nx { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; font-size: 10px; color: var(--red); padding: 10px 0 0; }
+#rend .nx:empty { display: none; }
+#rend .bl { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--grey); padding: 9px 0 13px; }
+#rend .bl b { font-weight: 400; font-size: 15px; color: var(--ink); margin-right: auto; }
+#rend .bt { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+#rend .bt button { font: 400 11px/1 var(--font); background: var(--ink); color: #fff; border: 0; padding: 11px 4px; cursor: pointer; pointer-events: auto; white-space: nowrap; }
+#rend .bt button:first-child { grid-column: 1 / -1; background: var(--red); font-size: 15px; padding: 13px 6px; }
+#rend .bt button:is(:hover, :focus-visible) { outline: 3px solid var(--rail); }
+#rend .bt b { font-weight: 400; font-size: 10px; background: #fff; color: var(--ink); padding: 2px 5px; margin-right: 6px; }
 #rfl { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 5; }
-body.replay #rcd, body.replay #rlb, body.replay #rend { display: none; }
 
 /* ===== Adaptación a pantallas pequeñas y preferencia de movimiento reducido ===== */
 @media (max-width: 700px), (max-height: 500px) {
@@ -583,8 +621,16 @@ body.replay #rcd, body.replay #rlb, body.replay #rend { display: none; }
   #race .rm { padding: 4px 10px; }
   #rlb { display: none; }
   #rcd .lights i { width: 20px; height: 20px; }
-  #rend > b { font-size: 64px; }
 }
+@media (max-aspect-ratio: 1 / 1) {   /* vertical: clasificación arriba, resultado abajo y la carrera en medio */
+  #rend .cls { left: 14px; bottom: auto; top: calc(max(var(--bar), env(safe-area-inset-top, 0px)) + 10px); width: 200px; gap: 2px; font-size: 11px; }
+  #rend .cls li { height: 21px; }
+  #rend .cls li > b { line-height: 21px; }
+  #rend .cls li.me { height: 26px; font-size: 13px; }
+  #rend .cls li.me > b { line-height: 26px; }
+  #rend .res { left: 50%; right: auto; margin-left: calc(min(330px, 100vw - 32px) / -2 - 4px); width: min(330px, 100vw - 32px); bottom: calc(max(var(--bar), env(safe-area-inset-bottom, 0px)) + 12px); }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 1 / 1) { #rend :is(.cls, .res) { zoom: .72; } #rend { --bar: 5vh; } }
 @media (max-height: 500px) { #act { left: calc(max(16px, env(safe-area-inset-left, 0px)) + 46px); top: 56%; } #combo .l { max-width: 30vw; } }   /* ventana baja: a la derecha del turbo */
 @media (max-width: 640px) {
   .k.sp { min-width: 130px; }
@@ -618,7 +664,7 @@ body.replay #rcd, body.replay #rlb, body.replay #rend { display: none; }
   #sel .card.lock::after { font-size: 11px; margin-bottom: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #start p.go, #rp .lbl, #tb.l1, #tb.l2, #race.up, #race.down, .pop, #rend.pop { animation: none; }
+  #start p.go, #rp .lbl, #tb.l1, #tb.l2, #race.up, #race.down, .pop, #rend * { animation: none; }
   #tflash, #ph.fl::after { opacity: 0 !important; animation: none; }
   #tlines { display: none; }
   #ph button, #set button, #garage button, #mycars button, #circ button, #mapl > div, #tc button { transition: none; }
@@ -804,9 +850,8 @@ html.mob #tb { width: 10px; height: 90px; left: max(10px, env(safe-area-inset-le
 html.mob #act { top: 32%; }
 html.mob #race { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 46px); }   /* debajo de velocidad y puntos, que ocupan las esquinas */
 html.mob #rsplit { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 128px); }
-html.mob #rend { width: min(300px, 86vw); box-sizing: border-box; padding: 12px 16px 16px; }
-html.mob #rend p.k button { flex: 1; padding: 15px 8px; }
-html.mob #rend p.k b, html.mob #circ p { display: none; }
+html.mob #rend .bt b, html.mob #circ p { display: none; }
+html.mob #rend .bt button { padding: 15px 4px; }
 html.mob #circ { left: 50%; right: auto; transform: translate(-50%, -50%); width: min(330px, 90vw); box-sizing: border-box; animation: none; z-index: 4; }
 html.mob #qk { display: flex !important; right: max(10px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); gap: 8px; }
 html.mob #qk button { width: 36px; height: 36px; box-shadow: 2px 2px 0 var(--red); }

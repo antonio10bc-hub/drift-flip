@@ -13,7 +13,7 @@ import { makeSelector, ISLANDS, globeSpots } from './selector.js';
 import { bake } from './bake.js';
 import { rig } from './rig.js';
 import { makeHoloLetters } from './holo-letters.js';
-import { occScan, occGrid, occBrk, moversAt } from './cam-occ.js';
+import { occScan, occSteps, occGrid, occBrk, moversAt } from './cam-occ.js';
 import { createDebris, createMega, partsOfGroup, boxSize } from './destroy.js';
 import { makeLocuras2 } from './locuras2.js';
 import { Grid, Ring, boxAABB, surfAABB, railAABB, brkAABB } from './grid.js';
@@ -29,6 +29,7 @@ import { createPhoto } from './photo.js';
 import { createAutotest } from './autotest.js';
 import { createLeaps } from './leap.js';
 import { createRaceHud } from './race-hud.js';
+import { createRaceCam } from './race-cam.js';
 import { createModes } from './modes.js';
 import { joinBrk } from './map-kit.js';
 import { createMinimap } from './minimap.js';
@@ -1222,7 +1223,7 @@ function balStep(m, dt, sIn, k) {
   return Math.abs(m.bal) >= 1;
 }
 function bankCombo() {
-  const c = S.combo; S.combo = null; if (!c) return;
+  const c = S.combo; S.combo = null; if (!c || RACE.done) return;   // tras la meta conduce el piloto automático: sus trucos no puntúan
   const total = Math.round(c.pts * c.mult); score += total;
   const hs = total >= 3000 ? .15 : total >= 1000 ? .1 : total >= 400 ? .06 : 0;   // hitstop: congela un instante al cobrar trucos grandes
   if (hs) { hitstop = hs; camera.fov -= hs * 40; S.trauma = Math.min(1, S.trauma + hs * 3); }
@@ -1239,7 +1240,7 @@ function raceTurbo(total) {
   const k = clamp(total / 120, 1.5, 5); S.vx += fx * k; S.vz += fz * k; S.boost = Math.max(S.boost, .3 + total / 1500);
   for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; spawn(i % 2 ? 0xffffff : 0xffe070, V(S.x, S.y + .5, S.z), V(Math.cos(a) * 9 - fx * 5, rnd(1, 3), Math.sin(a) * 9 - fz * 5), .25, .3, { basic: true }); }
 }
-function loseCombo() { if (S.combo) { HFX.lose(S.combo.pts * S.combo.mult); AU.sfx('lose'); } S.combo = null; }
+function loseCombo() { if (S.combo && !RACE.done) { HFX.lose(S.combo.pts * S.combo.mult); AU.sfx('lose'); } S.combo = null; }
 
 // muro: cajas altas, barras y los laterales/traseras de rampas (por delante sí se puede subir)
 // rozar el costado de una rampa o de una barra yendo casi paralelo no es un choque: el coche se desliza a lo largo y sale un poco hacia fuera
@@ -1639,7 +1640,7 @@ function step(dt) {
     S.yaw += angDiff(base, S.yaw) * Math.min(1, dt * 14); S.w = 0;
     S.x = q.x - Math.sin(S.yaw) * g.axle; S.z = q.z - Math.cos(S.yaw) * g.axle; S.y = q.h - .25;
     S.vx = q.dx * g.dir * g.spd / sl; S.vz = q.dz * g.dir * g.spd / sl; S.vy = q.dh * g.dir * g.spd / sl;
-    S.combo.pts += (120 + g.spd * 3) * dt;
+    if (S.combo) S.combo.pts += (120 + g.spd * 3) * dt;   // al cruzar la meta en una barra el combo ya está cobrado
     g.time += dt;
     const cp = V(q.x, q.h + .1, q.z);
     if (inBoost) {
@@ -1851,7 +1852,7 @@ function step(dt) {
   if (CAR.cfg.estela !== 'no' && (FXK.estela > 1 ? spd > 8 : spd > 18 && (S.drifting || S.grind || !S.grounded))) for (const k of [1, -1]) for (let n = fxN('estela', 1); n > 0; n--) spawn(CAR.cfg.estela === 'neon' ? CAR.neonM.color.getHex() : CAR.cfg.estela === 'acento' ? accentOf(CAR.cfg) : CAR.cfg.estela === 'arcoiris' ? _nc2.setHSL(simT * .5 % 1, 1, .6).getHex() : 0xff3040, toWorld(k * .62, .8, -2.25), V(), .28, .15, { basic: true });   // estelas de luz desde los pilotos
   classFx(dt, spd, thr, slide);
   if (!S.grounded && !S.grind && (S.trick || S.vflip)) for (const tp of [tipL, tipR]) spawn(S.trick ? 0xf4f4ff : 0x8ad8f0, tp.getWorldPosition(V()), V(), .35, .22, { basic: true });
-  if (spd > 26) { const n = (spd - 26) * .12; for (let i = 0; i < n; i++) { const a = rnd(0, TAU), r = rnd(2.5, 6);
+  if (spd > 26 && !RACE.done) { const n = (spd - 26) * .12; for (let i = 0; i < n; i++) { const a = rnd(0, TAU), r = rnd(2.5, 6);
     const p = camera.position.clone().add(V(fx * rnd(6, 22) + Math.cos(a) * r * fz, Math.sin(a) * r * .6 + 1.5, fz * rnd(6, 22) - Math.cos(a) * r * fx));
     if (p.y > .3) spawn(0xffffff, p, V(), .2, .05, { basic: true, yaw: Math.atan2(S.vx, S.vz), stretch: 3 + spd * .06 }); } }
 
@@ -2090,9 +2091,15 @@ const qO = [];
 let OCC_CITY = null, occN = 0;   // occN: rompibles que había al recorrerla (al cargarse el aeropuerto se suman los suyos y hay que repetirlo)
 function occNow() {
   const md = MODES.active(), bk = md.hasBreakables && md.brk, scan = root => { const L = occScan(root); return occGrid(bk ? occBrk(L, bk) : L); };
-  if (RACE.on) return RACE.occ ||= scan(raceGroup);
+  if (RACE.on) { while (!RACE.occ) occWarm(1e3); return RACE.occ; }
   if (!OCC_CITY || occN !== CITY.brk.list.length) { OCC_CITY = scan(cityWorld); occN = CITY.brk.list.length; }
   return OCC_CITY;
+}
+// el circuito se recorre a trozos durante la carrera: al cruzar la meta la cámara de cine (src/race-cam.js) ya lo tiene, sin tirón
+function occWarm(ms) {
+  if (RACE.occ) return;
+  RACE.occG ||= occSteps(raceGroup);
+  for (const e = performance.now() + ms; performance.now() < e;) { const r = RACE.occG.next(); if (r.done) { RACE.occ = occGrid(r.value); RACE.occG = null; return; } }
 }
 let MOV = [];   // lo grande que se mueve, donde lo pinta ahora la repetición (camMovers, una vez por fotograma)
 const camMovers = (x, z) => { MOV = moversAt(occNow().movers, x, z, 160); };
@@ -2368,7 +2375,7 @@ function buildRaceOnce(id) {
   RACE.riv = makeRivals(R, { group: raceGroup, makeCar, part, groundH, railAt, spawn, dust: (x, y, z) => dustRing(x, y, z, 12, 6, .5), sfx: (n, a, ...b) => { if (n === 'honk') AU.sfx('honk', a, ...b); else AU.sfx(n === 'grindOn' ? 'rivalGrind' : 'rivalLand', a.x, a.y, a.z); } });
   Math.random = RAND;
   bake(raceGroup, { geo: BOX, chunk: 160 });   // los rivales y lo que se mueve van marcados como dinámicos
-  Object.assign(RACE, { R, id, def, T, grip: def.grip ?? 1, rivCls: null, occ: null });
+  Object.assign(RACE, { R, id, def, T, grip: def.grip ?? 1, rivCls: null, occ: null, occG: null });
   RACE.set = swapSets(city); world = cityWorld;
   if (def.deco) loadDeco(def, R);
 }
@@ -2379,7 +2386,7 @@ function loadDeco(def, R) {
     const out = m.build(R, { group: raceGroup, M: Object.create(CITY.M, { toon: { value: R.toonM } }), anim: f => R.anim.push(f) });
     for (const o of R.lo || []) o.visible = false;   // el dibujo sencillo de las piezas que el detallado redibuja
     if (out?.solids?.length) { if (RACE.on) { boxes.push(...out.solids); reindex(); } else RACE.set.b.push(...out.solids); }
-    RACE.occ = null;   // la cámara de la repetición vuelve a mirar lo que se ve (con el decorado y sin el dibujo sencillo)
+    RACE.occ = RACE.occG = null;   // la cámara de la repetición vuelve a mirar lo que se ve (con el decorado y sin el dibujo sencillo)
   }).catch(e => console.error('decorado ' + def.id, e));
 }
 function enterRace(id, cls = null) {
@@ -2400,7 +2407,7 @@ function enterRace(id, cls = null) {
 }
 function exitRace(keep = false) {
   if (!RACE.on) return;
-  RACE.set = swapSets(RACE.city); RACE.on = false; RACE.slow = 0; if (KP.m) KP.m.visible = false;
+  RACE.set = swapSets(RACE.city); RACE.on = false; RACE.done = null; RACE.slow = 0; if (KP.m) KP.m.visible = false;
   cityWorld.visible = true; if (WATER) WATER.visible = true; ground.visible = true; raceGroup.visible = false; RHUD.hide();
   const lets = $('lets'); if (lets) lets.hidden = false;
   setLook(RND.getBase()); clearSkids(); clearParts(); REC.clear(); FXL.clear(); AU.reset();
@@ -2412,7 +2419,8 @@ function raceStart() {   // a la parrilla: semáforo, rivales en su sitio, vuelt
   placeAt(RACE.R.spawn); RACE.riv.grid();
   Object.assign(RACE, { cd: 3.6, go: null, lap: null, lapN: 0, cps: 0, idx: -1, last: null, done: null, slow: 0, resc: null, best: null, padCd: 0, outT: 0, cutI: null, cutT: 0, draft: 0, launch: 0, thrPrev: false, secMask: 0, curSec: [] });
   for (const h of RACE.R.hoops) { h.cd = 0; h.hitT = 0; }
-  RHUD.reset(); RHUD.count(3); AU.sfx('count', 3);
+  for (const r of RACE.riv.list) r.fin = null;
+  RCAM.reset(); RHUD.reset(); RHUD.count(3); AU.sfx('count', 3);
 }
 function raceRespawn(start) {   // P: vuelve a empezar la carrera · O: a la pista, donde estabas
   if (start) { raceStart(); return; }
@@ -2567,7 +2575,7 @@ function kickPulse() {
   m.position.set(best.x, best.y + .1, best.z); m.rotation.y = best.yaw; m.scale.set(best.w + .4 + ph * (fin ? 2.1 : 1.4), .25 + ph * (fin ? .9 : .6), .5 + ph * .5); m.material.opacity = (1 - ph) * (fin ? .9 : .75) * clamp(1.5 - d / 55, 0, 1);
 }
 function raceStep(dt, real = dt) {
-  kickPulse();
+  kickPulse(); if (RACE.go !== null && !RACE.occ) occWarm(1.5);
   RACE.clk = (RACE.clk || 0) + real;
   const R = RACE.R, CL = RACE.T.CL;
   if (RACE.cd > 0) {   // semáforo: 3 (3.6..2.6), 2 (2.6..1.6), 1 (1.6..0.6), ¡YA! · boost si aceleras en la 2ª mitad del segundo 2 (1.6..2.1)
@@ -2658,12 +2666,13 @@ function raceStep(dt, real = dt) {
   }
   // vueltas: cruzar la meta tras pasar por los 3 puntos de control + parciales por sector (S1, S2, S3)
   const n = CL.length, prev = RACE.idx, i = raceIdx(prev); RACE.idx = i;
+  if (RACE.go !== null) for (const r of RACE.riv.list) if (r.fin == null && RACE.riv.prog(r) >= LAPS * R.L) r.fin = RACE.clk - RACE.go;   // tiempo de cada rival al cruzar la meta
   raceDraft(dt);
   if (prev >= 0 && RACE.go !== null) {
     const d = ((i - prev) % n + n) % n, st = R.startS, crossed = c => { const k = ((c - prev) % n + n) % n; return k > 0 && k <= d; };
     if (d > 0 && d < n * .4) {
       [.25, .5, .75].forEach((q, b) => { if (crossed((st + Math.round(n * q)) % n)) RACE.cps |= 1 << b; });
-      if (RACE.lap !== null) {
+      if (RACE.lap !== null && !RACE.done) {
         const rc = RACE.rec[rk()] || {}, goldLap = medalTimes(RACE.T)[0] / LAPS;
         [.333, .667].forEach((q, si) => {
           if (!(RACE.secMask & (1 << si)) && crossed((st + Math.round(n * q)) % n)) {
@@ -2675,20 +2684,24 @@ function raceStep(dt, real = dt) {
         });
       }
       if (crossed(st)) {
-        if (RACE.lap !== null && RACE.cps === 7) {
+        if (RACE.lap !== null && RACE.cps === 7 && !RACE.done) {   // tras la meta ya no cuentan vueltas ni récords
           const t = RACE.clk - RACE.lap, rc = RACE.rec[rk()] || (RACE.rec[rk()] = {}), rec = rc.lap == null || t < rc.lap; RACE.last = t; RACE.lapN++; if (AUTO.on) AUTO.st.laps.push(+t.toFixed(1));
           RACE.curSec[2] = t;
           const ref3 = rc.sec?.[2] ?? (medalTimes(RACE.T)[0] / LAPS);
           if (RACE.lapN < LAPS) RHUD.split(3, t - ref3, rc.sec?.[2] == null);
           if (RACE.best == null || t < RACE.best) RACE.best = t;
           if (rec) { rc.lap = t; rc.sec = RACE.curSec.slice(); saveRec(); }
-          if (RACE.lapN === LAPS && !RACE.done) {   // meta: puesto y tiempo total
-            const tot = RACE.clk - RACE.go, pl = racePlace(), best = rc.total == null || tot < rc.total; RACE.done = { place: pl, total: tot, rec: best, lapRec: rec };
+          if (RACE.lapN === LAPS) {   // meta: puesto y tiempo total
+            const tot = RACE.clk - RACE.go, pl = racePlace(), me = raceProg(); bankCombo();   // el combo que llevabas se cobra
+            for (const r of RACE.riv.list) r.fin = RACE.riv.prog(r) > me ? Math.min(r.fin ?? tot, tot) : null;   // la lista de tiempos cuadra con tu puesto
+            const best = rc.total == null || tot < rc.total; RACE.done = { place: pl, total: tot, rec: best, lapRec: rec };
             const MT = medalTimes(RACE.T), md = MT.findIndex(t => tot <= t) + 1; Object.assign(RACE.done, { medal: md, mt: MT, newMedal: md > 0 && (rc.medal == null || md < rc.medal) }); if (RACE.done.newMedal) rc.medal = md;
             if (md > 0) {   // medalla: confeti de su color y fanfarria (más larga cuanto mejor)
               const cc = [0, 0xf2c230, 0xd8dce6, 0xd08a4a][md]; AU.sfx('medal', md);
               for (let k = 0; k < (RACE.done.newMedal ? 90 : 40); k++) { const a = rnd(0, TAU), v = rnd(3, 9); spawn(k % 3 ? cc : 0xffffff, V(S.x, S.y + 2, S.z), V(Math.cos(a) * v + S.vx * .6, rnd(8, 18), Math.sin(a) * v + S.vz * .6), rnd(1.2, 2.2), rnd(.18, .32), { g: 9 }); }
             }
+            if (pl <= 3) finishCannons(pl);
+            RACE.slow = .9; RHUD.flash('#fff'); RCAM.reset(); AUTO.k = -1;   // cruce a cámara lenta: desde aquí conduce AUTO.cruise y filma RCAM
             if (AUTO.on) AUTO.finish();
             if (best) rc.total = tot; if (rc.place == null || pl < rc.place) rc.place = pl; saveRec();
             RHUD.end(RACE.done); if (!(md > 0)) AU.sfx('finish', pl);   // con medalla ya suena su fanfarria
@@ -2723,9 +2736,17 @@ function raceStep(dt, real = dt) {
   if (!RACE.resc && !S.grind && !S.hop && !cutHere() && (ty > 2.5 || CL[i].gap) && ((S.grounded && S.y < ty - 3) || S.y < ty - 5)) raceRescue('¡AL VACÍO!');
   RHUD.step(dt);
 }
+function finishCannons(pl) {   // podio: cañones de confeti a los dos lados de la meta
+  const p = RACE.T.CL[RACE.R.startS], W = RACE.R.HWS, C = [0xff1f3d, 0xffffff, 0xf2c230, 0x3ad8ff];
+  for (const s of [-1, 1]) for (let k = 0; k < (pl === 1 ? 70 : 35); k++) {
+    const u = rnd(4, 13), f = rnd(-2, 12);
+    spawn(C[k % 4], V(p.x - p.dz * s * W, p.y + 1.5, p.z + p.dx * s * W), V(p.dz * s * u + p.dx * f, rnd(9, 20), -p.dx * s * u + p.dz * f), rnd(1.6, 3), rnd(.18, .34), { g: 9, drag: .7, basic: true });
+  }
+}
 // ---- interfaz de carrera y minimapa (src/race-hud.js) + piloto automático / ?autotest (src/autotest.js) ----
 const LEAP = createLeaps({ RACE, getS: () => S, G, pop: (t, c) => pop(t, c), showTrick: (n, p) => showTrick(n, p), addCombo: (n, p) => addCombo(n, p), sfx: (n, ...a) => AU.sfx(n, ...a), spawn: (...a) => spawn(...a), endDrift: ok => endDrift(ok), groundH: (x, z, y) => groundH(x, z, y), camPos, camLook, actorCtx: () => ({ M: CITY.M, group: raceGroup }) });
 const { AUTO, ATS } = createAutotest({ RACE, WORLD_CIRCUITS, K, getS: () => S, getSimT: () => simT, clearHitstop: () => { hitstop = 0; }, angDiff, medalTimes, MEDAL, raceProg, raceRespawn, raceSlow, step, record: dt => REPLAY.record(dt), raceStep, updParts, enterRace, placeAt, cutHere });
+const RCAM = createRaceCam({ RACE, camera, sky, post, car, getS: () => S, V, clamp, rnd, groundH, camVis, camClose, camRail, camMovers, segHit });   // cámara de cine tras la meta
 const { RHUD, drawRaceMini } = createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S, TAU });
 // menú CIRCUITOS (TAB): los 9 circuitos con su trazado y récords; en el mapa de la ciudad va a la derecha del mapa
 const circEl = document.createElement('div'); circEl.id = 'circ'; circEl.className = 'hud box'; circEl.hidden = true; document.body.append(circEl);
@@ -3448,12 +3469,20 @@ function interpPose(a) {
   camera.rotateZ(rnd(-1, 1) * tr * .05 + prevP.rollZ + (curP.rollZ - prevP.rollZ) * a);
   sky.position.copy(camera.position);
 }
+// tras la meta el jugador ya no conduce: durante el paso de física las teclas son las del piloto automático y luego vuelven las suyas
+// (así, lo que tenga pulsado al repetir la carrera sigue valiendo). Solo pasa P (repetir)
+function takeOver() {
+  const u = { K: { ...K }, joy: JOY.on };
+  for (const k in K) K[k] = false; for (const k in pressed) if (k !== 'KeyP') pressed[k] = false; JOY.on = false; JOY.trick = null;
+  AUTO.cruise(FIXED_DT); return u;
+}
+function giveBack(u) { for (const k in K) K[k] = u.K[k] || false; JOY.on = u.joy; }
 function frame(now) {
   if (shown < 3 && ++shown === 3) loaded();   // con dos fotogramas ya pintados, fuera la pantalla de carga
   if (ATS.run) { ATS.frame(); last = now; requestAnimationFrame(frame); return; }   // ?autotest: solo simulación, sin dibujar
   const raw = (now - last) / 1000, dt = Math.max(0, Math.min(.05, raw)); last = now;   // el primer rAF puede llegar con un now anterior a last
   const rp = isRP(), ph = PHOTO.ph, fly = PHOTO.fly, md = MODES.active();
-  post.uniforms.uFish.value = SEL.on || !running ? 0 : ph ? PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
+  post.uniforms.uFish.value = SEL.on || !running ? 0 : ph ? PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on && !RACE.done ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
   RND.quality.tick(raw, running && !SEL.on && !rp && !ph && mapEl.hidden && setEl.hidden && garageEl.hidden && !GR.on && !CREATOR?.paused);
   if (SEL.on) { physAcc = 0; prevP.ok = false; selStep(dt); }   // mapa del mundo: islas, cámara propia
   else if (running) {
@@ -3469,8 +3498,9 @@ function frame(now) {
       while (physAcc >= FIXED_DT) {
         savePrevPose();
         if (AUTO.on) AUTO.drive(FIXED_DT);
-        const sd = raceSlow(FIXED_DT);
+        const sd = raceSlow(FIXED_DT), endK = RACE.done && takeOver();
         step(sd); REPLAY.record(sd);
+        if (endK) giveBack(endK);
         if (RACE.on) raceStep(sd, FIXED_DT); else nav(sd);
         if (teleported) { teleported = false; syncPrevPose(); break; }
         snapCurPose();
@@ -3478,6 +3508,7 @@ function frame(now) {
         if (hitstop > 0) { physAcc = 0; break; }
       }
       interpPose(physAcc / FIXED_DT);
+      if (RACE.done) RCAM.step(RACE.slow > 0 ? dt * .6 : dt);
     }
     if (!rp && !IS_TOUCH) { miniT -= dt; if (miniT <= 0) { miniT = .033; md.drawMini(); } }
   }
@@ -3507,7 +3538,7 @@ let shown = 0; last = performance.now();
 requestAnimationFrame(frame);
 import('./touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {

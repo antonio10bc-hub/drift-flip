@@ -19,10 +19,11 @@ export function createAutotest({ RACE, WORLD_CIRCUITS, K, getS, getSimT, clearHi
       this.rows.push(r); console.log('[AUTO]', JSON.stringify(r)); return r;
     },
     finish() { this.row(RACE.done); this.stop(); },
-    drive(dt) {
+    cruise(dt) { this.drive(dt, true); },   // tras la meta: sigue dando la vuelta por el jugador (src/race-cam.js lo filma)
+    drive(dt, end = false) {
       const S = getS(), rt = RACE.riv.list[1].route, n = rt.length, sp = Math.hypot(S.vx, S.vz);
       for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space']) K[k] = false;
-      if (RACE.cd > 0 || RACE.done || RACE.resc) return;
+      if (RACE.cd > 0 || (RACE.done && !end) || RACE.resc) return;
       if (S.grind) { const b = S.grind.bal; K.KeyW = true; if (b > .08) K.KeyA = true; else if (b < -.08) K.KeyD = true; return; }
       let best = -1, bd = 1e18;
       const scan = (a, b) => { for (let j = a; j <= b; j++) { const i = ((j % n) + n) % n, p = rt[i], d = (p.x - S.x) ** 2 + (p.z - S.z) ** 2; if (d < bd) { bd = d; best = i; } } };
@@ -34,7 +35,7 @@ export function createAutotest({ RACE, WORLD_CIRCUITS, K, getS, getSimT, clearHi
       { const N = RACE.T.N, i = RACE.idx >= 0 ? RACE.idx : RACE.T.near(S.x, S.z); for (const c of RACE.R.cuts) { const d = ((c.s0 - i) % N + N) % N; if (d < 45 || d > N - 30) { t = RACE.T.pt(i + Math.round(6 + sp * .35), -Math.sign(c.off0) * 5); break; } } }
       if (S.grounded) { const err = angDiff(Math.atan2(t.x - S.x, t.z - S.z), S.yaw); if (err > .03) K.KeyA = true; else if (err < -.03) K.KeyD = true; }
       if (sp > vt + 4) K.KeyS = true; else K.KeyW = true;
-      if (RACE.go !== null && sp < 4 && !S.wall) { this.stuckT += dt; if (this.stuckT > 2.5) { this.stuckT = 0; this.st.stuck++; this.log('ATASCO'); raceRespawn(false); } } else this.stuckT = 0;
+      if (RACE.go !== null && sp < 4 && !S.wall) { this.stuckT += dt; if (this.stuckT > 2.5) { this.stuckT = 0; if (!end) { this.st.stuck++; this.log('ATASCO'); } raceRespawn(false); } } else this.stuckT = 0;
     },
   };
 

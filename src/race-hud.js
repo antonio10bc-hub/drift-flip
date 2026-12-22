@@ -9,7 +9,7 @@ export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt
   const spEl = mkHud('rsplit'), fnEl = mkHud('rfinal'), wrEl = mkHud('rwarn');
   fnEl.innerHTML = '<b>¡ÚLTIMA VUELTA!</b><small>ファイナルラップ</small>';
   const ePos = $('rPos'), eLap = $('rLap'), eTime = $('rTime'), eLast = $('rLast'), eN = $('rcdN'), eH = $('rcdH'), lamps = [...cd.querySelectorAll('i')];
-  let place = 0, tLb = 0, cdT = 0, spT = 0, fnT = 0, lastWr = '';
+  let place = 0, tLb = 0, cdT = 0, spT = 0, fnT = 0, lastWr = '', board = [], eTot = null, endT0 = 0;
   const kick = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
   end.addEventListener('click', e => { const b = e.target.closest('[data-key]'); if (b) for (const n of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(n, { code: b.dataset.key, key: b.dataset.key })); });   // los botones de la meta hacen lo mismo que su tecla
@@ -17,7 +17,7 @@ export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt
   const RHUD = {
     reset() {
       place = 0; spT = 0; fnT = 0; lastWr = '';
-      end.hidden = true; cd.hidden = false; spEl.hidden = true; fnEl.hidden = true; wrEl.hidden = true; wrEl.innerHTML = '';
+      end.hidden = true; document.body.classList.remove('fin'); cd.hidden = false; spEl.hidden = true; fnEl.hidden = true; wrEl.hidden = true; wrEl.innerHTML = '';
       box.classList.remove('final'); eN.textContent = ''; eH.textContent = '';
       lamps.forEach(l => l.className = ''); cd.className = 'hud';
       eLast.textContent = ''; eLast.className = 'rx'; lb.hidden = false;
@@ -50,22 +50,47 @@ export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt
       if (html !== lastWr) { lastWr = html; wrEl.innerHTML = html; wrEl.hidden = false; }
     },
     lap(t, rec) { eLast.textContent = (rec ? 'RÉCORD ' : 'VUELTA ') + fmtT(t); eLast.className = 'rx' + (rec ? ' rec' : ''); kick(eLast, 'pop'); pop((rec ? '¡MEJOR VUELTA! ' : 'VUELTA ') + fmtT(t), rec ? '#f2c230' : '#fff'); },
+    // meta: rótulo a toda pantalla y, después, la clasificación a la izquierda y tu resultado a la derecha; en medio sigue la carrera
     end(d) {
-      const win = d.place === 1;
-      end.innerHTML = `<small>META · ゴール</small><b class="${win ? 'w' : ''}">${d.place}<i>º</i></b><p>${win ? '¡VICTORIA!' : d.place <= 3 ? 'PODIO' : 'PUESTO ' + d.place}</p>`
-        + `<div class="md">${d.medal ? `<i style="background:${MEDAL_C[d.medal]}">${MEDAL[d.medal]}${d.newMedal ? ' · ¡NUEVA!' : ''}</i>` : '<i class="no">SIN MEDALLA</i>'}<small>ORO ${fmtT(d.mt[0])} · PLATA ${fmtT(d.mt[1])} · BRONCE ${fmtT(d.mt[2])}</small></div>`
-        + `<div class="tt"><span>TOTAL <b>${fmtT(d.total)}</b>${d.rec ? '<em>RÉCORD</em>' : ''}</span><span>MEJOR VUELTA <b>${fmtT(RACE.best)}</b>${d.lapRec ? '<em>RÉCORD</em>' : ''}</span></div><p class="k"><button data-key="KeyP"><b>P</b>REPETIR</button><button data-key="Tab"><b>TAB</b>CIRCUITOS</button></p>`;
-      end.hidden = false; kick(end, 'pop'); lb.hidden = true; wrEl.hidden = true;
+      const win = d.place === 1, pod = d.place <= 3, next = d.medal === 1 ? null : d.medal ? d.medal - 1 : 3, dec = v => v.toFixed(1).replace('.', ',');
+      board = [{ me: true, name: 'TÚ', col: '#ff1f3d', fin: () => d.total, p: () => 0 }, ...RACE.riv.list.map(r => ({ name: r.name, col: r.def.col, fin: () => r.fin, p: () => RACE.riv.prog(r) }))];
+      end.innerHTML = '<i class="bar t"></i><i class="bar b"></i>'
+        + `<div class="ttl"><i></i><small>${win ? '優勝' : pod ? '表彰台' : 'ゴール'}</small><b>${win ? '¡VICTORIA!' : pod ? '¡PODIO!' : 'META'}</b></div>`
+        + `<ol class="cls">${board.map(r => `<li class="${r.me ? 'me' : ''}"><b></b><i style="background:${r.col}"></i><span>${r.name}</span><small></small></li>`).join('')}</ol>`
+        + `<div class="res${win ? ' w' : ''}"><div class="pos"><b>${d.place}<i>º</i></b><span><small>${RACE.def.name}</small><em>${fmtT(0)}</em>${d.rec ? '<u>¡RÉCORD!</u>' : ''}</span></div>`
+        + `<div class="mds">${[3, 2, 1].map(m => `<div class="${d.medal && d.medal <= m ? 'on' : ''}${m === d.medal ? ' top' : ''}" style="--mc:${MEDAL_C[m]}"><i></i><b>${MEDAL[m]}</b><small>${fmtT(d.mt[m - 1])}</small></div>`).join('')}</div>`
+        + `<p class="nx">${d.newMedal ? '<u>¡MEDALLA NUEVA!</u>' : ''}${next ? `<span>${dec(Math.max(.1, d.total - d.mt[next - 1]))} S ${['', 'PARA EL ORO', 'PARA LA PLATA', 'PARA EL BRONCE'][next]}</span>` : ''}</p>`
+        + `<p class="bl"><span>MEJOR VUELTA</span><b>${fmtT(RACE.best)}</b>${d.lapRec ? '<u>¡RÉCORD!</u>' : ''}</p>`
+        + '<div class="bt"><button data-key="KeyP"><b>P</b>REPETIR</button><button data-key="KeyL"><b>L</b>REPETICIÓN</button><button data-key="Tab"><b>TAB</b>CIRCUITOS</button></div></div>';
+      const li = [...end.querySelectorAll('.cls li')]; board.forEach((r, i) => { r.el = li[i]; });
+      eTot = end.querySelector('.pos em'); endT0 = performance.now(); tLb = 0; this.standings();
+      board.forEach(r => r.el.style.setProperty('--d', 1.9 + r.pos * .07 + 's'));
+      end.hidden = false; lb.hidden = wrEl.hidden = true; document.body.classList.add('fin');
+    },
+    standings() {   // los que ya han llegado, por tiempo; los demás siguen EN PISTA y su tiempo aparece cuando cruzan
+      const L = board.map(r => ({ r, f: r.fin(), p: r.p() })).sort((a, b) => (a.f ?? 1e9) - (b.f ?? 1e9) || !!b.r.me - !!a.r.me || b.p - a.p);
+      // empate a tiempo con quien te gana por centímetros: manda tu puesto
+      const me = L.findIndex(o => o.r.me), want = RACE.done.place - 1; if (me !== want) L.splice(want, 0, ...L.splice(me, 1));
+      L.forEach(({ r, f }, j) => {
+        if (r.pos !== j) { r.pos = j; r.el.style.order = j; setTxt(r.el.firstChild, String(j + 1)); }
+        const txt = f == null ? 'EN PISTA' : j ? '+' + (f - L[0].f).toFixed(2).replace('.', ',') : fmtT(f);
+        if (r.txt !== txt) { r.txt = txt; setTxt(r.el.lastChild, txt); r.el.classList.toggle('run', f == null); }
+      });
     },
     flash(c) { fl.style.background = `radial-gradient(circle,transparent 35%,${c}88)`; fl.style.transition = 'none'; fl.style.opacity = 1; void fl.offsetWidth; fl.style.transition = 'opacity .45s ease-out'; fl.style.opacity = 0; },
     step(dt) {
+      if (RACE.done) {
+        if (eTot) { const k = Math.min(1, Math.max(0, (performance.now() - endT0) / 1000 - 2.3) / .9); setTxt(eTot, fmtT(RACE.done.total * (1 - (1 - k) ** 3))); if (k === 1) eTot = null; }   // el tiempo sube hasta el tuyo
+        tLb -= dt; if (tLb <= 0) { tLb = .25; this.standings(); }
+        return;
+      }
       if (cdT > 0) { cdT -= dt; if (cdT <= 0) { cd.hidden = true; cd.classList.remove('sweet', 'locked'); } }
       if (spT > 0) { spT -= dt; if (spT <= 0) spEl.hidden = true; }
       if (fnT > 0) { fnT -= dt; if (fnT <= 0) fnEl.hidden = true; }
-      if (RACE.cd > 0 || RACE.done) { setTxt(eTime, RACE.done ? fmtT(RACE.done.total) : '0:00.0'); }
+      if (RACE.cd > 0) setTxt(eTime, '0:00.0');
       else setTxt(eTime, fmtT(RACE.clk - RACE.go));
       setTxt(eLap, String(Math.min(LAPS, RACE.lapN + 1)));
-      const pl = RACE.done ? RACE.done.place : racePlace();
+      const pl = racePlace();
       if (pl !== place) { if (place) kick(box, pl < place ? 'up' : 'down'); place = pl; setTxt(ePos, String(pl)); box.classList.toggle('p1', pl === 1); }
       tLb -= dt;
       if (tLb <= 0 && !lb.hidden) {
@@ -77,7 +102,7 @@ export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt
         lb.innerHTML = rows.map((r, j) => j && (j < j0 || j >= j0 + 4) ? '' : `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i>${j + 1} ${r.name}${j ? `<small>+${Math.max(0, Math.round(rows[0].p - r.p))} M</small>` : ''}</li>`).join('');
       }
     },
-    hide() { box.hidden = cd.hidden = lb.hidden = end.hidden = spEl.hidden = fnEl.hidden = wrEl.hidden = true; box.classList.remove('final'); lastWr = ''; },
+    hide() { document.body.classList.remove('fin'); box.hidden = cd.hidden = lb.hidden = end.hidden = spEl.hidden = fnEl.hidden = wrEl.hidden = true; box.classList.remove('final'); lastWr = ''; },
   };
 
   function drawRaceMini() {
