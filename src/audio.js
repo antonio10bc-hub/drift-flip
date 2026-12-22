@@ -249,6 +249,11 @@ export function makeAudio() {
       stab(t + .03, rec ? [-12, 0, 7, 12, 15, 19] : [0, 7, 12].slice(0, 1 + Math.round(k * 2)), { d: .45 + k * .5, v: .09, cut: 1400 + k * 2600 });
       if (rec) { nz(s, t + .1, { type: 'highpass', f: 5000, d: 1.4, v: .2, a: .15 }); MUS.duck(.5, 1); }   // brillo de récord (la música se aparta)
     },
+    cityUp(k) {   // la ciudad sube un escalón con el combo (×3, ×5, ×10): interruptor y acorde cada vez más ancho
+      const t = now(); thump(uiB, t, 90 + k * 20, 40, .3, .25 + k * .12); nz(uiB, t, { buf: PINK, f: 500, f2: 2500 + k * 1500, Q: .8, d: .3 + k * .15, v: .1 + k * .03, a: .02 });
+      stab(t + .04, [[0, 7], [0, 7, 12], [-12, 0, 7, 12, 19]][k - 1], { d: .4 + k * .3, v: .07, cut: 1500 + k * 900, gap: .04 });
+    },
+    cityOff() { const t = now(); thump(uiB, t, 80, 26, .5, .6); MUS.duck(.25, .8); },   // apagón: golpe sordo y la música se hunde un momento
     lose() { const t = now(); tone(uiB, t, { type: 'sawtooth', f: MUS.root * 1.5, f2: MUS.root * .45, d: .5, v: .16, lp: 900 }); tone(uiB, t + .04, { type: 'sawtooth', f: MUS.root * 1.78, f2: MUS.root * .53, d: .45, v: .1, lp: 700 }); nz(uiB, t, { buf: PINK, type: 'lowpass', f: 1800, f2: 150, d: .5, v: .25 }); },   // se desinfla
     // ---- barra ----
     grindOn(mat, axle) {   // enganche: golpe metálico (o de cable) + chispa

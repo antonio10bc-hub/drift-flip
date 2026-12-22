@@ -82,12 +82,12 @@ export function makeMusic() {
       const el = cur.el;
       if (el.ended || (el.duration && el.currentTime > el.duration - FADE)) start(pick(scene), .5);
       else if (el.paused && (tryT -= dt) <= 0) { tryT = 1; play(cur); }
-      const rate = s.finalLap ? 1.05 : 1; if (el.playbackRate !== rate) el.playbackRate = rate;   // última vuelta: aprieta el paso
+      const rate = s.finalLap ? 1.05 : key === 'city' && s.mult >= 10 ? 1.04 : 1; if (el.playbackRate !== rate) el.playbackRate = rate;   // última vuelta: aprieta el paso
     }
     if (sun !== calm) { if (!sun) calm = null; else if ((s.mult || 0) < 3 && !s.paused && !s.garage && !s.replay) { calm = sun; start(sun, 1.6); } }
     const chill = M.now === 'alba' || M.now === 'ocaso', far = s.paused || s.garage, k = chill ? .8 : s.scene === 'menu' ? .75 : s.scene === 'race' ? 1 : Math.min(1, .35 + (s.spd || 0) / 55 + Math.min(s.mult || 0, 5) * .13);
     open += (k - open) * Math.min(1, dt * (k > open ? 2.5 : .5));
-    H.ramp(M.lp.frequency, far ? 620 : 1800 + open * open * 15000, far ? .12 : .25); H.ramp(M.out.gain, far ? .5 : s.replay ? .6 : .62 + open * .38, .25);
+    H.ramp(M.lp.frequency, far ? 620 : 1800 + open * open * 15000, far ? .12 : .25); H.ramp(M.out.gain, far ? .5 : s.replay ? .6 : .62 + open * .38 + (key === 'city' && s.mult >= 10 ? .15 : 0), .25);
   };
   M.duck = (k = .4, dur = 1.2) => { if (!H) return; const g = M.duckG.gain, t = H.now(); g.cancelScheduledValues(t); g.setTargetAtTime(k, t, .03); g.setTargetAtTime(1, t + dur, .5); };
   M.sleep = () => { asleep = true; for (const d of dk) d.el.pause(); };   // silencio o segundo plano: no gasta datos ni batería

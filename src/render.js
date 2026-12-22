@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { LOD } from './boxes.js';
 import { createQuality } from './quality.js';
 import { FLOOR } from './floor.js';
+import { PARTY } from './combo-city.js';
 
 export const INK = 0x0f0f1b;
 export const RAIL = 0xf2c230;
@@ -73,13 +74,13 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     uniforms: {
       tDiffuse: F(target.texture), tDepth: F(target.depthTexture), uTex: F(new THREE.Vector2(1, 1)), uNear: F(.3), uFar: F(2000), uInk: F(new THREE.Color(INK)),
       uSat: F(1.06), uVig: F(.28), uVig2: F(0), uCon: F(.18), uLift: F(0), uBloom: F(.07), uInkA: F(.85), uInkW: F(1),
-      uTime: F(0), uWet: F(0), uRain: F(0), uInkFar: F(1), uSh: V3(.9, .92, 1.06), uHi: V3(1.03, 1.01, .98),
+      uTime: F(0), uWet: F(0), uRain: F(0), uInkFar: F(1), uInkK: F(1), uSh: V3(.9, .92, 1.06), uHi: V3(1.03, 1.01, .98),
       uInv: F(new THREE.Matrix4()), uVP: F(new THREE.Matrix4()), uCam: V3(0, 0, 0), uSkyA: V3(.5, .6, .7), uSkyB: V3(.2, .3, .5), uSteps: F(16), uLite: F(0), uSea: F(-1e6),
       uFish: F(0), uFishA: F(1), uAsp: F(1), uDof: F(0), uFocus: F(.1), uHeat: F(0),
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
     fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 uTex; uniform float uNear, uFar, uSat, uVig, uVig2; uniform vec3 uInk; varying vec2 vUv;
-    uniform float uCon, uLift, uBloom, uInkA, uInkW, uTime, uWet, uRain, uInkFar, uFish, uFishA, uAsp, uDof, uFocus, uHeat; uniform vec3 uSh, uHi;
+    uniform float uCon, uLift, uBloom, uInkA, uInkW, uTime, uWet, uRain, uInkFar, uInkK, uFish, uFishA, uAsp, uDof, uFocus, uHeat; uniform vec3 uSh, uHi;
     uniform mat4 uInv, uVP; uniform vec3 uCam, uSkyA, uSkyB; uniform float uSteps, uSea, uLite;
     vec2 U;   // coordenada de lectura (deformada por el ojo de pez)
     float iz(vec2 o){ float z = texture2D(tDepth, U + o * uTex).r * 2. - 1.; return ((uFar + uNear) - z * (uFar - uNear)) / (2. * uFar * uNear); }
@@ -134,7 +135,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
         if (a > 0. && wpos(U).y < 5.) { vec2 o = vec2((sin(P.y * .42 + uTime * 6.) + sin(P.y * .17 - uTime * 3.7)) * .8 * a * uHeat, 0.); if (iz(o) < 1. / 45.) U += o * uTex; } }
       vec3 c = texture2D(tDiffuse, U).rgb;
       float w = iz(vec2(0.)), k = uInkW, lap = iz(vec2(k,0.)) + iz(vec2(-k,0.)) + iz(vec2(0.,k)) + iz(vec2(0.,-k)) - 4. * w;
-      float e = smoothstep(.08, .18, -lap / w) * (1. - smoothstep(60. * uInkFar, 260. * uInkFar, 1. / w));
+      float e = smoothstep(.08, .18, -lap / w) * (1. - smoothstep(60. * uInkFar * uInkK, 260. * uInkFar * uInkK, 1. / w));
       if (uDof > 0.) {   // profundidad de campo: desenfoque según lo lejos que esté cada punto del plano enfocado (el coche)
         float cc = clamp(abs(1. - w / uFocus) * 1.4, 0., 1.); e *= 1. - cc;
         if (cc > .02) { vec3 acc = c; float ws = 1.;
@@ -681,7 +682,19 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     if (def._li == null) { def._li = LOOKS.length; LOOKS.push([def.look, { ...LOOKS[b][1], ...def.tune }]); }
     return def._li;
   };
-  function applyLook(c) {
+  // capa del combo (src/combo-city.js) sobre la luz que toque. Con filtro de foto o fuera de la ciudad no se aplica
+  let COMBO = null; const comboCur = cloneLook(K_MORN), partyCur = cloneLook(K_MORN);
+  function withCombo(a) {
+    if (!COMBO?.on || FILT >= 0 || getRace?.()?.on) return a;
+    const o = comboCur, p = partyCur, lit = 1 - COMBO.dark, n = COMBO.neon * lit;
+    Object.assign(p, a, PARTY, { sun: [...PARTY.sun, a.sun[2], a.sun[3], a.sun[4]], night: Math.max(a.night, PARTY.night) });
+    lerpLook(o, a, p, COMBO.sky); o.bow = a.bow || 0; o.flash = a.flash || 0;   // el resto (lluvia, mojado, sol, suelo) sale de a: el agarre no cambia
+    o.win = Math.max(a.win * lit, n); o.lamp = Math.max(a.lamp * lit, n * .9); o.neon = n; o.dark = COMBO.dark;
+    o.bloom = Math.max(o.bloom, a.bloom + n * .12); o.sat = o.sat * (1 - .22 * COMBO.dark); o.lift *= lit;
+    return o;
+  }
+  function applyLook(src) {
+    const c = withCombo(src);
     const u = post.uniforms, k = sky.material.uniforms;
     u.uSat.value = c.sat; u.uVig2.value = c.vig2; u.uCon.value = c.con; u.uLift.value = c.lift;
     u.uBloom.value = c.bloom; u.uInkA.value = c.inkA; u.uInkW.value = c.inkW;
@@ -776,7 +789,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       hemi.intensity = baseHemiI + flash * .55;
       if (flash !== prevFlash) {
         active.flash = flash;
-        if (LIGHTS) LIGHTS(active);
+        if (LIGHTS) LIGHTS(withCombo(active));
       }
     }
   }
@@ -819,6 +832,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     },
   };
 
+  const repaint = () => applyLook(LOOKS[LOOK]?.[1]?.dynamic ? dynCur : LOOKS[LOOK][1]);
   const homeLook = () => { const R = getRace?.(); return R && R.on ? raceLook(R.def) : BASE; };
   const filtLook = () => FILT < 0 ? homeLook() : FILT;
   const resetFilt = () => { FILT = -1; };
@@ -847,6 +861,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     filtName: () => FILT < 0 ? 'NATURAL' : LOOKS[FILT][0], setOut,
     tickSky, cycle,
     setWin: (w, k = null) => { WIN = w; WINK = k; if (k) { k(Math.min(1, winV * 1.15)); w.visible = winV > .03; } },
+    setCombo: c => { COMBO = c; }, repaint,
     setLights: fn => { LIGHTS = fn; },
     getLook: () => LOOK,
     getBase: () => BASE,

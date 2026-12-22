@@ -8,11 +8,12 @@ import * as THREE from 'three';
 // los comparten todos los suelos; los pone render.js
 export const FLOOR = {
   uFlW: { value: new THREE.Vector4() }, uFlSun: { value: new THREE.Vector3(0, 1, 0) },
+  uFlCalm: { value: 0 },   // calma del fondo de la ciudad (§17.6): 0 en los circuitos
   uFlLow: { value: 0 },   // 1 en calidad baja: sin aceite ni destellos
 };
 
 const HEAD = `
-  varying vec3 vFlP; uniform vec4 uFlW; uniform vec3 uFlSun; uniform float uFlLow; vec3 flAdd = vec3(0.);
+  varying vec3 vFlP; uniform vec4 uFlW; uniform vec3 uFlSun; uniform float uFlLow, uFlCalm; vec3 flAdd = vec3(0.);
   float flH(vec2 p){ p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y); }
   float flV(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(flH(i), flH(i + vec2(1., 0.)), f.x), mix(flH(i + vec2(0., 1.)), flH(i + 1.), f.x), f.y); }
 `;
@@ -138,6 +139,11 @@ const SKIN = `
       }
     }
     if (!leaf) k = mix(k, 1., .6 * smoothstep(.5, .75, ch));   // los colores vivos se ensucian menos: suelen ser barras y avisos
+    #ifndef SKIN_HERO
+    // jerarquía: lo que está lejos o por encima de donde se juega pierde color y dibujo, y así destacan barras, rampas, coches y locuras
+    float far = length(p - cameraPosition), calm = play ? 0. : uFlCalm * max(smoothstep(40., 170., far), .6 * smoothstep(12., 30., p.y) * smoothstep(12., 50., far));
+    k = mix(k, 1., min(1., calm * .7)); c = mix(c, vec3(l), min(.85, calm * (.3 + .35 * ch))); c = mix(c, vec3(.60, .64, .72), min(1., calm) * .26);
+    #endif
     c *= k; if (l < .3 && !play) c += (k - .98) * .08; 
     // calima: polvo por todas partes, y arena posada en lo que mira hacia arriba
     if (uFlW.w > .01 && !play) c = mix(c, vec3(.78, .62, .44) * (.55 + .5 * l), uFlW.w * (top ? .2 + .5 * step(.5, flV(b4 * .35 + 7.)) * mid : .2));
@@ -145,7 +151,9 @@ const SKIN = `
   }
   #endif`;
 // world: copias quietas (el horizonte). Las demás copias (gente, banderas, pájaros) se quedan lisas: se mueven
-export function skinMat(m, { world = false } = {}) {
+// hero: lo que se mueve (bicho, grúas, tren): no se calma, tiene que verse de lejos
+export function skinMat(m, { world = false, hero = false } = {}) {
+  if (hero) m.defines = { ...m.defines, SKIN_HERO: '' };
   if (world) m.defines = { ...m.defines, SKIN_WORLD: '' };
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (s, r) => {
@@ -166,14 +174,15 @@ export function skinMat(m, { world = false } = {}) {
 }
 // lo que ya está montado en un mapa (adornos fusionados y conjuntos móviles). Los coches (userData.car), lo instanciado (se mueve por copias) y los grupos de skip se quedan lisos
 export function skinAll(root, skip = []) {
-  const done = new Map(), plainKey = THREE.Material.prototype.customProgramCacheKey;
-  const visit = o => {
+  const done = [new Map(), new Map()], plainKey = THREE.Material.prototype.customProgramCacheKey;
+  const visit = (o, hero) => {
     if (skip.includes(o) || o.userData.car) return;
+    hero ||= o !== root && !!o.userData.dyn && !o.userData.still;
     const m = o.material;
     if (o.isMesh && !o.isInstancedMesh && m.isMeshToonMaterial && m.vertexColors && !m.map && !m.transparent && m.customProgramCacheKey === plainKey && m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile) {
-      let s = done.get(m); if (!s) done.set(m, s = skinMat(m.clone())); o.material = s;
+      let s = done[+hero].get(m); if (!s) done[+hero].set(m, s = skinMat(m.clone(), { hero })); o.material = s;
     }
-    for (const c of o.children) visit(c);
+    for (const c of o.children) visit(c, hero);
   };
-  visit(root);
+  visit(root, false);
 }

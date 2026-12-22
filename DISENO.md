@@ -359,6 +359,20 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 - **Los avisos** van aparte, en una cinta pequeña arriba. El rojo es peligro o fallo; el récord, dorado.
 - Solo se anima `transform`, `scale`, `rotate`, `translate` y `opacity`, y con movimiento reducido no hay golpes.
 
+### 17.6 Jerarquía y ciudad que reacciona ([src/combo-city.js](src/combo-city.js))
+
+1. **Lo que se juega destaca; lo demás se calma.** En la ciudad y el aeropuerto, los edificios, árboles y mobiliario pierden color, dibujo y contraste con la distancia (de 40 a 170 m) y por encima de unos 12 m, donde ya no se hace wallride. Lo hace `uFlCalm` en `skinMat` (`src/floor.js`), y la tinta de lo lejano se apaga antes. **Quedan vivos** las barras y rampas amarillas, los coches y todo lo que se mueve (`userData.dyn`: el bicho, las grúas, el monorraíl). Lo gigante que esté quieto y deba verse de lejos usa `hero`. Los circuitos no se calman: su color ya está ajustado a mano.
+2. **El combo despierta la ciudad**, por escalones, para que cada uno sea un logro:
+
+   | Combo | Qué pasa |
+   |---|---|
+   | ×3 | Se encienden las primeras ventanas y vuelve algo de color al fondo |
+   | ×5 | Neones, farolas y pantallas, también de día |
+   | ×10 | Cielo magenta, todo el color y la música a tope |
+
+   Al cobrarlo aguanta un momento y se va despacio. Al perderlo, desde ×3, hay **un solo apagón** corto: nada de parpadeos. Con «reducir movimiento» no hay apagón y los cambios son más lentos; en calidad baja el cielo cambia menos.
+3. Es una capa sobre la luz de cualquier hora y clima (`withCombo` en `src/render.js`). **Nunca toca lluvia ni suelo mojado**, porque de ellos depende el agarre. No sale en carrera, en la repetición ni con un filtro de foto; en el modo foto se queda como estaba al parar.
+
 ## 18. Circuitos: premiar el truco, no castigar el error
 
 Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta es para hacer trucos y combos, y equivocarse casi no cuesta nada.** No hay puntos ni clasificaciones de trucos: el truco da **velocidad** y **acceso a atajos**.

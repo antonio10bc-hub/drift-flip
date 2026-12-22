@@ -3,7 +3,8 @@ import { stage, loaded, loadGlobe } from './loading.js';   // el primero: pantal
 import { t } from './i18n.js';
 import { JOY } from './mobile.js';
 import * as THREE from 'three';
-import { floorMat, skinAll } from './floor.js';
+import { floorMat, skinAll, FLOOR } from './floor.js';
+import { createComboCity } from './combo-city.js';
 import { makeStego } from './beasts.js';
 import { seaMat, seaLife, setShore, shoreTex } from './sea.js';
 import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, accentOf, bodySet, CLASES, CLS_TAG } from './car.js';
@@ -676,10 +677,14 @@ const poolSync = () => { const m = new THREE.Matrix4(); LAMPS.forEach((o, i) => 
 poolSync();
 const poolStep = () => { if (pools.visible && LAMPS.some(o => o._pb !== o.broken)) poolSync(); };   // farola rota = sin charco
 let LIGHT_C = null, POP_ON = false, CITYFX = null, CDET = null, DRONES = null; const _tint = new THREE.Color();   // último estilo de luces (para repintar al cambiar los faros en el taller)
+const CCITY = createComboCity({ onStep: k => AU.sfx('cityUp', k), onBlackout: () => AU.sfx('cityOff') }); RND.setCombo(CCITY);   // la ciudad reacciona al combo
 let _booted = false, _envT = performance.now() / 1000, _prevFlash = 0, _thunderT = 0;
 envTick = () => {
   const now = performance.now() / 1000, dt = Math.min(.05, Math.max(0, now - _envT)); _envT = now;
   const allowCycle = _booted && !SEL.on && !RACE.on && !isRP() && !PHOTO?.ph && garageEl.hidden && !GR.on && mapEl.hidden && setEl.hidden;
+  const inCity = _booted && !SEL.on && !RACE.on; FLOOR.uFlCalm.value = inCity || !_booted ? CCITY.calm() : 0; post.uniforms.uInkK.value = inCity ? .72 : 1;
+  if (!inCity || isRP()) { if (CCITY.on) { CCITY.reset(); RND.repaint(); } }
+  else if (running && !PHOTO?.ph && garageEl.hidden && mapEl.hidden && setEl.hidden && CCITY.tick(dt, S.combo ? S.combo.mult : 0, RND.quality.level > 1 ? .6 : 1)) RND.repaint();
   RND.tickSky(dt, now, allowCycle);
   const fl = RND.cycle?.flash || 0;
   if (fl > .45 && _prevFlash <= .45 && _thunderT <= 0) _thunderT = .55 + Math.random() * .9;
@@ -723,11 +728,12 @@ const applyLights = c => {
   poolM.opacity = .42 * c.lamp; pools.visible = c.lamp > 0; if (pools.visible) poolSync();
   const night = c.night != null ? clamp(c.night, 0, 1) : (c.win ? 1 : 0);
   const nightAmt = clamp(Math.max(night, c.lamp || 0, h / 2), 0, 1);
+  const lit = Math.max(night * (1 - (c.dark || 0)), c.neon || 0);   // pantallas y ventanas: de noche o con combo; el apagón las corta
   TRAFFIC.setNight(nightAmt);
-  if (CITYFX) CITYFX.setNight(nightAmt, night);
+  if (CITYFX) CITYFX.setNight(nightAmt, lit);
   DRONES?.setNight(night);
-  HORIZON_CITY.setNight(night, c); AIR?.O?.setNight(night);
-  VISTAS.setNight(night, c);
+  HORIZON_CITY.setNight(lit, c); AIR?.O?.setNight(lit);
+  VISTAS.setNight(lit, c);
   // niebla atmosférica ampliada para el skyline exterior y montañas (sin tocar NIEBLA ESPESA ni carreras)
   if (!_booted || (!RACE.on && !PHOTO?.fly && !SEL.on)) {
     const fogA = clamp(c.fogAmt || 0, 0, 1);
@@ -1211,6 +1217,7 @@ function bankCombo() {
   const hs = total >= 3000 ? .15 : total >= 1000 ? .1 : total >= 400 ? .06 : 0;   // hitstop: congela un instante al cobrar trucos grandes
   if (hs) { hitstop = hs; camera.fov -= hs * 40; S.trauma = Math.min(1, S.trauma + hs * 3); }
   const rec = total > BEST.combo && total >= 500; if (total > BEST.combo) BEST.combo = total; saveBest();
+  if (!RACE.on) CCITY.bank();
   HFX.bank(total, c.mult, rec, RACE.on && total >= 120); AU.sfx('bank', total, rec);
   CITYFX?.onBank(total, c.mult);
   if (!RACE.on) DRONES?.onBank(total, c.mult);   // combo grande: tus puntos en el cielo de Hongyadong
@@ -1223,7 +1230,7 @@ function raceTurbo(total) {
   const k = clamp(total / 120, 1.5, 5); S.vx += fx * k; S.vz += fz * k; S.boost = Math.max(S.boost, .3 + total / 1500);
   for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; spawn(i % 2 ? 0xffffff : 0xffe070, V(S.x, S.y + .5, S.z), V(Math.cos(a) * 9 - fx * 5, rnd(1, 3), Math.sin(a) * 9 - fz * 5), .25, .3, { basic: true }); }
 }
-function loseCombo() { if (S.combo && !RACE.done) { HFX.lose(S.combo.pts * S.combo.mult); AU.sfx('lose'); } S.combo = null; }
+function loseCombo() { if (S.combo && !RACE.done) { HFX.lose(S.combo.pts * S.combo.mult); AU.sfx('lose'); if (!RACE.on) CCITY.lose(); } S.combo = null; }
 
 // muro: cajas altas, barras y los laterales/traseras de rampas (por delante sí se puede subir)
 // rozar el costado de una rampa o de una barra yendo casi paralelo no es un choque: el coche se desliza a lo largo y sale un poco hacia fuera
@@ -3541,7 +3548,7 @@ let shown = 0; last = performance.now();
 requestAnimationFrame(frame);
 import('./touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { SEALIFE, RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {
