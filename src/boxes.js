@@ -116,8 +116,8 @@ function lodRange(r, scene, camera) {
   const g = this.geometry, u = g.userData; let min = minSize(this, this.boundingSphere || g.boundingSphere, camera);
   if (!min) { g.setDrawRange(0, Infinity); return; }
   min /= this.userData.k || 1;
-  if (u.hull && min > .14) { g.setDrawRange(0, 0); return; }   // el contorno (4,5 cm) ya no llega ni a un cuarto de píxel
-  g.setDrawRange(0, u.ends[firstBelow(u.sizes, u.hull ? min + .09 : min)]);
+  if (u.hull && min > .14) { g.setDrawRange(0, -1); return; }   // el contorno (4,5 cm) ya no llega ni a un cuarto de píxel
+  g.setDrawRange(0, u.ends[firstBelow(u.sizes, u.hull ? min + .09 : min)] || -1);   // -1: nada que dibujar, ni la llamada (con 0 se hacía igual)
 }
 // geo: boxGeo(list) · hull: es un lote de contornos · cell: lado de la zona en metros
 export function boxMeshes(geo, list, mat, { hull = false, cell = 120, layers = false, lod = true } = {}) {

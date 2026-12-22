@@ -1361,7 +1361,7 @@ function grabRail(r, t, q, axle, yb) {
     S.trick = null; S.vflip = null; S.grounded = false; S.vy = 0; S.x = q.x - Fx * axle; S.z = q.z - Fz * axle; S.y = yb; S.drifting = false;
     const GN = axle > 0 ? (slide ? 'NOSESLIDE' : 'NOSEGRIND') : axle < 0 ? (slide ? 'TAILSLIDE' : '5-0 GRIND') : (slide ? 'BOARDSLIDE' : 'GRIND');
     addCombo(GN, axle ? 200 : 150); S.cat = false;
-    if (r.boss) { pop('¡ENCIMA DEL JEFE!', '#ff1f3d'); addCombo('JEFE', 400); } else if (r.sky) { pop('BARRA INFINITA', '#fff'); AU.sfx('sky'); } else if (r.label) { pop(r.label, '#fff'); addCombo(r.comboName, r.comboPts); }
+    if (r.boss) { pop('¡ENCIMA DEL JEFE!', '#ff1f3d'); addCombo('JEFE', 400); } else if (r.sky) { pop(r.label || 'BARRA INFINITA', '#fff'); AU.sfx('sky'); } else if (r.label) { pop(r.label, '#fff'); addCombo(r.comboName, r.comboPts); }
     S.compV += 2; S.trauma = Math.min(1, S.trauma + .15);
     AU.sfx('grindOn', railMat(r), axle);
   }
@@ -2288,7 +2288,7 @@ function drawMini() {
   }
   const OUT = '#fff';
   for (const L of EX.letters) if (!EX.got.has(L.i)) { const [a, b] = P(L.x, L.z); if (inV(a, b, 4)) { x.fillStyle = RED; x.fillRect(a - 3, b - 3, 6, 6); x.strokeStyle = OUT; x.lineWidth = 1.5; x.strokeRect(a - 3, b - 3, 6, 6); } }
-  for (const [X, Z, c] of [...LOC.markers(), AIR.J.marker(), ...AIR.Q.markers(), ...AIR.C.markers()]) { const [a, b] = P(X, Z); if (inV(a, b)) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = OUT; x.lineWidth = 1.5; x.stroke(); } }
+  for (const [X, Z, c] of [...LOC.markers(), AIR.J.marker(), AIR.H.marker(), ...AIR.Q.markers(), ...AIR.C.markers()]) { const [a, b] = P(X, Z); if (inV(a, b)) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = OUT; x.lineWidth = 1.5; x.stroke(); } }
   x.beginPath(); x.moveTo(o, o - 8); x.lineTo(o + 5.5, o + 5); x.lineTo(o, o + 2); x.lineTo(o - 5.5, o + 5); x.closePath();
   x.fillStyle = '#fff'; x.fill(); x.strokeStyle = INK; x.lineWidth = 2; x.stroke();
   const z = cur ? cur.zone : areaOf(S.x, S.z);
@@ -3081,6 +3081,7 @@ function airSigns(A) {
   AIR.C = AIR.mod.makeConvoys({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, sfx: (...a) => AU.sfx(...a), anchors: A.anchors, S: () => S });
   AIR.Y = AIR.mod.makeYardLife({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, sfx: (...a) => AU.sfx(...a), S: () => S });
   AIR.B = AIR.mod.makeBarrioLife({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, sfx: (...a) => AU.sfx(...a), S: () => S });
+  AIR.H = AIR.mod.makeStories({ world: airGroup, part, glow, BOX, bake, railPath, rails, drawPoly, mat, RAIL, HULL, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), S: () => S });
   AIR.O = AIR.mod.makeAround({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, S: () => S });
   if (LIGHT_C) AIR.O.setNight(LIGHT_C.night ?? (LIGHT_C.win ? 1 : 0));
   const zones = ['nudo', ...AIR_ZONES, ...LINK_ZONES], r0 = city.r.length;

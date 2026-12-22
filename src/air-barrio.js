@@ -226,7 +226,7 @@ export function makeBarrioLife(H) {
   return {
     J, cars,
     update(dt, live) {
-      const s = S(); J.t += dt; J.honk -= dt; J.hype = live && s && (s.grind || (s.combo && s.combo.n > 1)) ? 1.5 : Math.max(0, J.hype - dt);
+      const s = S(); J.t += dt; J.honk -= dt; J.hype = live && s && (s.grind || (s.combo && s.combo.items.length > 0)) ? 1.5 : Math.max(0, J.hype - dt);
       for (const c of cars) {
         let gap = 1e9; const fx = Math.sin(c.o.yaw), fz = Math.cos(c.o.yaw), see = (x, z, m) => { const dx = x - c.o.x, dz = z - c.o.z, u = dx * fx + dz * fz; if (u > 0 && u < 30 && Math.abs(dx * fz - dz * fx) < 2.8) gap = Math.min(gap, u - c.len / 2 - m); };
         if (live && s && s.y < 2) { see(s.x, s.z, 2.6); if (gap < 4 && J.honk <= 0) { J.honk = 5; sfx('horn', c.o.x, 2, c.o.z); } } for (const o of cars) if (o !== c && o.route === c.route) see(o.o.x, o.o.z, o.len / 2);

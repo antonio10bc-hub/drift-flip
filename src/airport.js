@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { AIR_DZ, CELL, IN, LINK_Z1 } from './city.js';
 import { Batch, makeBrkApi, makeMoverRail } from './map-kit.js';
 import { buildZones } from './air-zones.js';
+import { buildStories } from './air-stories.js';
 import { LIT } from './air-around.js';
 import { buildLink } from './city-link.js';
 import { BARRIO_CIRCUITS, BARRIO_SPURS, barrioOf } from './air-barrio.js';
@@ -716,7 +717,8 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   // EL NUDO (src/city-link.js): se construye con este mismo kit, ya en coordenadas del mundo, y va en los mismos lotes
   buildLink({ B, seedAt, setT, W, WY, solid, deco, paint, ramp, qp, rail, platform, suitcases, cart, stanchions, palm, drums, pallets, cone, arrow, screen, car, taxi, bus, brk, boxes, surfs, rails, pieces, anchors });
   buildTower({ B, setT, solid, deco, paint, arrow, rail, rails, boxes, anchors });
-  buildZones({ B, BR, list, cones, seedAt, setT, W, solid, deco, palm, suitcases, stanchions, cone, drums, pallets, cart, brk, boxes, surfs, rails, pieces }, LIT, AIR_DZ);
+  const tools = buildZones({ B, BR, list, cones, seedAt, setT, W, solid, deco, palm, suitcases, stanchions, cone, drums, pallets, cart, brk, boxes, surfs, rails, pieces }, LIT, AIR_DZ);
+  buildStories({ B, setT, seedAt, solid, deco, arrow, rail, rails, railPath, brk, suitcases, stanchions, cone, drums, pallets, cart, anchors }, tools);
   buildAround({ B, seedAt });
   buildGround({ B, BR, seedAt, list, boxes, surfs, rails });
   fixRamps(surfs, B, AIR_RAMPS);   // salidas corregidas a mano (src/flow-fixes.js)
@@ -820,6 +822,7 @@ import { buildYards } from './air-yards.js';
 import { buildAround } from './air-around.js';
 import { buildGround } from './air-ground.js';
 export { makeAround } from './air-around.js';
+export { makeStories } from './air-stories.js';
 export { makeYardLife } from './air-yards.js';
 export { makeConvoys } from './air-convoys.js';
 export { makeSquadron } from './air-tower.js';

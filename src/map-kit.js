@@ -35,12 +35,22 @@ export class Batch {
 }
 
 // ---------- decorado rompible en bloque con subida parcial a GPU (addUpdateRange) ----------
+const FAR_BRK = 220;
 export function makeBrkApi(BR, list, M, world) {
   BR.settle(); const geos = [Batch.geo(BR.b), Batch.geo(BR.h, false), Batch.geo(BR.g)];
   [M.toon, M.hull, M.lamp].forEach((m, i) => {
-    const o = new THREE.Mesh(geos[i], m);
-    o.frustumCulled = false;
-    world.add(o);
+    // por zonas de 300 m que comparten vértices: se recortan con la cámara y, a más de FAR_BRK m, no se dibujan (son bancos, conos, macetas: no se verían)
+    const src = geos[i].index.array, zones = new Map(), box = new THREE.Vector3();
+    for (const e of list) { if (e.en[i] <= e.st[i]) continue; const k = Math.floor(e.x / 300) + ',' + Math.floor(e.z / 300); let Z = zones.get(k); if (!Z) zones.set(k, Z = []); Z.push(e); }
+    for (const L of zones.values()) {
+      const idx = new Uint32Array(L.reduce((n, e) => n + (e.en[i] - e.st[i]) * 36, 0)), g = new THREE.BufferGeometry(); let q = 0;
+      for (const e of L) { idx.set(src.subarray(e.st[i] * 36, e.en[i] * 36), q); q += (e.en[i] - e.st[i]) * 36; }
+      for (const k in geos[i].attributes) g.setAttribute(k, geos[i].attributes[k]);
+      g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingSphere = new THREE.Box3().setFromPoints(L.flatMap(e => [new THREE.Vector3(e.x - 6, 0, e.z - 6), new THREE.Vector3(e.x + 6, 9, e.z + 6)])).getBoundingSphere(new THREE.Sphere());
+      const o = new THREE.Mesh(g, m), s = g.boundingSphere;
+      o.onBeforeRender = (r, sc, cam) => g.setDrawRange(0, cam.isPerspectiveCamera && box.setFromMatrixPosition(cam.matrixWorld).distanceTo(s.center) - s.radius > FAR_BRK ? -1 : Infinity);   // -1: ni siquiera cuenta como llamada de dibujo
+      world.add(o);
+    }
   });
   const orig = geos.map(g => g.attributes.position.array.slice());
   // romper/reponer: solo se sube a la GPU el tramo de vértices de ese objeto (no el lote entero)

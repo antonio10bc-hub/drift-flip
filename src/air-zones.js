@@ -16,11 +16,12 @@ export function buildZones(K, lit, dz) {
   const flat = (w, d, c, x, z, y = .08) => deco(w, .02, d, c, m * x, y, z, 0, false), glow = (w, h, d, c, x, y, z) => deco(w, h, d, c, m * x, y, z, 0, false, true);
   const gente = (x, z, n = 1, y = 0, r = 1.8) => { for (let k = 0; k < n; k++) { const [X, Z] = W(m * x + rnd(-r, r) * (n > 1), z + rnd(-r, r) * (n > 1)); PEOPLE.push([X, Z, rnd(0, 6.28), y]); } };
   // ¿está libre el rectángulo? (en coordenadas de la celda) mira cajas, rampas con su frenada y barras; los trastos rompibles se quitan
-  const libre = (x, z, w, d, pad = .6, h = 6) => {   // lo que pasa a más de 5 m por encima (tren, cubierta, tirolinas) no estorba
+  const libre = (x, z, w, d, pad = .6, h = 6, seco = false) => {   // seco: solo mira, sin avisar ni quitar trastos.   // lo que pasa a más de 5 m por encima (tren, cubierta, tirolinas) no estorba
     const [cx, cz] = W(m * x, z), [ax, az] = W(m * x + w / 2, z + d / 2), hw = Math.abs(ax - cx) + pad, hd = Math.abs(az - cz) + pad;
-    if (boxes.some(b => !((b.y0 || 0) > h + 5) && Math.abs(b.x - cx) < b.hw + hw - .4 && Math.abs(b.z - cz) < b.hd + hd - .4 && (why('caja', b.x, b.z, b.hw, b.hd, b.h, b.y0), true))) return false;
-    for (const q of surfs) { if (Math.hypot(q.x - cx, q.z - cz) > 110 || q.b > 8) continue; for (let u = -2; u <= (q.end || q.L) + 1; u += 1) for (const v of [-q.w / 2, 0, q.w / 2]) if ((q.b || 0) + (q.H || 0) * Math.max(0, u) / q.L < h + 5 && Math.abs(q.x + q.s * u + q.c * v - cx) < hw && Math.abs(q.z + q.c * u - q.s * v - cz) < hd) return why('rampa', q.x, q.z, q.b, q.H), false; }
-    for (const r of rails) { if (r.maxx < cx - hw - 2 || r.minx > cx + hw + 2 || r.maxz < cz - hd - 2 || r.minz > cz + hd + 2) continue; for (const g of r.segs) for (let t = 0; t <= g.len; t += 1) if ((g.ah ?? 0) < h + 5 && Math.abs(g.ax + g.dx * t - cx) < hw + 1.2 && Math.abs(g.az + g.dz * t - cz) < hd + 1.2) return why('barra', g.ax, g.az, g.ah), false; }
+    if (boxes.some(b => !((b.y0 || 0) > h + 5) && Math.abs(b.x - cx) < b.hw + hw - .4 && Math.abs(b.z - cz) < b.hd + hd - .4 && (seco || why('caja', b.x, b.z, b.hw, b.hd, b.h, b.y0), true))) return false;
+    for (const q of surfs) { if (Math.hypot(q.x - cx, q.z - cz) > 110 || q.b > 8) continue; for (let u = -2; u <= (q.end || q.L) + 1; u += 1) for (const v of [-q.w / 2, 0, q.w / 2]) if ((q.b || 0) + (q.H || 0) * Math.max(0, u) / q.L < h + 5 && Math.abs(q.x + q.s * u + q.c * v - cx) < hw && Math.abs(q.z + q.c * u - q.s * v - cz) < hd) return seco || why('rampa', q.x, q.z, q.b, q.H), false; }
+    for (const r of rails) { if (r.maxx < cx - hw - 2 || r.minx > cx + hw + 2 || r.maxz < cz - hd - 2 || r.minz > cz + hd + 2) continue; for (const g of r.segs) for (let t = 0; t <= g.len; t += 1) if ((g.ah ?? 0) < h + 5 && Math.abs(g.ax + g.dx * t - cx) < hw + 1.2 && Math.abs(g.az + g.dz * t - cz) < hd + 1.2) return seco || why('barra', g.ax, g.az, g.ah), false; }
+    if (seco) return true;
     for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; if (Math.abs(o.x - cx) > hw + o.r || Math.abs(o.z - cz) > hd + o.r) continue; [BR.b, BR.h, BR.g].forEach((L, k) => { for (let j = o.st[k]; j < o.en[k]; j++) { L[j][0] = L[j][1] = L[j][2] = 0; } }); list.splice(i, 1); }
     for (let i = cones.length - 1; i >= 0; i--) if (Math.abs(cones[i][0] - cx) < hw + 1 && Math.abs(cones[i][1] - cz) < hd + 1) cones.splice(i, 1);
     return true;
@@ -178,5 +179,6 @@ export function buildZones(K, lit, dz) {
     flat(9, 9, c, M[0] + 6, M[1] - 1, .082); flat(6, 6, c2, M[0] + 6, M[1] - 1, .084);
   }));
   setT(0, 0, 0, 1);
+  return { libre, sign, face, pick, rnd };   // herramientas para las escenas (src/air-stories.js)
 }
 const LIMA = 0x8aff7a, WOOD = 0x9a6a42;
