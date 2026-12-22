@@ -1,5 +1,5 @@
 // Drift Flip: CIRCUITOS. Motor común de los circuitos del mundo (src/circuits.js): trazado cerrado por esquinas redondeadas con
-// alturas, huecos sobre el agua o el vacío, asfalto, pianos, meta, elementos de juego a lo largo de la pista y 4 rivales IA.
+// alturas, huecos sobre el agua o el vacío, asfalto, pianos, meta, elementos de juego a lo largo de la pista y 9 rivales IA.
 // Cada circuito es una escena aparte del mapa abierto: game.js intercambia cajas/rampas/barras al entrar y salir.
 import * as THREE from 'three';
 import { boxGeo, boxMeshes, settle } from './boxes.js';
@@ -175,7 +175,7 @@ export function buildRace(def, TR, H) {
     for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(12, 2.25), signM); m.position.set(0, 1.7, s * .42); if (s < 0) m.rotation.y = Math.PI; g.add(m); }
     part(g, 12.3, 2.5, .6, 0x0f0f1b, 0, 1.7, 0, false);
     R.spawnAt = (back, off) => { const q = CL[((TR.startS - back) % N + N) % N], [qx, qz] = lat(q); return { x: q.x + qx * off, z: q.z + qz * off, yaw: q.h, y: q.y + 1 }; };
-    R.spawn = R.spawnAt(34, -3);
+    R.spawn = R.spawnAt(gridBack(RIVALS.length), gridSide(RIVALS.length));   // el jugador sale el último
   }
 
   // ---- ayudantes para colocar elementos a lo largo de la pista (s en metros desde el nodo 0, off lateral +izquierda) ----
@@ -642,13 +642,27 @@ export function buildRace(def, TR, H) {
 // cada rival tiene su carácter: CHISPA toma todos los saltos y siempre hace truco, NEÓN grinda todas las barras,
 // BRASA te busca para empujarte y MENTA lleva la línea limpia (solo lo obligatorio y poco más)
 // nombres de los rivales en cada copa de clase (mismo carácter que en la libre: salta, grinda, agresivo y limpio)
-const CUP_NAMES = { truck: ['BULLDOZER', 'DIÉSEL', 'TRONCO', 'BARRO'], clasico: ['GOMINA', 'CROMO', 'LA ABUELA', 'DOMINGO'], rarezas: ['TURBOBÚS', 'SALCHICHA', 'ORUGA', 'MANGUERA'] };
+const CUP_NAMES = {
+  truck: ['BULLDOZER', 'DIÉSEL', 'TRONCO', 'BARRO', 'MARTILLO', 'EL OSO', 'GASOIL', 'ARMARIO', 'YUNQUE'],
+  clasico: ['GOMINA', 'CROMO', 'LA ABUELA', 'DOMINGO', 'GUATEQUE', 'PATILLAS', 'TUPÉ', 'BETÚN', 'EL VERMÚ'],
+  rarezas: ['TURBOBÚS', 'SALCHICHA', 'ORUGA', 'MANGUERA', 'CHURRERO', 'PEPINILLO', 'TOSTADORA', 'BIGOTES', 'PATATA'],
+};
 const RIVALS = [
   { name: 'CHISPA', col: '#ff8a30', lane: -1.5, vmax: 42.5, take: 'kick' },
   { name: 'NEÓN', col: '#8ad8f0', lane: 1.5, vmax: 43.5, take: 'rail' },
   { name: 'BRASA', col: '#d83a4a', lane: 4, vmax: 42, aggr: true },
   { name: 'MENTA', col: '#5ad06a', lane: 0, vmax: 44, clean: true },
+  // el pelotón: cada uno por su carril y con ritmos escalonados, para que la fila se estire y haya siempre alguien a quien pasar
+  { name: 'RAYO', col: '#f2c230', lane: 3, vmax: 43, take: 'rail' },
+  { name: 'CICLÓN', col: '#b06ae8', lane: -4, vmax: 42.5, take: 'kick' },
+  { name: 'COBRA', col: '#4a7af0', lane: 5, vmax: 41.5 },
+  { name: 'TITÁN', col: '#f4f4e8', lane: -3, vmax: 41, clean: true },
+  { name: 'PÍXEL', col: '#f078c0', lane: 2.2, vmax: 40.5 },
 ];
+export const N_RIVALS = RIVALS.length;
+// parrilla en zigzag, dos columnas: puesto i (0 = primero) a gridBack metros por detrás de la meta y gridSide de lado. Los 10 caben en los 50 m
+// sin elementos que hay antes de la meta (mark, en buildRace); el jugador ocupa el último puesto
+const gridBack = i => Math.round(7 + i * 4.5), gridSide = i => i % 2 ? -3 : 3;
 // medallas (DISENO.md §18.12): el oro de cada circuito (def.gold) se mide con el piloto automático (?autotest): hay que ganarle un 7 %,
 // o sea, usar turbo, trucos o el atajo. Plata y bronce, un 8 % y un 20 % más que el oro. Sin def.gold, se estima por el trazado
 export function medalTimes(TR, laps = 3) {
@@ -717,12 +731,13 @@ export function makeRivals(R, H) {
   });
   const at = (r, s) => { const rt = r.route, n = rt.length, f = ((s % rt.L) + rt.L) % rt.L, i = Math.min(n - 1, Math.floor(f / rt.L * n)), a = rt[i], b = rt[(i + 1) % n], t = clamp(f / rt.L * n - i, 0, 1); return { a, b, t, i }; };
   function place(r) { const { a, b, t } = at(r, r.s); r.x = a.x + (b.x - a.x) * t; r.z = a.z + (b.z - a.z) * t; r.y = groundH(r.x, r.z, R.cl[TR.near(r.x, r.z)].y + 2); r.yaw = a.h; r.air = r.rail = false; r.vy = r.gvy = 0; r.trick = null; r.off = r.offV = 0; r.drift = 0; }
-  // parrilla: cada rival a `back` metros por detrás de la meta, en su carril
+  // parrilla: cada rival en su puesto; al arrancar pasa poco a poco de su columna (g0) a su carril
   function grid() {
     list.forEach((r, i) => {
-      const back = Math.round(7 + i * 6.5), q = R.cl[((TR.startS - back) % TR.N + TR.N) % TR.N], rt = r.route;
+      const back = gridBack(i), q = R.cl[((TR.startS - back) % TR.N + TR.N) % TR.N], rt = r.route;
       let bi = 0, bd = 1e18; for (let j = 0; j < rt.length; j++) { const d = (rt[j].x - q.x) ** 2 + (rt[j].z - q.z) ** 2; if (d < bd) { bd = d; bi = j; } }
-      r.s = r.s0 = rt[bi].s; r.p0 = -back; r.v = 0; r.boost = 0; r.leap = null; r.lpTry = null; place(r); show(r);
+      r.s = r.s0 = rt[bi].s; r.p0 = -back; r.v = 0; r.boost = 0; r.leap = null; r.lpTry = null; place(r);
+      const [lx, lz] = lat(q); r.g0 = r.off = clamp(gridSide(i) - (r.x - q.x) * lx - (r.z - q.z) * lz, -4.5, 4.5); r.x += lx * r.off; r.z += lz * r.off; show(r);
     });
     R.leapCtl?.reset();
   }
@@ -735,6 +750,7 @@ export function makeRivals(R, H) {
   function update(dt, me) {
     for (const r of list) {
       if (R.leapCtl && R.leapCtl.rival(r, dt, me)) continue;   // salto de fe (src/leap.js): mientras dura, lo mueve él
+      const fx = !me || Math.hypot(me.x - r.x, me.z - r.z) < 110;   // lejos no suelta partículas: con 9 rivales llenarían el cupo
       const rt = r.route; r.cd = Math.max(0, r.cd - dt); r.boost = Math.max(0, (r.boost || 0) - dt);
       let { a, b, t, i } = at(r, r.s);
       // goma elástica suave: el que va detrás del jugador aprieta (hasta +13 %), el que va delante afloja (hasta −7 %); así la escalera siempre está viva
@@ -743,7 +759,7 @@ export function makeRivals(R, H) {
       r.v += clamp(vt - r.v, -30 * dt, (r.boost > 0 ? 22 : r.rail && r.v > 33 ? 4 : 13) * dt);
       r.s += r.v * dt; ({ a, b, t, i } = at(r, r.s));
       const nx = a.x + (b.x - a.x) * t, nz = a.z + (b.z - a.z) * t, lx = -a.dz, lz = a.dx;
-      let offT = 0;   // BRASA: si vas a su lado, se te echa encima
+      const run = r.s - r.s0; let offT = run < 60 ? r.g0 * (1 - smooth(clamp(run / 60, 0, 1))) : 0;   // BRASA: si vas a su lado, se te echa encima
       r.aggCd = Math.max(0, (r.aggCd || 0) - dt);   // a ratos: 1,5 s echándose encima y luego 5 s de respiro (si no, te encajona contra una rampa)
       if (r.def.aggr && me && me.on && !a.f && !r.rail && !r.air) {
         const dx = me.x - r.x, dz = me.z - r.z, al = dx * a.dx + dz * a.dz, la = dx * lx + dz * lz, near = Math.abs(al) < 7 && Math.abs(la) < 8;
@@ -762,7 +778,7 @@ export function makeRivals(R, H) {
       if (a.rail) {
         const q = railAt(a.rail, a.t + (b.rail === a.rail ? (b.t - a.t) * t : 0)), yb = q.h - .25;
         if (!r.rail && ((r.y > yb - 1.1 && r.y < yb + .8 && r.vy <= 1) || (!r.air && Math.abs(yb - gh) < .6))) { r.rail = true; r.air = false; r.trick = null; sfx('grindOn', r); }
-        if (r.rail) { r.vy = (yb - r.y) / dt; r.y = yb; if (Math.random() < .8) spawn(Math.random() < .5 ? 0xffe070 : 0xffffff, new THREE.Vector3(r.x, r.y + .35, r.z), new THREE.Vector3(-a.dx * 8 + rnd(-3, 3), rnd(1, 5), -a.dz * 8 + rnd(-3, 3)), .3, .13, { g: 22, basic: true }); }
+        if (r.rail) { r.vy = (yb - r.y) / dt; r.y = yb; if (fx && Math.random() < .8) spawn(Math.random() < .5 ? 0xffe070 : 0xffffff, new THREE.Vector3(r.x, r.y + .35, r.z), new THREE.Vector3(-a.dx * 8 + rnd(-3, 3), rnd(1, 5), -a.dz * 8 + rnd(-3, 3)), .3, .13, { g: 22, basic: true }); }
       } else if (r.rail) { r.rail = false; r.air = true; r.vy = 3.5 + Math.max(0, r.vy); startTrick(r, gh); }
       if (!r.rail) {
         if (!r.air) {
@@ -788,8 +804,8 @@ export function makeRivals(R, H) {
       if (r.trick) { const T = r.trick; T.t += dt; const p = clamp(T.t / T.dur, 0, 1), e = (1 - (1 - p) ** 2.2) * TAU; tr = (T.roll || 0) * e; tp = (T.pitch || 0) * e; ty = (T.yaw || 0) * e; }
       C.tilt.rotation.set(tp, ty, tr + (r.rail ? .06 : 0));
       for (const w of C.wheels) { w.sp.rotation.x += r.v * dt / .36; if (w.front) w.piv.rotation.y = clamp(-r.drift * 1.4 + a.k * 8, -.5, .5); }
-      if (r.boost > 0) { const c = Math.cos(r.yaw), s = Math.sin(r.yaw); for (const k of [1, -1]) spawn(Math.random() < .4 ? 0xffffff : r.colN, new THREE.Vector3(r.x + k * .45 * c - 2.3 * s, r.y + .45, r.z - k * .45 * s - 2.3 * c), new THREE.Vector3(-s * 10 + rnd(-1, 1), rnd(0, 1.5), -c * 10 + rnd(-1, 1)), .18, rnd(.25, .45), { basic: true }); }   // llama de turbo de su color
-      if (Math.abs(r.drift) > .22 && Math.random() < .7) for (const k of [1, -1]) { const c = Math.cos(r.yaw), s = Math.sin(r.yaw); spawn([0xffffff, 0xf4f6fa, 0xe8ecf2][Math.random() * 3 | 0], new THREE.Vector3(r.x + k * .9 * c - 1.5 * s, r.y + .3, r.z - k * .9 * s - 1.5 * c), new THREE.Vector3(rnd(-1, 1), rnd(.5, 1.5), rnd(-1, 1)), rnd(.5, .8), rnd(.35, .6), { drag: 1.5, grow: true }); }
+      if (fx && r.boost > 0) { const c = Math.cos(r.yaw), s = Math.sin(r.yaw); for (const k of [1, -1]) spawn(Math.random() < .4 ? 0xffffff : r.colN, new THREE.Vector3(r.x + k * .45 * c - 2.3 * s, r.y + .45, r.z - k * .45 * s - 2.3 * c), new THREE.Vector3(-s * 10 + rnd(-1, 1), rnd(0, 1.5), -c * 10 + rnd(-1, 1)), .18, rnd(.25, .45), { basic: true }); }   // llama de turbo de su color
+      if (fx && Math.abs(r.drift) > .22 && Math.random() < .7) for (const k of [1, -1]) { const c = Math.cos(r.yaw), s = Math.sin(r.yaw); spawn([0xffffff, 0xf4f6fa, 0xe8ecf2][Math.random() * 3 | 0], new THREE.Vector3(r.x + k * .9 * c - 1.5 * s, r.y + .3, r.z - k * .9 * s - 1.5 * c), new THREE.Vector3(rnd(-1, 1), rnd(.5, 1.5), rnd(-1, 1)), rnd(.5, .8), rnd(.35, .6), { drag: 1.5, grow: true }); }
       const sh = groundH(r.x, r.z, r.y + 1), hk = clamp(1 - (r.y - sh) / 12, .3, 1); r.sh.position.set(r.x, sh + .06, r.z); r.sh.rotation.z = r.yaw; r.sh.scale.setScalar(.7 + hk * .3); r.sh.material.opacity = .3 * hk;
     }
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {   // entre rivales: se apartan al tocarse
@@ -814,7 +830,7 @@ export function makeRivals(R, H) {
       S.x += nx * (3.5 - d) * .8; S.z += nz * (3.5 - d) * .8;   // nunca se atraviesan
       if (vn >= -1.5) continue;
       const fast = Math.max(Math.hypot(S.vx, S.vz), r.v) > 21 && -vn > 3.5;
-      if (!fast) { S.vx -= nx * vn * .9; S.vz -= nz * vn * .9; continue; }   // despacio: solo se tocan
+      if (!fast) { S.vx -= nx * vn * .9; S.vz -= nz * vn * .9; S.tapT = .5; continue; }   // despacio: solo se tocan (tapT: el roce no inicia un derrape, que en la salida te dejaría sin acelerar)
       if (r.cd > 0) continue;
       const J = clamp(-vn, 4, 18), A = at(r, r.s).a, lx = -A.dz, lz = A.dx;
       S.vx += nx * J * .75; S.vz += nz * J * .75;

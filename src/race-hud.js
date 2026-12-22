@@ -1,8 +1,9 @@
 // Drift Flip · Interfaz de carrera (puesto, vueltas, parciales por sector, semáforo, última vuelta, aviso de rivales/rebufo, meta y minimapa).
 import { t } from './i18n.js';
+import { N_RIVALS } from './race.js';
 export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt, racePlace, raceProg, MMS, mmX, RHW, rails, getS, TAU }) {
   const box = $('race'), cd = $('rcd'), lb = $('rlb'), end = $('rend'), fl = $('rfl');
-  box.innerHTML = '<div class="rp"><b id="rPos">1</b><span><i id="rSuf">º</i><small>DE 5</small></span></div><div class="rm"><div class="rl">VUELTA <b id="rLap">1</b><small>/' + LAPS + '</small></div><div class="rt" id="rTime">0:00.0</div><div class="rx" id="rLast"></div></div>';
+  box.innerHTML = '<div class="rp"><b id="rPos">1</b><span><i id="rSuf">º</i><small>DE ' + (N_RIVALS + 1) + '</small></span></div><div class="rm"><div class="rl">VUELTA <b id="rLap">1</b><small>/' + LAPS + '</small></div><div class="rt" id="rTime">0:00.0</div><div class="rx" id="rLast"></div></div>';
   cd.innerHTML = '<div class="lights"><i></i><i></i><i></i></div><b id="rcdN"></b><small id="rcdH"></small>';
   const mkHud = (id, cls = 'hud') => { const e = document.createElement('div'); e.id = id; e.className = cls; e.hidden = true; document.body.append(e); return e; };
   const spEl = mkHud('rsplit'), fnEl = mkHud('rfinal'), wrEl = mkHud('rwarn');
@@ -71,7 +72,9 @@ export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt
         tLb = .25;
         const me = raceProg();
         const rows = [{ me: true, p: me, name: t('TÚ'), col: '#ff1f3d' }, ...RACE.riv.list.map(r => ({ p: RACE.riv.prog(r), name: r.name, col: r.def.col }))].sort((a, b) => b.p - a.p);
-        lb.innerHTML = rows.map((r, j) => `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i>${j + 1} ${r.name}${j ? `<small>+${Math.max(0, Math.round(rows[0].p - r.p))} M</small>` : ''}</li>`).join('');
+        // cinco filas (con las diez taparía la barra de turbo): el líder y los que tienes alrededor
+        const j0 = Math.max(1, Math.min(rows.findIndex(r => r.me) - 2, rows.length - 4));
+        lb.innerHTML = rows.map((r, j) => j && (j < j0 || j >= j0 + 4) ? '' : `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i>${j + 1} ${r.name}${j ? `<small>+${Math.max(0, Math.round(rows[0].p - r.p))} M</small>` : ''}</li>`).join('');
       }
     },
     hide() { box.hidden = cd.hidden = lb.hidden = end.hidden = spEl.hidden = fnEl.hidden = wrEl.hidden = true; box.classList.remove('final'); lastWr = ''; },

@@ -1789,7 +1789,8 @@ function step(dt) {
   fx = Math.sin(S.yaw); fz = Math.cos(S.yaw); vf = S.vx * fx + S.vz * fz; vl = S.vx * -fz + S.vz * fx;
   const spd = Math.hypot(S.vx, S.vz), slip = Math.atan2(Math.abs(vl), vf + .01);   // marcha atrás da > 90°: no es derrape
   let gHC = null; const getGradH = () => gHC || (gHC = gradH(S.x, S.z, S.y + .6));
-  if (!S.drifting && S.grounded && spd > 9 && vf > 4 && (slip > .22 || (hb && Math.abs(S.sSm) > .3 && slip > .1))) { S.drifting = true; S.driftT = 0; S.turboT = S.tbBank || 0; S.tbBank = 0; S.driftScore = 0; S.noDrift = 0; AU.sfx('driftOn'); }
+  S.tapT = Math.max(0, (S.tapT || 0) - dt);
+  if (!S.drifting && S.grounded && spd > 9 && vf > 4 && ((slip > .22 && !S.tapT) || (hb && Math.abs(S.sSm) > .3 && slip > .1))) { S.drifting = true; S.driftT = 0; S.turboT = S.tbBank || 0; S.tbBank = 0; S.driftScore = 0; S.noDrift = 0; AU.sfx('driftOn'); }
   if (S.drifting && !S.grounded) endDrift(true);   // en el aire, en barra o en un tubo no se acumula derrape
   if (S.drifting) {
     const [gx, gz] = getGradH();
@@ -2618,7 +2619,8 @@ function raceStep(dt, real = dt) {
   RACE.hitCd = Math.max(0, RACE.hitCd - dt); RACE.padCd = Math.max(0, RACE.padCd - dt);
   const hit = RACE.riv.collide(S, !!(S.grind || S.wall || S.lip || S.mag || RACE.resc || S.leap));
   if (hit) {   // choque con un rival: más suave (poca cámara lenta, empujón corto) y con mucho más efecto
-    RACE.slow = .28; S.trauma = Math.min(1, S.trauma + hit.J / 28); S.w += rnd(-1, 1) * hit.J * .03; S.compV += hit.J * .05;
+    if (RACE.clk - (RACE.slowAt ?? -9) > 4) { RACE.slow = .28; RACE.slowAt = RACE.clk; }   // con 9 rivales los golpes se encadenan: una cámara lenta cada 4 s como mucho
+    S.trauma = Math.min(1, S.trauma + hit.J / 28); S.w += rnd(-1, 1) * hit.J * .03; S.compV += hit.J * .05;
     const p = V(hit.x, hit.y, hit.z), rc = hexNum(hit.r.def.col), mine = sparkColor(CAR.cfg, 0, CAR.neonHex);
     for (let i = 0; i < 36; i++) spawn([0xffffff, 0xffe070, rc, mine][i % 4], p, V(rnd(-10, 10), rnd(2, 11), rnd(-10, 10)), .6, rnd(.12, .22), { g: 25, basic: true });
     for (let i = 0; i < 10; i++) spawn(i % 2 ? rc : 0xffffff, p, V(rnd(-6, 6), rnd(4, 10), rnd(-6, 6)), rnd(.7, 1.1), rnd(.25, .4), { g: 30 });   // lascas de pintura

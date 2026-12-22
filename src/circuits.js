@@ -1,6 +1,6 @@
 // Drift Flip · CIRCUITOS DEL MUNDO: los 9 circuitos del globo (el primero del menú es la CIUDAD, que va aparte).
 // Cada circuito: trazado por esquinas [x, z, radio, altura] (src/race.js lo redondea y le pone asfalto, pianos y meta), un estilo de luz,
-// su mecánica estrella (única: no se repite en otro circuito), su gran momento y su decorado. Carrera de 3 vueltas contra 4 rivales.
+// su mecánica estrella (única: no se repite en otro circuito), su gran momento y su decorado. Carrera de 3 vueltas contra 9 rivales.
 // Reglas (DISENO.md §16 y §18): todo cabe en ±250 m; se premia el truco y no se castiga el error. race.js pone la barrera (parapeto con barra,
 // pared de wallride en las curvas, valla holográfica sobre el vacío y el agua) y rellena las rectas libres con un elemento cada ~35 m.
 // Aquí va lo propio de cada circuito: su mecánica estrella, su gran momento, su atajo (K.cut, antes del decorado) y su decorado.
