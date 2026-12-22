@@ -6,6 +6,7 @@
 //   dibuja las cajas que ocuparían menos de un píxel: así el coste depende de lo que se ve y no del tamaño del mapa.
 // Una caja es [w, h, d, color, x, y, z, ry, …]; en los lotes con inclinación (tilt), [8] y [9] son rx y rz.
 import * as THREE from 'three';
+import { floorMat } from './floor.js';
 
 const BASE = new THREE.BoxGeometry(1, 1, 1), BP = BASE.attributes.position.array, BN = BASE.attributes.normal.array, BI = BASE.index.array;
 const _m = new THREE.Matrix4(), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Matrix3();
@@ -153,7 +154,7 @@ export function boxMeshes(geo, list, mat, { hull = false, cell = 120, layers = f
 const layerMats = new Map();
 export function layerMat(mat) {
   let m = layerMats.get(mat);
-  if (!m) { layerMats.set(mat, m = mat.clone()); m.depthFunc = THREE.AlwaysDepth; m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 4; }
+  if (!m) { layerMats.set(mat, m = floorMat(mat.clone())); m.depthFunc = THREE.AlwaysDepth; m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 4; }
   return m;
 }
 function floorMesh(share, ids, list, mat) {

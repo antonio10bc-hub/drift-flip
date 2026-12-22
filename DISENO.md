@@ -276,6 +276,21 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 
    **El tiempo cambia poco a poco y deja huella** ([src/rain.js](src/rain.js) y el suelo mojado de `src/render.js`): primero se nubla, luego llueve, el suelo sigue mojado un rato y se seca. La lluvia son gotas en 3D que se inclinan con tu velocidad, salpicaduras de píxel donde caen y charcos en bloques que crecen y reflejan lo que tienen encima. `wet` moja (y quita agarre); `gloss` solo da brillo al suelo y no toca la conducción. De noche la lluvia trae rayos; la de tarde, solo en el ciclo dinámico, acaba en arcoíris con el golden hour.
 
+   **El suelo nunca es un color liso** ([src/floor.js](src/floor.js)). `floorMat(material)` le pinta la textura en el sombreador, en bloques del mundo, sin una llamada de dibujo más. La llevan solas las capas de suelo de los lotes (ciudad y aeropuerto) y, a mano, el suelo base, las rondas, la cubierta y la pista, el arcén y el terreno de los circuitos. **Elige el dibujo por el color**: oscuro es asfalto (grano, parches, grietas, aceite), gris medio es hormigón en losas de 5 m, claro son baldosas de 2 m y verde es césped. Las rayas blancas y los colores vivos quedan limpios. En el asfalto claro de los circuitos el grano es suave, para que se lean los pétalos, el confeti y las rodadas.
+
+   Cada clima deja su huella con `fl: [rocío, calor, sol bajo, arena]` en su estilo de `src/render.js`, y cambia poco a poco con el ciclo:
+
+   | Clima | Suelo |
+   |---|---|
+   | Pastel de mañana | Rocío: manchas oscuras y chispas, sobre todo en la hierba |
+   | Mediodía duro | Mica que destella y, a lo lejos, espejismo y aire que tiembla |
+   | Calima | Arena arrinconada junto al bordillo, con el eje barrido y rodadas (en los circuitos no: ya tienen su `cover`) |
+   | Niebla espesa | Húmedo, con reflejos suaves (`gloss`) |
+   | Golden hour | Reguero dorado hacia el sol |
+   | Hora azul y noche | Más reflejo de neón (`gloss`) |
+
+   Es solo dibujo: no toca el agarre. En calidad baja se quitan grietas, aceite, destellos y temblor.
+
    **El cielo es del mismo mundo de bloques**: luna de vóxeles grande, con cráteres y halo de aros planos; sol con aros; nubes en bloques de tonos planos. Nada de manchas borrosas.
 
 5. **El asfalto de los circuitos es claro**, de gris medio para arriba, como el suelo de la ciudad: la pista es lo que más se ve y nunca debe ser una mancha oscura, ni de noche. Las cintas del suelo (`ribbon`) miran hacia arriba (con `DoubleSide`, una cara de espaldas recibe solo la luz del suelo y se ve oscura).

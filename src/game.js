@@ -3,6 +3,7 @@ import { stage, loaded, loadGlobe } from './loading.js';   // el primero: pantal
 import { t } from './i18n.js';
 import { JOY } from './mobile.js';
 import * as THREE from 'three';
+import { floorMat } from './floor.js';
 import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, accentOf, bodySet, CLASES, CLS_TAG } from './car.js';
 import { makeAudio } from './audio.js';
 import { createAcoustics } from './acoustics.js';
@@ -71,7 +72,7 @@ for (let y = 0; y < TN; y++) for (let x = 0; x < TN; x++) {
 }
 const gtex = new THREE.DataTexture(td, TN, TN); gtex.wrapS = gtex.wrapT = THREE.RepeatWrapping;
 gtex.magFilter = THREE.NearestFilter; gtex.minFilter = THREE.NearestMipmapNearestFilter; gtex.generateMipmaps = true; gtex.repeat.set(80, 80); gtex.needsUpdate = true;
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200), new THREE.MeshToonMaterial({ map: gtex, gradientMap: grad }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200), floorMat(new THREE.MeshToonMaterial({ map: gtex, gradientMap: grad })));
 ground.rotation.x = -Math.PI / 2; ground.renderOrder = -6; scene.add(ground);   // primero el suelo y encima sus capas (boxes.js)
 let world = new THREE.Group(); scene.add(world);
 const cityWorld = world;
@@ -383,7 +384,7 @@ world.add(dashM);
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
-    const mesh = new THREE.Mesh(geo, mat(c)); mesh.userData.dyn = true; world.add(mesh);
+    const mesh = new THREE.Mesh(geo, floorMat(mat(c).clone())); mesh.userData.dyn = true; world.add(mesh);
   };
   for (const [hc, R, W, two] of [[203, 13, 14, true], [113, 9, 8, false]]) {
     roadRibbon(hc, R, W + 1.4, .035, 0xb8bcc6);                                                 // bordillo/arcén continuo

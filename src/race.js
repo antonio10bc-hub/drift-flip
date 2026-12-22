@@ -2,6 +2,7 @@
 // alturas, huecos sobre el agua o el vacío, asfalto, pianos, meta, elementos de juego a lo largo de la pista y 9 rivales IA.
 // Cada circuito es una escena aparte del mapa abierto: game.js intercambia cajas/rampas/barras al entrar y salir.
 import * as THREE from 'three';
+import { floorMat } from './floor.js';
 import { boxGeo, boxMeshes, settle } from './boxes.js';
 import { rig } from './rig.js';
 import { buildEnv } from './race-env.js';
@@ -133,14 +134,14 @@ export function buildRace(def, TR, H) {
   const C = def.col;
 
   // suelo del circuito y agua
-  add(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), cover(ownM(new THREE.MeshToonMaterial({ color: C.ground, gradientMap: grad }))));
+  add(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), floorMat(cover(ownM(new THREE.MeshToonMaterial({ color: C.ground, gradientMap: grad }))), { wild: true, sand: false }));
   for (const w of def.water || []) {
     const g = w.c ? new THREE.CircleGeometry(w.c[2], 32).rotateX(-Math.PI / 2).translate(w.c[0], 0, w.c[1]) : new THREE.PlaneGeometry(Math.min(1400, w[2] - w[0]), Math.min(1400, w[3] - w[1])).rotateX(-Math.PI / 2).translate((Math.max(-700, w[0]) + Math.min(700, w[2])) / 2, 0, (Math.max(-700, w[1]) + Math.min(700, w[3])) / 2);
     add(g, toon(C.water ?? 0x2f88c0, 2));
   }
   // asfalto, arcén, bordes y pianos
-  add(ribbon(CL, -HWS, HWS, .02), cover(toon(C.side, 1), { road: true }));
-  add(ribbon(CL, -HW, HW, .05), cover(toon(C.road, 3), { road: true }));
+  add(ribbon(CL, -HWS, HWS, .02), floorMat(cover(toon(C.side, 1), { road: true }), { road: true, sand: false }));
+  add(ribbon(CL, -HW, HW, .05), floorMat(cover(toon(C.road, 3), { road: true }), { road: true, sand: false }));
   for (const s of [-1, 1]) add(ribbon(CL, s * (HW - .9), s * (HW - .55), .07), cover(toon(C.line ?? 0xe8ecdc, 5), { road: true }));
   if (def.skirt !== false) {   // pista elevada: pared o pilares hasta el suelo
     const sm = toon(C.skirt ?? 0x8a8a94, 0);

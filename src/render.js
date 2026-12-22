@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { LOD } from './boxes.js';
 import { createQuality } from './quality.js';
+import { FLOOR } from './floor.js';
 
 export const INK = 0x0f0f1b;
 export const RAIL = 0xf2c230;
@@ -16,6 +17,7 @@ const LOOK0 = {
   head: [0xfff0d0, 0], lamp: 0,
   night: 0, cloud: .42, storm: 0, haze: .05, fogAmt: 0, cityGlow: [.6, .75, .9], moonDir: [.35, .52, -.78], flash: 0,
   gloss: 0, bow: 0,   // gloss: brillo del suelo sin estar mojado (no toca el agarre) · bow: arcoíris
+  fl: [0, 0, 0, 0],   // huella del clima en el suelo (src/floor.js): rocío, calor, sol bajo, arena
 };
 const skyOf = (h, m, t, s) => [h, m, t, s, s];
 
@@ -24,26 +26,26 @@ export const LOOKS = [
   ['ACTUAL', { night: 0, cloud: .42, storm: 0, haze: .05, fogAmt: 0, cityGlow: [.6, .75, .9] }],
   ['PASTEL DE MAÑANA', { grad: [160, 210, 255], hemi: [0xfff0f6, 0x9a8ad0, 1.6], sun: [0xfff0e0, 1.8, -60, 120, 80], lift: .08, sat: .85, con: 0, sh: [.98, .96, 1.06], hi: [1.04, 1, 1], inkA: .55,
     fog: [0xf4e2ec, 90, 520], sky: skyOf([.96, .88, .92], [.72, .8, .96], [.5, .62, .92], [1, .95, .85]),
-    night: .05, cloud: .52, storm: 0, haze: .1, fogAmt: .08, cityGlow: [.98, .78, .86] }],
+    night: .05, cloud: .52, storm: 0, haze: .1, fogAmt: .08, cityGlow: [.98, .78, .86], gloss: .13, fl: [1, 0, 0, 0] }],
   ['MEDIODÍA DURO', { grad: [95, 95, 255], sun: [0xfffaf0, 2.6, 10, 220, 25], sunDir: [-.1, .95, .25], sh: [.74, .84, 1.26], hi: [1.04, 1.02, .97], hemi: [0xdde8ff, 0x2a3a90, .9], rim: [0x9ab8ff, .2],
     inkW: 2, inkA: 1, con: .28, sat: 1.1, sky: skyOf([.8, .92, 1], [.4, .7, 1], [.12, .35, .9], [1, 1, .95]),
-    night: 0, cloud: .22, storm: 0, haze: .04, fogAmt: 0, cityGlow: [.7, .85, 1] }],
+    night: 0, cloud: .22, storm: 0, haze: .04, fogAmt: 0, cityGlow: [.7, .85, 1], fl: [0, 1, 0, 0] }],
   ['CALIMA', { sun: [0xfffaf0, 3.0, -20, 200, 30], sunDir: [-.15, .85, .3], hemi: [0xfff0dc, 0xc08a50, 1.1], rim: [0xffd8a0, .3], fog: [0xd8b888, 110, 560], sat: .95, con: .15, lift: .04,
     sh: [1.02, .95, .88], hi: [1.06, 1.02, .94], bloom: .08, grad: [150, 215, 255], sky: skyOf([.9, .8, .62], [.86, .84, .76], [.6, .68, .78], [1, 1, .96]),
-    night: 0, cloud: .35, storm: 0, haze: .85, fogAmt: .18, cityGlow: [.95, .78, .5] }],
+    night: 0, cloud: .35, storm: 0, haze: .85, fogAmt: .18, cityGlow: [.95, .78, .5], fl: [0, .5, 0, 1] }],
   ['NIEBLA ESPESA', { fog: [0xb8bcc0, 14, 175], head: [0xfff2c0, 1.6], lamp: .8, sat: .62, con: .08, lift: .06, bloom: .2, inkA: .4, inkFar: .3, rim: [0xffffff, .1], sun: [0xf0f0f0, 1.0, -60, 120, 80], hemi: [0xdde0e4, 0x8a8c90, 1.6],
     sh: [1, 1, 1.02], hi: [1, 1, 1], sky: skyOf([.72, .74, .75], [.72, .74, .75], [.66, .68, .7], [.78, .79, .8]),
-    night: .18, cloud: .92, storm: .25, haze: .1, fogAmt: .92, cityGlow: [.72, .74, .76] }],
+    night: .18, cloud: .92, storm: .25, haze: .1, fogAmt: .92, cityGlow: [.72, .74, .76], gloss: .26 }],
   ['GOLDEN HOUR', { sun: [0xffb070, 2.6, -140, 35, 40], rim: [0x8a70ff, .9], hemi: [0xffd8b0, 0x7a4a98, 1.15], fog: [0xf0b890, 120, 600], head: [0xffeccc, .7], lamp: .45, sh: [.88, .84, 1.08], hi: [1.08, 1.0, .9], sat: 1.12, bloom: .12,
     sky: skyOf([.98, .72, .52], [.82, .62, .72], [.32, .3, .62], [1, .78, .45]), sunDir: [-.85, .12, .5],
-    night: .18, cloud: .58, storm: 0, haze: .25, fogAmt: .05, cityGlow: [1, .58, .35], moonDir: [.68, .22, -.68] }],
+    night: .18, cloud: .58, storm: 0, haze: .25, fogAmt: .05, cityGlow: [1, .58, .35], fl: [0, 0, 1, 0], moonDir: [.68, .22, -.68] }],
   ['HORA AZUL', { sun: [0x7080e0, 1.1, -140, 30, 40], rim: [0xff7050, .65], hemi: [0x7080d8, 0x2a2468, 1.55], fog: [0x2a3270, 100, 560], sat: 1.12, con: .28, lift: .03, bloom: .35, win: 1, sh: [.82, .88, 1.2], hi: [1.08, 1, .95],
     head: [0xf4f2ff, 2.2], lamp: 1,
     sky: skyOf([.38, .36, .7], [.16, .18, .5], [.04, .05, .22], [.9, .8, .9]), sunDir: [-.85, .04, .5],
-    gloss: .14, night: .72, cloud: .48, storm: 0, haze: 0, fogAmt: .05, cityGlow: [.55, .36, .78], moonDir: [.45, .34, -.82] }],
+    gloss: .26, night: .72, cloud: .48, storm: 0, haze: 0, fogAmt: .05, cityGlow: [.55, .36, .78], moonDir: [.45, .34, -.82] }],
   ['NOCHE NEÓN', { sun: [0x8a80d0, .8, 60, 120, -40], rim: [0xff40c0, .8], hemi: [0x6a6aa8, 0x2c2448, 1.6], fog: [0x1c1a34, 80, 520], head: [0xe8eeff, 2.5], lamp: 1, lift: .02, sat: 1.25, bloom: .45, con: .2, sh: [.86, .85, 1.1], hi: [1.08, 1, .96], vig2: .17, win: 1,
     sky: skyOf([.16, .13, .26], [.06, .05, .15], [.01, .01, .05], [.9, .92, 1]), sunDir: [.3, .5, -.8],
-    night: 1.0, cloud: .32, storm: 0, haze: 0, fogAmt: .04, gloss: .3, cityGlow: [.62, .22, .68], moonDir: [.3, .5, -.8] }],
+    night: 1.0, cloud: .32, storm: 0, haze: 0, fogAmt: .04, gloss: .42, cityGlow: [.62, .22, .68], moonDir: [.3, .5, -.8] }],
   ['NOCTURNO LLUVIA', { sun: [0x8090c0, .7, 60, 120, -40], rim: [0xffb060, .7], hemi: [0x5a6c90, 0x242838, 1.55], fog: [0x2a3646, 70, 440], head: [0xffe8c0, 2.5], lamp: 1, lift: .02, sat: .95, con: .22, bloom: .4, wet: 1, rain: 1, win: 1,
     sh: [.8, .88, 1.12], hi: [1.1, 1, .88], vig2: .12, sky: skyOf([.22, .28, .36], [.12, .16, .22], [.04, .05, .08], [.5, .55, .6]), sunDir: [.3, .5, -.8],
     night: 1.0, cloud: .95, storm: .95, haze: 0, fogAmt: .3, cityGlow: [.35, .42, .58], moonDir: [.3, .5, -.8] }],
@@ -73,11 +75,11 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       uSat: F(1.06), uVig: F(.28), uVig2: F(0), uCon: F(.18), uLift: F(0), uBloom: F(.07), uInkA: F(.85), uInkW: F(1),
       uTime: F(0), uWet: F(0), uRain: F(0), uInkFar: F(1), uSh: V3(.9, .92, 1.06), uHi: V3(1.03, 1.01, .98),
       uInv: F(new THREE.Matrix4()), uVP: F(new THREE.Matrix4()), uCam: V3(0, 0, 0), uSkyA: V3(.5, .6, .7), uSkyB: V3(.2, .3, .5), uSteps: F(16), uLite: F(0), uSea: F(-1e6),
-      uFish: F(0), uFishA: F(1), uAsp: F(1), uDof: F(0), uFocus: F(.1),
+      uFish: F(0), uFishA: F(1), uAsp: F(1), uDof: F(0), uFocus: F(.1), uHeat: F(0),
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
     fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 uTex; uniform float uNear, uFar, uSat, uVig, uVig2; uniform vec3 uInk; varying vec2 vUv;
-    uniform float uCon, uLift, uBloom, uInkA, uInkW, uTime, uWet, uRain, uInkFar, uFish, uFishA, uAsp, uDof, uFocus; uniform vec3 uSh, uHi;
+    uniform float uCon, uLift, uBloom, uInkA, uInkW, uTime, uWet, uRain, uInkFar, uFish, uFishA, uAsp, uDof, uFocus, uHeat; uniform vec3 uSh, uHi;
     uniform mat4 uInv, uVP; uniform vec3 uCam, uSkyA, uSkyB; uniform float uSteps, uSea, uLite;
     vec2 U;   // coordenada de lectura (deformada por el ojo de pez)
     float iz(vec2 o){ float z = texture2D(tDepth, U + o * uTex).r * 2. - 1.; return ((uFar + uNear) - z * (uFar - uNear)) / (2. * uFar * uNear); }
@@ -122,7 +124,11 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       if (uFish > 0.) {   // ojo de pez equidistante: el radio de salida es el ángulo; se lee de la imagen recta en tan(ángulo)
         vec2 d = (vUv - .5) * vec2(uAsp, 1.); float R = length(vec2(uAsp, 1.)) * .5, r = length(d) / R; fr = r;
         float rs = tan(r * uFishA) / tan(uFishA); U = mix(vUv, .5 + d / vec2(uAsp, 1.) * (r > 0. ? rs / r : 1.), uFish); }
-      vec3 c = texture2D(tDiffuse, U).rgb; vec2 P = gl_FragCoord.xy;
+      vec2 P = gl_FragCoord.xy;
+      if (uHeat > .01 && uLite < 1.5) {   // calor: lo que está lejos y a ras de suelo tiembla un píxel
+        float z = iz(vec2(0.)), a = smoothstep(1. / 50., 1. / 130., z) * step(1. / 900., z);
+        if (a > 0. && wpos(U).y < 5.) { vec2 o = vec2((sin(P.y * .42 + uTime * 6.) + sin(P.y * .17 - uTime * 3.7)) * .8 * a * uHeat, 0.); if (iz(o) < 1. / 45.) U += o * uTex; } }
+      vec3 c = texture2D(tDiffuse, U).rgb;
       float w = iz(vec2(0.)), k = uInkW, lap = iz(vec2(k,0.)) + iz(vec2(-k,0.)) + iz(vec2(0.,k)) + iz(vec2(0.,-k)) - 4. * w;
       float e = smoothstep(.08, .18, -lap / w) * (1. - smoothstep(60. * uInkFar, 260. * uInkFar, 1. / w));
       if (uDof > 0.) {   // profundidad de campo: desenfoque según lo lejos que esté cada punto del plano enfocado (el coche)
@@ -161,14 +167,14 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
   const camera = new THREE.PerspectiveCamera(62, 1, .3, 2000);
 
   function present() {
-    onBeforeRender?.();
+    onBeforeRender?.(); FLOOR.uFlLow.value = LOD.px > 1.5 ? 1 : 0;
     const u = post.uniforms, t = performance.now() / 1000;
     u.uTime.value = t;
     sky.material.uniforms.uTime.value = t;
     if (u.uFish.value > 0) { u.uAsp.value = camera.aspect; u.uFishA.value = Math.min(1.45, Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.hypot(camera.aspect, 1))); }
     for (const o of scene.children) o.matrixWorldAutoUpdate = o.visible;   // los mapas escondidos no recalculan matrices
     gl.setRenderTarget(target); gl.render(scene, camera);
-    if (u.uWet.value > .01) {
+    if (u.uWet.value > .01 || u.uHeat.value > .01) {
       u.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); u.uInv.value.copy(u.uVP.value).invert(); u.uCam.value.setFromMatrixPosition(camera.matrixWorld);
       u.uSkyA.value.copy(sky.material.uniforms.uHor.value); u.uSkyB.value.copy(sky.material.uniforms.uMid.value);
     }
@@ -488,7 +494,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       grad: [...src.grad],
       sky: src.sky.map(v => [...v]),
       sunDir: [...src.sunDir], moonDir: [...src.moonDir],
-      head: [...src.head], cityGlow: [...src.cityGlow],
+      head: [...src.head], cityGlow: [...src.cityGlow], fl: [...src.fl],
     };
   }
   function lerpHex(a, b, t) {
@@ -524,6 +530,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     out.fogAmt = a.fogAmt + (b.fogAmt - a.fogAmt) * t;
     out.gloss = a.gloss + (b.gloss - a.gloss) * t;
     out.bow = 0;
+    for (let i = 0; i < 4; i++) out.fl[i] = a.fl[i] + (b.fl[i] - a.fl[i]) * t;
 
     lerp3(out.sh, a.sh, b.sh, t);
     lerp3(out.hi, a.hi, b.hi, t);
@@ -674,7 +681,8 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     const u = post.uniforms, k = sky.material.uniforms;
     u.uSat.value = c.sat; u.uVig2.value = c.vig2; u.uCon.value = c.con; u.uLift.value = c.lift;
     u.uBloom.value = c.bloom; u.uInkA.value = c.inkA; u.uInkW.value = c.inkW;
-    u.uWet.value = Math.max(c.wet, c.gloss || 0); u.uRain.value = c.rain; u.uInkFar.value = c.inkFar;
+    u.uWet.value = Math.max(c.wet, c.gloss || 0); u.uRain.value = c.rain; u.uHeat.value = c.fl[1];
+    FLOOR.uFlW.value.fromArray(c.fl); FLOOR.uFlSun.value.fromArray(c.sunDir); FLOOR.uFlSky.value.fromArray(c.sky[0]); u.uInkFar.value = c.inkFar;
     u.uSh.value.set(c.sh[0], c.sh[1], c.sh[2]); u.uHi.value.set(c.hi[0], c.hi[1], c.hi[2]);
     sun.color.setHex(c.sun[0]); sun.intensity = c.sun[1]; sun.position.set(c.sun[2], c.sun[3], c.sun[4]);
     rim.color.setHex(c.rim[0]); baseRimI = c.rim[1]; rim.intensity = baseRimI + flash * 1.15;
