@@ -4,6 +4,7 @@ import { t } from './i18n.js';
 import { JOY } from './mobile.js';
 import * as THREE from 'three';
 import { floorMat, skinAll } from './floor.js';
+import { makeStego } from './beasts.js';
 import { seaMat, seaLife, setShore, shoreTex } from './sea.js';
 import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, accentOf, bodySet, CLASES, CLS_TAG } from './car.js';
 import { makeAudio } from './audio.js';
@@ -582,44 +583,16 @@ function craneStep(dt, live) {
 // Barras: suben por la cola a cada flanco del lomo y bajan al cuello. Plataforma: el lomo plano sobre las caderas (entre las placas).
 seedAt('g:boss'); const BOSS = (() => {
   const P = ringPath(40, 1, 14), g = new THREE.Group(); g.userData.dyn = true; world.add(g);
-  const GR1 = 0x4a8a5a, GR2 = 0x2f5e3e, BE = 0xd8c890, PL = 0xe07a3a, PL2 = 0xf2b060, BN = 0xf0ead4, DK = 0x1a1a14, eye = glow(0xffc030);
-  const grp = (p, x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); o.userData.dyn = true; p.add(o); return o; };
   // perfil del lomo: altura de arriba según z (caderas arriba, hombros más bajos)
   const TOP = [[-15, 12.6], [-9, 16], [1, 16], [6, 14.6], [10, 12.6], [13, 11]], top = z => { for (let i = 1; i < TOP.length; i++) if (z <= TOP[i][0]) { const [a, ha] = TOP[i - 1], [b, hb] = TOP[i], t = (z - a) / (b - a); return ha + (hb - ha) * t; } return TOP.at(-1)[1]; };
-  for (let z = -14; z <= 12; z += 2) { const h = top(z + 1), bot = z > 4 ? 6.8 : 8; part(g, 10, h - bot, 2.05, (z / 2) % 2 ? GR1 : GR1, 0, (h + bot) / 2, z + 1); part(g, 8.4, 1.4, 2.05, BE, 0, bot - .3, z + 1, false); }
-  for (const sx of [-1, 1]) for (const [z, y, h] of [[-10, 12, 3], [-4, 13.4, 2.4], [2, 12, 3], [7, 11, 2.2]]) part(g, .3, h, 3, GR2, sx * 5.05, y, z, false);   // manchas de los costados
-  // cuello y cabeza pequeña y baja (con mandíbula que se abre)
-  for (const [z, y, w] of [[14, 9.6, 5], [16, 8.4, 4.2], [18, 7.4, 3.8]]) part(g, w, 3.4, 2.1, GR1, 0, y, z);
-  part(g, 3.8, 3.2, 5, GR1, 0, 7, 21.4); part(g, 3, 1.6, 2.6, GR2, 0, 6.6, 25);
-  const jaw = grp(g, 0, 5.4, 19.6); part(jaw, 3.4, 1.2, 6.6, GR2, 0, -.6, 3.3); part(jaw, 2.8, .2, 5.6, 0xb03050, 0, 0, 3, false);
-  for (let z = 1.8; z <= 6; z += 1) for (const sx of [-1, 1]) part(jaw, .3, .4, .3, BN, sx * 1.3, .2, z, false);
-  for (const sx of [-1, 1]) { part(g, .3, .9, .9, 0, sx * 1.95, 7.9, 22.3, false, eye); part(g, .1, .5, .3, DK, sx * 2.06, 7.9, 22.4, false); part(g, .4, .3, 1.4, GR2, sx * 1.95, 8.55, 22.2, false); part(g, .3, .3, .3, DK, sx * .6, 6.9, 26.32, false); }
-  // patas: las de atrás, largas; las de delante, cortas. Muslo, rodilla y pata de elefante con uñas
-  const legs = [[-4.4, -5, 8, 0], [4.4, -5, 8, Math.PI], [-4, 9, 6.8, Math.PI], [4, 9, 6.8, 0]].map(([x, z, h, off]) => {
-    const lg = grp(g, x, h, z);
-    part(lg, 3.4, h * .55, 3.6, GR1, 0, -h * .25, 0); part(lg, 3, h * .5, 3, GR2, 0, -h * .7, 0); part(lg, 3.8, 1.2, 4, GR2, 0, -h + .6, .3);
-    for (const k of [-1.1, 0, 1.1]) part(lg, .7, .6, .6, BN, k, -h + .4, 2.3, false);
-    return { lg, x, z, h, off };
-  });
-  // cola: baja hasta el suelo y acaba en cuatro púas (thagomizer)
-  const TL = [[-17, 11.4, 6.4], [-20, 9.8, 5.2], [-23, 8, 4.2], [-26, 6.2, 3.4], [-29, 4.6, 2.6], [-32, 3.2, 2], [-35, 2.1, 1.6]];
-  for (const [z, y, w] of TL) part(g, w, w, 3.1, GR1, 0, y, z);
-  for (const sx of [-1, 1]) for (const [z, a] of [[-33, .55], [-35.6, .85]]) { const sp = grp(g, sx * .8, 2.6, z); sp.rotation.set(-.35, 0, sx * -(1.1 - a * .6)); part(sp, .8, 4.6, .8, BN, 0, 2.3, 0); }
-  // placas: dos filas alternas en rombo a lo largo de la espina (por el centro, entre las dos barras)
-  const plate = (x, y0, z, h, sx) => { const pg = grp(g, x, y0, z); pg.rotation.z = sx * .1; const n = 7;
-    for (let i = 0; i < n; i++) { const t = (i + .5) / n, d = h * .62 * (1 - Math.abs(2 * t - 1)) + .45; part(pg, .5, h / n + .02, d, i > n - 3 ? PL2 : PL, 0, t * h, 0, i === 0); } };
-  for (let z = -30; z <= 15; z += 2.6) {
-    const onTail = z < -15, y0 = onTail ? (() => { let b = TL[0]; for (const t of TL) if (Math.abs(t[0] - z) < Math.abs(b[0] - z)) b = t; return b[1] + b[2] / 2; })() : z > 13 ? 11 : top(z);
-    const k = 1 - Math.min(1, Math.abs(z + 4) / 30), h = 1.6 + 6 * k * k, sx = Math.round(z / 2.6) % 2 ? 1 : -1;
-    if (z > -10 && z < 2) { for (const s2 of [-1, 1]) plate(s2 * .6, y0, z, h, s2); } else plate(sx * .55, y0, z, h, sx);
-  }
+  const { legs, head, jaw, lids, heart } = makeStego({ part, glow, grad, g, top });   // el dibujo, en src/beasts.js
   // barras: suben por la cola, recorren el flanco del lomo (arriba, en el borde) y bajan por el cuello
   const Mt = { r: mat(RAIL), i: HULL, s: mat(0x2a2a36) };
   const side = sx => [[sx * 1.2, -36.5, 1.5], [sx * 1.8, -30, 4.6], [sx * 2.8, -23.5, 9.4], [sx * 3.9, -18.5, 12.3], [sx * 5.2, -12, 14.6], [sx * 5.2, -8, 16.3], [sx * 5.2, 1, 16.3], [sx * 5.2, 6, 14.9], [sx * 5, 10, 12.9], [sx * 3, 15, 11.4], [sx * 2.4, 19, 9.6]];
   const rl = [side(-1), side(1)].map(pts => { railPath(pts, false, true); const r = rails.at(-1); r.own = r.boss = r.moving = r.dyn = true; r.lift = 22; drawPoly(g, pts, Mt); return { r, pts }; });
   const box = { x: 0, z: 0, hw: 1, hd: 1, h: 16, floor: true, dyn: true, off: true }; boxes.push(box);   // lomo plano de las caderas: solo existe cuando estás por encima
   for (const L of legs) { L.box = { x: 0, z: 0, hw: 1.9, hd: 1.9, h: L.h, floor: false, dyn: true }; boxes.push(L.box); }
-  return { P, g, legs, rl, box, jaw, s: 30, yaw: 0, ph: 0, seen: false, x: 0, z: 0, roar: 0, puff: 1 };
+  return { P, g, legs, rl, box, jaw, head, lids, heart, look: 0, blink: 3, s: 30, yaw: 0, ph: 0, seen: false, x: 0, z: 0, roar: 0, puff: 1 };
 })();
 function bossStep(dt, live) {
   const B = BOSS; B.s = (B.s + 4 * dt) % B.P.len;
@@ -648,9 +621,15 @@ function bossStep(dt, live) {
   }
   // respira: la mandíbula se entreabre, y al rugir se abre del todo
   B.roar = Math.max(0, B.roar - dt); B.jaw.rotation.x = .04 + .1 * Math.max(0, Math.sin(B.ph * .35)) + (B.roar > 0 ? .45 * Math.sin(Math.min(1, (1.6 - B.roar) / .25) * Math.PI / 2) * Math.min(1, B.roar / .3) : 0);
+  // mira al coche si lo tiene cerca y delante, parpadea, y las placas se encienden de noche y al rugir
+  { const wx = S.x - q.x, wz = S.z - q.z, a = angDiff(Math.atan2(wx, wz), B.yaw), near = live && Math.hypot(wx, wz) < 70 && Math.abs(a) < 1.6;
+    B.look += ((near ? clamp(a, -.5, .5) : Math.sin(B.ph * .13) * .22) - B.look) * Math.min(1, dt * 2.5);
+    B.head.rotation.set(Math.sin(B.ph * .5) * .05 - (B.roar > 0 ? .22 * Math.min(1, B.roar / .4) : 0), B.look, 0);
+    if ((B.blink -= dt) < -.16) B.blink = 2 + Math.random() * 3.5; for (const l of B.lids) l.visible = B.blink < 0;
+    B.heart.emissiveIntensity = clamp(LIGHT_C?.night || 0, 0, 1) * (.75 + .25 * Math.sin(B.ph * .8)) + (B.roar > 0 ? .7 * Math.min(1, B.roar) : 0); }
   if (!live) return;
   if ((B.puff -= dt) <= 0) { B.puff = 2 + Math.random() * 2;   // resoplido por la nariz
-    if (Math.hypot(S.x - q.x, S.z - q.z) < 160) for (const x of [-1.2, 1.2]) { const [px, pz] = toW(x * .5, 26.6); for (let i = 0; i < 4; i++) spawn(0xd8d0e0, V(px, 6.9, pz), V(s * rnd(4, 8) + rnd(-1, 1), rnd(.5, 2), c * rnd(4, 8) + rnd(-1, 1)), rnd(1, 1.6), rnd(.6, 1), { drag: 1.5, grow: true }); } }
+    if (Math.hypot(S.x - q.x, S.z - q.z) < 160) for (const x of [-1.2, 1.2]) { const [px, pz] = toW(x * .5 + Math.sin(B.look) * 8, 18.6 + Math.cos(B.look) * 8); for (let i = 0; i < 4; i++) spawn(0xd8d0e0, V(px, 6.9, pz), V(s * rnd(4, 8) + rnd(-1, 1), rnd(.5, 2), c * rnd(4, 8) + rnd(-1, 1)), rnd(1, 1.6), rnd(.6, 1), { drag: 1.5, grow: true }); } }
   const wx = S.x - q.x, wz = S.z - q.z, lx = wx * c - wz * s, lz = wx * s + wz * c, inside = Math.abs(lx) < 5 && lz > -9 && lz < 1;
   const d = Math.hypot(wx, wz); if (d < 75 && !B.seen) { B.seen = true; pop('¡EL GRAN BICHO!', '#ff1f3d'); AU.sfx('roar', q.x, 8, q.z); B.roar = 1.6; } else if (d > 130) B.seen = false;
   if (S.grind || S.mag || LOC.ridingApex()) return;
@@ -3179,7 +3158,7 @@ TRAFFIC.fuse(cityWorld);
 for (const s of EX.signs) for (const o of s.g.children) if (o.material.map) o.userData.noRig = true;
 rig(EX.signs.map(s => s.g), { parent: cityWorld, margin: Infinity, rigid: true });
 setShore(WATER.material, shoreTex([-304, -480, 304, -282], null, boxes.filter(b => b.z - b.hd < -283 && (b.y0 || 0) < 2 && !b.dyn)));   // espuma alrededor de cascos y muelles
-const SEALIFE = seaLife({ parent: cityWorld, toon: CITY.M.toon });
+const SEALIFE = seaLife({ parent: cityWorld, toon: CITY.M.toon, part });
 skinAll(cityWorld, [airGroup, car]);   // textura de la ciudad en lo que no son coches (src/floor.js)
 // lo quieto no recalcula su matriz en cada fotograma
 cityWorld.updateMatrixWorld(true); for (const o of cityWorld.children) if (!o.userData.dyn) o.traverse(q => { if (!q.userData.dyn) q.matrixAutoUpdate = false; });

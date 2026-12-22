@@ -5,6 +5,7 @@ import { rig } from './rig.js';
 import * as THREE from 'three';
 import { seaMesh } from './sea.js';
 import { bake } from './bake.js';
+import { makeWhale } from './beasts.js';
 import { makeMoverRail } from './map-kit.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, smooth = t => t * t * (3 - 2 * t);
@@ -90,23 +91,15 @@ export function makeLocuras2(H) {
   // Al muelle se le añaden tres trampolines hacia el mar para alcanzarla (o desde la cubierta de los barcos).
   for (const x of [-112, 22, 108]) kicker(x, -276, Math.PI, 6, 5, 2.2);
   const WHALE = (() => {
-    const Z = -296, g = dynGroup(0, -7, Z), BL = 0x3a5a7a, BD = 0x2a4058, BE = 0xd8e0e8;
-    part(g, 7, 5, 18, BL, 0, 0, 0); part(g, 6, 4.4, 4, BL, 0, -.2, 10.5); part(g, 4.6, 3.4, 2.6, BL, 0, -.5, 13.6);   // cuerpo y cabeza escalonada
-    part(g, 6.2, 1.4, 21, BE, 0, -2.2, 2, false);                                                                     // vientre claro
-    for (const x of [-3.05, 3.05]) part(g, .3, .7, .7, 0x0f0f1b, x, .3, 11, false);                                    // ojos
-    for (const z of [-5, -1, 3]) part(g, 7.1, .25, .5, BD, 0, 1.4, z, false);                                         // pliegues
-    part(g, 1.4, .3, 1.4, BD, 0, 2.55, 5, false);                                                                      // espiráculo
-    for (const sd of [1, -1]) part(g, 3.2, .5, 2.4, BD, sd * 4.6, -1.6, 6);                                           // aletas
-    const tail = new THREE.Group(); tail.position.set(0, 0, -9); tail.userData.dyn = true; g.add(tail);
-    part(tail, 4.4, 3.2, 5, BL, 0, 0, -2.5); part(tail, 2.8, 2.2, 3, BL, 0, .2, -6); part(tail, 9, .6, 3, BD, 0, .4, -8.6);
-    bake(tail, { geo: BOX });
+    const Z = -296, g = dynGroup(0, -7, Z);
+    const M = makeWhale({ part, g });   // el dibujo, en src/beasts.js
     const box = { x: 0, z: Z, hw: 9, hd: 2.8, h: 0, floor: true, dyn: true, off: true }; boxes.push(box); carriers.push({ box, dx: 0, dz: 0 });
     const rail = moverRail(g, [[0, 3.1, -8], [0, 3.1, 8]], { label: '¡ENCIMA DE LA BALLENA!', comboName: 'BALLENA', comboPts: 400 }); rail.off = true;
-    bake(g, { geo: BOX });
-    const W = { g, tail, box, rail, Z, x: -60, dir: 1, ph: 'down', t: 0, y: -7, launched: false, tt: 0 };
+    rig([g], { margin: 6 });
+    const W = { g, box, rail, Z, x: -60, dir: 1, ph: 'down', t: 0, y: -7, launched: false, tt: 0 };
     W.place = (dt = 0) => {
       const yaw = W.dir > 0 ? Math.PI / 2 : -Math.PI / 2, bob = W.ph === 'up' ? Math.sin(W.tt * 1.3) * .25 : 0;
-      g.position.set(W.x, W.y + bob, Z); g.rotation.y = yaw; tail.rotation.x = Math.sin(W.tt * 2.2) * .28;
+      g.position.set(W.x, W.y + bob, Z); g.rotation.y = yaw; M.pose(W.tt);
       box.x = W.x; box.h = W.y + bob + 2.5; box.off = box.h < .4;
       placeRail(rail, W.x, W.y + bob, Z, yaw, dt); rail.off = W.y + bob < -1.2;
     };

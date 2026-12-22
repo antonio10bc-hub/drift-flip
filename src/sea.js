@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { FLOOR } from './floor.js';
 import { boxGeo } from './boxes.js';
+import { rig } from './rig.js';
+import { makeWhale } from './beasts.js';
 
 const C = h => ({ value: new THREE.Color(h) });
 // los comparten todas las aguas; los pone game.js con la luz de cada clima
@@ -155,17 +157,13 @@ export function shoreTex(box, land, boxes = [], step = 2) {
 }
 
 // ---------- vida: delfines que saltan en fila y una ballena que sale a respirar ----------
-export function seaLife({ parent, toon, at = { x: 0, z: -430 }, whale = { x: 150, z: -475 } }) {
-  const G = new THREE.Group(); G.userData.dyn = G.userData.noMini = G.userData.car = true; parent.add(G);
-  const mesh = L => { const m = new THREE.Mesh(boxGeo(L, true, true), toon); m.userData.dyn = m.userData.car = true; G.add(m); return m; };
+export function seaLife({ parent, toon, part, at = { x: 0, z: -430 }, whale = { x: 150, z: -475 } }) {
+  const G = new THREE.Group(); G.userData.dyn = G.userData.noMini = true; parent.add(G);
   const A = 0x3f6f96, B = 0x5b8fb4, W = 0xe4eef2, K = 0x16202c;   // el morro mira a +z
   const dg = boxGeo([[.72, .7, 1.7, A, 0, 0, 0, 0], [.6, .34, 1.6, W, 0, -.28, .1, 0], [.56, .56, .7, A, 0, 0, 1.1, 0], [.26, .2, .5, B, 0, -.12, 1.62, 0], [.46, .46, .8, A, 0, .02, -1.15, 0], [.26, .28, .6, A, 0, .06, -1.75, 0],
     [1.3, .1, .45, A, 0, .08, -2.15, 0], [.12, .55, .45, A, 0, .55, -.15, 0], [.6, .08, .36, A, .55, -.2, .5, 0], [.6, .08, .36, A, -.55, -.2, .5, 0], [.6, .1, .1, K, 0, .1, 1.15, 0]], true, true);
   const pod = [0, 1, 2, 3, 4].map(i => { const m = new THREE.Mesh(dg, toon); m.userData.dyn = m.userData.car = true; m.frustumCulled = false; G.add(m); return { m, lag: i * .5 + (i % 2) * .25, off: (i % 2 ? 1 : -1) * (1.6 + i * 1.3), up: 0 }; });
-  const DB = 0x2c4a68, DW = 0xc8d6dc;
-  const wh = mesh([[5, 3, 9, DB, 0, 0, 1], [4.4, 1.4, 8.6, DW, 0, -1.3, 1.2], [4.2, 2.4, 3, DB, 0, -.1, 6.8], [3.6, 2.2, 3.4, DB, 0, .1, -5], [2.2, 1.5, 3.2, DB, 0, .4, -8], [.7, .9, 1.4, DB, 0, 1.8, -3.4], [.5, .3, .8, K, 0, 1.6, 5]].map(b => [...b, 0]));
-  const tail = mesh([[1.3, 3.4, .8, DB, 0, 0, 0, 0], [3.4, 1, .7, DB, 1.7, 2, 0, 0], [3.4, 1, .7, DB, -1.7, 2, 0, 0], [1.4, 1, .6, DW, 3.4, 2.5, 0, 0], [1.4, 1, .6, DW, -3.4, 2.5, 0, 0]]);
-  wh.frustumCulled = tail.frustumCulled = false;
+  const wh = new THREE.Group(); wh.userData.dyn = true; G.add(wh); const WM = makeWhale({ part, g: wh }); rig([wh], { margin: 6 });   // la misma que la del canal (src/beasts.js)
   // salpicaduras y chorro: un solo lote
   const NP = 90, drops = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), NP), P = [], o = new THREE.Object3D();
   drops.frustumCulled = false; drops.userData.dyn = drops.userData.car = true; drops.count = 0; G.add(drops);
@@ -183,12 +181,19 @@ export function seaLife({ parent, toon, at = { x: 0, z: -430 }, whale = { x: 150
         p.m.visible = air; if (air) { p.m.position.set(px, y, pz); p.m.rotation.set(-(1 - 2 * k) * .95, yaw, 0, 'YXZ'); }
         const up = air && y > .1 ? 1 : 0; if (up !== p.up) splash(px, .3, pz, up ? 6 : 10, up ? 2.4 : 3.6, up ? 3.6 : 5, .34); p.up = up;
       }
-      // ballena: asoma el lomo, resopla tres veces, se hunde y enseña la cola
-      const w = t % 46, d = Math.floor(t / 46) % 2 ? -1 : 1, wx = whale.x + (w - 14) * 2.2 * d - (Math.floor(t / 46) % 3) * 90, wz = whale.z, rise = Math.min(1, w / 4) * (1 - Math.min(1, Math.max(0, (w - 20) / 4)));
-      wh.visible = w < 25; wh.position.set(wx, -3.6 + rise * 3.7 + Math.sin(t * .9) * .25, wz); wh.rotation.set(w > 19 ? (w - 19) * .09 : Math.sin(t * .7) * .03, d * Math.PI / 2, 0, 'YXZ');
-      if (w > 4 && w < 19 && w % 5 < 1.1) { blow += dt * 26; while (blow > 1) { blow--; splash(wx + d * 5, 1.8, wz, 1, .9, 11, .55); } }
-      const tw = w - 23; tail.visible = tw > 0 && tw < 5; tail.position.set(wx - d * 9, -4 + Math.sin(Math.min(1, tw / 5) * Math.PI) * 6, wz); tail.rotation.set(-.5 + tw * .28, d * Math.PI / 2, 0, 'YXZ');
-      const end = tw > 4.6; if (end && !dive) splash(wx - d * 9, .4, wz, 26, 5, 7, .6); dive = end && tw < 6;
+      // ballena: una vez sale a respirar, resopla tres veces y se hunde enseñando la cola; a la siguiente, salta entera
+      const w = t % 46, lap = Math.floor(t / 46), d = lap % 2 ? -1 : 1, wz = whale.z, wx = whale.x + (w - 14) * 2.2 * d - (lap % 3) * 90, sm = v => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v); };
+      let y, pitch, roll = 0, out = false;
+      if (lap % 2) {   // salto: sube en vertical, se tumba de lado y cae
+        const k = (w - 14) / 3.6; out = k > 0 && k < 1; y = -17 + 27 * 4 * k * (1 - k) * .98; pitch = -1.15 + 1.75 * sm(k); roll = sm(k) * 1.3; wh.visible = k > -.05 && k < 1.05;
+        if (k > .12 && k < .3) splash(wx, .3, wz, 2, 5, 9, .7);
+      } else {
+        const dv = sm((w - 19) / 3.2); y = -7 + sm(w / 4) * 6.9 + Math.sin(t * .9) * .2 - dv * 8.5 - sm((w - 22.4) / 3.4) * 17; pitch = Math.sin(t * .7) * .03 + dv * .82; wh.visible = w < 26.5;
+        if (w > 4 && w < 18 && w % 5 < 1.1) { blow += dt * 26; while (blow > 1) { blow--; splash(wx + d * 5, 2.2, wz, 1, .9, 11, .55); } }
+        out = w < 24.6;
+      }
+      wh.position.set(wx, y, wz); wh.rotation.set(pitch, d * Math.PI / 2, roll, 'YXZ'); WM.pose(t, 1);
+      if (dive && !out && w > 3) splash(wx - (lap % 2 ? 0 : d * 12), .4, wz, lap % 2 ? 60 : 26, lap % 2 ? 10 : 5, lap % 2 ? 11 : 7, lap % 2 ? .9 : .6); dive = out;
       let n = 0; for (let i = P.length; i--;) { const p = P[i]; p.t += dt; p.vy -= 11 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < 0 || p.t > 3) P.splice(i, 1); }
       for (const p of P) { o.position.set(p.x, p.y, p.z); o.scale.setScalar(p.s * Math.max(.25, 1 - p.t * .5)); o.updateMatrix(); drops.setMatrixAt(n++, o.matrix); }
       drops.count = n; drops.instanceMatrix.needsUpdate = true;
