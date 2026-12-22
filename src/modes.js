@@ -23,7 +23,7 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, a
       drawMini() { drawMini(); },
       snapWorld() {
         const a = [BOSS.x, BOSS.z, BOSS.yaw, BOSS.ph, CRANE ? CRANE.th : 0];
-        AIR.J.snap(a); AIR.T.snap(a);
+        AIR.J.snap(a); AIR.T.snap(a); AIR.Q.snap(a); AIR.V.snap(a);
         for (const B of BENDS) a.push(B.e);
         for (const p of EX.pops) a.push(p.k);
         for (const c of TRAFFIC.cars) a.push(c.g.position.x, c.g.position.z, c.g.rotation.y);
@@ -35,7 +35,7 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, a
         BOSS.g.position.set(w[0], 0, w[1]); BOSS.g.rotation.y = w[2];
         for (const L of BOSS.legs) L.lg.rotation.x = Math.sin(w[3] + L.off) * .4;
         if (CRANE) CRANE.head.rotation.y = w[4];
-        let i = AIR.T.show(w, AIR.J.show(w, 5));
+        let i = AIR.V.show(w, AIR.Q.show(w, AIR.T.show(w, AIR.J.show(w, 5))));
         for (const B of BENDS) B.set(smooth(w[i++]));
         for (const p of EX.pops) p.g.scale.y = w[i++];
         for (const c of TRAFFIC.cars) { c.g.position.set(w[i], 0, w[i + 1]); c.g.rotation.y = w[i + 2]; i += 3; }
@@ -44,14 +44,14 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, a
       updateWorld(dt, S, live) {
         TRAFFIC.update(dt, S);
         loco(dt, live);
-        AIR.J.update(dt, live); AIR.T.update(dt, live);
+        AIR.J.update(dt, live); AIR.T.update(dt, live); AIR.Q.update(dt, live); AIR.V.update(dt, live);
       },
       audioEnv(L, S, magPos) {
         let ringPos = null;
         const rn = railNear(RING, L.x, L.z);
         if (rn && rn.d < 140) ringPos = { x: rn.x, y: rn.h, z: rn.z };
         if (L.z > NORTH) {   // el nudo y el aeropuerto tienen su propio paisaje sonoro (audio.js: AMB_MAP 'air:…')
-          return { dist: 'centro', ambId: 'air:' + areaOf(L.x, L.z), sea: 0, ring: false, ringPos: null, traffic: AIR.T.near(L), crane: null, boss: null };
+          return { dist: 'centro', ambId: 'air:' + areaOf(L.x, L.z), sea: 0, ring: false, ringPos: null, traffic: [...AIR.T.near(L), ...AIR.V.near(L)], crane: null, boss: null };
         }
         return {
           dist: districtOf(L.x, L.z),

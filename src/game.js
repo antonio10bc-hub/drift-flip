@@ -1611,19 +1611,19 @@ function step(dt) {
     const boostIdx = r.boosts ? r.boosts.findIndex(b => g.t >= b.a && g.t <= b.b) : -1;
     const inBoost = boostIdx >= 0;
     const maxRailSpd = RACE.on ? 64 : RAIL_VMAX;
-    const slope3D = Math.hypot(1, q.dh);
-    const boostCap = clamp(Math.max((r.lift || 18) + 8, (RACE.on ? 40 : 37) / Math.max(1, slope3D * .82)), 24, RACE.on ? 42 : 39);
+    const slope3D = Math.hypot(1, q.dh), sl = r.v3 ? slope3D : 1;   // v3: la velocidad es la de la barra, no la horizontal (caídas casi a plomo)
+    const boostCap = r.vtop || clamp(Math.max((r.lift || 18) + 8, (RACE.on ? 40 : 37) / Math.max(1, slope3D * .82)), 24, RACE.on ? 42 : 39);
     if (inBoost) {
       if (g.boostIdx !== boostIdx) {
         g.boostIdx = boostIdx;
-        if (g.spd < boostCap) g.spd = Math.min(boostCap, Math.max(g.spd + 6, boostCap * .86));
+        if (g.spd < boostCap) g.spd = Math.min(boostCap, Math.max(g.spd + 6, r.vtop ? 0 : boostCap * .86));
         S.boost = Math.max(S.boost, .85); S.boostL = 1;
         S.trauma = Math.min(1, S.trauma + .22);
         turboKick(1, 'rail'); AU.sfx('railBoost');
         pop('¡NITRO RAÍL!', '#38e8ff'); addCombo('NITRO RAÍL', 250);
       }
       S.boost = Math.max(S.boost, .45); S.boostL = 1;
-      if (g.spd < boostCap) g.spd = Math.min(boostCap, g.spd + 14 * dt);
+      if (g.spd < boostCap) g.spd = Math.min(boostCap, g.spd + (r.vtop ? 40 : 14) * dt);
     } else {
       g.boostIdx = -1;
       const gK = S.boost > 0 && q.dh * g.dir > 0 ? .2 : .5;   // el nitro activo amortigua la gravedad en subidas verticales
@@ -1631,13 +1631,13 @@ function step(dt) {
       g.spd = clamp(g.spd + ((thr && g.spd < 75 ? 5 : 0) + nPush - 1.2 - G * q.dh * g.dir * gK - Math.max(0, g.spd - 75) * .08) * dt, 5, maxRailSpd);   // por encima de 75 solo suben los trucos encadenados (y se pierde despacio)
     }
     if (r.lift) g.spd = Math.max(g.spd, r.lift);
-    g.t += g.dir * g.spd * dt;   // cuesta abajo acelera
+    g.t += g.dir * g.spd * dt / sl;   // cuesta abajo acelera
     if (r.closed) g.t = ((g.t % r.len) + r.len) % r.len;
     q = railAt(r, g.t);
     const base = Math.atan2(q.dx * g.dir, q.dz * g.dir) + (g.slide ? g.side * Math.PI / 2 : g.back ? Math.PI : 0);
     S.yaw += angDiff(base, S.yaw) * Math.min(1, dt * 14); S.w = 0;
     S.x = q.x - Math.sin(S.yaw) * g.axle; S.z = q.z - Math.cos(S.yaw) * g.axle; S.y = q.h - .25;
-    S.vx = q.dx * g.dir * g.spd; S.vz = q.dz * g.dir * g.spd; S.vy = q.dh * g.dir * g.spd;
+    S.vx = q.dx * g.dir * g.spd / sl; S.vz = q.dz * g.dir * g.spd / sl; S.vy = q.dh * g.dir * g.spd / sl;
     S.combo.pts += (120 + g.spd * 3) * dt;
     g.time += dt;
     const cp = V(q.x, q.h + .1, q.z);
@@ -1646,10 +1646,12 @@ function step(dt) {
     } else {
       for (let i = 0, n = fxN('chispas', 3); i < n; i++) spawn(sparkColor(CAR.cfg, i, CAR.neonHex), cp, V(-S.vx * .25 + rnd(-3, 3), rnd(1, 5), -S.vz * .25 + rnd(-3, 3)), .35, .13, { g: 22, basic: true });
     }
-    const ck = ((r.np || r.cut) && !r.metal && !r.boss && !r.moving ? .5 : 1) * (inBoost ? .45 : 1);   // cables y tramos nitro: equilibrio más estable
+    const ck = ((r.np || r.cut) && !r.metal && !r.boss && !r.moving ? .5 : 1) * (inBoost ? .45 : 1) * (r.steady || 1);   // cables y tramos nitro: equilibrio más estable
     if (balStep(g, dt, sIn, ck * (1 + g.time * .1 * ck + Math.min(g.spd, 75) / 60))) {   // perdió el equilibrio: cae hacia ese lado
       const k = Math.sign(g.bal) * 6; S.vx += r.vx || 0; S.vz += r.vz || 0; S.grind = null; S.vy = 4; S.railCd = .5; S.vx += rx * k; S.vz += rz * k;
       S.trauma = .8; loseCombo(); pop('¡TE CAÍSTE!', '#ff1f3d'); AU.sfx('grindFall');
+    } else if (pressed.Space && r.sqd !== undefined && g.dir > 0 && g.t > r.len * .45 && Math.abs(sIn) < .3) {   // salto recto en la escuadrilla: al avión siguiente
+      r.kick.fly();
     } else if (pressed.Space) {   // bajarse de la barra
       const sp = Math.hypot(S.vx, S.vz) || 1, k = -sIn * 7; S.lastRail = r; S.grind = null; S.vy = 7; S.railCd = .3; const ux = -S.vz / sp, uz = S.vx / sp; S.vx += ux * k + (r.vx || 0); S.vz += uz * k + (r.vz || 0); AU.sfx('grindOff');
     } else if (r.link && r.swing && g.t >= r.len) {   // liana: salto en arco hasta la siguiente
@@ -2139,6 +2141,7 @@ const KICK_SK = {
 // salto potente al acabar una barra con nitro (r.kick: v, vy, minSpd y opcionalmente target {x,y,z}, cone y range):
 // si sales mirando al objetivo (dentro del cono), el salto se corrige hacia él y cae justo allí
 function railKick(r) {
+  if (r.kick.fly) return r.kick.fly();
   const K = r.kick, sp = Math.hypot(S.vx, S.vz) || 1, T = K.target;
   let dx = S.vx / sp, dz = S.vz / sp, vh = Math.max(sp, K.v), vy = K.vy, hit = false;
   if (T) {
@@ -2190,6 +2193,7 @@ linkPieces(NAV.pieces, CIRCUITS); NAV.first = firstOf(NAV.pieces, NAV.zones); us
 // zona del mapa en un punto: barrios de la ciudad, el nudo y zonas del aeropuerto
 const areaOf = (x, z) => z < LINK_Z0 ? districtOf(x, z) : z < LINK_Z1 ? 'nudo' : AIR.mod.airDistrictOf(x, z);
 const ZREC = (() => { try { return JSON.parse(localStorage.getItem('driftflip.zonas')) || {}; } catch (e) { return {}; } })();
+if (ZREC.v !== 2) { delete ZREC.terminal; ZREC.v = 2; }   // la terminal estrenó circuito: su récord empieza de cero
 const fmtT = t => t == null ? '—' : Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
 const N = { cur: null, vis: false, last: null, run: null, guide: null };
 // pórtico de salida en la primera pieza de cada zona: sin colisión (no estorba), con cartel del récord
@@ -2283,7 +2287,7 @@ function drawMini() {
   }
   const OUT = '#fff';
   for (const L of EX.letters) if (!EX.got.has(L.i)) { const [a, b] = P(L.x, L.z); if (inV(a, b, 4)) { x.fillStyle = RED; x.fillRect(a - 3, b - 3, 6, 6); x.strokeStyle = OUT; x.lineWidth = 1.5; x.strokeRect(a - 3, b - 3, 6, 6); } }
-  for (const [X, Z, c] of [...LOC.markers(), AIR.J.marker()]) { const [a, b] = P(X, Z); if (inV(a, b)) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = OUT; x.lineWidth = 1.5; x.stroke(); } }
+  for (const [X, Z, c] of [...LOC.markers(), AIR.J.marker(), ...AIR.Q.markers()]) { const [a, b] = P(X, Z); if (inV(a, b)) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = OUT; x.lineWidth = 1.5; x.stroke(); } }
   x.beginPath(); x.moveTo(o, o - 8); x.lineTo(o + 5.5, o + 5); x.lineTo(o, o + 2); x.lineTo(o - 5.5, o + 5); x.closePath();
   x.fillStyle = '#fff'; x.fill(); x.strokeStyle = INK; x.lineWidth = 2; x.stroke();
   const z = cur ? cur.zone : areaOf(S.x, S.z);
@@ -3070,9 +3074,11 @@ function airSigns(A) {
   AIR.signs = airSigns(A);
   seedAt('a:jumbo'); AIR.J = makeJumbo({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, addCombo, showTrick, pop, sfx: (...a) => AU.sfx(...a), spawn, V, zc: AIR_ZC, S: () => S });
   AIR.T = makeLinkTrain({ world: airGroup, part, glow, BOX, bake, HULL, boxes, deckCars: VISTAS.deckCars, sfx: (...a) => AU.sfx(...a), S: () => S });
+  AIR.Q = AIR.mod.makeSquadron({ world: airGroup, part, glow, BOX, bake, railPath, rails, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), spawn, V, grab: grabRail, railAt, kickFx: () => { turboKick(1, 'rail'); AU.sfx('railBoost'); }, S: () => S });
+  AIR.V = AIR.mod.makeTerminalLife({ world: airGroup, part, glow, BOX, bake, boxes, rails, railAt, mat, S: () => S });
   const zones = ['nudo', ...AIR_ZONES], r0 = city.r.length;
   for (const p of A.pieces) { p.r0 += r0; p.r1 += r0; }   // sus barras van detrás de las de la ciudad
-  NAV.pieces.push(...A.pieces); NAV.zones.push(...zones); linkPieces(NAV.pieces, { ...CIRCUITS, ...AIR_CIRCUITS_W, nudo: LINK_CIRCUIT });
+  NAV.pieces.push(...A.pieces); NAV.zones.push(...zones); linkPieces(NAV.pieces, { ...CIRCUITS, ...AIR_CIRCUITS_W, nudo: LINK_CIRCUIT, spurs: { cells: [...CIRCUITS.spurs.cells, ...AIR.mod.AIR_SPURS_W.cells], to: [...CIRCUITS.spurs.to, ...AIR.mod.AIR_SPURS_W.to] } });
   NAV.first = firstOf(NAV.pieces, NAV.zones); useNav(NAV);
   const before = new Set(airGroup.children); buildPorticos(zones, ZFIRST, airGroup); const gates = airGroup.children.filter(o => !before.has(o));
   for (const g of [...cones.slice(nCone).map(c => c.g), ...AIR.signs.map(s => s.g)]) bake(g, { geo: BOX });
@@ -3476,6 +3482,9 @@ if (/[?&]autotest/.test(location.search)) { closeSel(); selFirst = false; runnin
   if (/autotest=ciudad/.test(location.search)) import('./flow-test.js').then(m => {   // recorridos de la ciudad en vez de carreras
     const FT = m.createFlowTest({ K, getS: () => S, step, clearHitstop: () => { hitstop = 0; }, placeAt, railAt, rails, surfs, boxes, reindex, PIECES });
     FT.begin(); ATS.frame = FT.frame; ATS.run = true;
+  });
+  else if (/autotest=circuitos/.test(location.search)) import('./circuit-test.js').then(m => {   // circuitos de zona enteros
+    const CT = m.createCircuitTest({ K, getS: () => S, step: dt => { step(dt); teleported = false; }, clearHitstop: () => { hitstop = 0; }, placeAt, NAV, reindex, boxes }); CT.begin(); ATS.frame = CT.frame; ATS.run = true;
   });
   else ATS.begin();
 }
