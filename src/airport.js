@@ -11,6 +11,8 @@
 import * as THREE from 'three';
 import { AIR_DZ, CELL, IN, LINK_Z1 } from './city.js';
 import { Batch, makeBrkApi, makeMoverRail } from './map-kit.js';
+import { buildZones } from './air-zones.js';
+import { LIT } from './air-around.js';
 import { buildLink } from './city-link.js';
 import { BARRIO_CIRCUITS, BARRIO_SPURS, barrioOf } from './air-barrio.js';
 import { buildTerminal } from './air-terminal.js';
@@ -714,11 +716,12 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   // EL NUDO (src/city-link.js): se construye con este mismo kit, ya en coordenadas del mundo, y va en los mismos lotes
   buildLink({ B, seedAt, setT, W, WY, solid, deco, paint, ramp, qp, rail, platform, suitcases, cart, stanchions, palm, drums, pallets, cone, arrow, screen, car, taxi, bus, brk, boxes, surfs, rails, pieces, anchors });
   buildTower({ B, setT, solid, deco, paint, arrow, rail, rails, boxes, anchors });
+  buildZones({ B, BR, list, cones, seedAt, setT, W, solid, deco, palm, suitcases, stanchions, cone, drums, pallets, cart, brk, boxes, surfs, rails, pieces }, LIT, AIR_DZ);
   buildAround({ B, seedAt });
   buildGround({ B, BR, seedAt, list, boxes, surfs, rails });
   fixRamps(surfs, B, AIR_RAMPS);   // salidas corregidas a mano (src/flow-fixes.js)
 
-  for (const m of B.statMeshes(M)) world.add(m);
+  for (const m of B.statMeshes(M)) { m.userData.k = .7; world.add(m); }   // los detalles de menos de 1 píxel no se dibujan (en la ciudad, .7)
   const brkApi = makeBrkApi(BR, list, M, world);
   return { M, brk: brkApi, stat: B, anchors, cones, spawn, pieces };
 }

@@ -15,7 +15,7 @@ export const BARRIO_CIRCUITS = {
 };
 export const BARRIO_SPURS = { cells: [[0, 5], [0, 6]], to: [[0, 6], [0, 7]] };
 export const barrioOf = x => x > 40 ? 'hoteles' : x < -40 ? 'mercado' : 'nudo';
-const PEOPLE = [];   // vecinos y viajeros: [x, z, rumbo, altura del suelo]
+export const PEOPLE = [];   // vecinos y viajeros: [x, z, rumbo, altura del suelo]
 
 export function buildBarrio(K, lit, dz) {
   const { seedAt, setT, W, solid, deco, ramp, qp, rail, platform, palm, cone, suitcases, drums, pallets, arrow, car, taxi, brk, rails, pieces } = K;
@@ -216,7 +216,7 @@ export function makeBarrioLife(H) {
   const im = [0, 1, 2].map(k => { const m = new THREE.InstancedMesh(BOX, mat(0xffffff), N); m.userData.dyn = m.userData.noMini = true; m.frustumCulled = false; for (let i = 0; i < N; i++) m.setColorAt(i, col.setHex([PANT, SHIRT, SKIN][k][(i * 7 + (i >> 2)) % [PANT, SHIRT, SKIN][k].length])); world.add(m); return m; });
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), DIM = [[.42, .8, .3, .4], [.62, .75, .36, 1.17], [.4, .42, .4, 1.76]], off = PEOPLE.map(() => [0, 0]);
   function people(s, dt) {
-    for (let i = 0; i < N; i++) { const [x, z, yaw, y] = PEOPLE[i], d = s ? Math.hypot(s.x - x, s.z - z) : 1e9; let a = yaw + Math.sin(J.t * .4 + i) * .5, hop = 0, o = off[i];
+    for (let i = 0; i < N; i++) { const o0 = off[i], [x, z, yaw, y] = PEOPLE[i], d = s ? Math.hypot(s.x - x, s.z - z) : 1e9; if (s && d > 140 && !(Math.abs(o0[0]) + Math.abs(o0[1]) > .05)) continue; let a = yaw + Math.sin(J.t * .4 + i) * .5, hop = 0, o = off[i];
       if (d < 34) { a = Math.atan2(s.x - x, s.z - z); if (J.hype > 0) hop = Math.abs(Math.sin(J.t * 9 + i * 1.7)) * .7 * Math.min(1, J.hype); }
       const push = s && Math.abs(s.y - y) < 2.5 ? Math.max(0, 1 - d / 5) * 2.4 : 0; if (push > 0 && d > .01) { o[0] += (push * (x - s.x) / d - o[0]) * Math.min(1, dt * 14); o[1] += (push * (z - s.z) / d - o[1]) * Math.min(1, dt * 14); } else { o[0] *= 1 - Math.min(1, dt * 2); o[1] *= 1 - Math.min(1, dt * 2); }   // se apartan de un salto
       _q.setFromAxisAngle(UP, a); DIM.forEach(([w, h, t, cy], k) => im[k].setMatrixAt(i, _m.compose(_p.set(x + o[0], y + cy + hop + push * .25, z + o[1]), _q, _s.set(w, h, t)))); }
@@ -232,7 +232,7 @@ export function makeBarrioLife(H) {
         if (live && s && s.y < 2) { see(s.x, s.z, 2.6); if (gap < 4 && J.honk <= 0) { J.honk = 5; sfx('horn', c.o.x, 2, c.o.z); } } for (const o of cars) if (o !== c && o.route === c.route) see(o.o.x, o.o.z, o.len / 2);
         c.v += (V * Math.max(0, Math.min(1, (gap - 2) / 8)) - c.v) * Math.min(1, dt * 4); c.s = (c.s + c.v * dt) % c.route.len;
       }
-      place(dt); if (s && s.z > 230 && s.z < 640) people(live ? s : null, dt);
+      place(dt); if (s && s.z > 230) people(live ? s : null, dt);
     },
     near: L => cars.filter(c => Math.hypot(c.o.x - L.x, c.o.z - L.z) < 90).map((c, i) => ({ id: 80 + i, x: c.o.x, z: c.o.z, v: c.v, tow: false })),
     snap(a) { a.push(J.t); for (const c of cars) a.push(c.s); }, show(w, i) { J.t = w[i++]; for (const c of cars) c.s = w[i++]; place(0); return i; },
