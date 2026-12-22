@@ -742,7 +742,7 @@ const applyLights = c => {
   TRAFFIC.setNight(nightAmt);
   if (CITYFX) CITYFX.setNight(nightAmt, night);
   DRONES?.setNight(night);
-  HORIZON_CITY.setNight(night, c);
+  HORIZON_CITY.setNight(night, c); AIR?.O?.setNight(night);
   VISTAS.setNight(night, c);
   // niebla atmosférica ampliada para el skyline exterior y montañas (sin tocar NIEBLA ESPESA ni carreras)
   if (!_booted || (!RACE.on && !PHOTO?.fly && !SEL.on)) {
@@ -3079,6 +3079,8 @@ function airSigns(A) {
   AIR.V = AIR.mod.makeTerminalLife({ world: airGroup, part, glow, BOX, bake, boxes, rails, railAt, mat, S: () => S });
   AIR.C = AIR.mod.makeConvoys({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, sfx: (...a) => AU.sfx(...a), anchors: A.anchors, S: () => S });
   AIR.Y = AIR.mod.makeYardLife({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, sfx: (...a) => AU.sfx(...a), S: () => S });
+  AIR.O = AIR.mod.makeAround({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, S: () => S });
+  if (LIGHT_C) AIR.O.setNight(LIGHT_C.night ?? (LIGHT_C.win ? 1 : 0));
   const zones = ['nudo', ...AIR_ZONES], r0 = city.r.length;
   for (const p of A.pieces) { p.r0 += r0; p.r1 += r0; }   // sus barras van detrás de las de la ciudad
   NAV.pieces.push(...A.pieces); NAV.zones.push(...zones); linkPieces(NAV.pieces, { ...CIRCUITS, ...AIR_CIRCUITS_W, nudo: LINK_CIRCUIT, spurs: { cells: [...CIRCUITS.spurs.cells, ...AIR.mod.AIR_SPURS_W.cells], to: [...CIRCUITS.spurs.to, ...AIR.mod.AIR_SPURS_W.to] } });

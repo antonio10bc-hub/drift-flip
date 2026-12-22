@@ -725,6 +725,7 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   // EL NUDO (src/city-link.js): se construye con este mismo kit, ya en coordenadas del mundo, y va en los mismos lotes
   buildLink({ B, seedAt, setT, W, WY, solid, deco, paint, ramp, qp, rail, platform, suitcases, cart, stanchions, palm, drums, pallets, cone, arrow, screen, car, taxi, bus, boxes, surfs, rails, pieces, anchors });
   buildTower({ B, setT, solid, deco, paint, arrow, rail, rails, boxes, anchors });
+  buildAround({ B, seedAt });
   fixRamps(surfs, B, AIR_RAMPS);   // salidas corregidas a mano (src/flow-fixes.js)
 
   for (const m of B.statMeshes(M)) world.add(m);
@@ -822,6 +823,8 @@ export function makeJumbo(H) {
 export { LINK_CIRCUIT, makeLinkTrain } from './city-link.js';
 export { makeTerminalLife } from './air-terminal.js';
 import { buildYards } from './air-yards.js';
+import { buildAround } from './air-around.js';
+export { makeAround } from './air-around.js';
 export { makeYardLife } from './air-yards.js';
 export { makeConvoys } from './air-convoys.js';
 export { makeSquadron } from './air-tower.js';

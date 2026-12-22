@@ -40,7 +40,7 @@ const AMB_MAP = {
   'race:rio': { city: .15, sea: .25, leaves: .1, ev: 'parque' }, 'race:capadocia': { wind: .3, ev: 'monte' }, 'race:yucatan': { leaves: .3, ev: 'parque' },
   'race:sidney': { sea: .45, city: .1, ev: 'puerto' }, 'race:alpes': { wind: .5, ev: 'monte' }, 'race:muralla': { wind: .35, leaves: .05, ev: 'monte' },
   'air:runway': { jet: .6, wind: .15, ev: 'aero' }, 'air:pistas': { jet: .45, wind: .1, ev: 'aero' }, 'air:terminal': { jet: .18, city: .12, ev: 'aero' },
-  'air:nudo': { city: .2, jet: .1, wind: .06, ev: 'centro' }, 'air:llegadas': { jet: .2, city: .15, ev: 'aero' }, 'air:hangares': { jet: .25, ind: .05, ev: 'aero' }, 'air:carga': { jet: .25, ind: .04, ev: 'aero' },
+  'air:nudo': { city: .2, jet: .1, wind: .06, ev: 'centro' }, 'air:llegadas': { jet: .2, city: .15, ev: 'aero' }, 'air:hangares': { jet: .2, ind: .1, ev: 'taller' }, 'air:carga': { jet: .2, ind: .14, ev: 'muelle' },
 }, AMB_DEF = { city: .08, wind: .1, ev: 'none' };
 
 
@@ -545,7 +545,8 @@ export function makeAudio() {
     ramp(LOOP.sea.gain, clamp((env.sea || 0) + (w.sea || 0), 0, 1) * (.45 + .3 * Math.sin(now() * .9) * Math.sin(now() * .37)) * low, .3);
     ramp(LOOP.alt.gain, up * .35 + (env.ring ? .1 : 0) + (w.wind || 0) * (.65 + .35 * Math.sin(now() * .23) * Math.sin(now() * .61)), .5); ramp(LOOP.altF.frequency, 250 + up * 300 + (w.wind || 0) * 200, .5);
     const cov = env.cov || 0; ramp(LOOP.rain.gain, clamp(env.rain || 0, 0, 1) * .2 * (1 - .72 * cov), .5); ramp(LOOP.rainF.frequency, cov ? 1400 : 9000, .25);   // la lluvia, la que se ve; bajo techo suena fuera
-    ramp(LOOP.jet.gain, (w.jet || 0) * low * .6, 1); ramp(LOOP.jetO.frequency, 3150 + Math.sin(now() * .17) * 40, .5);
+    ramp(LOOP.jet.gain, ((w.jet || 0) * .7 * low + (env.jet || 0) * .55) * .6, .5);   // env.jet: reactor cercano (aviones que ruedan, aterrizan o despegan); se oye también desde la torre
+    ramp(LOOP.jetO.frequency, 3150 + Math.sin(now() * .17) * 40, .5);
     ramp(ambB.gain, env.garage ? .25 : .8, .3);
     if (now() > splashUntil) ramp(world.frequency, paused ? 700 : env.slow ? 1100 : env.garage ? 6000 : env.replay ? 14000 : 20000, .3);
     const live = ac.state === 'running' || (!muted && !document.hidden);
@@ -599,7 +600,7 @@ export function makeAudio() {
   // ---- sucesos de ambiente al azar (lejanos, con mucha reverb) ----
   const AMB = { t: 2 };
   function ambEvents(dt, d, up, night = 0) {
-    AMB.t -= dt; if (AMB.t > 0) return; AMB.t = rnd(2.5, 7);
+    AMB.t -= dt; if (AMB.t > 0) return; AMB.t = rnd(2.5, 7); if ((d === 'taller' || d === 'muelle') && Math.random() < .35) d = 'aero';
     const t = now(), a = rnd(0, TAU), far = [L.x + Math.cos(a) * rnd(60, 160), L.y + rnd(5, 20), L.z + Math.sin(a) * rnd(60, 160), 25];
     if (d === 'parque') {
       if (night >= .45) {
@@ -614,6 +615,11 @@ export function makeAudio() {
     else if (d === 'puerto') { if (Math.random() < .75) { const o = out(far, .9, .4, 2.6); const n = 2 + Math.random() * 3 | 0; for (let i = 0; i < n; i++) { const tt = t + i * rnd(.28, .4), f = rnd(1100, 1400); const b = F('bandpass', 1600, 2.5); b.connect(o); reap(2.6, b); tone(b, tt, { type: 'sawtooth', f, f2: f * .62, d: .3, v: .4, sweep: .28, a: .03 }); } }   // gaviotas
       else { const o = out(far, 1.4, 1.2, 4.5), lp = F('lowpass', 380, 1); lp.connect(o); reap(4.5, lp); for (const f of [69, 69 * 1.26]) tone(lp, t, { type: 'sawtooth', f, d: 1.2, v: .5, a: .3, h: 1.8 }); } }   // sirena de barco
     else if (d === 'poligono') { const o = out(far, .9, .8, 3.2); if (Math.random() < .6) modal(o, t, pick([[[233, 1.2, .6], [587, .8, .4], [1043, .5, .3]], [[180, 1.5, .7], [452, 1, .4], [990, .6, .25]]]), .7); else nz(o, t, { type: 'highpass', f: 2500, d: 1, v: .5, a: .05, h: .4 }); }   // golpes de chapa / aire comprimido
+    else if (d === 'taller') { const o = out(far, .8, .9, 3.2);   // hangares: pistola neumática o llave que cae
+      if (Math.random() < .55) { const n = 9 + Math.random() * 8 | 0; for (let i = 0; i < n; i++) nz(o, t + i * .055, { type: 'bandpass', f: rnd(1700, 2100), Q: 3, d: .035, v: .5 }); modal(o, t + n * .055, [[1240, .3, .3], [2310, .2, .2]], .3); }
+      else for (let i = 0; i < 3; i++) modal(o, t + i * rnd(.13, .2), [[1870, .5, .4], [3120, .35, .25], [4630, .2, .15]], .4 / (i + 1)); }
+    else if (d === 'muelle') { const o = out(far, .7, .7, 4.2);   // carga: pitido de marcha atrás o contenedor que se posa
+      if (Math.random() < .55) for (let i = 0; i < 5; i++) tone(o, t + i * .7, { type: 'square', f: 1180, d: .3, v: .05, a: .01, h: .2 }); else { thump(o, t, 90, 40, .4, .9); modal(o, t + .02, [[128, 1.1, .6], [311, .7, .35], [742, .4, .2]], .7); } }
     else if (d === 'aero') { if (Math.random() < .45) { const o = out(far, .7, .8, 3.2); for (const [f, dl] of [[659.25, 0], [523.25, .45], [392, .9]]) { tone(o, t + dl, { type: 'triangle', f, d: 1.1, v: .2, a: .005 }); tone(o, t + dl, { f: f * 2.76, d: .4, v: .03 }); } }   // megafonía: ding-dang-dong
       else { const o = out(far, 1.2, 1, 7), lp = F('lowpass', 900, .7); lp.connect(o); reap(7, lp); nz(lp, t, { buf: PINK, type: 'bandpass', f: 300, f2: 1400, Q: .5, d: 3, v: .8, a: 1.5, h: 1.2, sweep: 3.5 }); nz(lp, t, { buf: BROWN, type: 'lowpass', f: 200, d: 3, v: .8, a: 1.5, h: 1.5 }); AMB.t += 4; } }   // avión que despega a lo lejos
     else if (d === 'monte') { if (Math.random() < .7) { const o = out(far, 1, .4, 6); nz(o, t, { buf: PINK, f: 380, f2: rnd(700, 1100), Q: 1.6, d: 2.2, v: .8, a: 1.1, h: .4, sweep: 1.6 }); }   // racha de viento entre peñas

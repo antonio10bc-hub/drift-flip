@@ -46,7 +46,7 @@ export function bodyKit({ world, part, BOX, bake, railPath, rails, boxes, surfs,
   function copies(n, make) {
     const g = new THREE.Group(); make(g); bake(g, { geo: BOX }); g.updateMatrixWorld(true); const L = [];
     g.traverse(o => { if (!o.isMesh) return; const m = new THREE.InstancedMesh(o.geometry, o.material, n); m.userData.dyn = m.userData.noMini = true; m.frustumCulled = false; m.renderOrder = o.renderOrder; L.push([m, o.matrixWorld.clone()]); world.add(m); });
-    return { set(i, x, z, yaw, y = 0) { _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(0, yaw, 0)), _1); for (const [m, b] of L) { m.setMatrixAt(i, _M.multiplyMatrices(_m, b)); m.instanceMatrix.needsUpdate = true; } } };
+    return { set(i, x, z, yaw, y = 0, pitch = 0) { _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ')), _1); for (const [m, b] of L) { m.setMatrixAt(i, _M.multiplyMatrices(_m, b)); m.instanceMatrix.needsUpdate = true; } } };
   }
   return { body, copies };
 }
