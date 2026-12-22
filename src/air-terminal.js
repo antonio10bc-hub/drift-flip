@@ -78,7 +78,7 @@ export function makeTerminalLife(H) {
   });
   const place = c => { ringAt(c.s, c.o); const f = c.dir > 0 ? 0 : Math.PI, y = c.o.yaw + f; c.x = c.o.x - Math.cos(y) * 5; c.z = c.o.z + Math.sin(y) * 5; c.g.position.set(c.x, 0, c.z); c.g.rotation.y = c.yaw = y;
     const n = Math.abs(Math.sin(y)), m = Math.abs(Math.cos(y)); c.box.x = c.x; c.box.z = c.z; c.box.hw = c.w / 2 * m + c.len / 2 * n * (n > .95 ? 1 : .7); c.box.hd = c.w / 2 * n + c.len / 2 * m * (m > .95 ? 1 : .7); };
-  cars.forEach(place); rig(cars.map(c => c.g), { parent: world, margin: Infinity });
+  cars.forEach(place); for (const m of rig(cars.map(c => c.g), { parent: world, margin: Infinity })) m.userData.car = true;   // sin textura, como los demás coches
   const J = { t: 0 };
   const bagStep = () => { const V = 5; for (let i = 0; i < bags.length; i++) { const b = bags[i], r = b.r, q = railAt(r, (b.s + J.t * V) % r.len); _p.set(q.x + q.dz * b.side, q.h - .5 + b.h / 2, q.z - q.dx * b.side); _q.setFromEuler(_e.set(-Math.atan(q.dh), Math.atan2(q.dx, q.dz) + b.ry, 0)); im.setMatrixAt(i, _m.compose(_p, _q, _s.set(b.w, b.h, b.d))); } im.instanceMatrix.needsUpdate = true; };
   bagStep();

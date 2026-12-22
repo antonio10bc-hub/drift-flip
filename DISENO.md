@@ -291,7 +291,9 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 
    Es solo dibujo: no toca el agarre. En calidad baja se quitan aceite, destellos y temblor.
 
-   **En la ciudad, edificios, árboles y mobiliario llevan la misma textura que el suelo** (`skinMat` y `skinAll`, en el mismo archivo; a prueba, de momento solo en la ciudad principal): mismo bloque de 25 cm y mismo contraste, para que nada parezca de otro juego. También va por color: obra en paños con el pie algo sucio, madera con veta, copas con hojas y cristal casi liso. Barras, rampas amarillas y avisos quedan limpios. Va pegada a cada malla, así que vale para lo que se mueve (el bicho, las grúas). Los coches (`userData.car`) siguen lisos.
+   **Edificios, árboles y mobiliario llevan la misma textura que el suelo**, en la ciudad, el aeropuerto y los circuitos (`skinMat` y `skinAll`, en el mismo archivo): mismo bloque de 25 cm y mismo contraste, para que nada parezca de otro juego. También va por color: obra en paños con el pie algo sucio, madera con veta, copas con hojas y cristal casi liso. Barras, rampas amarillas y avisos quedan limpios. Va pegada a cada malla, así que vale para lo que se mueve (el bicho, las grúas). Se quedan lisos los coches (`userData.car`) y lo que va en copias móviles: gente, banderas y pájaros. En la calima, además, todo coge polvo y se posa arena en los tejados.
+
+   **Ninguna fachada se quema**: suelo y edificios pasan por un tope suave de brillo (`flSoft`), así que una pared blanca a pleno sol queda en crema con su dibujo. Solo se libran los circuitos con manto de nieve o arena, que sí deslumbran. Al tocar la luz de un clima, mira la torre blanca del centro desde arriba: si se ve lisa, sobra sol.
 
    **El cielo es del mismo mundo de bloques**: luna de vóxeles grande, con cráteres y halo de aros planos; sol con aros; nubes en bloques de tonos planos. Nada de manchas borrosas.
 

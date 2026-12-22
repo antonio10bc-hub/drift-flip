@@ -970,7 +970,7 @@ export function createCityHorizon({
     group.add(g); return g;
   }
 
-  const solidMat = skinMat(new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, fog: true }));
+  const solidMat = skinMat(new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, fog: true }), { world: true });
   const winMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, fog: true });
   const neonMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, fog: true });
 

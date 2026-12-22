@@ -17,6 +17,15 @@ const HEAD = `
   float flV(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(flH(i), flH(i + vec2(1., 0.)), f.x), mix(flH(i + vec2(0., 1.)), flH(i + 1.), f.x), f.y); }
 `;
 
+// tope suave de brillo: una pared clara a pleno sol se queda en crema con su dibujo, no en un blanco quemado
+const SOFT = `
+  #ifdef COVER_MANTO
+  vec3 flSoft(vec3 c){ return c; }   // la nieve y la arena de los circuitos sí deslumbran: se quedan como estaban
+  #else
+  vec3 flSoft(vec3 c){ float m = max(c.r, max(c.g, c.b)); return m <= .7 ? c : c * (.7 + .24 * (1. - exp((.7 - m) / .3))) / m; }
+  #endif
+`;
+
 const FRAG = `
   {
     vec3 c = diffuseColor.rgb; vec2 q = vFlP.xz, b = (floor(q * 4.) + .5) * .25, b4 = (floor(q * 4.) + .5) * .25;
@@ -77,9 +86,9 @@ const FRAG = `
       vec2 s = abs(fract((q - 40.) / 80. + .5) - .5) * 80.; float ax = min(s.x, s.y);   // distancia al eje de la calle más cercana (cada 80 m)
       float n = flV(b4 * .11 + 7.) * .5 + flV(b4 * vec2(.5, .28)) * .32 + flV(b4 * 1.1 + 3.) * .18, am = mix(.3, .62, smoothstep(3., 11., ax)) * uFlW.w * (mark ? .55 : 1.), th = mix(.9, .16, am);
       float sd = smoothstep(th - .014, th + .014, n), hi = step(th, flV((b4 + vec2(.25, -.25)) * .11 + 7.) * .5 + flV((b4 + vec2(.25, -.25)) * vec2(.5, .28)) * .32 + flV((b4 + vec2(.25, -.25)) * 1.1 + 3.) * .18);
-      vec3 sc = mix(vec3(.60, .47, .33), vec3(.68, .55, .39), step(.5, flV(q * .16 + 19.) * .7 + flH(b4) * .3)); sc *= 1. + (step(.5, fract(b4.x * .5 + flV(b4 * .3) * 2.)) - .5) * .06;
+      vec3 sc = mix(vec3(.75, .59, .41), vec3(.85, .69, .49), step(.5, flV(q * .16 + 19.) * .7 + flH(b4) * .3)); sc *= 1. + (step(.5, fract(b4.x * .5 + flV(b4 * .3) * 2.)) - .5) * .06;
       float rut = step(ax, 9.) * (1. - step(.17, abs(abs(abs(ax + sin((q.x + q.y) * .05) * .5) - 3.6) - .85))) * step(.34, flV(b * .23 + 11.));
-      c *= 1. - (1. - sd) * hi * .2 * mid; c = mix(c, sc, sd * .92); c = mix(c, vec3(.43, .33, .24), sd * rut * .7);
+      c *= 1. - (1. - sd) * hi * .2 * mid; c = mix(c, sc, sd * .92); c = mix(c, vec3(.54, .41, .30), sd * rut * .7);
       c = mix(c, sc, uFlW.w * .12);
     }
     #endif
@@ -93,8 +102,8 @@ export function floorMat(m, { road = false, wild = false, sand = true } = {}) {
   m.onBeforeCompile = (s, r) => {
     prev.call(m, s, r); Object.assign(s.uniforms, FLOOR);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFlP;').replace('#include <project_vertex>', 'vFlP = (modelMatrix * vec4(transformed, 1.)).xyz;\n#include <project_vertex>');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG)
-      .replace('#include <opaque_fragment>', 'outgoingLight += flAdd;\n#include <opaque_fragment>');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD + SOFT).replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG)
+      .replace('#include <opaque_fragment>', 'outgoingLight = flSoft(outgoingLight) + flAdd;\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'floor|' + key;
   return m;
@@ -105,6 +114,7 @@ export function floorMat(m, { road = false, wild = false, sand = true } = {}) {
 // copas, marrón es madera, azul es cristal y lo demás, obra. El amarillo de barras y rampas y los blancos de aviso quedan limpios.
 // Va pegado a cada malla, así que también vale para lo que se mueve (el bicho, las grúas). En lo fijo, malla y mundo coinciden.
 const SKIN = `
+  #if !defined(USE_INSTANCING) || defined(SKIN_WORLD)
   {
     vec3 c = diffuseColor.rgb, N = normalize(vFlN), p = vFlP; bool top = abs(N.y) > .5; vec2 tg = top ? vec2(1., 0.) : normalize(vec2(-N.z, N.x));
     vec2 q = top ? p.xz : vec2(dot(p.xz, tg), p.y), b = (floor(q * 4. + .01) + .5) * .25, b4 = (floor(q * 2. + .01) + .5) * .5;
@@ -128,11 +138,18 @@ const SKIN = `
       }
     }
     if (!leaf) k = mix(k, 1., .6 * smoothstep(.5, .75, ch));   // los colores vivos se ensucian menos: suelen ser barras y avisos
-    c *= k; if (l < .3 && !play) c += (k - .98) * .08; diffuseColor.rgb = c;
-  }`;
-export function skinMat(m) {
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, FLOOR);
+    c *= k; if (l < .3 && !play) c += (k - .98) * .08; 
+    // calima: polvo por todas partes, y arena posada en lo que mira hacia arriba
+    if (uFlW.w > .01 && !play) c = mix(c, vec3(.78, .62, .44) * (.55 + .5 * l), uFlW.w * (top ? .2 + .5 * step(.5, flV(b4 * .35 + 7.)) * mid : .2));
+    diffuseColor.rgb = c;
+  }
+  #endif`;
+// world: copias quietas (el horizonte). Las demás copias (gente, banderas, pájaros) se quedan lisas: se mueven
+export function skinMat(m, { world = false } = {}) {
+  if (world) m.defines = { ...m.defines, SKIN_WORLD: '' };
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    prev.call(m, s, r); Object.assign(s.uniforms, FLOOR);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFlP, vFlN;').replace('#include <project_vertex>', `{
       vec4 w = vec4(position, 1.); vec3 n = normal;
       #ifdef USE_INSTANCING
@@ -142,9 +159,9 @@ export function skinMat(m) {
         w.xyz *= vec3(length(modelMatrix[0]), length(modelMatrix[1]), length(modelMatrix[2]));   // en metros aunque la caja esté escalada
       #endif
       vFlP = w.xyz; vFlN = n; }\n#include <project_vertex>`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFlN;' + HEAD).replace('#include <color_fragment>', '#include <color_fragment>\n' + SKIN);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFlN;' + HEAD + SOFT).replace('#include <color_fragment>', '#include <color_fragment>\n' + SKIN).replace('#include <opaque_fragment>', 'outgoingLight = flSoft(outgoingLight);\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'skin';
+  m.customProgramCacheKey = () => 'skin|' + key;
   return m;
 }
 // lo que ya está montado en un mapa (adornos fusionados y conjuntos móviles). Los coches (userData.car), lo instanciado (se mueve por copias) y los grupos de skip se quedan lisos

@@ -3148,6 +3148,7 @@ function airSigns(A) {
   let cullK = 0;
   const cullSmall = () => { const p = camera.position, n = SMALL.length; for (let k = Math.ceil(n / 12); k--;) { const [o, far] = SMALL[cullK = (cullK + 1) % n], e = o.matrixWorld.elements; o.layers.mask = (p.x - e[12]) ** 2 + (p.y - e[13]) ** 2 + (p.z - e[14]) ** 2 < far ? 1 : 0; } };
   AIR.cull = () => { if (SMALL.length) cullSmall(); const p = camera.position; for (const L of lots.values()) { const [x, z, far] = L.userData.at; L.visible = Math.hypot(p.x - x, p.z - z) < far; } };
+  skinAll(airGroup);   // la misma textura que la ciudad (src/floor.js)
   const north = swapSets(city, false); world = cityWorld;
   boxes.push(...north.b); surfs.push(...north.s); rails.push(...north.r);
   airGroup.updateMatrixWorld(true); for (const o of airGroup.children) if (!o.userData.dyn) o.traverse(q => { if (!q.userData.dyn) q.matrixAutoUpdate = false; });
