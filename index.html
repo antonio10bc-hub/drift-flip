@@ -18,14 +18,17 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#1c4fc4">
-<link rel="preload" as="image" href="/icons/logo.webp">
+<link rel="preload" as="image" href="/icons/carga-logo.webp">
+<link rel="preload" as="image" href="/icons/carga-ciudad.webp">
 <link rel="stylesheet" href="/src/styles.css">
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
-<div id="load" role="progressbar" aria-label="DRIFT FLIP">
-  <div class="lg" aria-hidden="true"><img src="/icons/logo.webp" alt="" width="1200" height="718" fetchpriority="high" decoding="sync"><i class="sh"></i><s class="sp a"></s><s class="sp b"></s></div>
-  <div class="bar"><i></i></div>
+<div id="load" role="progressbar" aria-label="DRIFT FLIP" aria-valuemin="0" aria-valuemax="100">
+  <div class="dots"></div><div class="cl"></div><div class="cl n"></div><div class="ct"></div>
+  <div class="lg" aria-hidden="true"><img src="/icons/carga-logo.webp" alt="" width="1296" height="814" fetchpriority="high" decoding="sync"><i class="sh"></i><s class="sp a"></s><s class="sp b"></s></div>
+  <div class="pc" aria-hidden="true">4 %</div>
+  <div class="bar"><div class="tb"><i></i></div><div class="tip"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div></div>
 </div>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap">
 <canvas id="c"></canvas>
