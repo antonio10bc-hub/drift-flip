@@ -58,14 +58,21 @@ export function makeMusic() {
   const play = d => { const p = d.el.play(); if (p) p.catch(() => {}); };   // sin permiso todavía: se reintenta en el siguiente gesto o segundo
   function start(name, tc) {
     if (cur) { fade(cur, 0, tc); cur.off = H.now() + tc * 5; }
-    const d = dk.find(q => q !== cur) || dk[0]; d.name = name; d.off = 0; d.el.src = TRACKS[name].url; d.el.playbackRate = 1; cur = d; M.now = name; M.root = TRACKS[name].root;
+    const d = dk.find(q => q !== cur) || dk[0]; d.name = name; d.off = 0; d.el.src = TRACKS[name].url; d.el.preservesPitch = true; d.el.playbackRate = 1; cur = d; M.now = name; M.root = TRACKS[name].root;
     play(d); fade(d, 1, tc * .6);
   }
+  // salida del menú: el tema se frena como un plato y se apaga; lo siguiente que suene entra de nuevas
+  let leave = 0;
+  M.exit = () => { if (!cur) return; leave = .001; cur.el.preservesPitch = false; fade(cur, 0, .38); H.ramp(M.lp.frequency, 420, .3); };
   function stop(tc) { if (cur) { fade(cur, 0, tc); cur.off = H.now() + tc * 5; cur = null; M.now = null; } }
   // s: { scene: 'menu' | 'city' | 'race', id: 'race:<circuito>' en carrera, on, day: hora del ciclo 0..1, mult, spd, finalLap, paused, garage, replay }
   M.tick = (dt, s) => {
     if (!H) return; const t = H.now();
     for (const d of dk) if (d.off && t > d.off) { d.off = 0; d.el.pause(); }
+    if (leave) {
+      if (s.scene === 'menu' && s.on && leave < 5) { leave += dt; if (cur) cur.el.playbackRate = Math.max(.35, 1 - leave * .75); return; }
+      leave = 0; scene = null;
+    }
     if (!s.on) { if (cur) stop(.12); scene = null; return; }   // semáforo: silencio; el tema entra con el ¡YA!
     if (asleep) asleep = false;
     const key = s.scene === 'race' ? s.id : s.scene;
