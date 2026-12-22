@@ -283,13 +283,15 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
    | Clima | Suelo |
    |---|---|
    | Pastel de mañana | Rocío: manchas oscuras y chispas, sobre todo en la hierba |
-   | Mediodía duro | Mica que destella y, a lo lejos, espejismo y aire que tiembla |
+   | Mediodía duro | Mica que destella y aire que tiembla a lo lejos (sin espejismo blanco: se movía con la cámara) |
    | Calima | Arena arrinconada junto al bordillo, con el eje barrido y rodadas (en los circuitos no: ya tienen su `cover`) |
    | Niebla espesa | Húmedo, con reflejos suaves (`gloss`) |
    | Golden hour | Reguero dorado hacia el sol |
    | Hora azul y noche | Más reflejo de neón (`gloss`) |
 
    Es solo dibujo: no toca el agarre. En calidad baja se quitan grietas, aceite, destellos y temblor.
+
+   **En la ciudad, edificios, árboles y mobiliario llevan la misma textura que el suelo** (`skinMat` y `skinAll`, en el mismo archivo; a prueba, de momento solo en la ciudad principal): mismo bloque de 12,5 cm y mismo contraste, para que nada parezca de otro juego. También va por color: obra con churretes y grietas, madera con veta, copas con hojas y cristal casi liso. Barras, rampas amarillas y avisos quedan limpios. Va pegada a cada malla, así que vale para lo que se mueve (el bicho, las grúas). Los coches (`userData.car`) siguen lisos.
 
    **El cielo es del mismo mundo de bloques**: luna de vóxeles grande, con cráteres y halo de aros planos; sol con aros; nubes en bloques de tonos planos. Nada de manchas borrosas.
 

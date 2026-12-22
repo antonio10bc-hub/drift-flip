@@ -3,7 +3,7 @@ import { stage, loaded, loadGlobe } from './loading.js';   // el primero: pantal
 import { t } from './i18n.js';
 import { JOY } from './mobile.js';
 import * as THREE from 'three';
-import { floorMat } from './floor.js';
+import { floorMat, skinAll } from './floor.js';
 import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, accentOf, bodySet, CLASES, CLS_TAG } from './car.js';
 import { makeAudio } from './audio.js';
 import { createAcoustics } from './acoustics.js';
@@ -3171,10 +3171,11 @@ for (const g of [...cones.map(c => c.g), ...EX.signs.map(s => s.g), ...EX.pops.m
 // y lo que son muchas piezas móviles, en unas pocas mallas con sus grupos como huesos (rig.js): el bicho, los coches aparcados (una por aparcamiento),
 // todo el tráfico y los postes de los carteles (el panel, con su textura, va aparte)
 rig([BOSS.g], { margin: 6 });
-for (const cls of new Set(PARKED.map(P => P.cls))) rig(PARKED.filter(P => P.cls === cls).map(P => P.g), { parent: cityWorld, margin: 40, rigid: true });
+for (const cls of new Set(PARKED.map(P => P.cls))) for (const m of rig(PARKED.filter(P => P.cls === cls).map(P => P.g), { parent: cityWorld, margin: 40, rigid: true })) m.userData.car = true;
 TRAFFIC.fuse(cityWorld);
 for (const s of EX.signs) for (const o of s.g.children) if (o.material.map) o.userData.noRig = true;
 rig(EX.signs.map(s => s.g), { parent: cityWorld, margin: Infinity, rigid: true });
+skinAll(cityWorld, [airGroup, car]);   // textura de la ciudad en lo que no son coches (src/floor.js)
 // lo quieto no recalcula su matriz en cada fotograma
 cityWorld.updateMatrixWorld(true); for (const o of cityWorld.children) if (!o.userData.dyn) o.traverse(q => { if (!q.userData.dyn) q.matrixAutoUpdate = false; });
 

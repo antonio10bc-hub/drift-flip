@@ -1,6 +1,7 @@
 // Drift Flip: el mapa en cuadrícula (piezas por celda, circuitos por zona) y tráfico ligero de coches.
 // Todo el decorado estático se fusiona en pocas mallas (color por vértice) para no disparar las llamadas de dibujo.
 import * as THREE from 'three';
+import { skinMat } from './floor.js';
 import { Batch, makeBrkApi, createRng } from './map-kit.js';
 import { rig } from './rig.js';
 import { createPark } from './city-park.js';
@@ -1366,9 +1367,10 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
 
   towMod.late();   // pasarelas sobre la calle del barrio chino y ruta de jardín: lo último, para no mover nada
   fixRamps(surfs, B);
-  for (const m of B.statMeshes(M)) world.add(m);
+  const MS = { ...M, toon: skinMat(M.toon.clone()) };   // con textura solo lo que no se mueve (src/floor.js)
+  for (const m of B.statMeshes(MS)) world.add(m);
   const win = new THREE.Mesh(Batch.geo(WB.g), M.win); win.visible = false; world.add(win);
-  const brkApi = makeBrkApi(BR, list, M, world);
+  const brkApi = makeBrkApi(BR, list, MS, world);
   return { M, brk: brkApi, stat: B, anchors, cones, spawn, pieces, win, water, fx };
 }
 
@@ -1496,6 +1498,7 @@ export function makeTraffic({ world, boxes, surfs, rails, M, blip, mkCar, seedAt
     }
     for (const bm of tBeams) bm.visible = true;
     const ms = rig(cars.map(c => c.g), { parent, margin: Infinity }), beam = ms.find(m => m.material === tBeamM);
+    for (const m of ms) m.userData.car = true;   // sin la textura de la ciudad (skinAll)
     tBeams.length = 0; if (beam) { beam.visible = nightK > .05; beam.userData.noMini = true; tBeams.push(beam); }
   }
   function setNight(k) {

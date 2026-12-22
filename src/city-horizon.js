@@ -2,6 +2,7 @@
 // Módulo 100% determinista (sin Math.random global), sin colisiones, fuera de la ciudad jugable y del océano sur,
 // empaquetado en exactamente 3 InstancedMesh (sólidos + ventanas nocturnas + acentos neón) = 3 draw calls totales.
 import * as THREE from 'three';
+import { skinMat } from './floor.js';
 import { NORTH_LIMIT } from './city.js';
 import { instancedZones } from './boxes.js';
 
@@ -969,7 +970,7 @@ export function createCityHorizon({
     group.add(g); return g;
   }
 
-  const solidMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, fog: true });
+  const solidMat = skinMat(new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, fog: true }));
   const winMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, fog: true });
   const neonMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, fog: true });
 

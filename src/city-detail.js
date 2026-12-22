@@ -5,6 +5,7 @@
 // - Vida que reacciona: los vecinos saltan y levantan los brazos cuando pasas derrapando, grindando o con un combo
 // Todo queda por encima de MIN_Y, donde ya no se hace wallride, y lejos de las barras: no choca ni tapa líneas.
 import * as THREE from 'three';
+import { skinMat } from './floor.js';
 import { createRng } from './map-kit.js';
 import { Bat, hp, shade, TAU } from './deco/kit.js';
 
@@ -124,9 +125,10 @@ export function createCityDetail({ world, M, grad, fx, boxes, rails, railNear, s
 
   const root = new THREE.Group(); root.userData.noMini = true; world.add(root);
   let nBox = 0;
+  const skin = skinMat(M.toon.clone());   // la misma textura que el edificio (src/floor.js)
   for (const c of chunks.values()) {
     c.g.userData.noMini = true; root.add(c.g);
-    for (const [list, m, col] of [[c.B.b, M.toon, true], [c.B.h, M.hull, false]]) if (list.length) {
+    for (const [list, m, col] of [[c.B.b, skin, true], [c.B.h, M.hull, false]]) if (list.length) {
       const geo = Bat.geo(list, col), o = new THREE.Mesh(geo, m); o.userData.noMini = true; c.g.add(o); c.geo.push({ list, geo, off: new Map() }); nBox += list.length; }
   }
 

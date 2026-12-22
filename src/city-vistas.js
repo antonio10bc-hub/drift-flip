@@ -2,6 +2,7 @@
 // puentes atirantados monumentales y bahía oceánica viva con cabos, islas y buques cargueros).
 // Cero colisiones, cero mutación de Math.random global, cero intrusión en la zona jugable, ≤ 6 draw calls.
 import * as THREE from 'three';
+import { skinMat } from './floor.js';
 import { instancedZones } from './boxes.js';
 import { DECK, deckY, NORTH_LIMIT } from './city.js';
 
@@ -747,7 +748,7 @@ export function createCityVistas({ world, BOX, grad, seeded, WORLD = 272, SOUTH_
     group.add(g); return g;
   };
 
-  const staticMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, fog: true });
+  const staticMat = skinMat(new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, fog: true }));
   buildInstancedStatic(staticParts, staticMat);
 
   const glowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, fog: true });

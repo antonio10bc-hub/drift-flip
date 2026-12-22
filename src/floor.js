@@ -7,12 +7,12 @@ import * as THREE from 'three';
 
 // los comparten todos los suelos; los pone render.js
 export const FLOOR = {
-  uFlW: { value: new THREE.Vector4() }, uFlSun: { value: new THREE.Vector3(0, 1, 0) }, uFlSky: { value: new THREE.Vector3(1, 1, 1) },
+  uFlW: { value: new THREE.Vector4() }, uFlSun: { value: new THREE.Vector3(0, 1, 0) },
   uFlLow: { value: 0 },   // 1 en calidad baja: sin grietas, aceite ni destellos
 };
 
 const HEAD = `
-  varying vec3 vFlP; uniform vec4 uFlW; uniform vec3 uFlSun, uFlSky; uniform float uFlLow; vec3 flAdd = vec3(0.);
+  varying vec3 vFlP; uniform vec4 uFlW; uniform vec3 uFlSun; uniform float uFlLow; vec3 flAdd = vec3(0.);
   float flH(vec2 p){ p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y); }
   float flV(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(flH(i), flH(i + vec2(1., 0.)), f.x), mix(flH(i + vec2(0., 1.)), flH(i + 1.), f.x), f.y); }
 `;
@@ -66,14 +66,9 @@ const FRAG = `
     vec3 V = normalize(vFlP - cameraPosition); float hs = flH(floor(q * 9.) + 3.), tw = smoothstep(.45, 1., sin(hs * 900. + dot(cameraPosition.xz, vec2(.9, 1.3)))) * (1. - smoothstep(18., 42., dist)) * (1. - uFlLow);
     // rocío: el suelo se oscurece a manchas y chispea, sobre todo la hierba
     if (uFlW.x > .01 && !mark) { c *= 1. - uFlW.x * .16 * step(.42, big); flAdd += vec3(.8, .92, 1.) * step(grass ? .955 : .982, hs) * tw * uFlW.x * .9; }
-    // calor: mica que destella y, a lo lejos y a ras, espejismo del cielo en franjas
+    // calor: mica que destella (el temblor del aire va en el post-proceso). Nada de espejismo blanco: se movía con la cámara y parecía un fallo
     if (uFlW.y > .01) {
       if (!grass && !mark) flAdd += vec3(1., .97, .88) * step(asph > .5 ? .99 : .995, hs) * tw * uFlW.y * .5;
-      float gz = smoothstep(.13, .045, -V.y) * smoothstep(30., 60., dist) * (1. - smoothstep(260., 420., dist)), m = smoothstep(.42, .56, flV(vec2(dot(q, vec2(-V.z, V.x)) * .03, dist * .11)));
-      #ifdef FLOOR_WILD
-        gz = 0.;
-      #endif
-      if (!grass) c = mix(c, uFlSky * 1.05, gz * m * uFlW.y * .9);
     }
     // sol bajo: reguero dorado hacia el sol, roto en bloques
     if (uFlW.z > .01) {
@@ -108,4 +103,68 @@ export function floorMat(m, { road = false, wild = false, sand = true } = {}) {
   };
   m.customProgramCacheKey = () => 'floor|' + key;
   return m;
+}
+
+// ---------- lo que no es suelo: edificios, árboles y mobiliario ----------
+// Mismo bloque (12,5 cm) y mismo contraste que el suelo, para que no parezcan de dos juegos distintos. Se elige por color: verde y rosa son
+// copas, marrón es madera, azul es cristal y lo demás, obra. El amarillo de barras y rampas y los blancos de aviso quedan limpios.
+// Va pegado a cada malla, así que también vale para lo que se mueve (el bicho, las grúas). En lo fijo, malla y mundo coinciden.
+const SKIN = `
+  {
+    vec3 c = diffuseColor.rgb, N = normalize(vFlN), p = vFlP; bool top = abs(N.y) > .5; vec2 tg = top ? vec2(1., 0.) : normalize(vec2(-N.z, N.x));
+    vec2 q = top ? p.xz : vec2(dot(p.xz, tg), p.y), b = (floor(q * 8. + .01) + .5) * .125, b4 = (floor(q * 4. + .01) + .5) * .25;
+    float px = sqrt(length(dFdx(q)) * length(dFdy(q))), fine = 1. - smoothstep(.07, .2, px), mid = 1. - smoothstep(.2, .6, px), k = 1.;
+    float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), l = dot(c, vec3(.299, .587, .114)), ch = mx - mn, hb = flH(b + 3.), h4 = flH(b4 + 5.);
+    float big = flV(q * .06 + 5.) * .6 + flV(b4 * .22 + 9.) * .4, grain = step(.72, hb) - step(hb, .24);
+    bool play = c.r > .75 && c.g > .5 && c.b < .4, leaf = (c.g - max(c.r, c.b) > .05 && mn < .5) || (c.r > .7 && c.b - c.g > .06 && ch > .15), wood = c.r > c.g && c.g > c.b && l < .45 && ch > .08 && ch < .4, glass = c.b - c.r > .09 && !leaf;
+    if (play) k = 1.;
+    else if (leaf) k = 1. + (step(.62, h4) - step(h4, .34)) * .13 * mid + grain * .08 * fine + (floor(big * 4.) / 4. - .4) * .18;   // hojas
+    else if (wood) {   // veta a lo largo de lo más alto
+      float s = floor((top ? q.y : q.x) * 8.); k = 1. + (flH(vec2(s, floor((top ? q.x : q.y) * 1.3 + flH(vec2(s, 2.)) * 5.))) - .5) * .3 * mid + grain * .05 * fine;
+    } else if (glass) {   // cristal y chapa azul: casi liso, con paños de otro tono
+      k = 1. + (floor(flH(floor(q / vec2(1.5, 3.)) + 21.) * 4.) / 3. - .5) * .1 + grain * .035 * fine;
+    } else {
+      float dk = mix(1.25, .8, smoothstep(.2, .6, l)); k = 1. + grain * .1 * dk * fine + (floor(big * 5.) / 5. - .4) * .16;
+      if (ch < .3) { vec2 P = vec2(3., 1.5), id = floor(q / P); id.x = floor(q.x / P.x + .5 * mod(id.y, 2.)); k += (floor(flH(id + 17.) * 4.) / 3. - .5) * .07; }   // paños de obra a matajunta
+      if (uFlLow < .5 && !top) {
+        k *= 1. - .15 * step(.6, flV(vec2(floor(q.x * 4.) * .6, q.y * .1 + 30.))) * step(.42, flV(vec2(floor(q.x * 8.) * 1.7, q.y * .35))) * mid;   // churretes de lluvia
+        #ifndef USE_SKINNING
+        k *= 1. - .2 * step(p.y, .25 + flV(vec2(b.x * 1.6, 3.)) * 1.1) * mid;   // el pie de la pared, sucio
+        #endif
+        k *= 1. - .24 * step(abs(flV(b * .4 + flV(b * 1.2) * .5) - .5), .011) * step(.62, flV(q * .09 + 61.)) * mid;   // grietas
+      }
+      if (uFlLow < .5) k *= 1. - .13 * step(.985, flH(floor(q * 4.) + 23.)) * fine;   // desconchones
+    }
+    if (!leaf) k = mix(k, 1., .6 * smoothstep(.5, .75, ch));   // los colores vivos se ensucian menos: suelen ser barras y avisos
+    c *= k; if (l < .3 && !play) c += (k - .98) * .08; diffuseColor.rgb = c;
+  }`;
+export function skinMat(m) {
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, FLOOR);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFlP, vFlN;').replace('#include <project_vertex>', `{
+      vec4 w = vec4(position, 1.); vec3 n = normal;
+      #ifdef USE_INSTANCING
+        w = instanceMatrix * w; n = mat3(instanceMatrix) * n;
+      #endif
+      #ifndef USE_SKINNING
+        w.xyz *= vec3(length(modelMatrix[0]), length(modelMatrix[1]), length(modelMatrix[2]));   // en metros aunque la caja esté escalada
+      #endif
+      vFlP = w.xyz; vFlN = n; }\n#include <project_vertex>`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFlN;' + HEAD).replace('#include <color_fragment>', '#include <color_fragment>\n' + SKIN);
+  };
+  m.customProgramCacheKey = () => 'skin';
+  return m;
+}
+// lo que ya está montado en un mapa (adornos fusionados y conjuntos móviles). Los coches (userData.car), lo instanciado (se mueve por copias) y los grupos de skip se quedan lisos
+export function skinAll(root, skip = []) {
+  const done = new Map(), plainKey = THREE.Material.prototype.customProgramCacheKey;
+  const visit = o => {
+    if (skip.includes(o) || o.userData.car) return;
+    const m = o.material;
+    if (o.isMesh && !o.isInstancedMesh && m.isMeshToonMaterial && m.vertexColors && !m.map && !m.transparent && m.customProgramCacheKey === plainKey && m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile) {
+      let s = done.get(m); if (!s) done.set(m, s = skinMat(m.clone())); o.material = s;
+    }
+    for (const c of o.children) visit(c);
+  };
+  visit(root);
 }

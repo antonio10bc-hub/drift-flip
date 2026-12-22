@@ -682,7 +682,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     u.uSat.value = c.sat; u.uVig2.value = c.vig2; u.uCon.value = c.con; u.uLift.value = c.lift;
     u.uBloom.value = c.bloom; u.uInkA.value = c.inkA; u.uInkW.value = c.inkW;
     u.uWet.value = Math.max(c.wet, c.gloss || 0); u.uRain.value = c.rain; u.uHeat.value = c.fl[1];
-    FLOOR.uFlW.value.fromArray(c.fl); FLOOR.uFlSun.value.fromArray(c.sunDir); FLOOR.uFlSky.value.fromArray(c.sky[0]); u.uInkFar.value = c.inkFar;
+    FLOOR.uFlW.value.fromArray(c.fl); FLOOR.uFlSun.value.fromArray(c.sunDir); u.uInkFar.value = c.inkFar;
     u.uSh.value.set(c.sh[0], c.sh[1], c.sh[2]); u.uHi.value.set(c.hi[0], c.hi[1], c.hi[2]);
     sun.color.setHex(c.sun[0]); sun.intensity = c.sun[1]; sun.position.set(c.sun[2], c.sun[3], c.sun[4]);
     rim.color.setHex(c.rim[0]); baseRimI = c.rim[1]; rim.intensity = baseRimI + flash * 1.15;
