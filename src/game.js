@@ -540,7 +540,8 @@ seedAt('g:crane'); const CRANE = (() => {
   part(mag, 5, 1.4, 5, 0x2a2a36, 0, 0, 0); part(mag, 5.1, .4, 5.1, 0xc83a2e, 0, .3, 0, false);
   const gm = new THREE.MeshBasicMaterial({ color: 0x8ad8f0 }); part(mag, 4.4, .2, 4.4, 0, 0, -.8, 0, false, gm).userData.dyn = true;   // cambia de color: no se fusiona
   const roof = CITY.anchors.find(a => a.type === 'roof');
-  const cat = [{ n: 'BARRA INFINITA', x: 200, z: 40, ring: true }, { n: 'PARQUE', x: 0, z: 0, h: 0, apex: 105 }];
+  // la barra se coge en z = 75: hacia z = 40 el vuelo atravesaba la torre de 63 m de (224, 100)
+  const cat = [{ n: 'BARRA INFINITA', x: 200, z: 75, ring: true }, { n: 'PARQUE', x: 0, z: 0, h: 0, apex: 105 }];
   if (roof) cat.push({ n: 'PUERTO', x: roof.x, z: roof.z, h: roof.h, apex: 115 });
   return { a, magY, arm, idle, th: idle, cd: 0, n: 0, head, gm, cat };
 })();
@@ -1656,6 +1657,7 @@ function step(dt) {
   } else if (apexRide) {
     if (pressed.Space) S.elevBail = true;
     S.vx = S.vy = S.vz = 0; S.w = 0; S.grounded = false; S.airT = 0; S.drifting = false; S.trick = null; S.vflip = null;
+    LOC.apexStep(dt);
   } else if (S.wall) {
     wallStep(dt);
   } else if (S.lip) {
@@ -1926,7 +1928,7 @@ function step(dt) {
   S.camRef += (refT - S.camRef) * Math.min(1, dt * (sup || refT < S.camRef ? 5 : 8));
   const CC = CAR.fx.cam;   // cámara de la clase: el truck, más alta y lejos para ver por encima; el deportivo, baja y pegada
   const por = clamp((1 - camera.aspect) / .55, 0, 1);   // pantalla en vertical: cámara más lejos, alta y abierta (si no, el coche tapa la calle y no se ven las curvas)
-  const dist = (7 * CC.d + Math.min(spd, 58) * .05 + (S.vflip ? 4 : 0) + (apexRide ? 4.5 : 0) + S.chK * 5) * SET.camD / 100 * (1 + .55 * por), look = V(S.x, S.y + 1.1 * CC.l + S.chK * 2.5, S.z);
+  const dist = (7 * CC.d + Math.min(spd, 58) * .05 + (S.vflip ? 4 : 0) + S.chK * 5) * SET.camD / 100 * (1 + .55 * por), look = V(S.x, S.y + 1.1 * CC.l + S.chK * 2.5, S.z);
   let camY = (S.vflip ? S.camRef + 6 + (S.y - S.camRef) * .45 : S.camRef + 3 * CC.h * SET.camH / 100 + (S.y - S.camRef) * .6) + Math.min(spd, 60) * .014 + 1.8 * por;
   let camAt = a => V(S.x - Math.sin(camYaw.v + a) * dist, camY, S.z - Math.cos(camYaw.v + a) * dist);
   if (S.grind) {   // en barra: detrás según la barra; en curvas cerradas (espiral de la torre) se abre hacia fuera de la curva
@@ -1953,6 +1955,7 @@ function step(dt) {
   camPos.lerp(camAt(S.camOcc), Math.min(1, dt * 7)); camPos.y = Math.max(camPos.y, groundH(camPos.x, camPos.z, camPos.y) + 1.2);
   pullIn(look, camPos);
   camLook.lerp(V(S.x + fx * 3, S.y + 1.1, S.z + fz * 3), Math.min(1, dt * 10));
+  if (apexRide && LOC.apexRide()) apexCam(LOC.apexRide(), dt, por);
   if (S.leap) LEAP.cam(camPos, camLook, dt);   // salto de fe: cámara de cine mientras te lleva
   const tr = S.trauma * S.trauma * SET.shake / 100;
   camera.position.copy(camPos).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(tr * .6));
@@ -2045,6 +2048,20 @@ function lipDrop(ok) {
   const L = S.lip, sf = L.sf, u = sf.dm - .25; S.lip = null;
   [S.x, S.z] = qpAt(sf, u, L.v); S.y = qpH(sf.R, u) + .1; S.vx = -sf.s * 4; S.vz = -sf.c * 4; S.vy = -2; S.railCd = .3; S.airT = 0; S.grounded = false;
   if (!ok) { loseCombo(); pop('¡TE CAÍSTE DEL BORDE!', '#ff1f3d'); S.trauma = .8; AU.sfx('lipFall'); }
+}
+// ---- cámara del ascensor imán: gira con el gancho por FUERA de la torre (así nunca se cruza el edificio) y en la cima acaba detrás del coche ----
+// Todo sale del ángulo, la distancia al eje y la altura, sin perseguir al coche: no puede atravesar la torre ni quedarse atrás.
+function apexCam(r, dt, por) {
+  const o = r.cam ||= (() => { const x = camPos.x - r.x, z = camPos.z - r.z; return { t: 0, a: r.camA + angDiff(Math.atan2(x, z), r.camA), R: Math.hypot(x, z), y: camPos.y, l: camLook.clone() }; })();
+  o.t += dt;
+  const CC = CAR.fx.cam, k = smooth(Math.min(1, o.t / 1.3)), kl = smooth(Math.min(1, o.t / .7)), mix = (a, b, t) => a + (b - a) * t;
+  const R = mix(Math.min(34, r.r + 11 * SET.camD / 100 * (1 + .35 * por)), 7 * CC.d * SET.camD / 100 * (1 + .55 * por), r.q), H = mix(3.4, 3 * CC.h * SET.camH / 100, r.q) + 1.8 * por;
+  const a = mix(o.a, r.camA, smooth(Math.min(1, o.t / .8))), d = mix(o.R, R, k);   // primero se pone detrás y luego se abre
+  camPos.set(r.x + Math.sin(a) * d, mix(o.y, S.y + H, k), r.z + Math.cos(a) * d);
+  const near = Math.hypot(camPos.x - S.x, camPos.z - S.z); if (near < 6) camPos.y = Math.max(camPos.y, S.y + Math.sqrt(36 - near * near));   // si entras pegado a la torre, pasa por encima del coche y no a través
+  camPos.y = Math.max(camPos.y, groundH(camPos.x, camPos.z, camPos.y) + 1.2);
+  camLook.copy(o.l).lerp(V(S.x + Math.sin(r.exit) * 3 * r.q, S.y + 1.1, S.z + Math.cos(r.exit) * 3 * r.q), kl);
+  camYaw.v = Math.atan2(S.x - camPos.x, S.z - camPos.z); S.camRef = S.y; S.camOcc = 0;   // al soltarte, la cámara normal sigue desde aquí
 }
 // ---- cámara contra la geometría: segmento coche→cámara contra las cajas cercanas (edificios, torre, contenedores, barco) ----
 const camBoxes = [];
@@ -2986,7 +3003,7 @@ function makeSign(p, i, grp) {
 }
 // ================= LOCURAS 2 (src/locuras2.js): puente levadizo, ballena, dirigible, monorraíl, torre giratoria y barrio pinball =================
 seedAt('g:loc'); const LOC = makeLocuras2({ scene, world: cityWorld, part, mat, glow, HULL, BOX, RAIL, railPath, rails, boxes, surfs, kicker, drawPoly, anchors: CITY.anchors, addCombo, showTrick, pop,
-  sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S, waterMat: CALM_SEA, pressed });
+  sfx: (...a) => AU.sfx(...a), spawn, V, SOUTH_LIMIT, grad, ringPath, pathAt, rnd, S: () => S, waterMat: CALM_SEA, carPos: () => car.position });
 CITYFX = createCityFx({ world: cityWorld, fx: CITY.fx, skyBeacons, stadiumMasts: CWALL.stadiumMasts, LOC, BOX, mat, HULL, spawn, V, rnd, addCombo, showTrick, sfx: (...a) => AU.sfx(...a), fmt, waterMat: CALM_SEA });
 // detalle fino de fachadas, vecinos y ventanas que se encienden una a una: módulo aparte (src/city-detail.js)
 const CITY_BOXES = [...boxes], CITY_RAILS = [...rails], CITY_SURFS = [...surfs];   // copia: al entrar en un circuito, las listas cambian

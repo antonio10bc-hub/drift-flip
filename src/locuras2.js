@@ -436,9 +436,11 @@ export function makeLocuras2(H) {
       h.rising = Math.sin(ph) >= -.15;
       let ox = AM.x + Math.sin(ang) * AM.r, oz = AM.z + Math.cos(ang) * AM.r, oy = AM.y0 + (AM.yTop - AM.y0) * u;
       if (h.blend > 0) {
-        h.blend = Math.max(0, h.blend - dt * 1.15);
-        const b = smooth(h.blend);
-        ox += (h.rx - ox) * b; oy += (h.ry - oy) * b; oz += (h.rz - oz) * b;
+        h.blend = Math.max(0, h.blend - dt * (h.top ? .55 : 1.15));
+        // desde el helipuerto: primero sube, luego sale por encima del coche y de la cámara, y solo baja cuando ya está fuera de la torre
+        const b = smooth(h.top ? clamp((h.blend - .4) / .45, 0, 1) : h.blend), bv = smooth(h.top ? Math.min(1, h.blend / .4) : h.blend);
+        ox += (h.rx - ox) * b; oz += (h.rz - oz) * b;
+        oy += (h.ry + (h.top ? 8 * smooth(Math.min(1, (1 - h.blend) / .15)) : 0) - oy) * bv;
       }
       placeHook(h, ox, oy, oz, ang);
       if (A.cd <= 0 && !A.ride && h.rising && oy < 13.5) {
@@ -473,85 +475,68 @@ export function makeLocuras2(H) {
       }
     };
 
+    // Subida: tres cuartos de vuelta en 6 s, para que la cámara (apexCam en game.js) la siga con calma por fuera de la torre.
+    // r.ang = ángulo del gancho; r.camA = el de la cámara, un poco por detrás; r.q = 0..1 en el tramo final, del anillo al helipuerto
+    const TURNS = .75, DUR = 6, RISE = .77, BACK = .5;
+    const letGo = (r, cd, top = false) => { const h = hooks[r.k]; h.top = top; h.rx = h.x; h.ry = h.y; h.rz = h.z; h.blend = 1; A.ride = null; A.cd = cd; };
+    A.step = (dt, s) => {
+      const r = A.ride; if (!r) return;
+      if (Math.hypot(s.x - r.px, s.y - r.py, s.z - r.pz) > 12) { letGo(r, 1); return; }   // te has teletransportado
+      r.t += dt;
+      const p = Math.min(1, r.t / DUR), e = smooth(Math.min(1, p / RISE)), q = r.q = smooth(clamp((p - RISE) / (1 - RISE), 0, 1));
+      const ang = r.ang = r.ang0 + e * TURNS * TAU, x0 = AM.x + Math.sin(ang) * AM.r, z0 = AM.z + Math.cos(ang) * AM.r;
+      const hx = x0 + (heli[0] - x0) * q, hz = z0 + (heli[2] - z0) * q, hy = r.y0 + (AM.yTop - r.y0) * e + (heli[1] + 2.5 - AM.yTop) * q;
+      r.camA = ang - r.sg * BACK + (r.side - (r.ang0 + TURNS * TAU - r.sg * BACK)) * q;
+      const pull = smooth(Math.min(1, r.t / .6));
+      s.x = r.px = r.lx + (hx - r.lx) * pull; s.y = r.py = r.ly + (hy - 1.9 - r.ly) * pull; s.z = r.pz = r.lz + (hz - r.lz) * pull;
+      r.ox = hx - s.x; r.oy = hy - s.y; r.oz = hz - s.z;
+      s.yaw += angDiff(q > 0 ? r.exit : ang + r.sg * Math.PI / 2, s.yaw) * Math.min(1, dt * 6);
+
+      // Salto anticipado opcional con Espacio
+      if (s.elevBail && r.t > .6) {
+        s.elevBail = false;
+        s.vx = r.sg * Math.cos(ang) * 18; s.vz = -r.sg * Math.sin(ang) * 18; s.vy = 14;
+        s.yaw = Math.atan2(s.vx, s.vz);
+        s.railCd = .35; s.trauma = Math.min(1, s.trauma + .3);
+        letGo(r, 2.5);
+        pop('¡SALTO DEL ASCENSOR!', '#f2c230');
+        sfx('catapult', s.x, s.y, s.z);
+        return;
+      }
+
+      // Liberación en la cima: helipuerto central, de espaldas a la cámara y de frente a una de las cuatro rampas
+      if (p >= 1) {
+        s.x = heli[0]; s.y = heli[1] + .6; s.z = heli[2];
+        s.yaw = r.exit; s.vx = Math.sin(r.exit) * 4; s.vz = Math.cos(r.exit) * 4; s.vy = 0;
+        s.grounded = true; s.railCd = .5; s.elevBail = false;
+        letGo(r, 4, true);
+        showTrick('¡CIMA CHONGQING!', addCombo('HELIPUERTO', 800));
+        sfx('catapult', s.x, s.y, s.z);
+        for (let j = 0; j < 24; j++) {
+          const a = j / 24 * TAU;
+          spawn(j % 2 ? 0xf2c230 : 0x40e0ff, V(heli[0] + Math.cos(a) * 2.5, heli[1] + .9, heli[2] + Math.sin(a) * 2.5), V(Math.cos(a) * rnd(5, 10), rnd(3, 8), Math.sin(a) * rnd(5, 10)), rnd(.4, .75), rnd(.18, .32), { basic: true, g: 12 });
+        }
+      }
+    };
+
     A.update = (dt, live, s) => {
       A.cd = Math.max(0, A.cd - dt);
       A.t += dt;
       if (!live && A.ride) A.ride = null;
-      if (A.ride && Math.hypot(s.x - A.ride.px, s.y - A.ride.py, s.z - A.ride.pz) > 12) {
-        const rh = hooks[A.ride.k]; rh.rx = rh.x; rh.ry = rh.y; rh.rz = rh.z; rh.blend = 1;
-        A.ride = null; A.cd = 1.0;
-      }
-
-      if (A.ride) {
+      if (A.ride) {   // subiendo: el coche lo mueve A.step a paso fijo; aquí solo se pinta el gancho encima del coche ya dibujado (sin tirones entre los dos)
         A.beamOp = 0; beamMat.opacity = 0; beam.visible = false;
-        const r = A.ride, rh = hooks[r.k], oh = hooks[1 - r.k];
-        r.t += dt;
-        const p = clamp(r.t / r.dur, 0, 1), turns = 2.2;
-        let hx, hy, hz, ang;
-        if (p < .82) {
-          const e = smooth(p / .82);
-          ang = r.ang0 + e * turns * TAU;
-          hx = AM.x + Math.sin(ang) * AM.r;
-          hz = AM.z + Math.cos(ang) * AM.r;
-          hy = r.y0 + (AM.yTop - r.y0) * e;
-        } else {
-          const q = smooth((p - .82) / .18);
-          ang = r.ang0 + turns * TAU;
-          const rx0 = AM.x + Math.sin(ang) * AM.r, rz0 = AM.z + Math.cos(ang) * AM.r;
-          hx = rx0 + (heli[0] - rx0) * q;
-          hz = rz0 + (heli[2] - rz0) * q;
-          hy = AM.yTop + (heli[1] + 2.5 - AM.yTop) * q;
-        }
+        const r = A.ride, rh = hooks[r.k], c = H.carPos(), hx = c.x + r.ox, hy = c.y + r.oy, hz = c.z + r.oz;
+        const ang = r.q > 0 ? r.ang : Math.atan2(hx - AM.x, hz - AM.z);
         A.th = ((ang - r.k * Math.PI) % TAU + TAU) % TAU;
         topG.rotation.y = A.th;
         placeHook(rh, hx, hy, hz, ang);
         rh.gm.color.setHex(Math.sin(r.t * 28) > 0 ? 0xffffff : 0xffd240);
-        placeOrbitHook(oh, dt);
-
-        const pull = smooth(Math.min(1, r.t / .25));
-        s.x = r.lx + (hx - r.lx) * pull;
-        s.y = r.ly + (hy - 1.9 - r.ly) * pull;
-        s.z = r.lz + (hz - r.lz) * pull;
-        r.px = s.x; r.py = s.y; r.pz = s.z;
-        s.vx = s.vy = s.vz = 0; s.w = 0; s.grounded = false; s.airT = 0; s.trick = null; s.vflip = null; s.drifting = false; s.chute = null;
-        const tyaw = p < .82 ? ang + Math.PI / 2 : Math.PI;
-        s.yaw += angDiff(tyaw, s.yaw) * Math.min(1, dt * 8);
-
+        placeOrbitHook(hooks[1 - r.k], dt);
         A.sparkT += dt;
         if (A.sparkT >= .05) {
           A.sparkT = 0;
           for (let j = 0; j < 2; j++) {
             spawn(j ? 0xf2c230 : 0x40e0ff, V(hx + rnd(-1.6, 1.6), hy - .9, hz + rnd(-1.6, 1.6)), V(rnd(-3.5, 3.5), rnd(-4, 1.5), rnd(-3.5, 3.5)), rnd(.25, .45), rnd(.14, .24), { basic: true, g: 14 });
-          }
-        }
-
-        // Salto anticipado opcional con Espacio
-        if (((H.pressed && H.pressed.Space) || s.elevBail) && r.t > .5) {
-          if (H.pressed) H.pressed.Space = false;
-          if (s.elevBail) s.elevBail = false;
-          const tx = Math.cos(ang), tz = -Math.sin(ang);
-          s.vx = tx * 18; s.vz = tz * 18; s.vy = 14;
-          s.yaw = Math.atan2(s.vx, s.vz);
-          s.grounded = false; s.railCd = .35; s.trauma = Math.min(1, s.trauma + .3);
-          rh.rx = hx; rh.ry = hy; rh.rz = hz; rh.blend = 1;
-          A.ride = null; A.cd = 2.5;
-          pop('¡SALTO DEL ASCENSOR!', '#f2c230');
-          sfx('catapult', s.x, s.y, s.z);
-          return;
-        }
-
-        // Liberación en la cima: helipuerto central
-        if (p >= 1) {
-          s.x = heli[0]; s.y = heli[1] + .6; s.z = heli[2];
-          s.yaw = Math.PI; s.vx = 0; s.vz = -4; s.vy = 0;
-          s.grounded = true; s.railCd = .5; s.trauma = Math.min(1, s.trauma + .35);
-          rh.rx = hx; rh.ry = hy; rh.rz = hz; rh.blend = 1;
-          A.ride = null; A.cd = 4.0;
-          showTrick('¡CIMA CHONGQING!', addCombo('HELIPUERTO', 800));
-          sfx('catapult', s.x, s.y, s.z);
-          for (let j = 0; j < 24; j++) {
-            const a = j / 24 * TAU;
-            spawn(j % 2 ? 0xf2c230 : 0x40e0ff, V(heli[0] + Math.cos(a) * 2.5, heli[1] + .9, heli[2] + Math.sin(a) * 2.5), V(Math.cos(a) * rnd(5, 10), rnd(3, 8), Math.sin(a) * rnd(5, 10)), rnd(.4, .75), rnd(.18, .32), { basic: true, g: 12 });
           }
         }
         return;
@@ -569,7 +554,11 @@ export function makeLocuras2(H) {
           if (!h.rising || h.y >= 13.5) continue;
           if (Math.hypot(s.x - h.x, s.z - h.z) < 7.2) {
             const y0 = Math.max(AM.y0, h.y, s.y + 1.9);
-            A.ride = { k, t: 0, dur: 4.4, ang0: h.ang, y0, lx: s.x, ly: s.y, lz: s.z, px: s.x, py: s.y, pz: s.z };
+            // r.sg: 1 si entraste en el sentido del giro, -1 si a la contra; el coche sigue mirando hacia donde iba y la cámara se queda detrás, sin dar la vuelta
+            const sg = Math.cos(s.yaw - h.ang - Math.PI / 2) >= 0 ? 1 : -1;
+            const side = Math.round((h.ang + TURNS * TAU - sg * BACK) / (Math.PI / 2)) * (Math.PI / 2);   // lado de la torre donde acaba la cámara (N, S, E u O)
+            A.ride = { k, t: 0, ang0: h.ang, ang: h.ang, q: 0, sg, camA: h.ang - sg * BACK, side, exit: side + Math.PI, x: AM.x, z: AM.z, r: AM.r, y0, lx: s.x, ly: s.y, lz: s.z, px: s.x, py: s.y, pz: s.z, ox: h.x - s.x, oy: h.y - s.y, oz: h.z - s.z, cam: null };
+            s.elevBail = false;
             A.beamOp = 0; beamMat.opacity = 0; beam.visible = false;
             h.blend = 0;
             s.drifting = false; s.trick = null; s.vflip = null; s.manual = null; s.grounded = false; s.chute = null;
@@ -678,7 +667,7 @@ export function makeLocuras2(H) {
       WHALE.update(dt, live, s); BLIMP.update(dt); if (TRAIN) TRAIN.update(dt, live, s); if (TOWER) TOWER.update(dt);
       pinball(dt, live, s);
       if (APEX_MAG) APEX_MAG.update(dt, live, s);
-      updateApexHoops(dt, live, s);
+      updateApexHoops(dt, live && !(APEX_MAG && APEX_MAG.ride), s);   // en el ascensor no cuentan: pasas rozándolos y sacudían la cámara
       if (live) carry(s);
     },
     water: (x, z) => z < -SOUTH_LIMIT - .2 || !!(BRIDGE && BRIDGE.water(x, z)),
@@ -707,6 +696,8 @@ export function makeLocuras2(H) {
       return i + 18;
     },
     ridingApex: () => !!(APEX_MAG && APEX_MAG.riding()),
+    apexRide: () => APEX_MAG && APEX_MAG.ride,
+    apexStep: dt => { if (APEX_MAG) APEX_MAG.step(dt, S()); },
     apexAudio() {
       if (!APEX_MAG) return null;
       const h = APEX_MAG.ride
