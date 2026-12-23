@@ -71,8 +71,8 @@ export function createMenu(D) {
         let y = b; for (let k = 0; k < 8 && put.some(q => Math.abs(q[0] - lx) < (q[2] + w) / 2 && Math.abs(q[1] - y) < h + 4); k++) y += h * .5; put.push([lx, y, w]);
         x.fillStyle = z === hot || z === here ? '#ff1f3d' : 'rgba(17,17,17,.86)'; x.fillRect(lx - w / 2, y - h / 2, w, h); x.fillStyle = '#fff'; x.fillText(D.nav.name(z), lx, y + 1);
       }
-      for (const z of zs) {   // su rival, donde está ahora mismo (tachado si lo has vencido)
-        const w = W.where(z), [a, b] = P(w.x, w.z_), y = b - er * 1.5; x.fillStyle = '#111'; x.beginPath(); x.moveTo(a, b + 4); x.lineTo(a - er * .62, y + er * .6); x.lineTo(a + er * .62, y + er * .6); x.closePath(); x.fill(); drawEmblem(x, RIVAL[z].id, a, y, er, zCol(z), mineZ(z));
+      for (const z of zs) {   // su rival, donde está ahora mismo (en tu rojo si lo has vencido)
+        const w = W.where(z), [a, b] = P(w.x, w.z_), y = b - er * 1.5; x.fillStyle = '#111'; x.beginPath(); x.moveTo(a, b + 4); x.lineTo(a - er * .62, y + er * .6); x.lineTo(a + er * .62, y + er * .6); x.closePath(); x.fill(); drawEmblem(x, RIVAL[z].id, a, y, er, zCol(z));
       }
       const rt = D.reto.mark(); if (rt) { const [a, b] = P(rt.x, rt.z), q = Math.max(62, 26 * px); drawGhost(x, inn(a, cv.width, q * .6), inn(b, cv.height, q * .6), q, rt.n, rt.done); }   // salida del reto del día
       const [a, b] = P(me.x, me.z); x.save(); x.translate(a, b); x.rotate(wide ? Math.PI / 2 - me.yaw : -me.yaw); { const q = Math.max(1, .42 * px); x.scale(q, q); }

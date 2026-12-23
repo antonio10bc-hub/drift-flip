@@ -179,7 +179,7 @@ export function createCourseFx(D) {
     }
     mk.s.visible = !!r && !sp; cols.visible = !!r && !racing; if (!r) return; const d = Math.hypot(r.x - S.x, r.z_ - S.z), m = d < 20 ? 0 : Math.round(d / 5) * 5;
     mk.s.position.set(r.x, r.y + 3.200 + d * .02, r.z_); mk.s.scale.setScalar(racing ? .09 : .13); cols.position.set(r.x, r.y + 5, r.z_); colM.color.set(color); colM2.color.set(color); colM.opacity = .3 * Math.min(1, d / 40); colM2.opacity = .12 * Math.min(1, d / 40);
-    mk.draw(r.def.id + color + m, (x, w, h) => { D.drawEmblem(x, r.def.id, w / 2, 84, 62, color, false); sign(x, w, h, r.def.name + (m ? ' ' + m + ' M' : ''), '#111', '#fff'); });
+    mk.draw(r.def.id + color + m, (x, w, h) => { D.drawEmblem(x, r.def.id, w / 2, 84, 62, color); sign(x, w, h, r.def.name + (m ? ' ' + m + ' M' : ''), '#111', '#fff'); });
   }
   const grow = dt => { if (!cur) return; clock += dt; up = Math.min(1, up + dt * .7); U.uUp.value = 1 - (1 - up) ** 3 + .002; U.uT.value = clock; };   // el muro sube también mientras se presenta el duelo
   const api = { grow, open, close, step, boss, inside, parts, hit, tick, bad: false, aim: null, get on() { return !!cur; }, get cells() { return cells; }, show(on) { G.visible = on; } };

@@ -14,7 +14,7 @@ export async function makeCarne(D) {   // D: { name, car: dataURL, pts, rows: [[
   const n = D.name || 'PILOTO'; const s = fit(n, 60, 700); const nw = x.measureText(n).width + 50; x.fillStyle = INK; x.fillRect(82, 566, nw, 92); x.fillStyle = '#fff'; x.textAlign = 'left'; F(x, s); x.fillText(n, 106, 614);
   x.fillStyle = '#666'; F(x, 24); x.fillText('PUNTOS HISTÓRICOS', 82, 700); const p = D.fmt(D.pts); fit(p, 120, 900); x.fillStyle = RED; x.fillText(p, 78, 776);
   D.rows.forEach(([k, v], i) => { const a = 82 + (i % 2) * 465, b = 876 + (i >> 1) * 62; x.fillStyle = '#666'; x.textAlign = 'left'; F(x, 20); x.fillText(k, a, b); x.fillStyle = INK; x.textAlign = 'right'; F(x, 28); x.fillText(v, a + 435, b); x.fillRect(a, b + 26, 435, 4); });
-  D.zones.forEach(([z, col, won], i) => { const a = 118 + i * 75.6; x.globalAlpha = won ? 1 : .28; drawEmblem(x, RIVAL[z].id, a, 1118, 27, won ? RED : col, won); x.globalAlpha = 1; });
+  D.zones.forEach(([z, col, won], i) => { const a = 118 + i * 75.6; x.globalAlpha = won ? 1 : .28; drawEmblem(x, RIVAL[z].id, a, 1118, 27, won ? RED : col); x.globalAlpha = 1; });
   x.textBaseline = 'middle'; [1, 2, 3].forEach((m, i) => { const a = 112 + i * 130; drawIcon(x, 'medal-' + m, a, 1220, 78); x.fillStyle = INK; x.textAlign = 'left'; F(x, 32); x.fillText(String(D.medals[i]), a + 40, 1222); });
   x.textAlign = 'right'; x.fillStyle = INK; F(x, 24); x.fillText(location.host, 982, 1222);
   return new File([await new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('toBlob')), 'image/png'))], 'driftflip-carne.png', { type: 'image/png' });

@@ -335,6 +335,7 @@ function surfLocal(s, x, z) { const dx = x - s.x, dz = z - s.z; return [dx * s.s
 const surfIn = (s, u, v) => u >= 0 && u <= s.end && Math.abs(v) <= s.w / 2;
 const surfH = (s, u) => s.k === 'k' ? s.b + s.H * u / s.L : u <= s.dm ? qpH(s.R, u) : s.Hc;
 // y: altura de quien pregunta. Las losas (cajas con .y0: alas, fuselajes, calzada elevada, tejados) solo son suelo si estás a su altura o encima; por debajo se pasa
+const CEIL_Y = 12, CEIL_W = 6;   // las losas altas y anchas (cubierta de la terminal, naves, autopista) también son techo: ver ceilHit
 function groundH(x, z, y = Infinity) {
   let h = 0;
   for (const b of GB.near(x, z, qB)) if ((b.floor || b.top || b.h < 3) && Math.abs(x - b.x) <= b.hw && Math.abs(z - b.z) <= b.hd && b.h > h && !(b.y0 && y < b.h - 1.2)) h = b.h;
@@ -1292,6 +1293,19 @@ function blocked(nx, nz) {
   return false;
 }
 
+// techo: subiendo bajo una losa alta el coche se da contra ella. Tiene que parar antes de h - 1,8, porque desde ahí groundH la da por suelo y lo subiría encima
+function ceilHit() {
+  if (S.vy <= 0 && S.y <= S.prevY && S.y < CEIL_Y - 1.5 || S.cat) return;
+  const c = Math.cos(S.yaw), s = Math.sin(S.yaw);
+  for (const [lx, lz] of [[0, 0], ...FOOT]) {
+    const px = S.x + lx * c + lz * s, pz = S.z - lx * s + lz * c;
+    for (const b of GB.near(px, pz, qB2)) if (b.floor && b.y0 >= CEIL_Y && !b.dyn && !b.off && Math.min(b.hw, b.hd) >= CEIL_W && S.prevY < b.h - 1.8 && S.y + 1.5 > b.y0 && Math.abs(px - b.x) <= b.hw && Math.abs(pz - b.z) <= b.hd) {
+      if (S.vy > 6) { S.trauma = Math.min(1, S.trauma + .2); AU.sfx('crash', clamp(S.vy / 40, .15, .6)); }
+      if (S.vy > 0) { S.vx *= .8; S.vz *= .8; S.vy = -10; }   // rebota hacia abajo y pierde algo de marcha: así cae cerca y no se estampa a lo lejos
+      S.y = b.y0 - 1.5; return;
+    }
+  }
+}
 function startTrick(id) {
   const T = TR[id], fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), rx = -fz, rz = fx;
   if (S.grounded || S.grind) {
@@ -1459,7 +1473,7 @@ function wallStep(dt) {
   if (S.wall.trk) { trackWallStep(dt); return; }
   const w = S.wall; w.t += dt; w.spd = Math.max(8, w.spd - 4 * dt);
   if (w.dx !== undefined) { w.cx = w.b.x + w.dx; w.cz = w.b.z + w.dz; }
-  S.vy -= G * .26 * dt; S.y += S.vy * dt;
+  S.vy -= G * .26 * dt; S.y += S.vy * dt; ceilHit();
   S.x += w.tx * w.spd * dt; S.z += w.tz * w.spd * dt;
   const a = (S.x - w.cx) * w.e[0] + (S.z - w.cz) * w.e[1];
   S.x = w.cx + w.e[0] * a + w.n[0] * .8; S.z = w.cz + w.e[1] * a + w.n[1] * .8;   // pegado a la cara
@@ -1773,7 +1787,7 @@ function step(dt) {
       if (!S.chute && !S.chuteCut && S.vy < 0 && !S.vflip && !S.cat && !S.slam && (!S.trick || S.trick.done) && S.apex - h > CHUTE_MIN && S.y < h + (S.apex - h) * .5) openChute();
       if (S.chute) { S.chute.t += dt; S.vy += (CHUTE_VY - S.vy) * Math.min(1, dt * 3.2 * Math.min(1, S.chute.t / .25)); }   // tirón progresivo hasta la velocidad de bajada
       else S.vy -= G * dt;
-      S.y += S.vy * dt;
+      S.y += S.vy * dt; ceilHit();
       if (S.trick && !S.trick.done) {
         S.trick.t += dt * CAR.tune.spin;
         if (!S.trick.safeFlash && S.trick.t / S.trick.T.dur >= .82) {   // destello verde/oro: umbral seguro de aterrizaje alcanzado
@@ -2360,7 +2374,7 @@ function drawMini() {
   for (const [X, Z, c] of [...LOC.markers(), AIR.J.marker(), AIR.H.marker(), ...AIR.Q.markers(), ...AIR.C.markers(), ...AIR.X.markers()]) { const [a, b] = P(X, Z); if (inV(a, b)) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = OUT; x.lineWidth = 1.5; x.stroke(); } }
   if (RIV) for (const m of RIV.marks()) {   // rivales: su emblema; el de tu duelo se queda en el borde aunque salga del mapa
     let [a, b] = P(m.x, m.z); if (m.hot || m.edge) { a = clamp(a, 12, MMS - 12); b = clamp(b, 12, MMS - 12); } else if (!inV(a, b)) continue;
-    RIV.drawEmblem(x, m.id, a, b, m.hot || m.edge ? 11 : 8, m.zone === 'cero' ? '#fff' : ZCOL[m.zone], m.won && !m.hot);
+    RIV.drawEmblem(x, m.id, a, b, m.hot || m.edge ? 11 : 8, m.zone === 'cero' ? '#fff' : m.won && !m.hot ? '#ff1f3d' : ZCOL[m.zone]);
   }
   const RT = RETO && !RETO.on && RETO.mark(); if (RT) { const [a, b] = P(RT.x, RT.z); if (inV(a, b)) drawGhost(x, a, b, 20, RT.n, RT.done); }   // la salida del reto del día
   drawIcon(x, 'player', o, o, 24);
