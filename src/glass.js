@@ -90,7 +90,7 @@ export function glassMat(m, { far = false } = {}) {
 }
 
 // keep: lo único que sale en el reflejo (ciudad, suelo, mar, cielo). El cubo se pinta en uno mientras se enseña el otro
-export function createGlassEnv({ gl, scene, sky, sun, keep }) {
+export function createGlassEnv({ gl, scene, sky, sun, keep, stand }) {   // stand: el suplente del faro del coche, que aquí se esconde
   const mk = () => new THREE.WebGLCubeRenderTarget(SIZE, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   let show = mk(), draw = mk(), face = 0, wait = 0;
   const cam = new THREE.CubeCamera(1, 1400, draw); cam.position.copy(EYE); cam.coordinateSystem = gl.coordinateSystem; cam.updateCoordinateSystem(); cam.updateMatrixWorld(true);
@@ -99,10 +99,11 @@ export function createGlassEnv({ gl, scene, sky, sun, keep }) {
   const mood = v => v.set(sk.uHor.value.x, sk.uHor.value.y, sk.uHor.value.z, sk.uNight.value);
   function paint(k) {   // una cara
     const hid = []; for (const o of scene.children) if (o.visible && !o.isLight && o !== sky && !keep.includes(o)) { o.visible = false; hid.push(o); }
+    const sv = stand?.visible; if (stand) stand.visible = true;
     const rt = gl.getRenderTarget(); pos.copy(sky.position); sky.position.copy(EYE); sky.updateMatrixWorld();
     const { lines, px } = LOD; LOD.lines = SIZE; LOD.px = 1.5;   // en el reflejo, las cajas menudas no se notan
     gl.setRenderTarget(draw, k); gl.render(scene, cam.children[k]); gl.setRenderTarget(rt); LOD.lines = lines; LOD.px = px;
-    sky.position.copy(pos); sky.updateMatrixWorld(); for (const o of hid) o.visible = true;
+    sky.position.copy(pos); sky.updateMatrixWorld(); for (const o of hid) o.visible = true; if (stand) stand.visible = sv;
   }
   const swap = () => { [show, draw] = [draw, show]; U.uGlEnv.value = show.texture; face = 0; };
   function refresh() { for (let k = 0; k < 6; k++) paint(k); swap(); mood(seen); }

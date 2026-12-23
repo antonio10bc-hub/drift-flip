@@ -7,7 +7,7 @@ const OUT = .66, H = 80, YEL = 0xffd21f;   // el muro va algo por fuera de las c
 const tag = o => { o.traverse(m => { m.userData.dyn = m.userData.noMini = true; m.frustumCulled = false; }); return o; };
 
 // etiqueta que mide lo mismo de cerca que de lejos y se ve a través de todo
-function label(group, w = 256, h = 160, size = .13) {
+export function label(group, w = 256, h = 160, size = .13) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false, fog: false })); s.scale.set(size * w / h, size, 1); s.center.set(.5, 0); s.renderOrder = 30; s.visible = false; group.add(tag(s));
   let key = ''; return { s, draw(k, fn) { if (k === key) return; key = k; const x = cv.getContext('2d'); x.clearRect(0, 0, w, h); fn(x, w, h); tex.needsUpdate = true; } };
@@ -19,13 +19,13 @@ function sign(x, w, h, txt, bg, fg) {   // chapa con pico hacia abajo
   x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, w / 2, b + 32, w - 30);
 }
 
-function bubble(x, w, h, txt, name, color, k) {   // bocadillo de cómic: papel blanco, borde de tinta, pico hacia el coche y el nombre en una chapa
+export function bubble(x, w, h, txt, name, color, k) {   // bocadillo de cómic: papel blanco, borde de tinta, pico hacia el coche y el nombre en una chapa
   const L = t(txt).split(' '), rows = ['']; x.font = FONT(50); for (const p of L) { const n = rows.at(-1) ? rows.at(-1) + ' ' + p : p; if (x.measureText(n).width > w - 110 && rows.at(-1)) rows.push(p); else rows[rows.length - 1] = n; }
   const tw = Math.max(260, ...rows.map(r => x.measureText(r).width)) + 64, bh = 44 + rows.length * 58, b = h - 62, a = (w - tw) / 2, y = b - bh, c = w / 2;
   x.translate(c, h); x.scale(k, k); x.translate(-c, -h); x.lineJoin = 'round'; x.beginPath(); x.moveTo(a + 14, y); x.lineTo(a + tw, y + 6); x.lineTo(a + tw - 12, b); x.lineTo(c + 44, b); x.lineTo(c, h - 8); x.lineTo(c - 4, b); x.lineTo(a, b - 4); x.closePath();
   x.save(); x.translate(8, 8); x.fillStyle = '#111'; x.fill(); x.restore(); x.lineWidth = 16; x.strokeStyle = '#111'; x.stroke(); x.fillStyle = '#fff'; x.fill();
   x.fillStyle = '#111'; x.textAlign = 'center'; x.textBaseline = 'middle'; rows.forEach((r, i) => x.fillText(r, c, y + 54 + i * 58, w - 60));
-  x.font = FONT(34); const nw = x.measureText(name).width + 34; x.fillStyle = '#111'; x.fillRect(a + 14, y - 40, nw + 12, 54); x.fillStyle = color; x.fillRect(a + 20, y - 34, nw, 42); x.fillStyle = '#111'; x.fillText(name, a + 20 + nw / 2, y - 12);
+  if (!name) return; x.font = FONT(34); const nw = x.measureText(name).width + 34; x.fillStyle = '#111'; x.fillRect(a + 14, y - 40, nw + 12, 54); x.fillStyle = color; x.fillRect(a + 20, y - 34, nw, 42); x.fillStyle = '#111'; x.fillText(name, a + 20 + nw / 2, y - 12);
 }
 
 // D: { group, cell, pieces(), drawEmblem, surfs, rails, boxes, railAt }
@@ -171,10 +171,10 @@ export function createCourseFx(D) {
   // ---------- dónde está el jefe ----------
   const mk = label(G, 256, 256, .13), colM = holo(0xffffff, .3), colM2 = holo(0xffffff, .1, false), cols = new THREE.Group(); for (const m of [colM, colM2]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(1.500, 1.500, 110, 12, 1, true), m); c.position.y = 55; c.renderOrder = 12; cols.add(c); } cols.visible = false; G.add(tag(cols));
   const bub = label(G, 640, 300, .2); bub.s.renderOrder = 32; let bubT = 0, bubS = '';
-  function boss(r, S, color, racing, say) {   // r: { x, y, z_, def } o null · say: lo que te dice, en un bocadillo
+  function boss(r, S, color, racing, say, soft) {   // r: { x, y, z_, def } o null · say: lo que te dice, en un bocadillo · soft: más pequeño, sin la insistencia del primero
     const sp = r && say ? say : ''; if (sp !== bubS) { bubS = sp; bubT = 0; } bub.s.visible = !!sp;
     if (sp) {
-      bubT += 1 / 60; const e = Math.min(1, bubT / .22), k = Math.round((e < 1 ? e * (1.500 - .5 * e) : 1) * 20) / 20, d = Math.hypot(r.x - S.x, r.z_ - S.z), z = D.portrait?.() ? .15 : .26;
+      bubT += 1 / 60; const e = Math.min(1, bubT / .22), k = Math.round((e < 1 ? e * (1.500 - .5 * e) : 1) * 20) / 20, d = Math.hypot(r.x - S.x, r.z_ - S.z), z = (D.portrait?.() ? .15 : .26) * (soft ? .77 : 1);
       bub.draw(sp + k, (x, w, h) => { x.save(); bubble(x, w, h, sp, r.def.name, color, k); x.restore(); }); bub.s.scale.set(z * 640 / 300, z, 1); bub.s.position.set(r.x, r.y + 2.300 + d * .012, r.z_);
     }
     mk.s.visible = !!r && !sp; cols.visible = !!r && !racing; if (!r) return; const d = Math.hypot(r.x - S.x, r.z_ - S.z), m = d < 20 ? 0 : Math.round(d / 5) * 5;

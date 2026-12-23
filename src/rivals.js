@@ -252,7 +252,7 @@ export function createRivals(D) {
       for (const c of D.traffic.cars) if (!c.fly && r.v > 6 && r.y < 2.500 && Math.hypot(c.box.x - r.x, c.box.z - r.z_) < 3.600 && D.traffic.smash(c, r) && fxNear(r, S)) D.sfx('smash', 'metal', r.x, .8, r.z_, 1.200);   // el tráfico no le frena: lo aparta
       if (!quiet) touch(r, S);
     }
-    callStep(dt, S, quiet); seek = quiet ? null : duel ? duel.r : hunt ? hunt.r : ringRun ? null : seekOf(S); FX.boss(seek, S, seek && D.color(seek.z), !!duel, call && call === seek ? CALL_SAY[(callN - 1 + CALL_SAY.length) % CALL_SAY.length] : '');
+    callStep(dt, S, quiet); seek = quiet ? null : duel ? duel.r : hunt ? hunt.r : ringRun ? null : seekOf(S); FX.boss(seek, S, seek && D.color(seek.z), !!duel, call && call === seek ? CALL_SAY[(callN - 1 + CALL_SAY.length) % CALL_SAY.length] : seek && !duel && !hunt && seek.cd <= 0 && clock % 9 < 3 && Math.hypot(seek.x - S.x, seek.z_ - S.z) < 90 ? seek.def.call : '', !call);
     if (!quiet) bossStep(dt, S); if (cardT > 0 && (cardT -= dt) <= 0) el.card.hidden = true;
   }
   let seek = null, zone = null;   // el jefe del barrio en el que estás, si aún no lo has vencido: se marca aunque haya edificios por medio

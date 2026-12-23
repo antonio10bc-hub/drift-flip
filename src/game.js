@@ -4,6 +4,7 @@ import { t } from './i18n.js';
 import { JOY } from './mobile.js';
 import { createPad } from './pad.js';
 import { createCourseFx, createArrow } from './course-fx.js';
+import { createCarTalk } from './car-talk.js';
 import * as THREE from 'three';
 import { floorMat, skinAll, FLOOR } from './floor.js';
 import { createComboCity } from './combo-city.js';
@@ -669,6 +670,7 @@ const CAR = makeCar(part), { car, tilt, inner, body, wheels, tailM, headM, tipL,
 // ---- luces según la hora del día: haz de los faros, pilotos y farolas con charco de luz en el suelo ----
 // el foco existe siempre (intensidad 0 de día): así no cambia el número de luces y no se recompilan los shaders al cambiar de estilo
 const headL = new THREE.SpotLight(0xfff0d0, 0, 48, .5, .3, 0); headL.position.set(0, 1.05, 2.1); headL.target.position.set(0, -.4, 16); body.add(headL, headL.target);   // va con la carrocería: alumbra hacia donde mira el coche, también en el aire
+const STAND = new THREE.SpotLight(0xffffff, 0); STAND.visible = false; scene.add(STAND);   // suplente del faro, apagado: se enciende al dibujar algo sin el coche (minimapa, reflejos), por lo mismo
 let TAIL_REST = 0x9a1a28; const TAIL_BRK = 0xff3040;   // piloto trasero en reposo (más vivo de noche) y al frenar
 // halos (faros, pilotos, freno y marcha atrás) y haz de los faros en el suelo de noche
 const beam = new THREE.Mesh(new THREE.PlaneGeometry(9, 16).rotateX(-Math.PI / 2).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: beamTex, color: 0xffe6b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
@@ -2340,7 +2342,7 @@ function nav(dt) {
 // minimapa: arriba a la derecha, gira con el coche. Pieza actual, siguiente (contorno amarillo) y barras cercanas
 const mmC = $('mmc'), mmX = mmC.getContext('2d'), mmT = $('mmt'), MMS = mmC.width, MMR = 95;
 // minimapa: foto aérea real (src/minimap.js), gira con el coche; pieza siguiente en rojo, letras, objetivos y el coche
-const MMA = createMinimap({ gl, scene, car, get S() { return S; }, boxes, pieces: () => PIECES,
+const MMA = createMinimap({ gl, scene, car, stand: STAND, get S() { return S; }, boxes, pieces: () => PIECES,
   daylightBake: () => {
     const prevLook = RND.getLook(), dayIdx = LOOKS.findIndex(l => l[0] === 'ACTUAL');
     if (dayIdx >= 0 && prevLook !== dayIdx) setLook(dayIdx); INI?.whole(true);   // la foto se hace una vez: con la ciudad entera, aunque se esté generando
@@ -3231,7 +3233,7 @@ for (const s of EX.signs) for (const o of s.g.children) if (o.material.map) o.us
 rig(EX.signs.map(s => s.g), { parent: cityWorld, margin: Infinity, rigid: true });
 setShore(WATER.material, shoreTex([-304, -480, 304, -282], null, boxes.filter(b => b.z - b.hd < -283 && (b.y0 || 0) < 2 && !b.dyn)));   // espuma alrededor de cascos y muelles
 const SEALIFE = seaLife({ parent: cityWorld, toon: CITY.M.toon, part });
-const GLASS = REAL_GLASS ? createGlassEnv({ gl, scene, sky, sun, keep: [cityWorld, ground, WATER] }) : null;   // lo que reflejan los rascacielos
+const GLASS = REAL_GLASS ? createGlassEnv({ gl, scene, sky, sun, keep: [cityWorld, ground, WATER], stand: STAND }) : null;   // lo que reflejan los rascacielos
 skinAll(cityWorld, [airGroup, car]);   // textura de la ciudad en lo que no son coches (src/floor.js)
 // lo quieto no recalcula su matriz en cada fotograma
 cityWorld.updateMatrixWorld(true); for (const o of cityWorld.children) if (!o.userData.dyn) o.traverse(q => { if (!q.userData.dyn) q.matrixAutoUpdate = false; });
@@ -3249,6 +3251,13 @@ RIV = createRivals({ ...filmKit, fx: COURSEFX, group: cityWorld, makeCar, part, 
   guide: guideTo });
 RETO = createReto({ ...filmKit, fx: COURSEFX, color: z => ZCOL[z], group: cityWorld, makeCar, part, riv: RIV, spawn, V, angDiff, placeAt, sfx: (...a) => AU.sfx(...a), pop, healRails: () => { MEGA?.restoreAll(); railRestoreAll(); }, score: n => { score += n; }, meter: METER, stats: STATS, guide: guideTo, groundH, cfg: () => CAR.cfg, tilt: () => tilt.rotation, name: z => ZNAME[z], btn: $('rtb'), ready: retoReady });
 $('rtb').addEventListener('pointerdown', e => { e.preventDefault(); RETO.again(S); });
+// quién puede hablar ahora mismo (src/car-talk.js): en un circuito, los rivales; en la ciudad, el tráfico, los aparcados y los jefes que ya has vencido
+const TALK = createCarTalk({ group: scene, S: () => S, cars: () => {
+  if (RACE.on) return RACE.cd > 0 || RACE.done ? [] : RACE.riv.list.map(r => ({ ref: r, o: r.C.car, k: 'piloto', h: 1.9 }));
+  if (RIV.duel || RETO.on || RIV.ring) return RIV.duel ? [{ ref: RIV.duel.r, o: RIV.duel.r.C.car, k: 'piloto', h: 2 }] : [];
+  return [...TRAFFIC.cars.map(c => ({ ref: c, o: c.g, k: c.C ? 'calle' : 'camion', h: c.C ? 1.9 : c.cab ? c.cab.h : 3.4, fly: c.fly, honk: c.honk })), ...PARKED.map(P => ({ ref: P, o: P.g, k: 'aparcado', h: 1.9, fly: P.fly })),
+    ...RIV.list.filter(r => r.on && r.C && RIV.beaten(r.z)).map(r => ({ ref: r, o: r.C.car, k: 'jefe', h: 2.2, name: r.def.name, color: ZCOL[r.z] || '#fff', line: r.def.say[3] }))];
+} });
 const MODES = createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini, RIV: () => RIV, RETO: () => RETO });
 MEGA = createMega({ scene, BOX, grad, HULL, boxes, GB, D: DEB, getStat: z => MODES.active().stat?.(z),
   onBrk: R => { const md = MODES.active(), BK = md.hasBreakables && md.brk; if (!BK) return; for (const o of bkGrid(BK).range(R[0] - 1, R[2] - 1, R[3] + 1, R[5] + 1, [])) if (!o.broken && o.h > R[1] && o.x + o.r > R[0] && o.x - o.r < R[3] && o.z + o.r > R[2] && o.z - o.r < R[5]) brkSmash(BK, o); } });
@@ -3532,6 +3541,34 @@ const selPick = (id, cls = null) => {
 };
 SEL.onPick = selPick;
 // ---------- primera partida (src/inicio.js): el yermo es otro sitio, con las listas de piezas vacías; la ciudad espera guardada y sin tocar ----------
+// la ciudad se prepara mientras conduces por el yermo, a trocitos: primero lo que ya se ve ahí, luego sus sombreadores (los compila el
+// navegador en segundo plano) y al final sus mallas, unas pocas por fotograma. Hacerlo de golpe paraba el juego varias décimas.
+const WARM = (() => {
+  let rt = null, ready = false, kids = null, progs = null, n = 0, wait = 0; const cam = new THREE.PerspectiveCamera(100, 1, 1, 9000); cam.position.set(0, 2600, 0); cam.up.set(0, 0, 1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+  function shot(list) {   // dibuja a 1×1 solo esas mallas, con el mismo formato que la pantalla (si no, la tarjeta las prepara otra vez)
+    if (!rt) { rt = new THREE.WebGLRenderTarget(1, 1); rt.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); }
+    const old = gl.getRenderTarget(), hid = [], roots = [cityWorld, WATER], vis = roots.map(o => o.visible);
+    const hide = (o, keep) => { if (o.visible && !o.isLight && !keep) { o.visible = false; hid.push(o); } };
+    for (const o of scene.children) hide(o, roots.includes(o)); if (list) for (const o of cityWorld.children) hide(o, list.has(o));
+    STAND.visible = true; for (const o of roots) o.visible = true; gl.setRenderTarget(rt); gl.render(scene, cam); gl.setRenderTarget(old); STAND.visible = false;
+    roots.forEach((o, i) => { o.visible = vis[i]; }); for (const o of hid) o.visible = true;
+  }
+  return {
+    start(first) {
+      ready = false; kids = progs = null; n = 0; const comp = o => gl.compileAsync(o, camera, scene).catch(() => {});
+      const K = [...cityWorld.children], next = () => { if (!K.length) { ready = true; return; } Promise.all(K.splice(0, 12).map(comp)).then(() => setTimeout(next, 30)); };   // por tandas: solo preparar los textos de todos ya paraba el juego
+      comp(first).then(() => comp(WATER)).then(next);
+    },
+    step(dt) {   // un trocito
+      if (!ready || (wait -= dt) > 0) return; progs ||= [...gl.info.programs];
+      if (progs.length) { const p = progs.pop(); p.getUniforms(); p.getAttributes(); return; }
+      kids ||= cityWorld.children.filter(o => o.visible); if (n >= kids.length) return;
+      shot(new Set(kids.slice(n, n + 6))); n += 6; wait = .05;
+    },
+    get left() { return !ready ? -1 : (progs?.length ?? 99) + (kids ? Math.max(0, kids.length - n) : 99); },
+    all() { shot(null); rt.dispose(); rt = null; },   // lo que falte, con el cartel puesto
+  };
+})();
 function startFirst(m) {
   closeSel(); selFirst = false; start.hidden = true; MODES.over = 'yermo';
   const city = swapSets({ b: [], s: [], r: [] }); cityWorld.visible = WATER.visible = BWALL_G.visible = false; ARROW.hide(); N.cur = N.run = N.guide = null;
@@ -3549,12 +3586,10 @@ function startFirst(m) {
       S.vx *= .86; S.vz *= .86; S.trauma = Math.min(1, S.trauma + .55); AU.sfx('smash', 'concrete', S.x, S.y + 1, S.z, 2); AU.sfx('crash', .75); dustRing(S.x, S.y, S.z, 14, 7, .8); bigHit(S.x, S.y + 1, S.z, 1);
       DEB.frac(bricks, { x: S.x, z: S.z, vx: S.vx, vz: S.vz, gy: 0 }, { size: 1.5, H: p.box.h, max: 60, life: 5 }); showTrick('¡PARED ROTA!', addCombo('PARED', 500));
     },
-    warm: () => {   // un dibujo a 1×1 de la ciudad entera, con el cartel puesto: sube mallas y texturas y la animación no da el tirón
-      const rt = new THREE.WebGLRenderTarget(1, 1), cam = new THREE.PerspectiveCamera(100, 1, 1, 9000), old = gl.getRenderTarget(); cam.position.set(0, 2600, 0); cam.up.set(0, 0, 1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
-      cityWorld.visible = WATER.visible = true; gl.setRenderTarget(rt); gl.render(scene, cam); gl.setRenderTarget(old); cityWorld.visible = WATER.visible = false; rt.dispose();
-    },
+    photo: () => { if (!IS_TOUCH) MMA.photo(); },
+    warm: WARM.all, prep: WARM.step,
     near: v => { camera.near = RND.post.uniforms.uNear.value = v; },
-    compile: () => gl.compileAsync(cityWorld, camera, scene).catch(() => {}),
+    compile: WARM.start,
     toCity: () => {
       swapSets(city); MODES.over = null; cityWorld.visible = WATER.visible = BWALL_G.visible = true; RND.cycle.setTime(.23); setLook(RND.getBase()); RND.cycle.setTime(.23); score = 0; enterCity();
     },
@@ -3667,8 +3702,8 @@ function frame(now) {
       DFILM?.step(dt); INI?.draw(dt);
       if (RACE.done) RCAM.step(RACE.slow > 0 ? dt * .6 : dt);
     }
-    if (!rp) COURSEFX.tick(dt); COURSEFX.show(!rp && !PHOTO?.ph); if (rp || PHOTO?.ph) ARROW.hide();   // en la repetición y en las fotos, sin hologramas
-    if (!rp && !IS_TOUCH) { miniT -= dt; if (miniT <= 0) { miniT = .033; md.drawMini(); } }
+    if (!rp) COURSEFX.tick(dt); TALK.step(dt, !rp && !PHOTO?.ph && !DFILM?.on && (!INI || INI.over), camera); COURSEFX.show(!rp && !PHOTO?.ph); if (rp || PHOTO?.ph) ARROW.hide();   // en la repetición y en las fotos, sin hologramas
+    if (!rp && !IS_TOUCH && (!INI || INI.over)) { miniT -= dt; if (miniT <= 0) { miniT = .033; md.drawMini(); } }
   }
   else { physAcc = 0; prevP.ok = false; camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, S.y + 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, S.y + .8, S.z); car.position.set(S.x, S.y, S.z); sky.position.copy(camera.position); }
   if (!rp && !ph && !(hitstop > 0) && !md.isRace && !SEL.on) md.updateWorld(dt, running ? S : null, running && garageEl.hidden && !GR.on);
@@ -3697,7 +3732,7 @@ let shown = 0; last = performance.now();
 requestAnimationFrame(frame);
 import('./touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { get DFILM() { return DFILM; }, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return RIV; }, get RETO() { return RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, get INI() { return INI; }, pick: id => { FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { get DFILM() { return DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return RIV; }, get RETO() { return RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, get INI() { return INI; }, pick: id => { FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {

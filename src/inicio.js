@@ -225,7 +225,7 @@ export function createInicio(H) {
     markFirst('hecho'); wrap(); CU.uGon.value = 1; CU.uGr.value = 0;
     H.toCity(); ground.position.set(0, 0, 0); root.visible = false;
     const s = S(); CU.uGo.value.set(s.x, s.y, s.z);
-    film = { t: 0, rel: rel.applyAxisAngle(_Y, s.yaw), look: lk.applyAxisAngle(_Y, s.yaw), up: 0 }; phase = 'cine'; drop = false; sfx('sky');
+    film = { t: 0, rel: rel.applyAxisAngle(_Y, s.yaw), look: lk.applyAxisAngle(_Y, s.yaw), up: 0 }; phase = 'cine'; drop = false; sfx('sky'); H.photo();   // la foto del minimapa, ahora que el coche está parado: después sería un tirón al conducir
   }
   const _Y = new THREE.Vector3(0, 1, 0), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _l = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
   function cine(dt) {   // la cámara del juego ya está puesta: se parte de ella y se vuelve a ella
@@ -258,7 +258,10 @@ export function createInicio(H) {
   function skip() { if (film) { film.t = Math.max(film.t, UP); drop = false; fit = true; } else if (!lock) begin(); }   // ESC: a la ciudad; durante la animación, a su final
 
   document.body.classList.add('ini'); markFirst('en curso');
-  wrap(); H.compile();   // los sombreadores de la ciudad se preparan ya, para que la animación no dé tirones
+  wrap();
+  {   // primero lo que se ve aquí (teclas, guía y columna de luz) y luego la ciudad, para que nada se compile con el coche en marcha
+    const own = new THREE.Group(); own.add(new THREE.Mesh(laneGeo, laneM()), new THREE.Mesh(beamGeo, beamM())); root.add(own); H.compile(root); root.remove(own);
+  }
 
   return {
     get film() { return !!film; }, get lock() { return lock; }, get over() { return over && el.hidden; }, get phase() { return phase; }, props, keys, skip, key: onKey,
@@ -304,6 +307,7 @@ export function createInicio(H) {
       clock += dt; if (elT > 0 && (elT -= dt) <= 0) signOff();
       if (over) return;
       if (film) { cine(dt); return; }
+      if (phase !== 'hola') H.prep(dt);
       drawKeys(dt); drawProps(dt);
     },
     view: () => genView(camera, H.target),

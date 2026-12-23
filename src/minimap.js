@@ -21,13 +21,13 @@ export function createMinimap(D) {
     const { gl, scene, car } = D, W = Math.min(B.W, 2048), H = Math.min(B.H, gl.capabilities.maxTextureSize, 4096), sx = W / B.W, sz = H / B.H;
     const wW = B.W / PPM, wH = B.H / PPM, cx = B.x0 + wW / 2, cz = B.z0 + wH / 2;
     const cam = new THREE.OrthographicCamera(-wW / 2, wW / 2, wH / 2, -wH / 2, 1, 2000); cam.position.set(cx, 900, cz); cam.up.set(0, 0, -1); cam.lookAt(cx, 0, cz);
-    const rt = new THREE.WebGLRenderTarget(W, H), px = new Uint8Array(W * H * 4), prev = gl.getRenderTarget(), fn = scene.fog && scene.fog.near, ff = scene.fog && scene.fog.far, cv = car.visible;
+    const rt = new THREE.WebGLRenderTarget(W, H), px = new Uint8Array(W * H * 4), prev = gl.getRenderTarget(), fn = scene.fog && scene.fog.near, ff = scene.fog && scene.fog.far, cv = car.visible, lv = D.stand?.visible;
     const restoreLight = D.daylightBake ? D.daylightBake() : null;
     const hid = []; scene.traverse(o => { if (o.userData?.noMini && o.visible) { o.visible = false; hid.push(o); } });
-    if (scene.fog) { scene.fog.near = 1e5; scene.fog.far = 2e5; } car.visible = false;
+    if (scene.fog) { scene.fog.near = 1e5; scene.fog.far = 2e5; } car.visible = false; if (D.stand) D.stand.visible = cv;   // sin coche no hay faro: su suplente evita recompilar los sombreadores de toda la ciudad
     gl.setRenderTarget(rt); gl.render(scene, cam); gl.readRenderTargetPixels(rt, 0, 0, W, H, px); gl.setRenderTarget(prev); rt.dispose();
     if (restoreLight) restoreLight();
-    if (scene.fog) { scene.fog.near = fn; scene.fog.far = ff; } car.visible = cv;
+    if (scene.fog) { scene.fog.near = fn; scene.fog.far = ff; } car.visible = cv; if (D.stand) D.stand.visible = lv;
     for (const o of hid) o.visible = true;
     const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H);
     for (let y = 0; y < H; y++) im.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);   // filas de abajo arriba

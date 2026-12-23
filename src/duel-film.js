@@ -45,7 +45,8 @@ export function createDuelFilm(H) {
       P.forEach((p, i) => { const a = P[Math.max(0, i - 2)], b = P[Math.min(P.length - 1, i + 2)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, nx = (b[2] - a[2]) / l * 3.6, nz = -(b[0] - a[0]) / l * 3.6; for (const m of [-1, 1]) { pos.push(p[0] + nx * m, p[1] + 1, p[2] + nz * m); way.push(i * 3, m); } if (i) { const n = i * 2; ix.push(n - 2, n - 1, n, n - 1, n + 1, n); } });
       line.geometry.dispose(); const g = line.geometry = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('way', new THREE.Float32BufferAttribute(way, 2)); g.setIndex(ix);
       let x0 = S.x, x1 = S.x, z0 = S.z, z1 = S.z, y = 0; for (const p of P) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); y += p[1] / P.length; }
-      f.c = new THREE.Vector3((x0 + x1) / 2, y, (z0 + z1) / 2); f.R = Math.max(60, Math.hypot(x1 - x0, z1 - z0) / 2);
+      f.c = new THREE.Vector3((x0 + x1) / 2, y, (z0 + z1) / 2); f.R = Math.max(60, Math.hypot(x1 - x0, z1 - z0) / 2); f.D = f.R * 2.500;
+      const n = Math.max(1, Math.floor(P.length / 40)); f.fit = P.filter((_, i) => i % n === 0 || i === P.length - 1).map(p => new THREE.Vector3(p[0], p[1] + 2, p[2]));
       f.marks = o.ss.map((s, i) => ({ d: s - o.s0, end: i === o.ss.length - 1, n: String(i + 1) })).filter(m => m.end || m.d < lap - 4).slice(-NMAX).map((m, i) => { const p = pin(i), q = at(T, o.s0 + m.d); paint(p, m.end ? '' : m.n); p.s.position.set(q[0], q[1] + 2, q[2]); p.s.center.set(m.end ? .16 : .5, m.end ? 0 : .5); p.s.visible = false; return { ...m, d: Math.min(m.d, lap), p, t: 0 }; });
       pins.forEach((p, i) => { if (i >= f.marks.length) p.s.visible = false; }); lineM.uniforms.uK.value = 0;
     }
@@ -56,6 +57,16 @@ export function createDuelFilm(H) {
   const skip = () => { if (f && f.full && f.put && f.t > .3 && f.t < f.back) f.t = f.back; };   // a la cuenta atrás, que esa no se salta: es la salida
   addEventListener('pointerdown', skip);
 
+  // el recorrido, siempre en el centro de la pantalla: mirando hacia (az, ph), mueve el centro f.c y la distancia f.D hasta que lo que ocupa, visto en perspectiva, queda centrado y cabe en BOX
+  const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), q0 = new THREE.Vector3();
+  function frame(az, ph, asp, n) {
+    const ty = Math.tan(55 * Math.PI / 360), tx = ty * asp, bx = asp < 1 ? .8 : .72, by = asp < 1 ? .5 : .56;
+    Z.set(Math.sin(az) * Math.cos(ph), Math.sin(ph), Math.cos(az) * Math.cos(ph)); X.set(Math.cos(az), 0, -Math.sin(az)); Y.crossVectors(Z, X);
+    while (n--) {
+      let l = 1e9, r = -1e9, d = 1e9, u = -1e9; for (const p of f.fit) { q0.subVectors(p, f.c); const w = Math.max(1, f.D - q0.dot(Z)), x = q0.dot(X) / w / tx, y = q0.dot(Y) / w / ty; l = Math.min(l, x); r = Math.max(r, x); d = Math.min(d, y); u = Math.max(u, y); }
+      f.c.addScaledVector(X, (l + r) / 2 * f.D * tx).addScaledVector(Y, (d + u) / 2 * f.D * ty); f.D = Math.max(110, f.D * Math.max((r - l) / 2 / bx, (u - d) / 2 / by));
+    }
+  }
   const b = new THREE.Vector3(), l = new THREE.Vector3(), o = new THREE.Vector3(), c = new THREE.Vector3();
   function step(dt) {   // cada fotograma, con la cámara del juego ya puesta detrás del coche: se parte de ella y se vuelve a ella
     if (!f) return; const t0 = f.t; f.t += dt; if (f.t < 0) return;
@@ -65,8 +76,7 @@ export function createDuelFilm(H) {
     if (t < .5) { const k = ease(t / .5); b.lerpVectors(f.from.p, b.clone(), k); l.lerpVectors(f.from.l, l.clone(), k).normalize(); }
     if (f.full) {
       const u = clamp(t / UP, 0, 1), v = clamp((t - f.back) / DOWN, 0, 1), k = v > 0 ? 1 - v : u, kh = ease(clamp(k * 1.35, 0, 1)), kv = ease(1 - (1 - k) ** 1.6);   // primero hacia arriba y luego hacia el centro: así no atraviesa edificios
-      const half = Math.tan(55 * Math.PI / 360), D = f.R * 1.28 / (half * Math.min(1, asp)) + 20, az = f.h + Math.PI + (FLAT ? 0 : .5 * ease(clamp(t / f.end, 0, 1))), ph = 1.02, hx = Math.cos(ph) * D;
-      o.set(f.c.x + Math.sin(az) * hx, f.c.y + Math.sin(ph) * D, f.c.z + Math.cos(az) * hx); c.copy(f.c); c.x += Math.sin(az) * f.R * .16; c.z += Math.cos(az) * f.R * .16; if (asp > 1) { const q = f.R * .6; for (const w of [o, c]) { w.x -= Math.cos(az) * q; w.z += Math.sin(az) * q; } }   // el recorrido, algo arriba y a la derecha: a la izquierda va quién te reta y abajo, los datos
+      const az = f.h + Math.PI + (FLAT ? 0 : .5 * ease(clamp(t / f.end, 0, 1))), ph = 1.02; frame(az, ph, asp, f.fitted ? 2 : 24); f.fitted = true; c.copy(f.c); o.copy(c).addScaledVector(Z, f.D);
       l.multiplyScalar(12).add(b); const far = mix(12, b.distanceTo(c), kh); camera.position.set(mix(b.x, o.x, kh ** 1.5), mix(b.y, o.y, kv), mix(b.z, o.z, kh ** 1.5)); l.lerp(c, kh); if (far > 0) camera.lookAt(l);
       camera.fov = mix(fov, 55, kh); H.near(clamp((camera.position.y - S.y) * .03, .3, 8));
       const q = ease(clamp((t - DRAW0) / DRAW, 0, 1)) * (f.lap + 1), sz = asp < 1 ? .045 : .062; lineM.uniforms.uK.value = q; lineM.uniforms.uT.value = t; lineM.uniforms.uA.value = 1 - ease(clamp(v * 1.6, 0, 1));

@@ -1223,10 +1223,10 @@ body.dinc .hud, body.dinc #act, body.dinc #tlines, body.dinc #qk, body.dinc #pop
 #din::before, #din::after { content: ''; position: absolute; left: 0; right: 0; height: 7vh; background: var(--ink); transition: transform .35s cubic-bezier(.2, .9, .2, 1); }
 #din::before { top: 0; transform: translateY(-100%); } #din::after { bottom: 0; transform: translateY(100%); }
 #din.in::before, #din.in::after { transform: none; }
-#din .vs { position: absolute; left: 0; top: 11vh; display: flex; align-items: center; gap: 20px; padding: 14px 60px 14px max(28px, env(safe-area-inset-left, 0px)); background: var(--ink); border-left: 14px solid var(--c); clip-path: polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%); max-width: 92vw; box-sizing: border-box; }
-#din .vs i { width: 92px; height: 92px; flex: none; border-radius: 50%; background: var(--c); color: var(--ink); display: grid; place-items: center; font-size: 48px; }
-#din .vs span { display: grid; gap: 2px; } #din .vs small { font-size: 18px; } #din .vs b { font-weight: 400; font-size: 58px; line-height: 1; color: var(--c); } #din .vs em { font-style: normal; font-size: 17px; line-height: 1.25; }
-#din p { position: absolute; left: 0; right: 0; bottom: 10vh; margin: 0; display: none; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0 16px; } #din.full p { display: flex; }
+#din .vs { position: absolute; left: 0; top: 2vh; display: flex; align-items: center; gap: 16px; padding: 8px 52px 8px max(28px, env(safe-area-inset-left, 0px)); background: var(--ink); border-left: 14px solid var(--c); clip-path: polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%); max-width: 92vw; box-sizing: border-box; }
+#din .vs i { width: 72px; height: 72px; flex: none; border-radius: 50%; background: var(--c); color: var(--ink); display: grid; place-items: center; font-size: 38px; }
+#din .vs span { display: grid; gap: 2px; } #din .vs small { font-size: 15px; } #din .vs b { font-weight: 400; font-size: 42px; line-height: 1; color: var(--c); } #din .vs em { font-style: normal; font-size: 15px; line-height: 1.25; }
+#din p { position: absolute; left: 0; right: 0; bottom: 8.5vh; margin: 0; display: none; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0 16px; } #din.full p { display: flex; }
 #din p span { background: #fff; color: var(--ink); border: 4px solid var(--ink); padding: 7px 14px; font-size: 20px; } #din p span:last-child { background: var(--red); color: #fff; }
 #din strong { position: absolute; left: 50%; top: 50%; font-weight: 400; font-size: min(34vh, 40vw); line-height: 1; -webkit-text-stroke: .1em var(--ink); paint-order: stroke fill; translate: -50% -50%; opacity: 0; }
 #din strong.on { animation: dinNum .5s cubic-bezier(.15, 1.2, .4, 1) both; }
