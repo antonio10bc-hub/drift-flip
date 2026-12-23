@@ -2,6 +2,7 @@
 // Todo el decorado estático se fusiona en pocas mallas (color por vértice) para no disparar las llamadas de dibujo.
 import * as THREE from 'three';
 import { skinMat } from './floor.js';
+import { glassMat } from './glass.js';
 import { SEA, seaMat, seaMesh } from './sea.js';
 import { Batch, makeBrkApi, createRng } from './map-kit.js';
 import { rig } from './rig.js';
@@ -1300,7 +1301,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
 
   towMod.late();   // pasarelas sobre la calle del barrio chino y ruta de jardín: lo último, para no mover nada
   fixRamps(surfs, B);
-  const MS = { ...M, toon: skinMat(M.toon.clone()) };   // con textura solo lo que no se mueve (src/floor.js)
+  const MS = { ...M, toon: glassMat(skinMat(M.toon.clone())) };   // con textura solo lo que no se mueve (src/floor.js)
   for (const m of B.statMeshes(MS)) world.add(m);
   const win = new THREE.Mesh(Batch.geo(WB.g), M.win); win.visible = false; world.add(win);
   const brkApi = makeBrkApi(BR, list, MS, world);

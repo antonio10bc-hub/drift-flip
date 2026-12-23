@@ -1,6 +1,7 @@
 // Drift Flip · CIUDAD: rascacielos singulares (uno de cada, repartidos por el centro) y la urbanización residencial.
 // Cada pieza sustituye a un genérico de su celda (city.js mantiene el turno del reparto, así no se mueve ninguna otra celda).
 // Todo va medido a mano a K = 1 y sin desplazamiento; ninguna torre supera a la Apex (helipuerto a 108 m).
+import { REAL_GLASS } from './glass.js';
 export function createTowers(ctx, cq) {
   const {
     B, WB, boxes, fx, anchors, setK, getK, getT, W, WY,
@@ -26,7 +27,7 @@ export function createTowers(ctx, cq) {
     const at = (u, v) => [x + u * cs + v * sn, z - u * sn + v * cs];
     let k = 0;
     for (let y = y0 + skip + fl * .5; y < y1 - .9; y += fl, k++) {
-      decoR(w + .12, fl * band, d + .12, glass, x, y, z, ry, false);
+      decoR(w + .12, fl * band, d + .12, glass, x, y, z, ry, false); if (REAL_GLASS) B.pane(Math.max(1, Math.floor(w / col)), Math.max(1, Math.floor(d / col)));
       if (lit > 0) for (const [fu, fv, len, ax] of [[0, d / 2, w, 1], [0, -d / 2, w, 1], [w / 2, 0, d, 0], [-w / 2, 0, d, 0]]) {
         const n = Math.max(1, Math.floor(len / col));
         for (let i = 0; i < n; i++) if (R.next() < lit) {
@@ -91,7 +92,7 @@ export function createTowers(ctx, cq) {
   function glassBridge(x, z, w, d, y0, h, frame, glass, stripe) {
     solid(w, h, d, frame, x, z, y0, true, true); hang(y0);
     const ax = w >= d;
-    decoR(ax ? w + .05 : d - .5, h - .9, ax ? d - .5 : w + .05, glass, x, y0 + h / 2, z, ax ? 0 : Math.PI / 2, false);
+    decoR(ax ? w + .05 : d - .5, h - .9, ax ? d - .5 : w + .05, glass, x, y0 + h / 2, z, ax ? 0 : Math.PI / 2, false); if (REAL_GLASS) B.pane(Math.round(w / 1.8), 2);
     if (stripe) decoR(ax ? w + .1 : d - .4, .35, ax ? d - .4 : w + .1, stripe, x, y0 + h * .38, z, ax ? 0 : Math.PI / 2, false);
     const n = Math.max(2, Math.round((ax ? w : d) / 4));
     for (let i = 0; i <= n; i++) { const u = (i / n - .5) * ((ax ? w : d) - .4); decoR(ax ? .3 : d + .1, h + .05, ax ? d + .1 : .3, frame, ax ? x + u : x, y0 + h / 2, ax ? z : z + u, 0, false); }
@@ -158,7 +159,7 @@ export function createTowers(ctx, cq) {
     for (let i = 0; i < N; i++) {
       const y = 5 + i * FL, th = i * tw, cs = Math.cos(th), sn = Math.sin(th);
       const S = (17.2 + Math.sin(i / (N - 1) * Math.PI) * 1.6) * k;                                          // la torre engorda un poco en medio
-      decoR(S - 2 * k, FL - .7, S - 2 * k, RES.teal, cx, y + FL / 2, cz, th, false);                         // vidrio
+      decoR(S - 2 * k, FL - .7, S - 2 * k, RES.teal, cx, y + FL / 2, cz, th, false); if (REAL_GLASS) B.pane(nm * 2 + 1);   // vidrio
       for (let m = -nm; m <= nm; m++) for (const sd of [-1, 1]) {                                            // montantes blancos
         const u = m * (S - 2 * k) / (nm * 2 + 1.2), v = sd * (S / 2 - 1.05 * k);
         decoR(.2, FL - .7, .2, 0xf4f6f8, cx + u * cs + v * sn, y + FL / 2, cz - u * sn + v * cs, th, false);
@@ -311,7 +312,7 @@ export function createTowers(ctx, cq) {
     const TEAL = 0x2c627c, LINE = 0x4b8ea8, WHITE = 0xf2f4f6;
     const tiers = [[24, 0, 42], [20, 42, 72], [16, 72, 92]];
     for (const [S, y0, y1] of tiers) {
-      block(cx, cz, S, S, y0, y1, TEAL, { glass: LINE, mull: 0x3c7a94, fl: 3.5, band: .16, col: 3, lit: .12, R, skip: y0 ? 0 : 4.5 });
+      block(cx, cz, S, S, y0, y1, TEAL, { glass: REAL_GLASS ? 0x5a9ab8 : LINE, mull: 0x3c7a94, fl: 3.5, band: REAL_GLASS ? .8 : .16, col: 3, lit: .12, R, skip: y0 ? 0 : 4.5 });
       edgeFrame(cx, cz, S, S, y0, y1, WHITE);
       xFace(cx, cz, S, S, y0 + 1, y1 - 1, WHITE);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) decoR(.8, .8, .8, 0xe8b440, cx + sx * (S / 2 + .2), y1 + .3, cz + sz * (S / 2 + .2), 0, false, true);   // remates dorados
@@ -394,6 +395,7 @@ export function createTowers(ctx, cq) {
     for (const s of [-1, 1]) {
       solid(3, 52, 16, PIER, s * 15.5, zc, 0, true, true); top();
       decoR(3.2, 6, 12, PIER, s * 15.5, 55, zc, 0, true);
+      if (REAL_GLASS) for (let y = 11; y < 50; y += 3.6) { decoR(3.12, 2, 12, GL, s * 15.5, y, zc, 0, false); B.pane(1, 6); }   // ventanas en el costado
       solid(5, 8, 26, BODY, s * 19.5, zc, 0, true, true); top();
       solid(4, 4, 28, PIER, s * 24, zc, 0, true, true); top();
       for (const y of [2.2, 6.2]) decoR(5.2, 1.2, 26.2, GL, s * 19.5, y, zc, 0, false);
@@ -572,6 +574,7 @@ export function createTowers(ctx, cq) {
     // plantas: forjados grises corridos y ventanas pequeñas cálidas
     for (let y = 9; y < h - 1.5; y += 3.6) {
       decoR(w + .5, .55, d + .5, CN.band, cx, y + 2.9, cz, 0, false);
+      if (REAL_GLASS) { decoR(w + .1, 2.6, d + .1, 0x37373c, cx, y + 1.3, cz, 0, false); B.pane(Math.max(2, Math.floor(w / 2.6)), Math.max(2, Math.floor(d / 2.6))); }   // cristal ahumado detrás de las ventanas
       for (const [fu, fv, L, ax] of [[0, d / 2, w, 1], [0, -d / 2, w, 1], [w / 2, 0, d, 0], [-w / 2, 0, d, 0]]) {
         const n = Math.max(2, Math.floor(L / 2.6));
         for (let i = 0; i < n; i++) {

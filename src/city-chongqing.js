@@ -1,6 +1,7 @@
 // Drift Flip · CIUDAD / CENTRO estilo Chongqing: megaciudad vertical, terrazas Hongyadong, skybridges, estaciones Liziba y neones.
 // programas LED de las torres genéricas: 0..10 clásicos y 12..31 paneles pixel-art (src/led-panels/); el 11 es el de combo
 const LED_POOL = [...Array(11).keys(), ...Array.from({ length: 20 }, (_, k) => 12 + k)];
+import { REAL_GLASS } from './glass.js';
 export function createChongqing(ctx) {
   const {
     B, BR, WB, boxes, surfs, rails, anchors, fx, pieces,
@@ -83,7 +84,7 @@ export function createChongqing(ctx) {
     if (spanW < 4) return;
     // viga cajón inferior + cuerpo acristalado panorámico + cubierta metálica
     decoR(spanW + .6, .65, Wd + .3, 0x343c4c, cx, y - 1.15, z, 0, true);
-    decoR(spanW + .4, 2.0, Wd, 0xb0c8dc, cx, y + .15, z, 0, false);
+    decoR(spanW + .4, 2.0, Wd, 0xb0c8dc, cx, y + .15, z, 0, false); if (REAL_GLASS) B.pane(Math.round(spanW / 1.6), 2);
     decoR(spanW + .45, .42, Wd + .12, 0xf0f8ff, cx, y + .55, z, 0, false);
     decoR(spanW + .7, .48, Wd + .45, 0x626e80, cx, y + 1.38, z, 0, true);
     decoR(spanW + .8, .22, Wd + .52, 0xd8a83c, cx, y + 1.66, z, 0, false);
@@ -174,9 +175,9 @@ export function createChongqing(ctx) {
         const u = ((i + .5) / bays - .5) * (L - 1.8) / K;
         const pW = bayW - .88; if (pW < 1.6) continue;
         const ox1 = ax ? x + u : x + fx0 + Math.sign(fx0) * (.06 / K), oz1 = ax ? z + fz0 + Math.sign(fz0) * (.06 / K) : z + u;
-        decoR(ax ? pW : .08, 2.75, ax ? .08 : pW, 0x3e5c74, ox1, 2.02, oz1, 0, false);
+        decoR(ax ? pW : .08, 2.75, ax ? .08 : pW, 0x3e5c74, ox1, 2.02, oz1, 0, false); if (REAL_GLASS) B.pane(3);
         const gx1 = ax ? x + u - pW * .22 / K : x + fx0 + Math.sign(fx0) * (.10 / K), gz1 = ax ? z + fz0 + Math.sign(fz0) * (.10 / K) : z + u - pW * .22 / K;
-        decoR(ax ? pW * .24 : .04, 2.1, ax ? .04 : pW * .24, th.glint, gx1, 2.12, gz1, 0, false);
+        if (!REAL_GLASS) decoR(ax ? pW * .24 : .04, 2.1, ax ? .04 : pW * .24, th.glint, gx1, 2.12, gz1, 0, false);
         const [LX, LZ] = W(ax ? x + u : x + fx0 + Math.sign(fx0) * (.10 / K), ax ? z + fz0 + Math.sign(fz0) * (.10 / K) : z + u);
         wbBox(ax ? pW * .82 : .05, 2.05, ax ? .05 : pW * .82, i % 2 ? 0xd8f4ff : 0xffe4a4, LX, 1.95, LZ, T.rho);
         const sx1 = ax ? x + u : x + fx0 + Math.sign(fx0) * (.12 / K), sz1 = ax ? z + fz0 + Math.sign(fz0) * (.12 / K) : z + u;
@@ -203,14 +204,15 @@ export function createChongqing(ctx) {
 
     const dressGlassTier = (tx, tz, tw, td, yStart, yTop, yBase, tierGlass) => {
       const TW = tw * K, TD = td * K, H = yTop - yBase;
-      const spandrelH = .76, bandStep = 4.5;
+      const spandrelH = .76, bandStep = 4.5, bays = L => 2 * (Math.max(0, Math.floor((L - 1.8) / (th.name === 'paleSteel' ? 3.5 : 3.8))) + 1);   // dos paños entre montante y montante
       let floorIdx = 0;
       for (let y = yStart; y < yTop - (yBase === 0 ? 1.8 : 2.2); y += bandStep) {
         // Banda horizontal de forjado / spandrel metálico + cristal arquitectónico claro
         decoR(TW + .14, spandrelH, TD + .14, th.spandrel, tx, y - 1.6, tz, 0, false);
-        decoR(TW + .06, 2.65, TD + .06, shade(th.band || tierGlass, floorIdx % 2 ? 1.04 : .96), tx, y + .15, tz, 0, false);
+        if (REAL_GLASS) { decoR(TW + .06, 3.66, TD + .06, th.band || tierGlass, tx, y + .62, tz, 0, false); B.pane(bays(TW), bays(TD), 1.4); }   // de forjado a forjado
+        else decoR(TW + .06, 2.65, TD + .06, shade(th.band || tierGlass, floorIdx % 2 ? 1.04 : .96), tx, y + .15, tz, 0, false);
         // Destellos diagonales luminosos de cielo reflejado sobre el muro cortina
-        for (const [fx0, fz0, len, ax] of [[0, td / 2, tw, 1], [0, -td / 2, tw, 1], [tw / 2, 0, td, 0], [-tw / 2, 0, td, 0]]) {
+        if (!REAL_GLASS) for (const [fx0, fz0, len, ax] of [[0, td / 2, tw, 1], [0, -td / 2, tw, 1], [tw / 2, 0, td, 0], [-tw / 2, 0, td, 0]]) {   // el cristal de verdad ya refleja
           const L = len * K; if (L < 5.5) continue;
           const diagShift = (((floorIdx * .19 + (yBase > 0 ? .37 : .11)) % 1) - .5) * (L - 3.0);
           const gw = Math.min(2.8, L * .22);
@@ -306,7 +308,7 @@ export function createChongqing(ctx) {
         decoR(SW, sh, SD, shade(th.body, 1.03), sx, h1 + sh / 2, sz, 0, true);
         for (let y = h1 + 3.2; y < yMid - 1.5; y += 4.5) {
           decoR(SW + .14, .7, SD + .14, th.spandrel, sx, y - 1.4, sz, 0, false);
-          decoR(SW + .06, 2.4, SD + .06, th.glass, sx, y + .2, sz, 0, false);
+          decoR(SW + .06, 2.4, SD + .06, th.glass, sx, y + .2, sz, 0, false); if (REAL_GLASS) B.pane(Math.round(SW / 1.9), Math.round(SD / 1.9));
         }
         decoR(SW + .3, .38, SD + .3, th.trim, sx, yMid - .18, sz, 0, false);
         wbDecoR(SW + .38, .22, SD + .38, th.neon2, sx, yMid - .2, sz, 0);
@@ -1032,6 +1034,7 @@ export function createChongqing(ctx) {
       for (let y = 26; y < 71; y += 4.0) {
         decoR(19.16, .68, 19.16, 0x3a4456, ax, y, az, 0, false);
         decoR(19.08, 2.55, 19.08, y % 8 === 2 ? 0xd2e2f0 : 0xc8daea, ax, y + 1.65, az, 0, false);
+        if (REAL_GLASS) continue;
         // Destellos diagonales cristalinos
         const u = (((y * .37) % 1) - .5) * 14.0;
         decoR(2.6, 2.0, .06, 0xf4faff, ax + u, y + 1.7, az + 9.58, 0, false);

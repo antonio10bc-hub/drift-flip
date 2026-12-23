@@ -291,7 +291,14 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 
    Es solo dibujo: no toca el agarre. En calidad baja se quitan aceite, destellos y temblor.
 
-   **Edificios, árboles y mobiliario llevan la misma textura que el suelo**, en la ciudad, el aeropuerto y los circuitos (`skinMat` y `skinAll`, en el mismo archivo): mismo bloque de 25 cm y mismo contraste, para que nada parezca de otro juego. También va por color: obra en paños con el pie algo sucio, madera con veta, copas con hojas y cristal casi liso. Barras, rampas amarillas y avisos quedan limpios. Va pegada a cada malla, así que vale para lo que se mueve (el bicho, las grúas). Se quedan lisos los coches (`userData.car`) y lo que va en copias móviles: gente, banderas y pájaros. En la calima, además, todo coge polvo y se posa arena en los tejados.
+   **Edificios, árboles y mobiliario llevan la misma textura que el suelo**, en la ciudad, el aeropuerto y los circuitos (`skinMat` y `skinAll`, en el mismo archivo): mismo bloque de 25 cm y mismo contraste, para que nada parezca de otro juego. También va por color: obra en paños con el pie algo sucio, madera con veta, copas con hojas y chapa azul casi lisa. Barras, rampas amarillas y avisos quedan limpios. Va pegada a cada malla, así que vale para lo que se mueve (el bicho, las grúas). Se quedan lisos los coches (`userData.car`) y lo que va en copias móviles: gente, banderas y pájaros. En la calima, además, todo coge polvo y se posa arena en los tejados.
+
+   **El cristal refleja, pero es de dibujo** ([src/glass.js](src/glass.js)), en torres, casas, aeropuerto y horizonte. Es opaco: ni interiores ni huecos.
+   - **Término medio**: ni color liso con brillos pintados (parecía cartón) ni espejo (demasiado realista). Reflejo suave del cielo y la ciudad, en bloques de medio metro y pocos tonos, y dos franjas de brillo en diagonal que cruzan la torre y se deslizan al moverte.
+   - **Manda el color del barrio** (§2): el cristal se tiñe con el de su caja. Los casi negros se aclaran, para que no parezcan agujeros.
+   - **Una fachada nueva** marca su caja de cristal con `B.pane(paños en x, paños en z)`, de menos de 10 m de alto (un piso por caja). Las ventanas sueltas se reconocen por el color (`WINDOWS`). Los edificios del horizonte no necesitan nada: sus plantas las dibuja el sombreador.
+   - **Cuesta casi nada**: no añade llamadas de dibujo, y el reflejo (la ciudad vista desde el parque) solo se repinta cuando cambia la luz, una cara por fotograma.
+   - Para comparar: `?cristal=0` (sin cristal), `1` (sin el toque de dibujo) y `2` (espejo).
 
    **Ninguna fachada se quema**: suelo y edificios pasan por un tope suave de brillo (`flSoft`), así que una pared blanca a pleno sol queda en crema con su dibujo. Solo se libran los circuitos con manto de nieve o arena, que sí deslumbran. Al tocar la luz de un clima, mira la torre blanca del centro desde arriba: si se ve lisa, sobra sol.
 

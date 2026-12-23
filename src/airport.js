@@ -9,7 +9,8 @@
 // Lo que está en alto es una losa (.y0): por debajo se pasa, así que no hay muros invisibles bajo alas, fuselajes ni la cubierta.
 // Cada trozo arranca su azar desde su propia semilla (claves 'a:…'), así que tocar una pieza no mueve las demás.
 import * as THREE from 'three';
-import { floorMat } from './floor.js';
+import { floorMat, skinMat } from './floor.js';
+import { glassMat } from './glass.js';
 import { AIR_DZ, CELL, IN, LINK_Z1 } from './city.js';
 import { Batch, makeBrkApi, makeMoverRail } from './map-kit.js';
 import { buildZones } from './air-zones.js';
@@ -726,7 +727,7 @@ export function buildAirport({ world, boxes, surfs, rails, grad, railPath, arcPt
   buildEvents({ B });
   fixRamps(surfs, B, AIR_RAMPS);   // salidas corregidas a mano (src/flow-fixes.js)
 
-  for (const m of B.statMeshes(M)) { m.userData.k = .7; world.add(m); }   // los detalles de menos de 1 píxel no se dibujan (en la ciudad, .7)
+  for (const m of B.statMeshes({ ...M, toon: glassMat(skinMat(M.toon.clone())) })) { m.userData.k = .7; world.add(m); }   // los detalles de menos de 1 píxel no se dibujan (en la ciudad, .7)
   {   // la pintura de la cubierta de la terminal
     const { cv, x0, x1, z0, z1 } = deck, tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.magFilter = THREE.NearestFilter; tex.anisotropy = 8;
     const o = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), floorMat(new THREE.MeshToonMaterial({ map: tex, gradientMap: grad, alphaTest: .5 })));

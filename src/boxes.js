@@ -16,7 +16,7 @@ const TOP = 12, BOTTOM = 18;   // primer índice de la cara de arriba y de la de
 export const LOD = { lines: 720, px: .7 };
 
 export function boxGeo(list, color = true, tilt = false) {
-  const n = list.length, pos = new Float32Array(n * 72), nor = new Int8Array(n * 96), col = color ? new Uint8Array(n * 96) : null, idx = new Uint32Array(n * 36);
+  const panes = color && list.some(e => e.pane), n = list.length, pos = new Float32Array(n * 72), nor = new Int8Array(n * 96), col = color ? new Uint8Array(n * 96) : null, idx = new Uint32Array(n * 36);
   for (let k = 0; k < n; k++) {
     const e = list[k], w = e[0], h = e[1], d = e[2], c = e[3], x = e[4], y = e[5], z = e[6], ry = e[7] || 0, tl = tilt && (e[8] || e[9]);
     const cs = ry ? Math.cos(ry) : 1, sn = ry ? Math.sin(ry) : 0;
@@ -33,11 +33,17 @@ export function boxGeo(list, color = true, tilt = false) {
       }
       if (col) { col[q] = c >> 16 & 255; col[q + 1] = c >> 8 & 255; col[q + 2] = c & 255; col[q + 3] = 255; }
     }
+    if (e.pane) for (let v = 0; v < 24; v++) {   // cristal (src/glass.js): paños y alto en el alfa del color, y posición a lo ancho de la cara en el 4.º byte de la normal
+      const q = k * 96 + v * 4, side = BN[v * 3] !== 0, up = BP[v * 3 + 1] > 0, L = side ? d : w;
+      nor[q + 3] = Math.round((side ? BP[v * 3 + 2] : BP[v * 3]) * 200 * Math.min(1.27, L / Math.max(.1, L - e.pane[2])));
+      col[q + 3] = up ? 128 + Math.min(126, Math.round(h * 12)) : Math.max(1, Math.min(126, e.pane[side ? 1 : 0]));
+    }
     for (let i = 0; i < 36; i++) idx[k * 36 + i] = BI[i] + k * 24;
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
   if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 4, true));
+  if (panes) g.setAttribute('aPane', g.attributes.normal);   // los mismos bytes, con el 4.º a la vista
   g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); return g;
 }
 
@@ -109,7 +115,7 @@ const _c = new THREE.Vector3();
 function minSize(o, s, camera) {
   if (!camera.isPerspectiveCamera) return 0;
   const M = o.matrixWorld, d = _c.copy(s.center).applyMatrix4(M).distanceTo(_v.setFromMatrixPosition(camera.matrixWorld)) - s.radius * M.getMaxScaleOnAxis();
-  return d > 0 ? LOD.px * d / (camera.projectionMatrix.elements[5] * LOD.lines / 2) : 0;
+  return d > 0 ? LOD.px * d / (Math.abs(camera.projectionMatrix.elements[5]) * LOD.lines / 2) : 0;
 }
 const firstBelow = (L, min) => { let a = 0, b = L.length; while (a < b) { const m = (a + b) >> 1; if (L[m] >= min) a = m + 1; else b = m; } return a; };   // L va de mayor a menor
 // cuántas cajas se dibujan: van de mayor a menor, así que basta con recortar el final

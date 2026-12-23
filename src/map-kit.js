@@ -1,5 +1,6 @@
 // Drift Flip · Núcleo compartido de mapas: fusión de cajas (Batch), rompibles con subida parcial a GPU (makeBrkApi),
 // barras móviles en marco local (makeMoverRail) y generador determinista puro (createRng, sin tocar Math.random global).
+import { markWindows } from './glass.js';
 import * as THREE from 'three';
 import { boxGeo, boxMeshes, settle } from './boxes.js';
 
@@ -11,6 +12,8 @@ export class Batch {
     (glow ? this.g : this.b).push([w, h, d, c, x, y, z, ry, hull ? this.h.length : -1]);   // [8]: índice de su contorno (para recortarlo en la destrucción masiva)
     if (hull) this.h.push([w + .09, h + .09, d + .09, 0, x, y, z, ry]);
   }
+  // la última caja es cristal (src/glass.js): nx y nz, paños a lo ancho de sus caras; edge, metros sin paño que quedan entre las dos esquinas
+  pane(nx, nz = nx, edge = 0) { this.b.at(-1).pane = [nx, nz, edge]; }
   static geo(list, color = true) { return boxGeo(list, color); }
   settle() {   // separa las caras que parpadean y lleva cada contorno con su caja
     settle(this.b, this.g);
@@ -19,7 +22,7 @@ export class Batch {
   // Lote de un mapa entero: sin caras que parpadean, repartido por zonas y con las capas del suelo ordenadas. geo recuerda los vértices de
   // cada lista (los comparten todos sus trozos): la destrucción masiva esconde cajas sueltas escribiendo en ellos (agujeros)
   statMeshes(M) {
-    this.settle(); this.geo = { b: null, h: null, g: null }; const out = [];
+    markWindows(this.b); this.settle(); this.geo = { b: null, h: null, g: null }; const out = [];
     if (this.b.length) out.push(...boxMeshes(this.geo.b = boxGeo(this.b), this.b, M.toon, { layers: true }));
     if (this.h.length) out.push(...boxMeshes(this.geo.h = boxGeo(this.h, false), this.h, M.hull, { hull: true }));
     if (this.g.length) out.push(...boxMeshes(this.geo.g = boxGeo(this.g), this.g, M.glow));
