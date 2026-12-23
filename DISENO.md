@@ -538,6 +538,18 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 6. **La flecha avisa si vas mal:** roja y con latido cuando llevas un segundo alejándote; en cuanto corriges, vuelve a amarilla. Siguiendo el recorrido no debe ponerse roja.
 7. **Todo es holograma:** sin colisiones, fuera del minimapa, de la repetición y de las fotos.
 
+## 25. Primera partida ([src/inicio.js](src/inicio.js))
+
+1. **En el menú solo existe la CIUDAD:** ni flechas, ni puntos, ni otros sitios bloqueados. Al terminar la primera partida, el menú sale entero. Quien ya había jugado no la ve nunca.
+2. **Se empieza en un yermo:** cemento sin fin y cielo de día. Es un sitio aparte, con sus propias listas de piezas: nada de la ciudad se mueve ni se toca.
+3. **Se enseña haciendo, sin textos de explicación:** cada cosa aparece cuando la anterior ya se ha hecho, tras un par de segundos. Teclas de conducir → trucos (Q y E) → una barra → más barras y rampas → dos paredes (una baja, para saltar; otra alta).
+4. **Las teclas son hologramas en 3D alrededor del coche**, giradas con la cámara. La que se pulsa baja al 10 % de opacidad. En el móvil son los gestos y con mando, sus botones.
+5. **Las piezas salen delante de donde estés**, con columna de luz, onda holográfica, guía en el suelo y marcador amarillo. Si te alejas sin usarlas, salen otras delante: nunca hay que volver a buscarlas.
+6. **Vale cualquier forma de usarlas:** a una pared se la salta, se sube, se corre por ella o se rompe.
+7. **La ciudad se genera desde el coche hacia fuera** ([src/gen-fx.js](src/gen-fx.js)): el borde de la onda va siempre dentro del plano mientras la cámara sube, y no hay tirones (todo se prepara con el cartel puesto).
+8. **En el yermo solo valen las teclas de conducir**, el sonido y el claxon. ESC salta a la ciudad.
+9. **Para probarla:** `?primera` la fuerza y `?primera=0` la salta.
+
 ## Lista de comprobación: pieza nueva
 
 - [ ] ¿Es recta (`S`) o giro (`T`)? ¿Entra por z = −32 y sale por z = +32 / x = +32?

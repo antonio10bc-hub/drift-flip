@@ -1184,3 +1184,29 @@ body:not(.padc) :is(#set .pdk, #set .po), body.pad :is(#set .tk:not(.pdk), #sel 
 html.mob body.padc #set .pdk { display: block !important; }
 body.photo #padh { bottom: auto; top: max(12px, env(safe-area-inset-top, 0px)); }
 @media (orientation: portrait) { body:has(#map:not([hidden])) #padh { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); } }
+
+/* ---------- primera partida (src/inicio.js, DISENO.md §25) ---------- */
+/* menú: solo existe la CIUDAD */
+#sel.uno :is(.hint, .desc, .stats, .dots, [data-s=prev], [data-s=next], .top p) { display: none; }
+#sel.uno .row { margin-top: 18px; }
+#sel.uno button.go { min-height: 58px; font-size: 24px; }
+/* yermo: solo la velocidad y lo que haces; en la animación, nada */
+body.ini :is(#mm, #qk, #skyc, #pts, #dx, #zn, #padh, #rtb, #tbl) { display: none !important; }
+body.inic .hud, body.inic #act, body.inic #tlines { visibility: hidden !important; }
+/* cartel: banda roja que cruza la pantalla de lado a lado */
+#ini { position: fixed; left: -4vw; right: -4vw; top: 50%; z-index: 40; pointer-events: none; text-align: center; transform: translateY(-50%) rotate(-4deg); }
+#ini[hidden] { display: none; }
+#ini::before { content: ''; position: absolute; inset: -.1em 0; background: var(--red); border-block: 6px solid var(--ink); box-shadow: 0 10px 0 rgba(255, 255, 255, .85); transform: scaleX(0); transform-origin: 0 50%; }
+#ini b { position: relative; display: block; padding: .28em 7vw .34em; font: 400 min(5.8vw, 104px)/1.05 var(--font); white-space: nowrap; letter-spacing: .01em; color: #fff; transform: skewX(-10deg) translateX(60vw); opacity: 0; text-shadow: .06em .06em 0 var(--ink); }
+#ini.go { top: 24%; }
+#ini.go b { font-size: min(6.6vw, 118px); }
+#ini.in::before { animation: iniBand .32s cubic-bezier(.2, .9, .2, 1) both; }
+#ini.in b { animation: iniTxt .42s .1s cubic-bezier(.15, 1.25, .4, 1) both; }
+#ini.out::before { transform: scaleX(1); animation: iniBandOut .34s .06s ease-in both; }
+#ini.out b { opacity: 1; animation: iniTxtOut .28s ease-in both; }
+@keyframes iniBand { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes iniTxt { from { transform: skewX(-10deg) translateX(60vw); opacity: 0; } 30% { opacity: 1; } to { transform: skewX(-10deg); opacity: 1; } }
+@keyframes iniBandOut { from { transform: scaleY(1); } to { transform: scaleY(0); } }
+@keyframes iniTxtOut { from { transform: skewX(-10deg); opacity: 1; } to { transform: skewX(-10deg) translateX(-70vw); opacity: 0; } }
+@media (max-aspect-ratio: 1 / 1) { #ini b { font-size: 11vw; white-space: normal; } #ini.go b { font-size: 12vw; } }
+@media (prefers-reduced-motion: reduce) { #ini.in::before, #ini.in b, #ini.out::before, #ini.out b { animation-duration: .01s; } }

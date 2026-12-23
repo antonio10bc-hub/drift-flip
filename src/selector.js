@@ -64,12 +64,12 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
     const hitG = new THREE.Mesh(new THREE.SphereGeometry(GR + VS, 32, 16), new THREE.MeshBasicMaterial({ visible: false })); globe.add(hitG); globe.userData.hit = hitG;
   }
   const _ca = new THREE.Color(), _cb = new THREE.Color();
-  function paintRing(k, stt) {   // 0 reposo · 1 encima · 2 elegido
+  function paintRing(k, stt) {   // -1 escondido · 0 reposo · 1 encima · 2 elegido
     const r = rings[k]; if (r.st === stt) return; r.st = stt;
     const acc = THEME[ISLANDS[k].id][1], { sectors } = globe.userData;
     for (const [slots, c, core] of r.cells) {
       _ca.setHex(c); _cb.setHex(acc);
-      if (stt === 2) _ca.copy(_cb).lerp(_ca.setHex(0xffffff), core ? .5 : .2); else _ca.lerp(_cb, core ? .75 : stt ? .7 : .4);
+      if (stt < 0) { /* sin anillo: el terreno tal cual */ } else if (stt === 2) _ca.copy(_cb).lerp(_ca.setHex(0xffffff), core ? .5 : .2); else _ca.lerp(_cb, core ? .75 : stt ? .7 : .4);
       const R8 = _ca.r * 255 | 0, G8 = _ca.g * 255 | 0, B8 = _ca.b * 255 | 0;
       for (const [si, v0] of slots) {
         const A = sectors[si].colA; for (let u = v0 * 4; u < v0 * 4 + 16; u += 4) { A.array[u] = R8; A.array[u + 1] = G8; A.array[u + 2] = B8; }
@@ -117,11 +117,11 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
   const SKYFX = makeSkyFx({ root, bx, dyn, bake, BOX, glow, camera, sky });   // cielo del sitio, lo que vuela y el cartel del récord (src/skyfx.js)
   const _b = new THREE.Vector3(), _o = new THREE.Vector3(), _l = new THREE.Vector3(), _t = new THREE.Vector3();
   // ---------- estado, cámara y controles ----------
-  const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 30, 200), look: new THREE.Vector3(), onPick: null, onBack: null, card: null, back: false, opt: false, onEnter: null, onOptKey: null, sp: new THREE.Vector3(), px: { h: {}, c: {} }, ipx: [], optHl: 0 };   // opt: dentro de un sitio, con sus modos colgando de la isla
+  const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 30, 200), look: new THREE.Vector3(), onPick: null, onBack: null, card: null, back: false, opt: false, onEnter: null, onOptKey: null, solo: false, sp: new THREE.Vector3(), px: { h: {}, c: {} }, ipx: [], optHl: 0 };   // opt: dentro de un sitio, con sus modos colgando de la isla
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   function hitAt(cx, cy) {   // el globo tapa los dioramas de detrás
     ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
-    const h = ray.intersectObjects([...isl.map(s => s.hit), globe.userData.hit], false)[0]; return h && h.object.userData.i !== undefined ? h.object.userData.i : -1;
+    const h = ray.intersectObjects([...(st.solo ? [isl[st.i]] : isl).map(s => s.hit), globe.userData.hit], false)[0]; return h && h.object.userData.i !== undefined ? h.object.userData.i : -1;
   }
   function isletAt(cx, cy) {   // dentro de un sitio: -1 nada, 0 la isla (gran premio), 1..5 las islitas de cada clase
     ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
@@ -139,6 +139,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
   addEventListener('keydown', e => {
     if (!st.on || st.go) return;
     if (st.opt && st.onOptKey?.(e)) { e.preventDefault(); return; }   // dentro del sitio: las tarjetas de modo se llevan sus teclas
+    if (st.solo && /^(Arrow(Left|Right)|Key[AD])$/.test(e.code)) return;   // primera partida: no hay otro sitio al que ir
     if (e.code === 'ArrowRight' || e.code === 'KeyD') { select((st.i + 1) % isl.length); e.preventDefault(); }
     else if (e.code === 'ArrowLeft' || e.code === 'KeyA') { select((st.i + isl.length - 1) % isl.length); e.preventDefault(); }
     else if (e.code === 'Enter' || e.code === 'Space') { enter(); e.preventDefault(); }
@@ -187,7 +188,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
     { const D = globe.worldToLocal(_o.copy(camera.position)).length(), hz = Math.acos(Math.min(1, GR / D)) + .3; _o.divideScalar(D); for (const s of globe.userData.sectors) s.m.visible = s.dir.angleTo(_o) - s.ang < hz; }   // la cara de atrás del globo no se dibuja (margen: el relieve asoma)
     isl.forEach((s, k) => {
       const on = k === st.i, hv = k === st.hov && !on;
-      paintRing(k, on ? 2 : hv ? 1 : 0);
+      s.g.visible = on || !st.solo; paintRing(k, on ? 2 : !s.g.visible ? -1 : hv ? 1 : 0);
       s.holo.step(on, s.popT, dt, t);
       s.beacon.visible = !on;
       if (!on) { const gem = s.beacon.userData.gem, bs = hv ? 1.6 : 1; gem.rotation.y = t * 1.5 + k; gem.position.y = 1.5 + Math.sin(t * 2 + k) * .15; s.beacon.scale.setScalar(s.beacon.scale.x + (bs - s.beacon.scale.x) * Math.min(1, dt * 10)); }
@@ -230,7 +231,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
     get on() { return st.on; },
     open(id, { back = false } = {}) { st.on = true; st.back = back; root.visible = true; st.go = null; const i = ISLANDS.findIndex(I => I.id === id); for (const s of isl) s.popT = 0; select(i >= 0 ? i : 0); st.cam.set(0, 40, 210); st.look.copy(LOOK); globe.quaternion.copy(faceQ(isl[st.i].I, 1.2)); },
     close() { st.on = false; root.visible = false; st.hov = -1; },
-    step, select, confirm, enter, setSign: SKYFX.setSign,
+    step, select, confirm, enter, setSign: SKYFX.setSign, get solo() { return st.solo; }, set solo(v) { st.solo = v; },   // solo: se ve un único sitio (primera partida)
     get opt() { return st.opt; }, set opt(v) { st.opt = v; }, set onEnter(f) { st.onEnter = f; }, set onOptKey(f) { st.onOptKey = f; }, set onOptBack(f) { st.onOptBack = f; }, set onOptPick(f) { st.onOptPick = f; }, set onOptHover(f) { st.onOptHover = f; }, set optHl(k) { st.optHl = k; }, get islePx() { return st.ipx; }, setIslets,
     get anchorPx() { return st.px; },
     get sitePx() { return { x: (st.sp.x + 1) / 2 * innerWidth, y: (1 - st.sp.y) / 2 * innerHeight }; },

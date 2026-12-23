@@ -3,7 +3,7 @@
 import { LINK_Z0 as NORTH } from './city.js';
 
 export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini, RIV, RETO }) {
-  let signs = null;
+  let signs = null, over = null;
   const registry = {
     ciudad: {
       id: 'ciudad',
@@ -110,11 +110,20 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, a
         };
       },
     },
+    // el yermo de la primera partida (src/inicio.js): cemento sin fin, sin bordes, sin nada del mapa
+    yermo: {
+      id: 'yermo', open: true, isRace: false, hasDistricts: false, hasBreakables: false, hasCones: false, hasLetters: false, hasPops: false,
+      get spawn() { return CITY.spawn; }, get brk() { return CITY.brk; }, signs: [],
+      zMin() { return -Infinity; }, districtAt() { return 'centro'; }, waterAt() { return false; },
+      drawMini() {}, updateWorld() {}, applyWorld() {}, snapWorld() { const a = []; a.race = true; return a; },
+      audioEnv() { return { dist: 'centro', ambId: 'yermo', sea: 0, ring: false, ringPos: null, traffic: [], crane: null, boss: null }; },
+    },
   };
 
   return {
     register(id, mode) { registry[id] = mode; },
     get(id) { return registry[id]; },
-    active() { return RACE.on ? registry.race : registry.ciudad; },
+    active() { return over || (RACE.on ? registry.race : registry.ciudad); },
+    get over() { return over; }, set over(id) { over = id ? registry[id] : null; },   // un sitio de paso que manda sobre los demás (el yermo de la primera partida)
   };
 }

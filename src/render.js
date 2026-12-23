@@ -904,7 +904,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
   setLook(BASE);
 
   return {
-    gl, scene, camera, post, quality, present, resize, toggleLines, IS_TOUCH, SUN_DIR, HORIZON,
+    gl, scene, camera, post, target, quality, present, resize, toggleLines, IS_TOUCH, SUN_DIR, HORIZON,
     grad, BOX, HULL, RAILM, mat, glow, part, sky, sun, rim, hemi,
     LOOKS, NLOOK, DEF_LOOK, setLook, lookCtl, raceLook, homeLook, filtLook, nextFilt, resetFilt,
     filtName: () => FILT < 0 ? 'NATURAL' : LOOKS[FILT][0], setOut, setHD, setStudio,
