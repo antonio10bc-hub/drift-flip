@@ -47,6 +47,7 @@ export function createAlbum() {
       for (const f of fotos) if (!have.has(f.id)) { const thumb = await own(f.thumb), img = await own(f.img), tx = d.transaction(['fotos', 'img'], 'readwrite'), fin = end(tx); tx.objectStore('fotos').put({ id: f.id, place: f.place, hits: f.hits, thumb }); tx.objectStore('img').put(img, f.id); await fin; }
       for (const c of caza) if (!got.has(c.id)) { const thumb = await own(c.thumb), tx = d.transaction('caza', 'readwrite'), fin = end(tx); tx.objectStore('caza').put({ id: c.id, foto: c.foto, thumb }); await fin; }
     },
+    async forget() { const tx = (await open()).transaction('caza', 'readwrite'), fin = end(tx); tx.objectStore('caza').clear(); await fin; hunted.clear(); },   // la caza desde cero; las fotos se quedan
     image: id => read('img', s => s.get(id)),
     async del(id) { const tx = (await open()).transaction(['fotos', 'img'], 'readwrite'), fin = end(tx); tx.objectStore('fotos').delete(id); tx.objectStore('img').delete(id); await fin; drop('f' + id); },
     thumb(key, blob) { if (!url.has(key)) url.set(key, URL.createObjectURL(blob)); return url.get(key); },

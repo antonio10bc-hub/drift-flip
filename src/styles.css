@@ -327,6 +327,10 @@ body:has(#start:not([hidden])) :is(.hud, #tlines, #tflash, #rfl) { visibility: h
 #set .lk output { text-align: center; }
 #set .lk button { padding: 0; }
 #set .sb { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 12px; font-size: 11px; line-height: 1.4; }
+#set #setZ { background: var(--paper); color: var(--ink); margin-right: auto; }
+#set #setZ.sure { background: var(--ink); color: #fff; }
+#set #setWn { margin: 0; flex: 1; }
+#set .sb { flex-wrap: wrap; }
 #set button { font: 400 11px/1 var(--font); background: var(--red); color: #fff; padding: 7px 10px; cursor: pointer; }
 
 
