@@ -3237,7 +3237,7 @@ cityWorld.updateMatrixWorld(true); for (const o of cityWorld.children) if (!o.us
 
 const guideTo = (k, aim, p) => { if (!k) { if (N.guide?.riv) N.guide = null; } else if (N.guide?.riv === k && N.guide.p === p) N.guide.to.entry = aim; else N.guide = { riv: k, p, to: { ...p, entry: aim }, off: 0, t: 0, dead: false }; };   // flecha por el recorrido de un duelo o del reto; k: de quién es · p: la pieza que toca (el minimapa la marca)
 const COURSEFX = createCourseFx({ group: cityWorld, cell: CELL, pieces: () => PIECES, surfs, rails, boxes, railAt, drawEmblem: (...a) => RIV.drawEmblem(...a) });
-RIV = createRivals({ fx: COURSEFX, group: cityWorld, makeCar, part, pieces: () => PIECES, groundH, railAt, ring: RING, spawn, V, angDiff, sfx: (...a) => AU.sfx(...a), pop, traffic: TRAFFIC, healRails: railRestoreAll, meter: METER, stats: STATS,
+RIV = createRivals({ fx: COURSEFX, group: cityWorld, makeCar, part, pieces: () => PIECES, boxes, groundH, gravity: G, railAt, ring: RING, spawn, V, angDiff, sfx: (...a) => AU.sfx(...a), pop, traffic: TRAFFIC, healRails: railRestoreAll, meter: METER, stats: STATS,
   slow: (x, y, z, soft) => { if (soft) MSLOW.t = Math.max(MSLOW.t, .35); else bigHit(x, y, z, 1); }, score: n => { score += n; }, color: z => ZCOL[z] || '#fff', inside: (x, z) => pieceAt(x, z)?.zone,
   el: { hud: $('duel'), card: $('riv') }, changed: () => {},
   guide: guideTo });

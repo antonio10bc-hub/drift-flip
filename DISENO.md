@@ -494,6 +494,8 @@ Lo que cuesta no es lo grande que es el mapa, sino lo que se dibuja en cada foto
 7. **El primero te busca a ti:** CHISPA sigue tu rastro y te golpea. Es todo el tutorial que hay.
 8. **CERO** solo aparece con los 12 vencidos, en la barra infinita. No se le gana aguantando: se le alcanza con los acelerones de los trucos.
 9. **Medición** ([src/medir.js](src/medir.js)): una visita virtual por hito y navegador, sin datos personales y solo en la web publicada. Un hito nuevo se añade solo si va a servir para decidir algo.
+10. **Un jefe se reconoce de lejos por su firma** ([src/rival-fx.js](src/rival-fx.js)): cajas alrededor del coche, estela y luz en el suelo, distintas en cada uno (NEÓN, marcos de luz; COBRA, una serpiente; TITÁN, ondas en el suelo; CERO, un cero gigante…). El coche sigue siendo normal. Un jefe nuevo trae la suya, que no se parezca a otra. Nada tapa al coche: la columna de color empieza por encima.
+11. **Tienen que parecer conducidos.** En el aire van a la velocidad que pide su parábola con la gravedad del juego, y antes cogen carrerilla: ni flotan ni se arrastran por una barra. El recorrido se suaviza al cargarlo sin separarse más de 45 cm del grabado. Derrapan en las curvas, se inclinan, aplastan la suspensión al caer y solo hacen su truco si cabe entero en el salto. Quien espera, espera haciendo trompos. En un duelo, lo que un salto les hace correr de más lo devuelven en llano.
 
 Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 0; a `v=18` se pierden casi todos y a `v=24` se ganan varios.
 

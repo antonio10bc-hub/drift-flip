@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { rig } from './rig.js';
 import { ROUTES } from './rival-routes.js';
 import { RIVAL, CERO, emblemSvg, drawEmblem } from './rivals-data.js';
+import { createAura } from './rival-fx.js';
 
 const KEY = 'driftflip.rivales', MINE = '#ff1f3d', TAU = Math.PI * 2;
 const SEE = 260, HIT = 3.5, GATE = 24;   // metros: a qué distancia existe el coche, a cuál os tocáis y cuánto te puedes separar del centro de cada paso
@@ -13,7 +14,7 @@ const HUNT_BACK = 55, REVENGE = 240;     // el que viene a por ti sale a esta di
 const RING_GAP = 160, RING_T = 80;       // CERO: ventaja al salir y tiempo para alcanzarlo
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), dec = c => c === 126 ? 92 : c;
 
-// D: { group, makeCar, part, pieces(), groundH, railAt, ring, spawn, V, angDiff, sfx, pop, slow(x, y, z), traffic, healRails(), score(n), meter, stats, el: { hud, card }, guide(p | null), inside(x, z) → zona }
+// D: { group, makeCar, part, pieces(), groundH, gravity, railAt, ring, spawn, V, angDiff, sfx, pop, slow(x, y, z), traffic, healRails(), score(n), meter, stats, el: { hud, card }, guide(p | null), inside(x, z) → zona }
 export function createRivals(D) {
   const won = (() => { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && typeof o === 'object' ? o : {}; } catch { return {}; } })();   // { zona: 1 (vencido) | 0 (visto), cero, n: duelos }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(won)); } catch {} };
@@ -25,17 +26,39 @@ export function createRivals(D) {
     for (let i = 0, a = P[0]; i < str.length; i += 4) { a = [0, 1, 2].map(k => a[k] + dec(str.charCodeAt(i + k)) - 81).concat(+str[i + 3]); P.push(a); }
     for (const p of P) for (let k = 0; k < 3; k++) p[k] /= 10;
     if (closed) { const a = P.at(-1), b = P[0], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 2)); for (let k = 1; k <= n; k++) P.push([0, 1, 2].map(i => a[i] + (b[i] - a[i]) * k / n).concat(0)); }
-    const n = P.length, s = new Float32Array(n), v = new Float32Array(n); for (let i = 1; i < n; i++) s[i] = s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]);
+    const n = P.length, near = i => P[closed ? (i + n - 1) % (n - 1) : clamp(i, 0, n - 1)];
+    // el coche que los grabó iba corrigiendo el volante: se quita ese temblor sin separarse más que unos centímetros de por donde sí se cabe
+    const P0 = P.map(p => [...p]), LIM = [.45, .4, .12], tight = P.map(p => D.boxes.some(b => !b.dyn && !b.moving && !b.floor && Math.abs(p[0] - b.x) < b.hw + 1.500 && Math.abs(p[2] - b.z) < b.hd + 1.500 && p[1] + .5 < b.h && p[1] + 1.200 > (b.y0 || 0)));   // tight: junto a una pared, casi ni se toca
+    for (let k = 0; k < 40; k++) { const Q = P.map((p, i) => { const a = near(i - 1), b = near(i + 1); return [0, 1, 2].map(c => (p[c] + (a[c] + b[c]) / 2) / 2); }); for (let i = closed ? 0 : 1; i < (closed ? n : n - 1); i++) { const o = P0[i], q = Q[i], m = tight[i] ? .06 : LIM[o[3]], dx = q[0] - o[0], dz = q[2] - o[2], f = Math.min(1, m / (Math.hypot(dx, dz) || 1)); P[i][0] = o[0] + dx * f; P[i][2] = o[2] + dz * f; if (k < 6) P[i][1] = o[1] + clamp(q[1] - o[1], -.1, .1); } }
+    const s = new Float32Array(n), v = new Float32Array(n); for (let i = 1; i < n; i++) s[i] = s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]);
     const at = i => P[closed ? (i + n - 1) % (n - 1) : clamp(i, 0, n - 1)], W = 5;
     for (let i = 0; i < n; i++) { const a = at(i - W), b = at(i), c = at(i + W), h = Math.abs(D.angDiff(Math.atan2(c[0] - b[0], c[2] - b[2]), Math.atan2(b[0] - a[0], b[2] - a[2]))), l = Math.hypot(c[0] - a[0], c[2] - a[2]) / 2 || 1; v[i] = clamp(Math.sqrt(52 / Math.max(.004, h / l)), 13, 60); }
     for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * 22 * (s[i + 1] - s[i])));
+    const turn = Float32Array.from(P, (_, i) => { let q = 0; for (let j = -2; j <= 2; j++) { const a = at(i + j - 2), b = at(i + j), c = at(i + j + 2); q += D.angDiff(Math.atan2(c[0] - b[0], c[2] - b[2]), Math.atan2(b[0] - a[0], b[2] - a[2])) / Math.max(1, Math.hypot(c[0] - a[0], c[2] - a[2]) / 2); } return clamp(q / 5, -.2, .2); });   // curvatura (rad/m), ya suave
     const mid = ps.map((p, k) => { let b = 0, bd = 1e9; for (let i = k ? ends[k - 1] : 0; i <= ends[k]; i++) { const d = Math.hypot(P[i][0] - p.cx, P[i][2] - p.cz); if (d < bd) { bd = d; b = i; } } return s[b]; });
-    const T = { P, s, v, L: s[n - 1], closed, ps, mid }; T.n = lenOf(T); T.flat = i => flat(i);
+    const T = { P, s, v, turn, L: s[n - 1], closed, ps, mid }; T.n = lenOf(T); T.flat = i => flat(i);
     T.gate = mid.map((m, k) => { const p = P[s.findIndex(q => q >= m)]; return { ...ps[k], cx: p[0], cz: p[2] }; });   // cada paso, por donde va el recorrido y no en el centro exacto de la casilla: hay piezas que se cruzan por un lado
     // en los abiertos espera donde aún cabe un duelo entero, y siempre en el suelo: subido a una barra no se le puede dar de frente
     const flat = i => { for (let k = -4; k <= 4; k++) { const p = P[clamp(i + k, 0, n - 1)]; if (p[3] || Math.abs(p[1] - P[i][1]) > .3) return false; } return true; };
     const top = mid[Math.max(0, ps.length - 1 - T.n)]; T.hold = 0; for (let i = 0; i < n && s[i] <= top + 1; i++) if (flat(i)) T.hold = s[i];
-    return T;
+    leaps(T); return T;
+  }
+  // un salto solo es creíble a la velocidad que pide su parábola: fly la guarda, land dónde acaba y run la que hay que llevar antes para llegar a ella
+  // (cruise: la misma sin los saltos que quedan después de donde se para a esperar)
+  function leaps(T) {
+    const { P, s } = T, n = P.length; T.fly = new Float32Array(n); T.land = new Float32Array(n);
+    for (let i = 0; i < n;) {
+      let j = i; while (j < n && P[j][3] === P[i][3]) j++;
+      if (P[i][3] === 1) {
+        const a = Math.max(0, i - 1), b = Math.min(n - 1, j), L = s[b] - s[a], sum = [0, 0, 0]; let v = 16;   // cuerda contra parábola: flecha media = L²·g / 12v²
+        for (let k = a + 1; k <= b; k++) { const m = (s[k] + s[k - 1]) / 2 - s[a]; sum[0] += ((P[k][1] + P[k - 1][1]) / 2 - (P[a][1] + (P[b][1] - P[a][1]) * m / (L || 1))) * (s[k] - s[k - 1]); }
+        const sag = sum[0] / (L || 1); if (L > 7 && sag > .08) v = clamp(Math.sqrt(D.gravity * L * L / (12 * sag)), 14, 22 + Math.min(14, sag * 14));
+        for (let k = a; k <= b; k++) { T.fly[k] = v; T.land[k] = s[b]; }
+      }
+      i = j;
+    }
+    const back = end => { const F = Float32Array.from(P, (p, i) => s[i] > end ? 0 : T.fly[i] || (p[3] === 2 ? 13 : 0)); for (let t = 0; t < (T.closed ? 2 : 1); t++) { if (t) F[n - 1] = Math.max(F[n - 1], F[0]); for (let i = n - 2; i >= 0; i--) F[i] = Math.max(F[i], Math.sqrt(Math.max(0, F[i + 1] ** 2 - 20 * (s[i + 1] - s[i])))); } return F; };
+    T.run = back(1e9); T.cruise = T.closed ? T.run : back(T.hold);
   }
   // cuántos pasos tiene su duelo: los circuitos cortos se dan dos veces; los abiertos dejan sitio para llegar al final
   const lenOf = R => R.closed ? (R.ps.length < 7 ? R.ps.length * 2 : R.ps.length) : R.ps.length < 8 ? R.ps.length - 1 : Math.min(R.ps.length - 2, 12);
@@ -46,27 +69,41 @@ export function createRivals(D) {
 
   function body(r) {   // su coche, la primera vez que hace falta
     if (r.C) return; const C = r.C = D.makeCar(D.part, { persist: false, cfg: r.def.cfg }); C.car.userData.dyn = C.car.userData.noMini = true; C.car.visible = false; D.group.add(C.car); r.meshes = rig([C.car]);
-    r.sh = new THREE.Mesh(new THREE.PlaneGeometry(2.300, 4.700), new THREE.MeshBasicMaterial({ color: 0x0f0f1b, transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 })); r.sh.rotation.x = -Math.PI / 2; r.sh.userData.dyn = r.sh.userData.noMini = true; r.sh.visible = false; D.group.add(r.sh);
+    r.sh = new THREE.Mesh(new THREE.PlaneGeometry(2.300, 4.700), new THREE.MeshBasicMaterial({ color: 0x0f0f1b, transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 })); r.sh.rotation.x = -Math.PI / 2; r.sh.userData.dyn = r.sh.userData.noMini = true; r.sh.visible = false; D.group.add(r.sh); r.fx = createAura(D.group, r.def.id);
   }
-  const show = (r, on) => { if (r.C) r.C.car.visible = r.sh.visible = on; r.on = on; };
+  const show = (r, on) => { if (r.C) { r.C.car.visible = r.sh.visible = on; r.fx.show(on); } r.on = on; };
   const wrap = (T, s) => T.closed ? ((s % T.L) + T.L) % T.L : clamp(s, 0, T.L);
   const idx = (T, s) => { let a = 0, b = T.s.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (T.s[m] <= s) a = m; else b = m; } return a; };
   function place(r) {   // de la distancia recorrida a la postura
     const T = r.T, s = wrap(T, r.s), i = idx(T, s), a = T.P[i], b = T.P[Math.min(i + 1, T.P.length - 1)], t = (s - T.s[i]) / (T.s[i + 1] - T.s[i] || 1);
     const n = T.P.length, at = k => T.P[T.closed ? (k + n - 1) % (n - 1) : clamp(k, 0, n - 1)], p = at(i - 1), q = at(i + 2), dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1;
     r.dx = dx / l; r.dz = dz / l; r.st = a[3]; const x0 = r.x, z0 = r.z_;
-    r.x = a[0] + (b[0] - a[0]) * t + r.dz * r.off; r.y = a[1] + (b[1] - a[1]) * t; r.z_ = a[2] + (b[2] - a[2]) * t - r.dx * r.off; r.vx = r.dx * r.v; r.vz = r.dz * r.v; r.moved = Math.hypot(r.x - x0, r.z_ - z0);
+    const c0 = at(i - 1), c3 = at(i + 2), cr = k => { const A = c0[k], B = a[k], C = b[k], E = c3[k]; return B + .5 * t * (C - A + t * (2 * A - 5 * B + 4 * C - E + t * (3 * (B - C) + E - A))); };   // curva por los puntos, no una línea quebrada
+    const c1 = at(i - 2), c4 = at(i + 3), ex = (q[0] - p[0]) * (1 - t) + (c4[0] - a[0]) * t, ez = (q[2] - p[2]) * (1 - t) + (c4[2] - a[2]) * t, el = Math.hypot(ex, ez); if (el > .5 && c1) { r.dx = ex / el; r.dz = ez / el; }
+    r.i = i; r.turn = T.turn[i] + (T.turn[Math.min(i + 1, n - 1)] - T.turn[i]) * t;
+    r.x = cr(0) + r.dz * r.off; r.y = cr(1); r.z_ = cr(2) - r.dx * r.off; r.vx = r.dx * r.v; r.vz = r.dz * r.v; r.moved = Math.hypot(r.x - x0, r.z_ - z0);
     r.h = Math.atan2(r.dx, r.dz); r.slope = Math.atan2(q[1] - p[1], l); return T.v[i];
   }
-  const lean = (r, dt, h, slope) => { const d = D.angDiff(h, r.yaw); r.yaw += d * Math.min(1, dt * 11); r.pitch += (-slope * (r.st === 1 ? .6 : 1) - r.pitch) * Math.min(1, dt * 10); };
-  const pose = r => [r.x, r.y, r.z_, r.yaw, r.pitch, r.roll];
+  // el morro entra en la curva (derrape) y la carrocería se echa hacia fuera; al frenar y acelerar cabecea
+  const lean = (r, dt, h, slope) => {
+    const k = r.st ? 0 : r.turn || 0, g = k * r.v * r.v, slip = r.v > 9 ? clamp(g * .022, -.5, .5) : 0, acc = clamp((r.v - (r.v0 ?? r.v)) / dt, -20, 20); r.v0 = r.v;
+    r.slip = (r.slip || 0) + (slip - (r.slip || 0)) * Math.min(1, dt * 5); r.yaw += k * r.v * dt; r.yaw += D.angDiff(h + r.slip, r.yaw) * Math.min(1, dt * 11);
+    r.acc = (r.acc || 0) + (acc - (r.acc || 0)) * Math.min(1, dt * 6); r.pitch += (-slope * (r.st === 1 ? .6 : 1) - (r.st ? 0 : r.acc * .005) - r.pitch) * Math.min(1, dt * 10);
+    r.lean = (r.lean || 0) + (clamp(g * .004, -.11, .11) + (r.st === 2 ? Math.sin(clock * 5.300) * .05 : 0) - (r.lean || 0)) * Math.min(1, dt * 8);
+    r.sqV = (r.sqV || 0) + (-260 * (r.sq || 0) - 20 * (r.sqV || 0)) * dt; r.sq = clamp((r.sq || 0) + r.sqV * dt, -.16, .1);
+  };
+  const TURN = { roll: 0, spin: 0, flip: 0 }, trk = r => r.tr ? { ...TURN, [r.tr.k]: r.tr.d * TAU * (r.tr.t * r.tr.t * (3 - 2 * r.tr.t)) } : TURN;
+  const pose = r => { const q = trk(r); return [r.x, r.y, r.z_, r.yaw + q.spin, r.pitch + q.flip, r.roll + (r.lean || 0) + q.roll]; };
+  // en el aire, a la velocidad de su salto; antes, la carrerilla que necesita
+  const pace = (r, want, dt, F, up = 13, down = 24) => { const i = r.i, f = r.T.fly[i]; if (r.st === 1 && f) r.v += clamp(f - r.v, -30 * dt, 30 * dt); else r.v += clamp(Math.max(want, F[i]) - r.v, -down * dt, Math.max(up, F[i] > r.v ? 16 : 0) * dt); };
   const fxNear = (r, S) => r.on && Math.hypot(r.x - S.x, r.z_ - S.z) < 110;
   function trail(r, S, dt) {   // humo en las curvas, chispas en las barras y su truco en los saltos
-    if (r.st === 1) { r.air = (r.air || 0) + dt; if (r.def.trick && r.air > .12 && !r.tr) r.tr = { t: 0, d: Math.random() < .5 ? 1 : -1 }; } else r.air = 0;
-    if (r.tr) { r.tr.t += dt / .7; if (r.tr.t >= 1) { r.tr = null; r.roll = 0; } else r.roll = r.tr.d * TAU * (1 - (1 - r.tr.t) ** 2.200); }
-    if (!fxNear(r, S) || r.v < 9) return; const sn = Math.sin(r.yaw), cs = Math.cos(r.yaw), V = D.V;
+    if (r.st === 1 && r.st0 !== 1 && r.T && r !== hunt?.r) { const left = (r.T.land[r.i] - wrap(r.T, r.s)) / Math.max(12, r.v); if (r.def.air && left > .42) r.tr = { t: 0, d: Math.random() < .5 ? 1 : -1, k: r.def.air, dur: Math.min(1.300, left * .92) }; }   // su truco, si cabe entero antes de caer
+    if (r.st !== 1 && r.st0 === 1) { r.tr = null; r.sqV = -2.600; if (fxNear(r, S)) for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; D.spawn(r.def.smoke, D.V(r.x + Math.cos(a), r.y + .2, r.z_ + Math.sin(a)), D.V(Math.cos(a) * 5, rnd(.4, 1.500), Math.sin(a) * 5), .45, .4, { drag: 3, grow: true }); } }
+    r.st0 = r.st; if (r.tr && (r.tr.t += dt / r.tr.dur) >= 1) r.tr = null;
+    if (!fxNear(r, S) || r.v < 9 && !r.show) return; const sn = Math.sin(r.yaw), cs = Math.cos(r.yaw), V = D.V;
     if (r.st === 2) { if (Math.random() < .8) D.spawn(Math.random() < .5 ? 0xffe070 : 0xffffff, V(r.x, r.y + .35, r.z_), V(-sn * 8 + rnd(-3, 3), rnd(1, 5), -cs * 8 + rnd(-3, 3)), .3, .13, { g: 22, basic: true }); }
-    else if (!r.st && (Math.abs(D.angDiff(r.h, r.yaw)) > .07 || r.boost > 0) && Math.random() < .6) for (const k of [1, -1]) D.spawn(r.def.smoke, V(r.x + k * .9 * cs - 1.800 * sn, r.y + .3, r.z_ - k * .9 * sn - 1.800 * cs), V(rnd(-1, 1), rnd(.5, 1.500), rnd(-1, 1)), rnd(.5, .8), rnd(.35, .6), { drag: 1.500, grow: true });
+    else if (!r.st && (r.show || Math.abs(r.slip || 0) > .1 || r.boost > 0) && Math.random() < .6) for (const k of [1, -1]) D.spawn(r.def.smoke, V(r.x + k * .9 * cs - 1.800 * sn, r.y + .3, r.z_ - k * .9 * sn - 1.800 * cs), V(rnd(-1, 1), rnd(.5, 1.500), rnd(-1, 1)), rnd(.5, .8), rnd(.35, .6), { drag: 1.500, grow: true });
   }
 
   // ---------- rótulos ----------
@@ -121,7 +158,7 @@ export function createRivals(D) {
     // ritmo: el suyo, algo más si va detrás y algo menos si se escapa, para que siempre haya carrera
     const lim = place(r), burst = r.def.burst && d.t % 7 < 1.600 && d.t > 3; r.boost = burst ? .2 : Math.max(0, r.boost - dt);
     const want = Math.min(lim, (r.def.v + (burst ? 6 : 0)) * (1 + clamp(-gap / 160, -.32, .28))) * (d.t < 1.200 ? .6 : 1);
-    r.v += clamp(want - r.v, -24 * dt, 13 * dt); r.s += r.v * dt;
+    r.ex = clamp((r.ex || 0) + (r.v - want) * dt, 0, 40); pace(r, want - Math.min(8, r.ex * .8), dt, r.T.run); r.s += r.v * dt;   // lo que un salto le hace correr de más lo devuelve en llano: el duelo cuesta lo mismo
     if (r.def.push && !r.st && Math.hypot(S.x - r.x, S.z - r.z_) < 9) { const la = (S.x - r.x) * r.dz - (S.z - r.z_) * r.dx; r.offV += Math.sign(la) * 9 * dt; }   // se te echa encima
     const tot = d.ss.at(-1) - d.s0; D.guide(d, FX.aim, d.gates[d.g]); hudSet((d.me - d.s0) / tot, (r.s - d.s0) / tot, d.me - r.s);
   }
@@ -131,7 +168,7 @@ export function createRivals(D) {
     const a = crumbs.at(-1), d = a ? Math.hypot(S.x - a[0], S.y - a[1], S.z - a[2]) : 9; if (d > 12) { crumbs.length = 0; if (hunt) giveUp(); }
     if (d > 1.500) { crumbs.push([S.x, S.y, S.z]); if (crumbs.length > 160) { crumbs.shift(); if (hunt) hunt.i--; } }
   }
-  const giveUp = () => { const r = hunt.r; hunt = null; r.mode = 'ronda'; r.cd = 4; if (!won.n) lastDuel = clock - REVENGE + 20; };
+  const giveUp = () => { const r = hunt.r; hunt = null; r.turn = 0; r.mode = 'ronda'; r.cd = 4; if (!won.n) lastDuel = clock - REVENGE + 20; };
   function maybeHunt(S, z) {
     const r = byZone[z]; if (!r || r.cd > 0 || !S.grounded || S.grind || S.wall || Math.hypot(S.vx, S.vz) < 8) return;
     const first = !won.n; if (first ? drove < 12 || (z !== 'parque' && drove < 60) : !beaten(z) || clock - lastDuel < REVENGE) return;
@@ -145,9 +182,9 @@ export function createRivals(D) {
     const h = hunt, r = h.r; h.t += dt; if (h.t > 22) return giveUp();
     const d = Math.hypot(S.x - r.x, S.z - r.z_), sp = Math.hypot(S.vx, S.vz); r.v += clamp(clamp(sp + 5 + d * .15, 14, 46) - r.v, -30 * dt, 22 * dt); let m = r.v * dt;
     while (m > 0 && h.i < crumbs.length - 1) { const a = crumbs[h.i], b = crumbs[h.i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || .01, left = l * (1 - h.f); if (m < left) { h.f += m / l; m = 0; } else { m -= left; h.i++; h.f = 0; } }
-    const a = crumbs[h.i], b = crumbs[Math.min(h.i + 1, crumbs.length - 1)], c = crumbs[Math.min(h.i + 3, crumbs.length - 1)]; if (!a) return giveUp();
+    const soft = i => { const p = crumbs[clamp(i, 0, crumbs.length - 1)], q = crumbs[clamp(i - 1, 0, crumbs.length - 1)], w = crumbs[clamp(i + 1, 0, crumbs.length - 1)]; return p && [0, 1, 2].map(k => (q[k] + 2 * p[k] + w[k]) / 4); }, a = soft(h.i), b = soft(h.i + 1), c = crumbs[Math.min(h.i + 3, crumbs.length - 1)]; if (!a) return giveUp();
     r.x = a[0] + (b[0] - a[0]) * h.f; r.y = a[1] + (b[1] - a[1]) * h.f; r.z_ = a[2] + (b[2] - a[2]) * h.f; r.st = r.y > D.groundH(r.x, r.z_, r.y + .5) + .5 ? 1 : 0;
-    const dx = c[0] - r.x, dz = c[2] - r.z_, l = Math.hypot(dx, dz); if (l > .5) { r.h = Math.atan2(dx, dz); r.dx = dx / l; r.dz = dz / l; } r.vx = Math.sin(r.h) * r.v; r.vz = Math.cos(r.h) * r.v; r.slope = l > .5 ? Math.atan2(c[1] - r.y, l) : 0; r.boost = .2;
+    const dx = c[0] - r.x, dz = c[2] - r.z_, l = Math.hypot(dx, dz); if (l > .5) { const nh = Math.atan2(dx, dz), k = Math.min(1, dt * 10), dh = D.angDiff(nh, r.h) * k; r.turn = (r.turn || 0) + (clamp(dh / Math.max(.05, r.v * dt), -.12, .12) - (r.turn || 0)) * k; r.h += dh; r.dx = dx / l; r.dz = dz / l; } r.vx = Math.sin(r.h) * r.v; r.vz = Math.cos(r.h) * r.v; r.slope = l > .5 ? Math.atan2(c[1] - r.y, l) : 0; r.boost = .2;
     if (d < 4.300 && Math.abs(S.y - r.y) < 1.800 && S.grounded && !S.grind && !S.wall) {   // te da por detrás: empieza el duelo en el punto del circuito donde estés
       const q = nearS(r.T, S), was = h.first ? 'primera' : 'revancha'; if (q.d > 30) return giveUp();
       r.s = q.s; place(r); r.x = S.x - Math.sin(S.yaw) * 4; r.z_ = S.z - Math.cos(S.yaw) * 4; if (!begin(r, S, was)) giveUp();
@@ -185,13 +222,16 @@ export function createRivals(D) {
       if (r === hunt?.r) { r.moved = 1; }
       else if (r === duel?.r) duelStep(dt, S);
       else {   // de ronda por su circuito, tranquilo. En los abiertos vuelve al principio cuando no lo ves
-        const lim = place(r), dS = Math.hypot(S.x - r.x, S.z - r.z_), stop = r.wait || (!r.T.closed && r.s >= r.T.hold - 3); if (dS > 220) r.wait = 0; r.v += clamp((stop ? 0 : Math.min(lim, dS < 70 && !beaten(r.z) ? 7 : 12)) - r.v, -14 * dt, 8 * dt); r.s += r.v * dt; if (r.T.closed) r.s = wrap(r.T, r.s);
+        const lim = place(r), dS = Math.hypot(S.x - r.x, S.z - r.z_), left = r.T.closed ? 1e9 : r.T.hold - 1 - r.s, stop = r.wait || left < 1.500; if (dS > 220) r.wait = 0;
+        if (r.wait) r.v = Math.max(0, r.v - 14 * dt); else pace(r, Math.min(lim, dS < 70 && !beaten(r.z) ? 9 : 15, Math.sqrt(16 * Math.max(0, left))), dt, r.T.cruise, 9, 16);
+        r.s += r.v * dt; if (r.T.closed) r.s = wrap(r.T, r.s); r.show = stop && !r.wait && r.v < 2;   // en los abiertos, al llegar no se queda aparcado: hace trompos hasta que le retas
         if (stop && !r.wait && dS > 120) { r.s = Math.min(r.T.mid[0] * .5, r.T.hold); r.prev = null; place(r); r.yaw = r.h; }
       }
       const near = Math.hypot(r.x - S.x, r.z_ - S.z) < SEE; if (near !== !!r.on) { if (near) { body(r); r.yaw = r.h; r.prev = null; } show(r, near); }
       if (!near) continue;
       r.off = clamp(r.off + r.offV * dt, -2.400, 2.400); r.offV += (-9 * r.off - 5 * r.offV) * dt; if (r.st) r.off *= Math.exp(-6 * dt);
-      lean(r, dt, r.h, r.slope); trail(r, S, dt);
+      if (r === duel?.r || r === hunt?.r) r.show = false;
+      if (r.show) { r.yaw += 5.200 * dt; r.lean = (r.lean || 0) + (.09 - (r.lean || 0)) * dt * 5; r.slip = 0; } else lean(r, dt, r.h, r.slope); trail(r, S, dt);
       for (const c of D.traffic.cars) if (!c.fly && r.v > 6 && r.y < 2.500 && Math.hypot(c.box.x - r.x, c.box.z - r.z_) < 3.600 && D.traffic.smash(c, r) && fxNear(r, S)) D.sfx('smash', 'metal', r.x, .8, r.z_, 1.200);   // el tráfico no le frena: lo aparta
       if (!quiet) touch(r, S);
     }
@@ -207,7 +247,7 @@ export function createRivals(D) {
       if (!T.flat(i) || (!T.closed && T.s[i] > T.hold)) continue; const dx = T.P[i][0] - e.x, dz = T.P[i][2] - e.z, d = Math.hypot(dx, dz); if (d < 18) continue;
       const c = Math.abs(d - 35) + 45 * Math.abs(D.angDiff(Math.atan2(dx, dz), e.yaw)) + (avoid && Math.hypot(T.P[i][0] - avoid.x, T.P[i][2] - avoid.z) < 12 ? 80 : 0); if (c < bs) { bs = c; b = i; }
     }
-    if (hunt?.r === r) giveUp(); Object.assign(r, { s: T.s[b], v: 0, off: 0, offV: 0, wait: 1, cd: 0, prev: null, tr: null, pitch: 0, roll: 0, mode: 'ronda' }); place(r); r.yaw = r.h; zone = z;
+    if (hunt?.r === r) giveUp(); Object.assign(r, { s: T.s[b], v: 0, off: 0, offV: 0, wait: 1, cd: 0, prev: null, tr: null, show: false, pitch: 0, roll: 0, mode: 'ronda' }); place(r); r.yaw = r.h; zone = z;
     if (bs < 75) return e;   // si no cabe delante del pórtico: tú a 24 m de él, en terreno despejado (y con sitio detrás para la cámara), mirándole y sin pegarte al límite de la ciudad (272)
     const open = (x, z1) => { for (let k = 0; k <= 1.45; k += .05) { const X = r.x + (x - r.x) * k, Z = r.z_ + (z1 - r.z_) * k; if (Math.abs(D.groundH(X, Z, r.y + 40) - r.y) > .4 || k <= 1 && D.inside(X, Z) !== z) return false; } return true; };
     for (const R of [24, 18, 13]) for (let k = 0; k < 24; k++) { const a = r.h + Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12, x = r.x + Math.sin(a) * R, zz = r.z_ + Math.cos(a) * R; if (Math.abs(x) < 262 && open(x, zz)) return { x, y: r.y + .3, z: zz, yaw: a + Math.PI }; }
@@ -223,18 +263,18 @@ export function createRivals(D) {
   }
   function draw(a) {   // entre dos pasos: igual de suave que tu coche, a cualquier refresco de pantalla
     for (const r of [...list, boss]) {
-      if (!r.C) continue; r.C.car.visible = r.sh.visible = !!r.on; if (!r.on) continue; const p = r.prev || pose(r), m = (u, v) => u + (v - u) * a, C = r.C, x = m(p[0], r.x), y = m(p[1], r.y), z = m(p[2], r.z_);
-      put(r, x, y, z, p[3] + D.angDiff(r.yaw, p[3]) * a, m(p[4], r.pitch), r.roll);
-      for (const w of C.wheels) { w.sp.rotation.x += r.v / 60 / .36; if (w.front) w.piv.rotation.y = clamp(D.angDiff(r.h, r.yaw) * 2, -.5, .5); }
+      if (!r.C) continue; r.C.car.visible = r.sh.visible = !!r.on; r.fx.show(!!r.on); if (!r.on) continue; const p = r.prev || pose(r), m = (u, v) => u + (v - u) * a, C = r.C, x = m(p[0], r.x), y = m(p[1], r.y), z = m(p[2], r.z_);
+      const q = pose(r), w3 = k => p[k] + D.angDiff(q[k], p[k]) * a; put(r, x, y, z, w3(3), w3(4), w3(5), clock + a / 60); C.tilt.position.y = (r.ty ??= C.tilt.position.y) + (r.sq || 0);
+      for (const w of C.wheels) { w.sp.rotation.x += (r.show ? 16 : r.v) / 60 / .36; if (w.front) w.piv.rotation.y = clamp(D.angDiff(r.h, r.yaw) * 2, -.5, .5); }
     }
   }
-  function put(r, x, y, z, yaw, pitch, roll) {
+  function put(r, x, y, z, yaw, pitch, roll, now = performance.now() / 1000) {
     const C = r.C; C.car.position.set(x, y, z); C.car.rotation.y = yaw; C.tilt.rotation.set(pitch, 0, roll);
-    const g = D.groundH(x, z, y + 1), k = clamp(1 - (y - g) / 12, .3, 1); r.sh.position.set(x, g + .06, z); r.sh.rotation.z = yaw; r.sh.material.opacity = .3 * k;
+    const g = D.groundH(x, z, y + 1), k = clamp(1 - (y - g) / 12, .3, 1); r.sh.position.set(x, g + .06, z); r.sh.rotation.z = yaw; r.sh.material.opacity = .3 * k; r.fx.move(x, y, z, yaw, g, now);
   }
   // repetición: dónde estaba cada uno (src/modes.js)
   const snap = () => [...list, boss].filter(r => r.on && r.C).map(r => [r.z, ...pose(r)]);
-  const replay = A => { for (const r of [...list, boss]) { if (!r.C) continue; const q = A?.find(e => e[0] === r.z); r.C.car.visible = r.sh.visible = !!q; if (q) put(r, ...q.slice(1)); } };
+  const replay = A => { for (const r of [...list, boss]) { if (!r.C) continue; const q = A?.find(e => e[0] === r.z); r.C.car.visible = r.sh.visible = !!q; r.fx.show(!!q); if (q) put(r, ...q.slice(1)); } };
   return {
     kit: { place, lean, hud, hudSet, card }, step, draw, snap, replay, drawEmblem, emblemSvg, list, boss, mine: MINE,
     cancel() { if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); } crumbs.length = 0; el.card.hidden = true; cardT = 0; },
