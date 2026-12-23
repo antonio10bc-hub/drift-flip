@@ -39,6 +39,8 @@ import { joinBrk } from './map-kit.js';
 import { createMinimap } from './minimap.js';
 import { createCityFx } from './city-fx.js';
 import { createRain } from './rain.js';
+import { createMenu } from './menu.js';
+import { createStats } from './stats.js';
 import { createCityHorizon } from './city-horizon.js';
 import { createCityVistas } from './city-vistas.js';
 THREE.ColorManagement.enabled = false;
@@ -973,7 +975,7 @@ const DX = { n: 0, t: -9, pts: 0, dmg: 0, best: (() => { try { return +localStor
 const eur = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' €';
 function dxAdd(value, pts, big) {   // suma al combo DESTRUCCIÓN ×N, a los daños y al turbo
   if (simT - DX.t > 2.5) { DX.n = 0; DX.pts = 0; }
-  DX.n++; DX.t = simT; DX.pts += pts; DX.dmg += value;
+  DX.n++; DX.t = simT; DX.pts += pts; DX.dmg += value; if (mine()) STATS.add('eur', value);
   S.tbBank = Math.min(TB_HI + .2, (S.tbBank || 0) + (big ? .6 : .25)); if (S.turboCd > 0) S.turboCd = Math.max(0, S.turboCd - (big ? 1 : .3));   // romper recarga el turbo
 }
 function dxStep() {   // se cobra al pasar 2,5 s sin romper nada
@@ -1195,6 +1197,7 @@ let bestDirty = false, bestSaveT = 0;
 function showBest() { setTxt(elBest, 'RÉCORD ' + fmt(BEST.score) + ' · COMBO ' + fmt(BEST.combo)); }
 function saveBest() { bestDirty = false; bestSaveT = performance.now(); try { localStorage.setItem('driftflip.best', JSON.stringify(BEST)); } catch (e) {} showBest(); }
 saveBest(); addEventListener('pagehide', saveBest);
+const STATS = createStats(), mine = () => !AUTO.on && !ATS.run && !RACE.done;   // historial del piloto: solo cuenta cuando conduces tú
 // trucos repetidos dentro del combo valen menos (100 %, 50 %, 25 %, 10 %) y desde la 3.ª vez no suben el multiplicador
 const REP = [1, .5, .25, .1], BANK_GRACE = .45;   // s en suelo plano antes de cobrar el combo
 function addCombo(name, pts) {
@@ -1213,7 +1216,7 @@ function balStep(m, dt, sIn, k) {
 }
 function bankCombo() {
   const c = S.combo; S.combo = null; if (!c || RACE.done) return;   // tras la meta conduce el piloto automático: sus trucos no puntúan
-  const total = Math.round(c.pts * c.mult); score += total;
+  const total = Math.round(c.pts * c.mult); score += total; if (mine()) { STATS.add('combos'); STATS.max('mult', c.mult); }
   const hs = total >= 3000 ? .15 : total >= 1000 ? .1 : total >= 400 ? .06 : 0;   // hitstop: congela un instante al cobrar trucos grandes
   if (hs) { hitstop = hs; camera.fov -= hs * 40; S.trauma = Math.min(1, S.trauma + hs * 3); }
   const rec = total > BEST.combo && total >= 500; if (total > BEST.combo) BEST.combo = total; saveBest();
@@ -2313,6 +2316,9 @@ function drawMini() {
   x.clearRect(0, 0, MMS, MMS); MMA.base(x, MMS, R0);
   const cur = pieceAt(S.x, S.z) || N.cur, nxt = N.guide && !N.guide.dead ? N.guide.to : cur && cur.next, RN = N.run;
   x.lineCap = x.lineJoin = 'round';
+  // territorios: su frontera en el color de cada zona (src/menu.js, los mismos que el mapa del TAB)
+  const TZ = MENU.territories(), FAR = R0 * 1.5 + CELL;
+  for (const w of [6, 3]) for (const z in TZ) { let any = false; x.beginPath(); for (const [i, j, k, l] of TZ[z].e) { if (Math.abs((i + k) / 2 * CELL - S.x) > FAR || Math.abs((j + l) / 2 * CELL - S.z) > FAR) continue; any = true; x.moveTo(...P(i * CELL, j * CELL)); x.lineTo(...P(k * CELL, l * CELL)); } if (any) { x.strokeStyle = w > 3 ? INK : ZCOL[z]; x.lineWidth = w; x.stroke(); } }
   // pieza siguiente: sus barras en rojo y su contorno
   if (nxt) {
     x.strokeStyle = RED; x.lineWidth = 2.6;
@@ -2327,31 +2333,12 @@ function drawMini() {
   const z = cur ? cur.zone : areaOf(S.x, S.z);
   const txt = t(AIR.X.hud() || (RN ? ZNAME[RN.zone] + ' ' + (RN.k + 1) + '/' + ZFIRST[RN.zone].n + ' · ' + fmtT(simT - RN.t0) : ZNAME[z] + ' · RÉCORD ' + fmtT(ZREC[z])));
   if (mmT.textContent !== txt) mmT.textContent = txt;
+  setSty(mmT, 'color', ZCOL[z] || '#fff');
 }
-// mapa completo (Tab): foto aérea, entradas de zona y tu posición; 1-4 o clic para ir a la entrada de una zona
-const mapEl = $('map'), mpC = $('mapc'), mpX = mpC.getContext('2d'), CS = mpC.width / 7, MTOP = 15.1;   // MTOP: borde de arriba, en celdas
-const mpx = (X, Z) => [(3.5 - X / CELL) * CS, (MTOP - Z / CELL) * CS];
+// menú del TAB (src/menu.js): mapa de territorios, circuitos, garaje, trofeos y piloto; se monta más abajo, cuando existe todo lo que enseña
+const mapEl = $('map');
 const ZKEY = '1234567890HM';   // tecla de cada zona en el mapa
-function drawMap() {   // vista aérea: la misma foto del minimapa, sin circuitos ni piezas; encima, entradas de zona y tu coche
-  const x = mpX; x.fillStyle = '#18181b'; x.fillRect(0, 0, mpC.width, mpC.height);
-  const { B, c } = MMA.photo(), k = CS / CELL;
-  x.save(); x.imageSmoothingEnabled = true; x.setTransform(-k / c.ppmX, 0, 0, -k / c.ppmZ, (3.5 - B.x0 / CELL) * CS, (MTOP - B.z0 / CELL) * CS); x.drawImage(c, 0, 0); x.restore();
-  ZONES.forEach((z, i) => { const [a, b] = mpx(ZFIRST[z].entry.x, ZFIRST[z].entry.z); x.fillStyle = '#f4f4e8'; x.strokeStyle = '#0f0f1b'; x.lineWidth = 3; x.beginPath(); x.arc(a, b, 15, 0, TAU); x.fill(); x.stroke(); x.fillStyle = '#0f0f1b'; x.font = "20px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.fillText(ZKEY[i], a, b + 7); });
-  const [a, b] = mpx(S.x, S.z), an = S.yaw; x.save(); x.translate(a, b); x.rotate(-an + Math.PI); x.beginPath(); x.moveTo(0, -14); x.lineTo(11, 11); x.lineTo(-11, 11); x.closePath(); x.fillStyle = '#d83a4a'; x.fill(); x.strokeStyle = '#f4f4e8'; x.lineWidth = 2; x.stroke(); x.restore();
-  $('mapl').innerHTML = ZONES.map((z, i) => `<div data-z="${z}"><span class="k sm" style="background:${ZCOL[z]}">${ZKEY[i]}</span><b style="color:${ZCOL[z]}">${ZNAME[z]}</b><small>${ZFIRST[z].n} PIEZAS · RÉCORD ${fmtT(ZREC[z])}</small></div>`).join('');
-}
-function goZone(z) { placeAt(ZFIRST[z].entry); S.combo = null; N.cur = N.run = N.guide = null; toggleMap(false); zoneMsg(ZNAME[z]); }
-function toggleMap(on = mapEl.hidden) { mapEl.hidden = !on; if (on) drawMap(); for (const k in pressed) pressed[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }
-addEventListener('keydown', e => {
-  if (e.code === 'Tab') { e.preventDefault(); if (running && !PHOTO?.ph && garageEl.hidden && !GR.on && !isRP()) { if (RACE.on) { showCirc(circEl.hidden); AU.sfx('ui', circEl.hidden ? 'close' : 'open'); } else toggleMap(); } return; }
-  if (e.code === 'Escape' && RACE.on && !circEl.hidden) { showCirc(false); return; }
-  if (mapEl.hidden) return;
-  if (e.code === 'Escape') toggleMap(false);
-  if (e.code === 'KeyZ') { toggleMap(false); openSel(true); return; }
-  const d = /^Digit(\d)$/.exec(e.code), z = ZONES[d ? (+d[1] + 9) % 10 : { KeyH: 10, KeyM: 11 }[e.code]]; if (z) goZone(z);
-});
-$('mapl').addEventListener('click', e => { const z = e.target.closest('[data-z]'); if (z) goZone(z.dataset.z); });
-mpC.addEventListener('click', e => { const r = mpC.getBoundingClientRect(), X = (3.5 - (e.clientX - r.left) / r.width * 7) * CELL, Z = (MTOP - (e.clientY - r.top) / r.height * mpC.height / CS) * CELL, p = pieceAt(X, Z); if (p) goZone(p.idx < 0 && Z < LINK_Z0 ? 'centro' : p.zone); });
+function goZone(z) { placeAt(ZFIRST[z].entry); S.combo = null; N.cur = N.run = N.guide = null; MENU.toggle(false); zoneMsg(ZNAME[z]); }
 
 // ---------- CIRCUITOS DEL MUNDO (src/circuits.js + src/race.js): carrera de 3 vueltas contra 9 rivales, cada circuito en su escena ----------
 const LAPS = 3;
@@ -2700,6 +2687,7 @@ function raceStep(dt, real = dt) {
           if (RACE.lapN === LAPS) {   // meta: puesto y tiempo total
             const tot = RACE.clk - RACE.go, pl = racePlace(), me = raceProg(); bankCombo();   // el combo que llevabas se cobra
             for (const r of RACE.riv.list) r.fin = RACE.riv.prog(r) > me ? Math.min(r.fin ?? tot, tot) : null;   // la lista de tiempos cuadra con tu puesto
+            if (mine()) { STATS.add('carreras'); if (pl === 1) STATS.add('victorias'); }
             const best = rc.total == null || tot < rc.total; RACE.done = { place: pl, total: tot, rec: best, lapRec: rec };
             const MT = medalTimes(RACE.T), md = MT.findIndex(t => tot <= t) + 1; Object.assign(RACE.done, { medal: md, mt: MT, newMedal: md > 0 && (rc.medal == null || md < rc.medal) }); if (RACE.done.newMedal) rc.medal = md;
             if (md > 0) {   // medalla: confeti de su color y fanfarria (más larga cuanto mejor)
@@ -2754,8 +2742,7 @@ const LEAP = createLeaps({ RACE, getS: () => S, G, pop: (t, c) => pop(t, c), sho
 const { AUTO, ATS } = createAutotest({ RACE, WORLD_CIRCUITS, K, getS: () => S, getSimT: () => simT, clearHitstop: () => { hitstop = 0; }, angDiff, medalTimes, MEDAL, raceProg, raceRespawn, raceSlow, step, record: dt => REPLAY.record(dt), raceStep, updParts, enterRace, placeAt, cutHere });
 const RCAM = createRaceCam({ RACE, camera, sky, post, car, getS: () => S, V, clamp, rnd, groundH, camVis, camClose, camRail, camMovers, segHit });   // cámara de cine tras la meta
 const { RHUD, drawRaceMini } = createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S, TAU });
-// menú CIRCUITOS (TAB): los 9 circuitos con su trazado y récords; en el mapa de la ciudad va a la derecha del mapa
-const circEl = document.createElement('div'); circEl.id = 'circ'; circEl.className = 'hud box'; circEl.hidden = true; document.body.append(circEl);
+// trazado de cada circuito en pequeño (menú del TAB)
 const circThumb = {};
 function thumbOf(id) {
   if (circThumb[id]) return circThumb[id];
@@ -2764,21 +2751,21 @@ function thumbOf(id) {
   x.strokeStyle = '#0f0f1b'; x.lineWidth = 6; x.stroke(); x.strokeStyle = '#e8c870'; x.lineWidth = 2.5; x.stroke();
   const [a, b] = P(CL[TRACK[id].startS]); x.fillStyle = '#d83a4a'; x.fillRect(a - 3, b - 3, 6, 6); return circThumb[id] = cv.toDataURL();
 }
-function renderCirc() {
-  circEl.innerHTML = "<h2>CIRCUITOS</h2>" + WORLD_CIRCUITS.map(c => {
-    const r = RACE.rec[c.id] || {};
-    return `<div class="cr${RACE.on && RACE.id === c.id && !RACE.cls ? ' on' : ''}" data-go="${c.id}"><img alt="" src="${thumbOf(c.id)}"><span><b>${c.name}</b><small>${r.total != null ? 'MEJOR ' + fmtT(r.total) + (r.place ? ' · ' + ordinal(r.place) : '') : (TRACK[c.id].L / 1000).toFixed(1).replace('.', ',') + ' KM · ' + LAPS + ' VUELTAS'}${r.medal ? ` · <em style="color:${MEDAL_C[r.medal]}">${MEDAL[r.medal]}</em>` : ' · ORO ' + fmtT(medalTimes(TRACK[c.id])[0])}</small></span></div>`;
-  }).join('')
-    + (RACE.on ? `<button class="ex" data-exit="1">VOLVER A LA CIUDAD</button><button class="ex" data-close="1">CERRAR</button>` : '')
-    + `<p>P REPETIR CARRERA · O VOLVER A LA PISTA${RACE.on ? ' · TAB CERRAR' : ''}</p>`;
-}
-function closeGarage() { garageEl.close(); mapEl.hidden = true; circEl.hidden = true; for (const k in pressed) pressed[k] = false; }
-function showCirc(on) { if (on) { (RACE.on ? document.body : mapEl.querySelector('.mg')).append(circEl); renderCirc(); } circEl.hidden = !on; }
-circEl.addEventListener('click', e => {
-  const g = e.target.closest('[data-go]'), b = e.target.closest('button');
-  if (g) { closeGarage(); enterRace(g.dataset.go); MAP_ID = g.dataset.go; try { localStorage.setItem('driftflip.mundo', MAP_ID); } catch (e) {} }
-  else if (b?.dataset.close) { b.blur(); showCirc(false); }
-  else if (b?.dataset.exit) { closeGarage(); exitRace(); MAP_ID = 'ciudad'; try { localStorage.setItem('driftflip.mundo', MAP_ID); } catch (e) {} zoneMsg('CIUDAD'); }
+function closeMenus() { garageEl.close(); mapEl.hidden = true; for (const k in pressed) pressed[k] = false; }
+const setWorld = id => { MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {} };
+const MENU = createMenu({
+  el: mapEl, sfx: n => AU.sfx('ui', n), fmt, fmtT, t, inRace: () => RACE.on, stats: STATS, best: BEST, classes: CLASES, medals: MEDAL,
+  canOpen: () => running && !SEL.on && !PHOTO?.ph && garageEl.hidden && !GR.on && setEl.hidden && !isRP() && !CREATOR?.paused,
+  onOpen: () => { STATS.score(score, mine()); for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; },
+  nav: { cell: CELL, keys: ZKEY, zones: () => ZONES, pieces: () => PIECES, color: z => ZCOL[z], name: z => ZNAME[z], rec: z => ZREC[z], at: (x, z) => pieceAt(x, z)?.zone || areaOf(x, z), go: goZone },
+  photo: () => MMA.photo(), car: () => S, snap: () => snapCar(CAR.cfg, { clear: true }),
+  words: () => [{ title: 'LETRAS DE LA CIUDAD', ...EX.W }, { title: 'LETRAS DEL AEROPUERTO', ...EX.WA }], missing: () => EX.letters.filter(L => !L.W.got.has(L.i) && !L.off).map(L => ({ x: L.x, z: L.z, css: L.W.css })),
+  circuits: {
+    list: WORLD_CIRCUITS, thumb: thumbOf, rec: k => RACE.rec[k] || {}, gold: id => medalTimes(TRACK[id])[0], km: id => (TRACK[id].L / 1000).toFixed(1).replace('.', ','), now: () => RACE.on ? RACE.id : null,
+    go: id => { closeMenus(); enterRace(id); setWorld(id); }, exit: () => { closeMenus(); exitRace(); setWorld('ciudad'); zoneMsg('CIUDAD'); },
+  },
+  garage: { ...garageEl.cars, open: () => { MENU.toggle(false); garageEl.cars.open(); } },
+  world: () => { MENU.toggle(false); openSel(true); },
 });
 
 // ---------- bucle ----------
@@ -2843,7 +2830,7 @@ for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (!A
 // ---- clics de los menús: muesca al pasar por encima de un botón (o al llegar con el tabulador), al arrastrar un deslizador, y clic en todo botón que no traiga ya su sonido.
 // Los botones .hud (salvo los paneles del taller, circuitos y meta) y los táctiles son mandos de juego, no menús: se quedan fuera
 {
-  const btnOf = e => { const b = e.target.closest?.('button, input[type=range], [role=button]'); return b && !b.disabled && !b.closest('.hud:not(#garage, #mycars, #circ, #rend), #tc') ? b : null; };
+  const btnOf = e => { const b = e.target.closest?.('button, input[type=range], [role=button]'); return b && !b.disabled && !b.closest('.hud:not(#garage, #mycars, #rend), #tc') ? b : null; };
   const keyOf = b => b.id + JSON.stringify(b.dataset) + (b.getAttribute('aria-label') || '') + b.textContent;   // el taller repinta sus botones a cada cambio: el mismo botón repintado bajo el ratón no vuelve a sonar (ni el que llega solo, con el ratón quieto)
   let over = null, px = -1, py = -1;
   addEventListener('pointermove', e => { px = e.clientX; py = e.clientY; }, { capture: true, passive: true });
@@ -3088,7 +3075,7 @@ seedAt('g:ex'); EX = (() => {
   let north = false;
   const hudL = (n = north) => { north = n; const Q = n ? WA : W; elL.classList.toggle('air', n); elL.innerHTML = [...Q.w].map((c, i) => `<i${Q.got.has(i) ? ' class="g"' : ''}>${c}</i>`).join(''); };   // la palabra del mapa en el que estás
   hudL();
-  return { pops, signs, letters, hudL, WA, get north() { return north; } };
+  return { pops, signs, letters, hudL, W, WA, get north() { return north; } };
 })();
 await stage(.65, RAND);
 // ================= EL NORTE: el nudo (src/city-link.js) y el aeropuerto (src/airport.js), que se cargan aparte y se montan con la ciudad ya terminada =================
@@ -3417,7 +3404,7 @@ SEL.onOptKey = e => {   // dentro del sitio: ←→ ↑↓ recorren gran premio 
 selEl.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
   const n = SELI.length; if (SEL.opt && (a === 'prev' || a === 'next')) { const m = optBox.children.length; optHl((optSel + (a === 'prev' ? m - 1 : 1)) % m); } else if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') { b.blur(); if (SEL.opt) optGo(optSel); else SEL.enter(); } else if (a === 'back') SEL_BACK(); });
 function openSel(back = false) {
-  running = false; circEl.hidden = true; mapEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
+  running = false; mapEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
   selEl.hidden = false; requestAnimationFrame(fitSel); selEl.classList.toggle('back', back); selFl.classList.remove('go'); document.body.classList.add('sel'); start.hidden = true;
   scene.fog.near = 420; scene.fog.far = 1500; SEL.open(MAP_ID, { back }); AU.sfx('ui', 'open');
 }
@@ -3509,7 +3496,7 @@ function frame(now) {
         savePrevPose();
         if (AUTO.on) AUTO.drive(FIXED_DT);
         const sd = raceSlow(FIXED_DT), endK = RACE.done && takeOver();
-        step(sd); REPLAY.record(sd);
+        step(sd); REPLAY.record(sd); STATS.score(score, mine()); if (mine()) { const v = Math.hypot(S.vx, S.vz); STATS.drive(v, sd); STATS.max('kmh', Math.round(v * 3.6)); }
         if (endK) giveBack(endK);
         if (RACE.on) raceStep(sd, FIXED_DT); else nav(sd);
         if (teleported) { teleported = false; syncPrevPose(); break; }

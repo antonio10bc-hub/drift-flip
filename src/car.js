@@ -1275,7 +1275,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   el.id = 'garage'; el.className = 'hud box'; el.hidden = true;
   document.body.append(el);
   // combinaciones guardadas (en este navegador)
-  let presets = []; try { presets = JSON.parse(localStorage.getItem('driftflip.presets') || '[]').map(p => ({ name: p.name, cfg: norm(p.cfg) })); } catch {}
+  let presets = []; try { presets = JSON.parse(localStorage.getItem('driftflip.presets') || '[]').map(p => ({ name: p.name, cfg: norm(p.cfg), ...(p.fav ? { fav: 1 } : {}) })); } catch {}
   const savePresets = () => { try { localStorage.setItem('driftflip.presets', JSON.stringify(presets)); } catch {} };
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const hex = c => '#' + c.toString(16).padStart(6, '0');
@@ -1342,7 +1342,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const thumb = cfg => { const k = JSON.stringify(cfg); if (thumbs.has(k)) return `src="${thumbs.get(k)}"`; if (!wait.has(k)) wait.set(k, cfg); return `data-tk="${encodeURIComponent(k)}"`; };
   const pump = () => {
     const [k, cfg] = wait.entries().next().value || []; if (!k || sub.hidden) { pumping = false; return; }
-    wait.delete(k); if (thumbs.size > 60) thumbs.clear(); thumbs.set(k, snap ? snap(cfg) : '');
+    wait.delete(k); if (thumbs.size > 120) thumbs.clear(); thumbs.set(k, snap ? snap(cfg) : '');
     for (const im of sub.querySelectorAll('img[data-tk]')) if (decodeURIComponent(im.dataset.tk) === k) { im.src = thumbs.get(k); im.removeAttribute('data-tk'); }
     if (wait.size) requestAnimationFrame(pump); else pumping = false;
   };
@@ -1399,7 +1399,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   el.addEventListener('change', e => { if (e.target.dataset.t) { e.target.value = C.cfg[e.target.dataset.t]; sfx('save'); } });
   const save = () => {
     const inp = sub.querySelector('#gname'), name = (inp.value.trim() || 'COCHE ' + (presets.length + 1)).toUpperCase();
-    const i = presets.findIndex(p => p.name === name), item = { name, cfg: { ...C.cfg } };
+    const i = presets.findIndex(p => p.name === name), item = { name, cfg: { ...C.cfg }, ...(presets[i]?.fav ? { fav: 1 } : {}) };
     if (i >= 0) presets[i] = item; else presets.push(item); savePresets(); sel = i >= 0 ? i : presets.length - 1; prevCfg = null; sfx('save'); renderSub(); render();
   };
   let outT = 0;
@@ -1448,5 +1448,13 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     render(); if (!sub.hidden) renderSub();
   });
   el.close = () => toggle(false);
+  el.cars = {   // para la sección GARAJE del menú (src/menu.js)
+    list: () => presets, factory: FACTORY, worn: c => same(c, C.cfg), open: () => toggle(true),
+    thumb: c => { const k = JSON.stringify(c); if (!thumbs.has(k)) { if (thumbs.size > 120) thumbs.clear(); thumbs.set(k, snap(c)); } return thumbs.get(k); },
+    wear: c => { push(); C.load(c); sel = prevCfg = null; sfx('part'); changed(); },
+    fav: i => { const p = presets[i]; if (p.fav) delete p.fav; else p.fav = 1; savePresets(); },
+    copy: i => { navigator.clipboard?.writeText(carCode(presets[i].cfg)).catch(() => {}); },
+    save: () => { let n = presets.length + 1; while (presets.some(p => p.name === 'COCHE ' + n)) n++; presets.push({ name: 'COCHE ' + n, cfg: { ...C.cfg } }); savePresets(); sfx('save'); },
+  };
   return el;
 }

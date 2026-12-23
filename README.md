@@ -36,7 +36,7 @@ Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
 
 **Móvil en vertical** (`src/mobile.js` lo detecta: pantalla táctil pequeña; `?movil` lo fuerza y `?movil=0` lo quita): un solo dedo. Mantener = acelerar; arrastrar = joystick analógico (hacia abajo frena); deslizar rápido ↖ ↗ = salto con barrel roll (girando antes: helicóptero / sacacorchos), ↙ ↘ = front / back flip; doble toque y mantener (o un segundo dedo) = freno de mano y derrape. Interfaz mínima: sin minimapa, velocidad y puntos pequeños, solo mapa, taller y ajustes (mantener el mapa = reiniciar). El taller en móvil solo tiene las clases arriba y ALEATORIO abajo. En vertical la cámara se aleja y abre el campo de visión.
 | B | Claxon (el tipo se elige en el taller) |
-| TAB | Mapa de zonas con el panel CIRCUITOS (los 9) al lado; en carrera, TAB abre solo CIRCUITOS para cambiar o volver a la ciudad |
+| TAB | Menú (`src/menu.js`): MAPA con los 12 territorios, CIRCUITOS (los 9), GARAJE con tus favoritos, TROFEOS (medallas, letras y récords) y PILOTO (puntos históricos y estadísticas). ↑↓ cambian de sección; en el mapa, 0-9, H y M van a cada zona. En carrera pausa y sale sin mapa ni garaje. En el móvil, botón de los cuatro cuadros |
 | Z | Mapa del mundo: cambiar de mapa (Esc vuelve a donde estabas) |
 | F | Modo foto: todo se congela, cámara libre (arrastrar, rueda/pellizco, Q/E) y GUARDAR descarga un PNG |
 

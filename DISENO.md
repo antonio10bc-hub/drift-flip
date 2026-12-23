@@ -373,6 +373,15 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
    Al cobrarlo aguanta un momento y se va despacio. Al perderlo, desde ×3, hay **un solo apagón** corto: nada de parpadeos. Con «reducir movimiento» no hay apagón y los cambios son más lentos; en calidad baja el cielo cambia menos.
 3. Es una capa sobre la luz de cualquier hora y clima (`withCombo` en `src/render.js`). **Nunca toca lluvia ni suelo mojado**, porque de ellos depende el agarre. No sale en carrera, en la repetición ni con un filtro de foto; en el modo foto se queda como estaba al parar.
 
+### 17.7 El menú del TAB ([src/menu.js](src/menu.js))
+
+1. **Es el sitio de la información del juego.** Lo nuevo que haya que consultar (retos, rivales, álbum…) entra aquí como una sección más de la lista `ALL`, no como otro panel suelto. Una sección no se enseña hasta que funciona: nada de «próximamente».
+2. **Una sección, una pregunta:** MAPA, dónde estoy y adónde voy; CIRCUITOS, qué corro; GARAJE, qué coche llevo; TROFEOS, qué he ganado y qué me falta (lo que falta se ve como hueco punteado); PILOTO, quién soy.
+3. **Territorios:** cada zona, rellena y con frontera en su color (`ZCOL`), su emblema y su nombre. El minimapa pinta las mismas fronteras. El mapa va apaisado (norte a la derecha) si la pantalla lo es y de pie si no.
+4. **Móvil primero también:** en vertical ocupa toda la pantalla, con los iconos abajo, al alcance del pulgar.
+5. **Con el menú abierto el juego está en pausa y las teclas son suyas.** En carrera no salen MAPA ni GARAJE.
+6. **El historial** ([src/stats.js](src/stats.js), `driftflip.piloto`) solo suma cuando conduces tú: ni piloto automático, ni autotest, ni después de la meta.
+
 ## 18. Circuitos: premiar el truco, no castigar el error
 
 Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta es para hacer trucos y combos, y equivocarse casi no cuesta nada.** No hay puntos ni clasificaciones de trucos: el truco da **velocidad** y **acceso a atajos**.
