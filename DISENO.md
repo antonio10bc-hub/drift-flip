@@ -408,7 +408,7 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 
 1. **Todos los iconos 2D salen de una sola imagen** de 10 × 8 celdas de 128 px. En el DOM se ponen con `icon('map')` y en un lienzo con `drawIcon`. Nada de SVG sueltos ni de símbolos de texto (♥, ✕, ▶) en los botones.
 2. **Son pegatinas de manga**: relleno blanco, acento rojo y contorno negro grueso, para que se lean igual sobre blanco, negro y rojo. No se tiñen: el estado (elegido, apagado) lo da la caja o un filtro gris.
-3. **Los números los escribe el juego**, no la imagen: el puesto en las medallas y el día en el fantasma del reto.
+3. **Los números los escribe el juego**, no la imagen: el día en el fantasma del reto. Las medallas van sin número: el color ya dice cuál es. En TROFEOS, un rival vencido se enciende en su color; no se tacha.
 4. **Las siluetas de la caza** son solo un molde (`mask`): su color lo pone el CSS.
 5. **Llevan mucho detalle**, así que en pantalla no bajan de unos 22 px, salvo las flechas y la X.
 6. Uno nuevo va en una celda libre o en una fila más (y entonces cambian `ROWS`, y el `7` y el `800%` de `x-i`).

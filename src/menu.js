@@ -104,7 +104,7 @@ export function createMenu(D) {
   })();
 
   // ---------- CIRCUITOS ----------
-  const coin = (m, big) => m ? icon('medal-' + m, `coin${big ? ' big' : ''} m${m}`, m) : `<i class="coin${big ? ' big' : ''} m0"></i>`;
+  const coin = (m, big) => m ? icon('medal-' + m, `coin${big ? ' big' : ''} m${m}`) : `<i class="coin${big ? ' big' : ''} m0"></i>`;
   const RACES = {
     id: 'circuitos', name: 'CIRCUITOS', kana: 'レース', icon: IC.circuitos,
     render() {

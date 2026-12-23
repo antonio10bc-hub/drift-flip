@@ -970,7 +970,7 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 .s-circuitos > .mnk { margin-bottom: 14px; }
 /* medallas */
 .coin { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-sizing: border-box; font: 400 12px/1 var(--font); color: var(--ink); border: 2px dashed #b8b8b8; }
-.coin:is(.m1, .m2, .m3) { container-type: size; border: 0; border-radius: 0; width: 34px; height: 34px; } .coin u { font: 400 30cqw/1 var(--font); padding-top: 39%; }   /* el número va en el disco, bajo la cinta */
+.coin:is(.m1, .m2, .m3) { border: 0; border-radius: 0; width: 34px; height: 34px; }
 .coin.big:is(.m1, .m2, .m3) { width: 80px; height: 80px; }
 .md > div { isolation: isolate; }
 /* garaje */
@@ -1136,7 +1136,7 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 #riv.win > i { background: var(--red); position: relative; } #riv.win > i::after { content: ''; position: absolute; width: 66px; height: 7px; background: #fff; rotate: -45deg; }
 @keyframes rivIn { from { transform: translateX(-100%); } }
 .rvs > div { display: flex; align-items: center; gap: 6px; padding: 5px 7px; font-size: 11px; border: 2px dashed #b8b8b8; color: #767676; } .rvs b { font-weight: 400; } .rvs .em { font-size: 14px; } .rvs > div:not(.g) .em { filter: grayscale(1); opacity: .45; }
-.rvs > .g { border: 2px solid var(--ink); background: var(--c); color: var(--ink); text-decoration: line-through; }
+.rvs > .g { border: 2px solid var(--ink); background: var(--c); color: var(--ink); }   /* vencido: encendido en su color, sin tachar */
 html.mob #duel { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 88px); grid-template-columns: auto 120px minmax(62px, auto); gap: 6px; padding: 4px 8px; } html.mob #duel b { font-size: 12px; } html.mob #duel span { font-size: 12px; }
 html.mob #duel:not([hidden]) ~ #pop { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 138px); }
 html.mob #riv { bottom: 24%; gap: 10px; padding: 8px 24px 8px 10px; max-width: 92vw; } html.mob #riv > i { width: 42px; height: 42px; font-size: 22px; } html.mob #riv b { font-size: 24px; } html.mob #riv small { font-size: 12px; } html.mob #riv.win > i::after { width: 44px; height: 5px; }
