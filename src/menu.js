@@ -2,6 +2,7 @@
 // Cada sección es un objeto { id, name, kana, icon, when?, render(el), key?(e), click?(d, el), hover?(d), back?() }: para añadir una, basta otra entrada en la lista.
 // En apaisado, los iconos van a la izquierda; en vertical (móvil), abajo, al alcance del pulgar.
 import { albumSection } from './menu-album.js';
+import { RIVAL, CERO, emblemSvg, drawEmblem } from './rivals-data.js';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const svg = d => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${d}</svg>`;
 const IC = {
@@ -24,6 +25,7 @@ export function createMenu(D) {
   const rail = el.querySelector('.mnr'), box = el.querySelector('.mnc'), title = el.querySelector('h2'), kana = el.querySelector('header i');
   let cur = 'mapa', job = 0, raced = false;   // raced: la última vez se abrió en carrera (al volver a la ciudad, se abre por el mapa)
 
+  const mineZ = z => D.riv().beaten(z), zCol = z => mineZ(z) ? D.riv().mine : D.nav.color(z);   // territorio ganado: en tu color
   // ---------- MAPA: la foto aérea con cada territorio en su color ----------
   const MAP = (() => {
     const COLS = 7, ROWS = 19.6, TOP = 15.1, CS = 100, IN = .46;   // celdas que se ven, píxeles por celda y frontera un poco hacia dentro (así dos zonas vecinas no se tapan la suya)
@@ -50,23 +52,22 @@ export function createMenu(D) {
       x.fillStyle = 'rgba(17,17,17,.42)'; x.fillRect(0, 0, cv.width, cv.height);   // la foto, apagada: mandan los territorios
       x.lineCap = 'square';
       for (const z of zs) {
-        x.globalAlpha = hot === z ? .62 : .36; x.fillStyle = D.nav.color(z);
+        x.globalAlpha = hot === z ? .62 : mineZ(z) ? .5 : .36; x.fillStyle = zCol(z);
         for (const [i, j] of T[z].own) { const [a, b] = P((i - .5) * C, (j - .5) * C), [d, e] = P((i + .5) * C, (j + .5) * C); x.fillRect(Math.min(a, d), Math.min(b, e), Math.abs(d - a), Math.abs(e - b)); }
         x.globalAlpha = 1;
       }
-      for (const [w, col] of [[13, () => '#111'], [6, z => D.nav.color(z)]]) for (const z of zs) {
+      for (const [w, col] of [[13, () => '#111'], [6, zCol]]) for (const z of zs) {
         x.strokeStyle = col(z); x.lineWidth = w; x.beginPath();
         for (const [a, b, d, e] of T[z].e) { x.moveTo(...P(a * C, b * C)); x.lineTo(...P(d * C, e * C)); }
         x.stroke();
       }
       for (const L of D.missing()) { const [a, b] = P(L.x, L.z); x.fillStyle = '#fff'; x.fillRect(a - 9, b - 9, 18, 18); x.fillStyle = L.css; x.fillRect(a - 6, b - 6, 12, 12); }   // letras que faltan
       x.textAlign = 'center'; x.textBaseline = 'middle';
-      for (const z of zs) {   // emblema del territorio: tecla y nombre
-        const [a, b] = P(T[z].mid[0] * C, T[z].mid[1] * C), key = D.nav.keys[zs.indexOf(z)], on = z === hot || z === here;
+      for (const z of zs) {   // emblema de su rival (tachado si lo has vencido) y nombre
+        const [a, b] = P(T[z].mid[0] * C, T[z].mid[1] * C), on = z === hot || z === here;
         x.font = "25px 'Dela Gothic One', sans-serif"; const w = x.measureText(D.t(D.nav.name(z))).width + 22;
         const s = 27, lx = Math.max(w / 2 + 6, Math.min(cv.width - w / 2 - 6, a));
-        x.fillStyle = '#111'; x.beginPath(); x.arc(a, b - 14, s + 6, 0, 7); x.fill(); x.fillStyle = D.nav.color(z); x.beginPath(); x.arc(a, b - 14, s, 0, 7); x.fill();
-        x.fillStyle = '#111'; x.font = "32px 'Dela Gothic One', sans-serif"; x.fillText(key, a, b - 13);
+        drawEmblem(x, RIVAL[z].id, a, b - 16, s + 3, zCol(z), mineZ(z));
         x.fillStyle = on ? '#ff1f3d' : '#111'; x.fillRect(lx - w / 2, b + 16, w, 34); x.fillStyle = '#fff'; x.font = "25px 'Dela Gothic One', sans-serif"; x.fillText(D.nav.name(z), lx, b + 34);
       }
       const [a, b] = P(me.x, me.z); x.save(); x.translate(a, b); x.rotate(wide ? Math.PI / 2 - me.yaw : -me.yaw);
@@ -82,8 +83,8 @@ export function createMenu(D) {
       cells, id: 'mapa', name: 'MAPA', kana: '縄張り', icon: IC.mapa, when: () => !D.inRace(),
       render() {
         const zs = D.nav.zones(), me = D.car(), here = D.nav.at(me.x, me.z); hot = null; wide = innerWidth > innerHeight;
-        box.innerHTML = `<div class="mp ${wide ? 'w' : 'v'}"><canvas></canvas><div class="zs">` + zs.map((z, i) => `<button data-z="${z}" class="${z === here ? 'on' : ''}" style="--c:${D.nav.color(z)}"><b>${D.nav.keys[i]}</b><span>${D.nav.name(z)}</span><small>${D.nav.rec(z) == null ? 'SIN RÉCORD' : 'RÉCORD ' + fmtT(D.nav.rec(z))}</small></button>`).join('')
-          + '</div></div><p class="mnh">ELIGE UN TERRITORIO PARA IR A SU ENTRADA</p>';
+        box.innerHTML = `<div class="mp ${wide ? 'w' : 'v'}"><canvas></canvas><div class="zs">` + zs.map((z, i) => `<button data-z="${z}" class="${z === here ? 'on' : ''}" style="--c:${zCol(z)}"><b>${D.nav.keys[i]}</b><span>${D.nav.name(z)}</span><small class="rv${mineZ(z) ? ' w' : ''}">${emblemSvg(RIVAL[z].id)}${RIVAL[z].name}</small></button>`).join('')
+          + '</div></div><p class="mnh">ELIGE UN TERRITORIO PARA IR A SU ENTRADA · BUSCA A SU RIVAL Y DALE DE FRENTE PARA RETARLE</p>';
         cv = box.querySelector('canvas'); draw();
         document.fonts?.load("25px 'Dela Gothic One'").then(() => { if (cv.isConnected) draw(); }).catch(() => {});
         cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hover(zoneOf(e) || null); }); cv.addEventListener('pointerleave', () => hover(null));
@@ -152,7 +153,7 @@ export function createMenu(D) {
       box.innerHTML = '<div class="tr"><div><div class="md">' + [1, 2, 3].map(m => `<div>${coin(m, true)}<b>${n[m]}</b><small>${D.medals[m]}</small></div>`).join('') + `<p>${total - n[0]}/${total}<small>MEDALLAS</small></p></div>`
         + '<table><thead><tr><th></th><th>LIBRE</th>' + cl.map(k => `<th>${D.classes[k].label}</th>`).join('') + '</tr></thead><tbody>'
         + D.circuits.list.map((c, i) => `<tr><th>${c.name}</th>${M[i].map(m => `<td>${coin(m)}</td>`).join('')}</tr>`).join('') + '</tbody></table></div>'
-        + '<div>' + D.words().map(w => `<h3>${w.title} <small>${w.got.size}/${w.w.length}</small></h3><div class="wd" style="--c:${w.css}">${[...w.w].map((ch, i) => `<i class="${w.got.has(i) ? 'g' : ''}">${ch}</i>`).join('')}</div>`).join('')
+        + '<div>' + `<h3>RIVALES VENCIDOS <small>${D.riv().count()}/12</small></h3><div class="rvs">` + [...zs, 'cero'].map(z => { const r = z === 'cero' ? CERO : RIVAL[z], w = z === 'cero' ? D.riv().ceroDone : mineZ(z), hid = z === 'cero' && D.riv().count() < 12; return `<div class="${w ? 'g' : ''}" style="--c:${z === 'cero' ? '#fff' : D.nav.color(z)}">${hid ? '<svg class="em"></svg><b>???</b>' : emblemSvg(r.id) + '<b>' + r.name + '</b>'}</div>`; }).join('') + '</div>' + D.words().map(w => `<h3>${w.title} <small>${w.got.size}/${w.w.length}</small></h3><div class="wd" style="--c:${w.css}">${[...w.w].map((ch, i) => `<i class="${w.got.has(i) ? 'g' : ''}">${ch}</i>`).join('')}</div>`).join('')
         + `<h3>TERRITORIOS CON RÉCORD <small>${zr}/${zs.length}</small></h3><div class="zr">` + zs.map(z => `<div class="${D.nav.rec(z) != null ? 'g' : ''}" style="--c:${D.nav.color(z)}"><span>${D.nav.name(z)}</span><b>${fmtT(D.nav.rec(z))}</b></div>`).join('') + '</div></div></div>';
     },
   };
@@ -163,7 +164,7 @@ export function createMenu(D) {
     render() {
       const S = D.stats, h = Math.floor(S.get('seg') / 3600), mi = Math.floor(S.get('seg') / 60) % 60, pts = S.get('pts'), my = ++job;
       const row = [['MEJOR COMBO', fmt(D.best.combo)], ['MEJOR PARTIDA', fmt(D.best.score)], ['MULTIPLICADOR MÁXIMO', '×' + (S.get('mult') || 0)], ['COMBOS COBRADOS', fmt(S.get('combos'))], ['DAÑOS CAUSADOS', fmt(S.get('eur')) + ' €'], ['DISTANCIA', fmt(S.get('m') / 1000) + ' KM'],
-        ['VELOCIDAD MÁXIMA', S.get('kmh') + ' KM/H'], ['TIEMPO AL VOLANTE', (h ? h + ' H ' : '') + mi + ' MIN'], ['CARRERAS', fmt(S.get('carreras'))], ['VICTORIAS', fmt(S.get('victorias'))]];
+        ['VELOCIDAD MÁXIMA', S.get('kmh') + ' KM/H'], ['TIEMPO AL VOLANTE', (h ? h + ' H ' : '') + mi + ' MIN'], ['CARRERAS', fmt(S.get('carreras'))], ['VICTORIAS', fmt(S.get('victorias'))], ['DUELOS GANADOS', fmt(S.get('duelos'))]];
       box.innerHTML = `<div class="pl2"><div class="id"><div class="ph"><img alt=""></div><label>NOMBRE<input maxlength="12" placeholder="TU NOMBRE" autocomplete="off" spellcheck="false" value="${esc(S.name)}"></label></div>`
         + `<div class="tp"><small>PUNTOS HISTÓRICOS</small><b style="--n:${Math.max(6, fmt(pts).length)}">${fmt(pts)}</b></div><dl>${row.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div>`;
       box.querySelector('.ph img').src = D.snap();

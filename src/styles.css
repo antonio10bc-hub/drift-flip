@@ -931,6 +931,7 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 .zs b { grid-row: span 2; font-weight: 400; font-size: 15px; width: 30px; height: 30px; display: grid; place-items: center; background: var(--c); border: 2px solid var(--ink); border-radius: 50%; box-sizing: border-box; }
 .zs span { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zs small { font-size: 9px; color: var(--grey); white-space: nowrap; }
+.zs .rv { display: flex; align-items: center; gap: 4px; } .zs .rv.w { text-decoration: line-through; color: var(--red); } .em { width: 1.2em; height: 1.2em; fill: currentColor; flex: none; }
 #map .zs :is(.hot, button:hover) { background: var(--c); }
 #map .zs :is(.hot, button:hover) small { color: var(--ink); }
 #map .zs .on { box-shadow: 0 0 0 3px var(--red); }
@@ -1048,3 +1049,27 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 @media (max-width: 420px) { #map .mnr button { font-size: 7px; } }
 @media (prefers-reduced-motion: reduce) { #map > .mn { animation: none; } }
 @media (max-height: 500px) and (orientation: landscape) { .mp.w .zs { display: none; } .mp.w canvas { width: min(100cqw, 100cqh * 2.8); } .mnb > header { padding: 6px 14px 6px 20px; } .mnb h2 { font-size: 22px; } #map .mnx { width: 34px; height: 34px; } .mnc { padding: 10px 16px; } .mnr { padding: 6px 0; } #map .mnr button { padding: 5px 4px; gap: 2px; } }   /* móvil tumbado: el mapa ya lleva los nombres y se toca */
+
+/* ===== Rivales (src/rivals.js): marcador del duelo y tarjeta de presentación ===== */
+#duel { left: 50%; top: max(14px, env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: grid; grid-template-columns: auto 230px minmax(88px, auto); align-items: center; gap: 14px; padding: 7px 14px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--c); -webkit-text-stroke: 0; white-space: nowrap; }
+#duel b { font-weight: 400; font-size: 17px; }
+#duel div { position: relative; height: 8px; margin: 0 13px; background: var(--ink); }
+#duel div::after { content: ''; position: absolute; right: -9px; top: -7px; width: 9px; height: 22px; background: repeating-conic-gradient(var(--ink) 0 25%, #fff 0 50%) 0 0 / 9px 9px; }
+#duel i { position: absolute; top: 50%; translate: -50% -50%; border: 3px solid var(--ink); }
+#duel .me { width: 12px; height: 18px; background: var(--red); z-index: 1; }
+#duel .ri { width: 22px; height: 22px; border-radius: 50%; background: var(--c); display: grid; place-items: center; font-size: 11px; }
+#duel span { font-size: 15px; text-align: right; color: var(--grey); } #duel span.up { color: var(--red); }
+#duel:not([hidden]) ~ #pop { top: max(19%, 136px); }
+#riv { left: 0; bottom: 21%; display: flex; align-items: center; gap: 16px; padding: 12px 34px 12px max(22px, env(safe-area-inset-left, 0px)); background: var(--ink); -webkit-text-stroke: 0; border-left: 12px solid var(--c); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); max-width: 80vw; animation: rivIn .28s cubic-bezier(.2, 1.300, .4, 1); }
+#riv > i { width: 62px; height: 62px; flex: none; border-radius: 50%; background: var(--c); color: var(--ink); display: grid; place-items: center; font-size: 32px; }
+#riv span { display: grid; gap: 3px; } #riv b { font-weight: 400; font-size: 38px; line-height: 1; color: var(--c); } #riv small { font-size: 15px; line-height: 1.250; color: #fff; }
+#riv.win > i { background: var(--red); position: relative; } #riv.win > i::after { content: ''; position: absolute; width: 66px; height: 7px; background: #fff; rotate: -45deg; }
+@keyframes rivIn { from { transform: translateX(-100%); } }
+.rvs { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin-bottom: 14px; }
+.rvs > div { display: flex; align-items: center; gap: 6px; padding: 5px 7px; font-size: 11px; border: 2px dashed #b8b8b8; color: #767676; } .rvs b { font-weight: 400; } .rvs .em { font-size: 14px; }
+.rvs > .g { border: 2px solid var(--ink); background: var(--c); color: var(--ink); text-decoration: line-through; }
+html.mob #duel { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 88px); grid-template-columns: auto 120px minmax(62px, auto); gap: 6px; padding: 4px 8px; } html.mob #duel b { font-size: 12px; } html.mob #duel span { font-size: 12px; }
+html.mob #duel:not([hidden]) ~ #pop { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 138px); }
+html.mob #riv { bottom: 24%; gap: 10px; padding: 8px 24px 8px 10px; max-width: 92vw; } html.mob #riv > i { width: 42px; height: 42px; font-size: 22px; } html.mob #riv b { font-size: 24px; } html.mob #riv small { font-size: 12px; } html.mob #riv.win > i::after { width: 44px; height: 5px; }
+@media (prefers-reduced-motion: reduce) { #riv { animation: none; } }
+@media (orientation: landscape) { html.mob #duel { top: max(10px, env(safe-area-inset-top, 0px)); } html.mob #duel:not([hidden]) ~ #pop { top: 62px; } }

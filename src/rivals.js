@@ -1,0 +1,229 @@
+// Drift Flip · Rivales con territorio (DISENO.md §20). Cada zona tiene el suyo, que patrulla su circuito. Darle de frente es la salida: cámara
+// lenta, su nombre y a correr hasta la bandera, sin menú ni cuenta atrás. Ganas y el territorio es tuyo. Con los 12, CERO espera en la barra infinita.
+// Van por recorridos grabados con la física real (src/rival-routes.js), así que no atraviesan paredes; aquí solo se decide a qué ritmo.
+import * as THREE from 'three';
+import { rig } from './rig.js';
+import { ROUTES } from './rival-routes.js';
+import { RIVAL, CERO, emblemSvg, drawEmblem } from './rivals-data.js';
+
+const KEY = 'driftflip.rivales', MINE = '#ff1f3d', TAU = Math.PI * 2;
+const SEE = 260, HIT = 3.5, GATE = 24;   // metros: a qué distancia existe el coche, a cuál os tocáis y cuánto te puedes separar del centro de cada paso
+const FAR = 135, FAR_T = 2.5;            // si te alejas tanto del siguiente paso, el duelo se anula
+const HUNT_BACK = 55, REVENGE = 240;     // el que viene a por ti sale a esta distancia por detrás; segundos entre revanchas
+const RING_GAP = 160, RING_T = 80;       // CERO: ventaja al salir y tiempo para alcanzarlo
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), dec = c => c === 126 ? 92 : c;
+
+// D: { group, makeCar, part, pieces(), groundH, railAt, ring, spawn, V, angDiff, sfx, pop, slow(x, y, z), traffic, healRails(), score(n), meter, stats, el: { hud, card }, guide(p | null), inside(x, z) → zona }
+export function createRivals(D) {
+  const won = (() => { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && typeof o === 'object' ? o : {}; } catch { return {}; } })();   // { zona: 1 (vencido) | 0 (visto), cero, n: duelos }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(won)); } catch {} };
+  const beaten = z => won[z] === 1, count = () => Object.keys(RIVAL).filter(beaten).length;
+
+  // ---------- recorrido de cada zona: puntos cada 2 m, largo acumulado, velocidad que admite cada curva y dónde está el centro de cada pieza ----------
+  function route(z) {
+    const [o, ends, str] = ROUTES[z], ps = D.pieces().filter(p => p.zone === z && p.idx >= 0).sort((a, b) => a.idx - b.idx), closed = ps.at(-1).next === ps[0], P = [[...o, 0]];
+    for (let i = 0, a = P[0]; i < str.length; i += 4) { a = [0, 1, 2].map(k => a[k] + dec(str.charCodeAt(i + k)) - 81).concat(+str[i + 3]); P.push(a); }
+    for (const p of P) for (let k = 0; k < 3; k++) p[k] /= 10;
+    if (closed) { const a = P.at(-1), b = P[0], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 2)); for (let k = 1; k <= n; k++) P.push([0, 1, 2].map(i => a[i] + (b[i] - a[i]) * k / n).concat(0)); }
+    const n = P.length, s = new Float32Array(n), v = new Float32Array(n); for (let i = 1; i < n; i++) s[i] = s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]);
+    const at = i => P[closed ? (i + n - 1) % (n - 1) : clamp(i, 0, n - 1)], W = 5;
+    for (let i = 0; i < n; i++) { const a = at(i - W), b = at(i), c = at(i + W), h = Math.abs(D.angDiff(Math.atan2(c[0] - b[0], c[2] - b[2]), Math.atan2(b[0] - a[0], b[2] - a[2]))), l = Math.hypot(c[0] - a[0], c[2] - a[2]) / 2 || 1; v[i] = clamp(Math.sqrt(52 / Math.max(.004, h / l)), 13, 60); }
+    for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * 22 * (s[i + 1] - s[i])));
+    const mid = ps.map((p, k) => { let b = 0, bd = 1e9; for (let i = k ? ends[k - 1] : 0; i <= ends[k]; i++) { const d = Math.hypot(P[i][0] - p.cx, P[i][2] - p.cz); if (d < bd) { bd = d; b = i; } } return s[b]; });
+    const T = { P, s, v, L: s[n - 1], closed, ps, mid }; T.n = lenOf(T);
+    // en los abiertos espera donde aún cabe un duelo entero, y siempre en el suelo: subido a una barra no se le puede dar de frente
+    const flat = i => { for (let k = -4; k <= 4; k++) { const p = P[clamp(i + k, 0, n - 1)]; if (p[3] || Math.abs(p[1] - P[i][1]) > .3) return false; } return true; };
+    const top = mid[Math.max(0, ps.length - 1 - T.n)]; T.hold = 0; for (let i = 0; i < n && s[i] <= top + 1; i++) if (flat(i)) T.hold = s[i];
+    return T;
+  }
+  // cuántos pasos tiene su duelo: los circuitos cortos se dan dos veces; los abiertos dejan sitio para llegar al final
+  const lenOf = R => R.closed ? (R.ps.length < 7 ? R.ps.length * 2 : R.ps.length) : R.ps.length < 8 ? R.ps.length - 1 : Math.min(R.ps.length - 2, 12);
+
+  const list = Object.entries(RIVAL).map(([z, def]) => { const T = route(z); return { z, def, T, n: T.n, s: Math.min(T.mid[0] * .5, T.closed ? 1e9 : T.hold), v: 0, off: 0, offV: 0, x: 0, y: 0, z_: 0, yaw: 0, pitch: 0, roll: 0, st: 0, mode: 'ronda', cd: 0, C: null, spin: 0, boost: 0, prev: null }; });
+  const byZone = Object.fromEntries(list.map(r => [r.z, r]));
+  const boss = { z: 'cero', def: CERO, mode: 'fuera', C: null, x: 0, y: 0, z_: 0, yaw: 0, pitch: 0, roll: 0, st: 2, t: 0, v: 20, cd: 0, prev: null };
+
+  function body(r) {   // su coche, la primera vez que hace falta
+    if (r.C) return; const C = r.C = D.makeCar(D.part, { persist: false, cfg: r.def.cfg }); C.car.userData.dyn = C.car.userData.noMini = true; C.car.visible = false; D.group.add(C.car); r.meshes = rig([C.car]);
+    r.sh = new THREE.Mesh(new THREE.PlaneGeometry(2.300, 4.700), new THREE.MeshBasicMaterial({ color: 0x0f0f1b, transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 })); r.sh.rotation.x = -Math.PI / 2; r.sh.userData.dyn = r.sh.userData.noMini = true; r.sh.visible = false; D.group.add(r.sh);
+  }
+  const show = (r, on) => { if (r.C) r.C.car.visible = r.sh.visible = on; r.on = on; };
+  const wrap = (T, s) => T.closed ? ((s % T.L) + T.L) % T.L : clamp(s, 0, T.L);
+  const idx = (T, s) => { let a = 0, b = T.s.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (T.s[m] <= s) a = m; else b = m; } return a; };
+  function place(r) {   // de la distancia recorrida a la postura
+    const T = r.T, s = wrap(T, r.s), i = idx(T, s), a = T.P[i], b = T.P[Math.min(i + 1, T.P.length - 1)], t = (s - T.s[i]) / (T.s[i + 1] - T.s[i] || 1);
+    const n = T.P.length, at = k => T.P[T.closed ? (k + n - 1) % (n - 1) : clamp(k, 0, n - 1)], p = at(i - 1), q = at(i + 2), dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1;
+    r.dx = dx / l; r.dz = dz / l; r.st = a[3]; const x0 = r.x, z0 = r.z_;
+    r.x = a[0] + (b[0] - a[0]) * t + r.dz * r.off; r.y = a[1] + (b[1] - a[1]) * t; r.z_ = a[2] + (b[2] - a[2]) * t - r.dx * r.off; r.vx = r.dx * r.v; r.vz = r.dz * r.v; r.moved = Math.hypot(r.x - x0, r.z_ - z0);
+    r.h = Math.atan2(r.dx, r.dz); r.slope = Math.atan2(q[1] - p[1], l); return T.v[i];
+  }
+  const lean = (r, dt, h, slope) => { const d = D.angDiff(h, r.yaw); r.yaw += d * Math.min(1, dt * 11); r.pitch += (-slope * (r.st === 1 ? .6 : 1) - r.pitch) * Math.min(1, dt * 10); };
+  const pose = r => [r.x, r.y, r.z_, r.yaw, r.pitch, r.roll];
+  const fxNear = (r, S) => r.on && Math.hypot(r.x - S.x, r.z_ - S.z) < 110;
+  function trail(r, S, dt) {   // humo en las curvas, chispas en las barras y su truco en los saltos
+    if (r.st === 1) { r.air = (r.air || 0) + dt; if (r.def.trick && r.air > .12 && !r.tr) r.tr = { t: 0, d: Math.random() < .5 ? 1 : -1 }; } else r.air = 0;
+    if (r.tr) { r.tr.t += dt / .7; if (r.tr.t >= 1) { r.tr = null; r.roll = 0; } else r.roll = r.tr.d * TAU * (1 - (1 - r.tr.t) ** 2.200); }
+    if (!fxNear(r, S) || r.v < 9) return; const sn = Math.sin(r.yaw), cs = Math.cos(r.yaw), V = D.V;
+    if (r.st === 2) { if (Math.random() < .8) D.spawn(Math.random() < .5 ? 0xffe070 : 0xffffff, V(r.x, r.y + .35, r.z_), V(-sn * 8 + rnd(-3, 3), rnd(1, 5), -cs * 8 + rnd(-3, 3)), .3, .13, { g: 22, basic: true }); }
+    else if (!r.st && (Math.abs(D.angDiff(r.h, r.yaw)) > .07 || r.boost > 0) && Math.random() < .6) for (const k of [1, -1]) D.spawn(r.def.smoke, V(r.x + k * .9 * cs - 1.800 * sn, r.y + .3, r.z_ - k * .9 * sn - 1.800 * cs), V(rnd(-1, 1), rnd(.5, 1.500), rnd(-1, 1)), rnd(.5, .8), rnd(.35, .6), { drag: 1.500, grow: true });
+  }
+
+  // ---------- rótulos ----------
+  const el = D.el; let cardT = 0;
+  function card(r, text, cls = '') { el.card.className = 'hud ' + cls; el.card.innerHTML = `<i>${emblemSvg(r.def.id)}</i><span><b>${r.def.name}</b><small>${text}</small></span>`; el.card.style.setProperty('--c', D.color(r.z)); el.card.hidden = true; void el.card.offsetWidth; el.card.hidden = false; cardT = 2.600; }
+  function hud(on, r) {
+    el.hud.hidden = !on; if (!on) return;
+    el.hud.style.setProperty('--c', D.color(r.z)); el.hud.innerHTML = `<b>${r.def.name}</b><div><i class="me"></i><i class="ri">${emblemSvg(r.def.id)}</i></div><span></span>`; hud.me = el.hud.querySelector('.me'); hud.ri = el.hud.querySelector('.ri'); hud.tx = el.hud.querySelector('span'); hud.k = '';
+  }
+  function hudSet(me, ri, gap, fmt) { const a = clamp(me, 0, 1), b = clamp(ri, 0, 1), txt = fmt || (gap > 0 ? '+' : gap < 0 ? '−' : '') + Math.abs(Math.round(gap)) + ' M', k = (a * 200 | 0) + '|' + (b * 200 | 0) + txt; if (k === hud.k) return; hud.k = k; hud.me.style.left = a * 100 + '%'; hud.ri.style.left = b * 100 + '%'; hud.tx.textContent = txt; hud.tx.className = gap >= 0 ? 'up' : ''; }
+
+  // meta y siguiente paso: columna de luz, visible desde lejos
+  const beamM = new THREE.MeshBasicMaterial({ color: 0xff1f3d, transparent: true, opacity: .3, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.200, 2.200, 70, 10, 1, true), beamM); beam.visible = false; beam.userData.dyn = beam.userData.noMini = true; D.group.add(beam);
+
+  // ---------- duelo ----------
+  let duel = null, hunt = null, last = null, clock = 0, lastDuel = 0, drove = 0; const crumbs = [];   // crumbs: por dónde has pasado (el que viene a por ti sigue tu rastro: así tampoco atraviesa nada)
+  const pieceOf = (T, s) => { let k = 0; const w = wrap(T, s); for (let i = 0; i < T.mid.length; i++) if (T.mid[i] <= w + 4) k = i; else break; return w < T.mid[0] - 4 && T.closed ? T.ps.length - 1 : k; };
+  function begin(r, S, from) {
+    const T = r.T, n = T.ps.length, k0 = pieceOf(T, r.s), steps = T.closed ? r.n : Math.min(r.n, n - 1 - k0), gates = [], ss = [];
+    if (steps < 3) return false;
+    for (let i = 1; i <= steps; i++) { const k = (k0 + i) % n; gates.push(T.ps[k]); let s = T.mid[k]; while (T.closed && s <= (ss.at(-1) ?? r.s)) s += T.L; ss.push(s); }
+    r.mode = 'duelo'; r.v = 14; r.boost = 0; duel = { r, gates, ss, s0: r.s, g: 0, t: 0, far: 0, me: r.s, spin: .75, h: r.h }; hunt = null; lastDuel = clock;
+    won.n = (won.n || 0) + 1; if (won[r.z] === undefined) won[r.z] = 0; save(); D.meter.once('duelo-empieza');
+    D.healRails(); D.slow((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2); D.sfx('crash', .8); D.sfx('claxon', r.def.cfg.claxon);
+    for (let i = 0; i < 34; i++) D.spawn([0xffffff, 0xffe070, r.def.smoke][i % 3], D.V((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2), D.V(rnd(-10, 10), rnd(2, 11), rnd(-10, 10)), .6, rnd(.12, .24), { g: 25, basic: true });
+    card(r, from === 'revancha' ? r.def.say[3] : r.def.say[0], 'in'); hud(true, r); return true;
+  }
+  function end(how) {   // how: gana, pierde o null (anulado)
+    const { r } = duel; duel = null; last = how || 'anulado'; hud(false); beam.visible = false; D.guide(null); r.mode = 'ronda'; r.cd = 5; r.s = wrap(r.T, r.s); lastDuel = clock; r.offV = 0;
+    if (!how) { D.pop('DUELO ANULADO', '#fff'); return; }
+    const first = how === 'gana' && !beaten(r.z);
+    if (how === 'gana') {
+      won[r.z] = 1; save(); D.score(first ? 5000 : 2000); D.stats.add('duelos'); D.sfx('bank', 5000, true); D.meter.once('duelo-gana'); D.slow(r.x, r.y, r.z_, true); card(r, r.def.say[2], 'win');
+      D.pop(first ? '¡TERRITORIO TUYO! ' + count() + '/12' : '¡REVANCHA GANADA!', MINE); D.changed(r.z);
+      if (first && count() === 12) setTimeout(() => { D.pop('ALGUIEN TE ESPERA EN LA BARRA INFINITA', '#f2c230'); D.sfx('sky'); D.meter.once('ciudad-completa'); }, 3200);
+    } else { D.sfx('lose'); D.meter.once('duelo-pierde'); card(r, r.def.say[1], 'lose'); D.sfx('claxon', r.def.cfg.claxon); }
+  }
+  // tu avance en metros de su recorrido: el último paso hecho más lo que llevas hacia el siguiente
+  function myWay(S) { const d = duel, a = d.g ? d.ss[d.g - 1] : d.s0, b = d.ss[d.g], p = d.gates[d.g]; return clamp(b - Math.hypot(S.x - p.cx, S.z - p.cz), a, b); }
+
+  function duelStep(dt, S) {
+    const d = duel, r = d.r, p = d.gates[d.g]; d.t += dt;
+    if (d.spin > 0) {   // tras el golpe, medio trompo: quedas mirando al recorrido y ya rodando
+      d.spin -= dt; if (S.grounded && !S.grind && !S.wall) { const k = Math.min(1, dt * 7), sp = 15; S.yaw += D.angDiff(d.h, S.yaw) * k; S.vx += (Math.sin(d.h) * sp - S.vx) * k; S.vz += (Math.cos(d.h) * sp - S.vz) * k; S.w = 0; }
+    }
+    const dist = Math.hypot(S.x - p.cx, S.z - p.cz);
+    if (dist < GATE) { d.g++; if (d.g === d.gates.length) return end('gana'); D.sfx('turboReady', 1); }
+    d.me = myWay(S); const gap = r.s - d.me; d.far = dist > FAR ? d.far + dt : 0; if (d.far > FAR_T) return end(null);
+    if (r.s >= d.ss.at(-1)) return end('pierde');
+    // ritmo: el suyo, algo más si va detrás y algo menos si se escapa, para que siempre haya carrera
+    const lim = place(r), burst = r.def.burst && d.t % 7 < 1.600 && d.t > 3; r.boost = burst ? .2 : Math.max(0, r.boost - dt);
+    const want = Math.min(lim, (r.def.v + (burst ? 6 : 0)) * (1 + clamp(-gap / 160, -.32, .28))) * (d.t < 1.200 ? .6 : 1);
+    r.v += clamp(want - r.v, -24 * dt, 13 * dt); r.s += r.v * dt;
+    if (r.def.push && !r.st && Math.hypot(S.x - r.x, S.z - r.z_) < 9) { const la = (S.x - r.x) * r.dz - (S.z - r.z_) * r.dx; r.offV += Math.sign(la) * 9 * dt; }   // se te echa encima
+    const ng = d.gates[d.g], tot = d.ss.at(-1) - d.s0; beam.visible = true; beam.position.set(ng.cx, 35, ng.cz); beamM.color.setHex(d.g === d.gates.length - 1 ? 0xf2c230 : 0xff1f3d); beamM.opacity = .2 + .08 * Math.sin(clock * 6);
+    D.guide(Math.hypot(S.x - ng.cx, S.z - ng.cz) > 20 ? ng : null); hudSet((d.me - d.s0) / tot, (r.s - d.s0) / tot, d.me - r.s);
+  }
+
+  // ---------- el que viene a por ti: CHISPA la primera vez y, de vez en cuando, uno ya vencido que quiere la revancha ----------
+  function crumb(S) {
+    const a = crumbs.at(-1), d = a ? Math.hypot(S.x - a[0], S.y - a[1], S.z - a[2]) : 9; if (d > 12) { crumbs.length = 0; if (hunt) giveUp(); }
+    if (d > 1.500) { crumbs.push([S.x, S.y, S.z]); if (crumbs.length > 160) { crumbs.shift(); if (hunt) hunt.i--; } }
+  }
+  const giveUp = () => { const r = hunt.r; hunt = null; r.mode = 'ronda'; r.cd = 4; if (!won.n) lastDuel = clock - REVENGE + 20; };
+  function maybeHunt(S, z) {
+    const r = byZone[z]; if (!r || r.cd > 0 || !S.grounded || S.grind || S.wall || Math.hypot(S.vx, S.vz) < 8) return;
+    const first = !won.n; if (first ? drove < 12 || (z !== 'parque' && drove < 60) : !beaten(z) || clock - lastDuel < REVENGE) return;
+    const T = r.T, near = nearS(T, S); if (near.d > 26 || (!T.closed && T.ps.length - 1 - pieceOf(T, near.s) < 4)) return;
+    let i = crumbs.length - 1, l = 0; while (i > 0 && l < HUNT_BACK) { l += Math.hypot(crumbs[i][0] - crumbs[i - 1][0], crumbs[i][2] - crumbs[i - 1][2]); i--; }
+    if (l < HUNT_BACK) return; body(r); hunt = { r, i, f: 0, t: 0, first }; r.mode = 'caza'; r.v = Math.hypot(S.vx, S.vz) + 6; r.off = 0; r.prev = null;
+    [r.x, r.y, r.z_] = crumbs[i]; const b = crumbs[i + 1]; r.yaw = r.h = Math.atan2(b[0] - r.x, b[2] - r.z_); r.pitch = r.roll = 0; r.tr = null; show(r, true); D.sfx('claxon', r.def.cfg.claxon); D.pop(r.def.name + ' VIENE A POR TI', D.color(z));
+  }
+  const nearS = (T, S) => { let b = 0, bd = 1e9; for (let i = 0; i < T.P.length; i++) { const p = T.P[i], d = Math.hypot(p[0] - S.x, p[2] - S.z) + Math.abs(p[1] - S.y); if (d < bd) { bd = d; b = i; } } return { s: T.s[b], d: bd }; };
+  function huntStep(dt, S) {
+    const h = hunt, r = h.r; h.t += dt; if (h.t > 22) return giveUp();
+    const d = Math.hypot(S.x - r.x, S.z - r.z_), sp = Math.hypot(S.vx, S.vz); r.v += clamp(clamp(sp + 5 + d * .15, 14, 46) - r.v, -30 * dt, 22 * dt); let m = r.v * dt;
+    while (m > 0 && h.i < crumbs.length - 1) { const a = crumbs[h.i], b = crumbs[h.i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || .01, left = l * (1 - h.f); if (m < left) { h.f += m / l; m = 0; } else { m -= left; h.i++; h.f = 0; } }
+    const a = crumbs[h.i], b = crumbs[Math.min(h.i + 1, crumbs.length - 1)], c = crumbs[Math.min(h.i + 3, crumbs.length - 1)]; if (!a) return giveUp();
+    r.x = a[0] + (b[0] - a[0]) * h.f; r.y = a[1] + (b[1] - a[1]) * h.f; r.z_ = a[2] + (b[2] - a[2]) * h.f; r.st = r.y > D.groundH(r.x, r.z_, r.y + .5) + .5 ? 1 : 0;
+    const dx = c[0] - r.x, dz = c[2] - r.z_, l = Math.hypot(dx, dz); if (l > .5) { r.h = Math.atan2(dx, dz); r.dx = dx / l; r.dz = dz / l; } r.vx = Math.sin(r.h) * r.v; r.vz = Math.cos(r.h) * r.v; r.slope = l > .5 ? Math.atan2(c[1] - r.y, l) : 0; r.boost = .2;
+    if (d < 4.300 && Math.abs(S.y - r.y) < 1.800 && S.grounded && !S.grind && !S.wall) {   // te da por detrás: empieza el duelo en el punto del circuito donde estés
+      const q = nearS(r.T, S), was = h.first ? 'primera' : 'revancha'; if (q.d > 30) return giveUp();
+      r.s = q.s; place(r); r.x = S.x - Math.sin(S.yaw) * 4; r.z_ = S.z - Math.cos(S.yaw) * 4; if (!begin(r, S, was)) giveUp();
+    }
+  }
+
+  // ---------- CERO: el último, en la barra infinita. No se le gana una carrera: se le alcanza ----------
+  let ringRun = null, ringCd = 0;
+  function bossStep(dt, S) {
+    const ready = count() === 12, on = ready && Math.hypot(S.x, S.z) < 420; if (!on && !ringRun) { if (boss.on) show(boss, false); return; }
+    body(boss); if (!boss.on) { boss.prev = null; show(boss, true); }
+    const ring = D.ring, G = S.grind?.r === ring ? S.grind : null; ringCd = Math.max(0, ringCd - dt);
+    if (!ringRun && G && ringCd <= 0 && !duel) {
+      ringRun = { t: 0, off: 0, dir: G.dir, v: Math.max(24, G.spd) }; boss.t = G.t + G.dir * RING_GAP; boss.prev = null; card(boss, CERO.say[beaten('cero') ? 3 : 0], 'in'); hud(true, boss); D.sfx('claxon', CERO.cfg.claxon); D.pop('CADA TRUCO SOBRE LA BARRA TE ACERCA', '#fff');
+    }
+    let dir = 1; boss.v = 20;
+    if (ringRun) {
+      const q = ringRun; dir = q.dir; q.t += dt; q.v = Math.min(76, q.v + 3.900 * dt); boss.v = q.v; q.off = G && G.dir === q.dir ? 0 : q.off + dt;
+      const gap = G ? ((((boss.t - G.t) * dir) % ring.len) + ring.len) % ring.len : q.gap ?? RING_GAP; q.gap = gap;
+      hudSet(1 - Math.min(1, gap / (RING_GAP * 1.500)), 1, -gap, Math.ceil(RING_T - q.t) + ' S · ' + Math.round(gap) + ' M');
+      const touch = Math.hypot(S.x - boss.x, S.z - boss.z_) < 5 && Math.abs(S.y - boss.y) < 4 && q.t > 1;
+      if (touch) { ringRun = null; ringCd = 12; hud(false); const first = won.cero !== 1; won.cero = 1; save(); D.score(first ? 25000 : 8000); D.stats.add('duelos'); D.slow(boss.x, boss.y, boss.z_); D.sfx('bank', 9000, true); card(boss, CERO.say[2], 'win'); D.pop(first ? '¡LA CIUDAD ES TUYA!' : '¡CERO, ALCANZADO!', MINE); D.changed('cero'); }
+      else if (q.off > 3.500 || q.t > RING_T) { ringRun = null; ringCd = 4; hud(false); card(boss, CERO.say[1], 'lose'); D.sfx('lose'); }
+    }
+    boss.t += dir * boss.v * dt; const p = D.railAt(ring, boss.t); boss.x = p.x; boss.y = p.h - .25; boss.z_ = p.z; boss.h = Math.atan2(p.dx * dir, p.dz * dir); lean(boss, dt, boss.h, Math.atan(p.dh * dir)); trail(boss, S, dt);
+  }
+
+  // ---------- cada paso de la simulación (60 por segundo) ----------
+  function step(dt, S) {
+    clock += dt; crumb(S); const sp = Math.hypot(S.vx, S.vz); if (sp > 5) { drove += dt; D.meter.drive(dt); }
+    for (const r of list) { r.prev = r.on || r === duel?.r ? pose(r) : null; r.cd = Math.max(0, r.cd - dt); } boss.prev = boss.on ? pose(boss) : null;
+    if (!duel && !hunt && !ringRun) maybeHunt(S, D.inside(S.x, S.z));
+    if (hunt) huntStep(dt, S);
+    for (const r of list) {
+      if (r === hunt?.r) { r.moved = 1; }
+      else if (r === duel?.r) duelStep(dt, S);
+      else {   // de ronda por su circuito, tranquilo. En los abiertos vuelve al principio cuando no lo ves
+        const lim = place(r), stop = !r.T.closed && r.s >= r.T.hold - 3; r.v += clamp((stop ? 0 : Math.min(lim, 12)) - r.v, -14 * dt, 8 * dt); r.s += r.v * dt; if (r.T.closed) r.s = wrap(r.T, r.s);
+        if (stop && Math.hypot(S.x - r.x, S.z - r.z_) > 120) { r.s = Math.min(r.T.mid[0] * .5, r.T.hold); r.prev = null; place(r); r.yaw = r.h; }
+      }
+      const near = Math.hypot(r.x - S.x, r.z_ - S.z) < SEE; if (near !== !!r.on) { if (near) { body(r); r.yaw = r.h; r.prev = null; } show(r, near); }
+      if (!near) continue;
+      r.off = clamp(r.off + r.offV * dt, -2.400, 2.400); r.offV += (-9 * r.off - 5 * r.offV) * dt; if (r.st) r.off *= Math.exp(-6 * dt);
+      lean(r, dt, r.h, r.slope); trail(r, S, dt);
+      for (const c of D.traffic.cars) if (!c.fly && r.v > 6 && r.y < 2.500 && Math.hypot(c.box.x - r.x, c.box.z - r.z_) < 3.600 && D.traffic.smash(c, r) && fxNear(r, S)) D.sfx('smash', 'metal', r.x, .8, r.z_, 1.200);   // el tráfico no le frena: lo aparta
+      touch(r, S);
+    }
+    bossStep(dt, S); if (cardT > 0 && (cardT -= dt) <= 0) el.card.hidden = true;
+  }
+  function touch(r, S) {
+    const dx = r.x - S.x, dz = r.z_ - S.z, d = Math.hypot(dx, dz); if (d > HIT || Math.abs(r.y - S.y) > 1.700 || S.grind || S.wall || S.mag || r === hunt?.r) return;
+    const sp = Math.hypot(S.vx, S.vz), nx = d > .01 ? dx / d : 1, nz = d > .01 ? dz / d : 0, ahead = sp > 7 && (S.vx * nx + S.vz * nz) / sp > .6;
+    if (!duel && !hunt && !ringRun && ahead && r.cd <= 0 && begin(r, S)) return;   // de frente: ese es el reto
+    const vn = (S.vx - r.vx) * nx + (S.vz - r.vz) * nz; S.x -= nx * (HIT - d) * .8; S.z -= nz * (HIT - d) * .8; if (vn < 1) return;
+    const J = Math.min(vn, 14) * (r.def.shove || 1); S.vx -= nx * J * .7; S.vz -= nz * J * .7; if (!r.st) r.offV += (nx * r.dz - nz * r.dx) * vn * .8 / (r.def.shove || 1);
+    if (vn > 4 && !(r.hitT > clock)) { r.hitT = clock + .4; D.sfx('crash', clamp(vn / 16, .3, .9)); S.trauma = Math.min(1, S.trauma + vn / 30); }
+  }
+  function draw(a) {   // entre dos pasos: igual de suave que tu coche, a cualquier refresco de pantalla
+    for (const r of [...list, boss]) {
+      if (!r.C) continue; r.C.car.visible = r.sh.visible = !!r.on; if (!r.on) continue; const p = r.prev || pose(r), m = (u, v) => u + (v - u) * a, C = r.C, x = m(p[0], r.x), y = m(p[1], r.y), z = m(p[2], r.z_);
+      put(r, x, y, z, p[3] + D.angDiff(r.yaw, p[3]) * a, m(p[4], r.pitch), r.roll);
+      for (const w of C.wheels) { w.sp.rotation.x += r.v / 60 / .36; if (w.front) w.piv.rotation.y = clamp(D.angDiff(r.h, r.yaw) * 2, -.5, .5); }
+    }
+  }
+  function put(r, x, y, z, yaw, pitch, roll) {
+    const C = r.C; C.car.position.set(x, y, z); C.car.rotation.y = yaw; C.tilt.rotation.set(pitch, 0, roll);
+    const g = D.groundH(x, z, y + 1), k = clamp(1 - (y - g) / 12, .3, 1); r.sh.position.set(x, g + .06, z); r.sh.rotation.z = yaw; r.sh.material.opacity = .3 * k;
+  }
+  // repetición: dónde estaba cada uno (src/modes.js)
+  const snap = () => [...list, boss].filter(r => r.on && r.C).map(r => [r.z, ...pose(r)]);
+  const replay = A => { for (const r of [...list, boss]) { if (!r.C) continue; const q = A?.find(e => e[0] === r.z); r.C.car.visible = r.sh.visible = !!q; if (q) put(r, ...q.slice(1)); } };
+  return {
+    step, draw, snap, replay, drawEmblem, emblemSvg, list, boss, mine: MINE,
+    cancel() { if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); } crumbs.length = 0; el.card.hidden = true; cardT = 0; },
+    get duel() { return duel; }, get hunt() { return hunt; }, get ring() { return ringRun; }, get last() { return last; }, get busy() { return !!(duel || ringRun); },
+    beaten, count, def: z => RIVAL[z], cero: CERO, get ceroDone() { return won.cero === 1; }, get won() { return won; },
+    near: L => list.filter(r => r.on && Math.hypot(r.x - L.x, r.z_ - L.z) < 140).map(r => ({ id: 'riv:' + r.z, x: r.x, y: r.y, z: r.z_, v: r.v, tow: false })),
+    marks: () => [...list, boss].filter(r => r.on).map(r => ({ x: r.x, z: r.z_, id: r.def.id, zone: r.z, won: beaten(r.z) || (r === boss && won.cero === 1), hot: r === duel?.r || r === hunt?.r })),
+  };
+}

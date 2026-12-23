@@ -42,6 +42,8 @@ import { createMinimap } from './minimap.js';
 import { createCityFx } from './city-fx.js';
 import { createRain } from './rain.js';
 import { createMenu } from './menu.js';
+import { createRivals } from './rivals.js';
+import { createMeter } from './medir.js';
 import { createStats } from './stats.js';
 import { createCityHorizon } from './city-horizon.js';
 import { createCityVistas } from './city-vistas.js';
@@ -1070,7 +1072,8 @@ function megaThru(o) {
   const key = o.rail || o.surf; if (simT - (key._mt || -9) < .4) { return true; } key._mt = simT;
   S.vx *= .965; S.vz *= .965; S.trauma = Math.min(1, S.trauma + .15);
   for (let i = 0; i < 16; i++) spawn(i % 2 ? 0xffe070 : 0xffffff, V(o.x, o.y, o.z), V(S.vx * .3 + rnd(-7, 7), rnd(2, 8), S.vz * .3 + rnd(-7, 7)), rnd(.25, .5), rnd(.08, .16), { basic: true, g: 22 });
-  if (o.rail) {   // la barra se parte: desaparece el tramo golpeado (unos 5 m) y sus trozos salen volando; vuelve a los 10 s
+  if (o.rail && RIV?.busy) AU.sfx('smash', 'spark', o.x, o.y, o.z);   // en un duelo las barras aguantan: nadie te quita el camino
+  else if (o.rail) {   // la barra se parte: desaparece el tramo golpeado (unos 5 m) y sus trozos salen volando; vuelve a los 10 s
     AU.sfx('smash', 'spark', o.x, o.y, o.z); AU.sfx('smash', 'metal', o.x, o.y, o.z, 1); dxAdd(25000, 30);
     const r = o.rail; if (r.visSet && !r.closed) {
       const a = Math.max(0, o.s - 2.6), b = Math.min(r.len, o.s + 2.6), parts = railShow(r, a, b, false);
@@ -1363,7 +1366,7 @@ function grabRail(r, t, q, axle, yb) {
     AU.sfx('grindOn', railMat(r), axle);
   }
 }
-function finishTrick() { const T = S.trick.T; S.trick.done = true; confetti(24); const p = addCombo(T.name, T.pts); showTrick(T.name + (p < T.pts ? ' ↓' : ''), p); S.sinceDone = 0; AU.sfx('trickDone', S.combo.mult); }
+function finishTrick() { const T = S.trick.T; S.trick.done = true; confetti(24); const p = addCombo(T.name, T.pts); showTrick(T.name + (p < T.pts ? ' ↓' : ''), p); S.sinceDone = 0; AU.sfx('trickDone', S.combo.mult); if (mine()) METER.once('primer-truco'); }
 // ---- manual: S+W en el suelo, el coche va a dos ruedas y mantiene vivo el combo ----
 function manualStart() { S.manual = { t: 0, bal: rnd(-.15, .15), balV: rnd(-.5, .5) }; showTrick('MANUAL', addCombo('MANUAL', 120)); AU.sfx('manual'); }
 function manualStep(dt, thr, brk, hb, vf, sIn) {
@@ -1571,7 +1574,7 @@ function step(dt) {
   const sIn = JOY.on ? -JOY.x : ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0);   // móvil: giro analógico del joystick táctil
   S.sSm += (sIn - S.sSm) * Math.min(1, dt * (sIn ? 7 : 10));
   if (RACE.on && (pressed.KeyP || pressed.KeyO)) { const p = pressed.KeyP; pressed.KeyP = pressed.KeyO = false; raceRespawn(p); return; }
-  if (pressed.KeyP) { pressed.KeyP = false; reset(); N.cur = N.run = N.guide = N.last = null; return; }
+  if (pressed.KeyP) { pressed.KeyP = false; RIV?.cancel(); reset(); N.cur = N.run = N.guide = N.last = null; return; }
   if (pressed.KeyO) { pressed.KeyO = false; restartPiece(); return; }
   if (S.grounded || S.wall) S.skipRail = null;
   if (pressed.Space && S.grounded && !S.grind && !S.lip) AU.sfx('hand');
@@ -2235,6 +2238,7 @@ if (!(ZREC.v >= 2)) delete ZREC.terminal;
 if (ZREC.v !== 3) { delete ZREC.hangares; delete ZREC.carga; ZREC.v = 3; }   // circuitos nuevos: su récord empieza de cero
 const fmtT = t => t == null ? '—' : Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
 const N = { cur: null, vis: false, last: null, run: null, guide: null };
+let RIV = null; const METER = createMeter();   // rivales con territorio (src/rivals.js): se montan cuando ya existe todo el mapa · medición mínima (src/medir.js)
 // pórtico de salida en la primera pieza de cada zona: sin colisión (no estorba), con cartel del récord
 const PORT = {};
 function drawSign(z) {
@@ -2320,7 +2324,7 @@ function drawMini() {
   x.lineCap = x.lineJoin = 'round';
   // territorios: su frontera en el color de cada zona (src/menu.js, los mismos que el mapa del TAB)
   const TZ = MENU.territories(), FAR = R0 * 1.5 + CELL;
-  for (const w of [6, 3]) for (const z in TZ) { let any = false; x.beginPath(); for (const [i, j, k, l] of TZ[z].e) { if (Math.abs((i + k) / 2 * CELL - S.x) > FAR || Math.abs((j + l) / 2 * CELL - S.z) > FAR) continue; any = true; x.moveTo(...P(i * CELL, j * CELL)); x.lineTo(...P(k * CELL, l * CELL)); } if (any) { x.strokeStyle = w > 3 ? INK : ZCOL[z]; x.lineWidth = w; x.stroke(); } }
+  for (const w of [6, 3]) for (const z in TZ) { let any = false; x.beginPath(); for (const [i, j, k, l] of TZ[z].e) { if (Math.abs((i + k) / 2 * CELL - S.x) > FAR || Math.abs((j + l) / 2 * CELL - S.z) > FAR) continue; any = true; x.moveTo(...P(i * CELL, j * CELL)); x.lineTo(...P(k * CELL, l * CELL)); } if (any) { x.strokeStyle = w > 3 ? INK : RIV?.beaten(z) ? RIV.mine : ZCOL[z]; x.lineWidth = w; x.stroke(); } }
   // pieza siguiente: sus barras en rojo y su contorno
   if (nxt) {
     x.strokeStyle = RED; x.lineWidth = 2.6;
@@ -2330,6 +2334,10 @@ function drawMini() {
   const OUT = '#fff';
   for (const L of EX.letters) if (!L.W.got.has(L.i) && !L.off) { const [a, b] = P(L.x, L.z); if (inV(a, b, 4)) { x.fillStyle = L.W.css; x.fillRect(a - 3, b - 3, 6, 6); x.strokeStyle = OUT; x.lineWidth = 1.5; x.strokeRect(a - 3, b - 3, 6, 6); } }
   for (const [X, Z, c] of [...LOC.markers(), AIR.J.marker(), AIR.H.marker(), ...AIR.Q.markers(), ...AIR.C.markers(), ...AIR.X.markers()]) { const [a, b] = P(X, Z); if (inV(a, b)) { x.beginPath(); x.arc(a, b, 4, 0, TAU); x.fillStyle = c; x.fill(); x.strokeStyle = OUT; x.lineWidth = 1.5; x.stroke(); } }
+  if (RIV) for (const m of RIV.marks()) {   // rivales: su emblema; el de tu duelo se queda en el borde aunque salga del mapa
+    let [a, b] = P(m.x, m.z); if (m.hot) { a = clamp(a, 12, MMS - 12); b = clamp(b, 12, MMS - 12); } else if (!inV(a, b)) continue;
+    RIV.drawEmblem(x, m.id, a, b, m.hot ? 10 : 8, m.zone === 'cero' ? '#fff' : ZCOL[m.zone], m.won && !m.hot);
+  }
   x.beginPath(); x.moveTo(o, o - 8); x.lineTo(o + 5.5, o + 5); x.lineTo(o, o + 2); x.lineTo(o - 5.5, o + 5); x.closePath();
   x.fillStyle = '#fff'; x.fill(); x.strokeStyle = INK; x.lineWidth = 2; x.stroke();
   const z = cur ? cur.zone : areaOf(S.x, S.z);
@@ -2340,7 +2348,7 @@ function drawMini() {
 // menú del TAB (src/menu.js): mapa de territorios, circuitos, garaje, trofeos y piloto; se monta más abajo, cuando existe todo lo que enseña
 const mapEl = $('map');
 const ZKEY = '1234567890HM';   // tecla de cada zona en el mapa
-function goZone(z) { placeAt(ZFIRST[z].entry); S.combo = null; N.cur = N.run = N.guide = null; MENU.toggle(false); zoneMsg(ZNAME[z]); }
+function goZone(z) { RIV.cancel(); placeAt(ZFIRST[z].entry); S.combo = null; N.cur = N.run = N.guide = null; MENU.toggle(false); zoneMsg(ZNAME[z]); }
 
 // ---------- CIRCUITOS DEL MUNDO (src/circuits.js + src/race.js): carrera de 3 vueltas contra 9 rivales, cada circuito en su escena ----------
 const LAPS = 3;
@@ -2385,7 +2393,7 @@ function loadDeco(def, R) {
   }).catch(e => console.error('decorado ' + def.id, e));
 }
 function enterRace(id, cls = null) {
-  MEGA?.restoreAll(); railRestoreAll();
+  MEGA?.restoreAll(); railRestoreAll(); RIV?.cancel();
   if (RACE.on && RACE.id !== id) exitRace(true);
   buildRaceOnce(id);
   if (cls && CAR.cfg.clase !== cls) { rememberCar(); CAR.load(CLSCAR[cls] || { clase: cls, ...CLASES[cls].base }); carChanged(); }   // copa: con tu coche de esa clase
@@ -2757,7 +2765,7 @@ function closeMenus() { garageEl.close(); mapEl.hidden = true; for (const k in p
 const setWorld = id => { MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {} };
 const ALBUM = createAlbum();
 const MENU = createMenu({
-  album: ALBUM,
+  album: ALBUM, riv: () => RIV,
   el: mapEl, sfx: n => AU.sfx('ui', n), fmt, fmtT, t, inRace: () => RACE.on, stats: STATS, best: BEST, classes: CLASES, medals: MEDAL,
   canOpen: () => running && !SEL.on && !PHOTO?.ph && garageEl.hidden && !GR.on && setEl.hidden && !isRP() && !CREATOR?.paused,
   onOpen: () => { STATS.score(score, mine()); for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; },
@@ -3178,7 +3186,11 @@ skinAll(cityWorld, [airGroup, car]);   // textura de la ciudad en lo que no son 
 // lo quieto no recalcula su matriz en cada fotograma
 cityWorld.updateMatrixWorld(true); for (const o of cityWorld.children) if (!o.userData.dyn) o.traverse(q => { if (!q.userData.dyn) q.matrixAutoUpdate = false; });
 
-const MODES = createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini });
+RIV = createRivals({ group: cityWorld, makeCar, part, pieces: () => PIECES, groundH, railAt, ring: RING, spawn, V, angDiff, sfx: (...a) => AU.sfx(...a), pop, traffic: TRAFFIC, healRails: railRestoreAll, meter: METER, stats: STATS,
+  slow: (x, y, z, soft) => { if (soft) MSLOW.t = Math.max(MSLOW.t, .35); else bigHit(x, y, z, 1); }, score: n => { score += n; }, color: z => z === 'cero' ? '#fff' : ZCOL[z], inside: (x, z) => pieceAt(x, z)?.zone,
+  el: { hud: $('duel'), card: $('riv') }, changed: () => {},
+  guide: p => { if (!p) { if (N.guide?.riv) N.guide = null; } else if (N.guide?.riv === p) { N.guide.off = N.guide.t = 0; N.guide.dead = false; } else N.guide = { riv: p, to: { ...p, entry: { x: p.cx, z: p.cz } }, a: 0, off: 0, t: 0, dead: false }; } });
+const MODES = createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini, RIV: () => RIV });
 MEGA = createMega({ scene, BOX, grad, HULL, boxes, GB, D: DEB, getStat: z => MODES.active().stat?.(z),
   onBrk: R => { const md = MODES.active(), BK = md.hasBreakables && md.brk; if (!BK) return; for (const o of bkGrid(BK).range(R[0] - 1, R[2] - 1, R[3] + 1, R[5] + 1, [])) if (!o.broken && o.h > R[1] && o.x + o.r > R[0] && o.x - o.r < R[3] && o.z + o.r > R[2] && o.z - o.r < R[5]) brkSmash(BK, o); } });
 
@@ -3417,6 +3429,7 @@ SEL.onOptKey = e => {   // dentro del sitio: ←→ ↑↓ recorren gran premio 
 selEl.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
   const n = SELI.length; if (SEL.opt && (a === 'prev' || a === 'next')) { const m = optBox.children.length; optHl((optSel + (a === 'prev' ? m - 1 : 1)) % m); } else if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') { b.blur(); if (SEL.opt) optGo(optSel); else SEL.enter(); } else if (a === 'back') SEL_BACK(); });
 function openSel(back = false) {
+  RIV?.cancel();
   running = false; mapEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
   selEl.hidden = false; requestAnimationFrame(fitSel); selEl.classList.toggle('back', back); selFl.classList.remove('go'); document.body.classList.add('sel'); start.hidden = true;
   scene.fog.near = 420; scene.fog.far = 1500; SEL.open(MAP_ID, { back }); AU.sfx('ui', 'open');
@@ -3511,13 +3524,13 @@ function frame(now) {
         const sd = raceSlow(FIXED_DT), endK = RACE.done && takeOver();
         step(sd); REPLAY.record(sd); STATS.score(score, mine()); if (mine()) { const v = Math.hypot(S.vx, S.vz); STATS.drive(v, sd); STATS.max('kmh', Math.round(v * 3.6)); }
         if (endK) giveBack(endK);
-        if (RACE.on) raceStep(sd, FIXED_DT); else nav(sd);
+        if (RACE.on) raceStep(sd, FIXED_DT); else { RIV.step(sd, S); nav(sd); }
         if (teleported) { teleported = false; syncPrevPose(); break; }
         snapCurPose();
         physAcc -= FIXED_DT;
         if (hitstop > 0) { physAcc = 0; break; }
       }
-      interpPose(physAcc / FIXED_DT);
+      interpPose(physAcc / FIXED_DT); if (!RACE.on) RIV.draw(clamp(physAcc / FIXED_DT, 0, 1));
       if (RACE.done) RCAM.step(RACE.slow > 0 ? dt * .6 : dt);
     }
     if (!rp && !IS_TOUCH) { miniT -= dt; if (miniT <= 0) { miniT = .033; md.drawMini(); } }
@@ -3548,7 +3561,7 @@ let shown = 0; last = performance.now();
 requestAnimationFrame(frame);
 import('./touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { get RIV() { return RIV; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {
@@ -3573,6 +3586,9 @@ if (/[?&]autotest/.test(location.search)) { closeSel(); selFirst = false; runnin
   });
   else if (/autotest=circuitos/.test(location.search)) import('./circuit-test.js').then(m => {   // circuitos de zona enteros
     const CT = m.createCircuitTest({ K, getS: () => S, step: dt => { step(dt); teleported = false; }, clearHitstop: () => { hitstop = 0; }, placeAt, NAV, reindex, boxes, surfs, rails }); CT.begin(); ATS.frame = CT.frame; ATS.run = true;
+  });
+  else if (/autotest=duelos/.test(location.search)) import('./duel-test.js').then(m => {   // duelos con los rivales de la ciudad
+    const DT2 = m.createDuelTest({ K, getS: () => S, step: dt => { step(dt); nav(dt); teleported = false; }, clearHitstop: () => { hitstop = 0; }, placeAt, RIV, reindex, boxes, surfs, rails, ring: RING, railAt }); DT2.begin(); ATS.frame = DT2.frame; ATS.run = true;
   });
   else ATS.begin();
 }

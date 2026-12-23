@@ -2,7 +2,7 @@
 // Centraliza las diferencias por modo en un único contrato en lugar de repartir condicionales RACE.on por todo el motor.
 import { LINK_Z0 as NORTH } from './city.js';
 
-export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini }) {
+export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini, RIV }) {
   let signs = null;
   const registry = {
     ciudad: {
@@ -27,7 +27,7 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, a
         for (const B of BENDS) a.push(B.e);
         for (const p of EX.pops) a.push(p.k);
         for (const c of TRAFFIC.cars) a.push(c.g.position.x, c.g.position.z, c.g.rotation.y);
-        LOC.snap(a);
+        LOC.snap(a); a.riv = RIV().snap();   // rivales (src/rivals.js)
         return a;
       },
       applyWorld(w) {
@@ -39,7 +39,7 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, a
         for (const B of BENDS) B.set(smooth(w[i++]));
         for (const p of EX.pops) p.g.scale.y = w[i++];
         for (const c of TRAFFIC.cars) { c.g.position.set(w[i], 0, w[i + 1]); c.g.rotation.y = w[i + 2]; i += 3; }
-        LOC.show(w, i);
+        LOC.show(w, i); RIV().replay(w.riv);
       },
       updateWorld(dt, S, live) {
         TRAFFIC.update(dt, S);
@@ -52,14 +52,14 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, a
         if (rn && rn.d < 140) ringPos = { x: rn.x, y: rn.h, z: rn.z };
         if (L.z > NORTH) {   // el nudo y el aeropuerto tienen su propio paisaje sonoro (audio.js: AMB_MAP 'air:…')
           const gv = railNear(AIR.H.ring, L.x, L.z);
-          return { dist: 'centro', ambId: 'air:' + areaOf(L.x, L.z), sea: 0, ring: !!S.grind?.r.vuelta, ringPos: gv && gv.d < 140 ? { x: gv.x, y: gv.h, z: gv.z } : null, traffic: [...AIR.T.near(L), ...AIR.V.near(L), ...AIR.C.near(L), ...AIR.B.near(L)], jet: AIR.O.jet(L, [...AIR.C.planes.map(c => c.o), ...AIR.X.jets()]), crane: null, boss: null };
+          return { dist: 'centro', ambId: 'air:' + areaOf(L.x, L.z), sea: 0, ring: !!S.grind?.r.vuelta, ringPos: gv && gv.d < 140 ? { x: gv.x, y: gv.h, z: gv.z } : null, traffic: [...RIV().near(L), ...AIR.T.near(L), ...AIR.V.near(L), ...AIR.C.near(L), ...AIR.B.near(L)], jet: AIR.O.jet(L, [...AIR.C.planes.map(c => c.o), ...AIR.X.jets()]), crane: null, boss: null };
         }
         return {
           dist: districtOf(L.x, L.z),
           sea: clamp((-SOUTH_LIMIT + 60 - L.z) / 60, 0, 1),
           ring: !!(S.grind && S.grind.r.sky),
           ringPos,
-          traffic: TRAFFIC.cars.map((t, id) => ({ id, x: t.g.position.x, z: t.g.position.z, v: t.v, tow: !!t.surf })),
+          traffic: [...TRAFFIC.cars.map((t, id) => ({ id, x: t.g.position.x, z: t.g.position.z, v: t.v, tow: !!t.surf })), ...RIV().near(L)],
           crane: CRANE && (() => { const [x, y, z] = magPos(CRANE.th); return { x, y, z, ready: CRANE.cd <= 0, swing: S.mag ? 1 : 0 }; })(),
           apex: LOC.apexAudio?.() || null,
           boss: { x: BOSS.x, z: BOSS.z },

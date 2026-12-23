@@ -377,7 +377,7 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 
 1. **Es el sitio de la información del juego.** Lo nuevo que haya que consultar (retos, rivales…) entra aquí como una sección más de la lista `ALL`, no como otro panel suelto. Una sección no se enseña hasta que funciona: nada de «próximamente».
 2. **Una sección, una pregunta:** MAPA, dónde estoy y adónde voy; CIRCUITOS, qué corro; ÁLBUM, qué he visto; GARAJE, qué coche llevo; TROFEOS, qué he ganado y qué me falta (lo que falta se ve como hueco punteado); PILOTO, quién soy.
-3. **Territorios:** cada zona, rellena y con frontera en su color (`ZCOL`), su emblema y su nombre. El minimapa pinta las mismas fronteras. El mapa va apaisado (norte a la derecha) si la pantalla lo es y de pie si no.
+3. **Territorios:** cada zona, rellena y con frontera en su color (`ZCOL`), el emblema de su rival y su nombre. Si has vencido al rival, el territorio pasa a tu rojo y el emblema sale tachado. El minimapa pinta las mismas fronteras y enseña dónde anda cada rival. El mapa va apaisado (norte a la derecha) si la pantalla lo es y de pie si no.
 4. **Móvil primero también:** en vertical ocupa toda la pantalla, con los iconos abajo, al alcance del pulgar.
 5. **Con el menú abierto el juego está en pausa y las teclas son suyas.** En carrera no salen MAPA ni GARAJE.
 6. **El historial** ([src/stats.js](src/stats.js), `driftflip.piloto`) solo suma cuando conduces tú: ni piloto automático, ni autotest, ni después de la meta.
@@ -467,6 +467,20 @@ Lo que cuesta no es lo grande que es el mapa, sino lo que se dibuja en cada foto
 7. **Los mapas grandes van en su propio trozo** (`import()`): el aeropuerto se baja mientras se monta la ciudad y se añade al final del arranque. Los carteles, pórticos y conos van en grupos por zonas que se ocultan de lejos (`AIR.cull`). Ahí mismo, lo pequeño y suelto de todo el mapa deja de dibujarse cuando ocuparía 2 o 3 píxeles (unas 100 llamadas menos en las vistas largas). Los rompibles (`makeBrkApi`) van por zonas de 300 m y no se dibujan a más de 220 m. Para no dibujar una malla desde `onBeforeRender` se usa `setDrawRange(0, -1)`: con 0 la llamada se hace igual.
 8. **El arranque se mide.** Atributos de vértice de 4 en 4 bytes (nunca 3 sueltos) y consultas de choque con la rejilla (`GB`, `GS`) también al montar el mapa. Si `scripts/check.sh` tarda bastante más que antes en `smoke`, el cambio ha metido un atasco.
 9. **Mientras carga se ve la pantalla de carga, nunca el juego a medias** (`#load` en `index.html`, [src/loading.js](src/loading.js)): el rojo con trama del menú, rayos, «ドリフト・フリップ» gigante, una franja de tinta con líneas de velocidad y la barra en blanco liso sobre tinta con la punta inclinada (nada de rayas rojas y blancas: parecen de Navidad). **El logo no se mueve**: lleva contorno de tinta y sombra dura blanca, y solo le pasan un brillo y dos destellos a saltos de píxel. Todo se anima con `transform` y `opacity`, porque el hilo principal está ocupado montando la ciudad. Lo que monte el arranque va entre los `await stage(…)` de `game.js`, y lo pesado que no necesite Three.js, en un worker (como el globo del menú, `src/globe-worker.js`).
+
+## 20. Rivales con territorio ([src/rivals.js](src/rivals.js))
+
+1. **Un rival por zona y un coche normal cada uno**, sin ojos ni caras. La personalidad sale del coche, el claxon, el humo, cómo conduce y una frase corta ([src/rivals-data.js](src/rivals-data.js)).
+2. **El choque de frente es la salida.** Nada de menús, preguntas ni cuenta atrás: cámara lenta, su nombre y ya estáis corriendo. Alejarse lo anula sin castigo.
+3. **Corren por recorridos grabados** con la física real ([src/rival-routes.js](src/rival-routes.js)). Si cambias piezas o calles de una zona, vuelve a grabar con `npm run build && node scripts/graba-rutas.mjs`. Un rival nunca atraviesa una pared ni espera subido a una barra.
+4. **Siempre hay carrera:** aprietan si van por detrás y aflojan si se escapan. Conduciendo despacio se pierde; con una línea limpia se gana.
+5. **En un duelo las barras no se rompen.**
+6. **Un territorio ganado no se pierde.** Cada cierto rato su rival vuelve a por la revancha, y perderla no quita nada.
+7. **El primero te busca a ti:** CHISPA sigue tu rastro y te golpea. Es todo el tutorial que hay.
+8. **CERO** solo aparece con los 12 vencidos, en la barra infinita. No se le gana aguantando: se le alcanza con los acelerones de los trucos.
+9. **Medición** ([src/medir.js](src/medir.js)): una visita virtual por hito y navegador, sin datos personales y solo en la web publicada. Un hito nuevo se añade solo si va a servir para decidir algo.
+
+Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 0; a `v=18` se pierden casi todos y a `v=24` se ganan varios.
 
 ## Lista de comprobación: pieza nueva
 
