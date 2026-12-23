@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { rig } from './rig.js';
 
-const KEY = 'driftflip.reto', GATE = 24, FAR = 135, FAR_T = 2.5, HZ = 10, NEAR = 260, TAU = Math.PI * 2;
+const KEY = 'driftflip.reto', KEYF = 'driftflip.amigo', GATE = 24, FAR = 135, FAR_T = 2.5, HZ = 10, NEAR = 260, TAU = Math.PI * 2;
 // [zona, pieza de salida, pasos, segundos del fantasma]. Los segundos salen de ?autotest=duelos&zona=reto: lo que tarda el piloto automático a 24 m/s, algo más holgado.
 // El orden es el del calendario: dos días seguidos nunca caen en la misma zona. En el centro se esquivan los tramos con rampa a la barra infinita: te sacan del recorrido. La salida nunca va donde espera un rival (T.hold) ni pegada a una pared. Cambiarlo cambia el reto de hoy a todo el mundo.
 export const COURSES = [
@@ -24,13 +24,17 @@ export function drawGhost(x, cx, cy, s, n, done) {   // lo mismo en un canvas; s
   x.restore();
 }
 
-// D: { group, makeCar, part, riv, spawn, V, angDiff, placeAt, sfx, pop, healRails, score(n), meter, stats, guide(p | null), groundH, cfg(), tilt(), name(z), btn }
+// D: { group, makeCar, part, riv, spawn, V, angDiff, placeAt, sfx, pop, healRails, score(n), meter, stats, guide(p | null), groundH, cfg(), tilt(), name(z), btn, ready(on): hay (o no) una vuelta recién hecha para compartir }
 export function createReto(D) {
   const { place, lean, hud, hudSet, card } = D.riv.kit, clamp = THREE.MathUtils.clamp;
   const M = (() => { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && typeof o === 'object' ? o : {}; } catch { return {}; } })();   // { d, best, sp, g, cfg: lo de hoy · last, racha, max, n, hist: la racha · visto }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch { delete M.g; try { localStorage.setItem(KEY, JSON.stringify(M)); } catch {} } };   // sin sitio: al menos la marca y la racha
   const ID = { z: 'reto', def: { id: 'reto', name: 'RETO DEL DÍA' } }, SHORT = { z: 'reto', def: { id: 'reto', name: 'RETO' } };
   let shift = 0, day = -1, C = null, run = null, tick = 0, again = 0, armed = true, told = false, drove = 0;
+  let DC = null, X = null;   // DC: el recorrido de hoy · X: reto de un amigo que se está corriendo (C es el suyo mientras dure)
+  let F = (() => { try { const o = JSON.parse(localStorage.getItem(KEYF)); return o && COURSES[o.i] && Array.isArray(o.g) ? o : null; } catch { return null; } })();   // el último que te han mandado: { i, t, sp, g, name, cfg, won, my: { t, sp, g, cfg } }
+  const saveF = () => { try { if (F) localStorage.setItem(KEYF, JSON.stringify(F)); else localStorage.removeItem(KEYF); } catch {} };
+  let FC = null; const use = f => { if (f && FC?.i !== f.i) FC = course(f.i); X = f; C = f ? FC : DC; armed = false; drop(); };
 
   // ---------- recorrido de hoy ----------
   function course(i) {
@@ -46,28 +50,29 @@ export function createReto(D) {
     const o = { T, s: s0, off: 0, v: 0 }; place(o); c.x = o.x; c.y = o.y; c.zz = o.z_; c.h = o.h; return c;
   }
   function sync() {   // cambio de día: recorrido nuevo (nunca a mitad de una carrera)
-    const d = dayNow() + shift; if (d === day) return; day = d; C = course(((d % COURSES.length) + COURSES.length) % COURSES.length);
+    const d = dayNow() + shift; if (d === day) return; day = d; DC = course(((d % COURSES.length) + COURSES.length) % COURSES.length); if (!X) C = DC;
     if (M.d !== d) { M.d = d; delete M.best; delete M.g; delete M.sp; delete M.cfg; } drop();
   }
   const done = () => M.last === day, streak = () => M.last >= day - 1 ? M.racha || 0 : 0;
-  const mine = () => !!(M.g && M.best < C.t), goal = () => mine() ? M.best : C.t, splits = () => mine() ? M.sp : C.sp;
+  const own = () => M.g && M.best < DC.t ? { t: M.best, sp: M.sp, g: M.g, cfg: M.cfg } : null, rival = () => X || own();   // contra quién se corre: el amigo, tu mejor vuelta o (null) el fantasma del día
+  const mine = () => !!rival(), goal = () => rival()?.t ?? C.t, splits = () => rival()?.sp ?? C.sp;
 
   // ---------- el fantasma: contorno blanco y cuerpo translúcido ----------
   let G = null;   // { C, meshes, own, pose }
   const fill = new THREE.MeshBasicMaterial({ color: 0xbfe6ff, vertexColors: true, transparent: true, opacity: .42, depthWrite: false }), flat = new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: .42, depthWrite: false }), line = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, transparent: true, opacity: .8, depthWrite: false });
   function body() {
-    const own = mine(); if (G && G.own === own && (!own || G.of === M.best)) return; drop();
-    const c = D.makeCar(D.part, { persist: false, cfg: own && M.cfg ? M.cfg : {} }); c.car.userData.dyn = c.car.userData.noMini = true; D.group.add(c.car); const ms = rig([c.car]);
+    const r = rival(), of = r ? (X ? 'x' : '') + r.t : ''; if (G && G.of === of) return; drop();
+    const c = D.makeCar(D.part, { persist: false, cfg: r?.cfg || {} }); c.car.userData.dyn = c.car.userData.noMini = true; D.group.add(c.car); const ms = rig([c.car]);
     for (const m of ms) { m.material = m.material.side === THREE.BackSide ? line : m.geometry.attributes.color ? fill : flat; m.renderOrder = 4; m.castShadow = false; }
-    c.car.traverse(o => { if (o.isSprite) o.visible = false; }); c.car.visible = false; G = { c, ms, own, of: M.best, p: null, q: null };
+    c.car.traverse(o => { if (o.isSprite) o.visible = false; }); c.car.visible = false; G = { c, ms, of, p: null, q: null };
   }
   function drop() { if (!G) return; G.c.car.removeFromParent(); for (const m of G.ms) m.geometry.dispose(); G = null; }
   const beamM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .25, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending });
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.200, 2.200, 90, 10, 1, true), beamM); beam.visible = false; beam.userData.dyn = beam.userData.noMini = true; D.group.add(beam);
   const w = { T: null, s: 0, off: 0, v: 0, yaw: 0, pitch: 0, roll: 0, st: 0 };   // el fantasma del día, sobre su recorrido
   function ghostAt(t) {   // [x, y, z, giro, inclinaciones…] en el segundo t
-    if (mine()) {
-      const g = M.g, n = g.length / 7 - 1, u = clamp(t * HZ, 0, n), i = Math.min(n - 1, Math.floor(u)), f = u - i, at = k => g[i * 7 + k], nx = k => g[(i + 1) * 7 + k], L = k => (at(k) + (nx(k) - at(k)) * f) / 100, A = k => at(k) / 1000 + D.angDiff(nx(k) / 1000, at(k) / 1000) * f;
+    const r = rival(); if (r) {
+      const g = r.g, n = g.length / 7 - 1, u = clamp(t * HZ, 0, n), i = Math.min(n - 1, Math.floor(u)), f = u - i, at = k => g[i * 7 + k], nx = k => g[(i + 1) * 7 + k], L = k => (at(k) + (nx(k) - at(k)) * f) / 100, A = k => at(k) / 1000 + D.angDiff(nx(k) / 1000, at(k) / 1000) * f;
       return [L(0), L(1), L(2), A(3), A(4), A(5), A(6)];
     }
     const u = clamp(t * HZ, 0, C.path.length - 1), i = Math.min(C.path.length - 2, Math.floor(u)); w.T = C.T; w.s = C.path[i] + (C.path[i + 1] - C.path[i]) * (u - i); place(w);
@@ -77,20 +82,26 @@ export function createReto(D) {
   // ---------- carrera ----------
   function begin(S, line) {   // line: desde la salida exacta (REPETIR); si no, atravesando al fantasma
     if (line) { D.placeAt({ x: C.x, y: C.y + .1, z: C.zz, yaw: C.h }); S.vx = Math.sin(C.h) * 15; S.vz = Math.cos(C.h) * 15; } D.riv.cancel(); body();
-    run = { t: 0, n: 0, g: 0, far: 0, me: 0, spin: line ? 0 : .75, sp: [], rec: [], dl: '', dlT: 0 }; w.ok = false; again = 0; M.n = (M.n || 0) + 1; save(); D.healRails(); D.meter.once('reto-empieza');
+    run = { t: 0, n: 0, g: 0, far: 0, me: 0, spin: line ? 0 : .75, sp: [], rec: [], dl: '', dlT: 0 }; w.ok = false; again = 0; D.ready(false); M.n = (M.n || 0) + 1; save(); D.healRails(); D.meter.once(X ? 'amigo-empieza' : 'reto-empieza');
     D.sfx('turboReady', 1); for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; D.spawn(i % 3 ? 0xffffff : 0xbfe6ff, D.V(C.x, C.y + .8, C.zz), D.V(Math.cos(a) * 9, 3 + Math.random() * 5, Math.sin(a) * 9), .6, .18, { g: 14, basic: true }); }
-    card(ID, mine() ? 'CORRES CONTRA TU MEJOR VUELTA' : 'GANA AL FANTASMA HASTA LA BANDERA', 'in'); hud(true, SHORT); D.btn.hidden = false;
+    card(tag(), X ? 'GANA A ' + who() + ' HASTA LA BANDERA' : mine() ? 'CORRES CONTRA TU MEJOR VUELTA' : 'GANA AL FANTASMA HASTA LA BANDERA', 'in'); hud(true, X ? { z: 'reto', def: { id: 'reto', name: who() } } : SHORT); D.btn.hidden = false;
   }
   function stop(why) { run = null; hud(false); beam.visible = false; D.guide(null); again = 14; if (why) D.pop(why, '#fff'); }
+  const who = () => X.name || 'UN AMIGO', tag = () => X ? { z: 'reto', def: { id: 'reto', name: 'RETO DE ' + who() } } : ID;   // el nombre llega ya limpio de src/share.js
   function finish() {
-    const t = run.t, g = goal(), own = mine(), rec = M.best === undefined || t < M.best, win = t < g, first = win && !done(), r = run; stop();
-    if (rec) { M.best = +t.toFixed(3); if (t < C.t) { M.g = r.rec; M.sp = r.sp.map(v => +v.toFixed(2)); M.cfg = { ...D.cfg() }; } }
+    const t = +run.t.toFixed(3), g = goal(), had = !!own(), today = !X || X.i === DC.i, rec = today && (M.best === undefined || t < M.best), win = t < g, first = today && t < DC.t && !done(), r = run; stop();   // el de un amigo, si cae en el recorrido de hoy, vale también para el día
+    const lap = { t, sp: r.sp.map(v => +v.toFixed(2)), g: r.rec, cfg: { ...D.cfg() } }; lap.sp[C.n - 1] = t;
+    if (rec) { M.best = t; if (t < DC.t) { M.g = lap.g; M.sp = lap.sp; M.cfg = lap.cfg; } }
+    if (X) { if (!X.my || t < X.my.t) X.my = lap; if (win && !X.won) { X.won = 1; D.meter.once('amigo-gana'); } saveF(); }
     if (first) { M.racha = M.last === day - 1 ? (M.racha || 0) + 1 : 1; M.last = day; M.max = Math.max(M.max || 0, M.racha); M.hist = [...(M.hist || []), day].slice(-14); D.score(4000); D.stats.add('retos'); D.meter.once('reto-gana'); }
     else if (win) D.score(1000); save();
     const df = (Math.abs(t - g)).toFixed(1).replace('.', ',') + ' S';
-    if (win) { D.sfx('bank', 6000, true); card(ID, first ? 'LE HAS SACADO ' + df : 'MEJORAS TU MARCA EN ' + df, 'win ok'); D.pop(first ? '¡RETO HECHO! RACHA DE ' + M.racha : '¡RÉCORD DEL DÍA!', '#5ad06a'); }
-    else { D.sfx('lose'); card(ID, 'TE HAN FALTADO ' + df, 'lose'); D.pop(own ? 'TU MEJOR VUELTA AGUANTA' : 'HA GANADO EL FANTASMA', '#fff'); }
-    if (G) G.q = null;
+    if (X) {
+      D.sfx(...(win ? ['bank', 6000, true] : ['lose'])); card(tag(), (win ? 'LE HAS SACADO ' : 'TE HAN FALTADO ') + df, win ? 'win ok' : 'lose');
+      D.pop(first ? '¡RETO HECHO! RACHA DE ' + M.racha : win ? '¡HAS GANADO A ' + who() + '!' : 'HA GANADO ' + who(), win || first ? '#5ad06a' : '#fff');
+    } else if (win) { D.sfx('bank', 6000, true); card(tag(), first ? 'LE HAS SACADO ' + df : 'MEJORAS TU MARCA EN ' + df, 'win ok'); D.pop(first ? '¡RETO HECHO! RACHA DE ' + M.racha : '¡RÉCORD DEL DÍA!', '#5ad06a'); }
+    else { D.sfx('lose'); card(tag(), 'TE HAN FALTADO ' + df, 'lose'); D.pop(had ? 'TU MEJOR VUELTA AGUANTA' : 'HA GANADO EL FANTASMA', '#fff'); }
+    if (G) G.q = null; if (X || rec && own()) D.ready(true);
   }
   const pack = S => { const q = D.tilt(); return [S.x * 100, (S.y + S.manK * .42) * 100, S.z * 100, S.yaw * 1000, q.x * 1000, q.y * 1000, q.z * 1000].map(Math.round); };
   function runStep(dt, S) {
@@ -112,7 +123,7 @@ export function createReto(D) {
 
   function step(dt, S) {
     if (!run && (tick -= dt) <= 0) { tick = 1; sync(); } if (!C) return;
-    if (again > 0 && (again -= dt) <= 0 && !run) D.btn.hidden = true;
+    if (again > 0 && (again -= dt) <= 0 && !run) { D.btn.hidden = true; D.ready(false); if (X) use(null); }
     if (run) runStep(dt, S);
     const d = Math.hypot(S.x - C.x, S.z - C.zz);
     if (!run && !told && Math.hypot(S.vx, S.vz) > 5 && (drove += dt) > 20 && !D.riv.busy) { told = true; if (D.riv.won.n) hello(); }   // un aviso al día, y no en la primera partida
@@ -120,7 +131,7 @@ export function createReto(D) {
     if (run) { G.q = ghostAt(run.t); G.on = true; }
     else if (G) { G.on = d < NEAR; G.q = [C.x, C.y + .15 + Math.sin(performance.now() / 500) * .12, C.zz, C.h, 0, 0, 0]; G.p = G.q; }
     if (!run) {
-      beam.visible = d < 520 && d > 5; beam.position.set(C.x, C.y + 40, C.zz); beamM.color.setHex(done() ? 0x5ad06a : 0xffffff); beamM.opacity = .22;
+      beam.visible = d < 520 && d > 5; beam.position.set(C.x, C.y + 40, C.zz); beamM.color.setHex(!X && done() ? 0x5ad06a : 0xffffff); beamM.opacity = .22;
       if (d > 14) armed = true;
       if (armed && d < 4.500 && Math.abs(S.y - C.y) < 2.500 && S.grounded && !S.grind && !S.wall && Math.hypot(S.vx, S.vz) > 4 && !D.riv.busy && !D.riv.list.some(r => r.on && Math.hypot(r.x - S.x, r.z_ - S.z) < 9)) { armed = false; begin(S); }   // con un rival al lado, manda el rival
     }
@@ -132,13 +143,15 @@ export function createReto(D) {
   }
   function hello() { if (M.visto === day || done()) return; M.visto = day; save(); D.pop('RETO DEL DÍA · ' + D.name(C.z), '#fff'); }
   return {
-    step, draw, sync, cancel() { if (run) stop('RETO ANULADO'); again = 0; D.btn.hidden = true; },
+    step, draw, sync, cancel() { if (run) stop('RETO ANULADO'); again = 0; D.btn.hidden = true; D.ready(false); if (X) use(null); },
     again(S) { if (!run && again <= 0) return false; begin(S, true); return true; },   // P o el botón: otra vez desde la salida
-    go(S) { sync(); begin(S, true); },
+    go(S, amigo) { sync(); if (amigo ? F : X) use(amigo ? F : null); begin(S, true); },
+    get friend() { return F && { ...F, zone: COURSES[F.i][0] }; }, setFriend(f) { if (X) this.cancel(); F = f; FC = null; saveF(); },
+    share(amigo) { const r = amigo ? F?.my && F.my.t < F.t && F.my : own(); return r && { ...r, i: amigo ? F.i : DC.i }; }, get last() { return !!X; },   // la vuelta que se puede mandar
     get on() { return !!run; }, get run() { return run; }, get course() { sync(); return C; }, get data() { return M; },
-    info() { sync(); return { day, n: dayDate(day), zone: C.z, len: C.len, steps: C.n, goal: C.t, best: M.best ?? null, done: done(), racha: streak(), max: M.max || 0, tries: M.n || 0, hist: M.hist || [], x: C.x, z: C.zz, h: C.h, path: C.T.P, ss: C.ss, s0: C.s0, T: C.T, gates: C.gates }; },
+    info() { sync(); return { day, n: dayDate(day), zone: DC.z, len: DC.len, steps: DC.n, goal: DC.t, best: M.best ?? null, done: done(), racha: streak(), max: M.max || 0, tries: M.n || 0, hist: M.hist || [], x: DC.x, z: DC.zz, h: DC.h, path: DC.T.P, ss: DC.ss, s0: DC.s0, T: DC.T, gates: DC.gates }; },
     snap: () => G?.on && G.q ? G.q : null, replay(q) { if (!G) return; G.c.car.visible = !!q; if (q) put(q); beam.visible = false; },
-    mark: () => C && { x: C.x, z: C.zz, n: dayDate(day), done: done() },
-    test(n) { shift = n - dayNow(); if (run) stop(); sync(); },   // solo pruebas: salta a otro día
+    mark: () => DC && { x: DC.x, z: DC.zz, n: dayDate(day), done: done() },
+    test(n) { shift = n - dayNow(); if (run) stop(); if (X) use(null); sync(); },   // solo pruebas: salta a otro día
   };
 }

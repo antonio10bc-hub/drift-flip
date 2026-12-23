@@ -39,6 +39,14 @@ export function createAlbum() {
       if (!/Firefox/.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {});   // que el navegador no lo borre por falta de sitio (Firefox lo preguntaría)
       return fresh;
     },
+    // copia de seguridad (src/backup.js): sacarlo todo y añadir lo que falte
+    async dump() { const { fotos, caza } = await A.load(), out = []; for (const f of fotos) { const img = await A.image(f.id); if (img) out.push({ ...f, img }); } return { fotos: out, caza: [...caza.values()] }; },
+    async restore({ fotos, caza }) {
+      const d = await open(), own = async b => new Blob([await b.arrayBuffer()], { type: b.type });   // copia propia: el archivo elegido puede desaparecer
+      const have = new Set(await read('fotos', s => s.getAllKeys())), got = new Set(await read('caza', s => s.getAllKeys()));
+      for (const f of fotos) if (!have.has(f.id)) { const thumb = await own(f.thumb), img = await own(f.img), tx = d.transaction(['fotos', 'img'], 'readwrite'), fin = end(tx); tx.objectStore('fotos').put({ id: f.id, place: f.place, hits: f.hits, thumb }); tx.objectStore('img').put(img, f.id); await fin; }
+      for (const c of caza) if (!got.has(c.id)) { const thumb = await own(c.thumb), tx = d.transaction('caza', 'readwrite'), fin = end(tx); tx.objectStore('caza').put({ id: c.id, foto: c.foto, thumb }); await fin; }
+    },
     image: id => read('img', s => s.get(id)),
     async del(id) { const tx = (await open()).transaction(['fotos', 'img'], 'readwrite'), fin = end(tx); tx.objectStore('fotos').delete(id); tx.objectStore('img').delete(id); await fin; drop('f' + id); },
     thumb(key, blob) { if (!url.has(key)) url.set(key, URL.createObjectURL(blob)); return url.get(key); },

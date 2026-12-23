@@ -44,7 +44,9 @@ import { createRain } from './rain.js';
 import { createMenu } from './menu.js';
 import { createRivals } from './rivals.js';
 import { createMeter } from './medir.js';
-import { createReto, drawGhost } from './reto.js';
+import { createReto, drawGhost, ghostSvg, COURSES } from './reto.js';
+import { packRun, packCar, linkOf, sendLink, readLink } from './share.js';
+import { showInvite, runHtml, carHtml, badHtml } from './invite.js';
 import { createStats } from './stats.js';
 import { createCityHorizon } from './city-horizon.js';
 import { createCityVistas } from './city-vistas.js';
@@ -2350,7 +2352,18 @@ function drawMini() {
 // menú del TAB (src/menu.js): mapa de territorios, circuitos, garaje, trofeos y piloto; se monta más abajo, cuando existe todo lo que enseña
 const mapEl = $('map');
 const ZKEY = '1234567890HM';   // tecla de cada zona en el mapa
-function goReto() { RIV.cancel(); RETO.cancel(); MENU.toggle(false); S.combo = null; N.cur = N.run = N.guide = null; RETO.go(S); }
+function goReto(amigo) { RIV.cancel(); RETO.cancel(); MENU.toggle(false); S.combo = null; N.cur = N.run = N.guide = null; RETO.go(S, amigo); }
+// compartir: el enlace se prepara antes, para que copiar o abrir la hoja del móvil salga en el mismo toque (el navegador lo exige)
+const SHARE = {
+  run: async r => linkOf('r', await packRun({ ...r, name: STATS.name })), car: (n, c) => linkOf('c', packCar(n, c)),
+  send: url => { METER.once(url.includes('#r=') ? 'comparte-reto' : 'comparte-coche'); return sendLink(url, t(url.includes('#r=') ? '¿ME GANAS? MI FANTASMA TE ESPERA EN DRIFT FLIP' : 'MIRA MI COCHE DE DRIFT FLIP')); },
+};
+let rtsUrl = null;
+function retoReady(on) {   // tras una vuelta que se puede mandar, el botón sale solo unos segundos
+  const b = $('rts'); b.hidden = true; rtsUrl = null; const r = on && RETO.share(RETO.last); if (!r) return;
+  SHARE.run(r).then(u => { if ($('rtb').hidden || RETO.on) return; rtsUrl = u; b.lastElementChild.textContent = RETO.last ? 'DEVOLVER EL RETO' : 'RETAR A UN AMIGO'; b.hidden = false; }).catch(() => {});
+}
+$('rts').addEventListener('click', e => { e.stopPropagation(); $('rts').blur(); if (rtsUrl) SHARE.send(rtsUrl).then(r => { if (r === 'copied') pop('¡ENLACE COPIADO!', '#5ad06a'); }); });
 function goZone(z) { RIV.cancel(); RETO.cancel(); placeAt(ZFIRST[z].entry); S.combo = null; N.cur = N.run = N.guide = null; MENU.toggle(false); zoneMsg(ZNAME[z]); }
 
 // ---------- CIRCUITOS DEL MUNDO (src/circuits.js + src/race.js): carrera de 3 vueltas contra 9 rivales, cada circuito en su escena ----------
@@ -2768,7 +2781,12 @@ function closeMenus() { garageEl.close(); mapEl.hidden = true; for (const k in p
 const setWorld = id => { MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {} };
 const ALBUM = createAlbum();
 const MENU = createMenu({
-  album: ALBUM, riv: () => RIV, reto: { info: () => RETO.info(), mark: () => RETO.mark(), go: goReto },
+  album: ALBUM, riv: () => RIV, reto: { info: () => RETO.info(), mark: () => RETO.mark(), go: goReto, get friend() { return RETO.friend; }, share: a => RETO.share(a), forget: () => RETO.setFriend(null) },
+  share: { run: r => SHARE.run(r), car: (n, c) => SHARE.car(n, c), send: u => SHARE.send(u) },
+  backup: { make: async () => (await import('./backup.js')).makeBackup(ALBUM), read: async f => (await import('./backup.js')).readBackup(f), apply: async b => (await import('./backup.js')).applyBackup(b, ALBUM) },
+  carne: async () => { const md = [0, 0, 0, 0]; for (const c of WORLD_CIRCUITS) for (const k of ['', ...Object.keys(CLASES)]) md[RACE.rec[k ? c.id + '|' + k : c.id]?.medal || 0]++; const I = RETO.info();
+    return (await import('./carne.js')).makeCarne({ name: STATS.name, car: snapCar(CAR.cfg, { clear: true }), pts: STATS.get('pts'), fmt, medals: md.slice(1), zones: ZONES.map(z => [z, ZCOL[z], RIV.beaten(z)]),
+      rows: [['MEJOR COMBO', fmt(BEST.combo)], ['DISTANCIA', fmt(STATS.get('m') / 1000) + ' KM'], ['VELOCIDAD MÁXIMA', STATS.get('kmh') + ' KM/H'], ['DAÑOS CAUSADOS', fmt(STATS.get('eur')) + ' €'], ['RIVALES VENCIDOS', RIV.count() + '/12'], ['MEJOR RACHA', String(I.max)]] }); },
   el: mapEl, sfx: n => AU.sfx('ui', n), fmt, fmtT, t, inRace: () => RACE.on, stats: STATS, best: BEST, classes: CLASES, medals: MEDAL,
   canOpen: () => running && !SEL.on && !PHOTO?.ph && garageEl.hidden && !GR.on && setEl.hidden && !isRP() && !CREATOR?.paused,
   onOpen: () => { STATS.score(score, mine()); for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; },
@@ -3194,7 +3212,7 @@ RIV = createRivals({ group: cityWorld, makeCar, part, pieces: () => PIECES, grou
   slow: (x, y, z, soft) => { if (soft) MSLOW.t = Math.max(MSLOW.t, .35); else bigHit(x, y, z, 1); }, score: n => { score += n; }, color: z => ZCOL[z] || '#fff', inside: (x, z) => pieceAt(x, z)?.zone,
   el: { hud: $('duel'), card: $('riv') }, changed: () => {},
   guide: guideTo });
-RETO = createReto({ group: cityWorld, makeCar, part, riv: RIV, spawn, V, angDiff, placeAt, sfx: (...a) => AU.sfx(...a), pop, healRails: () => { MEGA?.restoreAll(); railRestoreAll(); }, score: n => { score += n; }, meter: METER, stats: STATS, guide: guideTo, groundH, cfg: () => CAR.cfg, tilt: () => tilt.rotation, name: z => ZNAME[z], btn: $('rtb') });
+RETO = createReto({ group: cityWorld, makeCar, part, riv: RIV, spawn, V, angDiff, placeAt, sfx: (...a) => AU.sfx(...a), pop, healRails: () => { MEGA?.restoreAll(); railRestoreAll(); }, score: n => { score += n; }, meter: METER, stats: STATS, guide: guideTo, groundH, cfg: () => CAR.cfg, tilt: () => tilt.rotation, name: z => ZNAME[z], btn: $('rtb'), ready: retoReady });
 $('rtb').addEventListener('pointerdown', e => { e.preventDefault(); RETO.again(S); });
 const MODES = createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini, RIV: () => RIV, RETO: () => RETO });
 MEGA = createMega({ scene, BOX, grad, HULL, boxes, GB, D: DEB, getStat: z => MODES.active().stat?.(z),
@@ -3460,6 +3478,15 @@ function fitStart() {
 }
 addEventListener('resize', fitStart);
 openSel(false);
+// ---------- enlaces compartidos: la invitación, encima del menú de inicio ----------
+addEventListener('hashchange', () => { if (/^#[rc]=/.test(location.hash)) location.reload(); });   // pegado con el juego ya abierto: se empieza de cero, que lo jugado se guarda al salir
+if (!/[?&](autotest|piezas)/.test(location.search)) readLink().then(L => {
+  if (!L) return; const sfx = n => { AU.init(); AU.sfx('ui', n); }, city = () => { selPick('ciudad'); start.hidden = true; running = true; engineStart(); };
+  if (L.run) { const r = L.run; RETO.setFriend(r); showInvite({ html: runHtml(r, ZNAME[COURSES[r.i][0]], ghostSvg('!', false)), sfx, acts: [['ACEPTAR EL RETO', () => { city(); goReto(true); }], ['LUEGO', null]] }); }
+  else if (L.car) { const c = L.car, G = garageEl.cars, keep = () => G.add(c.name, c.cfg);
+    showInvite({ html: carHtml(c, snapCar(c.cfg, { clear: true })), sfx, acts: [['GUARDAR Y CONDUCIRLO', () => { if (![...G.list(), ...G.factory].some(p => G.worn(p.cfg)) && !G.worn(c.cfg)) G.save(); keep(); G.wear(c.cfg); city(); }], ['SOLO GUARDAR', keep], ['AHORA NO', null]] }); }   // el que llevabas, si no estaba guardado, también se guarda
+  else showInvite({ html: badHtml(), sfx, acts: [['JUGAR', null]] });
+});
 
 let miniT = 0, physAcc = 0;
 const prevP = { ok: false, x: 0, y: 0, z: 0, yaw: 0, cx: 0, cy: 0, cz: 0, lx: 0, ly: 0, lz: 0, rollZ: 0 };
@@ -3567,7 +3594,7 @@ let shown = 0; last = performance.now();
 requestAnimationFrame(frame);
 import('./touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { get RIV() { return RIV; }, get RETO() { return RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { SHARE, readLink, get RIV() { return RIV; }, get RETO() { return RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {

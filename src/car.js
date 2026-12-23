@@ -1453,7 +1453,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     thumb: c => { const k = JSON.stringify(c); if (!thumbs.has(k)) { if (thumbs.size > 120) thumbs.clear(); thumbs.set(k, snap(c)); } return thumbs.get(k); },
     wear: c => { push(); C.load(c); sel = prevCfg = null; sfx('part'); changed(); },
     fav: i => { const p = presets[i]; if (p.fav) delete p.fav; else p.fav = 1; savePresets(); },
-    copy: i => { navigator.clipboard?.writeText(carCode(presets[i].cfg)).catch(() => {}); },
+    add: (name, cfg) => { if (presets.some(p => same(p.cfg, cfg))) return; let n = 1, k = name.slice(0, 18); while (presets.some(p => p.name === k)) k = name.slice(0, 15) + ' ' + ++n; presets.push({ name: k, cfg: { ...cfg } }); savePresets(); },   // el que llega por un enlace
     save: () => { let n = presets.length + 1; while (presets.some(p => p.name === 'COCHE ' + n)) n++; presets.push({ name: 'COCHE ' + n, cfg: { ...C.cfg } }); savePresets(); sfx('save'); },
   };
   return el;

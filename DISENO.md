@@ -492,6 +492,17 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 6. **Durante el reto nadie molesta:** los rivales no te buscan ni chocan, y las barras no se rompen.
 7. **Un aviso al día como mucho**, y nunca en la primera partida.
 
+## 22. Compartir y copia de seguridad ([src/share.js](src/share.js), [src/backup.js](src/backup.js))
+
+1. **Sin servidor:** lo compartido viaja dentro del enlace, detrás del `#` (`#r=` un reto con su fantasma, `#c=` un coche), así que ni el nombre ni la vuelta llegan a nadie más que a quien lo abre. Un reto entero ronda los 800 caracteres.
+2. **Lo que llega de fuera no es de fiar:** se comprueba, los nombres se limpian y, ante la duda, «enlace no válido». Nunca se pinta tal cual.
+3. **Los enlaces viejos siguen valiendo:** en `COURSES` (§21) y en las piezas del taller solo se añade al final. Si cambia el formato, sube `VER` y se siguen leyendo los anteriores.
+4. **De enlace a carrera en un toque:** la invitación sale sobre el menú de inicio y ACEPTAR ya te pone corriendo. LUEGO no la pierde: queda en la sección RETO.
+5. **Solo se manda lo que has ganado:** tu vuelta si supera al fantasma del día, o la de tu amigo si le has batido. Si el reto de un amigo cae en el recorrido de hoy, también cuenta para la racha.
+6. **En el móvil, la hoja de compartir; en el ordenador, al portapapeles.** El enlace se prepara antes del toque, porque el navegador solo deja copiar en ese momento.
+7. **Un coche recibido nunca hace perder el tuyo:** si el que llevabas no estaba guardado, se guarda antes.
+8. **La copia lo lleva todo, fotos incluidas.** Cargarla sustituye la partida (lo avisa y pide confirmar) y solo añade fotos, no borra. Todo dato nuevo se guarda con una clave `driftflip.…` y así entra solo en la copia.
+
 ## Lista de comprobación: pieza nueva
 
 - [ ] ¿Es recta (`S`) o giro (`T`)? ¿Entra por z = −32 y sale por z = +32 / x = +32?

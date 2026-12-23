@@ -117,7 +117,7 @@ export function createMenu(D) {
   };
 
   // ---------- RETO DEL DÍA (src/menu-reto.js) ----------
-  const RET = { id: 'reto', name: 'RETO DEL DÍA', tab: 'RETO', kana: '挑戦', icon: IC.reto, when: () => !D.inRace(), dot: () => !D.reto.mark()?.done, ...retoSection({ box, reto: D.reto, nav: D.nav, photo: D.photo, fmt }) };
+  const RET = { id: 'reto', name: 'RETO DEL DÍA', tab: 'RETO', kana: '挑戦', icon: IC.reto, when: () => !D.inRace(), dot: () => !D.reto.mark()?.done, ...retoSection({ box, reto: D.reto, nav: D.nav, photo: D.photo, fmt, share: D.share }) };
 
   // ---------- ÁLBUM: la caza y tus fotos (src/menu-album.js) ----------
   const ALB = { id: 'album', name: 'ÁLBUM', kana: '写真', icon: IC.album, ...albumSection({ box, album: D.album, alive: () => cur === 'album' && !el.hidden, sfx }) };
@@ -126,7 +126,7 @@ export function createMenu(D) {
   const GAR = (() => {
     let copied = -1, ask = -1;
     const card = (p, k, on) => `<div class="cc${on ? ' on' : ''}"><button class="im" data-wear="${k}" aria-label="PONÉRTELO"><img alt=""></button><span>${esc(p.name)}</span>`
-      + (k[0] === 'p' ? `<button class="fv${p.fav ? ' on' : ''}" data-fav="${k.slice(1)}" aria-label="FAVORITO" aria-pressed="${!!p.fav}">♥</button><button class="cp" data-code="${k.slice(1)}">${copied === +k.slice(1) ? '¡COPIADO!' : 'COPIAR CÓDIGO'}</button>` : '') + '</div>';
+      + (k[0] === 'p' ? `<button class="fv${p.fav ? ' on' : ''}" data-fav="${k.slice(1)}" aria-label="FAVORITO" aria-pressed="${!!p.fav}">♥</button><button class="cp" data-code="${k.slice(1)}">${copied === +k.slice(1) ? '¡ENLACE COPIADO!' : 'COMPARTIR'}</button>` : '') + '</div>';
     const G = {
       id: 'garaje', name: 'GARAJE', kana: '車庫', icon: IC.garaje, when: () => !D.inRace(),
       render() {
@@ -145,7 +145,7 @@ export function createMenu(D) {
         if (d.wear) { D.garage.wear((d.wear[0] === 'p' ? D.garage.list() : D.garage.factory)[+d.wear.slice(1)].cfg); }
         else if (d.fav) { D.garage.fav(+d.fav); sfx('save'); }
         else if (d.save) { D.garage.save(); }
-        else if (d.code) { D.garage.copy(+d.code); copied = +d.code; sfx('save'); clearTimeout(ask); ask = setTimeout(() => { copied = -1; if (cur === 'garaje' && !el.hidden) { const t = box.scrollTop; G.render(); box.scrollTop = t; } }, 1400); }
+        else if (d.code) { const p = D.garage.list()[+d.code]; D.share.send(D.share.car(p.name, p.cfg)).then(r => { if (r !== 'copied') return; copied = +d.code; sfx('save'); if (cur === 'garaje' && !el.hidden) { const t = box.scrollTop; G.render(); box.scrollTop = t; } clearTimeout(ask); ask = setTimeout(() => { copied = -1; if (cur === 'garaje' && !el.hidden) { const t = box.scrollTop; G.render(); box.scrollTop = t; } }, 1400); }); return; }
         else return;
         G.render(); box.scrollTop = top;
       },
@@ -168,19 +168,35 @@ export function createMenu(D) {
   };
 
   // ---------- PILOTO: tu carné ----------
+  let bk = null, busy = false;   // copia elegida, a la espera del sí
   const PIL = {
     id: 'piloto', name: 'PILOTO', kana: '免許証', icon: IC.piloto,
     render() {
       const S = D.stats, h = Math.floor(S.get('seg') / 3600), mi = Math.floor(S.get('seg') / 60) % 60, pts = S.get('pts'), my = ++job;
       const row = [['MEJOR COMBO', fmt(D.best.combo)], ['MEJOR PARTIDA', fmt(D.best.score)], ['MULTIPLICADOR MÁXIMO', '×' + (S.get('mult') || 0)], ['COMBOS COBRADOS', fmt(S.get('combos'))], ['DAÑOS CAUSADOS', fmt(S.get('eur')) + ' €'], ['DISTANCIA', fmt(S.get('m') / 1000) + ' KM'],
         ['VELOCIDAD MÁXIMA', S.get('kmh') + ' KM/H'], ['TIEMPO AL VOLANTE', (h ? h + ' H ' : '') + mi + ' MIN'], ['CARRERAS', fmt(S.get('carreras'))], ['VICTORIAS', fmt(S.get('victorias'))], ['DUELOS GANADOS', fmt(S.get('duelos'))], ['RETOS GANADOS', fmt(S.get('retos'))]];
-      box.innerHTML = `<div class="pl2"><div class="id"><div class="ph"><img alt=""></div><label>NOMBRE<input maxlength="12" placeholder="TU NOMBRE" autocomplete="off" spellcheck="false" value="${esc(S.name)}"></label></div>`
+      box.innerHTML = `<div class="pl2"><div class="id"><div class="ph"><img alt=""></div><label>NOMBRE<input maxlength="12" placeholder="TU NOMBRE" autocomplete="off" spellcheck="false" value="${esc(S.name)}"></label><button class="mnk red" data-card="1">COMPARTIR MI CARNÉ</button><h3>TU PARTIDA</h3><div class="cop"></div></div>`
         + `<div class="tp"><small>PUNTOS HISTÓRICOS</small><b style="--n:${Math.max(6, fmt(pts).length)}">${fmt(pts)}</b></div><dl>${row.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div>`;
-      box.querySelector('.ph img').src = D.snap();
+      box.querySelector('.ph img').src = D.snap(); bk = null; PIL.copy();
       box.querySelector('input').addEventListener('change', e => { e.target.value = S.name = e.target.value.trim().toUpperCase(); sfx('save'); });
       const b = box.querySelector('.tp b'), t0 = performance.now(); if (calm() || !pts) return;
       const roll = now => { if (my !== job || el.hidden) return; const k = Math.min(1, Math.max(0, (now - t0) / 700)); b.textContent = fmt(pts * (1 - (1 - k) ** 4)); if (k < 1) requestAnimationFrame(roll); };   // el número sube rodando
       requestAnimationFrame(roll);
+    },
+    copy(msg) {   // guardar y cargar la partida (src/backup.js)
+      const b = box.querySelector('.cop'); if (!b) return;
+      b.innerHTML = bk ? `<p class="mnh"><b>COPIA DEL ${new Date(bk.at).toLocaleDateString('es-ES')}</b><br>${fmt(bk.pts)} PUNTOS · ${bk.cars} ${bk.cars === 1 ? 'COCHE' : 'COCHES'} · ${bk.fotos.length} ${bk.fotos.length === 1 ? 'FOTO' : 'FOTOS'}<br>SUSTITUYE LA PARTIDA DE ESTE NAVEGADOR. TUS FOTOS DE AQUÍ SE QUEDAN.</p><button class="mnk red" data-bk="yes">SUSTITUIR</button><button class="mnk" data-bk="no">CANCELAR</button>`
+        : `<button class="mnk" data-bk="save">GUARDAR COPIA</button><button class="mnk" data-bk="load">CARGAR COPIA</button><p class="mnh">${msg || 'TODO VIVE EN ESTE NAVEGADOR: SI BORRAS SUS DATOS, SE PIERDE. LA COPIA LO LLEVA TODO, FOTOS INCLUIDAS.'}</p>`;
+    },
+    async click(d) {
+      if (busy) return; busy = true;
+      try {
+        if (d.card) await D.album.send(await D.carne());
+        else if (d.bk === 'save') { D.stats.save(); await D.album.send(await D.backup.make()); PIL.copy('COPIA GUARDADA. TENLA FUERA DE ESTE DISPOSITIVO.'); }
+        else if (d.bk === 'load') { const i = document.createElement('input'); i.type = 'file'; i.onchange = async () => { try { bk = await D.backup.read(i.files[0]); PIL.copy(); } catch { PIL.copy('ESE ARCHIVO NO ES UNA COPIA DE DRIFT FLIP, O ESTÁ DAÑADO.'); } }; i.click(); }
+        else if (d.bk === 'yes' && bk) await D.backup.apply(bk);
+        else if (d.bk === 'no') { bk = null; PIL.copy(); }
+      } catch { bk = null; PIL.copy('NO SE HA PODIDO. TU PARTIDA SIGUE COMO ESTABA.'); } finally { busy = false; }
     },
   };
 
