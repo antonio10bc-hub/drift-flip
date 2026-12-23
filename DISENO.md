@@ -402,6 +402,7 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 9. **Los marcos** ([src/photo-frames.js](src/photo-frames.js)) son una sola función que pinta el visor y la foto guardada: lo que ves es lo que sale. Llevan el nombre del coche, su clase y el sitio.
 10. **LUCES** cambia faros, freno y neón solo del coche y solo en el modo foto; la ciudad sigue con su hora. El encuadre, la inclinación y el punto de enfoque se reinician cada vez que se abre.
 11. **Volar (N) y seguir desde ahí (Intro):** el coche aparece en el punto exacto de la cámara, mirando a donde miras, y cae si está en el aire. Dentro de un edificio sale por la cara más cercana; un tejado sin suelo pasa a aguantarlo. Anula el duelo o el reto en marcha, y en carrera no se puede: sería saltarse la pista.
+12. **Los botones van en una columna a la izquierda,** solo con texto y su tecla entre paréntesis (`data-k`); sin teclado (táctil o mando) la tecla no se enseña. Un botón nuevo entra en la columna. Si no caben de alto, se desliza, con GUARDAR y SALIR siempre a la vista.
 
 ## 18. Circuitos: premiar el truco, no castigar el error
 
