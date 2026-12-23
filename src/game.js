@@ -3547,6 +3547,7 @@ function startFirst(m) {
       const rt = new THREE.WebGLRenderTarget(1, 1), cam = new THREE.PerspectiveCamera(100, 1, 1, 9000), old = gl.getRenderTarget(); cam.position.set(0, 2600, 0); cam.up.set(0, 0, 1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
       cityWorld.visible = WATER.visible = true; gl.setRenderTarget(rt); gl.render(scene, cam); gl.setRenderTarget(old); cityWorld.visible = WATER.visible = false; rt.dispose();
     },
+    near: v => { camera.near = RND.post.uniforms.uNear.value = v; },
     compile: () => gl.compileAsync(cityWorld, camera, scene).catch(() => {}),
     toCity: () => {
       swapSets(city); MODES.over = null; cityWorld.visible = WATER.visible = BWALL_G.visible = true; RND.cycle.setTime(.23); setLook(RND.getBase()); RND.cycle.setTime(.23); score = 0; enterCity();

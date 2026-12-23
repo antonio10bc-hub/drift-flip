@@ -546,7 +546,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 4. **Las teclas son hologramas en 3D alrededor del coche**, giradas con la cámara. La que se pulsa baja al 10 % de opacidad. En el móvil son los gestos y con mando, sus botones.
 5. **Las piezas salen delante de donde estés**, con columna de luz, onda holográfica, guía en el suelo y marcador amarillo. Si te alejas sin usarlas, salen otras delante: nunca hay que volver a buscarlas.
 6. **Vale cualquier forma de usarlas:** a una pared se la salta, se sube, se corre por ella o se rompe.
-7. **La ciudad se genera desde el coche hacia fuera** ([src/gen-fx.js](src/gen-fx.js)): el borde de la onda va siempre dentro del plano mientras la cámara sube, y no hay tirones (todo se prepara con el cartel puesto).
+7. **La ciudad se genera desde el coche hacia fuera** ([src/gen-fx.js](src/gen-fx.js)): el borde de la onda va siempre dentro del plano mientras la cámara sube, y no hay tirones (todo se prepara con el cartel puesto). Con la altura, el plano cercano de la cámara se aleja (de 0,3 a 12 m): si no, desde arriba los suelos parpadean.
 8. **En el yermo solo valen las teclas de conducir**, el sonido y el claxon. ESC salta a la ciudad.
 9. **Para probarla:** `?primera` la fuerza y `?primera=0` la salta. AJUSTES → DEBUG · BORRAR PROGRESO empieza de cero de verdad: pide un segundo toque y conserva los ajustes y las fotos. Un guardado nuevo que sea un gusto y no progreso se añade a `KEEP` en [src/backup.js](src/backup.js).
 

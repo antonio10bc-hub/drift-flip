@@ -239,7 +239,8 @@ export function createInicio(H) {
     camera.position.set(_c.x + Math.sin(az) * Math.cos(ph) * D, _c.y + Math.sin(ph) * D, _c.z + Math.cos(az) * Math.cos(ph) * D);
     _l.lerp(_m0.set(mix(s.x, 0, .7), 0, mix(s.z, 60, .7)), k * k * .92);
     if (k > 0 && k < 1 && v > 0) _l.lerp(_c, Math.sin(v * Math.PI) * .8);   // al bajar, clavada en el coche
-    camera.up.set(0, 1, 0); camera.lookAt(_l); camera.fov = 62 + (v > 0 ? Math.sin(v * Math.PI) * 14 : 0); camera.updateProjectionMatrix(); H.sky.position.copy(camera.position);
+    camera.up.set(0, 1, 0); camera.lookAt(_l); camera.fov = 62 + (v > 0 ? Math.sin(v * Math.PI) * 14 : 0); H.near(clamp((D - 25) * .03, .3, 12));   // de lejos, el plano cercano se aleja: con 30 cm la profundidad no distingue a 400 m suelos separados por centímetros, y parpadean
+    camera.updateProjectionMatrix(); H.sky.position.copy(camera.position);
     CU.uGr.value = v > 0 ? mix(f.r1, 3400, v) : (f.r1 = D * .72 * ease(clamp((t - .25) / 1.6, 0, 1)) + 1500 * clamp((up - .6) / .4, 0, 1) ** 2.2);   // el borde de la onda va siempre dentro del plano; al final, corre hasta el horizonte
     const st = CU.uGr.value > 900 ? 4 : CU.uGr.value > 330 ? 3 : CU.uGr.value > 90 ? 2 : CU.uGr.value > 4 ? 1 : 0; if (st > f.up) { f.up = st; sfx('cityUp', Math.min(3, st)); }
     if (t > .15) signOff();
@@ -248,7 +249,7 @@ export function createInicio(H) {
   }
   const _m0 = new THREE.Vector3();
   function finish() {
-    film = null; lock = false; over = true; phase = 'fin'; CU.uGon.value = 0;
+    film = null; H.near(.3); camera.updateProjectionMatrix(); lock = false; over = true; phase = 'fin'; CU.uGon.value = 0;
     removeEventListener('blur', onBlur);
     for (const c of held) if (PASS.test(c)) K[c] = true;   // lo que ya llevas pulsado vale
     document.body.classList.remove('ini', 'inic'); sfx('bank', 2500, true); sign('¡BUENA SUERTE!', 'go', 1.9); H.end();
