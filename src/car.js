@@ -1454,6 +1454,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     wear: c => { push(); C.load(c); sel = prevCfg = null; sfx('part'); changed(); },
     fav: i => { const p = presets[i]; if (p.fav) delete p.fav; else p.fav = 1; savePresets(); },
     add: (name, cfg) => { if (presets.some(p => same(p.cfg, cfg))) return; let n = 1, k = name.slice(0, 18); while (presets.some(p => p.name === k)) k = name.slice(0, 15) + ' ' + ++n; presets.push({ name: k, cfg: { ...cfg } }); savePresets(); },   // el que llega por un enlace
+    remove: i => { presets.splice(i, 1); savePresets(); sfx('del'); if (sel === i) sel = null; else if (sel > i) sel--; },
     save: () => { let n = presets.length + 1; while (presets.some(p => p.name === 'COCHE ' + n)) n++; presets.push({ name: 'COCHE ' + n, cfg: { ...C.cfg } }); savePresets(); sfx('save'); },
   };
   return el;

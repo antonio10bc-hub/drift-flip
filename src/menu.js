@@ -56,6 +56,11 @@ export function createMenu(D) {
       const [ox, oy] = P(B.x0, B.z0);
       x.save(); if (wide) x.setTransform(0, -k / c.ppmX, k / c.ppmZ, 0, ox, oy); else x.setTransform(-k / c.ppmX, 0, 0, -k / c.ppmZ, ox, oy); x.drawImage(c, 0, 0); x.restore();
       x.fillStyle = 'rgba(17,17,17,.1)'; x.fillRect(0, 0, cv.width, cv.height);
+      {   // lo de fuera del mapa jugable (descampado, campo, mar abierto) no interesa: un mismo fondo de tinta con trama para todo
+        const w = (wide ? ROWS : COLS) * CS, h = (wide ? COLS : ROWS) * CS, m = 10, a = (cv.width - w) / 2 - m, b = (cv.height - h) / 2 - m, W = w + m * 2, H = h + m * 2, q = 16, t = document.createElement('canvas'); t.width = t.height = q;
+        const y = t.getContext('2d'); y.fillStyle = '#212128'; y.fillRect(0, 0, q, q); y.fillStyle = '#2d2d36'; y.beginPath(); y.arc(q / 2, q / 2, 3.4, 0, 7); y.fill();
+        x.fillStyle = x.createPattern(t, 'repeat'); x.beginPath(); x.rect(0, 0, cv.width, cv.height); x.rect(a, b, W, H); x.fill('evenodd'); x.strokeStyle = '#111'; x.lineWidth = 8; x.strokeRect(a, b, W, H);
+      }
       x.lineCap = 'square';
       for (const z of zs) {
         x.globalAlpha = hot === z ? .42 : mineZ(z) ? .24 : .15;   // un tinte: la foto manda
@@ -68,7 +73,7 @@ export function createMenu(D) {
         for (const [a, b, d, e] of T[z].e) { x.moveTo(...P(a * C, b * C)); x.lineTo(...P(d * C, e * C)); }
         x.stroke();
       }
-      for (const L of D.missing()) { const [a, b] = P(L.x, L.z); x.fillStyle = '#fff'; x.fillRect(a - 9, b - 9, 18, 18); x.fillStyle = L.css; x.fillRect(a - 6, b - 6, 12, 12); }   // letras que faltan
+      for (const L of D.missing()) { const [a0, b0] = P(L.x, L.z), hw = (wide ? ROWS : COLS) * CS / 2 - 12, hh = (wide ? COLS : ROWS) * CS / 2 - 12, a = Math.max(cv.width / 2 - hw, Math.min(cv.width / 2 + hw, a0)), b = Math.max(cv.height / 2 - hh, Math.min(cv.height / 2 + hh, b0)); x.fillStyle = '#fff'; x.fillRect(a - 9, b - 9, 18, 18); x.fillStyle = L.css; x.fillRect(a - 6, b - 6, 12, 12); }   // letras que faltan
       x.textAlign = 'center'; x.textBaseline = 'middle';
       const fs = Math.max(24, 9.5 * px), F = fs + "px 'Dela Gothic One', sans-serif", er = Math.max(27, 12 * px), W = D.riv(), inn = (v, m, q) => Math.max(q, Math.min(m - q, v)), put = [];
       for (const z of zs) {   // nombre, en el centro de su territorio
@@ -116,7 +121,7 @@ export function createMenu(D) {
       const now = D.circuits.now();
       box.innerHTML = (D.inRace() ? '<button class="mnk red" data-exit="1">VOLVER A LA CIUDAD</button>' : '') + '<div class="rs">' + D.circuits.list.map(c => {
         const r = D.circuits.rec(c.id), s = r.total != null ? 'MEJOR ' + fmtT(r.total) + (r.place ? ' · ' + r.place + 'º' : '') : 'SIN CORRER';
-        return `<button data-race="${c.id}" class="${c.id === now ? 'on' : ''}"><span class="ft"><img alt="" src="${FOTO['./circuit-photos/' + c.id + '.webp']}"><img class="tz" alt="" src="${D.circuits.thumb(c.id)}">${r.medal ? coin(r.medal, true) : ''}</span><b>${c.name}</b><small>${s}</small><small>ORO ${fmtT(D.circuits.gold(c.id))} · ${D.circuits.km(c.id)} KM</small></button>`;
+        return `<button data-race="${c.id}" class="${c.id === now ? 'on' : ''}"><span class="ft"><img alt="" src="${FOTO['./circuit-photos/' + c.id + '.webp']}">${D.circuits.line(c.id)}${coin(r.medal, true)}</span><b>${c.name}</b><small>${s}</small><small>ORO ${fmtT(D.circuits.gold(c.id))} · ${D.circuits.km(c.id)} KM</small></button>`;
       }).join('') + '</div><p class="mnh">3 VUELTAS CONTRA 9 RIVALES, CON TU COCHE · LAS COPAS DE CLASE ESTÁN EN EL MAPA DEL MUNDO</p>';
     },
     click(d) { if (d.race) D.circuits.go(d.race); else if (d.exit) D.circuits.exit(); },
@@ -130,11 +135,12 @@ export function createMenu(D) {
 
   // ---------- GARAJE: tus coches guardados, con los favoritos delante ----------
   const GAR = (() => {
-    let copied = -1, ask = -1;
+    let copied = -1, ask = -1, del = -1;   // del: el coche que espera el segundo toque para borrarse
     const card = (p, k, on) => `<div class="cc${on ? ' on' : ''}"><button class="im" data-wear="${k}" aria-label="PONÉRTELO"><img alt=""></button><span>${esc(p.name)}</span>`
-      + `<button class="fv${p.fav ? ' on' : ''}" data-fav="${k}" aria-label="FAVORITO" aria-pressed="${!!p.fav}">♥</button><button class="cp" data-code="${k}">${copied === k ? '¡ENLACE COPIADO!' : 'COMPARTIR'}</button></div>`;
+      + `<button class="fv${p.fav ? ' on' : ''}" data-fav="${k}" aria-label="FAVORITO" aria-pressed="${!!p.fav}">♥</button><button class="dl" data-del="${k}" aria-label="QUITAR">✕</button>`
+      + (del === k ? `<span class="as"><button class="ok" data-delok="${k}">¿BORRAR?</button><button data-delno="1">NO</button></span></div>` : `<button class="cp" data-code="${k}">${copied === k ? '¡ENLACE COPIADO!' : 'COMPARTIR'}</button></div>`);
     const G = {
-      id: 'garaje', name: 'GARAJE', kana: '車庫', icon: IC.garaje, when: () => !D.inRace(),
+      id: 'garaje', name: 'GARAJE', kana: '車庫', icon: IC.garaje, when: () => !D.inRace(), enter() { del = -1; },
       render() {
         const my = D.garage.list(), all = my.map((p, i) => [p, i]), fav = all.filter(([p]) => p.fav), rest = all.filter(([p]) => !p.fav), saved = my.some(p => D.garage.worn(p.cfg));
         const grid = L => '<div class="cs">' + L.map(([p, k]) => card(p, k, D.garage.worn(p.cfg))).join('') + '</div>';
@@ -146,11 +152,14 @@ export function createMenu(D) {
         pump();
       },
       click(d) {
-        const top = box.scrollTop;
+        const top = box.scrollTop, was = del; del = -1;
         if (d.open) { D.garage.open(); return; }
         if (d.wear) { D.garage.wear(D.garage.list()[+d.wear].cfg); }
         else if (d.fav) { D.garage.fav(+d.fav); sfx('save'); }
         else if (d.save) { D.garage.save(); }
+        else if (d.del) { if (was !== +d.del) del = +d.del; sfx('click'); }   // dos toques: no se puede deshacer
+        else if (d.delok) D.garage.remove(+d.delok);
+        else if (d.delno) sfx('click');
         else if (d.code) { const p = D.garage.list()[+d.code]; D.share.send(D.share.car(p.name, p.cfg)).then(r => { if (r !== 'copied') return; copied = +d.code; sfx('save'); if (cur === 'garaje' && !el.hidden) { const t = box.scrollTop; G.render(); box.scrollTop = t; } clearTimeout(ask); ask = setTimeout(() => { copied = -1; if (cur === 'garaje' && !el.hidden) { const t = box.scrollTop; G.render(); box.scrollTop = t; } }, 1400); }); return; }
         else return;
         G.render(); box.scrollTop = top;
@@ -210,7 +219,7 @@ export function createMenu(D) {
   function show(id) {
     const L = list(), s = L.find(q => q.id === id) || L[0]; cur = s.id; job++;
     rail.innerHTML = L.map(q => `<button data-s="${q.id}" class="${q === s ? 'on' : ''}"${q === s ? ' aria-current="page"' : ''}>${svg(q.icon)}${q.dot?.() ? '<i class="dot"></i>' : ''}<span>${q.tab || q.name}</span></button>`).join('') + `<button class="wd2" data-world="1">${svg(IC.mundo)}<span>MUNDO</span></button>`;
-    title.textContent = s.name; kana.textContent = s.kana; box.className = 'mnc s-' + s.id; box.scrollTop = 0; s.render();
+    title.textContent = s.name; kana.textContent = s.kana; box.className = 'mnc s-' + s.id; box.scrollTop = 0; s.enter?.(); s.render();
   }
   function toggle(on = el.hidden, id) {
     if (on === !el.hidden && !id) return;

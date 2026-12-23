@@ -929,8 +929,11 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 .rs .ft { display: block; position: relative; aspect-ratio: 8 / 5; margin-bottom: 11px; overflow: hidden; border-bottom: 3px solid var(--ink); background: var(--ink); isolation: isolate; }
 .rs .ft > img:first-child { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale .25s; }
 #map .rs button:hover .ft > img:first-child { scale: 1.05; }
-.rs .tz { position: absolute; right: 8px; bottom: 8px; width: 84px; image-rendering: pixelated; border: 2px solid var(--ink); }
+.rs .tz { position: absolute; right: 4px; bottom: 4px; width: 116px; fill: none; stroke-linejoin: round; }
+.rs .tz path { stroke: #fff; stroke-width: 4; } .rs .tz .o { stroke: var(--ink); stroke-width: 10; }
+.rs .tz circle { fill: var(--red); stroke: var(--ink); stroke-width: 3; }
 .rs .ft .coin { position: absolute; left: 10px; top: 0; }
+.rs .ft .coin.m0 { width: 48px; height: 48px; margin: 0; top: 10px; background: rgba(17, 17, 17, .5); border: 3px dashed #fff; }   /* sin medalla: el hueco */
 .rs b { font-weight: 400; font-size: 17px; margin: 0 12px 5px; }
 .rs small { font-size: 11px; line-height: 1.5; color: var(--grey); margin: 0 12px; }
 .s-circuitos > .mnk { margin-bottom: 14px; }
@@ -955,7 +958,9 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 #map .cc .fv { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; font-size: 20px; background: none; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
 #map .cc .fv.on { color: var(--red); }
 #map .cc .cp { border-top: 3px solid var(--ink); padding: 8px; font-size: 10px; }
-#map .cc .cp:hover { background: var(--ink); color: #fff; }
+#map .cc .dl { position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; font-size: 13px; border: 3px solid var(--ink); }
+.cc .as { display: grid; grid-template-columns: 1.6fr 1fr; padding: 0 !important; border-top: 3px solid var(--ink); }
+#map .cc .as button { padding: 8px 4px; font-size: 10px; } #map .cc .as .ok { background: var(--red); color: #fff; }
 /* álbum */
 .cz0 { margin: -2px 0 12px; }
 .cz { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
@@ -991,7 +996,7 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 .md small { font-size: 11px; color: var(--grey); align-self: start; }
 .md p { margin: 0 0 0 auto; font-size: 30px; line-height: 1; text-align: right; }
 .md p small { display: block; margin-top: 5px; }
-.tb { flex: 1; min-height: 0; display: grid; }
+.tr .tb { flex: 1; min-height: 0; display: grid; }   /* .tb a secas son las pestañas del taller */
 .tr table { width: 100%; height: 100%; border-collapse: collapse; font-size: 13px; }
 .tr th { font-weight: 400; text-align: left; }
 .tr thead { height: 24px; }
@@ -1007,6 +1012,25 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 .zr > div { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; padding: 6px 8px; border: 2px dashed #b8b8b8; color: #767676; min-width: 0; }
 .zr > .g { border: 2px solid var(--ink); background: var(--c); color: var(--ink); }
 .zr b { font-weight: 400; }
+/* trofeos en apaisado: todo se mide por la altura de la ventana (cqh), así que nunca hace falta desplazarse */
+@media (min-width: 761px) and (orientation: landscape) {
+  .s-trofeos { container-type: size; overflow: hidden; }
+  .s-trofeos .tr { height: 100cqh; min-height: 0; }
+  .s-trofeos .tr > div { min-height: 0; }
+  .s-trofeos .tr > div:last-child { display: flex; flex-direction: column; }
+  #map .s-trofeos h3 { margin: auto 0 min(9px, 1.3cqh); line-height: 1; }   /* cada título, pegado a lo suyo; el aire, entre grupos */
+  #map .s-trofeos h3:first-child { margin-top: 0; }
+  #map .s-trofeos h3 { font-size: clamp(9px, 2.3cqh, 14px); } #map .s-trofeos h3 small { font-size: .85em; }
+  .s-trofeos .rvs { margin: 0; gap: min(6px, .9cqh); }
+  .s-trofeos .rvs > :last-child { grid-column: 1 / -1; }
+  .s-trofeos .rvs > div { padding-block: 0; padding-inline: min(8px, .7cqw); height: min(28px, 4.6cqh); box-sizing: border-box; font-size: clamp(6px, min(1.8cqh, .88cqw), 11px); gap: min(6px, .5cqw); }
+  .s-trofeos .wd i { flex: 0 0 auto; height: min(42px, 7cqh); font-size: clamp(9px, 3cqh, 20px); }
+  .s-trofeos .zr { gap: min(6px, .9cqh); } .s-trofeos .zr > div { padding-block: 0; height: min(28px, 4.6cqh); box-sizing: border-box; align-items: center; font-size: clamp(7px, 1.9cqh, 11px); }
+  .s-trofeos .md { margin-bottom: min(16px, 2cqh); gap: min(24px, 1.5cqw); } .s-trofeos .md > div { column-gap: min(12px, .9cqw); } .s-trofeos .md b, .s-trofeos .md p { font-size: min(32px, 6cqh, 2.7cqw); } .s-trofeos .md small { font-size: min(11px, 1.1cqw); }
+  .s-trofeos .md .coin.big { width: min(56px, 10cqh, 4.7cqw); height: min(56px, 10cqh, 4.7cqw); font-size: min(25px, 4.6cqh, 2.1cqw); margin-top: min(24px, 4cqh); }
+  .s-trofeos .tr table { font-size: clamp(8px, 2.4cqh, 13px); } .s-trofeos .tr thead { height: min(24px, 4cqh); } .s-trofeos .tr thead th { font-size: clamp(7px, 1.8cqh, 10px); padding-bottom: min(6px, 1cqh); }
+  .s-trofeos .tr td { padding: 0; line-height: 0; } .s-trofeos .tr td .coin { width: min(32px, 5.4cqh); height: min(32px, 5.4cqh); font-size: min(14px, 2.4cqh); }
+}
 /* piloto: el carné */
 .pl2 { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px 30px; grid-template-rows: auto 1fr; }
 .pl2 .id { grid-row: span 2; }
@@ -1022,6 +1046,23 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 .pl2 dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; border-bottom: 2px solid var(--ink); padding: 11px 0; }
 .pl2 dt { font-size: 11px; color: var(--grey); }
 .pl2 dd { margin: 0; font-size: 16px; white-space: nowrap; }
+/* al pasar el ratón: el botón se levanta y su sombra crece; al pulsar, se hunde */
+#map :is(.mnk, .mnx, .fa, .cz .g, .cc, .dl, .fs button) { transition: translate .1s, box-shadow .1s, background-color .1s, color .1s, border-color .1s; }
+#map :is(.cc .im, .cz .g, .fs button) img, .cc .fv, .mnr .ic { transition: scale .2s; }
+#map .cz .g { overflow: hidden; }
+@media (hover: hover) {
+  #map .mnk:not(:active):hover { translate: -2px -2px; box-shadow: 6px 6px 0 var(--red); background: var(--ink); color: #fff; }
+  #map .mnk.red:not(:active):hover { background: #ff4a60; box-shadow: 6px 6px 0 var(--ink); }
+  #map .mnx:not(:active):hover { translate: -2px -2px; box-shadow: 5px 5px 0 var(--red); }
+  #map .mnr button:hover .ic { scale: 1.15; }
+  #map .cc:hover, #map .cz .g:hover, #map .fs button:hover { translate: -2px -2px; box-shadow: 5px 5px 0 var(--red); }
+  #map .cc.on:hover { box-shadow: 0 0 0 3px var(--red), 6px 6px 0 3px var(--ink); }
+  #map :is(.cc .im, .cz .g, .fs button):hover img { scale: 1.06; }
+  #map .cc .fv:hover { scale: 1.2; }
+  #map :is(.cp, .dl, .as button, .fa):hover { background: var(--ink); color: #fff; }
+  #map .cc .as .ok:hover { background: #ff4a60; }
+  .pl2 input:hover { border-color: var(--red); }
+}
 /* estrecho o en vertical: a pantalla completa, con los iconos abajo */
 @media (max-width: 760px), (orientation: portrait) {
   #map > .mn { width: 100vw; height: 100vh; height: 100dvh; border: 0; box-shadow: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }

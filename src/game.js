@@ -2767,13 +2767,11 @@ const { AUTO, ATS } = createAutotest({ RACE, WORLD_CIRCUITS, K, getS: () => S, g
 const RCAM = createRaceCam({ RACE, camera, sky, post, car, getS: () => S, V, clamp, rnd, groundH, camVis, camClose, camRail, camMovers, segHit });   // cámara de cine tras la meta
 const { RHUD, drawRaceMini } = createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S, TAU });
 // trazado de cada circuito en pequeño (menú del TAB)
-const circThumb = {};
-function thumbOf(id) {
-  if (circThumb[id]) return circThumb[id];
-  const CL = TRACK[id].CL, cv = document.createElement('canvas'); cv.width = 108; cv.height = 72; const x = cv.getContext('2d'), k = 64 / 500, P = p => [54 - p.x * k, 36 - p.z * k * .95];
-  x.fillStyle = '#1c1c2c'; x.fillRect(0, 0, 108, 72); x.lineJoin = 'round'; x.beginPath(); CL.forEach((p, i) => { const [a, b] = P(p); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath();
-  x.strokeStyle = '#0f0f1b'; x.lineWidth = 6; x.stroke(); x.strokeStyle = '#e8c870'; x.lineWidth = 2.5; x.stroke();
-  const [a, b] = P(CL[TRACK[id].startS]); x.fillStyle = '#d83a4a'; x.fillRect(a - 3, b - 3, 6, 6); return circThumb[id] = cv.toDataURL();
+function lineOf(id) {   // el trazado solo, sin caja: va encima de la captura en la sección CIRCUITOS
+  const CL = TRACK[id].CL; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const P = CL.filter((_, i) => i % 3 === 0).map(p => [-p.x, -p.z]);
+  for (const [a, b] of P) { x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); }
+  const k = Math.min(92 / (x1 - x0), 60 / (y1 - y0)), f = (a, b) => [(60 + (a - (x0 + x1) / 2) * k).toFixed(1), (40 + (b - (y0 + y1) / 2) * k).toFixed(1)], d = 'M' + P.map(p => f(...p).join(' ')).join('L') + 'Z', s = CL[TRACK[id].startS], [a, b] = f(-s.x, -s.z);
+  return `<svg class="tz" viewBox="0 0 120 80" aria-hidden="true"><path class="o" d="${d}"/><path d="${d}"/><circle cx="${a}" cy="${b}" r="5.5"/></svg>`;
 }
 function closeMenus() { garageEl.close(); mapEl.hidden = true; for (const k in pressed) pressed[k] = false; }
 const setWorld = id => { MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {} };
@@ -2792,7 +2790,7 @@ const MENU = createMenu({
   photo: () => MMA.photo(), car: () => S, snap: () => snapCar(CAR.cfg, { clear: true }),
   words: () => [{ title: 'LETRAS DE LA CIUDAD', ...EX.W }, { title: 'LETRAS DEL AEROPUERTO', ...EX.WA }], missing: () => EX.letters.filter(L => !L.W.got.has(L.i) && !L.off).map(L => ({ x: L.x, z: L.z, css: L.W.css })),
   circuits: {
-    list: WORLD_CIRCUITS, thumb: thumbOf, rec: k => RACE.rec[k] || {}, gold: id => medalTimes(TRACK[id])[0], km: id => (TRACK[id].L / 1000).toFixed(1).replace('.', ','), now: () => RACE.on ? RACE.id : null,
+    list: WORLD_CIRCUITS, line: lineOf, rec: k => RACE.rec[k] || {}, gold: id => medalTimes(TRACK[id])[0], km: id => (TRACK[id].L / 1000).toFixed(1).replace('.', ','), now: () => RACE.on ? RACE.id : null,
     go: id => { closeMenus(); enterRace(id); setWorld(id); }, exit: () => { closeMenus(); exitRace(); setWorld('ciudad'); zoneMsg('CIUDAD'); },
   },
   garage: { ...garageEl.cars, open: () => { MENU.toggle(false); garageEl.cars.open(); } },

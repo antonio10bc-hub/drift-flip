@@ -9,14 +9,29 @@ export function retoSection({ box, reto, nav, photo, fmt, share }) {
     const { B, c } = photo(), x = cv.getContext('2d'), T = I.T, end = I.ss.at(-1), pts = [];
     for (let k = 0, laps = Math.ceil(end / T.L); k < laps; k++) for (let i = 0; i < T.P.length; i++) { const s = T.s[i] + k * T.L; if (s >= I.s0 && s <= end) pts.push(T.P[i]); }
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
-    const W = cv.width = 900, H = cv.height = 640, k = Math.min(W / (x1 - x0 + 90), H / (z1 - z0 + 90)), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, P = (X, Z) => [W / 2 - (X - mx) * k, H / 2 - (Z - mz) * k];
-    x.fillStyle = '#18181b'; x.fillRect(0, 0, W, H); const [ox, oy] = P(B.x0, B.z0); x.save(); x.setTransform(-k / c.ppmX, 0, 0, -k / c.ppmZ, ox, oy); x.drawImage(c, 0, 0); x.restore();
-    x.fillStyle = 'rgba(17,17,17,.45)'; x.fillRect(0, 0, W, H); x.lineCap = x.lineJoin = 'round';
-    for (const [w, col] of [[20, '#111'], [10, nav.color(I.zone)]]) { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); pts.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](...P(p[0], p[2]))); x.stroke(); }
-    I.gates.forEach((g, i) => { if (i === I.gates.length - 1) return; const [a, b] = P(g.cx, g.cz); x.beginPath(); x.arc(a, b, 11, 0, 7); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 5; x.strokeStyle = '#111'; x.stroke(); });
-    const g = I.gates.at(-1), [a, b] = P(g.cx, g.cz), q = 13; x.fillStyle = '#111'; x.fillRect(a - q * 2 - 5, b - q * 2 - 5, q * 4 + 10, q * 4 + 10);   // bandera de meta
+    const W = cv.width = 900, H = cv.height = 640, k = Math.min(W / (x1 - x0 + 130), H / (z1 - z0 + 130)), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, P = (X, Z) => [W / 2 - (X - mx) * k, H / 2 - (Z - mz) * k];
+    const col = nav.color(I.zone), UP = 14, foto = dy => { const [ox, oy] = P(B.x0, B.z0); x.save(); x.setTransform(-k / c.ppmX, 0, 0, -k / c.ppmZ, ox, oy - dy); x.drawImage(c, 0, 0); x.restore(); };
+    x.fillStyle = '#18181b'; x.fillRect(0, 0, W, H); foto(0);
+    x.globalCompositeOperation = 'saturation'; x.fillStyle = '#808080'; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; x.fillStyle = 'rgba(17,17,22,.66)'; x.fillRect(0, 0, W, H);   // la ciudad, apagada y en gris
+    const C = nav.cell, on = new Set(I.gates.map(g => g.cell.join())); for (const p of pts) { const i = Math.round(p[0] / C), j = Math.round(p[2] / C); if (Math.abs(p[0] - i * C) < 22 && Math.abs(p[2] - j * C) < 22) on.add(i + ',' + j); }
+    const cells = [...on].map(s => s.split(',').map(Number)).sort((a, b) => b[1] - a[1]), r = 34 * k;   // los bloques por los que pasas: encendidos y levantados
+    for (const [i, j] of cells) {
+      const [a, b] = P(i * C, j * C); x.fillStyle = '#111'; x.fillRect(a - r - 5, b - r - UP - 5, r * 2 + 10, r * 2 + UP + 10); x.fillStyle = col; x.fillRect(a - r, b + r - UP, r * 2, UP); x.fillStyle = 'rgba(17,17,17,.4)'; x.fillRect(a - r, b + r - UP, r * 2, UP);
+      x.save(); x.beginPath(); x.rect(a - r, b - r - UP, r * 2, r * 2); x.clip(); foto(UP); x.fillStyle = 'rgba(255,255,255,.1)'; x.fillRect(0, 0, W, H); x.restore(); x.strokeStyle = col; x.lineWidth = 4; x.strokeRect(a - r + 2, b - r - UP + 2, r * 2 - 4, r * 2 - 4);
+    }
+    const Q = (X, Z) => { const [a, b] = P(X, Z); return [a, b - UP]; }, L = pts.map(p => Q(p[0], p[2])), G = I.gates.map(g => Q(g.cx, g.cz)); x.lineCap = x.lineJoin = 'round';
+    for (const [w, c2] of [[28, '#111'], [18, col]]) { x.strokeStyle = c2; x.lineWidth = w; x.beginPath(); L.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](...p)); x.stroke(); }
+    x.strokeStyle = '#fff'; x.lineWidth = 4; let run = 0; const [sx, sy] = Q(I.x, I.z);   // galones en el sentido de la marcha
+    for (let i = 1; i < L.length; i++) {
+      const [a, b] = L[i], dx = a - L[i - 1][0], dy = b - L[i - 1][1], d = Math.hypot(dx, dy); run += d; if (run < 26 || !d) continue;
+      if ([...G, [sx, sy]].some((g, n) => Math.hypot(g[0] - a, g[1] - b) < (n === G.length ? 48 : 30))) continue; run = 0;
+      const m = L[Math.max(0, i - 4)], h = Math.atan2(b - m[1], a - m[0]); x.save(); x.translate(a, b); x.rotate(h); x.beginPath(); x.moveTo(-4, -5); x.lineTo(2, 0); x.lineTo(-4, 5); x.stroke(); x.restore();
+    }
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = "19px 'Dela Gothic One', sans-serif";
+    G.forEach(([a, b], i) => { if (i === G.length - 1) return; x.beginPath(); x.arc(a, b, 18, 0, 7); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 5; x.strokeStyle = '#111'; x.stroke(); x.fillStyle = '#111'; x.fillText(i + 1, a, b + 1); });
+    const [a, b] = G.at(-1), q = 13; x.fillStyle = '#111'; x.fillRect(a - q * 2 - 5, b - q * 2 - 5, q * 4 + 10, q * 4 + 10);   // bandera de meta
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#fff'; x.fillRect(a - q * 2 + i * q, b - q * 2 + j * q, q, q); }
-    drawGhost(x, ...P(I.x, I.z), 74, I.n, I.done);
+    drawGhost(x, sx, sy, 78, I.n, I.done);
   }
   const S = {
     render() {
