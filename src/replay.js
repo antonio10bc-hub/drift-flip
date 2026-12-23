@@ -6,6 +6,7 @@
 // Cada toma es una función suave del tiempo (posición del coche promediada y rumbo de su velocidad, no del morro): nada
 // tiembla, y la pausa, el fotograma a fotograma y el vídeo ven exactamente el mismo montaje.
 import * as THREE from 'three';
+import { icon } from './icons.js';
 import { startRec } from './rec.js';
 export function createReplay({ getCreator, REC, FXL, canvas, camera, sky, post, pressed, V, clamp, rnd, TAU, groundH, camVis, camClose, camRail, camMovers, segHit, clearParts, spawn, frac, skSet, trSet, ZERO, getBrk, worldSnap, applyWorld, getCarNodes, tailSet, TAIL_BRK, chuteVis, getS, getSimT, addSimT, AU, homeLook, setLook, resetFilt, syncPrevPose, $ }) {
   let RP = null, VREC = null;
@@ -405,18 +406,23 @@ export function createReplay({ getCreator, REC, FXL, canvas, camera, sky, post, 
     sky.position.copy(camera.position); post.uniforms.uVig.value = .35;
   }
 
+  function lab(el, id, txt) {   // icono y texto; el icono solo se rehace si cambia
+    if (typeof el === 'string') el = $(el);
+    if (el.dataset.ic !== id) { el.dataset.ic = id; el.innerHTML = icon(id) + '<span></span>'; }
+    el.lastElementChild.textContent = txt;
+  }
   function rpLabel() {
-    $('rpl').textContent = VREC ? '● GRABANDO ' + Math.round(clamp((RP.t - REC.first()[0]) / (VREC.end - REC.first()[0]), 0, 1) * 100) + '%' : RP && RP.pause ? '❚❚ PAUSA · ' + (RP.t - REC.first()[0]).toFixed(2) + ' S' : '● REPETICIÓN';
+    const pau = !!(RP && RP.pause); lab('rpl', !VREC && pau ? 'pause' : 'record', VREC ? 'GRABANDO ' + Math.round(clamp((RP.t - REC.first()[0]) / (VREC.end - REC.first()[0]), 0, 1) * 100) + '%' : pau ? 'PAUSA · ' + (RP.t - REC.first()[0]).toFixed(2) + ' S' : 'REPETICIÓN');
     $('rpl').classList.toggle('on', !!(RP && RP.pause));
     $('rpx').innerHTML = VREC ? 'L · CANCELAR' : 'ESPACIO · PAUSA &nbsp; ← → · FOTOGRAMA &nbsp; F · FOTO &nbsp; T · FILTRO &nbsp; V · VÍDEO &nbsp; L · SALIR';
-    $('rpc').hidden = !!VREC; $('rpc').querySelector('[data-a="p"]').textContent = RP && RP.pause ? '▶ SEGUIR' : '❚❚ PAUSA';
+    $('rpc').hidden = !!VREC; lab($('rpc').querySelector('[data-a="p"]'), pau ? 'play' : 'pause', pau ? 'SEGUIR' : 'PAUSA');
   }
   function recVideo() {
     if (!RP || VREC) return;
     const cr = getCreator?.(), on = cr && cr.on;   // modo creador: su lienzo (formato fijo, marca y HUD) a 60 fps
     if (on && cr.rec) return;
     const r = startRec(on ? cr.canvas : canvas, on ? { fps: 60, bps: 16e6, AU, tag: cr.tag } : { fps: 30, bps: 8e6, AU });
-    if (typeof r === 'string') { $('rpl').textContent = '● ' + r; return; }
+    if (typeof r === 'string') { lab('rpl', 'record', r); return; }
     VREC = { r, end: REC.last()[0] };
     RP.t = REC.first()[0]; RP.S = null; RP.pause = false; fxRewind();
     AU.sfx('ui', 'save'); rpLabel();

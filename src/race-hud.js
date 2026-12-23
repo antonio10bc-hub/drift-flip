@@ -1,6 +1,7 @@
 // Drift Flip · Interfaz de carrera (puesto, vueltas, parciales por sector, semáforo, última vuelta, aviso de rivales/rebufo, meta y minimapa).
 import { t } from './i18n.js';
 import { N_RIVALS } from './race.js';
+import { icon } from './icons.js';
 export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt, racePlace, raceProg, MMS, mmX, RHW, rails, getS, TAU }) {
   const box = $('race'), cd = $('rcd'), lb = $('rlb'), end = $('rend'), fl = $('rfl');
   box.innerHTML = '<div class="rp"><b id="rPos">1</b><span><i id="rSuf">º</i><small>DE ' + (N_RIVALS + 1) + '</small></span></div><div class="rm"><div class="rl">VUELTA <b id="rLap">1</b><small>/' + LAPS + '</small></div><div class="rt" id="rTime">0:00.0</div><div class="rx" id="rLast"></div></div>';
@@ -58,7 +59,7 @@ export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt
         + `<div class="ttl"><i></i><small>${win ? '優勝' : pod ? '表彰台' : 'ゴール'}</small><b>${win ? '¡VICTORIA!' : pod ? '¡PODIO!' : 'META'}</b></div>`
         + `<ol class="cls">${board.map(r => `<li class="${r.me ? 'me' : ''}"><b></b><i style="background:${r.col}"></i><span>${r.name}</span><small></small></li>`).join('')}</ol>`
         + `<div class="res${win ? ' w' : ''}"><div class="pos"><b>${d.place}<i>º</i></b><span><small>${RACE.def.name}</small><em>${fmtT(0)}</em>${d.rec ? '<u>¡RÉCORD!</u>' : ''}</span></div>`
-        + `<div class="mds">${[3, 2, 1].map(m => `<div class="${d.medal && d.medal <= m ? 'on' : ''}${m === d.medal ? ' top' : ''}" style="--mc:${MEDAL_C[m]}"><i></i><b>${MEDAL[m]}</b><small>${fmtT(d.mt[m - 1])}</small></div>`).join('')}</div>`
+        + `<div class="mds">${[3, 2, 1].map(m => `<div class="${d.medal && d.medal <= m ? 'on' : ''}${m === d.medal ? ' top' : ''}" style="--mc:${MEDAL_C[m]}">${d.medal && d.medal <= m ? icon('medal-' + m) : '<i></i>'}<b>${MEDAL[m]}</b><small>${fmtT(d.mt[m - 1])}</small></div>`).join('')}</div>`
         + `<p class="nx">${d.newMedal ? '<u>¡MEDALLA NUEVA!</u>' : ''}${next ? `<span>${dec(Math.max(.1, d.total - d.mt[next - 1]))} S ${['', 'PARA EL ORO', 'PARA LA PLATA', 'PARA EL BRONCE'][next]}</span>` : ''}</p>`
         + `<p class="bl"><span>MEJOR VUELTA</span><b>${fmtT(RACE.best)}</b>${d.lapRec ? '<u>¡RÉCORD!</u>' : ''}</p>`
         + '<div class="bt"><button data-key="KeyP"><b>P</b>REPETIR</button><button data-key="KeyL"><b>L</b>REPETICIÓN</button><button data-key="Tab"><b>TAB</b>CIRCUITOS</button></div></div>';

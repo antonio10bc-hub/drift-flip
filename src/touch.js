@@ -4,6 +4,7 @@
 // doble toque y mantener (o un segundo dedo) = freno de mano. Mantener el botón del mapa = reiniciar.
 // Tableta u otra pantalla táctil grande: botones redondos.
 import { MOB, JOY } from './mobile.js';
+import { icon } from './icons.js';
 const $ = id => document.getElementById(id);
 const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
 const vib = ms => { try { navigator.vibrate?.(ms); } catch {} };
@@ -75,15 +76,16 @@ function mobile() {
   // pantalla de inicio: los gestos en vez de las teclas
   const st = $('start')?.firstElementChild;
   if (st) {
+    const sw = a => icon('swipe', 'ic', '', `rotate:${a}deg`);   // hacia dónde se desliza el dedo
     st.querySelector('.grid').innerHTML = '<section class="mh"><h2>CONTROLES</h2><ul>'
-      + [['●', 'MANTÉN EL DEDO: ACELERA'], ['↔', 'ARRÁSTRALO: GIRA · ABAJO: FRENA'], ['↖ ↗', 'DESLIZA: SALTO Y GIRO'], ['↙ ↘', 'DESLIZA: FRONT FLIP · BACK FLIP'], ['↔ ↗', 'GIRA Y DESLIZA: HELICÓPTERO · SACACORCHOS'], ['●●', 'DOBLE TOQUE Y MANTÉN: DERRAPE'], ['MAPA', 'MANTÉN EL BOTÓN: REINICIAR']]
+      + [[icon('hold'), 'MANTÉN EL DEDO: ACELERA'], [sw(-90) + sw(90), 'ARRÁSTRALO: GIRA · ABAJO: FRENA'], [sw(-45) + sw(45), 'DESLIZA: SALTO Y GIRO'], [sw(-135) + sw(135), 'DESLIZA: FRONT FLIP · BACK FLIP'], [sw(90) + sw(45), 'GIRA Y DESLIZA: HELICÓPTERO · SACACORCHOS'], [icon('hold') + icon('hold'), 'DOBLE TOQUE Y MANTÉN: DERRAPE'], ['MAPA', 'MANTÉN EL BOTÓN: REINICIAR']]
         .map(([k, v]) => `<li><b>${k}</b><span>${v}</span></li>`).join('') + '</ul></section>';
     const go = st.querySelector('.go'); if (go) go.textContent = 'TOCA PARA CONDUCIR';
   }
 }
 
 function buttons() {
-  const B = [['l', 'KeyA', '<svg class="ic" viewBox="0 0 16 16"><path d="M11 2L4 8l7 6z" fill="currentColor"/></svg>'], ['r', 'KeyD', '<svg class="ic" viewBox="0 0 16 16"><path d="M5 2l7 6-7 6z" fill="currentColor"/></svg>'], ['q', 'KeyQ', 'Q'], ['e', 'KeyE', 'E'], ['h', 'Space', 'DERR'], ['b', 'KeyS', 'FRENO'], ['g', 'KeyW', 'GAS'], ['p', 'KeyP', '<svg class="ic" viewBox="0 0 16 16"><path d="M4 4.5A5.5 5.5 0 1 1 2.6 9"/><path d="M2 2v4h4"/></svg>'], ['w', 'KeyG', '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2a3.5 3.5 0 0 0-3.3 4.6L2 11.8 4.2 14l5.2-5.2A3.5 3.5 0 0 0 14 5.5l-2 2-2-.5-.5-2 2-2z"/></svg>'], ['m', 'Tab', '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3l4.5-1.5 5 1.5L15 1.5v11.5L10.5 14.5l-5-1.5L1 14.5zM5.5 1.5V13M10.5 3v11.5"/></svg>'], ['f', 'KeyF', '<svg class=\"ic\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M2 5h3l1.5-2h3L11 5h3v8H2z\"/><circle cx=\"8\" cy=\"9\" r=\"2.5\"/></svg>']];
+  const B = [['l', 'KeyA', icon('arrow-left')], ['r', 'KeyD', icon('arrow-right')], ['q', 'KeyQ', 'Q'], ['e', 'KeyE', 'E'], ['h', 'Space', 'DERR'], ['b', 'KeyS', 'FRENO'], ['g', 'KeyW', 'GAS'], ['p', 'KeyP', icon('restart')], ['w', 'KeyG', icon('workshop')], ['m', 'Tab', icon('map')], ['f', 'KeyF', icon('photo')]];
   const box = document.createElement('div'); box.id = 'tc';
   for (const [id, code, txt] of B) {
     const b = document.createElement('button'); b.className = 't' + id; b.innerHTML = txt; b.setAttribute('aria-label', code); let on = false;

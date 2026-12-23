@@ -404,6 +404,15 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 11. **Volar (N) y seguir desde ahí (Intro):** el coche aparece en el punto exacto de la cámara, mirando a donde miras, y cae si está en el aire. Dentro de un edificio sale por la cara más cercana; un tejado sin suelo pasa a aguantarlo. Anula el duelo o el reto en marcha, y en carrera no se puede: sería saltarse la pista.
 12. **Los botones van en una columna a la izquierda, por grupos** (CÁMARA, LUZ, EFECTOS, IMAGEN), con GUARDAR arriba y OCULTAR y SALIR abajo. Son como subtítulos: texto blanco perfilado sobre una tira amarilla, sin caja ni sombra, para que mande la foto; lo que está activo va en negro. Cada uno lleva su tecla entre paréntesis (`data-k`), que sin teclado (táctil o mando) no se enseña. Un botón nuevo entra en su grupo.
 
+### 17.9 Los iconos ([src/icons.js](src/icons.js), `src/icons.webp`)
+
+1. **Todos los iconos 2D salen de una sola imagen** de 10 × 8 celdas de 128 px. En el DOM se ponen con `icon('map')` y en un lienzo con `drawIcon`. Nada de SVG sueltos ni de símbolos de texto (♥, ✕, ▶) en los botones.
+2. **Son pegatinas de manga**: relleno blanco, acento rojo y contorno negro grueso, para que se lean igual sobre blanco, negro y rojo. No se tiñen: el estado (elegido, apagado) lo da la caja o un filtro gris.
+3. **Los números los escribe el juego**, no la imagen: el puesto en las medallas y el día en el fantasma del reto.
+4. **Las siluetas de la caza** son solo un molde (`mask`): su color lo pone el CSS.
+5. **Llevan mucho detalle**, así que en pantalla no bajan de unos 22 px, salvo las flechas y la X.
+6. Uno nuevo va en una celda libre o en una fila más (y entonces cambian `ROWS`, y el `7` y el `800%` de `x-i`).
+
 ## 18. Circuitos: premiar el truco, no castigar el error
 
 Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta es para hacer trucos y combos, y equivocarse casi no cuesta nada.** No hay puntos ni clasificaciones de trucos: el truco da **velocidad** y **acceso a atajos**.

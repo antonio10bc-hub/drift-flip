@@ -1,6 +1,7 @@
 // Drift Flip · Reto del día (DISENO.md §21): un recorrido de los de los rivales, el mismo para todos, que cambia a medianoche. El fantasma espera
 // en la salida; al atravesarlo empieza, sin menú ni cuenta atrás. Si le ganas, check y racha, y a partir de ahí corres contra tu mejor vuelta.
 import * as THREE from 'three';
+import { icon, drawIcon } from './icons.js';
 import { rig } from './rig.js';
 
 const KEY = 'driftflip.reto', KEYF = 'driftflip.amigo', GATE = 24, FAR = 135, FAR_T = 2.5, HZ = 10, NEAR = 260, TAU = Math.PI * 2;
@@ -14,14 +15,10 @@ export const dayNow = () => Math.floor((Date.now() - new Date().getTimezoneOffse
 export const dayDate = d => new Date(d * 864e5).getUTCDate();   // número del día en el mes, para el icono
 
 // el icono: un fantasma con el número del día dentro, o un visto si ya está hecho
-const BODY = 'M2 15V7a6 6 0 0 1 12 0v8l-2-1.800-2 1.800-2-1.800-2 1.800-2-1.800z', TICK = 'M4.800 8l2.200 2.300 4.200-4.600';
-export const ghostSvg = (n, done, cls = 'gh') => `<svg class="${cls}${done ? ' ok' : ''}" viewBox="0 0 16 16" aria-hidden="true"><path d="${BODY}"/>${done ? `<path class="tk" d="${TICK}"/>` : `<text x="8" y="10.500" text-anchor="middle">${n}</text>`}</svg>`;
-let pB, pT;
+export const ghostSvg = (n, done, cls = 'gh') => done ? icon('ghost-done', cls + ' ok') : icon('ghost', cls, n);
 export function drawGhost(x, cx, cy, s, n, done) {   // lo mismo en un canvas; s: ancho en píxeles
-  x.save(); x.translate(cx - s / 2, cy - s / 2); x.scale(s / 16, s / 16); x.lineJoin = x.lineCap = 'round'; pB ||= new Path2D(BODY); pT ||= new Path2D(TICK);
-  x.strokeStyle = '#111'; x.lineWidth = 3.200; x.stroke(pB); x.fillStyle = done ? '#5ad06a' : '#fff'; x.fill(pB);
-  if (done) { x.lineWidth = 2; x.stroke(pT); } else if (s > 14) { x.fillStyle = '#111'; x.font = "6.500px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 8, 8.300); }
-  x.restore();
+  drawIcon(x, done ? 'ghost-done' : 'ghost', cx, cy, s * 1.3); if (done || s <= 14) return;
+  x.save(); x.fillStyle = '#111'; x.font = `${s * .4}px 'Dela Gothic One', sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, cx, cy + s * .02); x.restore();
 }
 
 // D: { group, makeCar, part, riv, spawn, V, angDiff, placeAt, sfx, pop, healRails, score(n), meter, stats, guide(p | null), groundH, cfg(), tilt(), name(z), btn, ready(on): hay (o no) una vuelta recién hecha para compartir }

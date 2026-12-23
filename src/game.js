@@ -48,6 +48,7 @@ import { createRain } from './rain.js';
 import { createMenu } from './menu.js';
 import { createRivals } from './rivals.js';
 import { createMeter } from './medir.js';
+import { icon, drawIcon } from './icons.js';
 import { createReto, drawGhost, ghostSvg, COURSES } from './reto.js';
 import { createDuelFilm } from './duel-film.js';
 import { packRun, packCar, linkOf, sendLink, readLink } from './share.js';
@@ -2372,8 +2373,7 @@ function drawMini() {
     RIV.drawEmblem(x, m.id, a, b, m.hot || m.edge ? 11 : 8, m.zone === 'cero' ? '#fff' : ZCOL[m.zone], m.won && !m.hot);
   }
   const RT = RETO && !RETO.on && RETO.mark(); if (RT) { const [a, b] = P(RT.x, RT.z); if (inV(a, b)) drawGhost(x, a, b, 20, RT.n, RT.done); }   // la salida del reto del día
-  x.beginPath(); x.moveTo(o, o - 8); x.lineTo(o + 5.5, o + 5); x.lineTo(o, o + 2); x.lineTo(o - 5.5, o + 5); x.closePath();
-  x.fillStyle = '#fff'; x.fill(); x.strokeStyle = INK; x.lineWidth = 2; x.stroke();
+  drawIcon(x, 'player', o, o, 24);
   const z = cur ? cur.zone : areaOf(S.x, S.z);
   const txt = t(AIR.X.hud() || (RN ? ZNAME[RN.zone] + ' ' + (RN.k + 1) + '/' + ZFIRST[RN.zone].n + ' · ' + fmtT(simT - RN.t0) : ZNAME[z] + ' · RÉCORD ' + fmtT(ZREC[z])));
   if (mmT.textContent !== txt) mmT.textContent = txt;
@@ -3488,7 +3488,7 @@ addEventListener('resize', fitSel);
 const optEl = $('selopt'), optBox = optEl.querySelector('.oc'), optHint = selEl.querySelector('.hint .ek');
 let optSel = 0;
 const CLS_ACC = { deportivo: 0xff8a30, truck: 0xe0483a, clasico: 0xf2d27a, rarezas: 0xff4ac0 };   // color del holograma de cada islita
-function optCard(cls, name, sub, rec, img, tro) { const m = rec.medal; return `<button data-opt="${cls}"><s class="sp"></s><s class="fx"></s><u class="car${tro ? ' tro' : ''}"><img alt="" src="${img}"></u><span><b>${name}</b><small>${sub}</small></span><i class="md${m ? '' : ' no'}"${m ? ` style="--mc:${MEDAL_C[m]}"` : ''}></i></button>`; }
+function optCard(cls, name, sub, rec, img, tro) { const m = rec.medal; return `<button data-opt="${cls}"><s class="sp"></s><s class="fx"></s><u class="car${tro ? ' tro' : ''}"><img alt="" src="${img}"></u><span><b>${name}</b><small>${sub}</small></span>${m ? icon('medal-' + m, 'md') : '<i class="md no"></i>'}</button>`; }
 function openOpt(I) {
   const def = CIRCUIT_BY_ID[I.id]; if (!def) return false;
   const g = RACE.rec[I.id] || {}, best = r => r.total != null ? 'MEJOR ' + fmtT(r.total) : null;

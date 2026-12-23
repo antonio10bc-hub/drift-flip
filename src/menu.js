@@ -5,27 +5,17 @@ import { albumSection } from './menu-album.js';
 import { retoSection } from './menu-reto.js';
 const FOTO = import.meta.glob('./circuit-photos/*.webp', { eager: true, query: '?url', import: 'default' });   // captura real de cada circuito, hecha con el modo foto
 import { drawGhost } from './reto.js';
+import { icon, drawIcon } from './icons.js';
 import { RIVAL, CERO, emblemSvg, drawEmblem } from './rivals-data.js';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const svg = d => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${d}</svg>`;
-const IC = {
-  mapa: '<path d="M1.5 3.5l4-1.5 5 2 4-1.5v10l-4 1.5-5-2-4 1.5z"/><path d="M5.5 2v10M10.5 4v10"/>',
-  reto: '<path d="M2.500 14V7a5.500 5.500 0 0 1 11 0v7l-1.800-1.600-1.900 1.600L8 12.400 6.200 14l-1.900-1.600z"/><path d="M8 5v3l2 1.300"/>',
-  circuitos: '<path d="M3 15V1.5"/><path d="M3 2h10.5v7H3z"/><path d="M3 2h3.5v3.5H3zM10 2h3.5v3.5H10zM6.5 5.5H10V9H6.5z" fill="currentColor"/>',
-  album: '<path d="M1.5 4.5h3l1.500-2h4l1.500 2h3v9h-13z"/><circle cx="8" cy="8.700" r="2.700"/>',
-  garaje: '<path d="M1 11V8l2-1 2-3h5l3 3 2 1v3z"/><circle cx="4.5" cy="11.5" r="1.6"/><circle cx="11.5" cy="11.5" r="1.6"/>',
-  trofeos: '<path d="M4.5 2h7v4.5a3.5 3.5 0 0 1-7 0z"/><path d="M4.5 3H2v1.5A2.5 2.5 0 0 0 4.5 7M11.5 3H14v1.5A2.5 2.5 0 0 1 11.5 7M8 10v2.5M5 14h6"/>',
-  piloto: '<path d="M1.5 3h13v10h-13z"/><circle cx="5" cy="7" r="1.6"/><path d="M2.8 11a2.3 2.3 0 0 1 4.4 0M9 6h4M9 8.5h4M9 11h2.5"/>',
-  mundo: '<circle cx="8" cy="8" r="6.5"/><path d="M1.5 8h13M8 1.5c-4 4-4 9 0 13M8 1.5c4 4 4 9 0 13"/>',
-  cerrar: '<path d="M3 3l10 10M13 3L3 13"/>',
-};
+const IC = { mapa: 'map', reto: 'challenge', circuitos: 'circuits', album: 'album', garaje: 'car', trofeos: 'trophies', piloto: 'driver', mundo: 'world', cerrar: 'close' };   // sección → icono
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function createMenu(D) {
   // D: { el, sfx, fmt, fmtT, inRace, canOpen, onOpen, nav: { zones, first, color, name, rec, keys, at(x, z), go(z), pieces() }, photo(), car(), words(), missing(),
   //      circuits: { list, thumb, rec, gold, km, now, go(id), exit() }, classes, medals, garage, album, snap(cfg), stats, best, world() }
   const el = D.el, { sfx, fmt, fmtT } = D;
-  el.innerHTML = `<div class="mn"><nav class="mnr"></nav><section class="mnb"><header><h2></h2><i lang="ja"></i><button class="mnx" data-x="1" aria-label="CERRAR">${svg(IC.cerrar)}</button></header><div class="mnc"></div></section></div>`;
+  el.innerHTML = `<div class="mn"><nav class="mnr"></nav><section class="mnb"><header><h2></h2><i lang="ja"></i><button class="mnx" data-x="1" aria-label="CERRAR">${icon(IC.cerrar)}</button></header><div class="mnc"></div></section></div>`;
   const rail = el.querySelector('.mnr'), box = el.querySelector('.mnc'), title = el.querySelector('h2'), kana = el.querySelector('header i');
   let cur = 'mapa', job = 0, raced = false;   // raced: la última vez se abrió en carrera (al volver a la ciudad, se abre por el mapa)
 
@@ -86,7 +76,7 @@ export function createMenu(D) {
       }
       const rt = D.reto.mark(); if (rt) { const [a, b] = P(rt.x, rt.z), q = Math.max(62, 26 * px); drawGhost(x, inn(a, cv.width, q * .6), inn(b, cv.height, q * .6), q, rt.n, rt.done); }   // salida del reto del día
       const [a, b] = P(me.x, me.z); x.save(); x.translate(a, b); x.rotate(wide ? Math.PI / 2 - me.yaw : -me.yaw); { const q = Math.max(1, .42 * px); x.scale(q, q); }
-      x.beginPath(); x.moveTo(0, -30); x.lineTo(21, 22); x.lineTo(0, 10); x.lineTo(-21, 22); x.closePath(); x.lineJoin = 'round'; x.strokeStyle = '#111'; x.lineWidth = 12; x.stroke(); x.strokeStyle = '#fff'; x.lineWidth = 6; x.stroke(); x.fillStyle = '#ff1f3d'; x.fill(); x.restore();
+      drawIcon(x, 'player', 0, 0, 84); x.restore();
     }
     const zoneOf = e => {
       const r = cv.getBoundingClientRect(), a = (e.clientX - r.left) / r.width * cv.width / CS, b = (e.clientY - r.top) / r.height * cv.height / CS;
@@ -114,7 +104,7 @@ export function createMenu(D) {
   })();
 
   // ---------- CIRCUITOS ----------
-  const coin = (m, big) => `<i class="coin${big ? ' big' : ''} m${m || 0}">${m ? ['', '1', '2', '3'][m] : ''}</i>`;
+  const coin = (m, big) => m ? icon('medal-' + m, `coin${big ? ' big' : ''} m${m}`, m) : `<i class="coin${big ? ' big' : ''} m0"></i>`;
   const RACES = {
     id: 'circuitos', name: 'CIRCUITOS', kana: 'レース', icon: IC.circuitos,
     render() {
@@ -137,7 +127,7 @@ export function createMenu(D) {
   const GAR = (() => {
     let copied = -1, ask = -1, del = -1;   // del: el coche que espera el segundo toque para borrarse
     const card = (p, k, on) => `<div class="cc${on ? ' on' : ''}"><button class="im" data-wear="${k}" aria-label="PONÉRTELO"><img alt=""></button><span>${esc(p.name)}</span>`
-      + `<button class="fv${p.fav ? ' on' : ''}" data-fav="${k}" aria-label="FAVORITO" aria-pressed="${!!p.fav}">♥</button><button class="dl" data-del="${k}" aria-label="QUITAR">✕</button>`
+      + `<button class="fv${p.fav ? ' on' : ''}" data-fav="${k}" aria-label="FAVORITO" aria-pressed="${!!p.fav}">${icon('favourite')}</button><button class="dl" data-del="${k}" aria-label="QUITAR">${icon('close')}</button>`
       + (del === k ? `<span class="as"><button class="ok" data-delok="${k}">¿BORRAR?</button><button data-delno="1">NO</button></span></div>` : `<button class="cp" data-code="${k}">${copied === k ? '¡ENLACE COPIADO!' : 'COMPARTIR'}</button></div>`);
     const G = {
       id: 'garaje', name: 'GARAJE', kana: '車庫', icon: IC.garaje, when: () => !D.inRace(), enter() { del = -1; },
@@ -177,7 +167,7 @@ export function createMenu(D) {
       box.innerHTML = '<div class="tr"><div><div class="md">' + [1, 2, 3].map(m => `<div>${coin(m, true)}<b>${n[m]}</b><small>${D.medals[m]}</small></div>`).join('') + `<p>${total - n[0]}/${total}<small>MEDALLAS</small></p></div>`
         + '<div class="tb"><table><thead><tr><th></th><th>LIBRE</th>' + cl.map(k => `<th>${D.classes[k].label}</th>`).join('') + '</tr></thead><tbody>'
         + D.circuits.list.map((c, i) => `<tr><th>${c.name}</th>${M[i].map(m => `<td>${coin(m)}</td>`).join('')}</tr>`).join('') + '</tbody></table></div></div>'
-        + '<div>' + `<h3>RIVALES VENCIDOS <small>${D.riv().count()}/12</small></h3><div class="rvs">` + [...zs, 'cero'].map(z => { const r = z === 'cero' ? CERO : RIVAL[z], w = z === 'cero' ? D.riv().ceroDone : mineZ(z), hid = z === 'cero' && D.riv().count() < 12; return `<div class="${w ? 'g' : ''}" style="--c:${z === 'cero' ? '#fff' : D.nav.color(z)}">${hid ? '<svg class="em"></svg><b>???</b>' : emblemSvg(r.id) + '<b>' + r.name + '</b>'}</div>`; }).join('') + '</div>' + D.words().map(w => `<h3>${w.title} <small>${w.got.size}/${w.w.length}</small></h3><div class="wd" style="--c:${w.css}">${[...w.w].map((ch, i) => `<i class="${w.got.has(i) ? 'g' : ''}">${ch}</i>`).join('')}</div>`).join('')
+        + '<div>' + `<h3>RIVALES VENCIDOS <small>${D.riv().count()}/12</small></h3><div class="rvs">` + [...zs, 'cero'].map(z => { const r = z === 'cero' ? CERO : RIVAL[z], w = z === 'cero' ? D.riv().ceroDone : mineZ(z), hid = z === 'cero' && D.riv().count() < 12; return `<div class="${w ? 'g' : ''}" style="--c:${z === 'cero' ? '#fff' : D.nav.color(z)}">${hid ? icon('rival-hidden', 'em') + '<b>???</b>' : emblemSvg(r.id) + '<b>' + r.name + '</b>'}</div>`; }).join('') + '</div>' + D.words().map(w => `<h3>${w.title} <small>${w.got.size}/${w.w.length}</small></h3><div class="wd" style="--c:${w.css}">${[...w.w].map((ch, i) => `<i class="${w.got.has(i) ? 'g' : ''}">${ch}</i>`).join('')}</div>`).join('')
         + `<h3>TERRITORIOS CON RÉCORD <small>${zr}/${zs.length}</small></h3><div class="zr">` + zs.map(z => `<div class="${D.nav.rec(z) != null ? 'g' : ''}" style="--c:${D.nav.color(z)}"><span>${D.nav.name(z)}</span><b>${fmtT(D.nav.rec(z))}</b></div>`).join('') + '</div></div></div>';
     },
   };
@@ -218,7 +208,7 @@ export function createMenu(D) {
   const ALL = [MAP, RET, RACES, ALB, GAR, TRO, PIL], list = () => ALL.filter(s => !s.when || s.when()), sec = () => ALL.find(s => s.id === cur);
   function show(id) {
     const L = list(), s = L.find(q => q.id === id) || L[0]; cur = s.id; job++;
-    rail.innerHTML = L.map(q => `<button data-s="${q.id}" class="${q === s ? 'on' : ''}"${q === s ? ' aria-current="page"' : ''}>${svg(q.icon)}${q.dot?.() ? '<i class="dot"></i>' : ''}<span>${q.tab || q.name}</span></button>`).join('') + `<button class="wd2" data-world="1">${svg(IC.mundo)}<span>MUNDO</span></button>`;
+    rail.innerHTML = L.map(q => `<button data-s="${q.id}" class="${q === s ? 'on' : ''}"${q === s ? ' aria-current="page"' : ''}>${icon(q.icon)}${q.dot?.() ? '<i class="dot"></i>' : ''}<span>${q.tab || q.name}</span></button>`).join('') + `<button class="wd2" data-world="1">${icon(IC.mundo)}<span>MUNDO</span></button>`;
     title.textContent = s.name; kana.textContent = s.kana; box.className = 'mnc s-' + s.id; box.scrollTop = 0; s.enter?.(); s.render();
   }
   function toggle(on = el.hidden, id) {
