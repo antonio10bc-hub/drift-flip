@@ -71,34 +71,44 @@ x-i { display: inline-block; flex: none; box-sizing: border-box; background: url
 x-i > u { display: grid; place-items: center; height: 100%; text-decoration: none; line-height: 1; color: var(--ink); }
 .ic { width: 1.6em; height: 1.6em; vertical-align: -.45em; margin-right: 6px; }
 
-#spd { left: max(16px, env(safe-area-inset-left, 0px)); top: max(16px, env(safe-area-inset-top, 0px)); font-size: 34px; }
-#spd small { font-size: 12px; margin-left: 6px; color: var(--red); }
-#spd small::after { content: ' スピード'; font-size: 9px; }
-/* la línea de abajo es el velocímetro: se llena hasta 320 km/h */
-#spd { background-image: linear-gradient(#ddd, #ddd); }
-#spdB { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--red); transform: scaleX(0); transform-origin: 0 0; }
+/* velocidad y turbo, abajo a la izquierda (src/speedo.js) */
+#spd { left: max(16px, env(safe-area-inset-left, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px)); width: 286px; -webkit-text-stroke: 0; }
+#spd svg { display: block; width: 100%; overflow: visible; }
+#spd .sh { fill: var(--red); }
+#spd .bg { fill: var(--ink); }
+#spd .bs path { fill: #3a3a42; }
+#spd .bs .on.b0 { fill: #fff; }
+#spd .bs .on.b1 { fill: var(--rail); }
+#spd .bs .on.b2 { fill: var(--red); }
+#spd :is(.l1, .l2) { fill: none; stroke: var(--rail); stroke-width: 3; }
+#spd .l2 { stroke: var(--red); }
+#spd text { font-size: 15px; fill: #fff; letter-spacing: 0; }
+#spd .v { font-size: 58px; text-anchor: end; }
+#spd .u { fill: var(--red); }
+#spd.l1 .t { fill: var(--rail); }
+#spd.l2 .t { fill: var(--red-soft); }
+#spd.cd .t { fill: var(--grey-2); }
+#spd.cd .bs .on { fill: var(--grey-2); }
+#spd.df .t, #spd.df .bs .on { fill: #bfeaff; }
+#spd:is(.l1, .l2) .t { animation: tbt .3s steps(2) infinite; }
+#spd.l2 { animation: tbs .18s steps(2) infinite; transform-origin: 0 100%; }
+@keyframes tbt { 50% { opacity: .35; } }
+@keyframes tbs { 50% { transform: scale(1.03); } }
 
-/* reloj visual del ciclo día/noche (debajo de la velocidad, alineado a la izquierda) */
-#skyc { left: max(16px, env(safe-area-inset-left, 0px)); top: calc(max(16px, env(safe-area-inset-top, 0px)) + 68px); display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 9px 7px; pointer-events: auto; cursor: pointer; text-align: left; font-family: var(--font); transition: transform .1s ease-out; }
-#skyc:hover { background: var(--ink); color: #fff; }
-#skyc:hover #skyHr { color: #fff; }
+/* reloj del día: pegado al minimapa por debajo; solo, si el minimapa no sale */
+#skyc { position: relative; display: flex; align-items: center; gap: 5px; box-sizing: border-box; width: 100%; height: 46px; padding: 0 7px 8px 5px; border: 0; background: var(--ink); color: #fff; font-family: var(--font); letter-spacing: 0; -webkit-text-stroke: 0; pointer-events: auto; cursor: pointer; }
+#skyc[hidden] { display: none; }
+#skyc:hover { background: #333; }
 #skyc:active { transform: translate(2px, 2px); }
-#skySvg { width: 34px; height: 34px; flex: 0 0 auto; display: block; }
-#skyOrb { transform-origin: 20px 20px; }
-#skyc .skt { display: flex; flex-direction: column; gap: 2px; line-height: 1; }
-#skyc .skr { display: inline-flex; align-items: center; gap: 5px; }
-#skyMode { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); border: 1.5px solid var(--ink); flex: 0 0 auto; animation: skyLive 1.8s steps(2) infinite; }
-#skyc.fix #skyMode { border-radius: 1px; background: var(--grey-2); animation: none; }
-@keyframes skyLive { 50% { opacity: .32; } }
-#skyHr { font-weight: 400; font-size: 14px; color: var(--ink); letter-spacing: .04em; }
-#skyPh { font-style: normal; font-size: 9px; color: var(--red); letter-spacing: .04em; white-space: nowrap; }
+#skyc::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: linear-gradient(90deg, #1c2350 18%, #ff9a5a 25%, #5ab2ec 34% 62%, #ff8a2a 71%, #5a3a8a 79%, #1c2350 88%); }
+#skyI { width: 27px; height: 27px; }
+#skyHr { font-weight: 400; font-size: 16px; line-height: 1; }
+#skyPh { flex: 1; font-style: normal; font-size: 8px; line-height: 1.15; text-align: right; color: var(--red-soft); }
+#skyD { position: absolute; z-index: 1; bottom: -2px; width: 5px; height: 12px; box-sizing: border-box; margin-left: -2px; background: #fff; border: 1px solid var(--ink); }
 
-#pts { right: max(16px, env(safe-area-inset-right, 0px)); top: max(16px, env(safe-area-inset-top, 0px)); font-size: 24px; text-align: right; }
-#pts small { display: block; font-size: 11px; color: var(--red); margin-bottom: 4px; }
-#pts > small:first-child::after { content: ' ポイント'; font-size: 9px; }
-#best { color: var(--grey) !important; }
-#lets { display: block; margin-top: 6px; font-size: 11px; letter-spacing: 1px; }
-#lets i { font-style: normal; color: #bbb; }
+#lets { width: max-content; margin: 6px 0 0 auto; padding: 5px 8px; background: var(--ink); font-size: 12px; letter-spacing: 1px; line-height: 1; -webkit-text-stroke: 0; }
+#lets:not(.on) { display: none; }
+#lets i { font-style: normal; color: #777; }
 #lets i.g { color: #fff; background: var(--red); padding: 0 1px; box-shadow: 0 0 6px var(--red); }
 #lets.air { letter-spacing: 0; }
 #lets.air i.g { background: #18b8e8; box-shadow: 0 0 6px #18b8e8; }
@@ -151,32 +161,16 @@ x-i > u { display: grid; place-items: center; height: 100%; text-decoration: non
 #bal i { position: absolute; top: -6px; bottom: -6px; width: 5px; margin-left: -2px; background: var(--ink); border: 2px solid #fff; left: 50%; }
 
 /* ===== Minimapa y zona ===== */
-#mm { right: max(16px, env(safe-area-inset-right, 0px)); top: calc(max(16px, env(safe-area-inset-top, 0px)) + 140px);   /* game.js lo recoloca bajo #pts */ text-align: right; }
-#mmc { position: static; display: block; width: 160px; height: 160px; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--red); margin-left: auto; }
+#mm { right: max(16px, env(safe-area-inset-right, 0px)); top: max(16px, env(safe-area-inset-top, 0px)); text-align: right; }
+#mm .mk { width: 166px; margin-left: auto; box-shadow: 4px 4px 0 var(--red); }
+#mmc { position: static; display: block; box-sizing: border-box; width: 100%; height: auto; border: 3px solid var(--ink); }
 #mmt { font-size: 11px; margin-top: 5px; color: #fff; -webkit-text-stroke: 3px var(--ink); }
 body.touch #mmc, body.touch #mmt { display: none; }
 #zn { display: inline-block; margin-top: 6px; background: var(--ink); color: #fff; -webkit-text-stroke: 0; font-size: 12px; padding: 5px 10px; opacity: 0; transition: opacity .35s; }
 #zn.on { opacity: 1; }
 
-/* ===== Barra de turbo y líneas de velocidad ===== */
-#tb { left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 56px); width: 26px; height: 180px; border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--red); background: repeating-linear-gradient(0deg, transparent 0 17px, rgba(17, 17, 17, .28) 17px 18px), linear-gradient(0deg, #fff 0 34%, #dcdcdc 34% 81%, #ffd0d6 81%); }
-#tb::before, #tb::after { content: ''; position: absolute; left: 0; right: 0; height: 3px; background: var(--ink); z-index: 2; }
-#tb::before { bottom: 34%; }
-#tb::after { bottom: 81%; }
-#tbf { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--ink); }
-#tbl { position: absolute; left: -4px; top: -22px; font-size: 11px; white-space: nowrap; color: #fff; -webkit-text-stroke: 3px var(--ink); }
-#tbl::after { content: ' ブースト'; font-size: 9px; }
-#tb.l1 #tbf { background: var(--red-soft); }
-#tb.l2 #tbf { background: var(--red); box-shadow: 0 0 14px var(--red); }
-#tb.l1, #tb.l2 { animation: tbp .18s steps(2) infinite; }
-#tb.cd #tbf { background: var(--grey-2); }
-#tb.l1 #tbl { color: var(--red-soft); }
-#tb.l2 #tbl { color: var(--red); }
-#tb.cd #tbl { color: var(--grey-2); }
-#tb.df #tbf { background: #e8f8ff; box-shadow: 0 0 10px #bfeaff; }
-#tb.df #tbl { color: #e8f8ff; }
 /* daños en € y combo de destrucción (solo con el modo encendido) */
-#dx { left: max(16px, env(safe-area-inset-left, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; -webkit-text-stroke: 4px var(--ink); }
+#dx { left: calc(max(16px, env(safe-area-inset-left, 0px)) + 300px); bottom: max(16px, env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; -webkit-text-stroke: 4px var(--ink); }
 #dx[hidden] { display: none; }
 #dx i { font-style: normal; font-size: 13px; }
 #dx b { font-weight: 400; font-size: 24px; color: var(--red); font-style: oblique 10deg; }
@@ -530,7 +524,7 @@ body.sel .hud, body.sel #tc { display: none !important; }
 #rwarn span.draft { background: #e8f8ff; color: var(--ink); border-color: var(--ink); box-shadow: 3px 3px 0 #3ad8ff; }
 body.replay #rcd, body.replay #rlb, body.replay #rend, body.replay #rsplit, body.replay #rfinal, body.replay #rwarn { display: none; }
 
-#rlb { left: max(16px, env(safe-area-inset-left, 0px)); top: calc(max(16px, env(safe-area-inset-top, 0px)) + 62px); margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; -webkit-text-stroke: 0; font-size: 11px; }
+#rlb { left: max(16px, env(safe-area-inset-left, 0px)); top: max(16px, env(safe-area-inset-top, 0px)); margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; -webkit-text-stroke: 0; font-size: 11px; }
 #rlb li { display: flex; align-items: center; gap: 6px; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); padding: 3px 8px 3px 4px; transform: skewX(-10deg); min-width: 118px; }
 #rlb li i { width: 9px; height: 14px; border: 2px solid var(--ink); flex: none; }
 #rlb li small { margin-left: auto; font-size: 9px; color: var(--grey); padding-left: 8px; }
@@ -607,15 +601,11 @@ body.fin .hud:not(#rend, #garage, #mycars), body.fin :is(#tc, #joy, #tlines, #tf
   #trick small { font-size: 11px; padding: 3px 8px; margin-top: 5px; }
   #drift { font-size: 17px; }
   #pop { max-width: 88vw; overflow: hidden; text-overflow: ellipsis; }
-  #spd { font-size: 22px; }
-  #skyc { top: calc(max(12px, env(safe-area-inset-top, 0px)) + 52px); padding: 4px 10px 7px 6px; gap: 6px; }
-  #skySvg { width: 28px; height: 28px; }
-  #skyHr { font-size: 12px; }
-  #skyPh { font-size: 8px; }
-  #pts { font-size: 16px; padding: 6px 9px; }
-  #pts small { font-size: 10px; }
-  #mm { top: calc(max(12px, env(safe-area-inset-top, 0px)) + 74px); }
-  #mmc { width: 112px; height: 112px; }
+  #spd { width: 210px; }
+  #dx { left: calc(max(16px, env(safe-area-inset-left, 0px)) + 222px); }
+  #mm .mk { width: 118px; }
+  #skyPh { display: none; }
+  #skyc { justify-content: center; }
   #zn { position: fixed; left: 50%; right: auto; top: calc(max(12px, env(safe-area-inset-top, 0px)) + 54px); transform: translateX(-50%); margin: 0; white-space: nowrap; font-size: 11px; }
   #race .rp b { font-size: 36px; }
   #race .rt { font-size: 16px; }
@@ -666,7 +656,7 @@ body.fin .hud:not(#rend, #garage, #mycars), body.fin :is(#tc, #joy, #tlines, #tf
   #sel .card.lock::after { font-size: 11px; margin-bottom: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #start p.go, #rp .lbl, #tb.l1, #tb.l2, #race.up, #race.down, .pop, #rend * { animation: none; }
+  #start p.go, #rp .lbl, #spd.l2, #spd .t, #race.up, #race.down, .pop, #rend * { animation: none; }
   #tflash, #ph.fl::after { opacity: 0 !important; animation: none; }
   #tlines { display: none; }
   #ph button, #set button, #garage button, #mycars button, #tc button { transition: none; }
@@ -746,13 +736,20 @@ body.touch #mycars:not([hidden]) { animation-name: gInT; }
 @media (prefers-reduced-motion: reduce) { #garage, #mycars { animation: none !important; } }
 
 /* ===== Accesos rápidos abajo a la derecha (foto, mapa, taller, ajustes): icono + tecla ===== */
-#qk { right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; pointer-events: auto; -webkit-text-stroke: 0; }
+#qk { right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px)); display: flex; align-items: flex-end; gap: 24px; pointer-events: auto; -webkit-text-stroke: 0; }
+#qk .par { display: flex; box-shadow: 3px 3px 0 var(--red); }   /* cámara y mapa, pegados */
+#qk .par button { box-shadow: none; }
+#qk .par button + button { margin-left: -3px; }
 #qk button { position: relative; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--red); cursor: pointer; transition: transform .1s ease-out, box-shadow .1s ease-out; }
 #qk button:hover { background: var(--ink); color: #fff; }
 #qk button:active { transform: translate(3px, 3px); box-shadow: none; }
 #qk .ic { width: 36px; height: 36px; margin: 0; }
+#qk .big { width: 60px; height: 60px; }
+#qk .big .ic { width: 46px; height: 46px; }
 #qk b { position: absolute; right: -5px; top: -14px; font: 400 10px var(--font); background: var(--red); color: #fff; padding: 1px 4px; border: 2px solid var(--ink); }
 body.touch #qk { display: none; }
+html:not(.mob) body.touch #spd { bottom: calc(max(24px, env(safe-area-inset-bottom, 0px)) + 98px); }   /* encima de las flechas de girar */
+html:not(.mob) body.touch #dx { bottom: calc(max(24px, env(safe-area-inset-bottom, 0px)) + 98px); }
 
 /* ===== Ajustes en columnas: estilo (con vista previa), volumen, control y cámara; debajo, todas las teclas ===== */
 #set .cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 26px; }
@@ -844,24 +841,22 @@ body.touch #qk { display: none; }
 @media (prefers-reduced-motion: reduce) { #selopt .car img, #selopt .sp, #selopt .fx, #selopt path, #selopt button { animation: none !important; } }
 
 /* ===== Móvil en vertical (html.mob, src/mobile.js): interfaz mínima y control por gestos ===== */
-html.mob :is(#tc, #mm, #qk b, #pts small, #tbl, #sel .hint, #set .tk) { display: none !important; }
-html.mob #spd { font-size: 18px; padding: 5px 8px 8px; left: max(10px, env(safe-area-inset-left, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); }
-html.mob #spd small { font-size: 9px; margin-left: 3px; }
-html.mob #spd small::after { content: none; }
-html.mob #skyc { left: max(10px, env(safe-area-inset-left, 0px)); top: calc(max(10px, env(safe-area-inset-top, 0px)) + 42px); padding: 3px 8px 6px 5px; gap: 5px; }
-html.mob #skySvg { width: 24px; height: 24px; }
-html.mob #skyHr { font-size: 11px; }
-html.mob #skyPh { display: none; }
-html.mob #pts { font-size: 18px; padding: 5px 8px 8px; right: max(10px, env(safe-area-inset-right, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); }
-html.mob #tb { width: 10px; height: 90px; left: max(10px, env(safe-area-inset-left, 0px)); bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 4px); border-width: 2px; box-shadow: 2px 2px 0 var(--red); }
+html.mob :is(#tc, #mmc, #mmt, #zn, #lets, #qk b, #sel .hint, #set .tk) { display: none !important; }
+html.mob #spd { width: min(185px, 100vw - 184px); left: max(8px, env(safe-area-inset-left, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+html.mob #mm { right: max(12px, env(safe-area-inset-right, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); }
+html.mob #skyc { height: 40px; }
+html.mob #dx { left: max(10px, env(safe-area-inset-left, 0px)); bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 96px); }
+html.mob #rwarn { bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 104px); }   /* encima de la velocidad */
 html.mob #act { top: 32%; }
-html.mob #race { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 46px); }   /* debajo de velocidad y puntos, que ocupan las esquinas */
+html.mob #race { top: max(10px, env(safe-area-inset-top, 0px)); }
 html.mob #rsplit { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 128px); }
 html.mob #rend .bt b { display: none; }
 html.mob #rend .bt button { padding: 15px 4px; }
-html.mob #qk { display: flex !important; right: max(10px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); gap: 8px; }
-html.mob #qk button { width: 36px; height: 36px; box-shadow: 2px 2px 0 var(--red); }
-html.mob #qk .ic { width: 27px; height: 27px; }
+html.mob #qk { display: flex !important; right: max(10px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); gap: 12px; }
+html.mob #qk button { width: 44px; height: 44px; }
+html.mob #qk .ic { width: 33px; height: 33px; }
+html.mob #qk .big { width: 52px; height: 52px; }
+html.mob #qk .big .ic { width: 40px; height: 40px; }
 html.mob #qk button.lp { background: linear-gradient(var(--red), var(--red)) 0 100% / 100% 0 no-repeat var(--paper); animation: lpFill .6s linear forwards; }
 @keyframes lpFill { to { background-size: 100% 100%; } }
 /* joystick: aro donde se apoya el dedo y bola que lo sigue */
@@ -941,10 +936,11 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 .mnb { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
 .mnb > header { display: flex; align-items: center; gap: 14px; padding: 14px 18px 12px 24px; border-bottom: 4px solid var(--ink); background: radial-gradient(circle, rgba(0, 0, 0, .12) 1.2px, transparent 1.6px) 0 0 / 7px 7px, var(--paper); }
 .mnb h2 { font: 400 30px/1 var(--font); margin: 0; transform: skewX(-10deg); text-shadow: 3px 3px 0 var(--red); }
-.mnb header i { font-style: normal; font-size: 17px; color: var(--red); flex: 1; }
+.mnb header > i { font-style: normal; font-size: 17px; color: var(--red); flex: 1; }
 #map .mnx { width: 40px; height: 40px; display: grid; place-items: center; border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--red); }
 #map .mnx:hover { background: var(--ink); color: #fff; }
 .mnx .ic { width: 26px; height: 26px; margin: 0; }
+.mnx[data-set] .ic { width: 32px; height: 32px; }
 .mnc { overflow: hidden auto; padding: 18px 24px 20px; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--ink) var(--paper); }
 .mnh { font-size: 11px; line-height: 1.5; color: var(--grey); margin: 10px 0 0; }
 #map .mnk { padding: 11px 16px; font-size: 12px; border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--red); }
@@ -1200,7 +1196,7 @@ body.photo #padh { bottom: auto; top: max(12px, env(safe-area-inset-top, 0px)); 
 #sel.uno .row { margin-top: 18px; width: min(320px, 100%); }
 #sel.uno button.go { min-height: 62px; font-size: 24px; background: #fff; color: var(--ink); box-shadow: 5px 5px 0 var(--ink); }
 /* yermo: solo la velocidad y lo que haces; en la animación, nada */
-body.ini :is(#mm, #qk, #skyc, #pts, #dx, #zn, #padh, #rtb, #tbl) { display: none !important; }
+body.ini :is(#mm, #qk, #dx, #padh, #rtb, #spd .t) { display: none !important; }
 body.inic .hud, body.inic #act, body.inic #tlines { visibility: hidden !important; }
 /* cartel: banda roja que cruza la pantalla de lado a lado */
 #ini { position: fixed; left: -4vw; right: -4vw; top: 50%; z-index: 40; pointer-events: none; text-align: center; transform: translateY(-50%) rotate(-4deg); }

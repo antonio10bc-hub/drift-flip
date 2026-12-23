@@ -46,6 +46,7 @@ import { createMinimap } from './minimap.js';
 import { createCityFx } from './city-fx.js';
 import { createRain } from './rain.js';
 import { createMenu } from './menu.js';
+import { createSpeedo } from './speedo.js';
 import { createRivals } from './rivals.js';
 import { createMeter } from './medir.js';
 import { icon, drawIcon } from './icons.js';
@@ -1144,14 +1145,13 @@ function reset() {
   if (typeof CITY !== 'undefined') { CITY.brk.restore(); CITYFX?.clearGeysers(); FXL.filter(e => !'bcC'.includes(e[1])); }
 }
 reset();
-let score = 0, scoreSh = 0, hitstop = 0;   // scoreSh: los puntos que enseña el marcador (suben rodando)
+let score = 0, hitstop = 0;   // score: no sale en pantalla; suma para el historial y el récord de la sesión
 const camPos = V(S.x - Math.sin(S.yaw) * 8, 4, S.z - Math.cos(S.yaw) * 8), camLook = V(), camYaw = { v: S.yaw };
 const $ = id => document.getElementById(id);
 const elBal = $('bal'), elBalN = $('balN');
-const elSpd = $('spd'), elPts = $('ptsv'), elSpdB = $('spdB'), elCombo = $('combo');
-// reloj visual del ciclo día/noche (debajo de #spd, clic para adelantar +2 h)
-const elSkyC = $('skyc'), elSkyOrb = $('skyOrb'), elSkyBg = $('skyBg'), elSkyHr = $('skyHr'), elSkyPh = $('skyPh');
-const elSkyWxR = $('skyWxR'), elSkyWxF = $('skyWxF'), elSkyWxH = $('skyWxH');
+const SPDO = createSpeedo($('spd'), { lo: TB_LO / TB_MAX, hi: TB_HI / TB_MAX }), elCombo = $('combo');
+// reloj del día, pegado al minimapa (clic para adelantar +2 h): icono del cielo, hora y una franja con los colores del día
+const elSkyC = $('skyc'), elSkyI = $('skyI'), elSkyD = $('skyD'), elSkyHr = $('skyHr'), elSkyPh = $('skyPh');
 const STATIC_T = { 'PASTEL DE MAÑANA': .11, 'NIEBLA ESPESA': .15, ACTUAL: .23, 'MEDIODÍA DURO': .38, CALIMA: .44, 'GOLDEN HOUR': .55, 'HORA AZUL': .66, 'NOCHE NEÓN': .88, 'NOCTURNO LLUVIA': .90 };
 let _skyClkKey = '';
 const dayNow = () => RND.cycle.active ? RND.cycle.time : STATIC_T[LOOKS[RND.getLook()]?.[0]];   // hora 0..1 para la música
@@ -1165,18 +1165,12 @@ function updateSkyClock() {
   const mins = Math.floor(((t - .88 + 1) % 1) * 1440);
   const hh = String(Math.floor(mins / 60) % 24).padStart(2, '0'), mm = String(Math.floor((mins % 60) / 5) * 5).padStart(2, '0');
   const ph = dyn ? cyc.phaseName : (lk === 'PASTEL DE MAÑANA' ? 'AMANECER' : lk === 'MEDIODÍA DURO' ? 'MEDIODÍA' : lk === 'NOCTURNO LLUVIA' ? 'TORMENTA' : lk === 'NIEBLA ESPESA' ? 'NIEBLA' : lk);
-  const deg = Math.round(((t - .38) * 360) * 2) / 2;
-  const c = LIGHT_C, rO = c && c.rain > .18 ? 1 : 0, fO = c && c.fogAmt > .42 ? 1 : 0, hO = c && c.haze > .42 ? 1 : 0;
-  const bg = c ? '#' + [0, 1, 2].map(i => Math.round(clamp(c.sky[1][i] * .65 + c.sky[0][i] * .35, 0, 1) * 255).toString(16).padStart(2, '0')).join('') : '#5ab2ec';
-  const key = `${hh}:${mm}|${ph}|${deg}|${rO}${fO}${hO}|${bg}|${dyn ? 1 : 0}`;
+  const c = LIGHT_C || {}, wx = c.rain > .18 ? 1 : c.fogAmt > .42 ? 2 : c.haze > .42 ? 3 : mins >= 300 && mins < 1110 ? 9 : 0;   // lluvia, niebla, calima, sol o luna
+  const key = `${hh}:${mm}|${ph}|${wx}`;
   if (key === _skyClkKey) return;
   _skyClkKey = key;
-  elSkyC.classList.toggle('fix', !dyn);
-  elSkyOrb.style.transform = `rotate(${deg}deg)`;
-  elSkyBg.setAttribute('fill', bg);
-  elSkyWxR.setAttribute('opacity', String(rO));
-  elSkyWxF.setAttribute('opacity', String(fO));
-  elSkyWxH.setAttribute('opacity', String(hO));
+  elSkyI.style.cssText = `--x:${wx};--y:${wx === 9 ? 5 : 6}`;
+  setSty(elSkyD, 'left', (mins / 14.4).toFixed(1) + '%');
   setTxt(elSkyHr, `${hh}:${mm}`);
   setTxt(elSkyPh, ph);
 }
@@ -1218,10 +1212,8 @@ const SET = (() => { try { return Object.assign({}, SET_DEF, JSON.parse(localSto
 function applySet() { AU.setVol({ gen: SET.gen / 100, eng: SET.eng / 100, sfx: SET.sfx / 100, amb: SET.amb / 100, mus: SET.mus / 100 }); try { localStorage.setItem('driftflip.ajustes', JSON.stringify(SET)); } catch (e) {} }
 applySet();
 const BEST = (() => { try { return Object.assign({ score: 0, combo: 0 }, JSON.parse(localStorage.getItem('driftflip.best'))); } catch (e) { return { score: 0, combo: 0 }; } })();
-const elBest = $('best');
 let bestDirty = false, bestSaveT = 0;
-function showBest() { setTxt(elBest, 'RÉCORD ' + fmt(BEST.score) + ' · COMBO ' + fmt(BEST.combo)); }
-function saveBest() { bestDirty = false; bestSaveT = performance.now(); try { localStorage.setItem('driftflip.best', JSON.stringify(BEST)); } catch (e) {} showBest(); }
+function saveBest() { bestDirty = false; bestSaveT = performance.now(); try { localStorage.setItem('driftflip.best', JSON.stringify(BEST)); } catch (e) {} }
 saveBest(); addEventListener('pagehide', saveBest);
 const STATS = createStats(), mine = () => !AUTO.on && !ATS.run && !RACE.done;   // historial del piloto: solo cuenta cuando conduces tú
 // trucos repetidos dentro del combo valen menos (100 %, 50 %, 25 %, 10 %) y desde la 3.ª vez no suben el multiplicador
@@ -2002,8 +1994,8 @@ function step(dt) {
   sky.position.copy(camera.position);
 
   // ---- HUD ----
-  { const v = Math.round(spd * 3.6); if (elSpd._v !== v) { elSpd._v = v; elSpd.firstChild.nodeValue = v; setSty(elSpdB, 'transform', `scaleX(${Math.min(1, v / 320).toFixed(2)})`); } }
-  scoreSh = score - scoreSh < 1 ? score : scoreSh + (score - scoreSh) * Math.min(1, dt * 9); setTxt(elPts, fmt(scoreSh)); if (score > BEST.score) { BEST.score = score; showBest(); bestDirty = true; }
+  SPDO.speed(Math.round(spd * 3.6));
+  if (score > BEST.score) { BEST.score = score; bestDirty = true; }
   if (bestDirty && !S.combo && performance.now() - bestSaveT > 2000) saveBest();
   turboHud(lvl);
   HFX.step(dt, S.combo, clamp((S.bankT || 0) / BANK_GRACE, 0, 1), S.drifting && S.driftT > .3 ? S.driftScore : null, lvl);
@@ -2185,14 +2177,12 @@ function splash() {   // caer al mar: chapuzón y vuelta al muelle (o a la orill
 const qBk = [];
 const bkGrid = bk => bk._g || (bk._g = new Grid(bk.list, brkAABB, 16, 2), bk._g.reindex(), bk._g);
 const bkGlass = bk => bk._gl || (bk._gl = bk.list.filter(o => o.glass || o.hydrant || o.vending || o.cafe));
-const elDx = $('dx'), elDxd = $('dxd'), elDxn = $('dxn'), elTb = $('tb'), elTbf = $('tbf'), elTbl = $('tbl'), elFlash = $('tflash'), elLines = $('tlines');
+const elDx = $('dx'), elDxd = $('dxd'), elDxn = $('dxn'), elFlash = $('tflash'), elLines = $('tlines');
 function turboHud(lvl) {
   const cd = S.turboCd > 0, dk = RACE.on && RACE.draft > 0 && !cd && !S.drifting ? clamp(RACE.draft / 1.3, 0, 1) : 0;   // en la estela: la barra se llena de REBUFO
-  const cls = 'hud ' + (cd ? 'cd' : lvl === 2 ? 'l2' : lvl === 1 ? 'l1' : dk ? 'df' : ''); if (elTb.className !== cls) elTb.className = cls;
   const dxOn = megaOn() && DX.dmg > 0; if (elDx.hidden === dxOn) elDx.hidden = !dxOn;   // daños en € y combo DESTRUCCIÓN ×N
   if (dxOn) { setTxt(elDxd, 'DAÑOS ' + eur(DX.dmg)); setTxt(elDxn, DX.n >= 2 ? 'DESTRUCCIÓN ×' + DX.n : ''); }
-  setSty(elTbf, 'height', ((cd ? S.turboCd / TB_CD : S.drifting ? (S.turboT || 0) / TB_MAX : dk || (S.tbBank || 0) / TB_MAX) * 100).toFixed(1) + '%');
-  setTxt(elTbl, cd ? 'ESPERA' : lvl ? '¡SUELTA!' : dk ? 'REBUFO' : 'TURBO');
+  SPDO.turbo(cd ? S.turboCd / TB_CD : S.drifting ? (S.turboT || 0) / TB_MAX : dk || (S.tbBank || 0) / TB_MAX, cd ? 'cd' : lvl === 2 ? 'l2' : lvl === 1 ? 'l1' : dk ? 'df' : '', cd ? 'ESPERA' : lvl ? '¡SUELTA!' : dk ? 'REBUFO' : 'TURBO');
   setSty(elLines, 'opacity', String(+Math.max(S.boost > 0 && S.boostL ? Math.min(1, S.boost * 1.5) * (S.boostL === 2 ? 1 : .7) : 0, dk * .6).toFixed(2)));
 }
 // sk: firma propia del golpe ('air' rebufo: blanco y estelas de aire; 'wall' salto de pared: amarillo; 'rail' nitro raíl: azul eléctrico)
@@ -2448,7 +2438,7 @@ function enterRace(id, cls = null) {
     RACE.back = { x: S.x, z: S.z, yaw: S.yaw };
     RACE.city = swapSets(RACE.set); RACE.on = true;
     cityWorld.visible = false; if (WATER) WATER.visible = false; ground.visible = false; raceGroup.visible = true; ARROW.hide(); N.cur = N.run = N.guide = null;
-    elRace.hidden = false; const lets = $('lets'); if (lets) lets.hidden = true;
+    elRace.hidden = false;
   }
   setLook(raceLook(RACE.def));   // cada circuito tiene su luz: un estilo de la ciudad con su ajuste
   clearSkids(); clearParts(); REC.clear(); FXL.clear(); AU.reset();
@@ -2458,7 +2448,6 @@ function exitRace(keep = false) {
   if (!RACE.on) return;
   RACE.set = swapSets(RACE.city); RACE.on = false; RACE.done = null; RACE.slow = 0; if (KP.m) KP.m.visible = false;
   cityWorld.visible = true; if (WATER) WATER.visible = true; ground.visible = true; raceGroup.visible = false; RHUD.hide();
-  const lets = $('lets'); if (lets) lets.hidden = false;
   setLook(RND.getBase()); clearSkids(); clearParts(); REC.clear(); FXL.clear(); AU.reset();
   if (keep) return;
   const b = RACE.back || CITY.spawn; placeAt({ x: b.x, z: b.z, yaw: b.yaw }); S.combo = null; elCombo.hidden = true;
@@ -2826,7 +2815,7 @@ const MENU = createMenu({
     go: id => { closeMenus(); enterRace(id); setWorld(id); }, exit: () => { closeMenus(); exitRace(); setWorld('ciudad'); zoneMsg('CIUDAD'); },
   },
   garage: { ...garageEl.cars, open: () => { MENU.toggle(false); garageEl.cars.open(); } },
-  world: () => { MENU.toggle(false); openSel(true); },
+  world: () => { MENU.toggle(false); openSel(true); }, settings: () => { MENU.toggle(false); toggleSet(true); },
 });
 
 // ---------- bucle ----------
@@ -2838,7 +2827,6 @@ function toggleMega() {   // X: apaga o enciende la DESTRUCCIÓN MASIVA (al reca
   pop(MEGA_ON.v ? '¡DESTRUCCIÓN MASIVA!' : 'DESTRUCCIÓN MASIVA · NO', MEGA_ON.v ? '#ff1f3d' : '#fff'); AU.sfx('ui', 'click');
 }
 $('qk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: b.dataset.key, key: b.dataset.key.slice(3).toLowerCase() })); });   // accesos rápidos: hacen lo mismo que su tecla
-{ const pts = $('pts'), mm = $('mm'), fit = () => { mm.style.top = Math.round(pts.getBoundingClientRect().bottom + 22) + 'px'; }; new ResizeObserver(fit).observe(pts); addEventListener('resize', fit); }   // minimapa siempre bajo la caja de puntos (crece con récord y letras), con aire
 // ---------- menú de ajustes ----------
 // vista previa del estilo: el fotograma que acaba de pintar el juego (detrás del menú), recortado a 16:9
 const setPvC = $('setPv'), setPvX = setPvC.getContext('2d');
@@ -2959,7 +2947,7 @@ function garageStep(dt) {
   for (let k = 1; k <= 4 && segHit(c, cp) < 1; k++) { const pa = Math.min(1.3, GR.pitch + k * .3), dd = GR.dist * Math.cos(pa); cp.set(c.x + Math.sin(GR.yaw) * dd, c.y + Math.sin(pa) * GR.dist, c.z + Math.cos(GR.yaw) * dd); }   // pared detrás: mira desde más arriba
   camera.position.lerp(cp, Math.min(1, dt * (open ? 8 : 3))); pullIn(c, camera.position); camera.lookAt(c);
   camera.fov += (55 - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); sky.position.copy(camera.position);
-  post.uniforms.uVig.value = .28; elSpd._v = 0; elSpd.firstChild.nodeValue = 0;
+  post.uniforms.uVig.value = .28; SPDO.speed(0);
   demoT += dt;
   if (GR.demo != null) {   // huella recién elegida: se dibuja una rosquilla de muestra en el suelo, bajo el coche
     for (let i = 0; i < 2; i++) { GR.demo += dt * 1.7; for (const k of [0, 1]) { const r = k ? 3.1 : 4.7, x = S.x + Math.sin(GR.demo) * r, z = S.z + Math.cos(GR.demo) * r; trailSeg(k, V(x, groundH(x, z, S.y + .6), z), false); } }
@@ -3134,11 +3122,11 @@ seedAt('g:ex'); EX = (() => {
   // aviso para quien edita el mapa: carteles congelados sin su rampa debajo y letras sin su barra (pasa si se cambia una pieza)
   for (const s of free) if (!sc.some(c => Math.hypot(c.x - s.x, c.z - s.z) < 3)) console.warn('Drift Flip: cartel congelado sin su rampa en', s.x.toFixed(1), s.z.toFixed(1), '(src/fixed.js)');
   letters.forEach(L => { if (!L.cat && L.i && !rails.some(r => { const n = railNear(r, L.x, L.z); return n && n.d < 1.5 && Math.abs(n.h - L.h) < 1.5; })) console.warn('Drift Flip: letra', WORD[L.i], 'congelada sin su barra en', L.x.toFixed(1), L.z.toFixed(1), '(src/fixed.js)'); });
-  const elL = document.createElement('small'); elL.id = 'lets'; $('pts').append(elL);
-  let north = false;
+  const elL = $('lets'); let north = false, lT = 0;   // la palabra solo sale unos segundos, al coger una letra (entera, en TROFEOS)
+  const showL = () => { elL.classList.add('on'); clearTimeout(lT); lT = setTimeout(() => elL.classList.remove('on'), 4000); };
   const hudL = (n = north) => { north = n; const Q = n ? WA : W; elL.classList.toggle('air', n); elL.innerHTML = [...Q.w].map((c, i) => `<i${Q.got.has(i) ? ' class="g"' : ''}>${c}</i>`).join(''); };   // la palabra del mapa en el que estás
   hudL();
-  return { pops, signs, letters, hudL, W, WA, get north() { return north; } };
+  return { pops, signs, letters, hudL, showL, W, WA, get north() { return north; } };
 })();
 await stage(.65, RAND);
 // ================= EL NORTE: el nudo (src/city-link.js) y el aeropuerto (src/airport.js), que se cargan aparte y se montan con la ciudad ya terminada =================
@@ -3294,7 +3282,7 @@ function extrasStep(dt, spd) {
     if (L.cat && !S.mag && !S.cat && L.key !== CRANE.n) { L.key = CRANE.n; const q = catSpot(CRANE.cat[CRANE.n % CRANE.cat.length]); L.x = q.x; L.y = q.y; L.z = q.z; }   // sigue al próximo destino de la grúa
     if (L.rail) letterPos(L);
     if (L.off || Math.hypot(S.x - L.x, S.y + .6 - L.y, S.z - L.z) > 3) continue;
-    const Q = L.W, at = V(L.x, L.y, L.z); Q.got.add(L.i); EX.hudL(Q === EX.WA); try { localStorage.setItem(Q.key, JSON.stringify([...Q.got])); } catch (e) {}
+    const Q = L.W, at = V(L.x, L.y, L.z); Q.got.add(L.i); EX.hudL(Q === EX.WA); EX.showL(); try { localStorage.setItem(Q.key, JSON.stringify([...Q.got])); } catch (e) {}
     for (let i = 0; i < 26; i++) spawn(i % 3 ? L.col : 0xffffff, at, V(rnd(-6, 6), rnd(2, 8), rnd(-6, 6)), rnd(.6, 1.1), rnd(.18, .38), { g: 12, basic: true });
     if (Q.got.size === Q.w.length) { score += Q.prize; pop('¡' + Q.w + ' COMPLETO! +' + fmt(Q.prize), '#fff'); AU.sfx('sky'); }
     else { score += 500; pop('LETRA ' + Q.w[L.i] + ' · ' + Q.got.size + '/' + Q.w.length, '#fff'); AU.sfx('clean'); }
@@ -3389,7 +3377,7 @@ function openCreator() {
       },
       clearKeys: () => { for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; },
       hud: () => ({   // lo que enseña el HUD de siempre, para dibujarlo en el vídeo
-        spd: elSpd._v || 0, pts: elPts._t || '0',
+        spd: SPDO.value, pts: fmt(score),
         ...HFX.video(),
         race: RACE.on && !raceBox.hidden ? `${$('rPos').textContent}${$('rSuf').textContent} ${raceBox.querySelector('.rp small').textContent} · ${raceBox.querySelector('.rl').textContent} · ${$('rTime').textContent}` : '',
         cd: RACE.on && !cdBox.hidden ? $('rcdN').textContent : '',

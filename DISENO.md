@@ -413,6 +413,14 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 5. **Llevan mucho detalle**, así que en pantalla no bajan de unos 22 px, salvo las flechas y la X.
 6. Uno nuevo va en una celda libre o en una fila más (y entonces cambian `ROWS`, y el `7` y el `800%` de `x-i`).
 
+### 17.10 El HUD al conducir
+
+1. **Cada esquina, una cosa:** abajo a la izquierda, velocidad y turbo; arriba a la derecha, minimapa con el reloj pegado debajo; abajo a la derecha, los botones. Arriba a la izquierda no hay nada en la ciudad (en carrera, la escalera de rivales).
+2. **Velocidad y turbo son una sola placa** ([src/speedo.js](src/speedo.js)): el número es la velocidad y las barras, el turbo. Blanco carga, amarillo ya se puede soltar, rojo está al máximo, gris toca esperar y azul claro es rebufo.
+3. **El reloj** es el icono del cielo (sol, luna, lluvia, niebla o calima), la hora, el momento y una franja con los colores del día y su marca. Nada que parpadee: un punto rojo parece un botón de grabar.
+4. **Los puntos, los récords y las letras no están siempre en pantalla.** Los puntos salen en el combo, los récords en el menú, y la palabra de las letras solo unos segundos al coger una.
+5. **Botones:** cámara y mapa van pegados, y el menú aparte y más grande. Lo demás no se añade aquí: se entra por el menú (taller en GARAJE, ajustes en el engranaje de arriba) o con su tecla.
+
 ## 18. Circuitos: premiar el truco, no castigar el error
 
 Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta es para hacer trucos y combos, y equivocarse casi no cuesta nada.** No hay puntos ni clasificaciones de trucos: el truco da **velocidad** y **acceso a atajos**.

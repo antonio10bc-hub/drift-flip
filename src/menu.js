@@ -13,9 +13,9 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function createMenu(D) {
   // D: { el, sfx, fmt, fmtT, inRace, canOpen, onOpen, nav: { zones, first, color, name, rec, keys, at(x, z), go(z), pieces() }, photo(), car(), words(), missing(),
-  //      circuits: { list, thumb, rec, gold, km, now, go(id), exit() }, classes, medals, garage, album, snap(cfg), stats, best, world() }
+  //      circuits: { list, thumb, rec, gold, km, now, go(id), exit() }, classes, medals, garage, album, snap(cfg), stats, best, world(), settings() }
   const el = D.el, { sfx, fmt, fmtT } = D;
-  el.innerHTML = `<div class="mn"><nav class="mnr"></nav><section class="mnb"><header><h2></h2><i lang="ja"></i><button class="mnx" data-x="1" aria-label="CERRAR">${icon(IC.cerrar)}</button></header><div class="mnc"></div></section></div>`;
+  el.innerHTML = `<div class="mn"><nav class="mnr"></nav><section class="mnb"><header><h2></h2><i lang="ja"></i><button class="mnx" data-set="1" aria-label="AJUSTES">${icon('settings')}</button><button class="mnx" data-x="1" aria-label="CERRAR">${icon(IC.cerrar)}</button></header><div class="mnc"></div></section></div>`;
   const rail = el.querySelector('.mnr'), box = el.querySelector('.mnc'), title = el.querySelector('h2'), kana = el.querySelector('header i');
   let cur = 'mapa', job = 0, raced = false;   // raced: la última vez se abrió en carrera (al volver a la ciudad, se abre por el mapa)
 
@@ -219,7 +219,7 @@ export function createMenu(D) {
   el.addEventListener('click', e => {
     if (e.target === el) { toggle(false); return; }   // clic fuera del panel
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.x) toggle(false); else if (d.world) D.world(); else if (d.s) { if (d.s !== cur) { show(d.s); sfx('click'); } } else sec().click?.(d, b);
+    if (d.x) toggle(false); else if (d.set) D.settings(); else if (d.world) D.world(); else if (d.s) { if (d.s !== cur) { show(d.s); sfx('click'); } } else sec().click?.(d, b);
   });
   el.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && e.target !== el.querySelector('canvas')) sec().hover?.(e.target.closest('button')?.dataset || {}); });
   // con el menú abierto las teclas son suyas (salvo escribir en un campo): nada llega al coche ni a los otros paneles
@@ -232,6 +232,7 @@ export function createMenu(D) {
     if (e.repeat && !/^Arrow/.test(e.code)) return;
     if (sec().key?.(e)) return;
     if (e.code === 'KeyZ') { D.world(); return; }
+    if (e.code === 'KeyC') { D.settings(); return; }
     if (e.code === 'KeyG' && !D.inRace()) { D.garage.open(); return; }
     const k = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[e.code];
     if (k) { e.preventDefault(); const L = list(), n = L.length; show(L[(L.findIndex(q => q.id === cur) + k + n) % n].id); sfx('click'); }
