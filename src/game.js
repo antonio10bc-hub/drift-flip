@@ -2342,8 +2342,8 @@ const mmC = $('mmc'), mmX = mmC.getContext('2d'), mmT = $('mmt'), MMS = mmC.widt
 const MMA = createMinimap({ gl, scene, car, get S() { return S; }, boxes, pieces: () => PIECES,
   daylightBake: () => {
     const prevLook = RND.getLook(), dayIdx = LOOKS.findIndex(l => l[0] === 'ACTUAL');
-    if (dayIdx >= 0 && prevLook !== dayIdx) setLook(dayIdx);
-    return () => { if (RND.getLook() !== prevLook) setLook(prevLook); };
+    if (dayIdx >= 0 && prevLook !== dayIdx) setLook(dayIdx); INI?.whole(true);   // la foto se hace una vez: con la ciudad entera, aunque se esté generando
+    return () => { INI?.whole(false); if (RND.getLook() !== prevLook) setLook(prevLook); };
   } });
 function drawMini() {
   const R0 = MMA.R0, s = MMS / (2 * R0), fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), o = MMS / 2, x = mmX;

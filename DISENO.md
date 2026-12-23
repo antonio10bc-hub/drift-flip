@@ -534,7 +534,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 
 1. **Un muro holográfico cierra el barrio** mientras dura, en el color de la zona, con la calle de alrededor dentro. No choca: cruzarlo termina la carrera. Si el recorrido sale de la zona, esas casillas también cuentan como barrio: seguir el camino nunca te echa.
 2. **El siguiente punto es la propia pieza, en holograma:** la rampa, la barra o la plataforma por la que pasa el recorrido se duplica encima, algo más grande y en amarillo, con una columna sutil hacia arriba. Se ve a través de los edificios y se desvanece al llegar, para no tapar. Solo se enseña una; en la meta, la columna es blanca. Nada de aros, puertas ni carteles: no se entendían.
-3. **La flecha es amarilla, maciza y plana**, y flota sobre el coche, paralela a él. Solo gira a izquierda y derecha: nunca se inclina para señalar ni la mueven los trucos. Apunta un poco por delante en el recorrido, no en línea recta a la pieza, así que nunca manda contra una pared. También lleva a la pieza siguiente al completar una.
+3. **La flecha es amarilla, maciza y gruesa** (44 cm de alto, para que se lea también de lado), y flota sobre el coche, paralela a él. Solo gira a izquierda y derecha: nunca se inclina para señalar ni la mueven los trucos. Apunta un poco por delante en el recorrido, no en línea recta a la pieza, así que nunca manda contra una pared. También lleva a la pieza siguiente al completar una.
 4. **El holograma dice por dónde se entra:** unos galones de luz lo recorren siempre de la entrada a la salida, en el sentido del recorrido.
 5. **Completar una pieza se nota:** su holograma estalla en trozos y suena una nota, más alta en cada pieza de la carrera.
 6. **La flecha avisa si vas mal:** roja y con latido cuando llevas un segundo alejándote; en cuanto corriges, vuelve a amarilla. Siguiendo el recorrido no debe ponerse roja.
@@ -549,6 +549,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 5. **Las piezas salen delante de donde estés**, con columna de luz, onda holográfica, guía en el suelo y marcador amarillo. Si te alejas sin usarlas, salen otras delante: nunca hay que volver a buscarlas.
 6. **Vale cualquier forma de usarlas:** a una pared se la salta, se sube, se corre por ella o se rompe.
 7. **La ciudad se genera desde el coche hacia fuera** ([src/gen-fx.js](src/gen-fx.js)): el borde de la onda va siempre dentro del plano mientras la cámara sube, y no hay tirones (todo se prepara con el cartel puesto). Con la altura, el plano cercano de la cámara se aleja (de 0,3 a 12 m): si no, desde arriba los suelos parpadean.
+   La foto aérea del mapa se hace una sola vez, así que nunca con la ciudad a medio generar: la usan el minimapa, el MAPA y el RETO.
 8. **En el yermo solo valen las teclas de conducir**, el sonido y el claxon. ESC salta a la ciudad.
 9. **Para probarla:** `?primera` la fuerza y `?primera=0` la salta. AJUSTES → DEBUG · BORRAR PROGRESO empieza de cero de verdad: pide un segundo toque y conserva los ajustes y las fotos. Un guardado nuevo que sea un gusto y no progreso se añade a `KEEP` en [src/backup.js](src/backup.js).
 

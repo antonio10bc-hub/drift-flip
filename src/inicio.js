@@ -262,6 +262,7 @@ export function createInicio(H) {
 
   return {
     get film() { return !!film; }, get lock() { return lock; }, get over() { return over && el.hidden; }, get phase() { return phase; }, props, keys, skip, key: onKey,
+    whole: on => { CU.uGon.value = !on && film ? 1 : 0; },   // la ciudad entera un momento, para la foto del mapa
     origin: { x: O.x, z: O.z, yaw: 0 },
     pre() {   // antes de cada paso de física
       const s = S();

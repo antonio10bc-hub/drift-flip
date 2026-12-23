@@ -430,7 +430,7 @@ body.touch #mycars .g { grid-template-columns: repeat(4, 1fr); }
 #sel .desc { margin: 0; font-size: 12px; line-height: 1.5; color: #fff; }
 #sel .stats { margin: 8px 0 12px; font-size: 11px; color: var(--ink); }
 #sel .card.lock .stats { display: none; }
-#sel .row { display: flex; gap: 8px; }
+#sel .row { display: flex; gap: 8px; margin-right: 24px; }   /* el póster se estrecha hacia abajo: los botones no llegan al corte */
 #sel button { font: 400 14px/1 var(--font); border: 3px solid var(--ink); background: #fff; color: var(--ink); box-shadow: 3px 3px 0 var(--ink); padding: 10px 14px; cursor: pointer; min-height: 42px; transition: transform .1s ease-out, box-shadow .1s ease-out; }
 #sel button.go { flex: 1; background: var(--ink); color: #fff; font-size: 18px; }
 #sel button:active { transform: translate(3px, 3px); box-shadow: none; }
@@ -641,6 +641,7 @@ body.fin .hud:not(#rend, #garage, #mycars), body.fin :is(#tc, #joy, #tlines, #tf
 @media (max-aspect-ratio: 1 / 1) {
   #sel .card { top: auto; width: 100%; height: auto; padding: 50px 18px max(18px, env(safe-area-inset-bottom, 0px)); }
   #sel .card::before { clip-path: polygon(0 28px, 100% 0, 100% 100%, 0 100%); }
+  #sel .row { margin-right: 0; }
   #sel .kana { font-size: 44px; }
   #sel h2 { font-size: 34px; }
   #sel .card.lock::after { position: absolute; top: 44px; right: 18px; margin: 0; }
@@ -1192,8 +1193,8 @@ body.photo #padh { bottom: auto; top: max(12px, env(safe-area-inset-top, 0px)); 
 /* ---------- primera partida (src/inicio.js, DISENO.md §25) ---------- */
 /* menú: solo existe la CIUDAD */
 #sel.uno :is(.hint, .desc, .stats, .dots, [data-s=prev], [data-s=next], .top p) { display: none; }
-#sel.uno .row { margin-top: 18px; }
-#sel.uno button.go { min-height: 58px; font-size: 24px; }
+#sel.uno .row { margin-top: 18px; width: min(320px, 100%); }
+#sel.uno button.go { min-height: 62px; font-size: 24px; background: #fff; color: var(--ink); box-shadow: 5px 5px 0 var(--ink); }
 /* yermo: solo la velocidad y lo que haces; en la animación, nada */
 body.ini :is(#mm, #qk, #skyc, #pts, #dx, #zn, #padh, #rtb, #tbl) { display: none !important; }
 body.inic .hud, body.inic #act, body.inic #tlines { visibility: hidden !important; }

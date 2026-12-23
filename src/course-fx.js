@@ -172,9 +172,9 @@ export function createCourseFx(D) {
 // ---------- la flecha: maciza, flotando sobre el coche y paralela a él. Solo gira a los lados: nunca se inclina para señalar ----------
 export function createArrow(scene) {
   const make = e => {   // punta de cuña (también con altura, para que se lea de lado) y cuerpo
-    const o = [], tri = (...p) => o.push(...p.flat()), quad = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); }, z0 = -2.300 - e, zn = 0 - e, z1 = 2.700 + e * 2.200, w = .46 + e, h = .09 + e, W = 1.450 + e * 2, H = .09 + e;
+    const o = [], tri = (...p) => o.push(...p.flat()), quad = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); }, z0 = -2.300 - e, zn = 0 - e, z1 = 2.700 + e * 2.200, w = .46 + e, h = .22 + e, W = 1.450 + e * 2, H = .22 + e;
     const box = (x, y, a, b) => { const p = (i, j, z) => [i * x, j * y, z]; quad(p(-1, 1, a), p(-1, 1, b), p(1, 1, b), p(1, 1, a)); quad(p(-1, -1, a), p(1, -1, a), p(1, -1, b), p(-1, -1, b)); quad(p(1, -1, a), p(1, 1, a), p(1, 1, b), p(1, -1, b)); quad(p(-1, -1, a), p(-1, -1, b), p(-1, 1, b), p(-1, 1, a)); quad(p(-1, -1, a), p(-1, 1, a), p(1, 1, a), p(1, -1, a)); };
-    box(w, h, z0, zn + .1); const a = [-W, H, zn], b = [W, H, zn], c = [W, -H, zn], d = [-W, -H, zn], t = .09 + e, A = [0, t, z1], B = [0, -t, z1]; tri(a, A, b); tri(d, c, B); quad(b, A, B, c); quad(a, d, B, A); quad(a, b, c, d);
+    box(w, h, z0, zn + .1); const a = [-W, H, zn], b = [W, H, zn], c = [W, -H, zn], d = [-W, -H, zn], t = .15 + e, A = [0, t, z1], B = [0, -t, z1]; tri(a, A, b); tri(d, c, B); quad(b, A, B, c); quad(a, d, B, A); quad(a, b, c, d);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o, 3)); g.computeVertexNormals(); return g;
   };
   const geo = make(0), n = geo.attributes.normal, col = new Float32Array(n.count * 3), K = [0xffe34d, 0xf2a900, 0xc97a00].map(c => new THREE.Color(c)); for (let i = 0; i < n.count; i++) K[n.getY(i) > .5 ? 0 : n.getZ(i) < -.5 ? 1 : 2].toArray(col, i * 3); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
