@@ -128,9 +128,9 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
     const h = ray.intersectObjects([...ilt.map(o => o.hit), isl[st.i].hit], false)[0]; if (!h) return -1;
     return h.object.userData.ilt != null ? h.object.userData.ilt + 1 : 0;
   }
-  addEventListener('pointermove', e => { if (!st.on || st.go) return; if (st.opt) { const k = isletAt(e.clientX, e.clientY); if (k >= 0) st.onOptHover?.(k); document.body.style.cursor = k >= 0 ? 'pointer' : ''; return; } const h = hitAt(e.clientX, e.clientY); if (h !== st.hov) { st.hov = h; if (h >= 0 && h !== st.i) st.onHover?.(h); } });
+  addEventListener('pointermove', e => { if (!st.on || st.go || e.target.closest?.('#set')) return; if (st.opt) { const k = isletAt(e.clientX, e.clientY); if (k >= 0) st.onOptHover?.(k); document.body.style.cursor = k >= 0 ? 'pointer' : ''; return; } const h = hitAt(e.clientX, e.clientY); if (h !== st.hov) { st.hov = h; if (h >= 0 && h !== st.i) st.onHover?.(h); } });
   addEventListener('pointerdown', e => {
-    if (!st.on || st.go || e.target.closest?.('#sel .card, #sel button, #sel .hint, #selopt button')) return;
+    if (!st.on || st.go || e.target.closest?.('#set, #sel .card, #sel button, #sel .hint, #selopt button')) return;
     const i = hitAt(e.clientX, e.clientY);
     if (st.opt) { const k = isletAt(e.clientX, e.clientY); if (k >= 0) st.onOptPick?.(k); else if (i >= 0 && i !== st.i) select(i); else st.onOptBack?.(); return; }   // dentro de un sitio: tocar fuera de las tarjetas vuelve (u otro sitio, va a él)
     if (i < 0) return;

@@ -2866,7 +2866,7 @@ addEventListener('keydown', e => {
     if (CREATOR?.on && CREATOR.key(e)) { e.preventDefault(); return; }
   }
   if (e.code === 'KeyC' && e.target.tagName !== 'INPUT' && garageEl.hidden && !GR.on && mapEl.hidden) { toggleSet(); return; }
-  if (!setEl.hidden) { if (e.code === 'Escape') toggleSet(false); if (e.code !== 'KeyM') return; }   // con ajustes abiertos solo vale M (sonido)
+  if (!setEl.hidden) { if (e.code === 'Escape') toggleSet(false); if (e.code !== 'KeyM') { e.stopImmediatePropagation(); return; } }   // con ajustes abiertos solo vale M (sonido): nada llega al menú de detrás
   if (isRP() && !PHOTO?.ph && !PHOTO?.fly && e.target.tagName !== 'INPUT') {   // repetición: pausa y fotograma a fotograma
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) REPLAY.setPause(); return; }
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); REPLAY.stepBy((e.code === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? .5 : 1 / 30)); return; }
