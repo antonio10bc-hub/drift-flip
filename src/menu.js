@@ -2,11 +2,14 @@
 // Cada sección es un objeto { id, name, kana, icon, when?, render(el), key?(e), click?(d, el), hover?(d), back?() }: para añadir una, basta otra entrada en la lista.
 // En apaisado, los iconos van a la izquierda; en vertical (móvil), abajo, al alcance del pulgar.
 import { albumSection } from './menu-album.js';
+import { retoSection } from './menu-reto.js';
+import { drawGhost } from './reto.js';
 import { RIVAL, CERO, emblemSvg, drawEmblem } from './rivals-data.js';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const svg = d => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${d}</svg>`;
 const IC = {
   mapa: '<path d="M1.5 3.5l4-1.5 5 2 4-1.5v10l-4 1.5-5-2-4 1.5z"/><path d="M5.5 2v10M10.5 4v10"/>',
+  reto: '<path d="M2.500 14V7a5.500 5.500 0 0 1 11 0v7l-1.800-1.600-1.900 1.600L8 12.400 6.200 14l-1.900-1.600z"/><path d="M8 5v3l2 1.300"/>',
   circuitos: '<path d="M3 15V1.5"/><path d="M3 2h10.5v7H3z"/><path d="M3 2h3.5v3.5H3zM10 2h3.5v3.5H10zM6.5 5.5H10V9H6.5z" fill="currentColor"/>',
   album: '<path d="M1.5 4.5h3l1.500-2h4l1.500 2h3v9h-13z"/><circle cx="8" cy="8.700" r="2.700"/>',
   garaje: '<path d="M1 11V8l2-1 2-3h5l3 3 2 1v3z"/><circle cx="4.5" cy="11.5" r="1.6"/><circle cx="11.5" cy="11.5" r="1.6"/>',
@@ -70,6 +73,7 @@ export function createMenu(D) {
         drawEmblem(x, RIVAL[z].id, a, b - 16, s + 3, zCol(z), mineZ(z));
         x.fillStyle = on ? '#ff1f3d' : '#111'; x.fillRect(lx - w / 2, b + 16, w, 34); x.fillStyle = '#fff'; x.font = "25px 'Dela Gothic One', sans-serif"; x.fillText(D.nav.name(z), lx, b + 34);
       }
+      const rt = D.reto.mark(); if (rt) { const [a, b] = P(rt.x, rt.z), in1 = (v, m) => Math.max(38, Math.min(m - 38, v)); drawGhost(x, in1(a, cv.width), in1(b, cv.height), 62, rt.n, rt.done); }   // salida del reto del día
       const [a, b] = P(me.x, me.z); x.save(); x.translate(a, b); x.rotate(wide ? Math.PI / 2 - me.yaw : -me.yaw);
       x.beginPath(); x.moveTo(0, -30); x.lineTo(21, 22); x.lineTo(0, 10); x.lineTo(-21, 22); x.closePath(); x.lineJoin = 'round'; x.strokeStyle = '#111'; x.lineWidth = 12; x.stroke(); x.strokeStyle = '#fff'; x.lineWidth = 6; x.stroke(); x.fillStyle = '#ff1f3d'; x.fill(); x.restore();
     }
@@ -88,7 +92,9 @@ export function createMenu(D) {
         cv = box.querySelector('canvas'); draw();
         document.fonts?.load("25px 'Dela Gothic One'").then(() => { if (cv.isConnected) draw(); }).catch(() => {});
         cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hover(zoneOf(e) || null); }); cv.addEventListener('pointerleave', () => hover(null));
-        cv.addEventListener('click', e => { const z = zoneOf(e); if (z) D.nav.go(z); });
+        cv.addEventListener('click', e => {
+          const r = cv.getBoundingClientRect(), k = cv.width / r.width, rt = D.reto.mark(), g = rt && P(rt.x, rt.z); if (g && Math.hypot((e.clientX - r.left) * k - g[0], (e.clientY - r.top) * k - g[1]) < Math.max(36, 22 * k)) { show('reto'); sfx('click'); return; }   // el fantasma
+          const z = zoneOf(e); if (z) D.nav.go(z); });
       },
       hover: d => hover(d.z || null),
       click: d => { if (d.z) D.nav.go(d.z); },
@@ -109,6 +115,9 @@ export function createMenu(D) {
     },
     click(d) { if (d.race) D.circuits.go(d.race); else if (d.exit) D.circuits.exit(); },
   };
+
+  // ---------- RETO DEL DÍA (src/menu-reto.js) ----------
+  const RET = { id: 'reto', name: 'RETO DEL DÍA', tab: 'RETO', kana: '挑戦', icon: IC.reto, when: () => !D.inRace(), dot: () => !D.reto.mark()?.done, ...retoSection({ box, reto: D.reto, nav: D.nav, photo: D.photo, fmt }) };
 
   // ---------- ÁLBUM: la caza y tus fotos (src/menu-album.js) ----------
   const ALB = { id: 'album', name: 'ÁLBUM', kana: '写真', icon: IC.album, ...albumSection({ box, album: D.album, alive: () => cur === 'album' && !el.hidden, sfx }) };
@@ -164,7 +173,7 @@ export function createMenu(D) {
     render() {
       const S = D.stats, h = Math.floor(S.get('seg') / 3600), mi = Math.floor(S.get('seg') / 60) % 60, pts = S.get('pts'), my = ++job;
       const row = [['MEJOR COMBO', fmt(D.best.combo)], ['MEJOR PARTIDA', fmt(D.best.score)], ['MULTIPLICADOR MÁXIMO', '×' + (S.get('mult') || 0)], ['COMBOS COBRADOS', fmt(S.get('combos'))], ['DAÑOS CAUSADOS', fmt(S.get('eur')) + ' €'], ['DISTANCIA', fmt(S.get('m') / 1000) + ' KM'],
-        ['VELOCIDAD MÁXIMA', S.get('kmh') + ' KM/H'], ['TIEMPO AL VOLANTE', (h ? h + ' H ' : '') + mi + ' MIN'], ['CARRERAS', fmt(S.get('carreras'))], ['VICTORIAS', fmt(S.get('victorias'))], ['DUELOS GANADOS', fmt(S.get('duelos'))]];
+        ['VELOCIDAD MÁXIMA', S.get('kmh') + ' KM/H'], ['TIEMPO AL VOLANTE', (h ? h + ' H ' : '') + mi + ' MIN'], ['CARRERAS', fmt(S.get('carreras'))], ['VICTORIAS', fmt(S.get('victorias'))], ['DUELOS GANADOS', fmt(S.get('duelos'))], ['RETOS GANADOS', fmt(S.get('retos'))]];
       box.innerHTML = `<div class="pl2"><div class="id"><div class="ph"><img alt=""></div><label>NOMBRE<input maxlength="12" placeholder="TU NOMBRE" autocomplete="off" spellcheck="false" value="${esc(S.name)}"></label></div>`
         + `<div class="tp"><small>PUNTOS HISTÓRICOS</small><b style="--n:${Math.max(6, fmt(pts).length)}">${fmt(pts)}</b></div><dl>${row.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div>`;
       box.querySelector('.ph img').src = D.snap();
@@ -175,10 +184,10 @@ export function createMenu(D) {
     },
   };
 
-  const ALL = [MAP, RACES, ALB, GAR, TRO, PIL], list = () => ALL.filter(s => !s.when || s.when()), sec = () => ALL.find(s => s.id === cur);
+  const ALL = [MAP, RET, RACES, ALB, GAR, TRO, PIL], list = () => ALL.filter(s => !s.when || s.when()), sec = () => ALL.find(s => s.id === cur);
   function show(id) {
     const L = list(), s = L.find(q => q.id === id) || L[0]; cur = s.id; job++;
-    rail.innerHTML = L.map(q => `<button data-s="${q.id}" class="${q === s ? 'on' : ''}"${q === s ? ' aria-current="page"' : ''}>${svg(q.icon)}<span>${q.name}</span></button>`).join('') + `<button class="wd2" data-world="1">${svg(IC.mundo)}<span>MUNDO</span></button>`;
+    rail.innerHTML = L.map(q => `<button data-s="${q.id}" class="${q === s ? 'on' : ''}"${q === s ? ' aria-current="page"' : ''}>${svg(q.icon)}${q.dot?.() ? '<i class="dot"></i>' : ''}<span>${q.tab || q.name}</span></button>`).join('') + `<button class="wd2" data-world="1">${svg(IC.mundo)}<span>MUNDO</span></button>`;
     title.textContent = s.name; kana.textContent = s.kana; box.className = 'mnc s-' + s.id; box.scrollTop = 0; s.render();
   }
   function toggle(on = el.hidden, id) {

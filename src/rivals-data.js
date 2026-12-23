@@ -2,7 +2,8 @@
 // Son coches normales: el carácter está en su coche, su claxon, su humo, cómo conduce y lo que dice. Nada de ojos ni caras.
 // v: ritmo de crucero (m/s) · burst: acelerones a ratos · shove: cuánto te mueve al tocaros · push: se te echa encima · trick: hace trucos en los saltos
 // smoke: color del humo · say: [al chocar, si gana, si pierde, al volver a por la revancha]
-export const EMBLEM = {   // dibujo de cada rival, en una caja de 16×16
+export const EMBLEM = {
+  reto: 'M2 15V7a6 6 0 0 1 12 0v8l-2-1.800-2 1.800-2-1.800-2 1.800-2-1.800z',   // el fantasma del reto del día (src/reto.js)   // dibujo de cada rival, en una caja de 16×16
   chispa: 'M8 1l1.800 5.200L15 8l-5.200 1.800L8 15l-1.800-5.200L1 8l5.200-1.800z',
   neon: 'M8 1.500l7 12.500H1zM8 6l-3 5.500h6z',
   brasa: 'M8 1c1 3 4.500 4.500 4.500 8.700a4.500 4.500 0 0 1-9 0c0-2 1-3 2-4 .2 1.500.8 2 1.300 2.200C6.500 5.500 7 3 8 1z',

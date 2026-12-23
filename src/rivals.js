@@ -30,7 +30,8 @@ export function createRivals(D) {
     for (let i = 0; i < n; i++) { const a = at(i - W), b = at(i), c = at(i + W), h = Math.abs(D.angDiff(Math.atan2(c[0] - b[0], c[2] - b[2]), Math.atan2(b[0] - a[0], b[2] - a[2]))), l = Math.hypot(c[0] - a[0], c[2] - a[2]) / 2 || 1; v[i] = clamp(Math.sqrt(52 / Math.max(.004, h / l)), 13, 60); }
     for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * 22 * (s[i + 1] - s[i])));
     const mid = ps.map((p, k) => { let b = 0, bd = 1e9; for (let i = k ? ends[k - 1] : 0; i <= ends[k]; i++) { const d = Math.hypot(P[i][0] - p.cx, P[i][2] - p.cz); if (d < bd) { bd = d; b = i; } } return s[b]; });
-    const T = { P, s, v, L: s[n - 1], closed, ps, mid }; T.n = lenOf(T);
+    const T = { P, s, v, L: s[n - 1], closed, ps, mid }; T.n = lenOf(T); T.flat = i => flat(i);
+    T.gate = mid.map((m, k) => { const p = P[s.findIndex(q => q >= m)]; return { ...ps[k], cx: p[0], cz: p[2] }; });   // cada paso, por donde va el recorrido y no en el centro exacto de la casilla: hay piezas que se cruzan por un lado
     // en los abiertos espera donde aún cabe un duelo entero, y siempre en el suelo: subido a una barra no se le puede dar de frente
     const flat = i => { for (let k = -4; k <= 4; k++) { const p = P[clamp(i + k, 0, n - 1)]; if (p[3] || Math.abs(p[1] - P[i][1]) > .3) return false; } return true; };
     const top = mid[Math.max(0, ps.length - 1 - T.n)]; T.hold = 0; for (let i = 0; i < n && s[i] <= top + 1; i++) if (flat(i)) T.hold = s[i];
@@ -87,7 +88,7 @@ export function createRivals(D) {
   function begin(r, S, from) {
     const T = r.T, n = T.ps.length, k0 = pieceOf(T, r.s), steps = T.closed ? r.n : Math.min(r.n, n - 1 - k0), gates = [], ss = [];
     if (steps < 3) return false;
-    for (let i = 1; i <= steps; i++) { const k = (k0 + i) % n; gates.push(T.ps[k]); let s = T.mid[k]; while (T.closed && s <= (ss.at(-1) ?? r.s)) s += T.L; ss.push(s); }
+    for (let i = 1; i <= steps; i++) { const k = (k0 + i) % n; gates.push(T.gate[k]); let s = T.mid[k]; while (T.closed && s <= (ss.at(-1) ?? r.s)) s += T.L; ss.push(s); }
     r.mode = 'duelo'; r.v = 14; r.boost = 0; duel = { r, gates, ss, s0: r.s, g: 0, t: 0, far: 0, me: r.s, spin: .75, h: r.h }; hunt = null; lastDuel = clock;
     won.n = (won.n || 0) + 1; if (won[r.z] === undefined) won[r.z] = 0; save(); D.meter.once('duelo-empieza');
     D.healRails(); D.slow((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2); D.sfx('crash', .8); D.sfx('claxon', r.def.cfg.claxon);
@@ -175,10 +176,10 @@ export function createRivals(D) {
   }
 
   // ---------- cada paso de la simulación (60 por segundo) ----------
-  function step(dt, S) {
+  function step(dt, S, quiet) {   // quiet: hay un reto del día en marcha (src/reto.js): nadie te busca ni te corta el paso
     clock += dt; crumb(S); const sp = Math.hypot(S.vx, S.vz); if (sp > 5) { drove += dt; D.meter.drive(dt); }
     for (const r of list) { r.prev = r.on || r === duel?.r ? pose(r) : null; r.cd = Math.max(0, r.cd - dt); } boss.prev = boss.on ? pose(boss) : null;
-    if (!duel && !hunt && !ringRun) maybeHunt(S, D.inside(S.x, S.z));
+    if (!quiet && !duel && !hunt && !ringRun) maybeHunt(S, D.inside(S.x, S.z));
     if (hunt) huntStep(dt, S);
     for (const r of list) {
       if (r === hunt?.r) { r.moved = 1; }
@@ -192,9 +193,9 @@ export function createRivals(D) {
       r.off = clamp(r.off + r.offV * dt, -2.400, 2.400); r.offV += (-9 * r.off - 5 * r.offV) * dt; if (r.st) r.off *= Math.exp(-6 * dt);
       lean(r, dt, r.h, r.slope); trail(r, S, dt);
       for (const c of D.traffic.cars) if (!c.fly && r.v > 6 && r.y < 2.500 && Math.hypot(c.box.x - r.x, c.box.z - r.z_) < 3.600 && D.traffic.smash(c, r) && fxNear(r, S)) D.sfx('smash', 'metal', r.x, .8, r.z_, 1.200);   // el tráfico no le frena: lo aparta
-      touch(r, S);
+      if (!quiet) touch(r, S);
     }
-    bossStep(dt, S); if (cardT > 0 && (cardT -= dt) <= 0) el.card.hidden = true;
+    if (!quiet) bossStep(dt, S); if (cardT > 0 && (cardT -= dt) <= 0) el.card.hidden = true;
   }
   function touch(r, S) {
     const dx = r.x - S.x, dz = r.z_ - S.z, d = Math.hypot(dx, dz); if (d > HIT || Math.abs(r.y - S.y) > 1.700 || S.grind || S.wall || S.mag || r === hunt?.r) return;
@@ -219,9 +220,9 @@ export function createRivals(D) {
   const snap = () => [...list, boss].filter(r => r.on && r.C).map(r => [r.z, ...pose(r)]);
   const replay = A => { for (const r of [...list, boss]) { if (!r.C) continue; const q = A?.find(e => e[0] === r.z); r.C.car.visible = r.sh.visible = !!q; if (q) put(r, ...q.slice(1)); } };
   return {
-    step, draw, snap, replay, drawEmblem, emblemSvg, list, boss, mine: MINE,
+    kit: { place, lean, hud, hudSet, card }, step, draw, snap, replay, drawEmblem, emblemSvg, list, boss, mine: MINE,
     cancel() { if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); } crumbs.length = 0; el.card.hidden = true; cardT = 0; },
-    get duel() { return duel; }, get hunt() { return hunt; }, get ring() { return ringRun; }, get last() { return last; }, get busy() { return !!(duel || ringRun); },
+    get duel() { return duel; }, get hunt() { return hunt; }, get ring() { return ringRun; }, get last() { return last; }, get busy() { return !!(duel || ringRun || hunt); },
     beaten, count, def: z => RIVAL[z], cero: CERO, get ceroDone() { return won.cero === 1; }, get won() { return won; },
     near: L => list.filter(r => r.on && Math.hypot(r.x - L.x, r.z_ - L.z) < 140).map(r => ({ id: 'riv:' + r.z, x: r.x, y: r.y, z: r.z_, v: r.v, tow: false })),
     marks: () => [...list, boss].filter(r => r.on).map(r => ({ x: r.x, z: r.z_, id: r.def.id, zone: r.z, won: beaten(r.z) || (r === boss && won.cero === 1), hot: r === duel?.r || r === hunt?.r })),

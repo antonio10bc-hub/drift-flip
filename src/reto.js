@@ -1,0 +1,144 @@
+// Drift Flip · Reto del día (DISENO.md §21): un recorrido de los de los rivales, el mismo para todos, que cambia a medianoche. El fantasma espera
+// en la salida; al atravesarlo empieza, sin menú ni cuenta atrás. Si le ganas, check y racha, y a partir de ahí corres contra tu mejor vuelta.
+import * as THREE from 'three';
+import { rig } from './rig.js';
+
+const KEY = 'driftflip.reto', GATE = 24, FAR = 135, FAR_T = 2.5, HZ = 10, NEAR = 260, TAU = Math.PI * 2;
+// [zona, pieza de salida, pasos, segundos del fantasma]. Los segundos salen de ?autotest=duelos&zona=reto: lo que tarda el piloto automático a 24 m/s, algo más holgado.
+// El orden es el del calendario: dos días seguidos nunca caen en la misma zona. En el centro se esquivan los tramos con rampa a la barra infinita: te sacan del recorrido. La salida nunca va donde espera un rival (T.hold) ni pegada a una pared. Cambiarlo cambia el reto de hoy a todo el mundo.
+export const COURSES = [
+  ['parque', 0, 7, 26.5], ['terminal', 0, 8, 32.5], ['centro', 3, 8, 33.5], ['mercado', 0, 9, 28], ['puerto', 0, 9, 38], ['carga', 0, 8, 24], ['nudo', 1, 5, 19],
+  ['centro', 10, 8, 32], ['hoteles', 0, 9, 28], ['poligono', 0, 8, 33], ['hangares', 0, 8, 28.5], ['centro', 22, 6, 24], ['llegadas', 1, 4, 12.5], ['pistas', 0, 9, 39],
+];
+export const dayNow = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+export const dayDate = d => new Date(d * 864e5).getUTCDate();   // número del día en el mes, para el icono
+
+// el icono: un fantasma con el número del día dentro, o un visto si ya está hecho
+const BODY = 'M2 15V7a6 6 0 0 1 12 0v8l-2-1.800-2 1.800-2-1.800-2 1.800-2-1.800z', TICK = 'M4.800 8l2.200 2.300 4.200-4.600';
+export const ghostSvg = (n, done, cls = 'gh') => `<svg class="${cls}${done ? ' ok' : ''}" viewBox="0 0 16 16" aria-hidden="true"><path d="${BODY}"/>${done ? `<path class="tk" d="${TICK}"/>` : `<text x="8" y="10.500" text-anchor="middle">${n}</text>`}</svg>`;
+let pB, pT;
+export function drawGhost(x, cx, cy, s, n, done) {   // lo mismo en un canvas; s: ancho en píxeles
+  x.save(); x.translate(cx - s / 2, cy - s / 2); x.scale(s / 16, s / 16); x.lineJoin = x.lineCap = 'round'; pB ||= new Path2D(BODY); pT ||= new Path2D(TICK);
+  x.strokeStyle = '#111'; x.lineWidth = 3.200; x.stroke(pB); x.fillStyle = done ? '#5ad06a' : '#fff'; x.fill(pB);
+  if (done) { x.lineWidth = 2; x.stroke(pT); } else if (s > 14) { x.fillStyle = '#111'; x.font = "6.500px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 8, 8.300); }
+  x.restore();
+}
+
+// D: { group, makeCar, part, riv, spawn, V, angDiff, placeAt, sfx, pop, healRails, score(n), meter, stats, guide(p | null), groundH, cfg(), tilt(), name(z), btn }
+export function createReto(D) {
+  const { place, lean, hud, hudSet, card } = D.riv.kit, clamp = THREE.MathUtils.clamp;
+  const M = (() => { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && typeof o === 'object' ? o : {}; } catch { return {}; } })();   // { d, best, sp, g, cfg: lo de hoy · last, racha, max, n, hist: la racha · visto }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch { delete M.g; try { localStorage.setItem(KEY, JSON.stringify(M)); } catch {} } };   // sin sitio: al menos la marca y la racha
+  const ID = { z: 'reto', def: { id: 'reto', name: 'RETO DEL DÍA' } }, SHORT = { z: 'reto', def: { id: 'reto', name: 'RETO' } };
+  let shift = 0, day = -1, C = null, run = null, tick = 0, again = 0, armed = true, told = false, drove = 0;
+
+  // ---------- recorrido de hoy ----------
+  function course(i) {
+    const [z, k0, n, goal] = COURSES[i], T = D.riv.list.find(r => r.z === z).T, m = T.ps.length, gates = [], ss = [];
+    let a = T.s.findIndex(s => s > T.mid[k0]) - 1; const back = T.s.findIndex(s => s > T.mid[k0] - 14); while (a > 0 && !T.flat(a) && a > back) a--;
+    if (!T.flat(a)) { a = 0; for (let k = 0; k < T.P.length && T.s[k] <= T.mid[k0]; k++) if (T.flat(k)) a = k; }   // la salida, siempre en el suelo
+    const s0 = T.s[a]; for (let j = 1; j <= n; j++) { const k = (k0 + j) % m; let s = T.mid[k]; while (T.closed && s <= (ss.at(-1) ?? s0 + 5)) s += T.L; gates.push(T.gate[k]); ss.push(s); }
+    const c = { i, z, T, n, gates, ss, s0, goal, len: ss.at(-1) - s0 };
+    // ritmo del fantasma: se busca el tope de velocidad con el que clava su tiempo, frenando en las curvas como un rival
+    const sim = cap => { const g = { T, s: s0, off: 0, v: 14 }, out = [s0]; for (let f = 1; f < 60 * 200; f++) { const lim = place(g); g.v += clamp(Math.min(lim, cap) - g.v, -24 / 60, 13 / 60); g.s += g.v / 60; if (f % 6 === 0) out.push(g.s); if (g.s >= ss.at(-1)) { out.push(g.s); return { out, t: f / 60 }; } } return { out, t: 200 }; };
+    let lo = 8, hi = 60; for (let k = 0; k < 12; k++) { const mid = (lo + hi) / 2; if (sim(mid).t > goal) lo = mid; else hi = mid; }
+    const S = sim(hi); c.path = S.out; c.sp = ss.map(s => { const k = S.out.findIndex(q => q >= s); return k < 1 ? S.t : Math.min(S.t, (k - 1 + (s - S.out[k - 1]) / (S.out[k] - S.out[k - 1] || 1)) / HZ); }); c.sp[n - 1] = c.t = S.t;
+    const o = { T, s: s0, off: 0, v: 0 }; place(o); c.x = o.x; c.y = o.y; c.zz = o.z_; c.h = o.h; return c;
+  }
+  function sync() {   // cambio de día: recorrido nuevo (nunca a mitad de una carrera)
+    const d = dayNow() + shift; if (d === day) return; day = d; C = course(((d % COURSES.length) + COURSES.length) % COURSES.length);
+    if (M.d !== d) { M.d = d; delete M.best; delete M.g; delete M.sp; delete M.cfg; } drop();
+  }
+  const done = () => M.last === day, streak = () => M.last >= day - 1 ? M.racha || 0 : 0;
+  const mine = () => !!(M.g && M.best < C.t), goal = () => mine() ? M.best : C.t, splits = () => mine() ? M.sp : C.sp;
+
+  // ---------- el fantasma: contorno blanco y cuerpo translúcido ----------
+  let G = null;   // { C, meshes, own, pose }
+  const fill = new THREE.MeshBasicMaterial({ color: 0xbfe6ff, vertexColors: true, transparent: true, opacity: .42, depthWrite: false }), flat = new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: .42, depthWrite: false }), line = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, transparent: true, opacity: .8, depthWrite: false });
+  function body() {
+    const own = mine(); if (G && G.own === own && (!own || G.of === M.best)) return; drop();
+    const c = D.makeCar(D.part, { persist: false, cfg: own && M.cfg ? M.cfg : {} }); c.car.userData.dyn = c.car.userData.noMini = true; D.group.add(c.car); const ms = rig([c.car]);
+    for (const m of ms) { m.material = m.material.side === THREE.BackSide ? line : m.geometry.attributes.color ? fill : flat; m.renderOrder = 4; m.castShadow = false; }
+    c.car.traverse(o => { if (o.isSprite) o.visible = false; }); c.car.visible = false; G = { c, ms, own, of: M.best, p: null, q: null };
+  }
+  function drop() { if (!G) return; G.c.car.removeFromParent(); for (const m of G.ms) m.geometry.dispose(); G = null; }
+  const beamM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .25, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.200, 2.200, 90, 10, 1, true), beamM); beam.visible = false; beam.userData.dyn = beam.userData.noMini = true; D.group.add(beam);
+  const w = { T: null, s: 0, off: 0, v: 0, yaw: 0, pitch: 0, roll: 0, st: 0 };   // el fantasma del día, sobre su recorrido
+  function ghostAt(t) {   // [x, y, z, giro, inclinaciones…] en el segundo t
+    if (mine()) {
+      const g = M.g, n = g.length / 7 - 1, u = clamp(t * HZ, 0, n), i = Math.min(n - 1, Math.floor(u)), f = u - i, at = k => g[i * 7 + k], nx = k => g[(i + 1) * 7 + k], L = k => (at(k) + (nx(k) - at(k)) * f) / 100, A = k => at(k) / 1000 + D.angDiff(nx(k) / 1000, at(k) / 1000) * f;
+      return [L(0), L(1), L(2), A(3), A(4), A(5), A(6)];
+    }
+    const u = clamp(t * HZ, 0, C.path.length - 1), i = Math.min(C.path.length - 2, Math.floor(u)); w.T = C.T; w.s = C.path[i] + (C.path[i + 1] - C.path[i]) * (u - i); place(w);
+    if (!w.ok) { w.ok = true; w.yaw = w.h; w.pitch = 0; } lean(w, 1 / 60, w.h, w.slope); return [w.x, w.y, w.z_, w.yaw, w.pitch, 0, 0];
+  }
+
+  // ---------- carrera ----------
+  function begin(S, line) {   // line: desde la salida exacta (REPETIR); si no, atravesando al fantasma
+    if (line) { D.placeAt({ x: C.x, y: C.y + .1, z: C.zz, yaw: C.h }); S.vx = Math.sin(C.h) * 15; S.vz = Math.cos(C.h) * 15; } D.riv.cancel(); body();
+    run = { t: 0, n: 0, g: 0, far: 0, me: 0, spin: line ? 0 : .75, sp: [], rec: [], dl: '', dlT: 0 }; w.ok = false; again = 0; M.n = (M.n || 0) + 1; save(); D.healRails(); D.meter.once('reto-empieza');
+    D.sfx('turboReady', 1); for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; D.spawn(i % 3 ? 0xffffff : 0xbfe6ff, D.V(C.x, C.y + .8, C.zz), D.V(Math.cos(a) * 9, 3 + Math.random() * 5, Math.sin(a) * 9), .6, .18, { g: 14, basic: true }); }
+    card(ID, mine() ? 'CORRES CONTRA TU MEJOR VUELTA' : 'GANA AL FANTASMA HASTA LA BANDERA', 'in'); hud(true, SHORT); D.btn.hidden = false;
+  }
+  function stop(why) { run = null; hud(false); beam.visible = false; D.guide(null); again = 14; if (why) D.pop(why, '#fff'); }
+  function finish() {
+    const t = run.t, g = goal(), own = mine(), rec = M.best === undefined || t < M.best, win = t < g, first = win && !done(), r = run; stop();
+    if (rec) { M.best = +t.toFixed(3); if (t < C.t) { M.g = r.rec; M.sp = r.sp.map(v => +v.toFixed(2)); M.cfg = { ...D.cfg() }; } }
+    if (first) { M.racha = M.last === day - 1 ? (M.racha || 0) + 1 : 1; M.last = day; M.max = Math.max(M.max || 0, M.racha); M.hist = [...(M.hist || []), day].slice(-14); D.score(4000); D.stats.add('retos'); D.meter.once('reto-gana'); }
+    else if (win) D.score(1000); save();
+    const df = (Math.abs(t - g)).toFixed(1).replace('.', ',') + ' S';
+    if (win) { D.sfx('bank', 6000, true); card(ID, first ? 'LE HAS SACADO ' + df : 'MEJORAS TU MARCA EN ' + df, 'win ok'); D.pop(first ? '¡RETO HECHO! RACHA DE ' + M.racha : '¡RÉCORD DEL DÍA!', '#5ad06a'); }
+    else { D.sfx('lose'); card(ID, 'TE HAN FALTADO ' + df, 'lose'); D.pop(own ? 'TU MEJOR VUELTA AGUANTA' : 'HA GANADO EL FANTASMA', '#fff'); }
+    if (G) G.q = null;
+  }
+  const pack = S => { const q = D.tilt(); return [S.x * 100, (S.y + S.manK * .42) * 100, S.z * 100, S.yaw * 1000, q.x * 1000, q.y * 1000, q.z * 1000].map(Math.round); };
+  function runStep(dt, S) {
+    const r = run, p = C.gates[r.g];
+    if (r.spin > 0) { r.spin -= dt; if (S.grounded && !S.grind && !S.wall) { const k = Math.min(1, dt * 7); S.yaw += D.angDiff(C.h, S.yaw) * k; S.vx += (Math.sin(C.h) * 15 - S.vx) * k; S.vz += (Math.cos(C.h) * 15 - S.vz) * k; S.w = 0; } }
+    if (r.n++ % 6 === 0) r.rec.push(...pack(S)); r.t += dt;
+    const dist = Math.hypot(S.x - p.cx, S.z - p.cz), G0 = splits();
+    if (dist < GATE) {
+      const d = r.t - G0[r.g]; r.sp.push(r.t); r.g++; r.dl = (d < 0 ? '−' : '+') + Math.abs(d).toFixed(1).replace('.', ','); r.up = d < 0; r.dlT = 1.600;
+      if (r.g === C.n) { r.rec.push(...pack(S)); return finish(); } D.sfx('turboReady', 1);
+    }
+    r.far = dist > FAR ? r.far + dt : 0; if (r.far > FAR_T || r.t > C.t * 3 + 20) return stop('RETO ANULADO');
+    const a = r.g ? C.ss[r.g - 1] : C.s0, b = C.ss[r.g], ng = C.gates[r.g]; r.me = clamp(b - Math.hypot(S.x - ng.cx, S.z - ng.cz), a, b);
+    let k = 0; while (k < C.n - 1 && G0[k] < r.t) k++; const ta = k ? G0[k - 1] : 0, sa = k ? C.ss[k - 1] : C.s0, gs = sa + (C.ss[k] - sa) * clamp((r.t - ta) / (G0[k] - ta || 1), 0, 1);
+    beam.visible = true; beam.position.set(ng.cx, 40, ng.cz); beamM.color.setHex(r.g === C.n - 1 ? 0xf2c230 : 0xffffff); beamM.opacity = .2 + .07 * Math.sin(r.t * 6);
+    D.guide(Math.hypot(S.x - ng.cx, S.z - ng.cz) > 20 ? ng : null); r.dlT -= dt;
+    hudSet((r.me - C.s0) / C.len, (gs - C.s0) / C.len, r.dlT > 0 ? (r.up ? 1 : -1) : r.me - gs, r.dlT > 0 ? r.dl : r.t.toFixed(1).replace('.', ',') + ' S');
+  }
+
+  function step(dt, S) {
+    if (!run && (tick -= dt) <= 0) { tick = 1; sync(); } if (!C) return;
+    if (again > 0 && (again -= dt) <= 0 && !run) D.btn.hidden = true;
+    if (run) runStep(dt, S);
+    const d = Math.hypot(S.x - C.x, S.z - C.zz);
+    if (!run && !told && Math.hypot(S.vx, S.vz) > 5 && (drove += dt) > 20 && !D.riv.busy) { told = true; if (D.riv.won.n) hello(); }   // un aviso al día, y no en la primera partida
+    if (run || d < NEAR) body(); if (G) G.p = G.q;
+    if (run) { G.q = ghostAt(run.t); G.on = true; }
+    else if (G) { G.on = d < NEAR; G.q = [C.x, C.y + .15 + Math.sin(performance.now() / 500) * .12, C.zz, C.h, 0, 0, 0]; G.p = G.q; }
+    if (!run) {
+      beam.visible = d < 520 && d > 5; beam.position.set(C.x, C.y + 40, C.zz); beamM.color.setHex(done() ? 0x5ad06a : 0xffffff); beamM.opacity = .22;
+      if (d > 14) armed = true;
+      if (armed && d < 4.500 && Math.abs(S.y - C.y) < 2.500 && S.grounded && !S.grind && !S.wall && Math.hypot(S.vx, S.vz) > 4 && !D.riv.busy && !D.riv.list.some(r => r.on && Math.hypot(r.x - S.x, r.z_ - S.z) < 9)) { armed = false; begin(S); }   // con un rival al lado, manda el rival
+    }
+  }
+  const put = q => { const { car, tilt } = G.c; car.position.set(q[0], q[1], q[2]); car.rotation.y = q[3]; tilt.rotation.set(q[4], q[5], q[6]); };
+  function draw(a) {
+    if (!G) return; G.c.car.visible = !!G.on; if (!G.on || !G.q) return; const p = G.p || G.q, q = G.q;
+    put(q.map((v, i) => i < 3 ? p[i] + (v - p[i]) * a : p[i] + D.angDiff(v, p[i]) * a)); if (run) for (const h of G.c.wheels) h.sp.rotation.x += Math.hypot(q[0] - p[0], q[2] - p[2]) / .36;
+  }
+  function hello() { if (M.visto === day || done()) return; M.visto = day; save(); D.pop('RETO DEL DÍA · ' + D.name(C.z), '#fff'); }
+  return {
+    step, draw, sync, cancel() { if (run) stop('RETO ANULADO'); again = 0; D.btn.hidden = true; },
+    again(S) { if (!run && again <= 0) return false; begin(S, true); return true; },   // P o el botón: otra vez desde la salida
+    go(S) { sync(); begin(S, true); },
+    get on() { return !!run; }, get run() { return run; }, get course() { sync(); return C; }, get data() { return M; },
+    info() { sync(); return { day, n: dayDate(day), zone: C.z, len: C.len, steps: C.n, goal: C.t, best: M.best ?? null, done: done(), racha: streak(), max: M.max || 0, tries: M.n || 0, hist: M.hist || [], x: C.x, z: C.zz, h: C.h, path: C.T.P, ss: C.ss, s0: C.s0, T: C.T, gates: C.gates }; },
+    snap: () => G?.on && G.q ? G.q : null, replay(q) { if (!G) return; G.c.car.visible = !!q; if (q) put(q); beam.visible = false; },
+    mark: () => C && { x: C.x, z: C.zz, n: dayDate(day), done: done() },
+    test(n) { shift = n - dayNow(); if (run) stop(); sync(); },   // solo pruebas: salta a otro día
+  };
+}

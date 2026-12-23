@@ -376,8 +376,8 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 ### 17.7 El menú del TAB ([src/menu.js](src/menu.js))
 
 1. **Es el sitio de la información del juego.** Lo nuevo que haya que consultar (retos, rivales…) entra aquí como una sección más de la lista `ALL`, no como otro panel suelto. Una sección no se enseña hasta que funciona: nada de «próximamente».
-2. **Una sección, una pregunta:** MAPA, dónde estoy y adónde voy; CIRCUITOS, qué corro; ÁLBUM, qué he visto; GARAJE, qué coche llevo; TROFEOS, qué he ganado y qué me falta (lo que falta se ve como hueco punteado); PILOTO, quién soy.
-3. **Territorios:** cada zona, rellena y con frontera en su color (`ZCOL`), el emblema de su rival y su nombre. Si has vencido al rival, el territorio pasa a tu rojo y el emblema sale tachado. El minimapa pinta las mismas fronteras y enseña dónde anda cada rival. El mapa va apaisado (norte a la derecha) si la pantalla lo es y de pie si no.
+2. **Una sección, una pregunta:** MAPA, dónde estoy y adónde voy; RETO, qué toca hoy; CIRCUITOS, qué corro; ÁLBUM, qué he visto; GARAJE, qué coche llevo; TROFEOS, qué he ganado y qué me falta (lo que falta se ve como hueco punteado); PILOTO, quién soy.
+3. **Territorios:** cada zona, rellena y con frontera en su color (`ZCOL`), el emblema de su rival y su nombre. Si has vencido al rival, el territorio pasa a tu rojo y el emblema sale tachado. El minimapa pinta las mismas fronteras y enseña dónde anda cada rival. El fantasma con el número del día marca la salida del reto; hecho, sale en verde con su visto. El mapa va apaisado (norte a la derecha) si la pantalla lo es y de pie si no.
 4. **Móvil primero también:** en vertical ocupa toda la pantalla, con los iconos abajo, al alcance del pulgar.
 5. **Con el menú abierto el juego está en pausa y las teclas son suyas.** En carrera no salen MAPA ni GARAJE.
 6. **El historial** ([src/stats.js](src/stats.js), `driftflip.piloto`) solo suma cuando conduces tú: ni piloto automático, ni autotest, ni después de la meta.
@@ -481,6 +481,16 @@ Lo que cuesta no es lo grande que es el mapa, sino lo que se dibuja en cada foto
 9. **Medición** ([src/medir.js](src/medir.js)): una visita virtual por hito y navegador, sin datos personales y solo en la web publicada. Un hito nuevo se añade solo si va a servir para decidir algo.
 
 Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 0; a `v=18` se pierden casi todos y a `v=24` se ganan varios.
+
+## 21. Reto del día ([src/reto.js](src/reto.js))
+
+1. **Un recorrido al día, el mismo para todos**, sacado de los de los rivales (`COURSES`). El orden de la lista es el calendario: cambiarlo cambia el reto de hoy a todo el mundo, así que lo nuevo va al final. Dos días seguidos no caen en la misma zona.
+2. **Se empieza atravesando al fantasma** en la salida o con CORRER AHORA en el menú. Sin cuenta atrás, y todos salen a la misma velocidad. P repite al momento.
+3. **El fantasma es un coche translúcido con el contorno blanco** y no choca. Primero lleva el tiempo del día; cuando lo superas, eres tú en tu mejor vuelta.
+4. **El tiempo se mide, no se inventa:** con `?autotest=duelos&zona=reto` el piloto automático gana casi todos a `v=24` y pierde casi todos a `v=20`. Un recorrido no pasa por rampas que suban a la barra infinita.
+5. **Hecho es hecho:** ganar una vez da el visto y suma a la racha; perder después no quita nada. La racha se rompe al saltarse un día entero, y la mejor se guarda.
+6. **Durante el reto nadie molesta:** los rivales no te buscan ni chocan, y las barras no se rompen.
+7. **Un aviso al día como mucho**, y nunca en la primera partida.
 
 ## Lista de comprobación: pieza nueva
 

@@ -1,6 +1,6 @@
 // Drift Flip · Medición mínima (Vercel Web Analytics). El plan gratuito no guarda eventos propios, pero sí páginas vistas: cada hito se cuenta
 // como una página inventada, /juego/<hito>, una sola vez por navegador. Sin datos personales: ni nombre, ni coche, ni puntos.
-// Se ve en Vercel → Analytics → Pages. Hitos: primer-truco, 3-minutos, duelo-empieza, duelo-gana, duelo-pierde, ciudad-completa y
+// Se ve en Vercel → Analytics → Pages. Hitos: primer-truco, 3-minutos, duelo-empieza, duelo-gana, duelo-pierde, ciudad-completa, reto-empieza, reto-gana y
 // vuelve-1-dia / vuelve (otro día distinto al de la primera visita; este último, una vez por día).
 const HOST = 'drift-flip.vercel.app', KEY = 'driftflip.hitos';
 export function createMeter() {

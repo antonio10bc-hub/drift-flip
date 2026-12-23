@@ -2,7 +2,7 @@
 // Centraliza las diferencias por modo en un único contrato en lugar de repartir condicionales RACE.on por todo el motor.
 import { LINK_Z0 as NORTH } from './city.js';
 
-export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini, RIV }) {
+export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini, RIV, RETO }) {
   let signs = null;
   const registry = {
     ciudad: {
@@ -27,7 +27,7 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, a
         for (const B of BENDS) a.push(B.e);
         for (const p of EX.pops) a.push(p.k);
         for (const c of TRAFFIC.cars) a.push(c.g.position.x, c.g.position.z, c.g.rotation.y);
-        LOC.snap(a); a.riv = RIV().snap();   // rivales (src/rivals.js)
+        LOC.snap(a); a.riv = RIV().snap(); a.ret = RETO().snap();   // rivales (src/rivals.js)
         return a;
       },
       applyWorld(w) {
@@ -39,7 +39,7 @@ export function createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, a
         for (const B of BENDS) B.set(smooth(w[i++]));
         for (const p of EX.pops) p.g.scale.y = w[i++];
         for (const c of TRAFFIC.cars) { c.g.position.set(w[i], 0, w[i + 1]); c.g.rotation.y = w[i + 2]; i += 3; }
-        LOC.show(w, i); RIV().replay(w.riv);
+        LOC.show(w, i); RIV().replay(w.riv); RETO().replay(w.ret);
       },
       updateWorld(dt, S, live) {
         TRAFFIC.update(dt, S);

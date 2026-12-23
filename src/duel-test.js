@@ -2,10 +2,10 @@
 // por su recorrido a `v` m/s como mucho. Mide que el duelo empieza, que acaba, quién gana y que el rival no da saltos raros (DISENO.md §20).
 // Resultado en window.__autotest = { done, fallos, zonas: { parque: { fin, t, pasos, dif, salto } }, extra }.
 const DT = 1 / 60;
-export function createDuelTest({ K, getS, step, clearHitstop, placeAt, RIV, reindex, boxes, surfs, rails, ring, railAt }) {
+export function createDuelTest({ K, getS, step, clearHitstop, placeAt, RIV, RETO, reindex, boxes, surfs, rails, ring, railAt }) {
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), keys = () => { for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space']) K[k] = false; };
   const Q = new URLSearchParams(location.search), V = +Q.get('v') || 24, only = Q.get('zona')?.split('-');
-  const tick = drive => { keys(); drive?.(getS()); clearHitstop(); step(DT); RIV.step(DT, getS()); };
+  const tick = drive => { keys(); drive?.(getS()); clearHitstop(); step(DT); RIV.step(DT, getS(), RETO.on); RETO.step(DT, getS()); };
   const aim = (x, z, v) => s => { const a = wrap(Math.atan2(x - s.x, z - s.z) - s.yaw), sp = Math.hypot(s.vx, s.vz); if (s.grind) { s.grind.bal *= .5; return; } K.KeyW = sp < v * (Math.abs(a) > .6 ? .5 : 1); K.KeyA = a > .06; K.KeyD = a < -.06; if (sp > v + 4 && s.grounded) K.KeyS = true; };
   function* ram(r) {   // a por él, de frente
     tick();
@@ -42,11 +42,22 @@ export function createDuelTest({ K, getS, step, clearHitstop, placeAt, RIV, rein
     }
     return o;
   }
+  function* reto(i, day) {   // el reto de un día, desde la salida, a 24 m/s como mucho (&v=): cuánto tarda y si gana al fantasma
+    RETO.test(day); const C = RETO.course, T = C.T, n = T.P.length; RETO.go(getS()); let k = 0, bd = 1e9, lx = 0, lz = 0, still = 0, resets = 0, t = 0, last; const hold = T.closed ? null : Math.round(Math.abs(T.hold - C.s0)); for (let j = 0; j < n; j++) { const e = Math.abs(T.s[j] - C.s0); if (e < bd) { bd = e; k = j; } }
+    const b0 = RETO.data.best;
+    for (let f = 1; RETO.on && f < 9000; f++) {
+      t = RETO.run.t; { const s = getS(), g = C.gates[RETO.run.g]; last = [RETO.run.g, Math.round(s.x), Math.round(s.y), Math.round(s.z), 'paso', Math.round(g.cx), Math.round(g.cz), s.grind ? 'barra' + Math.round(s.grind.spd) : '']; } tick(s => { for (let q = 0; q < 12; q++) { const p = T.P[(k + 1) % n]; if (Math.hypot(p[0] - s.x, p[2] - s.z) < 9) k = (k + 1) % n; else break; } aim(T.P[(k + 1) % n][0], T.P[(k + 1) % n][2], V)(s); });
+      const s = getS(); if (f % 60 === 0) { if (Math.hypot(s.x - lx, s.z - lz) < 3) still++; else still = 0; lx = s.x; lz = s.z; if (still > 2) { still = 0; resets++; k = (k + 6) % n; const p = T.P[k], q = T.P[(k + 2) % n]; placeAt({ x: p[0], y: p[1] + .3, z: p[2], yaw: Math.atan2(q[0] - p[0], q[2] - p[2]) }); } }
+      if (f % 240 === 0) yield;
+    }
+    const D = RETO.data; return { zona: C.z, largo: Math.round(C.len), hold, meta: +C.t.toFixed(1), t: +t.toFixed(1), resets, pasos: C.gates.length, dbg: last, fin: D.best === b0 ? 'sin marca' : D.last === day ? 'gana' : 'pierde', racha: D.racha || 0, kb: +((D.g?.length || 0) * 4.5 / 1000).toFixed(0) };
+  }
+  function* retos() { const o = {}, [a, b] = (Q.get('dias') || '0-14').split('-'); for (let i = +a; i < +b; i++) { o['d' + i] = yield* reto(i, 14 * 1500 + i); yield; } return o; }
   let it = null; const zonas = {}; let ex = null;
   return {
     begin() {
       for (const l of [boxes, surfs, rails]) for (let i = l.length - 1; i >= 0; i--) if (l[i].dyn || l[i].moving) l.splice(i, 1); reindex();
-      it = (function* () { for (const r of RIV.list) if (!only || only.includes(r.z)) { zonas[r.z] = yield* zone(r); console.log('[DUELO]', r.z, JSON.stringify(zonas[r.z])); } if (!only || only.includes('extra')) ex = yield* extra(); })();
+      it = (function* () { for (const r of RIV.list) if (!only || only.includes(r.z)) { zonas[r.z] = yield* zone(r); console.log('[DUELO]', r.z, JSON.stringify(zonas[r.z])); } if (only?.includes('reto')) ex = yield* retos(); else if (!only || only.includes('extra')) ex = yield* extra(); })();
     },
     frame() { if (!it) return; for (const t0 = performance.now(); performance.now() - t0 < 45;) if (it.next().done) { it = null; keys(); window.__autotest = { done: true, fallos: Object.values(zonas).filter(z => /no /.test(z.fin) || !z.marcado || z.salto > 2.5).length, zonas, extra: ex }; return; } },
   };
