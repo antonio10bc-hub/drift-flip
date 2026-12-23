@@ -3239,12 +3239,11 @@ RIV = createRivals({ ...filmKit, fx: COURSEFX, group: cityWorld, makeCar, part, 
   guide: guideTo });
 RETO = createReto({ ...filmKit, fx: COURSEFX, color: z => ZCOL[z], group: cityWorld, makeCar, part, riv: RIV, spawn, V, angDiff, placeAt, sfx: (...a) => AU.sfx(...a), pop, healRails: () => { MEGA?.restoreAll(); railRestoreAll(); }, score: n => { score += n; }, meter: METER, stats: STATS, guide: guideTo, groundH, cfg: () => CAR.cfg, tilt: () => tilt.rotation, name: z => ZNAME[z], btn: $('rtb'), ready: retoReady });
 $('rtb').addEventListener('pointerdown', e => { e.preventDefault(); RETO.again(S); });
-// quién puede hablar ahora mismo (src/car-talk.js): en un circuito, los rivales; en la ciudad, el tráfico, los aparcados y los jefes que ya has vencido
+// quién puede hablar ahora mismo (src/car-talk.js): solo los jefes de zona, los que ya has vencido y el de tu duelo
 const TALK = createCarTalk({ group: scene, S: () => S, cars: () => {
-  if (RACE.on) return RACE.cd > 0 || RACE.done ? [] : RACE.riv.list.map(r => ({ ref: r, o: r.C.car, k: 'piloto', h: 1.9 }));
-  if (RIV.duel || RETO.on || RIV.ring) return RIV.duel ? [{ ref: RIV.duel.r, o: RIV.duel.r.C.car, k: 'piloto', h: 2 }] : [];
-  return [...TRAFFIC.cars.map(c => ({ ref: c, o: c.g, k: c.C ? 'calle' : 'camion', h: c.C ? 1.9 : c.cab ? c.cab.h : 3.4, fly: c.fly, honk: c.honk })), ...PARKED.map(P => ({ ref: P, o: P.g, k: 'aparcado', h: 1.9, fly: P.fly })),
-    ...RIV.list.filter(r => r.on && r.C && RIV.beaten(r.z)).map(r => ({ ref: r, o: r.C.car, k: 'jefe', h: 2.2, name: r.def.name, color: ZCOL[r.z] || '#fff', line: r.def.say[3] }))];
+  if (RACE.on) return [];
+  if (RIV.duel || RETO.on || RIV.ring) return RIV.duel ? [{ ref: RIV.duel.r, o: RIV.duel.r.C.car, h: 2 }] : [];
+  return RIV.list.filter(r => r.on && r.C && RIV.beaten(r.z)).map(r => ({ ref: r, o: r.C.car, h: 2.2, name: r.def.name, color: ZCOL[r.z] || '#fff', line: r.def.say[3] }));
 } });
 const MODES = createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini, RIV: () => RIV, RETO: () => RETO });
 MEGA = createMega({ scene, BOX, grad, HULL, boxes, GB, D: DEB, getStat: z => MODES.active().stat?.(z),
