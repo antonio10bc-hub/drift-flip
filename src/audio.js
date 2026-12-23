@@ -646,6 +646,7 @@ export function makeAudio() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); else if (ac.state === 'running') { MUS.sleep(); ac.suspend().catch(() => {}); } });   // segundo plano: el motor no sigue rugiendo con la pestaña oculta · vuelta / llamada: se reanuda
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => { wake(); if (!muted) MUS.prime(); }, { passive: true });   // iOS solo reanuda dentro de un gesto
   };
+  A.blocked = () => !!ac && !muted && ac.state === 'suspended';   // el navegador aún no deja sonar (el mando no cuenta como gesto)
   A.toggle = () => { muted = !muted; if (ac) { master.gain.setTargetAtTime(muted ? 0 : .9 * VOL.gen, ac.currentTime, .05); if (!muted) { wake(); SFX.ui('mute'); } else setTimeout(sleep, 150); } return muted; };
   A.setMuted = m => { muted = m; if (master) master.gain.value = muted ? 0 : .9 * VOL.gen; };
   function applyVol() { if (!ac) return; const t = ac.currentTime; master.gain.setTargetAtTime(muted ? 0 : .9 * VOL.gen, t, .05); engV.gain.setTargetAtTime(VOL.eng, t, .05); A._cfx.gain.setTargetAtTime(VOL.sfx, t, .05); fxV.gain.setTargetAtTime(VOL.sfx, t, .05); uiB.gain.setTargetAtTime(.7 * VOL.sfx, t, .05); ambV.gain.setTargetAtTime(VOL.amb, t, .05); musB.gain.setTargetAtTime(MUS_VOL * VOL.mus, t, .05); if (recDst) recDst.g.gain.setTargetAtTime(.9 * VOL.gen, t, .05); }

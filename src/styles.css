@@ -1110,3 +1110,13 @@ html.mob #rtb { left: auto; right: max(10px, env(safe-area-inset-right, 0px)); t
 #inv .ac { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0 0; } #inv button { flex: 1 1 auto; font: 400 14px/1.2 var(--font); padding: 14px 16px; color: var(--ink); background: var(--paper); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--red); cursor: pointer; } #inv button.red { flex-basis: 100%; background: var(--red); color: #fff; box-shadow: 3px 3px 0 var(--ink); }
 #inv button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 @media (max-height: 500px) { #inv > div { padding: 12px 18px; } #inv .gg svg { width: 40px; height: 40px; } #inv h2 { font-size: 26px; margin: 2px 0 8px; } #inv .ac { margin-top: 10px; } #inv button { padding: 9px 12px; } #inv button.red { flex-basis: auto; } #inv img { aspect-ratio: 16 / 5; } }
+
+/* ===== Mando (src/pad.js): foco de los menús, barra de ayuda y chuleta. body.padc = conectado; body.pad = lo último que se tocó fue el mando ===== */
+.pf { outline: 4px solid var(--red) !important; outline-offset: 2px !important; box-shadow: 0 0 0 8px var(--ink) !important; position: relative; z-index: 3; }
+#padh { position: fixed; z-index: 41; left: 50%; bottom: max(12px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; width: max-content; max-width: 94vw; box-sizing: border-box; padding: 7px 14px; background: var(--ink); color: #fff; border: 3px solid #fff; font: 400 11px/1 var(--font); pointer-events: none; }
+#padh[hidden] { display: none; } #padh span { display: flex; align-items: center; gap: 6px; white-space: nowrap; } #padh span:has(b:last-child) { margin-right: -10px; } #padh em { font-style: normal; color: var(--rail); }
+#padh b { font-weight: 400; min-width: 20px; box-sizing: border-box; padding: 4px 6px; text-align: center; border-radius: 10px; background: #fff; color: var(--ink); }
+body:not(.padc) :is(#set .pdk, #set .po), body.pad :is(#set .tk:not(.pdk), #sel .hint, #inv .kb, #qk b, #rtb b, #ph .ht, #rpx) { display: none !important; }
+html.mob body.padc #set .pdk { display: block !important; }
+body.photo #padh { bottom: auto; top: max(12px, env(safe-area-inset-top, 0px)); }
+@media (orientation: portrait) { body:has(#map:not([hidden])) #padh { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); } }

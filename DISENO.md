@@ -503,6 +503,15 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 7. **Un coche recibido nunca hace perder el tuyo:** si el que llevabas no estaba guardado, se guarda antes.
 8. **La copia lo lleva todo, fotos incluidas.** Cargarla sustituye la partida (lo avisa y pide confirmar) y solo añade fotos, no borra. Todo dato nuevo se guarda con una clave `driftflip.…` y así entra solo en la copia.
 
+## 23. El mando ([src/pad.js](src/pad.js))
+
+1. **No cambia la conducción:** cada botón simula su tecla y los sticks usan `JOY` (como el táctil). Una acción nueva se programa con su tecla y luego se le da un botón en `RUN`.
+2. **Los trucos van en el stick derecho,** uno por dirección (`TRICKS`): arriba y abajo son los flips; los lados, barrel roll; las diagonales, helicóptero y sacacorchos. Hay que soltarlo entre truco y truco.
+3. **Todo se puede hacer sin ratón.** Una pantalla nueva necesita su sitio en `where()` y en `RUN`; si son botones normales, le basta con `RUN.list`. Lo que ya venía pulsado al cambiar de pantalla no cuenta hasta soltarlo, salvo gatillos y stick al volver a conducir.
+4. **Manda lo último que se toca:** con el mando salen la barra de ayuda y el foco, y se esconden las teclas; al tocar teclado, ratón o pantalla, al revés. Los nombres de los botones son los del mando conectado (Xbox, PlayStation o Switch).
+5. **Si se desconecta en marcha, el juego se pausa** con el menú. Con la ventana sin foco no se le hace caso.
+6. **La vibración acompaña, no molesta:** golpes según la sacudida (`S.trauma`) y un zumbido leve en barras, paredes y derrapes. Se regula en AJUSTES.
+
 ## Lista de comprobación: pieza nueva
 
 - [ ] ¿Es recta (`S`) o giro (`T`)? ¿Entra por z = −32 y sale por z = +32 / x = +32?

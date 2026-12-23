@@ -2,6 +2,7 @@
 import { stage, loaded, loadGlobe } from './loading.js';   // el primero: pantalla de carga
 import { t } from './i18n.js';
 import { JOY } from './mobile.js';
+import { createPad } from './pad.js';
 import * as THREE from 'three';
 import { floorMat, skinAll, FLOOR } from './floor.js';
 import { createComboCity } from './combo-city.js';
@@ -1195,7 +1196,7 @@ const setTxt = (el, t) => { if (el._t !== t) { el._t = t; el.textContent = t; } 
 const HFX = createHudFx({ $, fmt, setTxt, setSty, clamp });   // truco, combo, derrape y avisos (src/hud-fx.js)
 // récords guardados en el navegador: mejor puntuación de sesión y mejor combo
 // ---------- ajustes (C): volumen por canal, sensibilidad y cámara; guardados en localStorage ----------
-const SET_DEF = { gen: 100, eng: 100, sfx: 100, amb: 100, mus: 100, sens: 100, camD: 100, camH: 100, fov: 0, shake: 100, fish: 0, cal: 0 };
+const SET_DEF = { gen: 100, eng: 100, sfx: 100, amb: 100, mus: 100, sens: 100, camD: 100, camH: 100, fov: 0, shake: 100, rum: 100, fish: 0, cal: 0 };
 const SET = (() => { try { return Object.assign({}, SET_DEF, JSON.parse(localStorage.getItem('driftflip.ajustes'))); } catch (e) { return Object.assign({}, SET_DEF); } })();
 function applySet() { AU.setVol({ gen: SET.gen / 100, eng: SET.eng / 100, sfx: SET.sfx / 100, amb: SET.amb / 100, mus: SET.mus / 100 }); try { localStorage.setItem('driftflip.ajustes', JSON.stringify(SET)); } catch (e) {} }
 applySet();
@@ -2814,7 +2815,7 @@ $('qk').addEventListener('click', e => { const b = e.target.closest('button'); i
 // ---------- menú de ajustes ----------
 // vista previa del estilo: el fotograma que acaba de pintar el juego (detrás del menú), recortado a 16:9
 const setPvC = $('setPv'), setPvX = setPvC.getContext('2d');
-function setPv() { requestAnimationFrame(() => requestAnimationFrame(() => { const c = gl.domElement, W = c.width, H = c.height, h = Math.min(H, W * 9 / 16), w = h * 16 / 9; setPvX.drawImage(c, (W - w) / 2, (H - h) / 2, w, h, 0, 0, setPvC.width, setPvC.height); })); }
+function setPv() { setTimeout(() => requestAnimationFrame(() => { const c = gl.domElement, W = c.width, H = c.height, h = Math.min(H, W * 9 / 16), w = h * 16 / 9; setPvX.drawImage(c, (W - w) / 2, (H - h) / 2, w, h, 0, 0, setPvC.width, setPvC.height); }), 40); }   // con reloj y no con otro fotograma: el mando abre AJUSTES dentro de frame() y se copiaría antes de pintar
 const setEl = $('set'), fmtSet = (k, v) => k === 'fish' ? (v ? v + '%' : 'NO') : k === 'fov' ? (v > 0 ? '+' : '') + v + '°' : v + '%';
 function setLookLabel() { return RND.cycle.active ? `${lookCtl.name} · ${RND.cycle.phaseName}` : lookCtl.name; }
 const CALS = ['AUTO', 'ALTA', 'MEDIA', 'BAJA'];
@@ -3533,10 +3534,15 @@ function takeOver() {
   AUTO.cruise(FIXED_DT); return u;
 }
 function giveBack(u) { for (const k in K) K[k] = u.K[k] || false; JOY.on = u.joy; }
+const PAD = createPad({   // mando (src/pad.js)
+  K, S: () => S, sel: () => SEL.on, photo: () => !!PHOTO.ph, replay: () => isRP(), running: () => running, auto: () => AUTO.on || RACE.done, rumble: () => SET.rum / 100,
+  blocked: () => AU.blocked(), pop,
+});
 function frame(now) {
   if (shown < 3 && ++shown === 3) loaded();   // con dos fotogramas ya pintados, fuera la pantalla de carga
   if (ATS.run) { ATS.frame(); last = now; requestAnimationFrame(frame); return; }   // ?autotest: solo simulación, sin dibujar
   const raw = (now - last) / 1000, dt = Math.max(0, Math.min(.05, raw)); last = now;   // el primer rAF puede llegar con un now anterior a last
+  PAD.step(dt);
   const rp = isRP(), ph = PHOTO.ph, fly = PHOTO.fly, md = MODES.active();
   post.uniforms.uFish.value = SEL.on || !running ? 0 : ph ? PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on && !RACE.done ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
   RND.quality.tick(raw, running && !SEL.on && !rp && !ph && mapEl.hidden && setEl.hidden && garageEl.hidden && !GR.on && !CREATOR?.paused);
@@ -3594,7 +3600,7 @@ let shown = 0; last = performance.now();
 requestAnimationFrame(frame);
 import('./touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { SHARE, readLink, get RIV() { return RIV; }, get RETO() { return RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { PAD, JOY, K, SHARE, readLink, get RIV() { return RIV; }, get RETO() { return RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {
