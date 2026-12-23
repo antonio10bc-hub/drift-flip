@@ -576,7 +576,7 @@ export function makeAudio() {
     if (env.apex) { const a = env.apex, f0 = 92 + (a.riding ? 68 : a.ready ? 18 : 0); EM.set(EM.apex, a.x, a.y, a.z, a.riding ? .42 : a.ready ? .22 : .06, 18); ramp(EM.apex.o1.frequency, f0, .12); ramp(EM.apex.o2.frequency, f0 * 1.5, .12); ramp(EM.apex.f.frequency, a.riding ? 920 : a.ready ? 520 : 340, .15); }
     else if (EM.apex) ramp(EM.apex.g.gain, 0, .15);
     for (const e of EM.v) if (!e.used) ramp(e.g.gain, 0, .15);
-    MUS.tick(dt, { scene: env.race ? 'race' : 'city', on: !!env.music && live, id: env.ambId || 'ciudad', day: env.day, mult: env.mult || 0, spd: v[12], finalLap: !!env.finalLap, paused, garage: !!env.garage, replay: !!env.replay });
+    MUS.tick(dt, { scene: env.race ? 'race' : env.intro || 'city', hush: !!env.hush, on: !!env.music && live, id: env.ambId || 'ciudad', day: env.day, mult: env.mult || 0, spd: v[12], finalLap: !!env.finalLap, paused, garage: !!env.garage, replay: !!env.replay });
   };
   // corta en seco los sonidos del mundo que aún suenan (colas largas: puente, ballena, rugido…) al cambiar de mapa o entrar/salir de la repetición
   function cutScene() {
@@ -654,6 +654,6 @@ export function makeAudio() {
   A.setVol = v => { Object.assign(VOL, v); applyVol(); };
   // grabación: toma la mezcla antes del volumen/silencio (se graba con sonido aunque esté en mute)
   A.recStream = () => { if (!ac) return null; ac.resume().catch(() => {}); if (!recDst) { const g = G(.9 * VOL.gen), d = ac.createMediaStreamDestination(); lim.connect(g); g.connect(d); recDst = { g, d }; } return recDst.d.stream; };
-  A._ready = () => ready; A.duckMusic = (k, d) => MUS.duck(k, d); A.SFX = SFX; A.ENGINES = ENGINES; A._st = st; A._tap = () => master; A._dbg = () => ({ LOOP, EM, MUS, engLP, revG, carPan, world, play, ambB, sfxB, musB, uiB });
+  A._ready = () => ready; A.duckMusic = (k, d) => MUS.duck(k, d); A.musicReady = () => MUS.ready(); A.musicDrop = left => MUS.drop(left); A.SFX = SFX; A.ENGINES = ENGINES; A._st = st; A._tap = () => master; A._dbg = () => ({ LOOP, EM, MUS, engLP, revG, carPan, world, play, ambB, sfxB, musB, uiB });
   return A;
 }

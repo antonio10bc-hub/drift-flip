@@ -48,6 +48,7 @@ import { createMenu } from './menu.js';
 import { createRivals } from './rivals.js';
 import { createMeter } from './medir.js';
 import { createReto, drawGhost, ghostSvg, COURSES } from './reto.js';
+import { createDuelFilm } from './duel-film.js';
 import { packRun, packCar, linkOf, sendLink, readLink } from './share.js';
 import { showInvite, runHtml, carHtml, badHtml } from './invite.js';
 import { createStats } from './stats.js';
@@ -55,8 +56,8 @@ import { createCityHorizon } from './city-horizon.js';
 import { REAL_GLASS, createGlassEnv } from './glass.js';
 import { createCityVistas } from './city-vistas.js';
 
-let INI = null;   // la primera partida mientras dura (src/inicio.js)
-for (const n of ['keydown', 'keyup']) addEventListener(n, e => INI?.key(e), true);   // el primero de todos: el mando y los botones táctiles mandan sus teclas a window, y ahí cuenta el orden
+let INI = null, DFILM = null;   // la primera partida mientras dura (src/inicio.js) y la presentación de un duelo (src/duel-film.js)
+for (const n of ['keydown', 'keyup']) addEventListener(n, e => { INI?.key(e); DFILM?.key(e); }, true);   // el primero de todos: el mando y los botones táctiles mandan sus teclas a window, y ahí cuenta el orden
 THREE.ColorManagement.enabled = false;
 // el mundo se genera siempre igual: mientras se construye (ciudad, enlaces, relleno, carteles, letras, circuito) Math.random usa una semilla fija
 const RAND = Math.random, seeded = seed => { let a = seed | 0; const f = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.st = () => a; return f; };
@@ -2985,17 +2986,17 @@ function audioFrame(dt) {
   const tk = !S.grounded && !S.grind && S.trick && !S.trick.done ? Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) : GR.trick ? .6 : 0;
   const bm = S.grind || S.manual || S.lip;
   const c = { spd: garage ? 0 : spd, vf: paused ? 0 : S.vx * fx + S.vz * fz, thr: !paused && !!(K.KeyW || K.ArrowUp), grounded: paused || S.grounded, grind: !paused && !!S.grind, wall: !paused && !!S.wall, slipping: !paused && !!S.slipping, boost: paused ? 0 : S.boost, garage, spin: GR.spin, paused,
-    neutral: RACE.on && RACE.cd > 0,   // semáforo: el coche no se mueve, pero el pedal revoluciona el motor
+    neutral: RACE.on && RACE.cd > 0 || !!DFILM?.on,   // semáforo: el coche no se mueve, pero el pedal revoluciona el motor
     skid: paused ? 0 : S.skid || 0, gMat: S.grind ? railMat(S.grind.r) : 0, gSpd: S.grind ? S.grind.spd : 0, gSlide: S.grind && S.grind.slide, wallSpd: S.wall && !paused ? S.wall.spd : 0,
     rot: paused ? 0 : Math.min(1, tk + (S.grounded || S.grind || S.wall || garage ? 0 : Math.abs(S.w) / 6) + (S.vflip ? .3 : 0)), air: !paused && !S.grounded && !S.grind && !S.wall && !garage, balT: bm ? clamp((Math.abs(bm.bal) - .55) / .45, 0, 1) : 0, draft: RACE.on ? Math.max(RACE.draft > 0 ? clamp(RACE.draft / 1.3, 0, 1) : 0, RACE.gust || 0) : 0 };
   camera.getWorldDirection(_cd); const P = car.position, L = camera.position, md = MODES.active();
   const holo = [[WORLD - P.x, WORLD, P.z], [WORLD + P.x, -WORLD, P.z], [NORTH_LIMIT - P.z, P.x, NORTH_LIMIT], [P.z + 470, P.x, -470]].sort((p, q) => p[0] - q[0])[0];   // muro del límite más cercano
   const sp = isRP() || paused || garage ? SPACE0 : spaceAt(S), surf = md.isRace ? { sabana: 1, alpes: 2 }[RACE.id] || 0 : 0;   // acústica del sitio y firme (1 tierra, 2 nieve)
-  const env = { lx: L.x, ly: L.y, lz: L.z, lfx: _cd.x, lfz: _cd.z, cx: P.x, cy: P.y + .6, cz: P.z, replay: isRP(), frozen: garage || hitstop > 0 || paused, garage, paused, race: md.isRace,
+  const env = { lx: L.x, ly: L.y, lz: L.z, lfx: _cd.x, lfz: _cd.z, cx: P.x, cy: P.y + .6, cz: P.z, replay: isRP(), frozen: garage || hitstop > 0 || paused || !!DFILM?.on, garage, paused, race: md.isRace,
     cov: sp.cov, wall: sp.wall, pass: sp.pass, surf, wet: LIGHT_C ? Math.max(LIGHT_C.wet || 0, LIGHT_C.rain || 0) : 0, hold: isRP() && !!REPLAY.state.pause, slow: RACE.slow > 0 || MSLOW.t > 0,
     rain: LIGHT_C ? (LIGHT_C.rain || 0) : 0, night: LIGHT_C ? (LIGHT_C.night ?? (LIGHT_C.win ? 1 : 0)) : 0,
     holo: md.isRace ? null : { x: holo[1], y: P.y + 2, z: holo[2], d: holo[0] },
-    ...md.audioEnv(L, S, magPos), day: dayNow(), music: !(RACE.on && RACE.cd > 0), mult: S.combo ? S.combo.mult : 0, finalLap: RACE.on && RACE.lapN === LAPS - 1 && !RACE.done };
+    ...md.audioEnv(L, S, magPos), day: dayNow(), intro: INI && INI.phase !== 'fin' ? (INI.film ? 'genesis' : 'yermo') : '', hush: INI?.phase === 'listo', music: !(RACE.on && RACE.cd > 0), mult: S.combo ? S.combo.mult : 0, finalLap: RACE.on && RACE.lapN === LAPS - 1 && !RACE.done };
   AU.update(dt, c, env, REPLAY.state ? REPLAY.state.t : simT);
 }
 // ================= EXTRAS: rampas hidráulicas, carteles rompibles, letras D-R-I-F-T-F-L-I-P y modo foto =================
@@ -3236,12 +3237,17 @@ skinAll(cityWorld, [airGroup, car]);   // textura de la ciudad en lo que no son 
 cityWorld.updateMatrixWorld(true); for (const o of cityWorld.children) if (!o.userData.dyn) o.traverse(q => { if (!q.userData.dyn) q.matrixAutoUpdate = false; });
 
 const guideTo = (k, aim, p) => { if (!k) { if (N.guide?.riv) N.guide = null; } else if (N.guide?.riv === k && N.guide.p === p) N.guide.to.entry = aim; else N.guide = { riv: k, p, to: { ...p, entry: aim }, off: 0, t: 0, dead: false }; };   // flecha por el recorrido de un duelo o del reto; k: de quién es · p: la pieza que toca (el minimapa la marca)
-const COURSEFX = createCourseFx({ group: cityWorld, cell: CELL, pieces: () => PIECES, surfs, rails, boxes, railAt, drawEmblem: (...a) => RIV.drawEmblem(...a) });
-RIV = createRivals({ fx: COURSEFX, group: cityWorld, makeCar, part, pieces: () => PIECES, boxes, groundH, gravity: G, railAt, ring: RING, spawn, V, angDiff, sfx: (...a) => AU.sfx(...a), pop, traffic: TRAFFIC, healRails: railRestoreAll, meter: METER, stats: STATS,
+const COURSEFX = createCourseFx({ portrait: () => camera.aspect < 1, group: cityWorld, cell: CELL, pieces: () => PIECES, surfs, rails, boxes, railAt, drawEmblem: (...a) => RIV.drawEmblem(...a) });
+if (!/[?&]autotest/.test(location.search)) DFILM = createDuelFilm({ scene, camera, sky, S: () => S, pressed, touch: IS_TOUCH, sfx: (...a) => AU.sfx(...a), duck: (k, d) => AU.duckMusic(k, d), emblem: id => RIV.emblemSvg(id), holo: dt => COURSEFX.grow(dt),
+  near: v => { camera.near = RND.post.uniforms.uNear.value = v; },
+  grid: h => { S.yaw = camYaw.v = h; S.vx = S.vz = S.w = S.trauma = S.camOcc = 0; MSLOW.t = 0; camPos.set(S.x - Math.sin(h) * 7, S.y + 3.2, S.z - Math.cos(h) * 7); camLook.set(S.x + Math.sin(h) * 3, S.y + 1.1, S.z + Math.cos(h) * 3); syncPrevPose(); },   // los dos en la salida, mirando al recorrido
+  go: h => { S.vx = Math.sin(h) * 15; S.vz = Math.cos(h) * 15; } });
+const filmKit = { film: o => DFILM?.start(o), unfilm: () => DFILM?.stop(), name: z => ZNAME[z] };
+RIV = createRivals({ ...filmKit, fx: COURSEFX, group: cityWorld, makeCar, part, pieces: () => PIECES, boxes, groundH, gravity: G, railAt, ring: RING, spawn, V, angDiff, sfx: (...a) => AU.sfx(...a), pop, traffic: TRAFFIC, healRails: railRestoreAll, meter: METER, stats: STATS,
   slow: (x, y, z, soft) => { if (soft) MSLOW.t = Math.max(MSLOW.t, .35); else bigHit(x, y, z, 1); }, score: n => { score += n; }, color: z => ZCOL[z] || '#fff', inside: (x, z) => pieceAt(x, z)?.zone,
   el: { hud: $('duel'), card: $('riv') }, changed: () => {},
   guide: guideTo });
-RETO = createReto({ fx: COURSEFX, color: z => ZCOL[z], group: cityWorld, makeCar, part, riv: RIV, spawn, V, angDiff, placeAt, sfx: (...a) => AU.sfx(...a), pop, healRails: () => { MEGA?.restoreAll(); railRestoreAll(); }, score: n => { score += n; }, meter: METER, stats: STATS, guide: guideTo, groundH, cfg: () => CAR.cfg, tilt: () => tilt.rotation, name: z => ZNAME[z], btn: $('rtb'), ready: retoReady });
+RETO = createReto({ ...filmKit, fx: COURSEFX, color: z => ZCOL[z], group: cityWorld, makeCar, part, riv: RIV, spawn, V, angDiff, placeAt, sfx: (...a) => AU.sfx(...a), pop, healRails: () => { MEGA?.restoreAll(); railRestoreAll(); }, score: n => { score += n; }, meter: METER, stats: STATS, guide: guideTo, groundH, cfg: () => CAR.cfg, tilt: () => tilt.rotation, name: z => ZNAME[z], btn: $('rtb'), ready: retoReady });
 $('rtb').addEventListener('pointerdown', e => { e.preventDefault(); RETO.again(S); });
 const MODES = createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini, RIV: () => RIV, RETO: () => RETO });
 MEGA = createMega({ scene, BOX, grad, HULL, boxes, GB, D: DEB, getStat: z => MODES.active().stat?.(z),
@@ -3552,7 +3558,8 @@ function startFirst(m) {
     toCity: () => {
       swapSets(city); MODES.over = null; cityWorld.visible = WATER.visible = BWALL_G.visible = true; RND.cycle.setTime(.23); setLook(RND.getBase()); RND.cycle.setTime(.23); score = 0; enterCity();
     },
-    end: () => { zoneMsg('CIUDAD'); },
+    end: () => { zoneMsg('CIUDAD'); RIV.meet('parque', { x: S.x, y: S.y, z: S.z, yaw: S.yaw }); },   // CHISPA espera a la vista (DISENO.md §20.7)
+    music: { ready: () => AU.musicReady(), drop: left => AU.musicDrop(left) },
   });
   placeAt(INI.origin); clearSkids(); clearParts(); REC.clear(); FXL.clear(); AU.reset();
   selFl.classList.remove('go'); void selFl.offsetWidth; selFl.classList.add('go'); AU.init(); AU.sfx('travel'); running = true; engineStart();
@@ -3631,7 +3638,7 @@ function frame(now) {
   PAD.step(dt);
   const rp = isRP(), ph = PHOTO.ph, fly = PHOTO.fly, md = MODES.active(); if (INI?.over) INI = null;
   post.uniforms.uFish.value = SEL.on || !running ? 0 : ph ? +!!PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on && !RACE.done ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
-  RND.quality.tick(raw, running && !SEL.on && !rp && !ph && mapEl.hidden && setEl.hidden && garageEl.hidden && !GR.on && !CREATOR?.paused && !INI?.lock);
+  RND.quality.tick(raw, running && !SEL.on && !rp && !ph && mapEl.hidden && setEl.hidden && garageEl.hidden && !GR.on && !CREATOR?.paused && !INI?.lock && !DFILM?.on);
   if (SEL.on) { physAcc = 0; prevP.ok = false; selStep(dt); }   // mapa del mundo: islas, cámara propia
   else if (running) {
     if (ph) { physAcc = 0; PHOTO.photoCam(dt); }   // modo foto: todo congelado (también sobre una repetición en pausa)
@@ -3642,7 +3649,7 @@ function frame(now) {
     else if ((!garageEl.hidden || GR.on) && garageStep(dt)) { physAcc = 0; prevP.ok = false; }
     else {
       if (teleported) { teleported = false; syncPrevPose(); }
-      physAcc = Math.min(physAcc + dt, FIXED_DT * 4);
+      physAcc = DFILM?.on ? 0 : Math.min(physAcc + dt, FIXED_DT * 4);   // presentando un duelo, el mundo espera
       while (physAcc >= FIXED_DT) {
         savePrevPose();
         if (AUTO.on) AUTO.drive(FIXED_DT);
@@ -3656,8 +3663,8 @@ function frame(now) {
         physAcc -= FIXED_DT;
         if (hitstop > 0) { physAcc = 0; break; }
       }
-      interpPose(physAcc / FIXED_DT); if (!RACE.on && !MODES.over) { const k = clamp(physAcc / FIXED_DT, 0, 1); RIV.draw(k); RETO.draw(k); ARROW.draw(dt, !!N.guide && !N.guide.dead, car, S, N.guide?.to.entry, COURSEFX.bad); }
-      INI?.draw(dt);
+      interpPose(physAcc / FIXED_DT); if (!RACE.on && !MODES.over) { const k = clamp(physAcc / FIXED_DT, 0, 1); RIV.draw(k); RETO.draw(k); ARROW.draw(dt, !!N.guide && !N.guide.dead, car, S, N.guide?.to.entry, COURSEFX.bad); if (DFILM?.on) ARROW.hide(); }
+      DFILM?.step(dt); INI?.draw(dt);
       if (RACE.done) RCAM.step(RACE.slow > 0 ? dt * .6 : dt);
     }
     if (!rp) COURSEFX.tick(dt); COURSEFX.show(!rp && !PHOTO?.ph); if (rp || PHOTO?.ph) ARROW.hide();   // en la repetición y en las fotos, sin hologramas
@@ -3690,7 +3697,7 @@ let shown = 0; last = performance.now();
 requestAnimationFrame(frame);
 import('./touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return RIV; }, get RETO() { return RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, get INI() { return INI; }, pick: id => { FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { get DFILM() { return DFILM; }, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return RIV; }, get RETO() { return RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, get INI() { return INI; }, pick: id => { FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {

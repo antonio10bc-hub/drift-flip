@@ -77,7 +77,7 @@ const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 18, 1, true).translate(0, .5
 export function createInicio(H) {
   const { scene, camera, part, ground, K, pressed, sfx } = H;
   const root = new THREE.Group(); scene.add(root);
-  let phase = 'hola', wait = .9, clock = 0, lock = false, film = null, over = false;   // over: ya está en la ciudad y con el mando de vuelta
+  let phase = 'hola', wait = .9, clock = 0, drop = true, fit = false, lock = false, film = null, over = false;   // over: ya está en la ciudad y con el mando de vuelta
   const S = () => H.S(), held = new Set();
 
   // ---- entrada: solo pasan las teclas de conducir; bloqueado, ninguna (se apunta cuáles se mantienen para devolverlas) ----
@@ -218,18 +218,18 @@ export function createInicio(H) {
   const CU = genU({ band: [15, .11], y: .9, keep: 6.5, cell: 1 });
   let warmed = false;
   const wrap = () => { for (const o of H.cityRoots) genAll(o, CU); genMat(ground.material, CU, true); };
-  function begin() { lock = true; phase = 'listo'; wait = 0; held.forEach(c => { K[c] = false; }); hideKeys(); kill(props); queue.length = 0; document.body.classList.add('inic'); sfx('replayIn'); sign('¿ESTÁS PREPARADO?'); }
+  function begin() { lock = true; phase = 'listo'; wait = 0; held.forEach(c => { K[c] = false; }); hideKeys(); kill(props); queue.length = 0; document.body.classList.add('inic'); sfx('replayIn'); H.music?.ready(); sign('¿ESTÁS PREPARADO?'); }
   const UP = FLAT ? 5.5 : 8.6, DOWN = FLAT ? 1.8 : 3, A1 = FLAT ? 0 : 3.7;
   function toCity() {
     const c = S(), rel = camera.position.clone().sub(_p.set(c.x, c.y, c.z)).applyAxisAngle(_Y, -c.yaw), ly = c.yaw, lk = camera.getWorldDirection(new THREE.Vector3()).applyAxisAngle(_Y, -ly);
     markFirst('hecho'); wrap(); CU.uGon.value = 1; CU.uGr.value = 0;
     H.toCity(); ground.position.set(0, 0, 0); root.visible = false;
     const s = S(); CU.uGo.value.set(s.x, s.y, s.z);
-    film = { t: 0, rel: rel.applyAxisAngle(_Y, s.yaw), look: lk.applyAxisAngle(_Y, s.yaw), up: 0 }; phase = 'cine'; sfx('sky');
+    film = { t: 0, rel: rel.applyAxisAngle(_Y, s.yaw), look: lk.applyAxisAngle(_Y, s.yaw), up: 0 }; phase = 'cine'; drop = false; sfx('sky');
   }
   const _Y = new THREE.Vector3(0, 1, 0), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _l = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
   function cine(dt) {   // la cámara del juego ya está puesta: se parte de ella y se vuelve a ella
-    const f = film, s = S(); f.t += dt; const t = f.t;
+    const f = film, s = S(); f.t += dt; const t = f.t; if (!drop) drop = !!H.music?.drop(UP + DOWN - t); else if (!fit && t > .9 && t < UP) { fit = true; H.music?.drop(UP + DOWN - t); }   // el golpe del tema, al llegar al coche; se ajusta otra vez pasado el primer tirón
     _c.set(s.x, s.y + 1, s.z); _d.copy(camera.position).sub(_c); camera.getWorldDirection(_l);
     if (t < 1) { const k = ease(t); _d.lerpVectors(_m0.copy(f.rel).setY(f.rel.y - 1), _d.clone(), k); _l.lerpVectors(f.look, _l.clone(), k); }
     const D0 = _d.length(), p0 = Math.asin(clamp(_d.y / D0, -1, 1)), a0 = Math.atan2(_d.x, _d.z), lookD = 12; _l.multiplyScalar(lookD).add(camera.position.copy(_c).add(_d));
@@ -244,7 +244,7 @@ export function createInicio(H) {
     CU.uGr.value = v > 0 ? mix(f.r1, 3400, v) : (f.r1 = D * .72 * ease(clamp((t - .25) / 1.6, 0, 1)) + 1500 * clamp((up - .6) / .4, 0, 1) ** 2.2);   // el borde de la onda va siempre dentro del plano; al final, corre hasta el horizonte
     const st = CU.uGr.value > 900 ? 4 : CU.uGr.value > 330 ? 3 : CU.uGr.value > 90 ? 2 : CU.uGr.value > 4 ? 1 : 0; if (st > f.up) { f.up = st; sfx('cityUp', Math.min(3, st)); }
     if (t > .15) signOff();
-    if (v > 0 && !f.dive) { f.dive = true; sfx('dive'); }
+    if (v > 0 && !f.dive) { f.dive = true; sfx('draftGo'); }
     if (v >= 1) finish();
   }
   const _m0 = new THREE.Vector3();
@@ -255,7 +255,7 @@ export function createInicio(H) {
     document.body.classList.remove('ini', 'inic'); sfx('bank', 2500, true); sign('¡BUENA SUERTE!', 'go', 1.9); H.end();
     scene.remove(root); for (const k of keys) { k.tex.dispose(); k.m.dispose(); k.cm.dispose(); }
   }
-  function skip() { if (film) film.t = Math.max(film.t, UP); else if (!lock) begin(); }   // ESC: a la ciudad; durante la animación, a su final
+  function skip() { if (film) { film.t = Math.max(film.t, UP); drop = false; fit = true; } else if (!lock) begin(); }   // ESC: a la ciudad; durante la animación, a su final
 
   document.body.classList.add('ini'); markFirst('en curso');
   wrap(); H.compile();   // los sombreadores de la ciudad se preparan ya, para que la animación no dé tirones

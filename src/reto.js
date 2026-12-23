@@ -30,7 +30,7 @@ export function createReto(D) {
   const M = (() => { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && typeof o === 'object' ? o : {}; } catch { return {}; } })();   // { d, best, sp, g, cfg: lo de hoy · last, racha, max, n, hist: la racha · visto }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(M)); } catch { delete M.g; try { localStorage.setItem(KEY, JSON.stringify(M)); } catch {} } };   // sin sitio: al menos la marca y la racha
   const ID = { z: 'reto', def: { id: 'reto', name: 'RETO DEL DÍA' } }, SHORT = { z: 'reto', def: { id: 'reto', name: 'RETO' } };
-  let shift = 0, day = -1, C = null, run = null, tick = 0, again = 0, armed = true, told = false, drove = 0;
+  let seen = null, shift = 0, day = -1, C = null, run = null, tick = 0, again = 0, armed = true, told = false, drove = 0;
   let DC = null, X = null;   // DC: el recorrido de hoy · X: reto de un amigo que se está corriendo (C es el suyo mientras dure)
   let F = (() => { try { const o = JSON.parse(localStorage.getItem(KEYF)); return o && COURSES[o.i] && Array.isArray(o.g) ? o : null; } catch { return null; } })();   // el último que te han mandado: { i, t, sp, g, name, cfg, won, my: { t, sp, g, cfg } }
   const FX = D.fx;   // muro, puertas y flecha (src/course-fx.js)
@@ -86,6 +86,7 @@ export function createReto(D) {
     run = { t: 0, n: 0, g: 0, far: 0, me: 0, spin: line ? 0 : .75, sp: [], rec: [], dl: '', dlT: 0 }; w.ok = false; again = 0; D.ready(false); M.n = (M.n || 0) + 1; save(); D.healRails(); FX.open({ T: C.T, gates: C.gates, ss: C.ss, s0: C.s0, color: D.color(C.z), x: S.x, z: S.z }); D.meter.once(X ? 'amigo-empieza' : 'reto-empieza');
     D.sfx('turboReady', 1); for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; D.spawn(i % 3 ? 0xffffff : 0xbfe6ff, D.V(C.x, C.y + .8, C.zz), D.V(Math.cos(a) * 9, 3 + Math.random() * 5, Math.sin(a) * 9), .6, .18, { g: 14, basic: true }); }
     card(tag(), X ? 'GANA A ' + who() + ' HASTA LA BANDERA' : mine() ? 'CORRES CONTRA TU MEJOR VUELTA' : 'GANA AL FANTASMA HASTA LA BANDERA', 'in'); hud(true, X ? { z: 'reto', def: { id: 'reto', name: who() } } : SHORT); D.btn.hidden = false;
+    if (!line) { D.film?.({ T: C.T, ss: C.ss, s0: C.s0, h: C.h, color: '#ffffff', id: 'reto', name: X ? who() : 'EL FANTASMA', say: 'GÁNALE HASTA LA BANDERA', top: X ? 'RETO DE UN AMIGO' : 'RETO DEL DÍA', full: seen !== C, info: ['CIRCUITO: ' + D.name(C.z), C.gates.length + ' PIEZAS', Math.round(C.len / 10) * 10 + ' M', 'GANA EL PRIMERO EN LLEGAR'] }); seen = C; }
   }
   function stop(why) { run = null; hud(false); beam.visible = false; FX.close(); D.guide(null); again = 14; if (why) D.pop(why, '#fff'); }
   const who = () => X.name || 'UN AMIGO', tag = () => X ? { z: 'reto', def: { id: 'reto', name: 'RETO DE ' + who() } } : ID;   // el nombre llega ya limpio de src/share.js
@@ -144,7 +145,7 @@ export function createReto(D) {
   }
   function hello() { if (M.visto === day || done()) return; M.visto = day; save(); D.pop('RETO DEL DÍA · ' + D.name(C.z), '#fff'); }
   return {
-    step, draw, sync, cancel() { if (run) stop('RETO ANULADO'); again = 0; D.btn.hidden = true; D.ready(false); if (X) use(null); },
+    step, draw, sync, cancel() { D.unfilm?.(); if (run) stop('RETO ANULADO'); again = 0; D.btn.hidden = true; D.ready(false); if (X) use(null); },
     again(S) { if (!run && again <= 0) return false; begin(S, true); return true; },   // P o el botón: otra vez desde la salida
     go(S, amigo) { sync(); if (amigo ? F : X) use(amigo ? F : null); begin(S, true); },
     get friend() { return F && { ...F, zone: COURSES[F.i][0] }; }, setFriend(f) { if (X) this.cancel(); F = f; FC = null; saveF(); },

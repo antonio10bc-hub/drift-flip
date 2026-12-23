@@ -485,13 +485,13 @@ Lo que cuesta no es lo grande que es el mapa, sino lo que se dibuja en cada foto
 ## 20. Rivales con territorio ([src/rivals.js](src/rivals.js))
 
 1. **Un rival por zona y un coche normal cada uno**, sin ojos ni caras. La personalidad sale del coche, el claxon, el humo, cómo conduce y una frase corta ([src/rivals-data.js](src/rivals-data.js)).
-2. **El choque de frente es la salida.** Nada de menús, preguntas ni cuenta atrás: cámara lenta, su nombre y ya estáis corriendo. Alejarse o cruzar el muro de su barrio (§24) lo anula sin castigo.
+2. **El choque de frente es la salida.** Nada de menús ni preguntas: cámara lenta y **presentación** ([src/duel-film.js](src/duel-film.js)). La cámara sube sobre el barrio, el recorrido se dibuja en amarillo de la salida a la meta con sus piezas numeradas y baja al coche con 3, 2, 1, ¡YA! (unos 5 s; ESPACIO o un toque saltan a la cuenta atrás). La segunda vez contra el mismo rival, solo la cuenta atrás. Mientras tanto el mundo espera y los dos salen juntos, mirando al recorrido. Con el fantasma del reto, igual; REPETIR sale sin esperas. Alejarse o cruzar el muro de su barrio (§24) lo anula sin castigo.
    **Encontrarle es fácil:** en su zona, su emblema y los metros que faltan se ven a través de los edificios, y en el minimapa se queda en el borde. Ir a una zona desde el mapa te deja en su pórtico, o a unos pasos si no cabe, con él parado a la vista.
 3. **Corren por recorridos grabados** con la física real ([src/rival-routes.js](src/rival-routes.js)). Si cambias piezas o calles de una zona, vuelve a grabar con `npm run build && node scripts/graba-rutas.mjs`. Un rival nunca atraviesa una pared ni espera subido a una barra.
 4. **Siempre hay carrera:** aprietan si van por detrás y aflojan si se escapan. Conduciendo despacio se pierde; con una línea limpia se gana.
 5. **En un duelo las barras no se rompen.**
 6. **Un territorio ganado no se pierde.** Cada cierto rato su rival vuelve a por la revancha, y perderla no quita nada.
-7. **El primero te busca a ti:** CHISPA sigue tu rastro y te golpea. Es todo el tutorial que hay.
+7. **Al primero hay que chocarle, y te lo pide él:** hasta tu primer duelo, el jefe del barrio te espera haciendo trompos, con un bocadillo («¡CHOCA CONMIGO!»), el claxon y la flecha apuntándole durante el primer minuto. Al acabar la primera partida, CHISPA está a la vista. Si pasas de él y te alejas, a los 45 s sigue tu rastro y te golpea.
 8. **CERO** solo aparece con los 12 vencidos, en la barra infinita. No se le gana aguantando: se le alcanza con los acelerones de los trucos.
 9. **Medición** ([src/medir.js](src/medir.js)): una visita virtual por hito y navegador, sin datos personales y solo en la web publicada. Un hito nuevo se añade solo si va a servir para decidir algo.
 10. **Un jefe se reconoce de lejos por su firma** ([src/rival-fx.js](src/rival-fx.js)): cajas alrededor del coche, estela y luz en el suelo, distintas en cada uno (NEÓN, marcos de luz; COBRA, una serpiente; TITÁN, ondas en el suelo; CERO, un cero gigante…). El coche sigue siendo normal. Un jefe nuevo trae la suya, que no se parezca a otra. Nada tapa al coche: la columna de color empieza por encima.
@@ -551,7 +551,8 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 7. **La ciudad se genera desde el coche hacia fuera** ([src/gen-fx.js](src/gen-fx.js)): el borde de la onda va siempre dentro del plano mientras la cámara sube, y no hay tirones (todo se prepara con el cartel puesto). Con la altura, el plano cercano de la cámara se aleja (de 0,3 a 12 m): si no, desde arriba los suelos parpadean.
    La foto aérea del mapa se hace una sola vez, así que nunca con la ciudad a medio generar: la usan el minimapa, el MAPA y el RETO.
 8. **En el yermo solo valen las teclas de conducir**, el sonido y el claxon. ESC salta a la ciudad.
-9. **Para probarla:** `?primera` la fuerza y `?primera=0` la salta. AJUSTES → DEBUG · BORRAR PROGRESO empieza de cero de verdad: pide un segundo toque y conserva los ajustes y las fotos. Un guardado nuevo que sea un gusto y no progreso se añade a `KEEP` en [src/backup.js](src/backup.js).
+9. **Tiene su música:** YERMO, tranquila, mientras se aprende, y GÉNESIS en la animación, con el golpe justo al llegar al coche; suena entera antes de dar paso a la de la ciudad. Las compone `scripts/compone-intro.mjs`: si cambia lo que dura la animación (`UP` y `DOWN`), cambia ahí `DROP` y en `src/audio-music.js` `GENESIS_T`.
+10. **Para probarla:** `?primera` la fuerza y `?primera=0` la salta. AJUSTES → DEBUG · BORRAR PROGRESO empieza de cero de verdad: pide un segundo toque y conserva los ajustes y las fotos. Un guardado nuevo que sea un gusto y no progreso se añade a `KEEP` en [src/backup.js](src/backup.js).
 
 ## Lista de comprobación: pieza nueva
 

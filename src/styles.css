@@ -1215,3 +1215,27 @@ body.inic .hud, body.inic #act, body.inic #tlines { visibility: hidden !importan
 @keyframes iniTxtOut { from { transform: skewX(-10deg); opacity: 1; } to { transform: skewX(-10deg) translateX(-70vw); opacity: 0; } }
 @media (max-aspect-ratio: 1 / 1) { #ini b { font-size: 11vw; white-space: normal; } #ini.go b { font-size: 12vw; } }
 @media (prefers-reduced-motion: reduce) { #ini.in::before, #ini.in b, #ini.out::before, #ini.out b { animation-duration: .01s; } }
+
+/* ---------- presentación de un duelo (src/duel-film.js, DISENO.md §20.2) ---------- */
+body.dinc .hud, body.dinc #act, body.dinc #tlines, body.dinc #qk, body.dinc #pop { visibility: hidden !important; }
+#din { position: fixed; inset: 0; z-index: 38; pointer-events: none; overflow: hidden; color: #fff; font-family: var(--font); }
+#din[hidden] { display: none; }
+#din::before, #din::after { content: ''; position: absolute; left: 0; right: 0; height: 7vh; background: var(--ink); transition: transform .35s cubic-bezier(.2, .9, .2, 1); }
+#din::before { top: 0; transform: translateY(-100%); } #din::after { bottom: 0; transform: translateY(100%); }
+#din.in::before, #din.in::after { transform: none; }
+#din .vs { position: absolute; left: 0; top: 11vh; display: flex; align-items: center; gap: 20px; padding: 14px 60px 14px max(28px, env(safe-area-inset-left, 0px)); background: var(--ink); border-left: 14px solid var(--c); clip-path: polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%); max-width: 92vw; box-sizing: border-box; }
+#din .vs i { width: 92px; height: 92px; flex: none; border-radius: 50%; background: var(--c); color: var(--ink); display: grid; place-items: center; font-size: 48px; }
+#din .vs span { display: grid; gap: 2px; } #din .vs small { font-size: 18px; } #din .vs b { font-weight: 400; font-size: 58px; line-height: 1; color: var(--c); } #din .vs em { font-style: normal; font-size: 17px; line-height: 1.25; }
+#din p { position: absolute; left: 0; right: 0; bottom: 10vh; margin: 0; display: none; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0 16px; } #din.full p { display: flex; }
+#din p span { background: #fff; color: var(--ink); border: 4px solid var(--ink); padding: 7px 14px; font-size: 20px; } #din p span:last-child { background: var(--red); color: #fff; }
+#din strong { position: absolute; left: 50%; top: 50%; font-weight: 400; font-size: min(34vh, 40vw); line-height: 1; -webkit-text-stroke: .1em var(--ink); paint-order: stroke fill; translate: -50% -50%; opacity: 0; }
+#din strong.on { animation: dinNum .5s cubic-bezier(.15, 1.2, .4, 1) both; }
+#din.ya > :not(strong), #din.ya::before, #din.ya::after { display: none !important; } #din.ya strong { font-size: min(26vh, 26vw); top: 36%; color: #fff; }
+#din u { position: absolute; right: max(20px, env(safe-area-inset-right, 0px)); bottom: 0; height: 7vh; display: none; align-items: center; text-decoration: none; font-size: 14px; z-index: 1; } #din.full:not(.cnt) u { display: flex; }
+#din.in .vs { animation: rivIn .32s cubic-bezier(.2, 1.3, .4, 1) both; } #din.in p span { animation: dinChip .3s cubic-bezier(.2, 1.4, .4, 1) both; } #din.in p span:nth-child(1) { animation-delay: .9s; } #din.in p span:nth-child(2) { animation-delay: 1.2s; } #din.in p span:nth-child(3) { animation-delay: 1.5s; } #din.in p span:nth-child(4) { animation-delay: 2.4s; }
+@keyframes dinChip { from { transform: translateY(40px) scale(.6); opacity: 0; } }
+@keyframes dinNum { from { scale: 2.2; opacity: 0; } 35% { opacity: 1; } 80% { scale: 1; opacity: 1; } to { scale: .9; opacity: 0; } }
+@media (max-aspect-ratio: 1 / 1) { #din .vs { gap: 12px; padding: 10px 36px 10px 14px; } #din .vs i { width: 60px; height: 60px; font-size: 32px; } #din .vs small { font-size: 13px; } #din .vs b { font-size: 34px; } #din .vs em { font-size: 13px; } #din p span { font-size: 14px; padding: 5px 9px; border-width: 3px; } }
+@media (max-height: 500px) { #din .vs { padding-block: 6px; } #din .vs i { width: 56px; height: 56px; font-size: 30px; } #din .vs b { font-size: 34px; } #din .vs small, #din .vs em { font-size: 13px; } #din p span { font-size: 14px; padding: 4px 9px; border-width: 3px; } }
+@media (prefers-reduced-motion: reduce) { #din.in .vs, #din.in p span { animation: none; } #din strong.on { animation: dinFade .5s both; } }
+@keyframes dinFade { from, 80% { opacity: 1; } to { opacity: 0; } }

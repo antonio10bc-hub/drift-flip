@@ -11,6 +11,7 @@ const KEY = 'driftflip.rivales', MINE = '#ff1f3d', TAU = Math.PI * 2;
 const SEE = 260, HIT = 3.5, GATE = 24;   // metros: a qué distancia existe el coche, a cuál os tocáis y cuánto te puedes separar del centro de cada paso
 const FAR = 135, FAR_T = 2.5;            // si te alejas tanto del siguiente paso, el duelo se anula
 const HUNT_BACK = 55, REVENGE = 240;     // el que viene a por ti sale a esta distancia por detrás; segundos entre revanchas
+const CALL = 150, CALL_SAY = ['¡EH, TÚ! ¡CHOCA CONMIGO!', '¡VEN DE FRENTE, SIN MIEDO!', '¿A QUE NO ME DAS?', '¡CHÓCAME Y ECHAMOS UNA CARRERA!'];   // mientras no hayas corrido ningún duelo, el jefe del barrio te llama desde esta distancia
 const RING_GAP = 160, RING_T = 80;       // CERO: ventaja al salir y tiempo para alcanzarlo
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), dec = c => c === 126 ? 92 : c;
 
@@ -119,6 +120,7 @@ export function createRivals(D) {
   const FX = D.fx;   // muro, puertas y marcador (src/course-fx.js)
 
   // ---------- duelo ----------
+  const seen = {};   // los circuitos que ya te han enseñado hoy: la segunda vez, solo la cuenta atrás
   let duel = null, hunt = null, last = null, clock = 0, lastDuel = 0, drove = 0; const crumbs = [];   // crumbs: por dónde has pasado (el que viene a por ti sigue tu rastro: así tampoco atraviesa nada)
   const pieceOf = (T, s) => { let k = 0; const w = wrap(T, s); for (let i = 0; i < T.mid.length; i++) if (T.mid[i] <= w + 4) k = i; else break; return w < T.mid[0] - 4 && T.closed ? T.ps.length - 1 : k; };
   function begin(r, S, from) {
@@ -130,7 +132,8 @@ export function createRivals(D) {
     won.n = (won.n || 0) + 1; if (won[r.z] === undefined) won[r.z] = 0; save(); D.meter.once('duelo-empieza');
     D.healRails(); D.slow((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2); D.sfx('crash', .8); D.sfx('claxon', r.def.cfg.claxon);
     for (let i = 0; i < 34; i++) D.spawn([0xffffff, 0xffe070, r.def.smoke][i % 3], D.V((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2), D.V(rnd(-10, 10), rnd(2, 11), rnd(-10, 10)), .6, rnd(.12, .24), { g: 25, basic: true });
-    card(r, from === 'revancha' ? r.def.say[3] : r.def.say[0], 'in'); hud(true, r); return true;
+    const say = from === 'revancha' ? r.def.say[3] : !from && r.def.hit || r.def.say[0], len = duel.ss.at(-1) - r.s; card(r, say, 'in'); hud(true, r);
+    D.film?.({ T, ss, s0: r.s, h: r.h, color: D.color(r.z), id: r.def.id, name: r.def.name, say, top: beaten(r.z) ? 'REVANCHA' : 'DUELO', full: !seen[r.z], info: ['CIRCUITO: ' + D.name(r.z), steps + ' PIEZAS', Math.round(len / 10) * 10 + ' M', 'GANA EL PRIMERO EN LLEGAR'] }); seen[r.z] = 1; return true;
   }
   function end(how, out) {   // how: gana, pierde o null (anulado); out: por cruzar el muro
     const { r } = duel; duel = null; last = how || 'anulado'; hud(false); FX.close(); D.guide(null); r.mode = 'ronda'; r.cd = 5; r.s = wrap(r.T, r.s); lastDuel = clock; r.offV = 0;
@@ -171,7 +174,8 @@ export function createRivals(D) {
   const giveUp = () => { const r = hunt.r; hunt = null; r.turn = 0; r.mode = 'ronda'; r.cd = 4; if (!won.n) lastDuel = clock - REVENGE + 20; };
   function maybeHunt(S, z) {
     const r = byZone[z]; if (!r || r.cd > 0 || !S.grounded || S.grind || S.wall || Math.hypot(S.vx, S.vz) < 8) return;
-    const first = !won.n; if (first ? drove < 12 || (z !== 'parque' && drove < 60) : !beaten(z) || clock - lastDuel < REVENGE) return;
+    const first = !won.n; if (first ? drove < (called ? 45 : 12) || (z !== 'parque' && drove < 60) : !beaten(z) || clock - lastDuel < REVENGE) return;
+    if (call === r && Math.hypot(r.x - S.x, r.z_ - S.z) < 60) return;   // te está esperando a la vista: no desaparece para salir por detrás
     const T = r.T, near = nearS(T, S); if (near.d > 26 || (!T.closed && T.ps.length - 1 - pieceOf(T, near.s) < 4)) return;
     let i = crumbs.length - 1, l = 0; while (i > 0 && l < HUNT_BACK) { l += Math.hypot(crumbs[i][0] - crumbs[i - 1][0], crumbs[i][2] - crumbs[i - 1][2]); i--; }
     if (l < HUNT_BACK) return; body(r); hunt = { r, i, f: 0, t: 0, first }; r.mode = 'caza'; r.v = Math.hypot(S.vx, S.vz) + 6; r.off = 0; r.prev = null;
@@ -190,6 +194,19 @@ export function createRivals(D) {
       r.s = q.s; place(r); r.x = S.x - Math.sin(S.yaw) * 4; r.z_ = S.z - Math.cos(S.yaw) * 4; if (!begin(r, S, was)) giveUp();
     }
   }
+
+  // ---------- la llamada: si aún no has corrido ningún duelo, el jefe del barrio te espera haciendo trompos y te pide que choques con él ----------
+  let call = null, called = false, callT = 0, callN = 0, arrow = 0, guided = false;
+  function callStep(dt, S, quiet) {
+    const r = !quiet && !won.n && !duel && !hunt && !ringRun && seek && seek.on && seek.cd <= 0 ? seek : null, d = r ? Math.hypot(r.x - S.x, r.z_ - S.z) : 1e9;
+    if (r && d < (call === r ? CALL + 30 : CALL)) {
+      if (call !== r) { call = r; callT = 0; callN = 0; called = true; }
+      const flat = !r.st && Math.abs(r.slope || 0) < .05; if (flat && d < 90) r.wait = 1;
+      if ((callT -= dt) <= 0) { callT = 3.600; callN++; if (d < 100) D.sfx('claxon', r.def.cfg.claxon); r.sqV = -2.200; }
+    } else if (call) { call.wait = 0; call = null; }
+    const on = !!call && (arrow += dt) < 60 && d > 12; if (on) { D.guide(call, { x: call.x, z: call.z_ }, CALLP); guided = true; } else if (guided) { guided = false; if (!duel) D.guide(null); }   // la flecha, solo el primer minuto
+  }
+  const CALLP = { r0: 0, r1: 0, cx: 1e6, cz: 1e6 };   // no es una pieza: el minimapa no tiene nada que marcar
 
   // ---------- CERO: el último, en la barra infinita. No se le gana una carrera: se le alcanza ----------
   let ringRun = null, ringCd = 0;
@@ -224,7 +241,7 @@ export function createRivals(D) {
       else {   // de ronda por su circuito, tranquilo. En los abiertos vuelve al principio cuando no lo ves
         const lim = place(r), dS = Math.hypot(S.x - r.x, S.z - r.z_), left = r.T.closed ? 1e9 : r.T.hold - 1 - r.s, stop = r.wait || left < 1.500; if (dS > 220) r.wait = 0;
         if (r.wait) r.v = Math.max(0, r.v - 14 * dt); else pace(r, Math.min(lim, dS < 70 && !beaten(r.z) ? 9 : 15, Math.sqrt(16 * Math.max(0, left))), dt, r.T.cruise, 9, 16);
-        r.s += r.v * dt; if (r.T.closed) r.s = wrap(r.T, r.s); r.show = stop && !r.wait && r.v < 2;   // en los abiertos, al llegar no se queda aparcado: hace trompos hasta que le retas
+        r.s += r.v * dt; if (r.T.closed) r.s = wrap(r.T, r.s); r.show = stop && (!r.wait || r === call) && r.v < 2;   // en los abiertos, al llegar no se queda aparcado: hace trompos hasta que le retas
         if (stop && !r.wait && dS > 120) { r.s = Math.min(r.T.mid[0] * .5, r.T.hold); r.prev = null; place(r); r.yaw = r.h; }
       }
       const near = Math.hypot(r.x - S.x, r.z_ - S.z) < SEE; if (near !== !!r.on) { if (near) { body(r); r.yaw = r.h; r.prev = null; } show(r, near); }
@@ -235,7 +252,7 @@ export function createRivals(D) {
       for (const c of D.traffic.cars) if (!c.fly && r.v > 6 && r.y < 2.500 && Math.hypot(c.box.x - r.x, c.box.z - r.z_) < 3.600 && D.traffic.smash(c, r) && fxNear(r, S)) D.sfx('smash', 'metal', r.x, .8, r.z_, 1.200);   // el tráfico no le frena: lo aparta
       if (!quiet) touch(r, S);
     }
-    seek = quiet ? null : duel ? duel.r : hunt ? hunt.r : ringRun ? null : seekOf(S); FX.boss(seek, S, seek && D.color(seek.z), !!duel);
+    callStep(dt, S, quiet); seek = quiet ? null : duel ? duel.r : hunt ? hunt.r : ringRun ? null : seekOf(S); FX.boss(seek, S, seek && D.color(seek.z), !!duel, call && call === seek ? CALL_SAY[(callN - 1 + CALL_SAY.length) % CALL_SAY.length] : '');
     if (!quiet) bossStep(dt, S); if (cardT > 0 && (cardT -= dt) <= 0) el.card.hidden = true;
   }
   let seek = null, zone = null;   // el jefe del barrio en el que estás, si aún no lo has vencido: se marca aunque haya edificios por medio
@@ -277,9 +294,9 @@ export function createRivals(D) {
   const replay = A => { for (const r of [...list, boss]) { if (!r.C) continue; const q = A?.find(e => e[0] === r.z); r.C.car.visible = r.sh.visible = !!q; r.fx.show(!!q); if (q) put(r, ...q.slice(1)); } };
   return {
     kit: { place, lean, hud, hudSet, card }, step, draw, snap, replay, drawEmblem, emblemSvg, list, boss, mine: MINE,
-    cancel() { if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); } crumbs.length = 0; el.card.hidden = true; cardT = 0; },
+    cancel() { D.unfilm?.(); if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); } crumbs.length = 0; el.card.hidden = true; cardT = 0; },
     get bad() { return FX.bad; }, get duel() { return duel; }, get hunt() { return hunt; }, get ring() { return ringRun; }, get last() { return last; }, get busy() { return !!(duel || ringRun || hunt); },
-    meet, where: z => byZone[z], get seek() { return seek; },
+    get call() { return call; }, meet, where: z => byZone[z], get seek() { return seek; },
     beaten, count, def: z => RIVAL[z], cero: CERO, get ceroDone() { return won.cero === 1; }, get won() { return won; },
     near: L => list.filter(r => r.on && Math.hypot(r.x - L.x, r.z_ - L.z) < 140).map(r => ({ id: 'riv:' + r.z, x: r.x, y: r.y, z: r.z_, v: r.v, tow: false })),
     marks: () => [...list, boss].filter(r => r.on || r === seek).map(r => ({ x: r.x, z: r.z_, id: r.def.id, zone: r.z, edge: r === seek, won: beaten(r.z) || (r === boss && won.cero === 1), hot: r === duel?.r || r === hunt?.r })),

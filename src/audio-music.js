@@ -20,6 +20,8 @@ import hormigon from './music/hormigon.mp3?url';
 import ronda from './music/ronda.mp3?url';
 import alba from './music/alba.mp3?url';
 import ocaso from './music/ocaso.mp3?url';
+import yermo from './music/yermo.m4a?url';   // estos dos los compone scripts/compone-intro.mjs
+import genesis from './music/genesis.m4a?url';
 
 // root: nota de cada tema (Hz); los acordes de trucos y premios (audio.js: stab) suenan en su tono
 const TRACKS = {
@@ -29,13 +31,15 @@ const TRACKS = {
   medianoche: { url: medianoche, root: 130.81 }, peralte: { url: peralte, root: 174.61 }, hormigon: { url: hormigon, root: 233.08 }, ronda: { url: ronda, root: 146.83 },
   // ciudad en calma: amanecer y atardecer
   alba: { url: alba, root: 246.94 }, ocaso: { url: ocaso, root: 220 },
+  // primera partida: el yermo y la ciudad que se genera (su golpe cae en GENESIS_T)
+  yermo: { url: yermo, root: 164.81 }, genesis: { url: genesis, root: 164.81 },
   // circuitos (capadocia está en mi hijaz: los acordes menores de los premios le encajan desde la)
   costa: { url: costa, root: 220 }, tokio: { url: tokio, root: 246.94 }, sabana: { url: sabana, root: 185 }, rio: { url: rio, root: 196 }, capadocia: { url: capadocia, root: 220 },
   yucatan: { url: yucatan, root: 146.83 }, sidney: { url: sidney, root: 164.81 }, everest: { url: everest, root: 130.81 }, muralla: { url: muralla, root: 220 },
 };
 const CITY = ['asfalto', 'neon', 'meta', 'medianoche', 'peralte', 'hormigon', 'ronda'];
 const RACES = { costa: 'costa', tokio: 'tokio', sabana: 'sabana', rio: 'rio', capadocia: 'capadocia', yucatan: 'yucatan', sidney: 'sidney', alpes: 'everest', muralla: 'muralla' };   // cada circuito, su tema
-const FADE = 2.2;
+const FADE = 2.2, GENESIS_T = 11.6;
 
 export function makeMusic() {
   const M = { root: 164.81, out: null, now: null }, dk = []; let H = null, cur = null, scene = null, open = 0, asleep = true, tryT = 0;
@@ -53,7 +57,7 @@ export function makeMusic() {
   // Una vez por amanecer y por atardecer; con un combo grande en marcha espera a que acabe
   let calm = null;
   const sunAt = t => t == null ? null : t > .07 && t < .17 ? 'alba' : t > .49 && t < .68 ? 'ocaso' : null;
-  const pick = key => { if (key === 'menu') return 'garaje'; if (key !== 'city') return RACES[key.slice(5)] || 'meta'; last = peek(); bag.shift(); return last; };
+  const pick = key => { if (key === 'menu') return 'garaje'; if (key === 'yermo' || key === 'genesis') return key; if (key !== 'city') return RACES[key.slice(5)] || 'meta'; last = peek(); bag.shift(); return last; };
   const fade = (d, v, tc) => { const p = d.g.gain, t = H.now(); p.cancelScheduledValues(t); p.setTargetAtTime(v, t, tc); };
   const play = d => { const p = d.el.play(); if (p) p.catch(() => {}); };   // sin permiso todavía: se reintenta en el siguiente gesto o segundo
   function start(name, tc) {
@@ -64,8 +68,12 @@ export function makeMusic() {
   // salida del menú: el tema se frena como un plato y se apaga; lo siguiente que suene entra de nuevas
   let leave = 0;
   M.exit = () => { if (!cur) return; leave = .001; cur.el.preservesPitch = false; fade(cur, 0, .38); H.ramp(M.lp.frequency, 420, .3); };
+  // la animación de la primera partida: el tema se carga antes, y se coloca para que el golpe caiga cuando falten `left` segundos
+  let soon = null; M.ready = () => { soon ||= Object.assign(new Audio(TRACKS.genesis.url), { preload: 'auto' }); };
+  M.drop = left => { if (M.now !== 'genesis') return false; const el = cur.el, go = () => { const to = Math.max(0, GENESIS_T - left); if (Math.abs(el.currentTime - to) > .06) el.currentTime = to; }, t0 = performance.now(); if (el.readyState) go(); else el.addEventListener('loadedmetadata', () => { left -= (performance.now() - t0) / 1000; go(); }, { once: true }); return true; };
+  Object.defineProperty(M, 'at', { get: () => cur ? cur.el.currentTime : -1 });
   function stop(tc) { if (cur) { fade(cur, 0, tc); cur.off = H.now() + tc * 5; cur = null; M.now = null; } }
-  // s: { scene: 'menu' | 'city' | 'race', id: 'race:<circuito>' en carrera, on, day: hora del ciclo 0..1, mult, spd, finalLap, paused, garage, replay }
+  // s: { scene: 'menu' | 'city' | 'race' | 'yermo' | 'genesis', hush: con el filtro cerrado, id: 'race:<circuito>' en carrera, on, day: hora del ciclo 0..1, mult, spd, finalLap, paused, garage, replay }
   M.tick = (dt, s) => {
     if (!H) return; const t = H.now();
     for (const d of dk) if (d.off && t > d.off) { d.off = 0; d.el.pause(); }
@@ -75,9 +83,9 @@ export function makeMusic() {
     }
     if (!s.on) { if (cur) stop(.12); scene = null; return; }   // semáforo: silencio; el tema entra con el ¡YA!
     if (asleep) asleep = false;
-    const key = s.scene === 'race' ? s.id : s.scene;
+    let key = s.scene === 'race' ? s.id : s.scene; if (key === 'city' && scene === 'genesis' && cur && !cur.el.ended && !(cur.el.currentTime > cur.el.duration - FADE)) key = 'genesis';   // ya en la ciudad, el tema de la animación suena hasta el final
     const sun = key === 'city' ? sunAt(s.day) : calm;
-    if (key !== scene) { scene = key; const c = sun && sun !== calm; if (c) calm = sun; start(c ? sun : pick(key), s.scene === 'race' ? .05 : .45); }
+    if (key !== scene) { scene = key; const c = sun && sun !== calm; if (c) calm = sun; start(c ? sun : pick(key), s.scene === 'race' || key === 'genesis' ? .05 : .45); }
     else if (cur) {
       const el = cur.el;
       if (el.ended || (el.duration && el.currentTime > el.duration - FADE)) start(pick(scene), .5);
@@ -85,7 +93,7 @@ export function makeMusic() {
       const rate = s.finalLap ? 1.05 : key === 'city' && s.mult >= 10 ? 1.04 : 1; if (el.playbackRate !== rate) el.playbackRate = rate;   // última vuelta: aprieta el paso
     }
     if (sun !== calm) { if (!sun) calm = null; else if ((s.mult || 0) < 3 && !s.paused && !s.garage && !s.replay) { calm = sun; start(sun, 1.6); } }
-    const chill = M.now === 'alba' || M.now === 'ocaso', far = s.paused || s.garage, k = chill ? .8 : s.scene === 'menu' ? .75 : s.scene === 'race' ? 1 : Math.min(1, .35 + (s.spd || 0) / 55 + Math.min(s.mult || 0, 5) * .13);
+    const chill = M.now === 'alba' || M.now === 'ocaso' || M.now === 'yermo', far = s.paused || s.garage || s.hush, k = key === 'genesis' ? 1 : chill ? .8 : s.scene === 'menu' ? .75 : s.scene === 'race' ? 1 : Math.min(1, .35 + (s.spd || 0) / 55 + Math.min(s.mult || 0, 5) * .13);
     open += (k - open) * Math.min(1, dt * (k > open ? 2.5 : .5));
     H.ramp(M.lp.frequency, far ? 620 : 1800 + open * open * 15000, far ? .12 : .25); H.ramp(M.out.gain, far ? .5 : s.replay ? .6 : .62 + open * .38 + (key === 'city' && s.mult >= 10 ? .15 : 0), .25);
   };
