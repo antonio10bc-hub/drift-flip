@@ -240,9 +240,10 @@ export function createDrones({ world, mkCar, cfgOf, mine, classes, fmt = String 
     }
     U.uWaveB.value = s.wave; U.uSpinB.value = s.spin; U.uSpdB.value = s.spd; U.uPitchB.value = s.pitch || 0; U.uOscB.value = s.osc;
     for (const k of ['aA', 'aB', 'aCA', 'aCB']) geo.attributes[k].needsUpdate = true;
-    U.uT.value = 0;
+    U.uT.value = 0; up = true;
   }
 
+  let up = false;   // hay una figura en el aire (no la rejilla de despegue)
   let tNext = 1.5, clock = 0, yaw = null, morph = MORPH, bank = null, lastBank = -1e9, burstK = 0;
   function update(dt, cam) {
     if (!root.visible) return;   // de día no hay espectáculo: ni se dibuja ni se calcula
@@ -269,7 +270,7 @@ export function createDrones({ world, mkCar, cfgOf, mine, classes, fmt = String 
   function setNight(n) {   // solo de noche, con el mismo umbral que las pantallas LED (city-led.js)
     const on = n > .42;
     if (on && !root.visible) {   // al hacerse de noche despegan otra vez desde el suelo
-      launch(); U.uWaveB.value = U.uSpinB.value = U.uSpdB.value = U.uOscB.value = U.uPitchB.value = 0; U.uT.value = 1;
+      up = false; launch(); U.uWaveB.value = U.uSpinB.value = U.uSpdB.value = U.uOscB.value = U.uPitchB.value = 0; U.uT.value = 1;
       for (const a of ['aB', 'aCB']) geo.attributes[a].needsUpdate = true;
       tNext = clock + 1.5;
     }
@@ -279,5 +280,5 @@ export function createDrones({ world, mkCar, cfgOf, mine, classes, fmt = String 
   function onBank(total, mult) {   // lo llama game.js al cobrar un combo
     if (root.visible && total >= BANK_MIN && clock - lastBank >= BANK_GAP) bank = { total, mult, t: clock };
   }
-  return { update, setNight, onBank, root, skip: () => { tNext = clock; } };   // skip: pasa ya a la figura siguiente (pruebas)
+  return { get formed() { return up && U.uT.value > .9; }, update, setNight, onBank, root, skip: () => { tNext = clock; } };   // skip: pasa ya a la figura siguiente (pruebas)
 }

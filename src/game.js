@@ -30,6 +30,8 @@ import { createParticles, SMOKE_COLS as smokeCols } from './particles.js';
 import { createHudFx } from './hud-fx.js';
 import { createReplay } from './replay.js';
 import { createPhoto } from './photo.js';
+import { createAlbum } from './album.js';
+import { CAZA, createHunt } from './caza.js';
 import { createAutotest } from './autotest.js';
 import { createLeaps } from './leap.js';
 import { createRaceHud } from './race-hud.js';
@@ -2753,7 +2755,9 @@ function thumbOf(id) {
 }
 function closeMenus() { garageEl.close(); mapEl.hidden = true; for (const k in pressed) pressed[k] = false; }
 const setWorld = id => { MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {} };
+const ALBUM = createAlbum();
 const MENU = createMenu({
+  album: ALBUM,
   el: mapEl, sfx: n => AU.sfx('ui', n), fmt, fmtT, t, inRace: () => RACE.on, stats: STATS, best: BEST, classes: CLASES, medals: MEDAL,
   canOpen: () => running && !SEL.on && !PHOTO?.ph && garageEl.hidden && !GR.on && setEl.hidden && !isRP() && !CREATOR?.paused,
   onOpen: () => { STATS.score(score, mine()); for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; },
@@ -3245,7 +3249,16 @@ function studio(i) {
   }
   const [bg, fl] = STD_COL[i % STD_COL.length]; scene.background = new THREE.Color(bg); stdFloor.material.color.setHex(fl);
 }
+// qué sale en la foto (src/caza.js): lo mira contra los edificios quietos, no contra lo que se mueve
+const qH = [], huntClear = (a, b, all) => {
+  camBoxes.length = 0;
+  if (all) for (const o of occNow().range(Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z), qO)) if (!o.brk?.broken) camBoxes.push(o);
+  for (const o of GB.range(Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z), qH)) if (!o.dyn && !o.off && o.h > 2.5) camBoxes.push(o);
+  return segHit(a, b, 0) >= 1;
+};
 PHOTO = createPhoto({
+  album: ALBUM, hunt: CAZA, place: () => RACE.on ? CIRCUIT_BY_ID[RACE.id].name : ZNAME[pieceAt(car.position.x, car.position.z)?.zone || areaOf(car.position.x, car.position.z)] || 'CIUDAD',
+  scan: createHunt({ camera, car, clear: huntClear, G: { city: cityWorld, air: airGroup, BOSS, LOC, CRANE, AIR, SEA: SEALIFE, get DRONES() { return DRONES; }, party: () => !RACE.on && !isRP() && CCITY.step === 3 && CCITY.sky > .5 && RND.filtName() === 'NATURAL' } }),
   canvas, phEl: $('ph'), rpfEl: $('rpf'), scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH,
   AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop,
   canOpen: () => running && garageEl.hidden && !GR.on && mapEl.hidden && setEl.hidden && (!isRP() || (REPLAY.setPause(true), REPLAY.state.pause)),   // en la repetición: la pausa y foto de ese instante
@@ -3535,7 +3548,7 @@ let shown = 0; last = performance.now();
 requestAnimationFrame(frame);
 import('./touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, pick: id => selPick(id), LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, guide, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {

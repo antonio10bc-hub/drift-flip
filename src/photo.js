@@ -1,6 +1,8 @@
 // Drift Flip · Modo foto (F: cámara libre + captura PNG nítida) y modo volar de depuración (N).
-export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH, AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop, canOpen, isReplay, wheels, post, studio, stepTime, timeLabel }) {
-  let PH = null, FLY = null;
+export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH, AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop, canOpen, isReplay, wheels, post, studio, stepTime, timeLabel, album, scan, hunt, place }) {
+  // album: src/album.js · scan({ frame, fish }): qué cazable sale (src/caza.js) · hunt: la lista · place(): dónde estás
+  let PH = null, FLY = null, aimT = 0, last = null, svT = 0;
+  const hitEl = phEl.querySelector('.hit'), svEl = phEl.querySelector('.sv'), NAME = Object.fromEntries(hunt.map(c => [c.id, c.name]));
   // extras de la foto: ángulos rápidos, estudio (fondo liso y suelo que refleja), desenfoque y ojo de pez
   const FX = { ang: -1, std: 0, dof: 0, fish: 0, vert: 0, fov0: 62, steer: [] };   // vert: foto vertical 9:16 (recorte central, para móvil)
   const ANG = [['3/4 FRONTAL', .62, .16], ['PERFIL', Math.PI / 2, .06], ['TRASERA', Math.PI - .55, .2], ['CENITAL', Math.PI, 1.45]];
@@ -46,7 +48,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     if (!isReplay()) resetFilt();
     setLook(PH || isReplay() ? filtLook() : homeLook());
     document.body.classList.toggle('photo', !!PH);
-    phEl.hidden = !PH;
+    phEl.hidden = !PH; hitEl.hidden = svEl.hidden = true; aimT = 0; last = null;
     for (const k in pressed) pressed[k] = false;
     for (const k in K) K[k] = false;
     AU.sfx('ui', on ? 'open' : 'close');
@@ -66,10 +68,26 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     camera.position.set(cx, Math.max(groundH(cx, cz, t.y + 1) + .3, t.y + .8 + Math.sin(PH.pitch) * PH.dist), cz);
     camera.lookAt(t.x, t.y + .8, t.z);
     sky.position.copy(camera.position);
+    if ((aimT -= dt) <= 0) { aimT = .25; aim(); }
     if (FX.dof) post.uniforms.uFocus.value = 1 / Math.max(1, camera.position.distanceTo(t) - .3);   // enfoca el coche
   }
 
+  // lo cazable que sale ahora en el encuadre (en el estudio no hay mundo)
+  const framed = () => FX.std ? [] : scan({ frame: FX.vert ? Math.min(1, canvas.height * 9 / 16 / canvas.width) : 1, fish: FX.fish });
+  function aim() {   // en el visor: lo que tienes a tiro y aún no has cazado
+    const L = framed().filter(h => !album.hunted.has(h.id)); hitEl.hidden = !L.length; if (L.length) { const s = 'A TIRO · ' + L.map(h => NAME[h.id]).join(' · '); if (hitEl.dataset.s !== s) hitEl.textContent = hitEl.dataset.s = s; }
+  }
+  function saved(cv, fresh) {   // aviso con la foto recién hecha: al álbum, y a mano para descargarla
+    svEl.hidden = false; svEl.classList.toggle('hunt', fresh.length > 0); void svEl.offsetWidth;
+    const m = svEl.querySelector('canvas'); m.height = 90; m.width = Math.round(90 * cv.width / cv.height); m.getContext('2d').drawImage(cv, 0, 0, m.width, m.height);
+    svEl.querySelector('b').textContent = fresh.length ? '¡CAZADA! ' + fresh.map(h => NAME[h]).join(' · ') : 'GUARDADA EN EL ÁLBUM';
+    svEl.querySelector('small').textContent = 'LA CAZA ' + album.hunted.size + '/' + hunt.length;
+    clearTimeout(svT); svT = setTimeout(() => { svEl.hidden = true; }, fresh.length ? 6500 : 4500);
+    if (fresh.length) { AU.sfx('ui', 'open'); hitEl.hidden = true; }
+  }
+
   function savePhoto() {
+    const hits = framed(), id = Date.now(), at = place();   // lo que sale, en el mismo instante del disparo
     const H = canvas.height, W = FX.vert ? Math.min(canvas.width, Math.round(H * 9 / 16)) : canvas.width, sx = (canvas.width - W) >> 1;   // vertical: el recorte 9:16 del centro (lo que marca el visor)
     const k = Math.max(1, Math.ceil((FX.vert ? 1920 : 1080) / H)), c = document.createElement('canvas');
     c.width = W * k; c.height = H * k;
@@ -78,12 +96,10 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     x.fillStyle = '#0f0f1b'; x.fillText('DRIFT FLIP', c.width - 12 * k, c.height - 10 * k);
     x.fillStyle = '#d83a4a'; x.fillText('DRIFT FLIP', c.width - 12 * k, c.height - 12 * k);
     phEl.classList.remove('fl'); void phEl.offsetWidth; phEl.classList.add('fl'); AU.sfx('ui', 'save');
-    c.toBlob(b => {
-      const name = 'driftflip-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.png';
-      const f = new File([b], name, { type: 'image/png' });
-      const dl = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
-      if (document.body.classList.contains('touch') && navigator.canShare?.({ files: [f] })) navigator.share({ files: [f] }).catch(e => e.name !== 'AbortError' && dl());
-      else dl();
+    c.toBlob(async b => {
+      if (!b) return; const f = album.file(b, id);
+      try { const fresh = await album.add(c, b, { place: at, hits }); last = f; if (PH) saved(c, fresh); }
+      catch (e) { album.send(f); pop('NO CABE EN EL ÁLBUM: DESCARGADA', '#fff'); }   // sin sitio o en privado: como siempre, al ordenador
     }, 'image/png');
   }
 
@@ -138,7 +154,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
   }, { passive: true });
   canvas.addEventListener('click', () => { if (FLY && !document.pointerLockElement) canvas.requestPointerLock?.(); });
   addEventListener('mousemove', e => { if (!FLY || document.pointerLockElement !== canvas) return; FLY.yaw -= e.movementX * .0025; FLY.pitch = clamp(FLY.pitch - e.movementY * .0025, -1.55, 1.55); });
-  phEl.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a; if (a === 'snap') PH.snap = true; else if (a === 'filt') nextFilt(); else if (a === 'x') togglePhoto(false); else fxAct(a); });
+  phEl.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a; if (a === 'snap') PH.snap = true; else if (a === 'dl') { if (last) album.send(last); } else if (a === 'filt') nextFilt(); else if (a === 'x') togglePhoto(false); else fxAct(a); });
   rpfEl?.addEventListener('click', e => { e.stopPropagation(); if (isReplay()) nextFilt(); });
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
@@ -160,6 +176,6 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     get ph() { return PH; },
     get fly() { return FLY; },
     get fx() { return FX; },
-    togglePhoto, photoCam, savePhoto, toggleFly, flyCam,
+    togglePhoto, photoCam, savePhoto, toggleFly, flyCam, framed,
   };
 }

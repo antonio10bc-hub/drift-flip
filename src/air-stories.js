@@ -132,7 +132,7 @@ export function makeStories(H) {
   if (F) pingu(null, 0); else for (const m of pim) m.visible = false;
 
   return {
-    ring, Z: Bz,
+    ring, Z: Bz, get fuga() { return pim[0].visible ? F : null; },
     marker: () => [g.position.x, g.position.z, '#20a0a8'],
     update(dt, live) {
       const s = S(); t += dt; Bz.s = (Bz.s + Bz.v * dt) % LP.len; placeZ(dt); for (const q of hel) q.rotation.z += dt * 18;

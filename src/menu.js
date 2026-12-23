@@ -1,11 +1,13 @@
-// Menú del TAB: el sitio con toda la información del juego (mapa, circuitos, garaje, trofeos y piloto).
-// Cada sección es un objeto { id, name, kana, icon, when?, render(el), key?(e), click?(d, el), hover?(d) }: para añadir una, basta otra entrada en la lista.
+// Menú del TAB: el sitio con toda la información del juego (mapa, circuitos, álbum, garaje, trofeos y piloto).
+// Cada sección es un objeto { id, name, kana, icon, when?, render(el), key?(e), click?(d, el), hover?(d), back?() }: para añadir una, basta otra entrada en la lista.
 // En apaisado, los iconos van a la izquierda; en vertical (móvil), abajo, al alcance del pulgar.
+import { albumSection } from './menu-album.js';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const svg = d => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${d}</svg>`;
 const IC = {
   mapa: '<path d="M1.5 3.5l4-1.5 5 2 4-1.5v10l-4 1.5-5-2-4 1.5z"/><path d="M5.5 2v10M10.5 4v10"/>',
   circuitos: '<path d="M3 15V1.5"/><path d="M3 2h10.5v7H3z"/><path d="M3 2h3.5v3.5H3zM10 2h3.5v3.5H10zM6.5 5.5H10V9H6.5z" fill="currentColor"/>',
+  album: '<path d="M1.5 4.5h3l1.500-2h4l1.500 2h3v9h-13z"/><circle cx="8" cy="8.700" r="2.700"/>',
   garaje: '<path d="M1 11V8l2-1 2-3h5l3 3 2 1v3z"/><circle cx="4.5" cy="11.5" r="1.6"/><circle cx="11.5" cy="11.5" r="1.6"/>',
   trofeos: '<path d="M4.5 2h7v4.5a3.5 3.5 0 0 1-7 0z"/><path d="M4.5 3H2v1.5A2.5 2.5 0 0 0 4.5 7M11.5 3H14v1.5A2.5 2.5 0 0 1 11.5 7M8 10v2.5M5 14h6"/>',
   piloto: '<path d="M1.5 3h13v10h-13z"/><circle cx="5" cy="7" r="1.6"/><path d="M2.8 11a2.3 2.3 0 0 1 4.4 0M9 6h4M9 8.5h4M9 11h2.5"/>',
@@ -16,7 +18,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function createMenu(D) {
   // D: { el, sfx, fmt, fmtT, inRace, canOpen, onOpen, nav: { zones, first, color, name, rec, keys, at(x, z), go(z), pieces() }, photo(), car(), words(), missing(),
-  //      circuits: { list, thumb, rec, gold, km, now, go(id), exit() }, classes, medals, garage, snap(cfg), stats, best, world() }
+  //      circuits: { list, thumb, rec, gold, km, now, go(id), exit() }, classes, medals, garage, album, snap(cfg), stats, best, world() }
   const el = D.el, { sfx, fmt, fmtT } = D;
   el.innerHTML = `<div class="mn"><nav class="mnr"></nav><section class="mnb"><header><h2></h2><i lang="ja"></i><button class="mnx" data-x="1" aria-label="CERRAR">${svg(IC.cerrar)}</button></header><div class="mnc"></div></section></div>`;
   const rail = el.querySelector('.mnr'), box = el.querySelector('.mnc'), title = el.querySelector('h2'), kana = el.querySelector('header i');
@@ -107,6 +109,9 @@ export function createMenu(D) {
     click(d) { if (d.race) D.circuits.go(d.race); else if (d.exit) D.circuits.exit(); },
   };
 
+  // ---------- ÁLBUM: la caza y tus fotos (src/menu-album.js) ----------
+  const ALB = { id: 'album', name: 'ÁLBUM', kana: '写真', icon: IC.album, ...albumSection({ box, album: D.album, alive: () => cur === 'album' && !el.hidden, sfx }) };
+
   // ---------- GARAJE: tus coches guardados, con los favoritos delante ----------
   const GAR = (() => {
     let copied = -1, ask = -1;
@@ -169,7 +174,7 @@ export function createMenu(D) {
     },
   };
 
-  const ALL = [MAP, RACES, GAR, TRO, PIL], list = () => ALL.filter(s => !s.when || s.when()), sec = () => ALL.find(s => s.id === cur);
+  const ALL = [MAP, RACES, ALB, GAR, TRO, PIL], list = () => ALL.filter(s => !s.when || s.when()), sec = () => ALL.find(s => s.id === cur);
   function show(id) {
     const L = list(), s = L.find(q => q.id === id) || L[0]; cur = s.id; job++;
     rail.innerHTML = L.map(q => `<button data-s="${q.id}" class="${q === s ? 'on' : ''}"${q === s ? ' aria-current="page"' : ''}>${svg(q.icon)}<span>${q.name}</span></button>`).join('') + `<button class="wd2" data-world="1">${svg(IC.mundo)}<span>MUNDO</span></button>`;
@@ -183,7 +188,7 @@ export function createMenu(D) {
   el.addEventListener('click', e => {
     if (e.target === el) { toggle(false); return; }   // clic fuera del panel
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.x) toggle(false); else if (d.world) D.world(); else if (d.s) { if (d.s !== cur) { show(d.s); sfx('click'); } } else sec().click?.(d);
+    if (d.x) toggle(false); else if (d.world) D.world(); else if (d.s) { if (d.s !== cur) { show(d.s); sfx('click'); } } else sec().click?.(d, b);
   });
   el.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && e.target !== el.querySelector('canvas')) sec().hover?.(e.target.closest('button')?.dataset || {}); });
   // con el menú abierto las teclas son suyas (salvo escribir en un campo): nada llega al coche ni a los otros paneles
@@ -191,7 +196,7 @@ export function createMenu(D) {
     if (el.hidden) { if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat && D.canOpen()) toggle(true); } return; }   // abrir y cerrar, en el mismo sitio: las teclas simuladas (botones, táctil) no pasan por dos escuchas
     const inp = e.target.tagName === 'INPUT';
     if (e.code !== 'KeyM' || cur === 'mapa' || inp) e.stopImmediatePropagation();   // M: sonido, fuera del mapa
-    if (e.code === 'Tab' || e.code === 'Escape') { e.preventDefault(); if (inp) e.target.blur(); toggle(false); return; }
+    if (e.code === 'Tab' || e.code === 'Escape') { e.preventDefault(); if (inp) e.target.blur(); if (e.code === 'Escape' && sec().back?.()) return; toggle(false); return; }
     if (inp) { if (e.key === 'Enter') e.target.blur(); return; }
     if (e.repeat && !/^Arrow/.test(e.code)) return;
     if (sec().key?.(e)) return;

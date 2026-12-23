@@ -674,7 +674,7 @@ body.fin .hud:not(#rend, #garage, #mycars), body.fin :is(#tc, #joy, #tlines, #tf
 #rp #rpc button { font: 400 13px/1 var(--font); padding: 10px 14px; border: 3px solid var(--ink); background: #fff; color: var(--ink); box-shadow: 3px 3px 0 var(--ink); touch-action: none; user-select: none; }
 #rp #rpc button:active { transform: translate(3px, 3px); box-shadow: none; }
 #rp #rpc button[data-a="ph"] { background: var(--red); color: #fff; }
-body.photo #rp { display: none; }
+body.photo #rp, html body.photo #qk { display: none !important; }
 
 /* ===== Scroll de los paneles: solo vertical y con el estilo de la UI (tinta, cuadrado, acento rojo) ===== */
 #garage .bd, #mycars, #set > div { overflow-x: hidden; }
@@ -740,6 +740,16 @@ body.touch #qk { display: none; }
 /* ===== Modo foto vertical: visor 9:16 en el centro; fuera se oscurece (es lo que se recorta) ===== */
 #ph .vf { display: none; position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); aspect-ratio: 9 / 16; max-width: 100%; box-shadow: 0 0 0 100vmax rgba(15, 15, 27, .62); outline: 3px solid #fff; outline-offset: -3px; pointer-events: none; }
 #ph.vert .vf { display: block; }
+/* modo foto: lo cazable a tiro y el aviso de la foto recién guardada */
+#ph .hit { position: absolute; left: 50%; top: calc(max(14px, env(safe-area-inset-top, 0px)) + 44px); transform: translateX(-50%); width: max-content; max-width: 92vw; box-sizing: border-box; padding: 9px 14px; font-size: 13px; line-height: 1.3; text-align: center; background: var(--red); color: #fff; border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+#ph .sv { position: absolute; left: 50%; top: calc(max(14px, env(safe-area-inset-top, 0px)) + 96px); transform: translateX(-50%); max-width: 94vw; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 8px 14px 8px 8px; background: #fff; color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--red); pointer-events: auto; animation: svIn .22s ease-out; }
+@keyframes svIn { from { opacity: 0; translate: 0 -12px; } }
+#ph .sv canvas { position: static; inset: auto; width: auto; height: 64px; border: 2px solid var(--ink); flex: none; }
+#ph .sv b { display: block; font-weight: 400; font-size: 14px; line-height: 1.25; } #ph .sv small { display: block; font-size: 11px; margin-top: 4px; color: var(--grey); }
+#ph .sv.hunt b { color: var(--red); }
+#ph .sv button { font-size: 11px; padding: 10px 12px; }
+@media (max-width: 760px) { #ph .hit { top: calc(max(14px, env(safe-area-inset-top, 0px)) + 78px); font-size: 11px; } #ph .sv { top: calc(max(14px, env(safe-area-inset-top, 0px)) + 126px); width: max-content; gap: 10px; } #ph .sv b { font-size: 11px; } }
+@media (prefers-reduced-motion: reduce) { #ph .sv { animation: none; } }
 /* ===== ENTRAR en un circuito (#selopt): islitas holográficas con el coche de cada clase y tarjetas de modo (gran premio + copa por clase) ===== */
 /* tarjetas inclinadas como el póster; el coche (tira de 10 fotogramas sin fondo) se sale de su casilla: idle suave, y al señalarla rueda, se adelanta y suelta estelas y chispas */
 #selopt { position: fixed; inset: 0; z-index: 7; pointer-events: none; font-family: var(--font); color: var(--ink); }
@@ -801,7 +811,7 @@ body.touch #qk { display: none; }
 @media (prefers-reduced-motion: reduce) { #selopt .car img, #selopt .sp, #selopt .fx, #selopt path, #selopt button { animation: none !important; } }
 
 /* ===== Móvil en vertical (html.mob, src/mobile.js): interfaz mínima y control por gestos ===== */
-html.mob :is(#tc, #mm, #qk [data-key="KeyF"], #qk b, #pts small, #tbl, #sel .hint, #set .tk) { display: none !important; }
+html.mob :is(#tc, #mm, #qk b, #pts small, #tbl, #sel .hint, #set .tk) { display: none !important; }
 html.mob #spd { font-size: 18px; padding: 5px 8px 8px; left: max(10px, env(safe-area-inset-left, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); }
 html.mob #spd small { font-size: 9px; margin-left: 3px; }
 html.mob #spd small::after { content: none; }
@@ -951,6 +961,30 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 #map .cc .fv.on { color: var(--red); }
 #map .cc .cp { border-top: 3px solid var(--ink); padding: 8px; font-size: 10px; }
 #map .cc .cp:hover { background: var(--ink); color: #fff; }
+/* álbum */
+.cz0 { margin: -2px 0 12px; }
+.cz { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
+.cz > * { min-width: 0; box-sizing: border-box; }
+.cz > div { border: 3px dashed #b8b8b8; display: flex; flex-direction: column; }
+.cz svg { display: block; width: 100%; aspect-ratio: 8 / 5; padding: 12px 18px; box-sizing: border-box; fill: #c4c4c4; color: #c4c4c4; }
+.cz b { font: 400 10px/1.35 var(--font); padding: 7px 8px; text-align: left; color: var(--grey); }
+#map .cz .g { border: 3px solid var(--ink); display: flex; flex-direction: column; box-shadow: 3px 3px 0 var(--red); }
+.cz .g b { color: var(--ink); }
+.cz img, .fs img { display: block; width: 100%; aspect-ratio: 8 / 5; object-fit: cover; }
+.fs { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; }
+#map .fs button { border: 3px solid var(--ink); overflow: hidden; }
+#map .fs button:hover, #map .cz .g:hover { border-color: var(--red); }
+.fv2 { height: 100%; display: flex; flex-direction: column; gap: 14px; }
+.fi { flex: 1; min-height: 0; position: relative; background: var(--ink); display: grid; place-items: center; }
+.fi img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#map .fa { position: absolute; z-index: 1; top: 50%; width: 44px; height: 56px; margin-top: -28px; display: grid; place-items: center; border: 3px solid var(--ink); }
+#map .fa.l { left: 10px; } #map .fa.r { right: 10px; } #map .fa:disabled { visibility: hidden; }
+.fa .ic { width: 22px; height: 22px; margin: 0; }
+.fc { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.fc p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+.fc p b { font-weight: 400; font-size: 16px; } .fc small { font-size: 12px; color: var(--grey); }
+.fc i { font-style: normal; font-size: 10px; background: var(--ink); color: #fff; padding: 5px 8px; }
+.fc span { display: flex; flex-wrap: wrap; gap: 10px; }
 /* trofeos */
 .tr { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 30px; }
 .md { display: flex; align-items: center; gap: 22px; margin-bottom: 14px; }
@@ -999,6 +1033,8 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
   .mnb > header { padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px; }
   .mnb h2 { font-size: 24px; }
   .mnc { padding: 14px 14px 18px; }
+  .cz { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; } .cz b { font-size: 9px; padding: 5px 6px; } .cz svg { padding: 10px 14px; }
+  .fs { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
   .rs { grid-template-columns: minmax(0, 1fr); }
   .cs { grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); }
   .tr, .pl2 { grid-template-columns: minmax(0, 1fr); }
@@ -1007,6 +1043,8 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
   .pl2 .id { grid-row: auto; } .pl2 .ph { aspect-ratio: 16 / 8; } .pl2 .ph img { width: 78%; }
   .pl2 dl { grid-template-columns: minmax(0, 1fr); }
 }
+@media (min-width: 761px) and (max-width: 1100px) and (orientation: landscape) { .cz { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-height: 700px) and (orientation: landscape) { #map > .mn { height: 96vh; } #map .mnr button { padding: 7px 4px; } .mnr .ic { width: 22px; height: 22px; } .mp.w canvas { width: min(100cqw, (100cqh - 104px) * 2.8); } #map .zs button { padding: 2px 6px; } }
+@media (max-width: 420px) { #map .mnr button { font-size: 7px; } }
 @media (prefers-reduced-motion: reduce) { #map > .mn { animation: none; } }
 @media (max-height: 500px) and (orientation: landscape) { .mp.w .zs { display: none; } .mp.w canvas { width: min(100cqw, 100cqh * 2.8); } .mnb > header { padding: 6px 14px 6px 20px; } .mnb h2 { font-size: 22px; } #map .mnx { width: 34px; height: 34px; } .mnc { padding: 10px 16px; } .mnr { padding: 6px 0; } #map .mnr button { padding: 5px 4px; gap: 2px; } }   /* móvil tumbado: el mapa ya lleva los nombres y se toca */

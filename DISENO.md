@@ -375,12 +375,20 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 
 ### 17.7 El menú del TAB ([src/menu.js](src/menu.js))
 
-1. **Es el sitio de la información del juego.** Lo nuevo que haya que consultar (retos, rivales, álbum…) entra aquí como una sección más de la lista `ALL`, no como otro panel suelto. Una sección no se enseña hasta que funciona: nada de «próximamente».
-2. **Una sección, una pregunta:** MAPA, dónde estoy y adónde voy; CIRCUITOS, qué corro; GARAJE, qué coche llevo; TROFEOS, qué he ganado y qué me falta (lo que falta se ve como hueco punteado); PILOTO, quién soy.
+1. **Es el sitio de la información del juego.** Lo nuevo que haya que consultar (retos, rivales…) entra aquí como una sección más de la lista `ALL`, no como otro panel suelto. Una sección no se enseña hasta que funciona: nada de «próximamente».
+2. **Una sección, una pregunta:** MAPA, dónde estoy y adónde voy; CIRCUITOS, qué corro; ÁLBUM, qué he visto; GARAJE, qué coche llevo; TROFEOS, qué he ganado y qué me falta (lo que falta se ve como hueco punteado); PILOTO, quién soy.
 3. **Territorios:** cada zona, rellena y con frontera en su color (`ZCOL`), su emblema y su nombre. El minimapa pinta las mismas fronteras. El mapa va apaisado (norte a la derecha) si la pantalla lo es y de pie si no.
 4. **Móvil primero también:** en vertical ocupa toda la pantalla, con los iconos abajo, al alcance del pulgar.
 5. **Con el menú abierto el juego está en pausa y las teclas son suyas.** En carrera no salen MAPA ni GARAJE.
 6. **El historial** ([src/stats.js](src/stats.js), `driftflip.piloto`) solo suma cuando conduces tú: ni piloto automático, ni autotest, ni después de la meta.
+
+### 17.8 El álbum y la caza de fotos ([src/album.js](src/album.js), [src/caza.js](src/caza.js))
+
+1. **Cada foto del modo foto se guarda sola** en este navegador (IndexedDB `driftflip`), entera y en PNG, y se ve en la sección ÁLBUM del menú. Ya no se descarga al hacerla: el aviso y el visor tienen DESCARGAR. Si no se puede guardar (sin sitio, modo privado), se descarga como antes y se avisa: una foto nunca se pierde en silencio.
+2. **La caza** son 16 siluetas con una pista. Al fotografiar una, se rellena con tu foto. Se queda aunque luego borres la foto. No bloquea nada: es coleccionar.
+3. **Solo cuenta lo que se ve.** `CAZA` da unos puntos de cada bicho; tienen que caer en el encuadre, sin edificios, árboles, otro bicho ni tu propio coche delante, y verse lo bastante grandes. En el estudio, en carrera o con lo que esté escondido, no cuenta. Tras añadir una pieza, haz su foto y mírala: si no la reconoces, sube `min` o `need`.
+4. **El visor avisa** (A TIRO) de lo que aún no tienes, antes de disparar.
+5. Algo nuevo y único en el mapa (un bicho, un vehículo, un suceso) es buen candidato a silueta. La parrilla es de 8 columnas: mejor de ocho en ocho.
 
 ## 18. Circuitos: premiar el truco, no castigar el error
 

@@ -36,9 +36,9 @@ Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
 
 **Móvil en vertical** (`src/mobile.js` lo detecta: pantalla táctil pequeña; `?movil` lo fuerza y `?movil=0` lo quita): un solo dedo. Mantener = acelerar; arrastrar = joystick analógico (hacia abajo frena); deslizar rápido ↖ ↗ = salto con barrel roll (girando antes: helicóptero / sacacorchos), ↙ ↘ = front / back flip; doble toque y mantener (o un segundo dedo) = freno de mano y derrape. Interfaz mínima: sin minimapa, velocidad y puntos pequeños, solo mapa, taller y ajustes (mantener el mapa = reiniciar). El taller en móvil solo tiene las clases arriba y ALEATORIO abajo. En vertical la cámara se aleja y abre el campo de visión.
 | B | Claxon (el tipo se elige en el taller) |
-| TAB | Menú (`src/menu.js`): MAPA con los 12 territorios, CIRCUITOS (los 9), GARAJE con tus favoritos, TROFEOS (medallas, letras y récords) y PILOTO (puntos históricos y estadísticas). ↑↓ cambian de sección; en el mapa, 0-9, H y M van a cada zona. En carrera pausa y sale sin mapa ni garaje. En el móvil, botón de los cuatro cuadros |
+| TAB | Menú (`src/menu.js`): MAPA con los 12 territorios, CIRCUITOS (los 9), ÁLBUM (tus fotos y la caza de 16 siluetas), GARAJE con tus favoritos, TROFEOS (medallas, letras y récords) y PILOTO (puntos históricos y estadísticas). ↑↓ cambian de sección; en el mapa, 0-9, H y M van a cada zona. En carrera pausa y sale sin mapa ni garaje. En el móvil, botón de los cuatro cuadros |
 | Z | Mapa del mundo: cambiar de mapa (Esc vuelve a donde estabas) |
-| F | Modo foto: todo se congela, cámara libre (arrastrar, rueda/pellizco, Q/E) y GUARDAR descarga un PNG |
+| F | Modo foto: todo se congela, cámara libre (arrastrar, rueda/pellizco, Q/E) y GUARDAR la mete en el ÁLBUM (con DESCARGAR a mano). Avisa si tienes A TIRO algo de la caza |
 
 **Taller** (`src/car.js`, tecla **G**): el coche flota sobre su sitio y se prueba con WASD/espacio/Q/E; se gira arrastrando y se acerca con la rueda. Ocho pestañas (1-8), ↑↓ eligen pieza, ←→ la cambian, **Z** deshace y ALEATORIO monta algo con criterio (casi todo de serie, una sola serigrafía).
 - **Clases:** DEPORTIVO (10 carrocerías, `car-sport.js`), TRUCK (10) y DE CALLE (18 coches normales, de ahora y antiguos; ambos en `car-street.js`) y RAREZAS (24 vehículos, `car-oddballs.js`).
