@@ -3,6 +3,7 @@
 // En apaisado, los iconos van a la izquierda; en vertical (móvil), abajo, al alcance del pulgar.
 import { albumSection } from './menu-album.js';
 import { retoSection } from './menu-reto.js';
+const FOTO = import.meta.glob('./circuit-photos/*.webp', { eager: true, query: '?url', import: 'default' });   // captura real de cada circuito, hecha con el modo foto
 import { drawGhost } from './reto.js';
 import { RIVAL, CERO, emblemSvg, drawEmblem } from './rivals-data.js';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -31,9 +32,11 @@ export function createMenu(D) {
   const mineZ = z => D.riv().beaten(z), zCol = z => mineZ(z) ? D.riv().mine : D.nav.color(z);   // territorio ganado: en tu color
   // ---------- MAPA: la foto aérea con cada territorio en su color ----------
   const MAP = (() => {
-    const COLS = 7, ROWS = 19.6, TOP = 15.1, CS = 100, IN = .46;   // celdas que se ven, píxeles por celda y frontera un poco hacia dentro (así dos zonas vecinas no se tapan la suya)
-    let cv, wide = true, hot = null, borders = null, bn = 0;
-    const P = (X, Z) => { const u = 3.5 - X / D.nav.cell, v = TOP - Z / D.nav.cell; return wide ? [(ROWS - v) * CS, u * CS] : [u * CS, v * CS]; };   // apaisado: el norte, a la derecha
+    const COLS = 7, ROWS = 19.6, TOP = 15.1, CS = 100, IN = .46;   // celdas del mapa jugable (alrededor se ve lo que quepa), píxeles por celda y frontera un poco hacia dentro (así dos zonas vecinas no se tapan la suya)
+    let cv, wide = true, VW = ROWS, VH = COLS, px = 1, hot = null, borders = null, bn = 0;
+    const P = (X, Z) => { const u = 3.5 - X / D.nav.cell, v = TOP - Z / D.nav.cell, a = wide ? ROWS - v : u, b = wide ? u : v; return [(a + (VW - (wide ? ROWS : COLS)) / 2) * CS, (b + (VH - (wide ? COLS : ROWS)) / 2) * CS]; };   // apaisado: el norte, a la derecha
+    // el lienzo llena el hueco entero: VW × VH celdas, y px píxeles del lienzo por cada uno de pantalla
+    const fit = () => { const w = box.clientWidth, h = box.clientHeight, W = wide ? ROWS : COLS, H = wide ? COLS : ROWS, c = Math.min(w / W, h / H) || 1; VW = w / c || W; VH = h / c || H; px = CS / c; cv.width = Math.round(VW * CS); cv.height = Math.round(VH * CS); };
     const cells = () => {   // casillas de cada zona y sus bordes (los lados que no dan a otra casilla suya)
       const ps = D.nav.pieces(); if (borders && bn === ps.length) return borders;
       bn = ps.length; borders = {};
@@ -48,52 +51,55 @@ export function createMenu(D) {
     };
     function draw() {
       const x = cv.getContext('2d'), C = D.nav.cell, { B, c } = D.photo(), k = CS / C, zs = D.nav.zones(), T = cells(), me = D.car(), here = D.nav.at(me.x, me.z);
-      cv.width = (wide ? ROWS : COLS) * CS; cv.height = (wide ? COLS : ROWS) * CS;
+      fit();
       x.fillStyle = '#18181b'; x.fillRect(0, 0, cv.width, cv.height);
       const [ox, oy] = P(B.x0, B.z0);
       x.save(); if (wide) x.setTransform(0, -k / c.ppmX, k / c.ppmZ, 0, ox, oy); else x.setTransform(-k / c.ppmX, 0, 0, -k / c.ppmZ, ox, oy); x.drawImage(c, 0, 0); x.restore();
-      x.fillStyle = 'rgba(17,17,17,.42)'; x.fillRect(0, 0, cv.width, cv.height);   // la foto, apagada: mandan los territorios
+      x.fillStyle = 'rgba(17,17,17,.1)'; x.fillRect(0, 0, cv.width, cv.height);
       x.lineCap = 'square';
       for (const z of zs) {
-        x.globalAlpha = hot === z ? .62 : mineZ(z) ? .5 : .36; x.fillStyle = zCol(z);
+        x.globalAlpha = hot === z ? .42 : mineZ(z) ? .24 : .15;   // un tinte: la foto manda
+        x.fillStyle = zCol(z);
         for (const [i, j] of T[z].own) { const [a, b] = P((i - .5) * C, (j - .5) * C), [d, e] = P((i + .5) * C, (j + .5) * C); x.fillRect(Math.min(a, d), Math.min(b, e), Math.abs(d - a), Math.abs(e - b)); }
         x.globalAlpha = 1;
       }
-      for (const [w, col] of [[13, () => '#111'], [6, zCol]]) for (const z of zs) {
+      for (const [w, col] of [[11, () => '#111'], [5, zCol]]) for (const z of zs) {
         x.strokeStyle = col(z); x.lineWidth = w; x.beginPath();
         for (const [a, b, d, e] of T[z].e) { x.moveTo(...P(a * C, b * C)); x.lineTo(...P(d * C, e * C)); }
         x.stroke();
       }
       for (const L of D.missing()) { const [a, b] = P(L.x, L.z); x.fillStyle = '#fff'; x.fillRect(a - 9, b - 9, 18, 18); x.fillStyle = L.css; x.fillRect(a - 6, b - 6, 12, 12); }   // letras que faltan
       x.textAlign = 'center'; x.textBaseline = 'middle';
-      for (const z of zs) {   // emblema de su rival (tachado si lo has vencido) y nombre
-        const [a, b] = P(T[z].mid[0] * C, T[z].mid[1] * C), on = z === hot || z === here;
-        x.font = "25px 'Dela Gothic One', sans-serif"; const w = x.measureText(D.t(D.nav.name(z))).width + 22;
-        const s = 27, lx = Math.max(w / 2 + 6, Math.min(cv.width - w / 2 - 6, a));
-        drawEmblem(x, RIVAL[z].id, a, b - 16, s + 3, zCol(z), mineZ(z));
-        x.fillStyle = on ? '#ff1f3d' : '#111'; x.fillRect(lx - w / 2, b + 16, w, 34); x.fillStyle = '#fff'; x.font = "25px 'Dela Gothic One', sans-serif"; x.fillText(D.nav.name(z), lx, b + 34);
+      const fs = Math.max(24, 9.5 * px), F = fs + "px 'Dela Gothic One', sans-serif", er = Math.max(27, 12 * px), W = D.riv(), inn = (v, m, q) => Math.max(q, Math.min(m - q, v)), put = [];
+      for (const z of zs) {   // nombre, en el centro de su territorio
+        const [a, b] = P(T[z].mid[0] * C, T[z].mid[1] * C); x.font = F; const w = x.measureText(D.t(D.nav.name(z))).width + fs * .9, h = fs * 1.36, lx = inn(a, cv.width, w / 2 + 6);
+        let y = b; for (let k = 0; k < 8 && put.some(q => Math.abs(q[0] - lx) < (q[2] + w) / 2 && Math.abs(q[1] - y) < h + 4); k++) y += h * .5; put.push([lx, y, w]);
+        x.fillStyle = z === hot || z === here ? '#ff1f3d' : 'rgba(17,17,17,.86)'; x.fillRect(lx - w / 2, y - h / 2, w, h); x.fillStyle = '#fff'; x.fillText(D.nav.name(z), lx, y + 1);
       }
-      const rt = D.reto.mark(); if (rt) { const [a, b] = P(rt.x, rt.z), in1 = (v, m) => Math.max(38, Math.min(m - 38, v)); drawGhost(x, in1(a, cv.width), in1(b, cv.height), 62, rt.n, rt.done); }   // salida del reto del día
-      const [a, b] = P(me.x, me.z); x.save(); x.translate(a, b); x.rotate(wide ? Math.PI / 2 - me.yaw : -me.yaw);
+      for (const z of zs) {   // su rival, donde está ahora mismo (tachado si lo has vencido)
+        const w = W.where(z), [a, b] = P(w.x, w.z_), y = b - er * 1.5; x.fillStyle = '#111'; x.beginPath(); x.moveTo(a, b + 4); x.lineTo(a - er * .62, y + er * .6); x.lineTo(a + er * .62, y + er * .6); x.closePath(); x.fill(); drawEmblem(x, RIVAL[z].id, a, y, er, zCol(z), mineZ(z));
+      }
+      const rt = D.reto.mark(); if (rt) { const [a, b] = P(rt.x, rt.z), q = Math.max(62, 26 * px); drawGhost(x, inn(a, cv.width, q * .6), inn(b, cv.height, q * .6), q, rt.n, rt.done); }   // salida del reto del día
+      const [a, b] = P(me.x, me.z); x.save(); x.translate(a, b); x.rotate(wide ? Math.PI / 2 - me.yaw : -me.yaw); { const q = Math.max(1, .42 * px); x.scale(q, q); }
       x.beginPath(); x.moveTo(0, -30); x.lineTo(21, 22); x.lineTo(0, 10); x.lineTo(-21, 22); x.closePath(); x.lineJoin = 'round'; x.strokeStyle = '#111'; x.lineWidth = 12; x.stroke(); x.strokeStyle = '#fff'; x.lineWidth = 6; x.stroke(); x.fillStyle = '#ff1f3d'; x.fill(); x.restore();
     }
     const zoneOf = e => {
       const r = cv.getBoundingClientRect(), a = (e.clientX - r.left) / r.width * cv.width / CS, b = (e.clientY - r.top) / r.height * cv.height / CS;
-      const u = wide ? b : a, v = wide ? ROWS - a : b, i = Math.round(3.5 - u), j = Math.round(TOP - v);
+      const p = a - (VW - (wide ? ROWS : COLS)) / 2, q = b - (VH - (wide ? COLS : ROWS)) / 2, u = wide ? q : p, v = wide ? ROWS - p : q, i = Math.round(3.5 - u), j = Math.round(TOP - v);
       return D.nav.pieces().find(p => p.cell[0] === i && p.cell[1] === j)?.zone;
     };
-    const hover = z => { if (z === hot) return; hot = z; if (cv) { draw(); cv.style.cursor = z ? 'pointer' : ''; } box.querySelectorAll('[data-z]').forEach(b => b.classList.toggle('hot', b.dataset.z === z)); };
+    const hover = z => { if (z === hot) return; hot = z; if (cv) { draw(); cv.style.cursor = z ? 'pointer' : ''; } };
     return {
       cells, id: 'mapa', name: 'MAPA', kana: '縄張り', icon: IC.mapa, when: () => !D.inRace(),
       render() {
-        const zs = D.nav.zones(), me = D.car(), here = D.nav.at(me.x, me.z); hot = null; wide = innerWidth > innerHeight;
-        box.innerHTML = `<div class="mp ${wide ? 'w' : 'v'}"><canvas></canvas><div class="zs">` + zs.map((z, i) => `<button data-z="${z}" class="${z === here ? 'on' : ''}" style="--c:${zCol(z)}"><b>${D.nav.keys[i]}</b><span>${D.nav.name(z)}</span><small class="rv${mineZ(z) ? ' w' : ''}">${emblemSvg(RIVAL[z].id)}${RIVAL[z].name}</small></button>`).join('')
-          + '</div></div><p class="mnh">ELIGE UN TERRITORIO PARA IR A SU ENTRADA · BUSCA A SU RIVAL Y DALE DE FRENTE PARA RETARLE</p>';
+        hot = null; wide = innerWidth > innerHeight;
+        box.innerHTML = '<canvas></canvas><div class="zs"></div>';   // encima, un botón invisible por territorio: para el mando, el teclado y los lectores de pantalla
         cv = box.querySelector('canvas'); draw();
+        const C = D.nav.cell, at = (X, Z) => { const [a, b] = P(X, Z); return `left:${(a / cv.width * 100).toFixed(1)}%;top:${(b / cv.height * 100).toFixed(1)}%`; }, T = cells(), rt = D.reto.mark();
+        box.querySelector('.zs').innerHTML = D.nav.zones().map(z => `<button data-z="${z}" aria-label="${D.nav.name(z)}" style="${at(T[z].mid[0] * C, T[z].mid[1] * C)}"></button>`).join('') + (rt ? `<button class="rt" data-s="reto" aria-label="RETO DEL DÍA" style="${at(rt.x, rt.z)}"></button>` : '');
         document.fonts?.load("25px 'Dela Gothic One'").then(() => { if (cv.isConnected) draw(); }).catch(() => {});
         cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hover(zoneOf(e) || null); }); cv.addEventListener('pointerleave', () => hover(null));
         cv.addEventListener('click', e => {
-          const r = cv.getBoundingClientRect(), k = cv.width / r.width, rt = D.reto.mark(), g = rt && P(rt.x, rt.z); if (g && Math.hypot((e.clientX - r.left) * k - g[0], (e.clientY - r.top) * k - g[1]) < Math.max(36, 22 * k)) { show('reto'); sfx('click'); return; }   // el fantasma
           const z = zoneOf(e); if (z) D.nav.go(z); });
       },
       hover: d => hover(d.z || null),
@@ -110,7 +116,7 @@ export function createMenu(D) {
       const now = D.circuits.now();
       box.innerHTML = (D.inRace() ? '<button class="mnk red" data-exit="1">VOLVER A LA CIUDAD</button>' : '') + '<div class="rs">' + D.circuits.list.map(c => {
         const r = D.circuits.rec(c.id), s = r.total != null ? 'MEJOR ' + fmtT(r.total) + (r.place ? ' · ' + r.place + 'º' : '') : 'SIN CORRER';
-        return `<button data-race="${c.id}" class="${c.id === now ? 'on' : ''}"><img alt="" src="${D.circuits.thumb(c.id)}"><span><b>${c.name}</b><small>${s}</small><small>ORO ${fmtT(D.circuits.gold(c.id))} · ${D.circuits.km(c.id)} KM</small></span>${coin(r.medal)}</button>`;
+        return `<button data-race="${c.id}" class="${c.id === now ? 'on' : ''}"><span class="ft"><img alt="" src="${FOTO['./circuit-photos/' + c.id + '.webp']}"><img class="tz" alt="" src="${D.circuits.thumb(c.id)}">${r.medal ? coin(r.medal, true) : ''}</span><b>${c.name}</b><small>${s}</small><small>ORO ${fmtT(D.circuits.gold(c.id))} · ${D.circuits.km(c.id)} KM</small></button>`;
       }).join('') + '</div><p class="mnh">3 VUELTAS CONTRA 9 RIVALES, CON TU COCHE · LAS COPAS DE CLASE ESTÁN EN EL MAPA DEL MUNDO</p>';
     },
     click(d) { if (d.race) D.circuits.go(d.race); else if (d.exit) D.circuits.exit(); },
@@ -126,23 +132,23 @@ export function createMenu(D) {
   const GAR = (() => {
     let copied = -1, ask = -1;
     const card = (p, k, on) => `<div class="cc${on ? ' on' : ''}"><button class="im" data-wear="${k}" aria-label="PONÉRTELO"><img alt=""></button><span>${esc(p.name)}</span>`
-      + (k[0] === 'p' ? `<button class="fv${p.fav ? ' on' : ''}" data-fav="${k.slice(1)}" aria-label="FAVORITO" aria-pressed="${!!p.fav}">♥</button><button class="cp" data-code="${k.slice(1)}">${copied === +k.slice(1) ? '¡ENLACE COPIADO!' : 'COMPARTIR'}</button>` : '') + '</div>';
+      + `<button class="fv${p.fav ? ' on' : ''}" data-fav="${k}" aria-label="FAVORITO" aria-pressed="${!!p.fav}">♥</button><button class="cp" data-code="${k}">${copied === k ? '¡ENLACE COPIADO!' : 'COMPARTIR'}</button></div>`;
     const G = {
       id: 'garaje', name: 'GARAJE', kana: '車庫', icon: IC.garaje, when: () => !D.inRace(),
       render() {
-        const my = D.garage.list(), all = my.map((p, i) => [p, 'p' + i]), fab = D.garage.factory.map((p, i) => [p, 'f' + i]), fav = all.filter(([p]) => p.fav), rest = all.filter(([p]) => !p.fav), saved = my.some(p => D.garage.worn(p.cfg));
+        const my = D.garage.list(), all = my.map((p, i) => [p, i]), fav = all.filter(([p]) => p.fav), rest = all.filter(([p]) => !p.fav), saved = my.some(p => D.garage.worn(p.cfg));
         const grid = L => '<div class="cs">' + L.map(([p, k]) => card(p, k, D.garage.worn(p.cfg))).join('') + '</div>';
         box.innerHTML = `<div class="gb"><button class="mnk red" data-open="1">ABRIR EL TALLER</button>${saved ? '' : '<button class="mnk" data-save="1">GUARDAR EL QUE LLEVO</button>'}</div>`
-          + '<h3>FAVORITOS</h3>' + (fav.length ? grid(fav) : `<p class="mnh">${my.length ? 'PULSA ♥ EN UN COCHE PARA TENERLO SIEMPRE AQUÍ' : 'GUARDA UN COCHE Y MÁRCALO CON ♥ PARA TENERLO AQUÍ'}</p>`)
-          + (rest.length ? '<h3>MIS COCHES</h3>' + grid(rest) : '') + '<h3>DE FÁBRICA</h3>' + grid(fab);
-        const L = [...fav, ...rest, ...fab], im = box.querySelectorAll('.cc img'), my2 = ++job; let i = 0;   // miniaturas: una por fotograma, para no dar tirones al abrir
+          + (fav.length ? '<h3>FAVORITOS</h3>' + grid(fav) : '') + (rest.length ? '<h3>MIS COCHES</h3>' + grid(rest) : '')
+          + (my.length ? fav.length ? '' : '<p class="mnh">PULSA ♥ EN UN COCHE PARA TENERLO SIEMPRE EL PRIMERO</p>' : '<p class="mnh">AÚN NO HAS GUARDADO NINGÚN COCHE. MONTA EL TUYO EN EL TALLER O GUARDA EL QUE LLEVAS.</p>');
+        const L = [...fav, ...rest], im = box.querySelectorAll('.cc img'), my2 = ++job; let i = 0;   // miniaturas: una por fotograma, para no dar tirones al abrir
         const pump = () => { if (my2 !== job || el.hidden || i >= L.length) return; im[i].src = D.garage.thumb(L[i][0].cfg); i++; requestAnimationFrame(pump); };
         pump();
       },
       click(d) {
         const top = box.scrollTop;
         if (d.open) { D.garage.open(); return; }
-        if (d.wear) { D.garage.wear((d.wear[0] === 'p' ? D.garage.list() : D.garage.factory)[+d.wear.slice(1)].cfg); }
+        if (d.wear) { D.garage.wear(D.garage.list()[+d.wear].cfg); }
         else if (d.fav) { D.garage.fav(+d.fav); sfx('save'); }
         else if (d.save) { D.garage.save(); }
         else if (d.code) { const p = D.garage.list()[+d.code]; D.share.send(D.share.car(p.name, p.cfg)).then(r => { if (r !== 'copied') return; copied = +d.code; sfx('save'); if (cur === 'garaje' && !el.hidden) { const t = box.scrollTop; G.render(); box.scrollTop = t; } clearTimeout(ask); ask = setTimeout(() => { copied = -1; if (cur === 'garaje' && !el.hidden) { const t = box.scrollTop; G.render(); box.scrollTop = t; } }, 1400); }); return; }
@@ -160,8 +166,8 @@ export function createMenu(D) {
       const cl = Object.keys(D.classes), n = [0, 0, 0, 0], M = D.circuits.list.map(c => ['', ...cl].map(k => { const m = D.circuits.rec(k ? c.id + '|' + k : c.id).medal || 0; n[m]++; return m; }));
       const total = M.length * (cl.length + 1), zs = D.nav.zones(), zr = zs.filter(z => D.nav.rec(z) != null).length;
       box.innerHTML = '<div class="tr"><div><div class="md">' + [1, 2, 3].map(m => `<div>${coin(m, true)}<b>${n[m]}</b><small>${D.medals[m]}</small></div>`).join('') + `<p>${total - n[0]}/${total}<small>MEDALLAS</small></p></div>`
-        + '<table><thead><tr><th></th><th>LIBRE</th>' + cl.map(k => `<th>${D.classes[k].label}</th>`).join('') + '</tr></thead><tbody>'
-        + D.circuits.list.map((c, i) => `<tr><th>${c.name}</th>${M[i].map(m => `<td>${coin(m)}</td>`).join('')}</tr>`).join('') + '</tbody></table></div>'
+        + '<div class="tb"><table><thead><tr><th></th><th>LIBRE</th>' + cl.map(k => `<th>${D.classes[k].label}</th>`).join('') + '</tr></thead><tbody>'
+        + D.circuits.list.map((c, i) => `<tr><th>${c.name}</th>${M[i].map(m => `<td>${coin(m)}</td>`).join('')}</tr>`).join('') + '</tbody></table></div></div>'
         + '<div>' + `<h3>RIVALES VENCIDOS <small>${D.riv().count()}/12</small></h3><div class="rvs">` + [...zs, 'cero'].map(z => { const r = z === 'cero' ? CERO : RIVAL[z], w = z === 'cero' ? D.riv().ceroDone : mineZ(z), hid = z === 'cero' && D.riv().count() < 12; return `<div class="${w ? 'g' : ''}" style="--c:${z === 'cero' ? '#fff' : D.nav.color(z)}">${hid ? '<svg class="em"></svg><b>???</b>' : emblemSvg(r.id) + '<b>' + r.name + '</b>'}</div>`; }).join('') + '</div>' + D.words().map(w => `<h3>${w.title} <small>${w.got.size}/${w.w.length}</small></h3><div class="wd" style="--c:${w.css}">${[...w.w].map((ch, i) => `<i class="${w.got.has(i) ? 'g' : ''}">${ch}</i>`).join('')}</div>`).join('')
         + `<h3>TERRITORIOS CON RÉCORD <small>${zr}/${zs.length}</small></h3><div class="zr">` + zs.map(z => `<div class="${D.nav.rec(z) != null ? 'g' : ''}" style="--c:${D.nav.color(z)}"><span>${D.nav.name(z)}</span><b>${fmtT(D.nav.rec(z))}</b></div>`).join('') + '</div></div></div>';
     },

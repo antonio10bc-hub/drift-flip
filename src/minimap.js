@@ -13,6 +13,7 @@ export function createMinimap(D) {
     for (const b of D.boxes) { if (b.dyn || b.hw > 400) continue; x0 = Math.min(x0, b.x - b.hw); x1 = Math.max(x1, b.x + b.hw); z0 = Math.min(z0, b.z - b.hd); z1 = Math.max(z1, b.z + b.hd); }
     for (const p of D.pieces()) { x0 = Math.min(x0, p.cx - 60); x1 = Math.max(x1, p.cx + 60); z0 = Math.min(z0, p.cz - 60); z1 = Math.max(z1, p.cz + 60); }
     x0 = Math.max(x0, -700); x1 = Math.min(x1, 700); z0 = Math.max(z0, -800); z1 = NORTH_LIMIT;
+    x0 = Math.min(x0, -472); x1 = Math.max(x1, 472);   // también los alrededores: el mapa del TAB llena la ventana (2048 px de ancho a 2 px/m, sin perder detalle)
     return { x0: x0 - 40, z0: z0 - 40, W: Math.ceil((x1 - x0 + 80) * PPM), H: Math.ceil((z1 - z0 + 80) * PPM) };
   };
 

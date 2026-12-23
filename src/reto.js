@@ -33,6 +33,7 @@ export function createReto(D) {
   let shift = 0, day = -1, C = null, run = null, tick = 0, again = 0, armed = true, told = false, drove = 0;
   let DC = null, X = null;   // DC: el recorrido de hoy · X: reto de un amigo que se está corriendo (C es el suyo mientras dure)
   let F = (() => { try { const o = JSON.parse(localStorage.getItem(KEYF)); return o && COURSES[o.i] && Array.isArray(o.g) ? o : null; } catch { return null; } })();   // el último que te han mandado: { i, t, sp, g, name, cfg, won, my: { t, sp, g, cfg } }
+  const FX = D.fx;   // muro, puertas y flecha (src/course-fx.js)
   const saveF = () => { try { if (F) localStorage.setItem(KEYF, JSON.stringify(F)); else localStorage.removeItem(KEYF); } catch {} };
   let FC = null; const use = f => { if (f && FC?.i !== f.i) FC = course(f.i); X = f; C = f ? FC : DC; armed = false; drop(); };
 
@@ -82,11 +83,11 @@ export function createReto(D) {
   // ---------- carrera ----------
   function begin(S, line) {   // line: desde la salida exacta (REPETIR); si no, atravesando al fantasma
     if (line) { D.placeAt({ x: C.x, y: C.y + .1, z: C.zz, yaw: C.h }); S.vx = Math.sin(C.h) * 15; S.vz = Math.cos(C.h) * 15; } D.riv.cancel(); body();
-    run = { t: 0, n: 0, g: 0, far: 0, me: 0, spin: line ? 0 : .75, sp: [], rec: [], dl: '', dlT: 0 }; w.ok = false; again = 0; D.ready(false); M.n = (M.n || 0) + 1; save(); D.healRails(); D.meter.once(X ? 'amigo-empieza' : 'reto-empieza');
+    run = { t: 0, n: 0, g: 0, far: 0, me: 0, spin: line ? 0 : .75, sp: [], rec: [], dl: '', dlT: 0 }; w.ok = false; again = 0; D.ready(false); M.n = (M.n || 0) + 1; save(); D.healRails(); FX.open({ T: C.T, gates: C.gates, ss: C.ss, s0: C.s0, color: D.color(C.z), x: S.x, z: S.z }); D.meter.once(X ? 'amigo-empieza' : 'reto-empieza');
     D.sfx('turboReady', 1); for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; D.spawn(i % 3 ? 0xffffff : 0xbfe6ff, D.V(C.x, C.y + .8, C.zz), D.V(Math.cos(a) * 9, 3 + Math.random() * 5, Math.sin(a) * 9), .6, .18, { g: 14, basic: true }); }
     card(tag(), X ? 'GANA A ' + who() + ' HASTA LA BANDERA' : mine() ? 'CORRES CONTRA TU MEJOR VUELTA' : 'GANA AL FANTASMA HASTA LA BANDERA', 'in'); hud(true, X ? { z: 'reto', def: { id: 'reto', name: who() } } : SHORT); D.btn.hidden = false;
   }
-  function stop(why) { run = null; hud(false); beam.visible = false; D.guide(null); again = 14; if (why) D.pop(why, '#fff'); }
+  function stop(why) { run = null; hud(false); beam.visible = false; FX.close(); D.guide(null); again = 14; if (why) D.pop(why, '#fff'); }
   const who = () => X.name || 'UN AMIGO', tag = () => X ? { z: 'reto', def: { id: 'reto', name: 'RETO DE ' + who() } } : ID;   // el nombre llega ya limpio de src/share.js
   function finish() {
     const t = +run.t.toFixed(3), g = goal(), had = !!own(), today = !X || X.i === DC.i, rec = today && (M.best === undefined || t < M.best), win = t < g, first = today && t < DC.t && !done(), r = run; stop();   // el de un amigo, si cae en el recorrido de hoy, vale también para el día
@@ -113,11 +114,11 @@ export function createReto(D) {
       const d = r.t - G0[r.g]; r.sp.push(r.t); r.g++; r.dl = (d < 0 ? '−' : '+') + Math.abs(d).toFixed(1).replace('.', ','); r.up = d < 0; r.dlT = 1.600;
       if (r.g === C.n) { r.rec.push(...pack(S)); return finish(); } D.sfx('turboReady', 1);
     }
+    if (!FX.step(dt, S, r.g)) { D.sfx('lose'); return stop('TE HAS SALIDO DEL BARRIO'); }
     r.far = dist > FAR ? r.far + dt : 0; if (r.far > FAR_T || r.t > C.t * 3 + 20) return stop('RETO ANULADO');
     const a = r.g ? C.ss[r.g - 1] : C.s0, b = C.ss[r.g], ng = C.gates[r.g]; r.me = clamp(b - Math.hypot(S.x - ng.cx, S.z - ng.cz), a, b);
     let k = 0; while (k < C.n - 1 && G0[k] < r.t) k++; const ta = k ? G0[k - 1] : 0, sa = k ? C.ss[k - 1] : C.s0, gs = sa + (C.ss[k] - sa) * clamp((r.t - ta) / (G0[k] - ta || 1), 0, 1);
-    beam.visible = true; beam.position.set(ng.cx, 40, ng.cz); beamM.color.setHex(r.g === C.n - 1 ? 0xf2c230 : 0xffffff); beamM.opacity = .2 + .07 * Math.sin(r.t * 6);
-    D.guide(Math.hypot(S.x - ng.cx, S.z - ng.cz) > 20 ? ng : null); r.dlT -= dt;
+    beam.visible = false; D.guide(r, FX.aim); r.dlT -= dt;
     hudSet((r.me - C.s0) / C.len, (gs - C.s0) / C.len, r.dlT > 0 ? (r.up ? 1 : -1) : r.me - gs, r.dlT > 0 ? r.dl : r.t.toFixed(1).replace('.', ',') + ' S');
   }
 

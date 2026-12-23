@@ -377,7 +377,7 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 
 1. **Es el sitio de la información del juego.** Lo nuevo que haya que consultar (retos, rivales…) entra aquí como una sección más de la lista `ALL`, no como otro panel suelto. Una sección no se enseña hasta que funciona: nada de «próximamente».
 2. **Una sección, una pregunta:** MAPA, dónde estoy y adónde voy; RETO, qué toca hoy; CIRCUITOS, qué corro; ÁLBUM, qué he visto; GARAJE, qué coche llevo; TROFEOS, qué he ganado y qué me falta (lo que falta se ve como hueco punteado); PILOTO, quién soy.
-3. **Territorios:** cada zona, rellena y con frontera en su color (`ZCOL`), el emblema de su rival y su nombre. Si has vencido al rival, el territorio pasa a tu rojo y el emblema sale tachado. El minimapa pinta las mismas fronteras y enseña dónde anda cada rival. El fantasma con el número del día marca la salida del reto; hecho, sale en verde con su visto. El mapa va apaisado (norte a la derecha) si la pantalla lo es y de pie si no.
+3. **Territorios:** el mapa ocupa el hueco entero, sin listas al lado. La foto aérea manda: cada zona lleva solo un tinte y su frontera en su color (`ZCOL`), su nombre, y el emblema de su rival donde está en ese momento. Encima hay un botón invisible por zona, para el mando y el teclado. Si has vencido al rival, el territorio pasa a tu rojo y el emblema sale tachado. El minimapa pinta las mismas fronteras y enseña dónde anda cada rival. El fantasma con el número del día marca la salida del reto; hecho, sale en verde con su visto. El mapa va apaisado (norte a la derecha) si la pantalla lo es y de pie si no. CIRCUITOS enseña una captura real de cada uno (`src/circuit-photos/`, 640 × 400): si cambia mucho el aspecto de un circuito, se rehace. GARAJE solo enseña los coches del jugador; los de fábrica están en el taller.
 4. **Móvil primero también:** en vertical ocupa toda la pantalla, con los iconos abajo, al alcance del pulgar.
 5. **Con el menú abierto el juego está en pausa y las teclas son suyas.** En carrera no salen MAPA ni GARAJE.
 6. **El historial** ([src/stats.js](src/stats.js), `driftflip.piloto`) solo suma cuando conduces tú: ni piloto automático, ni autotest, ni después de la meta.
@@ -471,7 +471,8 @@ Lo que cuesta no es lo grande que es el mapa, sino lo que se dibuja en cada foto
 ## 20. Rivales con territorio ([src/rivals.js](src/rivals.js))
 
 1. **Un rival por zona y un coche normal cada uno**, sin ojos ni caras. La personalidad sale del coche, el claxon, el humo, cómo conduce y una frase corta ([src/rivals-data.js](src/rivals-data.js)).
-2. **El choque de frente es la salida.** Nada de menús, preguntas ni cuenta atrás: cámara lenta, su nombre y ya estáis corriendo. Alejarse lo anula sin castigo.
+2. **El choque de frente es la salida.** Nada de menús, preguntas ni cuenta atrás: cámara lenta, su nombre y ya estáis corriendo. Alejarse o cruzar el muro de su barrio (§24) lo anula sin castigo.
+   **Encontrarle es fácil:** en su zona, su emblema y los metros que faltan se ven a través de los edificios, y en el minimapa se queda en el borde. Ir a una zona desde el mapa te deja en su pórtico, o a unos pasos si no cabe, con él parado a la vista.
 3. **Corren por recorridos grabados** con la física real ([src/rival-routes.js](src/rival-routes.js)). Si cambias piezas o calles de una zona, vuelve a grabar con `npm run build && node scripts/graba-rutas.mjs`. Un rival nunca atraviesa una pared ni espera subido a una barra.
 4. **Siempre hay carrera:** aprietan si van por detrás y aflojan si se escapan. Conduciendo despacio se pierde; con una línea limpia se gana.
 5. **En un duelo las barras no se rompen.**
@@ -511,6 +512,13 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 4. **Manda lo último que se toca:** con el mando salen la barra de ayuda y el foco, y se esconden las teclas; al tocar teclado, ratón o pantalla, al revés. Los nombres de los botones son los del mando conectado (Xbox, PlayStation o Switch).
 5. **Si se desconecta en marcha, el juego se pausa** con el menú. Con la ventana sin foco no se le hace caso.
 6. **La vibración acompaña, no molesta:** golpes según la sacudida (`S.trauma`) y un zumbido leve en barras, paredes y derrapes. Se regula en AJUSTES.
+
+## 24. Guía de un duelo o reto ([src/course-fx.js](src/course-fx.js))
+
+1. **Un muro holográfico cierra el barrio** mientras dura, en el color de la zona, con la calle de alrededor dentro. No choca: cruzarlo termina la carrera. Si el recorrido sale de la zona, esas casillas también cuentan como barrio: seguir el camino nunca te echa.
+2. **El siguiente punto es una puerta:** aro grande, columna, galones que bajan y un cartel con su número y los metros. Se ve a través de los edificios y se apaga al llegar, para no tapar. La de después sale más tenue; la meta es blanca.
+3. **La flecha es amarilla y con volumen**, pequeña y sobre el coche. Apunta un poco por delante en el recorrido, no en línea recta a la puerta, así que nunca manda contra una pared. También lleva a la pieza siguiente al completar una.
+4. **Todo es holograma:** sin colisiones, fuera del minimapa, de la repetición y de las fotos.
 
 ## Lista de comprobación: pieza nueva
 

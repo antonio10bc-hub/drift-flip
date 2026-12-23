@@ -78,9 +78,8 @@ export function createRivals(D) {
   }
   function hudSet(me, ri, gap, fmt) { const a = clamp(me, 0, 1), b = clamp(ri, 0, 1), txt = fmt || (gap > 0 ? '+' : gap < 0 ? '−' : '') + Math.abs(Math.round(gap)) + ' M', k = (a * 200 | 0) + '|' + (b * 200 | 0) + txt; if (k === hud.k) return; hud.k = k; hud.me.style.left = a * 100 + '%'; hud.ri.style.left = b * 100 + '%'; hud.tx.textContent = txt; hud.tx.className = gap >= 0 ? 'up' : ''; }
 
-  // meta y siguiente paso: columna de luz, visible desde lejos
-  const beamM = new THREE.MeshBasicMaterial({ color: 0xff1f3d, transparent: true, opacity: .3, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.200, 2.200, 70, 10, 1, true), beamM); beam.visible = false; beam.userData.dyn = beam.userData.noMini = true; D.group.add(beam);
+
+  const FX = D.fx;   // muro, puertas y marcador (src/course-fx.js)
 
   // ---------- duelo ----------
   let duel = null, hunt = null, last = null, clock = 0, lastDuel = 0, drove = 0; const crumbs = [];   // crumbs: por dónde has pasado (el que viene a por ti sigue tu rastro: así tampoco atraviesa nada)
@@ -89,15 +88,16 @@ export function createRivals(D) {
     const T = r.T, n = T.ps.length, k0 = pieceOf(T, r.s), steps = T.closed ? r.n : Math.min(r.n, n - 1 - k0), gates = [], ss = [];
     if (steps < 3) return false;
     for (let i = 1; i <= steps; i++) { const k = (k0 + i) % n; gates.push(T.gate[k]); let s = T.mid[k]; while (T.closed && s <= (ss.at(-1) ?? r.s)) s += T.L; ss.push(s); }
-    r.mode = 'duelo'; r.v = 14; r.boost = 0; duel = { r, gates, ss, s0: r.s, g: 0, t: 0, far: 0, me: r.s, spin: .75, h: r.h }; hunt = null; lastDuel = clock;
+    r.mode = 'duelo'; r.v = 14; r.boost = 0; duel = { r, gates, ss, s0: r.s, g: 0, t: 0, far: 0, me: r.s, spin: .75, h: r.h }; hunt = null; lastDuel = clock; r.wait = 0;
+    FX.open({ T, gates, ss, s0: r.s, color: D.color(r.z), x: S.x, z: S.z });
     won.n = (won.n || 0) + 1; if (won[r.z] === undefined) won[r.z] = 0; save(); D.meter.once('duelo-empieza');
     D.healRails(); D.slow((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2); D.sfx('crash', .8); D.sfx('claxon', r.def.cfg.claxon);
     for (let i = 0; i < 34; i++) D.spawn([0xffffff, 0xffe070, r.def.smoke][i % 3], D.V((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2), D.V(rnd(-10, 10), rnd(2, 11), rnd(-10, 10)), .6, rnd(.12, .24), { g: 25, basic: true });
     card(r, from === 'revancha' ? r.def.say[3] : r.def.say[0], 'in'); hud(true, r); return true;
   }
-  function end(how) {   // how: gana, pierde o null (anulado)
-    const { r } = duel; duel = null; last = how || 'anulado'; hud(false); beam.visible = false; D.guide(null); r.mode = 'ronda'; r.cd = 5; r.s = wrap(r.T, r.s); lastDuel = clock; r.offV = 0;
-    if (!how) { D.pop('DUELO ANULADO', '#fff'); return; }
+  function end(how, out) {   // how: gana, pierde o null (anulado); out: por cruzar el muro
+    const { r } = duel; duel = null; last = how || 'anulado'; hud(false); FX.close(); D.guide(null); r.mode = 'ronda'; r.cd = 5; r.s = wrap(r.T, r.s); lastDuel = clock; r.offV = 0;
+    if (!how) { D.pop(out ? 'TE HAS SALIDO DEL BARRIO' : 'DUELO ANULADO', '#fff'); if (out) D.sfx('lose'); return; }
     const first = how === 'gana' && !beaten(r.z);
     if (how === 'gana') {
       won[r.z] = 1; save(); D.score(first ? 5000 : 2000); D.stats.add('duelos'); D.sfx('bank', 5000, true); D.meter.once('duelo-gana'); D.slow(r.x, r.y, r.z_, true); card(r, r.def.say[2], 'win');
@@ -115,6 +115,7 @@ export function createRivals(D) {
     }
     const dist = Math.hypot(S.x - p.cx, S.z - p.cz);
     if (dist < GATE) { d.g++; if (d.g === d.gates.length) return end('gana'); D.sfx('turboReady', 1); }
+    if (!FX.step(dt, S, d.g)) return end(null, true);
     d.me = myWay(S); const gap = r.s - d.me; d.far = dist > FAR ? d.far + dt : 0; if (d.far > FAR_T) return end(null);
     if (r.s >= d.ss.at(-1)) return end('pierde');
     // ritmo: el suyo, algo más si va detrás y algo menos si se escapa, para que siempre haya carrera
@@ -122,8 +123,7 @@ export function createRivals(D) {
     const want = Math.min(lim, (r.def.v + (burst ? 6 : 0)) * (1 + clamp(-gap / 160, -.32, .28))) * (d.t < 1.200 ? .6 : 1);
     r.v += clamp(want - r.v, -24 * dt, 13 * dt); r.s += r.v * dt;
     if (r.def.push && !r.st && Math.hypot(S.x - r.x, S.z - r.z_) < 9) { const la = (S.x - r.x) * r.dz - (S.z - r.z_) * r.dx; r.offV += Math.sign(la) * 9 * dt; }   // se te echa encima
-    const ng = d.gates[d.g], tot = d.ss.at(-1) - d.s0; beam.visible = true; beam.position.set(ng.cx, 35, ng.cz); beamM.color.setHex(d.g === d.gates.length - 1 ? 0xf2c230 : 0xff1f3d); beamM.opacity = .2 + .08 * Math.sin(clock * 6);
-    D.guide(Math.hypot(S.x - ng.cx, S.z - ng.cz) > 20 ? ng : null); hudSet((d.me - d.s0) / tot, (r.s - d.s0) / tot, d.me - r.s);
+    const tot = d.ss.at(-1) - d.s0; D.guide(d, FX.aim); hudSet((d.me - d.s0) / tot, (r.s - d.s0) / tot, d.me - r.s);
   }
 
   // ---------- el que viene a por ti: CHISPA la primera vez y, de vez en cuando, uno ya vencido que quiere la revancha ----------
@@ -185,8 +185,8 @@ export function createRivals(D) {
       if (r === hunt?.r) { r.moved = 1; }
       else if (r === duel?.r) duelStep(dt, S);
       else {   // de ronda por su circuito, tranquilo. En los abiertos vuelve al principio cuando no lo ves
-        const lim = place(r), stop = !r.T.closed && r.s >= r.T.hold - 3; r.v += clamp((stop ? 0 : Math.min(lim, 12)) - r.v, -14 * dt, 8 * dt); r.s += r.v * dt; if (r.T.closed) r.s = wrap(r.T, r.s);
-        if (stop && Math.hypot(S.x - r.x, S.z - r.z_) > 120) { r.s = Math.min(r.T.mid[0] * .5, r.T.hold); r.prev = null; place(r); r.yaw = r.h; }
+        const lim = place(r), dS = Math.hypot(S.x - r.x, S.z - r.z_), stop = r.wait || (!r.T.closed && r.s >= r.T.hold - 3); if (dS > 220) r.wait = 0; r.v += clamp((stop ? 0 : Math.min(lim, dS < 70 && !beaten(r.z) ? 7 : 12)) - r.v, -14 * dt, 8 * dt); r.s += r.v * dt; if (r.T.closed) r.s = wrap(r.T, r.s);
+        if (stop && !r.wait && dS > 120) { r.s = Math.min(r.T.mid[0] * .5, r.T.hold); r.prev = null; place(r); r.yaw = r.h; }
       }
       const near = Math.hypot(r.x - S.x, r.z_ - S.z) < SEE; if (near !== !!r.on) { if (near) { body(r); r.yaw = r.h; r.prev = null; } show(r, near); }
       if (!near) continue;
@@ -195,7 +195,23 @@ export function createRivals(D) {
       for (const c of D.traffic.cars) if (!c.fly && r.v > 6 && r.y < 2.500 && Math.hypot(c.box.x - r.x, c.box.z - r.z_) < 3.600 && D.traffic.smash(c, r) && fxNear(r, S)) D.sfx('smash', 'metal', r.x, .8, r.z_, 1.200);   // el tráfico no le frena: lo aparta
       if (!quiet) touch(r, S);
     }
+    seek = quiet ? null : duel ? duel.r : hunt ? hunt.r : ringRun ? null : seekOf(S); FX.boss(seek, S, seek && D.color(seek.z), !!duel);
     if (!quiet) bossStep(dt, S); if (cardT > 0 && (cardT -= dt) <= 0) el.card.hidden = true;
+  }
+  let seek = null, zone = null;   // el jefe del barrio en el que estás, si aún no lo has vencido: se marca aunque haya edificios por medio
+  const seekOf = S => { zone = D.inside(S.x, S.z) || zone; const r = byZone[zone]; return r && !beaten(r.z) && Math.hypot(r.x - S.x, r.z_ - S.z) < 700 ? r : null; };
+  // ir a retarle: tú en el pórtico de su circuito (e) y él parado a la vista, a unos 35 m por delante. avoid: el fantasma del reto, que no quede en medio
+  function meet(z, e, avoid) {
+    const r = byZone[z], T = r.T; let b = 0, bs = 1e9;
+    for (let i = 0; i < T.P.length; i++) {
+      if (!T.flat(i) || (!T.closed && T.s[i] > T.hold)) continue; const dx = T.P[i][0] - e.x, dz = T.P[i][2] - e.z, d = Math.hypot(dx, dz); if (d < 18) continue;
+      const c = Math.abs(d - 35) + 45 * Math.abs(D.angDiff(Math.atan2(dx, dz), e.yaw)) + (avoid && Math.hypot(T.P[i][0] - avoid.x, T.P[i][2] - avoid.z) < 12 ? 80 : 0); if (c < bs) { bs = c; b = i; }
+    }
+    if (hunt?.r === r) giveUp(); Object.assign(r, { s: T.s[b], v: 0, off: 0, offV: 0, wait: 1, cd: 0, prev: null, tr: null, pitch: 0, roll: 0, mode: 'ronda' }); place(r); r.yaw = r.h; zone = z;
+    if (bs < 75) return e;   // si no cabe delante del pórtico: tú a 24 m de él, en terreno despejado (y con sitio detrás para la cámara), mirándole y sin pegarte al límite de la ciudad (272)
+    const open = (x, z1) => { for (let k = 0; k <= 1.45; k += .05) { const X = r.x + (x - r.x) * k, Z = r.z_ + (z1 - r.z_) * k; if (Math.abs(D.groundH(X, Z, r.y + 40) - r.y) > .4 || k <= 1 && D.inside(X, Z) !== z) return false; } return true; };
+    for (const R of [24, 18, 13]) for (let k = 0; k < 24; k++) { const a = r.h + Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12, x = r.x + Math.sin(a) * R, zz = r.z_ + Math.cos(a) * R; if (Math.abs(x) < 262 && open(x, zz)) return { x, y: r.y + .3, z: zz, yaw: a + Math.PI }; }
+    return { ...e, yaw: Math.atan2(r.x - e.x, r.z_ - e.z) };
   }
   function touch(r, S) {
     const dx = r.x - S.x, dz = r.z_ - S.z, d = Math.hypot(dx, dz); if (d > HIT || Math.abs(r.y - S.y) > 1.700 || S.grind || S.wall || S.mag || r === hunt?.r) return;
@@ -223,8 +239,9 @@ export function createRivals(D) {
     kit: { place, lean, hud, hudSet, card }, step, draw, snap, replay, drawEmblem, emblemSvg, list, boss, mine: MINE,
     cancel() { if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); } crumbs.length = 0; el.card.hidden = true; cardT = 0; },
     get duel() { return duel; }, get hunt() { return hunt; }, get ring() { return ringRun; }, get last() { return last; }, get busy() { return !!(duel || ringRun || hunt); },
+    meet, where: z => byZone[z], get seek() { return seek; },
     beaten, count, def: z => RIVAL[z], cero: CERO, get ceroDone() { return won.cero === 1; }, get won() { return won; },
     near: L => list.filter(r => r.on && Math.hypot(r.x - L.x, r.z_ - L.z) < 140).map(r => ({ id: 'riv:' + r.z, x: r.x, y: r.y, z: r.z_, v: r.v, tow: false })),
-    marks: () => [...list, boss].filter(r => r.on).map(r => ({ x: r.x, z: r.z_, id: r.def.id, zone: r.z, won: beaten(r.z) || (r === boss && won.cero === 1), hot: r === duel?.r || r === hunt?.r })),
+    marks: () => [...list, boss].filter(r => r.on || r === seek).map(r => ({ x: r.x, z: r.z_, id: r.def.id, zone: r.z, edge: r === seek, won: beaten(r.z) || (r === boss && won.cero === 1), hot: r === duel?.r || r === hunt?.r })),
   };
 }
