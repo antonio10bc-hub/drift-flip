@@ -56,6 +56,10 @@ export const LOOKS = [
 const DAY_RAIN = { ...LOOK0, sun: [0xd8e4f0, 1.25, -60, 120, 80], rim: [0x9ab8e0, .35], hemi: [0xc8d6e6, 0x5a5a88, 1.45], fog: [0x9fb2c2, 70, 460], head: [0xfff0d0, 1.1], lamp: .5, sat: .98, con: .16, lift: .02, bloom: .22, wet: 1, rain: .85,
   sh: [.86, .92, 1.1], hi: [1.02, 1.02, 1], sky: skyOf([.66, .74, .8], [.48, .57, .66], [.34, .42, .53], [.86, .9, .94]), night: .1, cloud: .9, storm: .5, fogAmt: .22, cityGlow: [.6, .68, .76] };
 
+// focos del estudio del modo foto (setStudio); la luz principal la coloca game.js según la cámara
+const STUDIO_LOOK = { sun: [0xfff8f0, 2.3, -60, 120, 80], rim: [0xe4ecff, .9], hemi: [0xf4f6ff, 0x9698b4, 1.5], grad: [140, 205, 255], fog: [0xffffff, 1e5, 2e5], head: [0xfff0d0, 0],
+  sat: 1.08, con: .14, lift: 0, bloom: .07, sh: [.96, .96, 1.03], hi: [1.02, 1.01, 1], inkA: .85, inkW: 1, inkFar: 1, vig2: 0, wet: 0, rain: 0, gloss: 0, storm: 0, fogAmt: 0, haze: 0, flash: 0, bow: 0, fl: [0, 0, 0, 0] };
+
 export const NLOOK = LOOKS.length;
 export const DEF_LOOK = 0;
 const OLD_NAMES = { PASTEL: 'PASTEL DE MAÑANA', 'CLÁSICO': 'ACTUAL' };
@@ -76,15 +80,15 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       uSat: F(1.06), uVig: F(.28), uVig2: F(0), uCon: F(.18), uLift: F(0), uBloom: F(.07), uInkA: F(.85), uInkW: F(1),
       uTime: F(0), uWet: F(0), uRain: F(0), uInkFar: F(1), uInkK: F(1), uSh: V3(.9, .92, 1.06), uHi: V3(1.03, 1.01, .98),
       uInv: F(new THREE.Matrix4()), uVP: F(new THREE.Matrix4()), uCam: V3(0, 0, 0), uSkyA: V3(.5, .6, .7), uSkyB: V3(.2, .3, .5), uSteps: F(16), uLite: F(0), uSea: F(-1e6),
-      uFish: F(0), uFishA: F(1), uAsp: F(1), uDof: F(0), uFocus: F(.1), uHeat: F(0),
+      uFish: F(0), uFishA: F(1), uAsp: F(1), uDof: F(0), uFocus: F(.1), uHeat: F(0), uHD: F(0),
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
     fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 uTex; uniform float uNear, uFar, uSat, uVig, uVig2; uniform vec3 uInk; varying vec2 vUv;
-    uniform float uCon, uLift, uBloom, uInkA, uInkW, uTime, uWet, uRain, uInkFar, uInkK, uFish, uFishA, uAsp, uDof, uFocus, uHeat; uniform vec3 uSh, uHi;
+    uniform float uCon, uLift, uBloom, uInkA, uInkW, uTime, uWet, uRain, uInkFar, uInkK, uFish, uFishA, uAsp, uDof, uFocus, uHeat, uHD; uniform vec3 uSh, uHi;
     uniform mat4 uInv, uVP; uniform vec3 uCam, uSkyA, uSkyB; uniform float uSteps, uSea, uLite;
-    vec2 U;   // coordenada de lectura (deformada por el ojo de pez)
-    float iz(vec2 o){ float z = texture2D(tDepth, U + o * uTex).r * 2. - 1.; return ((uFar + uNear) - z * (uFar - uNear)) / (2. * uFar * uNear); }
-    vec3 hot(vec2 o){ vec3 c = texture2D(tDiffuse, U + o * uTex).rgb; float mx = max(c.r, max(c.g, c.b)), ch = mx - min(c.r, min(c.g, c.b));
+    vec2 U, T;   // coordenada de lectura (deformada por el ojo de pez) y lo que mide un punto de tinta, brillo o desenfoque en ella
+    float iz(vec2 o){ float z = texture2D(tDepth, U + o * T).r * 2. - 1.; return ((uFar + uNear) - z * (uFar - uNear)) / (2. * uFar * uNear); }
+    vec3 hot(vec2 o){ vec3 c = texture2D(tDiffuse, U + o * T).rgb; float mx = max(c.r, max(c.g, c.b)), ch = mx - min(c.r, min(c.g, c.b));
       if (mx <= .55 || ch <= .25) return vec3(0.);
       float z = iz(o);
       return c * smoothstep(.55, .95, mx) * smoothstep(.25, .6, ch) * step(.0025, z) * (.4 + .6 * smoothstep(1. / 260., 1. / 90., z)); }
@@ -94,7 +98,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
     vec3 wetGround(vec3 c, float w){
       vec3 p = wpos(U); bool sea = p.z < uSea && p.y < .4; if (!sea && uWet < .01) return c;
-      vec3 dx1 = wpos(U + vec2(uTex.x, 0.)) - p, dx2 = p - wpos(U - vec2(uTex.x, 0.)), dy1 = wpos(U + vec2(0., uTex.y)) - p, dy2 = p - wpos(U - vec2(0., uTex.y));
+      vec3 dx1 = wpos(U + vec2(T.x, 0.)) - p, dx2 = p - wpos(U - vec2(T.x, 0.)), dy1 = wpos(U + vec2(0., T.y)) - p, dy2 = p - wpos(U - vec2(0., T.y));
       vec3 n = normalize(cross(dot(dx1, dx1) < dot(dx2, dx2) ? dx1 : dx2, dot(dy1, dy1) < dot(dy2, dy2) ? dy1 : dy2)); if (n.y < 0.) n = -n;
       float dist = 1. / w, fade = 1. - smoothstep(70., 150., dist), up = smoothstep(.93, .985, n.y) * fade; if (up < .01) return c;
       // charcos en bloques de 20 cm: crecen con la lluvia y se secan de fuera adentro
@@ -117,7 +121,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       if (hit > .5) { float a = pt, d = t; for (int i = 0; i < 4; i++) { float m = (a + d) * .5; vec4 q = uVP * vec4(p + R * m, 1.); vec2 s = q.xy / q.w * .5 + .5;
           float z = texture2D(tDepth, s).r * 2. - 1.; if (q.w > 2. * uFar * uNear / ((uFar + uNear) - z * (uFar - uNear))) { d = m; uvh = s; } else a = m; }
         vec2 e = smoothstep(vec2(0.), vec2(.08), uvh) * smoothstep(vec2(0.), vec2(.08), 1. - uvh); vec3 hc = texture2D(tDiffuse, uvh).rgb;
-        if (pud < .99) { vec3 bl = hc; for (int i = 1; i <= 4; i++) { float o = float(i * i) * 1.6 * uTex.y; bl += texture2D(tDiffuse, uvh + vec2(0., o)).rgb + texture2D(tDiffuse, uvh - vec2(0., o)).rgb; } hc = mix(bl / 9., hc, pud); }   // fuera del charco, reflejo corrido en vertical
+        if (pud < .99) { vec3 bl = hc; for (int i = 1; i <= 4; i++) { float o = float(i * i) * 1.6 * T.y; bl += texture2D(tDiffuse, uvh + vec2(0., o)).rgb + texture2D(tDiffuse, uvh - vec2(0., o)).rgb; } hc = mix(bl / 9., hc, pud); }   // fuera del charco, reflejo corrido en vertical
         rc = mix(rc, hc, e.x * e.y); }
       if (sea && hit < .5) return c;   // el cielo ya lo refleja src/sea.js
       float fz = pow(1. - max(dot(-V, vec3(0., 1., 0.)), 0.), 3.), lum = max(rc.r, max(rc.g, rc.b));
@@ -125,21 +129,23 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       if (sea) return mix(c, rc, mix(.16, .62, fz) * up);
       vec3 wetc = c * mix(1., .74, uWet);
       return mix(c, mix(wetc, rc * mix(vec3(1.), vec3(.86, .93, 1.), .6), mix(kD, kP, pud) * min(1., uWet * 1.25)), up); }
-    void main(){ U = vUv; float fr = 0.;
+    void main(){ U = vUv; T = uTex; float fr = 0.;
       if (uFish > 0.) {   // ojo de pez equidistante: el radio de salida es el ángulo; se lee de la imagen recta en tan(ángulo)
         vec2 d = (vUv - .5) * vec2(uAsp, 1.); float R = length(vec2(uAsp, 1.)) * .5, r = length(d) / R; fr = r;
-        float rs = tan(r * uFishA) / tan(uFishA); U = mix(vUv, .5 + d / vec2(uAsp, 1.) * (r > 0. ? rs / r : 1.), uFish); }
+        float rs = tan(r * uFishA) / tan(uFishA); U = mix(vUv, .5 + d / vec2(uAsp, 1.) * (r > 0. ? rs / r : 1.), uFish);
+        if (uHD > .5) { float q = cos(r * uFishA), ce = uFishA / tan(uFishA); T *= sqrt(ce / (q * q) * (r > .001 ? rs / r : ce)); } }   // en HD el trazo mide lo mismo en toda la foto, no se engorda en el centro
       vec2 P = gl_FragCoord.xy;
       if (uHeat > .01 && uLite < 1.5) {   // calor: lo que está lejos y a ras de suelo tiembla un píxel
         float z = iz(vec2(0.)), a = smoothstep(1. / 50., 1. / 130., z) * step(1. / 900., z);
-        if (a > 0. && wpos(U).y < 5.) { vec2 o = vec2((sin(P.y * .42 + uTime * 6.) + sin(P.y * .17 - uTime * 3.7)) * .8 * a * uHeat, 0.); if (iz(o) < 1. / 45.) U += o * uTex; } }
+        if (a > 0. && wpos(U).y < 5.) { vec2 o = vec2((sin(P.y * .42 + uTime * 6.) + sin(P.y * .17 - uTime * 3.7)) * .8 * a * uHeat, 0.); if (iz(o) < 1. / 45.) U += o * T; } }
       vec3 c = texture2D(tDiffuse, U).rgb;
       float w = iz(vec2(0.)), k = uInkW, lap = iz(vec2(k,0.)) + iz(vec2(-k,0.)) + iz(vec2(0.,k)) + iz(vec2(0.,-k)) - 4. * w;
       float e = smoothstep(.08, .18, -lap / w) * (1. - smoothstep(60. * uInkFar * uInkK, 260. * uInkFar * uInkK, 1. / w));
       if (uDof > 0.) {   // profundidad de campo: desenfoque según lo lejos que esté cada punto del plano enfocado (el coche)
         float cc = clamp(abs(1. - w / uFocus) * 1.4, 0., 1.); e *= 1. - cc;
         if (cc > .02) { vec3 acc = c; float ws = 1.;
-          for (int i = 0; i < 20; i++) { float a = float(i) * 2.39996, rr = sqrt((float(i) + .5) / 20.) * uDof * cc; vec2 o = vec2(cos(a), sin(a)) * rr, q = U + o * uTex;
+          float nt = uHD > .5 ? 56. : 20.;
+          for (int i = 0; i < 56; i++) { if (float(i) >= nt) break; float a = float(i) * 2.39996, rr = sqrt((float(i) + .5) / nt) * uDof * cc; vec2 o = vec2(cos(a), sin(a)) * rr, q = U + o * T;
             float zq = texture2D(tDepth, q).r * 2. - 1., wq = ((uFar + uNear) - zq * (uFar - uNear)) / (2. * uFar * uNear), cq = clamp(abs(1. - wq / uFocus) * 1.4, 0., 1.);
             float wt = clamp(cq * uDof - rr + 1., 0., 1.); acc += texture2D(tDiffuse, q).rgb * wt; ws += wt; }
           c = acc / ws; } }
@@ -188,9 +194,25 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
   }
   // salida fija (modo creador): el lienzo mide lo que el vídeo (1080×1920 o 1920×1080) y no la ventana; lines, las líneas del
   // render bajo, para que cada píxel del juego sean justo 2×2 del vídeo
-  let OUT = null;
+  // HD (modo foto): sin el píxel gordo. El lienzo crece hasta HD.h líneas y el render bajo, lo bastante para que el ojo de pez, que
+  // amplía el centro de la imagen recta, lea ahí un punto por píxel. HD: { h: líneas de salida, mp: tope de píxeles, fish }
+  let OUT = null, HD = null, hdSave = null; const HD_INK = 900;   // el trazo mide 1/900 del alto, sea cual sea la salida
+  function setHD(o) {
+    if (!o && !HD) return;
+    const u = post.uniforms;
+    if (o && !HD) { hdSave = [LOD.px, u.uLite.value, u.uSteps.value]; LOD.px = .7; u.uLite.value = 0; u.uSteps.value = 16; }   // todo el detalle, aunque la calidad esté baja
+    if (!o) [LOD.px, u.uLite.value, u.uSteps.value] = hdSave;
+    HD = o; u.uHD.value = o ? 1 : 0; target.texture.minFilter = target.texture.magFilter = o ? THREE.LinearFilter : THREE.NearestFilter; target.dispose();
+    resize();
+  }
   function setOut(o) { OUT = o; resize(); }
   function resize() {
+    if (HD) {
+      const h = HD.h, w = Math.round(h * innerWidth / innerHeight), A = Math.min(1.45, Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.hypot(w / h, 1))), big = gl.capabilities.maxTextureSize;
+      const th = Math.round(Math.min(h * (HD.fish ? Math.tan(A) / A : 1), Math.sqrt(HD.mp * 1e6 * h / w), big, big * h / w)), tw = Math.round(th * w / h);
+      gl.setSize(w, h, false); LOD.lines = th; target.setSize(tw, th); graded.setSize(w, h); post.uniforms.uTex.value.set(h / w / HD_INK, 1 / HD_INK);
+      camera.aspect = w / h; camera.updateProjectionMatrix(); return;
+    }
     const w = OUT ? OUT.w : innerWidth, h = OUT ? OUT.h : innerHeight; gl.setSize(w, h, false);
     const th = Math.min(OUT ? OUT.lines : LINES, h), tw = Math.round(th * w / h); LOD.lines = th;
     target.setSize(tw, th); graded.setSize(tw, th); post.uniforms.uTex.value.set(1 / tw, 1 / th);
@@ -693,8 +715,16 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     o.bloom = Math.max(o.bloom, a.bloom + n * .12); o.sat = o.sat * (1 - .22 * COMBO.dark); o.lift *= lit;
     return o;
   }
+  // estudio del modo foto: focos propios, los mismos a cualquier hora y con cualquier tiempo. Un filtro elegido a mano pone su color, no su oscuridad.
+  // La noche, las farolas y el cielo siguen siendo los de src: el mundo escondido no se entera
+  let STUDIO = false; const studioCur = {};
+  function withStudio(a) {
+    const g = FILT < 0 ? STUDIO_LOOK : a;
+    return Object.assign(studioCur, a, STUDIO_LOOK, { sat: g.sat, con: g.con, lift: g.lift, bloom: Math.min(g.bloom, .1), sh: g.sh, hi: g.hi, inkA: g.inkA, inkW: g.inkW });
+  }
+  function setStudio(on) { if (STUDIO === on) return; STUDIO = on; flash = 0; flashEcho = 0; repaint(); }
   function applyLook(src) {
-    const c = withCombo(src);
+    const c = STUDIO ? withStudio(src) : withCombo(src);
     const u = post.uniforms, k = sky.material.uniforms;
     u.uSat.value = c.sat; u.uVig2.value = c.vig2; u.uCon.value = c.con; u.uLift.value = c.lift;
     u.uBloom.value = c.bloom; u.uInkA.value = c.inkA; u.uInkW.value = c.inkW;
@@ -758,7 +788,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     }
 
     const active = isDyn ? dynCur : LOOKS[LOOK][1];
-    const stormOn = active.storm > .55 && active.rain > .35;
+    const stormOn = !STUDIO && active.storm > .55 && active.rain > .35;
     const prevFlash = flash;
     if (stormOn) {
       flashTimer -= d;
@@ -789,7 +819,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       hemi.intensity = baseHemiI + flash * .55;
       if (flash !== prevFlash) {
         active.flash = flash;
-        if (LIGHTS) LIGHTS(withCombo(active));
+        if (LIGHTS) LIGHTS(STUDIO ? withStudio(active) : withCombo(active));
       }
     }
   }
@@ -858,7 +888,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     gl, scene, camera, post, quality, present, resize, toggleLines, IS_TOUCH, SUN_DIR, HORIZON,
     grad, BOX, HULL, RAILM, mat, glow, part, sky, sun, rim, hemi,
     LOOKS, NLOOK, DEF_LOOK, setLook, lookCtl, raceLook, homeLook, filtLook, nextFilt, resetFilt,
-    filtName: () => FILT < 0 ? 'NATURAL' : LOOKS[FILT][0], setOut,
+    filtName: () => FILT < 0 ? 'NATURAL' : LOOKS[FILT][0], setOut, setHD, setStudio,
     tickSky, cycle,
     setWin: (w, k = null) => { WIN = w; WINK = k; if (k) { k(Math.min(1, winV * 1.15)); w.visible = winV > .03; } },
     setCombo: c => { COMBO = c; }, repaint,

@@ -396,6 +396,8 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 3. **Solo cuenta lo que se ve.** `CAZA` da unos puntos de cada bicho; tienen que caer en el encuadre, sin edificios, árboles, otro bicho ni tu propio coche delante, y verse lo bastante grandes. En el estudio, en carrera o con lo que esté escondido, no cuenta. Tras añadir una pieza, haz su foto y mírala: si no la reconoces, sube `min` o `need`.
 4. **El visor avisa** (A TIRO) de lo que aún no tienes, antes de disparar.
 5. Algo nuevo y único en el mapa (un bicho, un vehículo, un suceso) es buen candidato a silueta. La parrilla es de 8 columnas: mejor de ocho en ocho.
+6. **El estudio tiene sus propios focos** (`STUDIO_LOOK` en `src/render.js`): el coche se ve igual de bien vengas de la noche, de la lluvia o de la niebla. El foco principal va con la cámara. Un filtro (T) pone su color, nunca su oscuridad, y HORA no se puede tocar ahí. Al salir vuelve la luz que había.
+7. **CALIDAD · PÍXEL o HD** (C). PÍXEL es el aspecto del juego y sale siempre por defecto. HD quita el píxel gordo sin cambiar el estilo: el trazo negro mide lo mismo en toda la foto, y con el ojo de pez se dibuja con más puntos, porque la lente amplía el centro. Al disparar se dibuja una vez más, más grande, y se reduce: 1440 de alto en horizontal y 1920 en vertical. Solo existe en el modo foto; al salir todo vuelve a como estaba.
 
 ## 18. Circuitos: premiar el truco, no castigar el error
 

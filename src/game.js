@@ -667,7 +667,9 @@ let TAIL_REST = 0x9a1a28; const TAIL_BRK = 0xff3040;   // piloto trasero en repo
 // halos (faros, pilotos, freno y marcha atrás) y haz de los faros en el suelo de noche
 const beam = new THREE.Mesh(new THREE.PlaneGeometry(9, 16).rotateX(-Math.PI / 2).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: beamTex, color: 0xffe6b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
 beam.position.z = 10; beam.visible = false; car.add(beam);
+let tailArg = [false];   // lo último que se pidió: en pausa (modo foto) se repite al cambiar la luz
 const tailSet = (brk, rev = false, gy = null) => {
+  tailArg = [brk, rev, gy];
   tailM.color.setHex(brk ? TAIL_BRK : TAIL_REST);
   const H = CAR.halo; if (!H) return;
   const n = LIGHT_C ? clamp(LIGHT_C.head[1] / 1.5, 0, 1) : 0;
@@ -736,6 +738,7 @@ const applyLights = c => {
   headL.color.setHex(c.head[0]).multiply(_tint); headL.intensity = h;
   headM.color.setHex(h >= 1.5 ? 0xffeca0 : h > 0 ? 0xfff2b8 : 0xd4d0c2).multiply(_tint);   // de día los faros se ven apagados (crema mate); de noche lucen y brillan
   TAIL_REST = h > 0 ? 0xc81e30 : 0x9a1a28; if (tailM.color.getHex() !== TAIL_BRK) tailM.color.setHex(TAIL_REST);
+  if (_booted && PHOTO?.ph) tailSet(...tailArg);   // con el juego parado nadie más apaga los halos y el haz
   CITY.M.lamp.color.setScalar(.72 + .28 * c.lamp);   // bombilla apagada = amarillo mate
   poolM.opacity = .42 * c.lamp; pools.visible = c.lamp > 0; if (pools.visible) poolSync();
   const night = c.night != null ? clamp(c.night, 0, 1) : (c.win ? 1 : 0);
@@ -3267,14 +3270,14 @@ function studio(i) {
   if (i < 0) {   // fuera: todo como estaba
     if (!stdSave) return;
     for (const [o, v] of stdSave.vis) o.visible = v;
-    scene.background = stdSave.bg; scene.fog.near = stdSave.fn; scene.fog.far = stdSave.ff;
+    scene.background = stdSave.bg; RND.setStudio(false);   // y vuelve la luz (y la niebla) que había
     if (stdMirror) { stdMirror.removeFromParent(); stdMirror = null; }
-    STUDIO.visible = false; stdSave = null; return;
+    STUDIO.visible = false; stdSave = null; rim.position.copy(RIM0); return;
   }
   if (!stdSave) {
-    stdSave = { vis: [], bg: scene.background, fn: scene.fog.near, ff: scene.fog.far };
+    stdSave = { vis: [], bg: scene.background };
     for (const o of scene.children) if (o !== car && o !== shadow && o !== STUDIO && !o.isLight && !(o.parent?.isLight)) { stdSave.vis.push([o, o.visible]); o.visible = false; }
-    scene.fog.near = 1e5; scene.fog.far = 2e5;
+    RND.setStudio(true); FXC.pop = 0; CAR.setPop(0);   // focos de estudio (src/render.js), antes de copiar el coche: el reflejo va con los faros ya bajados
     const gy = groundH(car.position.x, car.position.z, car.position.y + .6);
     STUDIO.position.set(car.position.x, gy + .02, car.position.z); STUDIO.visible = true;
     stdMirror = car.clone(true); stdMirror.matrixAutoUpdate = false; car.updateMatrixWorld(true);
@@ -3284,6 +3287,11 @@ function studio(i) {
   }
   const [bg, fl] = STD_COL[i % STD_COL.length]; scene.background = new THREE.Color(bg); stdFloor.material.color.setHex(fl);
 }
+// el foco principal va con la cámara (alto y a su izquierda) y el de recorte por detrás: gires lo que gires, el lado que se ve está iluminado
+const studioAim = yaw => { sun.position.set(Math.sin(yaw - .6) * 100, 95, Math.cos(yaw - .6) * 100); rim.position.set(Math.sin(yaw + 2.5) * 90, 55, Math.cos(yaw + 2.5) * 90); };
+const RIM0 = rim.position.clone();
+// HD del modo foto: 1 en el visor, 2 al disparar (más grande; src/photo.js la reduce y así suaviza los bordes)
+const photoHD = (m, fish) => RND.setHD(!m ? null : m > 1 ? { h: IS_TOUCH ? 1920 : 2160, mp: IS_TOUCH ? 6 : 16, fish } : { h: clamp(Math.round(innerHeight * devicePixelRatio), 720, IS_TOUCH ? 1080 : 1440), mp: IS_TOUCH ? 3 : 8, fish });
 // qué sale en la foto (src/caza.js): lo mira contra los edificios quietos, no contra lo que se mueve
 const qH = [], huntClear = (a, b, all) => {
   camBoxes.length = 0;
@@ -3297,7 +3305,7 @@ PHOTO = createPhoto({
   canvas, phEl: $('ph'), rpfEl: $('rpf'), scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH,
   AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop,
   canOpen: () => running && garageEl.hidden && !GR.on && mapEl.hidden && setEl.hidden && (!isRP() || (REPLAY.setPause(true), REPLAY.state.pause)),   // en la repetición: la pausa y foto de ese instante
-  isReplay: isRP, wheels, post, studio,
+  isReplay: isRP, wheels, post, studio, studioAim, hd: photoHD, present,
   stepTime: () => { resetFilt(); stepSkyTime(1 / 16); },
   timeLabel: skyTimeLabel,
 });

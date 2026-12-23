@@ -1,22 +1,23 @@
 // Drift Flip · Modo foto (F: cámara libre + captura PNG nítida) y modo volar de depuración (N).
-export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH, AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop, canOpen, isReplay, wheels, post, studio, stepTime, timeLabel, album, scan, hunt, place }) {
+export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH, AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop, canOpen, isReplay, wheels, post, studio, studioAim, hd, present, stepTime, timeLabel, album, scan, hunt, place }) {
   // album: src/album.js · scan({ frame, fish }): qué cazable sale (src/caza.js) · hunt: la lista · place(): dónde estás
   let PH = null, FLY = null, aimT = 0, last = null, svT = 0;
   const hitEl = phEl.querySelector('.hit'), svEl = phEl.querySelector('.sv'), NAME = Object.fromEntries(hunt.map(c => [c.id, c.name]));
   // extras de la foto: ángulos rápidos, estudio (fondo liso y suelo que refleja), desenfoque y ojo de pez
-  const FX = { ang: -1, std: 0, dof: 0, fish: 0, vert: 0, fov0: 62, steer: [] };   // vert: foto vertical 9:16 (recorte central, para móvil)
+  const FX = { ang: -1, std: 0, dof: 0, fish: 0, hd: 0, vert: 0, fov0: 62, steer: [] };   // vert: foto vertical 9:16 (recorte central, para móvil) · hd: sin el píxel gordo
   const ANG = [['3/4 FRONTAL', .62, .16], ['PERFIL', Math.PI / 2, .06], ['TRASERA', Math.PI - .55, .2], ['CENITAL', Math.PI, 1.45]];
   const STD = ['NO', 'BLANCO', 'NEGRO', 'ROJO', 'AZUL', 'MENTA'], DOF = [['NO', 0], ['SUAVE', 3.5], ['FUERTE', 7]];
   const btn = a => phEl.querySelector(`[data-a=${a}]`);
   function fxSync() {
     btn('ang').textContent = 'ÁNGULO · ' + (FX.ang < 0 ? 'LIBRE' : ANG[FX.ang][0]);
-    if (btn('time') && timeLabel) btn('time').textContent = 'HORA · ' + timeLabel();
+    if (btn('time') && timeLabel) btn('time').textContent = 'HORA · ' + timeLabel(); if (btn('time')) btn('time').disabled = FX.std > 0;   // el estudio tiene su propia luz
     btn('std').textContent = 'ESTUDIO · ' + STD[FX.std]; btn('std').classList.toggle('on', FX.std > 0);
     btn('dof').textContent = 'DESENFOQUE · ' + DOF[FX.dof][0]; btn('dof').classList.toggle('on', FX.dof > 0);
     btn('fish').textContent = 'OJO DE PEZ · ' + (FX.fish ? 'SÍ' : 'NO'); btn('fish').classList.toggle('on', !!FX.fish);
+    btn('hd').textContent = 'CALIDAD · ' + (FX.hd ? 'HD' : 'PÍXEL'); btn('hd').classList.toggle('on', !!FX.hd);
     btn('fmt').textContent = 'FORMATO · ' + (FX.vert ? 'VERTICAL' : 'HORIZONTAL'); btn('fmt').classList.toggle('on', !!FX.vert); phEl.classList.toggle('vert', !!FX.vert);
-    post.uniforms.uDof.value = DOF[FX.dof][1];
-    camera.fov = FX.fish ? 118 : FX.fov0; camera.updateProjectionMatrix();
+    post.uniforms.uDof.value = DOF[FX.dof][1] * (FX.hd ? 1.25 : 1);
+    camera.fov = FX.fish ? 118 : FX.fov0; camera.updateProjectionMatrix(); hd(FX.hd, FX.fish);
   }
   function setAng(i) {   // relativo al coche: el giro lo hace photoCam poco a poco
     FX.ang = i; const [, a, p] = ANG[i]; let y = car.rotation.y + a; y = PH.yaw + Math.atan2(Math.sin(y - PH.yaw), Math.cos(y - PH.yaw));
@@ -25,10 +26,11 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
   function fxAct(a) {
     if (!PH) return;
     if (a === 'ang') setAng((FX.ang + 1) % ANG.length);
-    else if (a === 'time') { stepTime?.(); fxSync(); AU.sfx('ui', 'click'); }
+    else if (a === 'time') { if (FX.std) return; stepTime?.(); fxSync(); AU.sfx('ui', 'click'); }
     else if (a === 'std') { FX.std = (FX.std + 1) % STD.length; studio(FX.std - 1); fxSync(); AU.sfx('ui', 'click'); }
     else if (a === 'fmt') { FX.vert = FX.vert ? 0 : 1; fxSync(); AU.sfx('ui', 'click'); }
     else if (a === 'dof') { FX.dof = (FX.dof + 1) % DOF.length; fxSync(); AU.sfx('ui', 'click'); }
+    else if (a === 'hd') { FX.hd = FX.hd ? 0 : 1; fxSync(); AU.sfx('ui', 'click'); }
     else if (a === 'fish') { FX.fish = FX.fish ? 0 : 1; PH.to = { yaw: PH.yaw, pitch: PH.pitch, dist: clamp(PH.dist * (FX.fish ? .5 : 2), 2.5, 40) }; fxSync(); AU.sfx('ui', 'click'); }   // ojo de pez: cámara pegada, como en los vídeos de skate
   }
 
@@ -43,7 +45,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
       fxSync(); if (FX.std) studio(FX.std - 1);
     } else {
       PH = null; for (const [w, r] of FX.steer) w.piv.rotation.y = r;
-      studio(-1); post.uniforms.uDof.value = 0; camera.fov = FX.fov0; camera.updateProjectionMatrix();
+      studio(-1); hd(0); post.uniforms.uDof.value = 0; camera.fov = FX.fov0; camera.updateProjectionMatrix();
     }
     if (!isReplay()) resetFilt();
     setLook(PH || isReplay() ? filtLook() : homeLook());
@@ -67,7 +69,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     const t = car.position, cp = Math.cos(PH.pitch), cx = t.x + Math.sin(PH.yaw) * cp * PH.dist, cz = t.z + Math.cos(PH.yaw) * cp * PH.dist;
     camera.position.set(cx, Math.max(groundH(cx, cz, t.y + 1) + .3, t.y + .8 + Math.sin(PH.pitch) * PH.dist), cz);
     camera.lookAt(t.x, t.y + .8, t.z);
-    sky.position.copy(camera.position);
+    sky.position.copy(camera.position); if (FX.std) studioAim(PH.yaw);
     if ((aimT -= dt) <= 0) { aimT = .25; aim(); }
     if (FX.dof) post.uniforms.uFocus.value = 1 / Math.max(1, camera.position.distanceTo(t) - .3);   // enfoca el coche
   }
@@ -88,10 +90,12 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
 
   function savePhoto() {
     const hits = framed(), id = Date.now(), at = place();   // lo que sale, en el mismo instante del disparo
+    if (FX.hd) { hd(2, FX.fish); present(); }   // HD: se dibuja otra vez, más grande, solo para la foto
     const H = canvas.height, W = FX.vert ? Math.min(canvas.width, Math.round(H * 9 / 16)) : canvas.width, sx = (canvas.width - W) >> 1;   // vertical: el recorte 9:16 del centro (lo que marca el visor)
-    const k = Math.max(1, Math.ceil((FX.vert ? 1920 : 1080) / H)), c = document.createElement('canvas');
-    c.width = W * k; c.height = H * k;
-    const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(canvas, sx, 0, W, H, 0, 0, c.width, c.height);
+    const tall = W < H, s = FX.hd ? Math.min(1, (tall ? 1920 : 1440) / H) : Math.max(1, Math.ceil((FX.vert ? 1920 : 1080) / H)), c = document.createElement('canvas');
+    c.width = Math.round(W * s); c.height = Math.round(H * s); const k = FX.hd ? c.height / 720 : s;   // k: tamaño de la firma
+    const x = c.getContext('2d'); x.imageSmoothingEnabled = !!FX.hd; x.imageSmoothingQuality = 'high'; x.drawImage(canvas, sx, 0, W, H, 0, 0, c.width, c.height);
+    if (FX.hd) { hd(1, FX.fish); present(); }
     x.font = 16 * k + "px 'Dela Gothic One', sans-serif"; x.textAlign = 'right';
     x.fillStyle = '#0f0f1b'; x.fillText('DRIFT FLIP', c.width - 12 * k, c.height - 10 * k);
     x.fillStyle = '#d83a4a'; x.fillText('DRIFT FLIP', c.width - 12 * k, c.height - 12 * k);
@@ -167,6 +171,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     else if (PH && e.code === 'KeyH') fxAct('time');
     else if (PH && e.code === 'KeyB') fxAct('dof');
     else if (PH && e.code === 'KeyO') fxAct('fish');
+    else if (PH && e.code === 'KeyC') fxAct('hd');
     else if (PH && e.code === 'KeyV') fxAct('fmt');
     else if (e.code === 'KeyN') toggleFly();
     else if (FLY && e.code === 'Escape' && !document.pointerLockElement) toggleFly(false);
