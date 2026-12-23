@@ -1,10 +1,14 @@
 // Drift Flip · Modo foto (F: cámara libre + captura PNG nítida) y modo volar de depuración (N).
-export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH, AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop, canOpen, isReplay, wheels, post, studio, studioAim, hd, present, stepTime, timeLabel, album, scan, hunt, place }) {
+import { FRAMES, drawFrame, frameFont } from './photo-frames.js';
+
+export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH, AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop, canOpen, isReplay, wheels, post, studio, studioAim, hd, present, stepTime, timeLabel, album, scan, hunt, place, info, lights, carFx }) {
   // album: src/album.js · scan({ frame, fish }): qué cazable sale (src/caza.js) · hunt: la lista · place(): dónde estás
   let PH = null, FLY = null, aimT = 0, last = null, svT = 0;
-  const hitEl = phEl.querySelector('.hit'), svEl = phEl.querySelector('.sv'), NAME = Object.fromEntries(hunt.map(c => [c.id, c.name]));
+  const hitEl = phEl.querySelector('.hit'), svEl = phEl.querySelector('.sv'), frEl = phEl.querySelector('.phfr'), foEl = phEl.querySelector('.phfo'), NAME = Object.fromEntries(hunt.map(c => [c.id, c.name]));
   // extras de la foto: ángulos rápidos, estudio (fondo liso y suelo que refleja), desenfoque y ojo de pez
-  const FX = { ang: -1, std: 0, dof: 0, fish: 0, hd: 0, vert: 0, fov0: 62, steer: [] };   // vert: foto vertical 9:16 (recorte central, para móvil) · hd: sin el píxel gordo
+  const FX = { ang: -1, std: 0, dof: 0, fish: 0, hd: 0, vert: 0, mot: 0, light: 0, frame: 0, grid: 0, foc: null, fov0: 62, steer: [] };   // vert: foto vertical 9:16 (recorte central, para móvil) · hd: sin el píxel gordo · foc: punto tocado para enfocar (0-1)
+  const FISH = [['NO', 0, 1], ['SUAVE', 92, .7], ['MEDIO', 118, .5], ['EXTREMO', 140, .36]];   // campo de visión y cuánto se arrima la cámara, como en los vídeos de skate
+  const MOT = [['NO', 0], ['SUAVE', .7], ['FUERTE', 2]], LIGHT = ['AUTO', 'SÍ', 'FRENANDO', 'NO'];   // barrido: metros que corre el mundo mientras se abre el obturador
   const ANG = [['3/4 FRONTAL', .62, .16], ['PERFIL', Math.PI / 2, .06], ['TRASERA', Math.PI - .55, .2], ['CENITAL', Math.PI, 1.45]];
   const STD = ['NO', 'BLANCO', 'NEGRO', 'ROJO', 'AZUL', 'MENTA'], DOF = [['NO', 0], ['SUAVE', 3.5], ['FUERTE', 7]];
   const btn = a => phEl.querySelector(`[data-a=${a}]`);
@@ -13,11 +17,26 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     if (btn('time') && timeLabel) btn('time').textContent = 'HORA · ' + timeLabel(); if (btn('time')) btn('time').disabled = FX.std > 0;   // el estudio tiene su propia luz
     btn('std').textContent = 'ESTUDIO · ' + STD[FX.std]; btn('std').classList.toggle('on', FX.std > 0);
     btn('dof').textContent = 'DESENFOQUE · ' + DOF[FX.dof][0]; btn('dof').classList.toggle('on', FX.dof > 0);
-    btn('fish').textContent = 'OJO DE PEZ · ' + (FX.fish ? 'SÍ' : 'NO'); btn('fish').classList.toggle('on', !!FX.fish);
+    btn('fish').textContent = 'OJO DE PEZ · ' + FISH[FX.fish][0]; btn('fish').classList.toggle('on', !!FX.fish);
+    btn('mot').textContent = 'BARRIDO · ' + MOT[FX.mot][0]; btn('mot').classList.toggle('on', FX.mot > 0);
+    btn('light').textContent = 'LUCES · ' + LIGHT[FX.light]; btn('light').classList.toggle('on', FX.light > 0);
+    btn('frame').textContent = 'MARCO · ' + FRAMES[FX.frame]; btn('frame').classList.toggle('on', FX.frame > 0);
+    btn('grid').textContent = 'GUÍAS · ' + (FX.grid ? 'SÍ' : 'NO'); btn('grid').classList.toggle('on', !!FX.grid); phEl.classList.toggle('grid', !!FX.grid);
     btn('hd').textContent = 'CALIDAD · ' + (FX.hd ? 'HD' : 'PÍXEL'); btn('hd').classList.toggle('on', !!FX.hd);
     btn('fmt').textContent = 'FORMATO · ' + (FX.vert ? 'VERTICAL' : 'HORIZONTAL'); btn('fmt').classList.toggle('on', !!FX.vert); phEl.classList.toggle('vert', !!FX.vert);
     post.uniforms.uDof.value = DOF[FX.dof][1] * (FX.hd ? 1.25 : 1);
-    camera.fov = FX.fish ? 118 : FX.fov0; camera.updateProjectionMatrix(); hd(FX.hd, FX.fish);
+    camera.fov = FISH[FX.fish][1] || FX.fov0; camera.updateProjectionMatrix(); hd(FX.hd, FX.fish); carFx(MOT[FX.mot][1]); lights(FX.light); preview();
+    post.uniforms.uFocP.value.set(...(FX.foc || [-1, -1]));
+  }
+  function preview() {   // el marco, en el visor, sobre lo que se va a guardar
+    frEl.hidden = !FX.frame; if (!FX.frame) return; const W = innerWidth, H = innerHeight, w = FX.vert ? Math.min(W, H * 9 / 16) : W, r = Math.min(2, devicePixelRatio);
+    frEl.width = Math.round(w * r); frEl.height = Math.round(H * r); frEl.style.width = w + 'px'; const draw = () => { const x = frEl.getContext('2d'); x.clearRect(0, 0, frEl.width, frEl.height); drawFrame(x, frEl.width, frEl.height, FX.frame, info()); }; draw(); frameFont()?.then(() => { if (PH && FX.frame) draw(); });
+  }
+  const center = () => { PH.px = PH.py = PH.roll = 0; FX.foc = null; fxSync(); AU.sfx('ui', 'click'); };
+  const bare = on => { phEl.classList.toggle('bare', on); };
+  function focusAt(cx, cy) {   // tocar para enfocar; en el coche, todo él nítido
+    FX.foc = [cx / innerWidth, 1 - cy / innerHeight]; if (!FX.dof) FX.dof = 1; fxSync(); AU.sfx('ui', 'click');
+    foEl.style.left = cx + 'px'; foEl.style.top = cy + 'px'; foEl.classList.remove('go'); void foEl.offsetWidth; foEl.classList.add('go');
   }
   function setAng(i) {   // relativo al coche: el giro lo hace photoCam poco a poco
     FX.ang = i; const [, a, p] = ANG[i]; let y = car.rotation.y + a; y = PH.yaw + Math.atan2(Math.sin(y - PH.yaw), Math.cos(y - PH.yaw));
@@ -31,21 +50,28 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     else if (a === 'fmt') { FX.vert = FX.vert ? 0 : 1; fxSync(); AU.sfx('ui', 'click'); }
     else if (a === 'dof') { FX.dof = (FX.dof + 1) % DOF.length; fxSync(); AU.sfx('ui', 'click'); }
     else if (a === 'hd') { FX.hd = FX.hd ? 0 : 1; fxSync(); AU.sfx('ui', 'click'); }
-    else if (a === 'fish') { FX.fish = FX.fish ? 0 : 1; PH.to = { yaw: PH.yaw, pitch: PH.pitch, dist: clamp(PH.dist * (FX.fish ? .5 : 2), 2.5, 40) }; fxSync(); AU.sfx('ui', 'click'); }   // ojo de pez: cámara pegada, como en los vídeos de skate
+    else if (a === 'mot') { FX.mot = (FX.mot + 1) % MOT.length; fxSync(); AU.sfx('ui', 'click'); }
+    else if (a === 'light') { FX.light = (FX.light + 1) % LIGHT.length; fxSync(); AU.sfx('ui', 'click'); }
+    else if (a === 'frame') { FX.frame = (FX.frame + 1) % FRAMES.length; fxSync(); AU.sfx('ui', 'click'); }
+    else if (a === 'grid') { FX.grid = FX.grid ? 0 : 1; fxSync(); AU.sfx('ui', 'click'); }
+    else if (a === 'mid') center();
+    else if (a === 'hide') { bare(!phEl.classList.contains('bare')); AU.sfx('ui', 'click'); }
+    else if (a === 'fish') { const k = FISH[FX.fish][2]; FX.fish = (FX.fish + 1) % FISH.length; PH.to = { yaw: PH.yaw, pitch: PH.pitch, dist: clamp(PH.dist * FISH[FX.fish][2] / k, 2.5, 40) }; fxSync(); AU.sfx('ui', 'click'); }
   }
 
   function togglePhoto(on = !PH) {
     if (on) {
       if (!canOpen() || FLY) return;
       const dx = camera.position.x - car.position.x, dz = camera.position.z - car.position.z;
-      PH = { yaw: Math.atan2(dx, dz), pitch: .22, dist: clamp(Math.hypot(dx, dz), 4, 30), ptr: new Map(), pd: 0, snap: false, to: null };
+      PH = { yaw: Math.atan2(dx, dz), pitch: .22, dist: clamp(Math.hypot(dx, dz), 4, 30), ptr: new Map(), pd: 0, snap: false, to: null, px: 0, py: 0, roll: 0 }; FX.foc = null; bare(false);
+      if (document.body.classList.contains('touch')) phEl.querySelector('.ht').textContent = 'MODO FOTO · UN DEDO: GIRA · DOS DEDOS: ZOOM, ENCUADRE E INCLINACIÓN · TOCA: ENFOCA';
       FX.fov0 = camera.fov; FX.ang = -1;
       FX.steer = wheels.filter(w => w.front).map(w => [w, w.piv.rotation.y]);   // ruedas delanteras giradas: pose de catálogo
       for (const [w, r] of FX.steer) if (Math.abs(r) < .05) w.piv.rotation.y = .3;
       fxSync(); if (FX.std) studio(FX.std - 1);
     } else {
       PH = null; for (const [w, r] of FX.steer) w.piv.rotation.y = r;
-      studio(-1); hd(0); post.uniforms.uDof.value = 0; camera.fov = FX.fov0; camera.updateProjectionMatrix();
+      studio(-1); hd(0); lights(0); carFx(0); post.uniforms.uDof.value = 0; camera.fov = FX.fov0; camera.updateProjectionMatrix();
     }
     if (!isReplay()) resetFilt();
     setLook(PH || isReplay() ? filtLook() : homeLook());
@@ -69,22 +95,27 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     const t = car.position, cp = Math.cos(PH.pitch), cx = t.x + Math.sin(PH.yaw) * cp * PH.dist, cz = t.z + Math.cos(PH.yaw) * cp * PH.dist;
     camera.position.set(cx, Math.max(groundH(cx, cz, t.y + 1) + .3, t.y + .8 + Math.sin(PH.pitch) * PH.dist), cz);
     camera.lookAt(t.x, t.y + .8, t.z);
+    const m = dt * .5 * PH.dist, lim = PH.dist * .8;   // encuadre: la cámara se corre de lado sin girar, así el coche sale del centro
+    if (K.KeyJ) PH.px += m; if (K.KeyL) PH.px -= m; if (K.KeyI) PH.py -= m; if (K.KeyK) PH.py += m; if (K.KeyZ) PH.roll += dt * .6; if (K.KeyX) PH.roll -= dt * .6;
+    PH.px = clamp(PH.px, -lim, lim); PH.py = clamp(PH.py, -lim, lim); PH.roll = clamp(PH.roll, -.8, .8);
+    if (PH.px || PH.py) { camera.translateX(PH.px); camera.translateY(PH.py); const p = camera.position; p.y = Math.max(p.y, groundH(p.x, p.z, t.y + 1) + .3); }
+    if (PH.roll) camera.rotateZ(PH.roll);
     sky.position.copy(camera.position); if (FX.std) studioAim(PH.yaw);
     if ((aimT -= dt) <= 0) { aimT = .25; aim(); }
     if (FX.dof) post.uniforms.uFocus.value = 1 / Math.max(1, camera.position.distanceTo(t) - .3);   // enfoca el coche
   }
 
   // lo cazable que sale ahora en el encuadre (en el estudio no hay mundo)
-  const framed = () => FX.std ? [] : scan({ frame: FX.vert ? Math.min(1, canvas.height * 9 / 16 / canvas.width) : 1, fish: FX.fish });
+  const framed = () => FX.std ? [] : scan({ frame: FX.vert ? Math.min(1, canvas.height * 9 / 16 / canvas.width) : 1, fish: +!!FX.fish });
   function aim() {   // en el visor: lo que tienes a tiro y aún no has cazado
     const L = framed().filter(h => !album.hunted.has(h.id)); hitEl.hidden = !L.length; if (L.length) { const s = 'A TIRO · ' + L.map(h => NAME[h.id]).join(' · '); if (hitEl.dataset.s !== s) hitEl.textContent = hitEl.dataset.s = s; }
   }
   function saved(cv, fresh) {   // aviso con la foto recién hecha: al álbum, y a mano para descargarla
-    svEl.hidden = false; svEl.classList.toggle('hunt', fresh.length > 0); void svEl.offsetWidth;
+    shareBtn(); svEl.hidden = false; svEl.classList.toggle('hunt', fresh.length > 0); void svEl.offsetWidth;
     const m = svEl.querySelector('canvas'); m.height = 90; m.width = Math.round(90 * cv.width / cv.height); m.getContext('2d').drawImage(cv, 0, 0, m.width, m.height);
     svEl.querySelector('b').textContent = fresh.length ? '¡CAZADA! ' + fresh.map(h => NAME[h]).join(' · ') : 'GUARDADA EN EL ÁLBUM';
     svEl.querySelector('small').textContent = 'LA CAZA ' + album.hunted.size + '/' + hunt.length;
-    clearTimeout(svT); svT = setTimeout(() => { svEl.hidden = true; }, fresh.length ? 6500 : 4500);
+    clearTimeout(svT); svT = setTimeout(() => { svEl.hidden = true; }, fresh.length ? 8500 : 7000);
     if (fresh.length) { AU.sfx('ui', 'open'); hitEl.hidden = true; }
   }
 
@@ -96,15 +127,27 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     c.width = Math.round(W * s); c.height = Math.round(H * s); const k = FX.hd ? c.height / 720 : s;   // k: tamaño de la firma
     const x = c.getContext('2d'); x.imageSmoothingEnabled = !!FX.hd; x.imageSmoothingQuality = 'high'; x.drawImage(canvas, sx, 0, W, H, 0, 0, c.width, c.height);
     if (FX.hd) { hd(1, FX.fish); present(); }
+    if (FX.frame) drawFrame(x, c.width, c.height, FX.frame, info());   // el marco ya lleva el nombre del juego
+    else {
     x.font = 16 * k + "px 'Dela Gothic One', sans-serif"; x.textAlign = 'right';
     x.fillStyle = '#0f0f1b'; x.fillText('DRIFT FLIP', c.width - 12 * k, c.height - 10 * k);
     x.fillStyle = '#d83a4a'; x.fillText('DRIFT FLIP', c.width - 12 * k, c.height - 12 * k);
+    }
     phEl.classList.remove('fl'); void phEl.offsetWidth; phEl.classList.add('fl'); AU.sfx('ui', 'save');
     c.toBlob(async b => {
       if (!b) return; const f = album.file(b, id);
       try { const fresh = await album.add(c, b, { place: at, hits }); last = f; if (PH) saved(c, fresh); }
       catch (e) { album.send(f); pop('NO CABE EN EL ÁLBUM: DESCARGADA', '#fff'); }   // sin sitio o en privado: como siempre, al ordenador
     }, 'image/png');
+  }
+
+  // en el móvil, DESCARGAR ya abre la hoja de compartir; en el ordenador, compartir si el navegador sabe y, si no, copiar la imagen
+  const canSend = f => !!navigator.canShare?.({ files: [f] }), canCopy = !!(navigator.clipboard?.write && window.ClipboardItem);
+  function shareBtn() { const touch = document.body.classList.contains('touch') && canSend(last), s = btn('share'); s.hidden = touch || !(canSend(last) || canCopy); s.textContent = canSend(last) ? 'COMPARTIR' : 'COPIAR'; btn('dl').textContent = touch ? 'COMPARTIR' : 'DESCARGAR'; }
+  async function share(b) {
+    if (!last) return; clearTimeout(svT); svT = setTimeout(() => { svEl.hidden = true; }, 9000);
+    try { if (canSend(last)) await navigator.share({ files: [last] }); else { await navigator.clipboard.write([new ClipboardItem({ 'image/png': last })]); b.textContent = 'COPIADA'; } }
+    catch (e) { if (e.name !== 'AbortError') album.send(last); }   // si no se puede, al menos se descarga
   }
 
   function toggleFly(on = !FLY) {
@@ -142,15 +185,21 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
   }
 
   canvas.style.touchAction = 'none';
-  canvas.addEventListener('pointerdown', e => { if (!PH) return; PH.to = null; PH.ptr.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); PH.pd = 0; });
+  canvas.addEventListener('pointerdown', e => { if (!PH) return; PH.to = null; PH.ptr.set(e.pointerId, [e.clientX, e.clientY]); PH.pan = e.button === 2 || e.shiftKey; PH.tap = PH.ptr.size === 1 && !e.button && !PH.pan ? [e.clientX, e.clientY, performance.now()] : null; canvas.setPointerCapture(e.pointerId); PH.pd = 0; });
   canvas.addEventListener('pointermove', e => {
     if (!PH || !PH.ptr.has(e.pointerId)) return;
     const [px, py] = PH.ptr.get(e.pointerId); PH.ptr.set(e.pointerId, [e.clientX, e.clientY]);
+    if (PH.tap && Math.hypot(e.clientX - PH.tap[0], e.clientY - PH.tap[1]) > 7) PH.tap = null;
+    const mm = Math.tan(camera.fov * Math.PI / 360) * 2 * PH.dist / innerHeight;   // metros por píxel a la altura del coche
+    if (PH.ptr.size === 1 && PH.pan) { PH.px -= (e.clientX - px) * mm; PH.py += (e.clientY - py) * mm; return; }
     if (PH.ptr.size === 1) { PH.yaw -= (e.clientX - px) * .008; PH.pitch = clamp(PH.pitch + (e.clientY - py) * .006, -.3, 1.45); return; }
-    const [a, b] = [...PH.ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-    if (PH.pd) PH.dist = clamp(PH.dist * PH.pd / d, 2.5, 40);
-    PH.pd = d;
+    const [a, b] = [...PH.ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), an = Math.atan2(b[1] - a[1], b[0] - a[0]);   // dos dedos: pellizcar acerca, arrastrar encuadra y girarlos inclina
+    if (PH.pd) { PH.dist = clamp(PH.dist * PH.pd / d, 2.5, 40); PH.roll += Math.atan2(Math.sin(an - PH.an), Math.cos(an - PH.an)); PH.px -= (e.clientX - px) * mm / 2; PH.py += (e.clientY - py) * mm / 2; }
+    PH.pd = d; PH.an = an;
   });
+  canvas.addEventListener('contextmenu', e => { if (PH) e.preventDefault(); });
+  canvas.addEventListener('pointerup', e => { const p = PH?.tap; if (!p || performance.now() - p[2] > 350) return; PH.tap = null; if (phEl.classList.contains('bare')) bare(false); else focusAt(e.clientX, e.clientY); });
+  addEventListener('resize', () => { if (PH) preview(); });
   for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, e => { if (PH) { PH.ptr.delete(e.pointerId); PH.pd = 0; } });
   canvas.addEventListener('wheel', e => {
     if (PH) PH.dist = clamp(PH.dist * (1 + Math.sign(e.deltaY) * .1), 2.5, 40);
@@ -158,8 +207,9 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
   }, { passive: true });
   canvas.addEventListener('click', () => { if (FLY && !document.pointerLockElement) canvas.requestPointerLock?.(); });
   addEventListener('mousemove', e => { if (!FLY || document.pointerLockElement !== canvas) return; FLY.yaw -= e.movementX * .0025; FLY.pitch = clamp(FLY.pitch - e.movementY * .0025, -1.55, 1.55); });
-  phEl.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a; if (a === 'snap') PH.snap = true; else if (a === 'dl') { if (last) album.send(last); } else if (a === 'filt') nextFilt(); else if (a === 'x') togglePhoto(false); else fxAct(a); });
+  phEl.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a; if (a === 'snap') PH.snap = true; else if (a === 'dl') { if (last) album.send(last); } else if (a === 'share') share(b); else if (a === 'filt') nextFilt(); else if (a === 'x') togglePhoto(false); else fxAct(a); });
   rpfEl?.addEventListener('click', e => { e.stopPropagation(); if (isReplay()) nextFilt(); });
+  const KEYS = { KeyM: 'mot', KeyP: 'light', KeyY: 'grid', KeyU: 'hide', KeyR: 'mid', Digit5: 'frame' };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
     if (PH && e.code === 'KeyT') nextFilt();
@@ -173,6 +223,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     else if (PH && e.code === 'KeyO') fxAct('fish');
     else if (PH && e.code === 'KeyC') fxAct('hd');
     else if (PH && e.code === 'KeyV') fxAct('fmt');
+    else if (PH && KEYS[e.code]) fxAct(KEYS[e.code]);
     else if (e.code === 'KeyN') toggleFly();
     else if (FLY && e.code === 'Escape' && !document.pointerLockElement) toggleFly(false);
   });

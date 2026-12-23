@@ -102,7 +102,7 @@ export function createPad(D) {
     map: () => k(A, 'ELEGIR') + k(LB, '') + k(RB, 'SECCIÓN') + k(B, 'VOLVER'),
     garage: () => k('✚', 'PIEZA') + k(LB, '') + k(RB, 'ZONA') + k('RS', 'BOTONES') + k(A, 'PULSAR') + k(Y, 'DESHACER') + k(B, 'SALIR'),
     sel: () => k('◀ ▶', 'ELEGIR') + k(A, 'JUGAR') + k(B, 'VOLVER') + k(MENU, 'AJUSTES'), start: () => k(A, 'JUGAR'),
-    photo: () => k(A, 'GUARDAR') + k('LS RS', 'CÁMARA') + k(RT, 'ZOOM') + k(X, 'FILTRO') + k(LB, 'HORA') + k(RB, 'DESENFOQUE') + k(Y, 'ESTUDIO') + k(VIEW, 'CALIDAD') + k(B, 'SALIR'),
+    photo: () => k(A, 'GUARDAR') + k('LS RS', 'CÁMARA') + k(RT, 'ZOOM') + k(X, 'FILTRO') + k(LB, 'HORA') + k(RB, 'DESENFOQUE') + k(Y, 'ESTUDIO') + k(VIEW, 'CALIDAD') + k(MENU, 'BARRIDO') + k(B, 'SALIR'),
     replay: () => k(A, 'PAUSA') + k('◀ ▶', 'FOTOGRAMA') + k(X, 'FILTRO') + k(B, 'SALIR'),
     drive: () => tips > 0 ? k(RT, 'ACELERAR') + k(A, 'DERRAPE') + k('RS', 'SALTO Y TRUCOS') + k(VIEW, 'MENÚ') : '',
   };
@@ -151,9 +151,9 @@ export function createPad(D) {
     sel(dt) { const d = dir(dt); if (d) tap(ARR[d]); if (hit(A)) tap('Enter'); if (hit(B)) tap('Escape'); if (hit(MENU)) tap('KeyC'); if (hit(VIEW)) tap('Tab'); },
     start() { if (hit(A)) tap('Space'); },
     photo(dt) {
-      const [x, , , y] = gp.axes; want({ KeyA: x < -.35, KeyD: x > .35, KeyW: gp.buttons[RT].value > TRIG, KeyS: gp.buttons[LT].value > TRIG, KeyQ: y < -.35, KeyE: y > .35 });
+      const [x, , , y] = gp.axes; want({ KeyA: x < -.35, KeyD: x > .35, KeyW: gp.buttons[RT].value > TRIG, KeyS: gp.buttons[LT].value > TRIG, KeyQ: y < -.35, KeyE: y > .35, KeyI: gp.axes[1] < -.4, KeyK: gp.axes[1] > .4, KeyJ: gp.axes[2] < -.4, KeyL: gp.axes[2] > .4, KeyZ: down(10), KeyX: down(11) });
       if (hit(LEFT) || hit(RIGHT)) { ang = (ang + (hit(LEFT) ? 3 : 1)) % 4; tap('Digit' + (ang + 1)); }
-      for (const [b, c] of [[A, 'Enter'], [B, 'Escape'], [X, 'KeyT'], [Y, 'KeyG'], [LB, 'KeyH'], [RB, 'KeyB'], [UP, 'KeyO'], [DOWN, 'KeyV'], [VIEW, 'KeyC']]) if (hit(b)) { tap(c); break; }
+      for (const [b, c] of [[A, 'Enter'], [B, 'Escape'], [X, 'KeyT'], [Y, 'KeyG'], [LB, 'KeyH'], [RB, 'KeyB'], [UP, 'KeyO'], [DOWN, 'KeyV'], [VIEW, 'KeyC'], [MENU, 'KeyM']]) if (hit(b)) { tap(c); break; }
     },
     replay(dt) { const d = dir(dt); if (d === 'l' || d === 'r') tap(ARR[d]); if (hit(A)) tap('Space'); else if (hit(X)) tap('KeyT'); else if (hit(B)) tap('KeyL'); else if (hit(UP)) tap('KeyF'); },
   };

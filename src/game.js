@@ -9,7 +9,7 @@ import { floorMat, skinAll, FLOOR } from './floor.js';
 import { createComboCity } from './combo-city.js';
 import { makeStego } from './beasts.js';
 import { seaMat, seaLife, setShore, shoreTex } from './sea.js';
-import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, accentOf, bodySet, CLASES, CLS_TAG } from './car.js';
+import { makeCar, makeGarage, carSetup, smokeColor, sparkColor, flamePal, accentOf, bodySet, CLASES, FACTORY, CLS_TAG } from './car.js';
 import { makeAudio } from './audio.js';
 import { createAcoustics } from './acoustics.js';
 import { buildRace, makeRivals, medalTimes, HW as RHW } from './race.js';
@@ -667,12 +667,13 @@ let TAIL_REST = 0x9a1a28; const TAIL_BRK = 0xff3040;   // piloto trasero en repo
 // halos (faros, pilotos, freno y marcha atrás) y haz de los faros en el suelo de noche
 const beam = new THREE.Mesh(new THREE.PlaneGeometry(9, 16).rotateX(-Math.PI / 2).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: beamTex, color: 0xffe6b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
 beam.position.z = 10; beam.visible = false; car.add(beam);
+let PHL = 0; const headOf = c => PHL ? PHL === 3 ? 0 : 2.5 : c.head[1];   // luces a mano en el modo foto: 0 las de la hora, 1 encendidas, 2 y frenando, 3 apagadas
 let tailArg = [false];   // lo último que se pidió: en pausa (modo foto) se repite al cambiar la luz
 const tailSet = (brk, rev = false, gy = null) => {
-  tailArg = [brk, rev, gy];
+  tailArg = [brk, rev, gy]; brk ||= PHL === 2;
   tailM.color.setHex(brk ? TAIL_BRK : TAIL_REST);
   const H = CAR.halo; if (!H) return;
-  const n = LIGHT_C ? clamp(LIGHT_C.head[1] / 1.5, 0, 1) : 0;
+  const n = LIGHT_C ? clamp(headOf(LIGHT_C) / 1.5, 0, 1) : 0;
   for (const sp of H.h) { sp.material.opacity = .1 + .65 * n; sp.material.color.setHex(0xfff0c8).multiply(_tint); }
   for (const sp of H.t) { sp.material.opacity = brk ? .9 : .06 + .4 * n; sp.scale.setScalar(sp.userData.s * (brk ? 1.3 : 1)); }
   for (const sp of H.r) sp.material.opacity = rev ? .85 : 0;
@@ -734,7 +735,7 @@ envTick = () => {
 };
 const _wSky = new THREE.Color(), _wSun = new THREE.Color(), _wNight = new THREE.Color(), _wFog = new THREE.Color(), _wCity = new THREE.Color();
 const applyLights = c => {
-  const h = c.head[1]; LIGHT_C = c; POP_ON = h > 0; _tint.setHex(CAR.headTint);   // faros escamoteables: arriba cuando lucen
+  const h = headOf(c); LIGHT_C = c; POP_ON = h > 0; _tint.setHex(CAR.headTint);   // faros escamoteables: arriba cuando lucen
   headL.color.setHex(c.head[0]).multiply(_tint); headL.intensity = h;
   headM.color.setHex(h >= 1.5 ? 0xffeca0 : h > 0 ? 0xfff2b8 : 0xd4d0c2).multiply(_tint);   // de día los faros se ven apagados (crema mate); de noche lucen y brillan
   TAIL_REST = h > 0 ? 0xc81e30 : 0x9a1a28; if (tailM.color.getHex() !== TAIL_BRK) tailM.color.setHex(TAIL_REST);
@@ -742,7 +743,7 @@ const applyLights = c => {
   CITY.M.lamp.color.setScalar(.72 + .28 * c.lamp);   // bombilla apagada = amarillo mate
   poolM.opacity = .42 * c.lamp; pools.visible = c.lamp > 0; if (pools.visible) poolSync();
   const night = c.night != null ? clamp(c.night, 0, 1) : (c.win ? 1 : 0);
-  const nightAmt = clamp(Math.max(night, c.lamp || 0, h / 2), 0, 1);
+  const nightAmt = clamp(Math.max(night, c.lamp || 0, c.head[1] / 2), 0, 1);
   const lit = Math.max(night * (1 - (c.dark || 0)), c.neon || 0);   // pantallas y ventanas: de noche o con combo; el apagón las corta
   TRAFFIC.setNight(nightAmt);
   if (CITYFX) CITYFX.setNight(nightAmt, lit);
@@ -819,8 +820,9 @@ function carFx(dt) {
   else if (c.neonModo === 'derrape') k = S.drifting ? 1 + .25 * Math.sin(t * 9) : .3;
   else if (c.neonModo === 'freno') { if (FXC.brk) _nc.setHex(0xff2030); else k = .8; }
   else if (c.neonModo === 'dos') _nc.lerp(_nc2.setHex(accentOf(c)), .5 + .5 * Math.sin(t * 1.8));   // va y viene del color de neón al de acento
+  if (PHL === 3) k = 0; else if (PHL) k = Math.max(k, .9);
   CAR.neonM.color.copy(_nc).multiplyScalar(k);
-  const on = c.neon !== 'ninguno' && running && !SEL.on && car.visible; UG.visible = on;
+  const on = PHL !== 3 && c.neon !== 'ninguno' && running && !SEL.on && car.visible; UG.visible = on;
   if (on) {   // el charco se apaga con la altura: en el taller (flotando) luce poco y al aterrizar se enciende
     const gh = groundH(car.position.x, car.position.z, car.position.y + 1), h = car.position.y - gh;
     UG.position.set(car.position.x, gh + .06, car.position.z); UG.rotation.y = car.rotation.y; ugM.color.copy(CAR.neonM.color); ugM.opacity = .9 * clamp(1 - h / 6, 0, 1);
@@ -3277,16 +3279,35 @@ function studio(i) {
   if (!stdSave) {
     stdSave = { vis: [], bg: scene.background };
     for (const o of scene.children) if (o !== car && o !== shadow && o !== STUDIO && !o.isLight && !(o.parent?.isLight)) { stdSave.vis.push([o, o.visible]); o.visible = false; }
-    RND.setStudio(true); FXC.pop = 0; CAR.setPop(0);   // focos de estudio (src/render.js), antes de copiar el coche: el reflejo va con los faros ya bajados
+    RND.setStudio(true);   // focos de estudio (src/render.js), antes de copiar el coche para el reflejo
     const gy = groundH(car.position.x, car.position.z, car.position.y + .6);
     STUDIO.position.set(car.position.x, gy + .02, car.position.z); STUDIO.visible = true;
-    stdMirror = car.clone(true); stdMirror.matrixAutoUpdate = false; car.updateMatrixWorld(true);
-    stdMirror.matrix.makeScale(1, -1, 1).setPosition(0, 2 * (gy + .02), 0).multiply(car.matrixWorld);   // reflejo respecto al suelo del estudio
-    stdMirror.traverse(o => { if (o.isSprite) o.visible = false; }); stdMirror.children.forEach(c => c.material === beam.material && (c.visible = false));
-    scene.add(stdMirror);
+    stdCopy();
   }
   const [bg, fl] = STD_COL[i % STD_COL.length]; scene.background = new THREE.Color(bg); stdFloor.material.color.setHex(fl);
 }
+function stdCopy() {   // el reflejo es una copia quieta: se rehace si cambian las luces
+    const y = STUDIO.position.y; stdMirror?.removeFromParent(); FXC.pop = POP_ON ? 1 : 0; CAR.setPop(FXC.pop);
+    stdMirror = car.clone(true); stdMirror.matrixAutoUpdate = false; car.updateMatrixWorld(true);
+    stdMirror.matrix.makeScale(1, -1, 1).setPosition(0, 2 * y, 0).multiply(car.matrixWorld);   // reflejo respecto al suelo del estudio
+    stdMirror.traverse(o => { if (o.isSprite) o.visible = false; }); stdMirror.children.forEach(c => c.material === beam.material && (c.visible = false));
+    scene.add(stdMirror);
+}
+const photoLights = m => { if (PHL === m) return; PHL = m; if (LIGHT_C) applyLights(LIGHT_C); tailSet(...tailArg); if (stdMirror) stdCopy(); };
+// lo que el sombreador de la foto sabe del coche: su caja y sus ruedas, en sus ejes, y hacia dónde va (barrido)
+function photoCar(len) {
+  const u = post.uniforms, box = new THREE.Box3(), b = new THREE.Box3(), m = new THREE.Matrix4(); car.updateMatrixWorld(true); u.uCarM.value.copy(car.matrixWorld); const inv = u.uCarI.value.copy(car.matrixWorld).invert();
+  car.traverseVisible(o => { if (!o.isMesh || o === beam || o.material.blending === THREE.AdditiveBlending) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(b.copy(o.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld))); });
+  u.uBxA.value.copy(box.min).addScalar(-.08); u.uBxB.value.copy(box.max).addScalar(.08); u.uBxA.value.y = Math.max(box.min.y, .0) + .04;
+  wheels.slice(0, 4).forEach((w, i) => { const p = w.piv.getWorldPosition(V()), y = p.y, s = w.cam.getWorldScale(V()); p.applyMatrix4(inv); u.uWh.value[i].set(p.x, p.y, p.z, w.piv.visible && w.cam.visible ? .38 * s.y : 0); });
+  const mv = !isRP() && Math.hypot(S.vx, S.vz) > 4, d = mv ? V(S.vx, 0, S.vz) : V(0, 0, 1).transformDirection(car.matrixWorld); u.uPan.value.copy(d.normalize().multiplyScalar(len)); u.uMot.value = len ? 1 : 0;
+}
+const photoInfo = () => {   // para los marcos: tu coche por su nombre (el del garaje, el de fábrica o su clase) y dónde está
+  let L = []; try { L = JSON.parse(localStorage.getItem('driftflip.presets') || '[]'); } catch {}
+  const eq = p => Object.keys(CAR.cfg).every(k => p.cfg[k] === undefined || p.cfg[k] === CAR.cfg[k]), f = L.find(eq) || FACTORY.find(p => p.cfg.clase === CAR.cfg.clase && eq(p)), cls = CLASES[CAR.cfg.clase].label;
+  return { car: f?.name || 'MI COCHE', cls, place: photoPlace() };
+};
+const photoPlace = () => RACE.on ? CIRCUIT_BY_ID[RACE.id].name : ZNAME[pieceAt(car.position.x, car.position.z)?.zone || areaOf(car.position.x, car.position.z)] || 'CIUDAD';
 // el foco principal va con la cámara (alto y a su izquierda) y el de recorte por detrás: gires lo que gires, el lado que se ve está iluminado
 const studioAim = yaw => { sun.position.set(Math.sin(yaw - .6) * 100, 95, Math.cos(yaw - .6) * 100); rim.position.set(Math.sin(yaw + 2.5) * 90, 55, Math.cos(yaw + 2.5) * 90); };
 const RIM0 = rim.position.clone();
@@ -3300,7 +3321,7 @@ const qH = [], huntClear = (a, b, all) => {
   return segHit(a, b, 0) >= 1;
 };
 PHOTO = createPhoto({
-  album: ALBUM, hunt: CAZA, place: () => RACE.on ? CIRCUIT_BY_ID[RACE.id].name : ZNAME[pieceAt(car.position.x, car.position.z)?.zone || areaOf(car.position.x, car.position.z)] || 'CIUDAD',
+  album: ALBUM, hunt: CAZA, place: photoPlace, info: photoInfo, lights: photoLights, carFx: photoCar,
   scan: createHunt({ camera, car, clear: huntClear, G: { city: cityWorld, air: airGroup, BOSS, LOC, CRANE, AIR, SEA: SEALIFE, get DRONES() { return DRONES; }, party: () => !RACE.on && !isRP() && CCITY.step === 3 && CCITY.sky > .5 && RND.filtName() === 'NATURAL' } }),
   canvas, phEl: $('ph'), rpfEl: $('rpf'), scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH,
   AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop,
@@ -3550,7 +3571,7 @@ function frame(now) {
   const raw = (now - last) / 1000, dt = Math.max(0, Math.min(.05, raw)); last = now;   // el primer rAF puede llegar con un now anterior a last
   PAD.step(dt);
   const rp = isRP(), ph = PHOTO.ph, fly = PHOTO.fly, md = MODES.active();
-  post.uniforms.uFish.value = SEL.on || !running ? 0 : ph ? PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on && !RACE.done ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
+  post.uniforms.uFish.value = SEL.on || !running ? 0 : ph ? +!!PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on && !RACE.done ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
   RND.quality.tick(raw, running && !SEL.on && !rp && !ph && mapEl.hidden && setEl.hidden && garageEl.hidden && !GR.on && !CREATOR?.paused);
   if (SEL.on) { physAcc = 0; prevP.ok = false; selStep(dt); }   // mapa del mundo: islas, cámara propia
   else if (running) {

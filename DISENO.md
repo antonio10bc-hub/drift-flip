@@ -398,6 +398,9 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 5. Algo nuevo y único en el mapa (un bicho, un vehículo, un suceso) es buen candidato a silueta. La parrilla es de 8 columnas: mejor de ocho en ocho.
 6. **El estudio tiene sus propios focos** (`STUDIO_LOOK` en `src/render.js`): el coche se ve igual de bien vengas de la noche, de la lluvia o de la niebla. El foco principal va con la cámara. Un filtro (T) pone su color, nunca su oscuridad, y HORA no se puede tocar ahí. Al salir vuelve la luz que había.
 7. **CALIDAD · PÍXEL o HD** (C). PÍXEL es el aspecto del juego y sale siempre por defecto. HD quita el píxel gordo sin cambiar el estilo: el trazo negro mide lo mismo en toda la foto, y con el ojo de pez se dibuja con más puntos, porque la lente amplía el centro. Al disparar se dibuja una vez más, más grande, y se reduce: 1440 de alto en horizontal y 1920 en vertical. Solo existe en el modo foto; al salir todo vuelve a como estaba.
+8. **El coche es el protagonista de cualquier efecto.** En el BARRIDO corre el mundo y giran las ruedas, pero el coche sale nítido; con DESENFOQUE, también, salvo que toques otro punto para enfocarlo. El sombreador lo sabe por la caja del coche y sus ruedas (`photoCar` en `src/game.js`), sin una pasada más de dibujo.
+9. **Los marcos** ([src/photo-frames.js](src/photo-frames.js)) son una sola función que pinta el visor y la foto guardada: lo que ves es lo que sale. Llevan el nombre del coche, su clase y el sitio.
+10. **LUCES** cambia faros, freno y neón solo del coche y solo en el modo foto; la ciudad sigue con su hora. El encuadre, la inclinación y el punto de enfoque se reinician cada vez que se abre.
 
 ## 18. Circuitos: premiar el truco, no castigar el error
 

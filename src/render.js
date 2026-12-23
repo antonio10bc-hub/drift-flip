@@ -81,10 +81,12 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       uTime: F(0), uWet: F(0), uRain: F(0), uInkFar: F(1), uInkK: F(1), uSh: V3(.9, .92, 1.06), uHi: V3(1.03, 1.01, .98),
       uInv: F(new THREE.Matrix4()), uVP: F(new THREE.Matrix4()), uCam: V3(0, 0, 0), uSkyA: V3(.5, .6, .7), uSkyB: V3(.2, .3, .5), uSteps: F(16), uLite: F(0), uSea: F(-1e6),
       uFish: F(0), uFishA: F(1), uAsp: F(1), uDof: F(0), uFocus: F(.1), uHeat: F(0), uHD: F(0),
+      // modo foto: el coche (su caja, en sus ejes) sale siempre nítido; uPan, lo que corre el fondo en el barrido; uFocP, el punto tocado para enfocar
+      uMot: F(0), uPan: V3(0, 0, 0), uFocP: F(new THREE.Vector2(-1, -1)), uCarM: F(new THREE.Matrix4()), uCarI: F(new THREE.Matrix4()), uBxA: V3(0, 0, 0), uBxB: V3(0, 0, 0), uWh: F([0, 1, 2, 3].map(() => new THREE.Vector4())),
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
     fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 uTex; uniform float uNear, uFar, uSat, uVig, uVig2; uniform vec3 uInk; varying vec2 vUv;
-    uniform float uCon, uLift, uBloom, uInkA, uInkW, uTime, uWet, uRain, uInkFar, uInkK, uFish, uFishA, uAsp, uDof, uFocus, uHeat, uHD; uniform vec3 uSh, uHi;
+    uniform float uCon, uLift, uBloom, uInkA, uInkW, uTime, uWet, uRain, uInkFar, uInkK, uFish, uFishA, uAsp, uDof, uFocus, uHeat, uHD, uMot; uniform vec3 uSh, uHi, uPan, uBxA, uBxB; uniform vec2 uFocP; uniform mat4 uCarM, uCarI; uniform vec4 uWh[4];
     uniform mat4 uInv, uVP; uniform vec3 uCam, uSkyA, uSkyB; uniform float uSteps, uSea, uLite;
     vec2 U, T;   // coordenada de lectura (deformada por el ojo de pez) y lo que mide un punto de tinta, brillo o desenfoque en ella
     float iz(vec2 o){ float z = texture2D(tDepth, U + o * T).r * 2. - 1.; return ((uFar + uNear) - z * (uFar - uNear)) / (2. * uFar * uNear); }
@@ -129,7 +131,22 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       if (sea) return mix(c, rc, mix(.16, .62, fz) * up);
       vec3 wetc = c * mix(1., .74, uWet);
       return mix(c, mix(wetc, rc * mix(vec3(1.), vec3(.86, .93, 1.), .6), mix(kD, kP, pud) * min(1., uWet * 1.25)), up); }
-    void main(){ U = vUv; T = uTex; float fr = 0.;
+    vec3 lpos(vec2 uv){ return (uCarI * vec4(wpos(uv), 1.)).xyz; }
+    bool inCar(vec3 q){ return all(greaterThan(q, uBxA)) && all(lessThan(q, uBxB)); }
+    vec2 lens(vec2 v){ vec2 d = (v - .5) * vec2(uAsp, 1.); float r = length(d) / (length(vec2(uAsp, 1.)) * .5); return mix(v, .5 + d / vec2(uAsp, 1.) * (r > 0. ? tan(r * uFishA) / tan(uFishA) / r : 1.), uFish); }
+    vec2 proj(vec3 p){ vec4 q = uVP * vec4(p, 1.); return q.w > .1 ? q.xy / q.w * .5 + .5 : U; }
+    vec3 pan(vec3 c, inout float ink, float coc){   // barrido: el mundo corre y el coche no; las ruedas giran
+      vec3 p = wpos(U), q = lpos(U), acc = vec3(0.); float n = 0., j = h(gl_FragCoord.xy);
+      if (inCar(q)) {
+        for (int k = 0; k < 4; k++) { vec4 w = uWh[k]; vec3 d = q - w.xyz; if (abs(d.x) > w.w * .7 || length(d.yz) > w.w) continue;
+          for (int i = 0; i < 14; i++) { float a = ((float(i) + j) / 14. - .5) * 1.5, s = sin(a), o = cos(a); vec2 v = proj((uCarM * vec4(w.xyz + vec3(d.x, d.y * o - d.z * s, d.y * s + d.z * o), 1.)).xyz);
+            vec3 e = lpos(v) - w.xyz; if (abs(e.x) < w.w * .7 && length(e.yz) < w.w * 1.05) { acc += texture2D(tDiffuse, v).rgb; n++; } }
+          if (n > 0.) { ink *= .35; return acc / n; } }
+        return c; }
+      vec2 d = proj(p + uPan * .5) - proj(p - uPan * .5); float l = length(d / T); if (l < .7) return c; d *= min(1., 130. / l); ink *= 1. - smoothstep(1., 5., l);
+      for (int i = 0; i < 28; i++) { vec2 v = U + d * ((float(i) + j) / 28. - .5); if (v.x < 0. || v.x > 1. || v.y < 0. || v.y > 1. || inCar(lpos(v))) continue; acc += texture2D(tDiffuse, v).rgb; n++; }
+      return n > 0. ? mix(c, acc / n, l / (l + coc * 6.)) : c; }   // con desenfoque a la vez manda el que más emborrona
+    void main(){ U = vUv; T = uTex; float fr = 0., coc = 0.;
       if (uFish > 0.) {   // ojo de pez equidistante: el radio de salida es el ángulo; se lee de la imagen recta en tan(ángulo)
         vec2 d = (vUv - .5) * vec2(uAsp, 1.); float R = length(vec2(uAsp, 1.)) * .5, r = length(d) / R; fr = r;
         float rs = tan(r * uFishA) / tan(uFishA); U = mix(vUv, .5 + d / vec2(uAsp, 1.) * (r > 0. ? rs / r : 1.), uFish);
@@ -142,13 +159,15 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       float w = iz(vec2(0.)), k = uInkW, lap = iz(vec2(k,0.)) + iz(vec2(-k,0.)) + iz(vec2(0.,k)) + iz(vec2(0.,-k)) - 4. * w;
       float e = smoothstep(.08, .18, -lap / w) * (1. - smoothstep(60. * uInkFar * uInkK, 260. * uInkFar * uInkK, 1. / w));
       if (uDof > 0.) {   // profundidad de campo: desenfoque según lo lejos que esté cada punto del plano enfocado (el coche)
-        float cc = clamp(abs(1. - w / uFocus) * 1.4, 0., 1.); e *= 1. - cc;
+        vec2 fp = lens(uFocP); bool mine = uFocP.x < 0. || inCar(lpos(fp)); float fo = uFocus; if (!mine) { float zf = texture2D(tDepth, fp).r * 2. - 1.; fo = max(((uFar + uNear) - zf * (uFar - uNear)) / (2. * uFar * uNear), 1. / 400.); }
+        float cc = clamp(abs(1. - w / fo) * 1.4, 0., 1.); if (mine && inCar(lpos(U))) cc = 0.; e *= 1. - cc; coc = uDof * cc;
         if (cc > .02) { vec3 acc = c; float ws = 1.;
           float nt = uHD > .5 ? 56. : 20.;
           for (int i = 0; i < 56; i++) { if (float(i) >= nt) break; float a = float(i) * 2.39996, rr = sqrt((float(i) + .5) / nt) * uDof * cc; vec2 o = vec2(cos(a), sin(a)) * rr, q = U + o * T;
-            float zq = texture2D(tDepth, q).r * 2. - 1., wq = ((uFar + uNear) - zq * (uFar - uNear)) / (2. * uFar * uNear), cq = clamp(abs(1. - wq / uFocus) * 1.4, 0., 1.);
+            float zq = texture2D(tDepth, q).r * 2. - 1., wq = ((uFar + uNear) - zq * (uFar - uNear)) / (2. * uFar * uNear), cq = clamp(abs(1. - wq / fo) * 1.4, 0., 1.); if (mine && inCar(lpos(q))) continue;
             float wt = clamp(cq * uDof - rr + 1., 0., 1.); acc += texture2D(tDiffuse, q).rgb * wt; ws += wt; }
           c = acc / ws; } }
+      if (uMot > .5) c = pan(c, e, coc);
       if ((uWet > .01 || (uSea > -1e5 && uLite < 1.5)) && w > 1. / 150.) c = wetGround(c, w);
       vec3 s0 = hot(vec2(0.)); float self = smoothstep(0., .35, max(s0.r, max(s0.g, s0.b)));
       if (uBloom > .001) {
@@ -185,7 +204,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     if (u.uFish.value > 0) { u.uAsp.value = camera.aspect; u.uFishA.value = Math.min(1.45, Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.hypot(camera.aspect, 1))); }
     for (const o of scene.children) o.matrixWorldAutoUpdate = o.visible;   // los mapas escondidos no recalculan matrices
     gl.setRenderTarget(target); gl.render(scene, camera);
-    if (u.uWet.value > .01 || u.uHeat.value > .01 || u.uSea.value > -1e5) {
+    if (u.uMot.value || u.uDof.value || u.uWet.value > .01 || u.uHeat.value > .01 || u.uSea.value > -1e5) {
       u.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); u.uInv.value.copy(u.uVP.value).invert(); u.uCam.value.setFromMatrixPosition(camera.matrixWorld);
       u.uSkyA.value.copy(sky.material.uniforms.uHor.value); u.uSkyB.value.copy(sky.material.uniforms.uMid.value);
     }
