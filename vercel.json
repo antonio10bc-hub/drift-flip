@@ -2,6 +2,7 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "redirects": [{ "source": "/icons/compartir.jpg", "destination": "/icons/compartir-mortal.jpg", "permanent": true }],
   "headers": [
     {
       "source": "/assets/(.*)",

@@ -510,6 +510,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 6. **En el móvil, la hoja de compartir; en el ordenador, al portapapeles.** El enlace se prepara antes del toque, porque el navegador solo deja copiar en ese momento.
 7. **Un coche recibido nunca hace perder el tuyo:** si el que llevabas no estaba guardado, se guarda antes.
 8. **La copia lo lleva todo, fotos incluidas.** Cargarla sustituye la partida (lo avisa y pide confirmar) y solo añade fotos, no borra. Todo dato nuevo se guarda con una clave `driftflip.…` y así entra solo en la copia.
+9. **La tarjeta de los enlaces** (`public/icons/compartir-mortal.jpg`, 1200 × 630) lleva el logo cromado, el rojo de la pantalla de carga y el coche del icono. Lo importante va en el cuadrado central, porque muchas apps recortan ahí. Si cambian el logo o el icono, se rehace **con otro nombre**: las apps guardan la imagen por su dirección.
 
 ## 23. El mando ([src/pad.js](src/pad.js))
 
