@@ -171,13 +171,16 @@ export function createCourseFx(D) {
 
 // ---------- la flecha: maciza, flotando sobre el coche y paralela a él. Solo gira a los lados: nunca se inclina para señalar ----------
 export function createArrow(scene) {
-  const make = e => {   // punta de cuña (también con altura, para que se lea de lado) y cuerpo
-    const o = [], tri = (...p) => o.push(...p.flat()), quad = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); }, z0 = -2.300 - e, zn = 0 - e, z1 = 2.700 + e * 2.200, w = .46 + e, h = .22 + e, W = 1.450 + e * 2, H = .22 + e;
-    const box = (x, y, a, b) => { const p = (i, j, z) => [i * x, j * y, z]; quad(p(-1, 1, a), p(-1, 1, b), p(1, 1, b), p(1, 1, a)); quad(p(-1, -1, a), p(1, -1, a), p(1, -1, b), p(-1, -1, b)); quad(p(1, -1, a), p(1, 1, a), p(1, 1, b), p(1, -1, b)); quad(p(-1, -1, a), p(-1, -1, b), p(-1, 1, b), p(-1, 1, a)); quad(p(-1, -1, a), p(-1, 1, a), p(1, 1, a), p(1, -1, a)); };
-    box(w, h, z0, zn + .1); const a = [-W, H, zn], b = [W, H, zn], c = [W, -H, zn], d = [-W, -H, zn], t = .15 + e, A = [0, t, z1], B = [0, -t, z1]; tri(a, A, b); tri(d, c, B); quad(b, A, B, c); quad(a, d, B, A); quad(a, b, c, d);
+  const make = e => {   // un galón macizo: dos brazos con las puntas cortadas rectas, alargado porque la cámara va baja y lo aplasta. e: cuánto engorda (el contorno)
+    const W = 1.400 + e, H = .2 + e, M = 2.300, T = 2.700, k = e * Math.hypot(1, M), out = x => T + k - x * M, inn = x => T - 2.100 - k - x * M, o = [];
+    const quad = (a, b, c, d) => o.push(...a, ...b, ...c, ...a, ...c, ...d);
+    for (const m of [1, -1]) {   // cada brazo; el espejo invierte el orden para que las caras miren hacia fuera
+      const q = (...p) => { const v = p.map(([x, y, z]) => [x * m, y, z]); quad(...(m > 0 ? v : v.reverse())); }, A = y => [0, y, out(0)], B = y => [W, y, out(W)], C = y => [W, y, inn(W) + e * (M * 2 - 1.200)], D = y => [0, y, inn(0)];
+      q(A(H), B(H), C(H), D(H)); q(D(-H), C(-H), B(-H), A(-H)); q(A(-H), B(-H), B(H), A(H)); q(B(-H), C(-H), C(H), B(H)); q(C(-H), D(-H), D(H), C(H));
+    }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o, 3)); g.computeVertexNormals(); return g;
   };
-  const geo = make(0), n = geo.attributes.normal, col = new Float32Array(n.count * 3), K = [0xffe34d, 0xf2a900, 0xc97a00].map(c => new THREE.Color(c)); for (let i = 0; i < n.count; i++) K[n.getY(i) > .5 ? 0 : n.getZ(i) < -.5 ? 1 : 2].toArray(col, i * 3); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const geo = make(0), n = geo.attributes.normal, col = new Float32Array(n.count * 3), K = [0xffe34d, 0xffb800, 0xc97a00].map(c => new THREE.Color(c)); for (let i = 0; i < n.count; i++) K[n.getY(i) > .5 ? 0 : n.getZ(i) < -.2 ? 1 : 2].toArray(col, i * 3); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const g = new THREE.Group(), o = new THREE.Mesh(make(.09), new THREE.MeshBasicMaterial({ color: 0x111111, side: THREE.BackSide, fog: false, transparent: true })), sd = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false, transparent: true })); o.renderOrder = 20; sd.renderOrder = 21; g.add(o, sd); g.visible = false;   // por delante de los hologramas
   tag(g); scene.add(g);
   const E = new THREE.Euler(0, 0, 0, 'YXZ'), base = new THREE.Quaternion(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), wrap = v => Math.atan2(Math.sin(v), Math.cos(v)); let rel = null, a = 0, t = 0, px = 0, pz = 0, red = 0; const OK = new THREE.Color(0xffffff), BAD = new THREE.Color(1, .12, .25);
