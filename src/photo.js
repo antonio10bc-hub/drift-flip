@@ -1,9 +1,10 @@
 // Drift Flip · Modo foto (F: cámara libre + captura PNG nítida) y modo volar de depuración (N).
 import { FRAMES, drawFrame, frameFont } from './photo-frames.js';
 
-export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH, AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop, canOpen, isReplay, wheels, post, studio, studioAim, hd, present, stepTime, timeLabel, album, scan, hunt, place, info, lights, carFx }) {
+export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH, AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop, canOpen, isReplay, wheels, post, studio, studioAim, hd, present, stepTime, timeLabel, album, scan, hunt, place, info, lights, carFx, dropHere }) {
   // album: src/album.js · scan({ frame, fish }): qué cazable sale (src/caza.js) · hunt: la lista · place(): dónde estás
   let PH = null, FLY = null, aimT = 0, last = null, svT = 0;
+  const flEl = document.getElementById('flyh'); flEl.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button'); if (!b) return; b.blur(); if (b.dataset.a === 'go') land(); else toggleFly(false); });
   const hitEl = phEl.querySelector('.hit'), svEl = phEl.querySelector('.sv'), frEl = phEl.querySelector('.phfr'), foEl = phEl.querySelector('.phfo'), NAME = Object.fromEntries(hunt.map(c => [c.id, c.name]));
   // extras de la foto: ángulos rápidos, estudio (fondo liso y suelo que refleja), desenfoque y ojo de pez
   const FX = { ang: -1, std: 0, dof: 0, fish: 0, hd: 0, vert: 0, mot: 0, light: 0, frame: 0, grid: 0, foc: null, fov0: 62, steer: [] };   // vert: foto vertical 9:16 (recorte central, para móvil) · hd: sin el píxel gordo · foc: punto tocado para enfocar (0-1)
@@ -161,9 +162,14 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
       if (document.pointerLockElement) document.exitPointerLock();
       camera.far = 2000; camera.updateProjectionMatrix(); setLook(homeLook()); camPos.copy(camera.position);
     }
+    flEl.hidden = !on;
     for (const k in pressed) pressed[k] = false;
     for (const k in K) K[k] = false;
-    pop(on ? 'MODO VOLAR · N para salir' : 'MODO VOLAR OFF', '#fff');
+    pop(on ? 'MODO VOLAR' : 'MODO VOLAR OFF', '#fff');
+  }
+  function land() {   // el coche aparece donde está la cámara, mirando a donde miras, y se sigue jugando desde ahí
+    if (!FLY || !canOpen()) return; const p = camera.position, at = { x: p.x, y: p.y, z: p.z, yaw: Math.atan2(-Math.sin(FLY.yaw), -Math.cos(FLY.yaw)) };
+    if (dropHere(at, () => toggleFly(false))) pop('SIGUES DESDE AQUÍ', '#fff');
   }
 
   function flyCam(dt) {
@@ -224,6 +230,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     else if (PH && e.code === 'KeyC') fxAct('hd');
     else if (PH && e.code === 'KeyV') fxAct('fmt');
     else if (PH && KEYS[e.code]) fxAct(KEYS[e.code]);
+    else if (FLY && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); if (!e.repeat) land(); }
     else if (e.code === 'KeyN') toggleFly();
     else if (FLY && e.code === 'Escape' && !document.pointerLockElement) toggleFly(false);
   });

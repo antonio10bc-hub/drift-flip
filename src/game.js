@@ -2279,6 +2279,22 @@ function placeAt(e) {   // teletransporte limpio a una entrada (parado, mirando 
   elBal.hidden = true; skLast[0] = skLast[1] = null; TRL.lift(0); TRL.lift(1);
   camYaw.v = e.yaw; camPos.set(S.x - Math.sin(e.yaw) * 8, S.y + 4, S.z - Math.cos(e.yaw) * 8); camLook.set(S.x + Math.sin(e.yaw) * 3, S.y + 1.1, S.z + Math.cos(e.yaw) * 3); teleported = true; AU.teleport();
 }
+// modo volar, Intro: el coche sigue en ese punto exacto (en el aire, cae desde ahí). leave() cierra el vuelo; false si no se puede
+function dropHere(p, leave) {
+  if (RACE.on) { pop('EN CARRERA NO SE PUEDE', '#d83a4a'); AU.sfx('ui', 'click'); return false; }   // sería saltarse la pista
+  let x = clamp(p.x, -WORLD + 3, WORLD - 3), z = clamp(p.z, -467, NORTH_LIMIT - 3); const M = 1.6, L = [];
+  for (let k = 0; k < 6; k++) {   // dentro de un edificio: a su cara más cercana, a la misma altura
+    const b = GB.range(x - M, z - M, x + M, z + M, L).find(b => !b.off && b.h > p.y + .3 && b.h > 1 && !(b.y0 && p.y + 1.5 < b.y0) && Math.abs(x - b.x) < b.hw + M - .01 && Math.abs(z - b.z) < b.hd + M - .01); if (!b) break;
+    const dx = b.hw + M - Math.abs(x - b.x), dz = b.hd + M - Math.abs(z - b.z); if (dx < dz) x += (x < b.x ? -1 : 1) * dx; else z += (z < b.z ? -1 : 1) * dz;
+  }
+  // un tejado en el que no se podía aterrizar aguanta el coche: si no, caería dentro del edificio
+  for (const b of GB.range(x, z, x, z, L)) if (!b.off && !b.dyn && b.h >= 3 && b.h <= p.y + .3 && Math.min(b.hw, b.hd) > 1.5 && Math.abs(x - b.x) <= b.hw && Math.abs(z - b.z) <= b.hd) b.top = true;
+  leave(); if (isRP()) REPLAY.toggleReplay();
+  RIV?.cancel(); RETO?.cancel(); S.combo = null; N.cur = N.run = N.guide = N.last = null; ARROW.hide();
+  placeAt({ x, z, yaw: p.yaw, y: p.y });
+  if (p.y - S.y > .8) { S.y = p.y; S.grounded = false; S.gvy = 0; S.camRef = p.y; camPos.y = p.y + 4; camLook.y = p.y + 1.1; }
+  return true;
+}
 function restartPiece() {   // O: vuelve a la entrada de la pieza en la que estás
   const p = pieceAt(S.x, S.z) || N.cur; loseCombo(); placeAt(p ? p.entry : CITY.spawn); N.cur = null; N.guide = null;
   if (p) pop('PIEZA ' + (p.idx >= 0 ? (p.idx + 1) + '/' + p.n : ''), '#fff'); AU.sfx('ui', 'part');
@@ -2842,7 +2858,7 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'KeyC' && e.target.tagName !== 'INPUT' && garageEl.hidden && !GR.on && mapEl.hidden) { toggleSet(); return; }
   if (!setEl.hidden) { if (e.code === 'Escape') toggleSet(false); if (e.code !== 'KeyM') return; }   // con ajustes abiertos solo vale M (sonido)
-  if (isRP() && !PHOTO?.ph && e.target.tagName !== 'INPUT') {   // repetición: pausa y fotograma a fotograma
+  if (isRP() && !PHOTO?.ph && !PHOTO?.fly && e.target.tagName !== 'INPUT') {   // repetición: pausa y fotograma a fotograma
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) REPLAY.setPause(); return; }
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); REPLAY.stepBy((e.code === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? .5 : 1 / 30)); return; }
   }
@@ -3321,7 +3337,7 @@ const qH = [], huntClear = (a, b, all) => {
   return segHit(a, b, 0) >= 1;
 };
 PHOTO = createPhoto({
-  album: ALBUM, hunt: CAZA, place: photoPlace, info: photoInfo, lights: photoLights, carFx: photoCar,
+  album: ALBUM, hunt: CAZA, place: photoPlace, dropHere, info: photoInfo, lights: photoLights, carFx: photoCar,
   scan: createHunt({ camera, car, clear: huntClear, G: { city: cityWorld, air: airGroup, BOSS, LOC, CRANE, AIR, SEA: SEALIFE, get DRONES() { return DRONES; }, party: () => !RACE.on && !isRP() && CCITY.step === 3 && CCITY.sky > .5 && RND.filtName() === 'NATURAL' } }),
   canvas, phEl: $('ph'), rpfEl: $('rpf'), scene, camera, sky, camPos, car, K, pressed, V, clamp, groundH,
   AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop,
@@ -3576,8 +3592,8 @@ function frame(now) {
   if (SEL.on) { physAcc = 0; prevP.ok = false; selStep(dt); }   // mapa del mundo: islas, cámara propia
   else if (running) {
     if (ph) { physAcc = 0; PHOTO.photoCam(dt); }   // modo foto: todo congelado (también sobre una repetición en pausa)
+    else if (fly) { physAcc = 0; PHOTO.flyCam(dt); }   // modo volar: coche congelado, cámara libre (también sobre una repetición en pausa)
     else if (rp) { physAcc = 0; prevP.ok = false; REPLAY.replayStep(dt); }
-    else if (fly) { physAcc = 0; PHOTO.flyCam(dt); }   // modo volar (debug): coche congelado, cámara libre
     else if (hitstop > 0 && garageEl.hidden && !GR.on) { physAcc = 0; hitstop -= dt; }   // hitstop: todo congelado un instante
     else if (!mapEl.hidden || !setEl.hidden || CREATOR?.paused) { physAcc = 0; /* mapa, ajustes o panel del modo creador abiertos: pausa */ }
     else if ((!garageEl.hidden || GR.on) && garageStep(dt)) { physAcc = 0; prevP.ok = false; }

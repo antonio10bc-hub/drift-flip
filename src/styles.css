@@ -201,6 +201,13 @@ body.replay .hud { display: none !important; }
 /* taller: fuera todo lo que no sea el taller (HUD, textos temporales, minimapa, efectos de pantalla) */
 body.garage :is(.hud, #tlines, #tflash, #rfl):not(#garage, #mycars) { visibility: hidden !important; }
 
+#flyh { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 6; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: max-content; max-width: 94vw; font-family: var(--font); }
+#flyh[hidden] { display: none; }
+@media (max-width: 1000px) { #flyh { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } }  /* por encima de los accesos de abajo a la derecha */
+body.replay #flyh { bottom: 136px; }
+#flyh span { flex-basis: 100%; text-align: center; font-size: 11px; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+#flyh button { font: 400 13px/1 var(--font); padding: 11px 14px; background: #fff; color: var(--ink); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--red); cursor: pointer; }
+#flyh button[data-a=go] { background: var(--red); color: #fff; box-shadow: 3px 3px 0 var(--ink); } #flyh b { font-weight: 400; opacity: .7; margin-right: 4px; }
 #ph { position: fixed; inset: 0; pointer-events: none; font-family: var(--font); z-index: 6; }
 #ph .pb { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 10px; pointer-events: auto; }
 #ph button { font: 400 14px/1 var(--font); padding: 12px 16px; background: #fff; color: var(--ink); cursor: pointer; touch-action: manipulation; }
