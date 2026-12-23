@@ -231,7 +231,7 @@ export function createMenu(D) {
     if (inp) { if (e.key === 'Enter') e.target.blur(); return; }
     if (e.repeat && !/^Arrow/.test(e.code)) return;
     if (sec().key?.(e)) return;
-    if (e.code === 'KeyZ') { D.world(); return; }
+    if (e.code === 'KeyZ') { if (cur === (D.inRace() ? 'circuitos' : 'mapa')) toggle(false); else { show(D.inRace() ? 'circuitos' : 'mapa'); sfx('click'); } return; }   // la misma tecla lo abre y lo cierra
     if (e.code === 'KeyC') { D.settings(); return; }
     if (e.code === 'KeyG' && !D.inRace()) { D.garage.open(); return; }
     const k = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[e.code];

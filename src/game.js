@@ -2872,7 +2872,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyX' && !e.repeat && running && !isRP() && e.target.tagName !== 'INPUT' && garageEl.hidden && !GR.on && mapEl.hidden) toggleMega();
   if ((e.code === 'KeyL' || (e.code === 'Escape' && isRP())) && running && !PHOTO?.fly && !PHOTO?.ph && garageEl.hidden && !GR.on) REPLAY.toggleReplay();
   if (!running && !SEL.on && !start.hidden && (e.code === 'KeyW' || e.code === 'Space')) start.click();
-  if (e.code === 'KeyZ' && running && !PHOTO?.ph && !PHOTO?.fly && !isRP() && garageEl.hidden && !GR.on && mapEl.hidden) openSel(true);
+  if (e.code === 'KeyZ' && running && !PHOTO?.ph && !PHOTO?.fly && !isRP() && garageEl.hidden && !GR.on && mapEl.hidden) MENU.toggle(true, RACE.on ? 'circuitos' : 'mapa');   // el mapa de la ciudad; al globo se va desde MUNDO, en el menú
 });
 addEventListener('resize', resize); resize();
 // voz del motor del coche montado (el taller la cambia con carChanged)

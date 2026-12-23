@@ -419,7 +419,7 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/circuits.js
 2. **Velocidad y turbo son una sola placa** ([src/speedo.js](src/speedo.js)): el número es la velocidad y las barras, el turbo. Blanco carga, amarillo ya se puede soltar, rojo está al máximo, gris toca esperar y azul claro es rebufo.
 3. **El reloj** es el icono del cielo (sol, luna, lluvia, niebla o calima), la hora, el momento y una franja con los colores del día y su marca. Nada que parpadee: un punto rojo parece un botón de grabar.
 4. **Los puntos, los récords y las letras no están siempre en pantalla.** Los puntos salen en el combo, los récords en el menú, y la palabra de las letras solo unos segundos al coger una.
-5. **Botones:** cámara y mapa van pegados, y el menú aparte y más grande. Lo demás no se añade aquí: se entra por el menú (taller en GARAJE, ajustes en el engranaje de arriba) o con su tecla.
+5. **Botones:** cámara y mapa van pegados, y el menú aparte y más grande. El del mapa (Z) abre el menú por MAPA, o por CIRCUITOS en carrera, y no corta un duelo. Al globo solo se va desde MUNDO, dentro del menú. Lo demás no se añade aquí: se entra por el menú (taller en GARAJE, ajustes en el engranaje de arriba) o con su tecla.
 
 ## 18. Circuitos: premiar el truco, no castigar el error
 
