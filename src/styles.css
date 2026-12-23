@@ -952,22 +952,6 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 #map .s-mapa canvas { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; image-rendering: auto; }
 #map .zs button { position: absolute; width: 84px; height: 40px; translate: -50% -50%; background: none; }
 #map .zs .rt { width: 44px; height: 44px; }
-/* circuitos */
-.rs { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
-#map .rs button { display: flex; flex-direction: column; text-align: left; padding: 0 0 11px; border: 3px solid var(--ink); transition: transform .1s, box-shadow .1s; }
-#map .rs button:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--red); }
-#map .rs button.on { border-color: var(--red); }
-.rs .ft { display: block; position: relative; aspect-ratio: 8 / 5; margin-bottom: 11px; overflow: hidden; border-bottom: 3px solid var(--ink); background: var(--ink); isolation: isolate; }
-.rs .ft > img:first-child { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale .25s; }
-#map .rs button:hover .ft > img:first-child { scale: 1.05; }
-.rs .tz { position: absolute; right: 4px; bottom: 4px; width: 116px; fill: none; stroke-linejoin: round; }
-.rs .tz path { stroke: #fff; stroke-width: 4; } .rs .tz .o { stroke: var(--ink); stroke-width: 10; }
-.rs .tz circle { fill: var(--red); stroke: var(--ink); stroke-width: 3; }
-.rs .ft .coin { position: absolute; left: 10px; top: 0; }
-.rs .ft .coin.m0 { width: 48px; height: 48px; margin: 0; top: 10px; background: rgba(17, 17, 17, .5); border: 3px dashed #fff; }   /* sin medalla: el hueco */
-.rs b { font-weight: 400; font-size: 17px; margin: 0 12px 5px; }
-.rs small { font-size: 11px; line-height: 1.5; color: var(--grey); margin: 0 12px; }
-.s-circuitos > .mnk { margin-bottom: 14px; }
 /* medallas */
 .coin { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-sizing: border-box; font: 400 12px/1 var(--font); color: var(--ink); border: 2px dashed #b8b8b8; }
 .coin:is(.m1, .m2, .m3) { border: 0; border-radius: 0; width: 34px; height: 34px; }
@@ -1105,7 +1089,6 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
   .mnc { padding: 14px 14px 18px; }
   .cz { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; } .cz b { font-size: 9px; padding: 5px 6px; } .cz .hn { width: 58%; }
   .fs { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
-  .rs { grid-template-columns: minmax(0, 1fr); }
   .cs { grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); }
   .tr, .pl2 { grid-template-columns: minmax(0, 1fr); }
   .md { gap: 14px; flex-wrap: wrap; } .md .coin.big { width: 60px; height: 60px; } .md b { font-size: 20px; } .md p { order: -1; width: 100%; display: flex; gap: 8px; align-items: baseline; }

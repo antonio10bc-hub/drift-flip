@@ -1,19 +1,18 @@
-// Menú del TAB: el sitio con toda la información del juego (mapa, circuitos, álbum, garaje, trofeos y piloto).
+// Menú del TAB: el sitio con toda la información del juego (reto, mapa, garaje, trofeos, álbum y piloto); a las carreras se va desde MUNDO.
 // Cada sección es un objeto { id, name, kana, icon, when?, render(el), key?(e), click?(d, el), hover?(d), back?() }: para añadir una, basta otra entrada en la lista.
 // En apaisado, los iconos van a la izquierda; en vertical (móvil), abajo, al alcance del pulgar.
 import { albumSection } from './menu-album.js';
 import { retoSection } from './menu-reto.js';
-const FOTO = import.meta.glob('./circuit-photos/*.webp', { eager: true, query: '?url', import: 'default' });   // captura real de cada circuito, hecha con el modo foto
 import { drawGhost } from './reto.js';
 import { icon, drawIcon } from './icons.js';
 import { RIVAL, CERO, emblemSvg, drawEmblem } from './rivals-data.js';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const IC = { mapa: 'map', reto: 'challenge', circuitos: 'circuits', album: 'album', garaje: 'car', trofeos: 'trophies', piloto: 'driver', mundo: 'world', cerrar: 'close' };   // sección → icono
+const IC = { mapa: 'map', reto: 'challenge', album: 'album', garaje: 'car', trofeos: 'trophies', piloto: 'driver', mundo: 'world', cerrar: 'close' };   // sección → icono
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function createMenu(D) {
   // D: { el, sfx, fmt, fmtT, inRace, canOpen, onOpen, nav: { zones, first, color, name, rec, keys, at(x, z), go(z), pieces() }, photo(), car(), words(), missing(),
-  //      circuits: { list, thumb, rec, gold, km, now, go(id), exit() }, classes, medals, garage, album, snap(cfg), stats, best, world(), settings() }
+  //      circuits: { list, rec }, classes, medals, garage, album, snap(cfg), stats, best, world(), settings() }
   const el = D.el, { sfx, fmt, fmtT } = D;
   el.innerHTML = `<div class="mn"><nav class="mnr"></nav><section class="mnb"><header><h2></h2><i lang="ja"></i><button class="mnx" data-set="1" aria-label="AJUSTES">${icon('settings')}</button><button class="mnx" data-x="1" aria-label="CERRAR">${icon(IC.cerrar)}</button></header><div class="mnc"></div></section></div>`;
   const rail = el.querySelector('.mnr'), box = el.querySelector('.mnc'), title = el.querySelector('h2'), kana = el.querySelector('header i');
@@ -103,19 +102,7 @@ export function createMenu(D) {
     };
   })();
 
-  // ---------- CIRCUITOS ----------
   const coin = (m, big) => m ? icon('medal-' + m, `coin${big ? ' big' : ''} m${m}`) : `<i class="coin${big ? ' big' : ''} m0"></i>`;
-  const RACES = {
-    id: 'circuitos', name: 'CIRCUITOS', kana: 'レース', icon: IC.circuitos,
-    render() {
-      const now = D.circuits.now();
-      box.innerHTML = (D.inRace() ? '<button class="mnk red" data-exit="1">VOLVER A LA CIUDAD</button>' : '') + '<div class="rs">' + D.circuits.list.map(c => {
-        const r = D.circuits.rec(c.id), s = r.total != null ? 'MEJOR ' + fmtT(r.total) + (r.place ? ' · ' + r.place + 'º' : '') : 'SIN CORRER';
-        return `<button data-race="${c.id}" class="${c.id === now ? 'on' : ''}"><span class="ft"><img alt="" src="${FOTO['./circuit-photos/' + c.id + '.webp']}">${D.circuits.line(c.id)}${coin(r.medal, true)}</span><b>${c.name}</b><small>${s}</small><small>ORO ${fmtT(D.circuits.gold(c.id))} · ${D.circuits.km(c.id)} KM</small></button>`;
-      }).join('') + '</div><p class="mnh">3 VUELTAS CONTRA 9 RIVALES, CON TU COCHE · LAS COPAS DE CLASE ESTÁN EN EL MAPA DEL MUNDO</p>';
-    },
-    click(d) { if (d.race) D.circuits.go(d.race); else if (d.exit) D.circuits.exit(); },
-  };
 
   // ---------- RETO DEL DÍA (src/menu-reto.js) ----------
   const RET = { id: 'reto', name: 'RETO DEL DÍA', tab: 'RETO', kana: '挑戦', icon: IC.reto, when: () => !D.inRace(), dot: () => !D.reto.mark()?.done, ...retoSection({ box, reto: D.reto, nav: D.nav, photo: D.photo, fmt, share: D.share }) };
@@ -205,7 +192,7 @@ export function createMenu(D) {
     },
   };
 
-  const ALL = [MAP, RET, RACES, ALB, GAR, TRO, PIL], list = () => ALL.filter(s => !s.when || s.when()), sec = () => ALL.find(s => s.id === cur);
+  const ALL = [RET, MAP, GAR, TRO, ALB, PIL], list = () => ALL.filter(s => !s.when || s.when()), sec = () => ALL.find(s => s.id === cur);
   function show(id) {
     const L = list(), s = L.find(q => q.id === id) || L[0]; cur = s.id; job++;
     rail.innerHTML = L.map(q => `<button data-s="${q.id}" class="${q === s ? 'on' : ''}"${q === s ? ' aria-current="page"' : ''}>${icon(q.icon)}${q.dot?.() ? '<i class="dot"></i>' : ''}<span>${q.tab || q.name}</span></button>`).join('') + `<button class="wd2" data-world="1">${icon(IC.mundo)}<span>MUNDO</span></button>`;
@@ -213,7 +200,7 @@ export function createMenu(D) {
   }
   function toggle(on = el.hidden, id) {
     if (on === !el.hidden && !id) return;
-    el.hidden = !on; D.onOpen(on); if (on) { D.stats.save(); const r = D.inRace(); show(id || (r ? 'circuitos' : raced ? 'mapa' : cur)); raced = r; } else { job++; document.activeElement?.blur?.(); }
+    el.hidden = !on; D.onOpen(on); if (on) { D.stats.save(); const r = D.inRace(); show(id || (r ? 'trofeos' : raced ? 'mapa' : cur)); raced = r; } else { job++; document.activeElement?.blur?.(); }
     sfx(on ? 'open' : 'close');
   }
   el.addEventListener('click', e => {
@@ -231,7 +218,7 @@ export function createMenu(D) {
     if (inp) { if (e.key === 'Enter') e.target.blur(); return; }
     if (e.repeat && !/^Arrow/.test(e.code)) return;
     if (sec().key?.(e)) return;
-    if (e.code === 'KeyZ') { if (cur === (D.inRace() ? 'circuitos' : 'mapa')) toggle(false); else { show(D.inRace() ? 'circuitos' : 'mapa'); sfx('click'); } return; }   // la misma tecla lo abre y lo cierra
+    if (e.code === 'KeyZ') { if (D.inRace()) D.world(); else if (cur === 'mapa') toggle(false); else { show('mapa'); sfx('click'); } return; }   // la misma tecla lo abre y lo cierra; en carrera, al globo
     if (e.code === 'KeyC') { D.settings(); return; }
     if (e.code === 'KeyG' && !D.inRace()) { D.garage.open(); return; }
     const k = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[e.code];

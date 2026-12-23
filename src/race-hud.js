@@ -62,7 +62,7 @@ export function createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt
         + `<div class="mds">${[3, 2, 1].map(m => `<div class="${d.medal && d.medal <= m ? 'on' : ''}${m === d.medal ? ' top' : ''}" style="--mc:${MEDAL_C[m]}">${d.medal && d.medal <= m ? icon('medal-' + m) : '<i></i>'}<b>${MEDAL[m]}</b><small>${fmtT(d.mt[m - 1])}</small></div>`).join('')}</div>`
         + `<p class="nx">${d.newMedal ? '<u>¡MEDALLA NUEVA!</u>' : ''}${next ? `<span>${dec(Math.max(.1, d.total - d.mt[next - 1]))} S ${['', 'PARA EL ORO', 'PARA LA PLATA', 'PARA EL BRONCE'][next]}</span>` : ''}</p>`
         + `<p class="bl"><span>MEJOR VUELTA</span><b>${fmtT(RACE.best)}</b>${d.lapRec ? '<u>¡RÉCORD!</u>' : ''}</p>`
-        + '<div class="bt"><button data-key="KeyP"><b>P</b>REPETIR</button><button data-key="KeyL"><b>L</b>REPETICIÓN</button><button data-key="Tab"><b>TAB</b>CIRCUITOS</button></div></div>';
+        + '<div class="bt"><button data-key="KeyP"><b>P</b>REPETIR</button><button data-key="KeyL"><b>L</b>REPETICIÓN</button><button data-key="KeyZ"><b>Z</b>MUNDO</button></div></div>';
       const li = [...end.querySelectorAll('.cls li')]; board.forEach((r, i) => { r.el = li[i]; });
       eTot = end.querySelector('.pos em'); endT0 = performance.now(); tLb = 0; this.standings();
       board.forEach(r => r.el.style.setProperty('--d', 1.9 + r.pos * .07 + 's'));

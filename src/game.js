@@ -2801,15 +2801,6 @@ const LEAP = createLeaps({ RACE, getS: () => S, G, pop: (t, c) => pop(t, c), sho
 const { AUTO, ATS } = createAutotest({ RACE, WORLD_CIRCUITS, K, getS: () => S, getSimT: () => simT, clearHitstop: () => { hitstop = 0; }, angDiff, medalTimes, MEDAL, raceProg, raceRespawn, raceSlow, step, record: dt => REPLAY.record(dt), raceStep, updParts, enterRace, placeAt, cutHere });
 const RCAM = createRaceCam({ RACE, camera, sky, post, car, getS: () => S, V, clamp, rnd, groundH, camVis, camClose, camRail, camMovers, segHit });   // cámara de cine tras la meta
 const { RHUD, drawRaceMini } = createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S, TAU });
-// trazado de cada circuito en pequeño (menú del TAB)
-function lineOf(id) {   // el trazado solo, sin caja: va encima de la captura en la sección CIRCUITOS
-  const CL = TRACK[id].CL; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const P = CL.filter((_, i) => i % 3 === 0).map(p => [-p.x, -p.z]);
-  for (const [a, b] of P) { x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); }
-  const k = Math.min(92 / (x1 - x0), 60 / (y1 - y0)), f = (a, b) => [(60 + (a - (x0 + x1) / 2) * k).toFixed(1), (40 + (b - (y0 + y1) / 2) * k).toFixed(1)], d = 'M' + P.map(p => f(...p).join(' ')).join('L') + 'Z', s = CL[TRACK[id].startS], [a, b] = f(-s.x, -s.z);
-  return `<svg class="tz" viewBox="0 0 120 80" aria-hidden="true"><path class="o" d="${d}"/><path d="${d}"/><circle cx="${a}" cy="${b}" r="5.5"/></svg>`;
-}
-function closeMenus() { garageEl.close(); mapEl.hidden = true; for (const k in pressed) pressed[k] = false; }
-const setWorld = id => { MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {} };
 const ALBUM = createAlbum();
 const MENU = createMenu({
   album: ALBUM, riv: () => RIV, reto: { info: () => RETO.info(), mark: () => RETO.mark(), go: goReto, get friend() { return RETO.friend; }, share: a => RETO.share(a), forget: () => RETO.setFriend(null) },
@@ -2825,8 +2816,7 @@ const MENU = createMenu({
   photo: () => MMA.photo(), car: () => S, snap: () => snapCar(CAR.cfg, { clear: true }),
   words: () => [{ title: 'LETRAS DE LA CIUDAD', ...EX.W }, { title: 'LETRAS DEL AEROPUERTO', ...EX.WA }], missing: () => EX.letters.filter(L => !L.W.got.has(L.i) && !L.off).map(L => ({ x: L.x, z: L.z, css: L.W.css })),
   circuits: {
-    list: WORLD_CIRCUITS, line: lineOf, rec: k => RACE.rec[k] || {}, gold: id => medalTimes(TRACK[id])[0], km: id => (TRACK[id].L / 1000).toFixed(1).replace('.', ','), now: () => RACE.on ? RACE.id : null,
-    go: id => { closeMenus(); enterRace(id); setWorld(id); }, exit: () => { closeMenus(); exitRace(); setWorld('ciudad'); zoneMsg('CIUDAD'); },
+    list: WORLD_CIRCUITS, rec: k => RACE.rec[k] || {},
   },
   garage: { ...garageEl.cars, open: () => { MENU.toggle(false); garageEl.cars.open(); } },
   world: () => { MENU.toggle(false); openSel(true); }, settings: () => { MENU.toggle(false); toggleSet(true); },
@@ -2886,7 +2876,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyX' && !e.repeat && running && !isRP() && e.target.tagName !== 'INPUT' && garageEl.hidden && !GR.on && mapEl.hidden) toggleMega();
   if ((e.code === 'KeyL' || (e.code === 'Escape' && isRP())) && running && !PHOTO?.fly && !PHOTO?.ph && garageEl.hidden && !GR.on) REPLAY.toggleReplay();
   if (!running && !SEL.on && !start.hidden && (e.code === 'KeyW' || e.code === 'Space')) start.click();
-  if (e.code === 'KeyZ' && running && !PHOTO?.ph && !PHOTO?.fly && !isRP() && garageEl.hidden && !GR.on && mapEl.hidden) MENU.toggle(true, RACE.on ? 'circuitos' : 'mapa');   // el mapa de la ciudad; al globo se va desde MUNDO, en el menú
+  if (e.code === 'KeyZ' && running && !PHOTO?.ph && !PHOTO?.fly && !isRP() && garageEl.hidden && !GR.on && mapEl.hidden) { if (RACE.on) openSel(true); else MENU.toggle(true, 'mapa'); }   // el mapa de la ciudad; en carrera, el globo, que es donde se eligen los circuitos
 });
 addEventListener('resize', resize); resize();
 // voz del motor del coche montado (el taller la cambia con carChanged)
