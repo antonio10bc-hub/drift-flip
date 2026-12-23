@@ -123,7 +123,7 @@ export function createRivals(D) {
     const want = Math.min(lim, (r.def.v + (burst ? 6 : 0)) * (1 + clamp(-gap / 160, -.32, .28))) * (d.t < 1.200 ? .6 : 1);
     r.v += clamp(want - r.v, -24 * dt, 13 * dt); r.s += r.v * dt;
     if (r.def.push && !r.st && Math.hypot(S.x - r.x, S.z - r.z_) < 9) { const la = (S.x - r.x) * r.dz - (S.z - r.z_) * r.dx; r.offV += Math.sign(la) * 9 * dt; }   // se te echa encima
-    const tot = d.ss.at(-1) - d.s0; D.guide(d, FX.aim); hudSet((d.me - d.s0) / tot, (r.s - d.s0) / tot, d.me - r.s);
+    const tot = d.ss.at(-1) - d.s0; D.guide(d, FX.aim, d.gates[d.g]); hudSet((d.me - d.s0) / tot, (r.s - d.s0) / tot, d.me - r.s);
   }
 
   // ---------- el que viene a por ti: CHISPA la primera vez y, de vez en cuando, uno ya vencido que quiere la revancha ----------

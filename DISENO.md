@@ -516,8 +516,8 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 ## 24. Guía de un duelo o reto ([src/course-fx.js](src/course-fx.js))
 
 1. **Un muro holográfico cierra el barrio** mientras dura, en el color de la zona, con la calle de alrededor dentro. No choca: cruzarlo termina la carrera. Si el recorrido sale de la zona, esas casillas también cuentan como barrio: seguir el camino nunca te echa.
-2. **El siguiente punto es una puerta:** aro grande, columna, galones que bajan y un cartel con su número y los metros. Se ve a través de los edificios y se apaga al llegar, para no tapar. La de después sale más tenue; la meta es blanca.
-3. **La flecha es amarilla y con volumen**, pequeña y sobre el coche. Apunta un poco por delante en el recorrido, no en línea recta a la puerta, así que nunca manda contra una pared. También lleva a la pieza siguiente al completar una.
+2. **El siguiente punto es la propia pieza, en holograma:** la rampa, la barra o la plataforma por la que pasa el recorrido se duplica encima, algo más grande y en amarillo, con una columna sutil hacia arriba. Se ve a través de los edificios y se desvanece al llegar, para no tapar. Solo se enseña una; en la meta, la columna es blanca. Nada de aros, puertas ni carteles: no se entendían.
+3. **La flecha es amarilla, maciza y plana**, y flota sobre el coche, paralela a él. Solo gira a izquierda y derecha: nunca se inclina para señalar ni la mueven los trucos. Apunta un poco por delante en el recorrido, no en línea recta a la pieza, así que nunca manda contra una pared. También lleva a la pieza siguiente al completar una.
 4. **Todo es holograma:** sin colisiones, fuera del minimapa, de la repetición y de las fotos.
 
 ## Lista de comprobación: pieza nueva

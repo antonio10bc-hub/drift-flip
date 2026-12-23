@@ -118,7 +118,7 @@ export function createReto(D) {
     r.far = dist > FAR ? r.far + dt : 0; if (r.far > FAR_T || r.t > C.t * 3 + 20) return stop('RETO ANULADO');
     const a = r.g ? C.ss[r.g - 1] : C.s0, b = C.ss[r.g], ng = C.gates[r.g]; r.me = clamp(b - Math.hypot(S.x - ng.cx, S.z - ng.cz), a, b);
     let k = 0; while (k < C.n - 1 && G0[k] < r.t) k++; const ta = k ? G0[k - 1] : 0, sa = k ? C.ss[k - 1] : C.s0, gs = sa + (C.ss[k] - sa) * clamp((r.t - ta) / (G0[k] - ta || 1), 0, 1);
-    beam.visible = false; D.guide(r, FX.aim); r.dlT -= dt;
+    beam.visible = false; D.guide(r, FX.aim, ng); r.dlT -= dt;
     hudSet((r.me - C.s0) / C.len, (gs - C.s0) / C.len, r.dlT > 0 ? (r.up ? 1 : -1) : r.me - gs, r.dlT > 0 ? r.dl : r.t.toFixed(1).replace('.', ',') + ' S');
   }
 

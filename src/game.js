@@ -3205,8 +3205,8 @@ skinAll(cityWorld, [airGroup, car]);   // textura de la ciudad en lo que no son 
 // lo quieto no recalcula su matriz en cada fotograma
 cityWorld.updateMatrixWorld(true); for (const o of cityWorld.children) if (!o.userData.dyn) o.traverse(q => { if (!q.userData.dyn) q.matrixAutoUpdate = false; });
 
-const guideTo = (k, aim) => { if (!k) { if (N.guide?.riv) N.guide = null; } else if (N.guide?.riv === k) N.guide.to.entry = aim; else N.guide = { riv: k, to: { entry: aim }, off: 0, t: 0, dead: false }; };   // flecha por el recorrido de un duelo o del reto; k: de quién es
-const COURSEFX = createCourseFx({ group: cityWorld, cell: CELL, pieces: () => PIECES, t, drawEmblem: (...a) => RIV.drawEmblem(...a) });
+const guideTo = (k, aim, p) => { if (!k) { if (N.guide?.riv) N.guide = null; } else if (N.guide?.riv === k && N.guide.p === p) N.guide.to.entry = aim; else N.guide = { riv: k, p, to: { ...p, entry: aim }, off: 0, t: 0, dead: false }; };   // flecha por el recorrido de un duelo o del reto; k: de quién es · p: la pieza que toca (el minimapa la marca)
+const COURSEFX = createCourseFx({ group: cityWorld, cell: CELL, pieces: () => PIECES, surfs, rails, boxes, railAt, drawEmblem: (...a) => RIV.drawEmblem(...a) });
 RIV = createRivals({ fx: COURSEFX, group: cityWorld, makeCar, part, pieces: () => PIECES, groundH, railAt, ring: RING, spawn, V, angDiff, sfx: (...a) => AU.sfx(...a), pop, traffic: TRAFFIC, healRails: railRestoreAll, meter: METER, stats: STATS,
   slow: (x, y, z, soft) => { if (soft) MSLOW.t = Math.max(MSLOW.t, .35); else bigHit(x, y, z, 1); }, score: n => { score += n; }, color: z => ZCOL[z] || '#fff', inside: (x, z) => pieceAt(x, z)?.zone,
   el: { hud: $('duel'), card: $('riv') }, changed: () => {},
@@ -3567,7 +3567,7 @@ function frame(now) {
         physAcc -= FIXED_DT;
         if (hitstop > 0) { physAcc = 0; break; }
       }
-      interpPose(physAcc / FIXED_DT); if (!RACE.on) { const k = clamp(physAcc / FIXED_DT, 0, 1); RIV.draw(k); RETO.draw(k); ARROW.draw(dt, !!N.guide && !N.guide.dead, car.position, camera, N.guide?.to.entry); }
+      interpPose(physAcc / FIXED_DT); if (!RACE.on) { const k = clamp(physAcc / FIXED_DT, 0, 1); RIV.draw(k); RETO.draw(k); ARROW.draw(dt, !!N.guide && !N.guide.dead, car, S, N.guide?.to.entry); }
       if (RACE.done) RCAM.step(RACE.slow > 0 ? dt * .6 : dt);
     }
     COURSEFX.show(!rp && !PHOTO?.ph); if (rp || PHOTO?.ph) ARROW.hide();   // en la repetición y en las fotos, sin hologramas
