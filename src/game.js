@@ -3567,10 +3567,10 @@ function frame(now) {
         physAcc -= FIXED_DT;
         if (hitstop > 0) { physAcc = 0; break; }
       }
-      interpPose(physAcc / FIXED_DT); if (!RACE.on) { const k = clamp(physAcc / FIXED_DT, 0, 1); RIV.draw(k); RETO.draw(k); ARROW.draw(dt, !!N.guide && !N.guide.dead, car, S, N.guide?.to.entry); }
+      interpPose(physAcc / FIXED_DT); if (!RACE.on) { const k = clamp(physAcc / FIXED_DT, 0, 1); RIV.draw(k); RETO.draw(k); ARROW.draw(dt, !!N.guide && !N.guide.dead, car, S, N.guide?.to.entry, COURSEFX.bad); }
       if (RACE.done) RCAM.step(RACE.slow > 0 ? dt * .6 : dt);
     }
-    COURSEFX.show(!rp && !PHOTO?.ph); if (rp || PHOTO?.ph) ARROW.hide();   // en la repetición y en las fotos, sin hologramas
+    if (!rp) COURSEFX.tick(dt); COURSEFX.show(!rp && !PHOTO?.ph); if (rp || PHOTO?.ph) ARROW.hide();   // en la repetición y en las fotos, sin hologramas
     if (!rp && !IS_TOUCH) { miniT -= dt; if (miniT <= 0) { miniT = .033; md.drawMini(); } }
   }
   else { physAcc = 0; prevP.ok = false; camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, S.y + 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, S.y + .8, S.z); car.position.set(S.x, S.y, S.z); sky.position.copy(camera.position); }

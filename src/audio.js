@@ -314,6 +314,7 @@ export function makeAudio() {
     manualFall() { this.crash(.8); },
     // ---- derrape y turbo ----
     driftOn() { const t = now(); if (t - (st.dOn ?? -9) < .5) return; st.dOn = t; const d = G(1), w = sat(3); chain(d, w, carIn); nz(d, t, { f: 1150, Q: 10, d: .2, v: 2.4, h: .04 }); nz(d, t, { f: 2200, Q: 12, d: .14, v: 1.1 }); reap(.6, d, w); },
+    pieza(n) { const t = now(), k = 2 ** ([0, 2, 4, 7, 9][n % 5] / 12 + Math.min(2, Math.floor(n / 5))), f = 523 * k; modal(carIn, t, [[f, .3, .5], [f * 2, .16, .25], [f * 3.01, .08, .12]], .6); nz(carIn, t, { type: 'highpass', f: 3500, d: .16, v: .4 }); },   // elemento de un recorrido completado: sube una nota cada vez
     turboReady(lv) { const t = now(); modal(carIn, t, [[1320 * (lv === 2 ? 1.5 : 1), .18, .5], [2900, .1, .2]], .45); nz(carIn, t, { type: 'highpass', f: 5000, d: .1, v: .3 }); },   // chispa de carga
     turbo(lv = 1) {   // descarga: bocanada de llama + estallidos + silbido
       const t = now(); thump(carIn, t, 70, 30, .4, .9); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 1500, f2: 300, d: .45, v: 1 });

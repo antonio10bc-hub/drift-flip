@@ -15,17 +15,17 @@ export function createDuelTest({ K, getS, step, clearHitstop, placeAt, RIV, RETO
   }
   function* zone(r) {
     placeAt({ x: r.x + 60, z: r.z_, y: r.y, yaw: 0 }); tick(); let ok = false; for (let k = 0; k < 4 && !ok; k++) { getS().grind = null; ok = yield* ram(r); } if (!ok) { const s = getS(); return { fin: 'no empieza', dato: { yo: [s.x, s.y, s.z].map(Math.round), el: [r.x, r.y, r.z_].map(Math.round), modo: r.mode, st: r.st, caza: RIV.hunt?.r.z, cd: r.cd, vy: s.vy, muro: !!s.wall, barra: !!s.grind } }; }
-    const T = r.T, d = RIV.duel, n = T.P.length; let i = 0, bd = 1e9, salto = 0, still = 0, lx = 0, lz = 0, lento = 0, resets = 0; const s0 = getS(); for (let k = 0; k < n; k++) { const e = Math.hypot(T.P[k][0] - s0.x, T.P[k][2] - s0.z); if (e < bd) { bd = e; i = k; } }
+    const T = r.T, d = RIV.duel, n = T.P.length; let i = 0, bd = 1e9, salto = 0, still = 0, lx = 0, lz = 0, lento = 0, rojo = 0, resets = 0; const s0 = getS(); for (let k = 0; k < n; k++) { const e = Math.hypot(T.P[k][0] - s0.x, T.P[k][2] - s0.z); if (e < bd) { bd = e; i = k; } }
     const w0 = { ...RIV.won };
     for (let f = 1; RIV.duel; f++) {
       const x = r.x, z = r.z_, y = r.y, rs = r.s;
       tick(s => { for (let k = 0; k < 12; k++) { const p = T.P[(i + 1) % n]; if (Math.hypot(p[0] - s.x, p[2] - s.z) < 9) i = (i + 1) % n; else break; } aim(T.P[(i + 1) % n][0], T.P[(i + 1) % n][2], V)(s); });
-      if (RIV.duel) { salto = Math.max(salto, Math.hypot(r.x - x, r.y - y, r.z_ - z)); if (r.v < 6 && d.t > 2) lento += DT; } else d.rs = rs;
+      if (RIV.duel) { salto = Math.max(salto, Math.hypot(r.x - x, r.y - y, r.z_ - z)); if (r.v < 6 && d.t > 2) lento += DT; if (RIV.bad) rojo += DT; } else d.rs = rs;
       const s = getS(); if (f % 60 === 0) { if (Math.hypot(s.x - lx, s.z - lz) < 3) still++; else still = 0; lx = s.x; lz = s.z; if (still > 2 && RIV.duel) { still = 0; resets++; const p = T.P[(i + 6) % n], q = T.P[(i + 8) % n]; i = (i + 6) % n; placeAt({ x: p[0], y: p[1] + .3, z: p[2], yaw: Math.atan2(q[0] - p[0], q[2] - p[2]) }); } }
       if (f % 240 === 0) yield; if (f > 9000) return { fin: 'no acaba' };
     }
     const g = d.g === d.gates.length;
-    return { fin: RIV.last, t: +d.t.toFixed(1), pasos: d.g + '/' + d.gates.length, dif: Math.round(d.me - d.rs), largo: Math.round(d.ss.at(-1) - d.s0), salto: +salto.toFixed(2), lento: +lento.toFixed(1), resets, v: +((d.rs - d.s0) / d.t).toFixed(1), marcado: (RIV.won[r.z] === 1) === (g || w0[r.z] === 1) };
+    return { fin: RIV.last, t: +d.t.toFixed(1), pasos: d.g + '/' + d.gates.length, dif: Math.round(d.me - d.rs), largo: Math.round(d.ss.at(-1) - d.s0), salto: +salto.toFixed(2), lento: +lento.toFixed(1), rojo: +rojo.toFixed(1), resets, v: +((d.rs - d.s0) / d.t).toFixed(1), marcado: (RIV.won[r.z] === 1) === (g || w0[r.z] === 1) };
   }
   function* extra() {
     const o = {}, r = RIV.list.find(q => q.z === 'parque');

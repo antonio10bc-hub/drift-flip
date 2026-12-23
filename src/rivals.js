@@ -114,7 +114,7 @@ export function createRivals(D) {
       d.spin -= dt; if (S.grounded && !S.grind && !S.wall) { const k = Math.min(1, dt * 7), sp = 15; S.yaw += D.angDiff(d.h, S.yaw) * k; S.vx += (Math.sin(d.h) * sp - S.vx) * k; S.vz += (Math.cos(d.h) * sp - S.vz) * k; S.w = 0; }
     }
     const dist = Math.hypot(S.x - p.cx, S.z - p.cz);
-    if (dist < GATE) { d.g++; if (d.g === d.gates.length) return end('gana'); D.sfx('turboReady', 1); }
+    if (dist < GATE) { FX.hit(S); D.sfx('pieza', d.g); d.g++; if (d.g === d.gates.length) return end('gana'); }
     if (!FX.step(dt, S, d.g)) return end(null, true);
     d.me = myWay(S); const gap = r.s - d.me; d.far = dist > FAR ? d.far + dt : 0; if (d.far > FAR_T) return end(null);
     if (r.s >= d.ss.at(-1)) return end('pierde');
@@ -238,7 +238,7 @@ export function createRivals(D) {
   return {
     kit: { place, lean, hud, hudSet, card }, step, draw, snap, replay, drawEmblem, emblemSvg, list, boss, mine: MINE,
     cancel() { if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); } crumbs.length = 0; el.card.hidden = true; cardT = 0; },
-    get duel() { return duel; }, get hunt() { return hunt; }, get ring() { return ringRun; }, get last() { return last; }, get busy() { return !!(duel || ringRun || hunt); },
+    get bad() { return FX.bad; }, get duel() { return duel; }, get hunt() { return hunt; }, get ring() { return ringRun; }, get last() { return last; }, get busy() { return !!(duel || ringRun || hunt); },
     meet, where: z => byZone[z], get seek() { return seek; },
     beaten, count, def: z => RIVAL[z], cero: CERO, get ceroDone() { return won.cero === 1; }, get won() { return won; },
     near: L => list.filter(r => r.on && Math.hypot(r.x - L.x, r.z_ - L.z) < 140).map(r => ({ id: 'riv:' + r.z, x: r.x, y: r.y, z: r.z_, v: r.v, tow: false })),

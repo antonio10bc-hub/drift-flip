@@ -111,8 +111,8 @@ export function createReto(D) {
     if (r.n++ % 6 === 0) r.rec.push(...pack(S)); r.t += dt;
     const dist = Math.hypot(S.x - p.cx, S.z - p.cz), G0 = splits();
     if (dist < GATE) {
-      const d = r.t - G0[r.g]; r.sp.push(r.t); r.g++; r.dl = (d < 0 ? '−' : '+') + Math.abs(d).toFixed(1).replace('.', ','); r.up = d < 0; r.dlT = 1.600;
-      if (r.g === C.n) { r.rec.push(...pack(S)); return finish(); } D.sfx('turboReady', 1);
+      FX.hit(S); D.sfx('pieza', r.g); const d = r.t - G0[r.g]; r.sp.push(r.t); r.g++; r.dl = (d < 0 ? '−' : '+') + Math.abs(d).toFixed(1).replace('.', ','); r.up = d < 0; r.dlT = 1.600;
+      if (r.g === C.n) { r.rec.push(...pack(S)); return finish(); }
     }
     if (!FX.step(dt, S, r.g)) { D.sfx('lose'); return stop('TE HAS SALIDO DEL BARRIO'); }
     r.far = dist > FAR ? r.far + dt : 0; if (r.far > FAR_T || r.t > C.t * 3 + 20) return stop('RETO ANULADO');

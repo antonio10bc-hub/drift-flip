@@ -518,7 +518,10 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 1. **Un muro holográfico cierra el barrio** mientras dura, en el color de la zona, con la calle de alrededor dentro. No choca: cruzarlo termina la carrera. Si el recorrido sale de la zona, esas casillas también cuentan como barrio: seguir el camino nunca te echa.
 2. **El siguiente punto es la propia pieza, en holograma:** la rampa, la barra o la plataforma por la que pasa el recorrido se duplica encima, algo más grande y en amarillo, con una columna sutil hacia arriba. Se ve a través de los edificios y se desvanece al llegar, para no tapar. Solo se enseña una; en la meta, la columna es blanca. Nada de aros, puertas ni carteles: no se entendían.
 3. **La flecha es amarilla, maciza y plana**, y flota sobre el coche, paralela a él. Solo gira a izquierda y derecha: nunca se inclina para señalar ni la mueven los trucos. Apunta un poco por delante en el recorrido, no en línea recta a la pieza, así que nunca manda contra una pared. También lleva a la pieza siguiente al completar una.
-4. **Todo es holograma:** sin colisiones, fuera del minimapa, de la repetición y de las fotos.
+4. **El holograma dice por dónde se entra:** unos galones de luz lo recorren siempre de la entrada a la salida, en el sentido del recorrido.
+5. **Completar una pieza se nota:** su holograma estalla en trozos y suena una nota, más alta en cada pieza de la carrera.
+6. **La flecha avisa si vas mal:** roja y con latido cuando llevas un segundo alejándote; en cuanto corriges, vuelve a amarilla. Siguiendo el recorrido no debe ponerse roja.
+7. **Todo es holograma:** sin colisiones, fuera del minimapa, de la repetición y de las fotos.
 
 ## Lista de comprobación: pieza nueva
 

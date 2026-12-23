@@ -58,12 +58,13 @@ export function createCourseFx(D) {
   // ---------- el siguiente elemento ----------
   const holo = (color, opacity, test = true, extra) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthTest: test, fog: false, side: THREE.DoubleSide, ...extra });
   const HU = { uT: U.uT, uC: { value: new THREE.Color() }, uA: { value: 1 } };
-  const holoM = (a, test, side = THREE.DoubleSide) => new THREE.ShaderMaterial({ uniforms: { ...HU, uK: { value: a } }, transparent: true, depthWrite: false, depthTest: test, fog: false, side,
-    vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform vec3 uC; uniform float uT, uA, uK; varying vec3 vW;
-      void main(){ vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); float lit = .72 + .28 * abs(n.y), l = step(.55, fract(vW.y * 1.1 - uT * 1.2)), b = smoothstep(.86, 1., fract((vW.x + vW.z) * .05 - uT * .55));
-        gl_FragColor = vec4(mix(uC * lit, vec3(1.), b * .7), clamp(smoothstep(9., 24., distance(vW, cameraPosition)) * (.62 + l * .2 + b * .3) * uK * uA, 0., .95)); }` });
-  const rimM = holoM(1.300, true, THREE.BackSide), fillM = holoM(1, true), ghostM = holoM(.42, false), next = new THREE.Group(), GEO0 = new THREE.BufferGeometry();
+  const holoM = (a, test, side = THREE.DoubleSide, glow = 0) => new THREE.ShaderMaterial({ uniforms: { ...HU, uK: { value: a }, uB: { value: glow } }, transparent: true, depthWrite: false, depthTest: test, fog: false, side,
+    vertexShader: 'attribute vec2 way; varying vec2 vS; varying vec3 vW; void main(){ vS = way; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform vec3 uC; uniform float uT, uA, uK, uB; varying vec2 vS; varying vec3 vW;
+      void main(){ vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); float lit = .72 + .28 * abs(n.y), l = step(.55, fract(vW.y * 1.1)), f = fract((vS.x + abs(vS.y) * .7) * .125 - uT * 1.6), b = smoothstep(.56, .62, f) * uB;   // galones que corren de la entrada a la salida: una V por cada 8 m
+       
+        gl_FragColor = vec4(mix(uC * lit * vec3(1., .88, .7), vec3(1., 1., .86), b), clamp(smoothstep(9., 24., distance(vW, cameraPosition)) * (.6 + l * .12 + b * .45) * uK * uA, 0., .95)); }` });
+  const rimM = holoM(1.300, true, THREE.BackSide), fillM = holoM(1, true, THREE.DoubleSide, 1), ghostM = holoM(.42, false, THREE.DoubleSide, .6), next = new THREE.Group(), GEO0 = new THREE.BufferGeometry();
   const rim = new THREE.Mesh(GEO0, rimM), fill = new THREE.Mesh(GEO0, fillM), ghost = new THREE.Mesh(GEO0, ghostM); ghost.renderOrder = 12; rim.renderOrder = 13; fill.renderOrder = 14;
   const colA = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 120, 12, 1, true), holo(YEL, .22)), colB = new THREE.Mesh(colA.geometry, holo(YEL, .1, false)); for (const m of [colA, colB]) { m.position.y = 60; m.renderOrder = 12; }
   next.add(ghost, rim, fill, colA, colB); next.visible = false; G.add(tag(next));
@@ -94,23 +95,54 @@ export function createCourseFx(D) {
     const s1 = S.filter(onS), r1 = R.filter(onR); return s1.length + r1.length + B.length ? { S: s1, R: r1, B, fit: true } : { S, R, B, fit: false };
   }
   function build2(p, q, T, s) {
-    const L = parts(p, T, s), mk = e => { const o = []; for (const f of L.S) solidSurf(o, f, e); for (const r of L.R) solidRail(o, r, e); for (const b of L.B) solidBox(o, b, e); if (!o.length) solidBox(o, { x: q.x, z: q.z, hw: 7, hd: 7, h: q.y + .3, y0: q.y }, e); for (let i = 0; i < o.length; i += 3) { o[i] -= q.x; o[i + 1] -= q.y; o[i + 2] -= q.z; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o, 3)); return g; };
+    const L = parts(p, T, s), W = []; for (let k = -48; k <= 48; k += 1.5) if (T.closed || (s + k >= 0 && s + k <= T.L)) W.push({ k, ...pt(T, s + k) });
+    const by = (x, z) => W.reduce((a, b) => (b.x - x) ** 2 + (b.z - z) ** 2 < (a.x - x) ** 2 + (a.z - z) ** 2 ? b : a);   // el recorrido a su paso por ahí: dice en qué sentido se hace cada rampa o barra
+    const mk = e => {   // way: por cada vértice, metros a lo largo de su pieza en el sentido de la marcha y cuánto se aparta del centro
+      const o = [], way = [], add = (solid, f, ax) => { const n = o.length; solid(o, f, e); for (let i = n; i < o.length; i += 3) way.push(...ax(o[i], o[i + 2])); };
+      for (const f of L.S) { const m = by(f.x + f.s * f.end / 2, f.z + f.c * f.end / 2), g = Math.sin(m.h) * f.s + Math.cos(m.h) * f.c < 0 ? -1 : 1; add(solidSurf, f, (x, z) => [g * ((x - f.x) * f.s + (z - f.z) * f.c), (x - f.x) * f.c - (z - f.z) * f.s]); }
+      for (const f of L.R) {
+        const c = D.railAt(f, f.len / 2), m = by(c.x, c.z), g = Math.sin(m.h) * c.dx + Math.cos(m.h) * c.dz < 0 ? -1 : 1;
+        add(solidRail, f, (x, z) => { let bd = 1e9, u = 0; for (const a of f.segs) { const t = Math.max(0, Math.min(a.len, (x - a.ax) * a.dx + (z - a.az) * a.dz)), d = Math.hypot(a.ax + a.dx * t - x, a.az + a.dz * t - z); if (d < bd) { bd = d; u = a.s0 + t; } } return [g * u, 0]; });
+      }
+      const box = b => { const m = by(b.x, b.z), a = Math.round(m.h / (Math.PI / 2)) * Math.PI / 2, sn = Math.sin(a), cs = Math.cos(a); add(solidBox, b, (x, z) => [(x - b.x) * sn + (z - b.z) * cs, (x - b.x) * cs - (z - b.z) * sn]); };
+      for (const b of L.B) box(b); if (!o.length) box({ x: q.x, z: q.z, hw: 7, hd: 7, h: q.y + .3, y0: q.y });
+      for (let i = 0; i < o.length; i += 3) { o[i] -= q.x; o[i + 1] -= q.y; o[i + 2] -= q.z; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o, 3)); g.setAttribute('way', new THREE.Float32BufferAttribute(way, 2)); return g;
+    };
     wipe(); rim.geometry = mk(.85); fill.geometry = ghost.geometry = mk(.45); next.position.set(q.x, q.y, q.z); next.visible = true;
   }
   const wipe = () => { for (const m of [rim, fill]) if (m.geometry !== GEO0) { m.geometry.dispose(); m.geometry = GEO0; } ghost.geometry = GEO0; next.visible = false; };
-  let cur = null, clock = 0, pulse = 0;
+  let cur = null, clock = 0, pulse = 0, away = 0;
+
+  // ---------- al completar un elemento, su holograma estalla en trozos ----------
+  const NB = 120, bits = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: YEL, fog: false, toneMapped: false }), NB), BV = [], _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(); let bt = 0;
+  bits.visible = false; G.add(tag(bits));
+  function hit(S) {   // al pasar el punto que tocaba, antes de que salga el siguiente
+    const P = fill.geometry.attributes.position; if (!P) return; const n = P.count / 3, ar = [], A = new THREE.Vector3(), B = new THREE.Vector3(), Q = new THREE.Vector3(); let sum = 0;
+    for (let i = 0; i < n; i++) { A.fromBufferAttribute(P, i * 3); B.fromBufferAttribute(P, i * 3 + 1).sub(A); Q.fromBufferAttribute(P, i * 3 + 2).sub(A); ar.push(sum += B.cross(Q).length()); }
+    BV.length = 0; for (let k = 0; k < NB; k++) {
+      const r = Math.random() * sum; let i = 0; while (i < n - 1 && ar[i] < r) i++; let u = Math.random(), v = Math.random(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+      A.fromBufferAttribute(P, i * 3); B.fromBufferAttribute(P, i * 3 + 1).sub(A); Q.fromBufferAttribute(P, i * 3 + 2).sub(A); A.addScaledVector(B, u).addScaledVector(Q, v); const h = Math.hypot(A.x, A.z) || 1, f = 3 + Math.random() * 7;
+      BV.push({ x: A.x + next.position.x, y: A.y + next.position.y, z: A.z + next.position.z, vx: A.x / h * f + S.vx * .35, vy: 5 + Math.random() * 9, vz: A.z / h * f + S.vz * .35, r: Math.random() * 6, w: 4 + Math.random() * 8, s: .22 + Math.random() * .4 });
+    }
+    bt = .9; bits.visible = true; tick(0);
+  }
+  function tick(dt) {   // en cada fotograma: sigue aunque la carrera haya acabado
+    if (bt <= 0) return; bt -= dt; if (bt <= 0) { bits.visible = false; return; } const k = Math.min(1, bt / .5);
+    BV.forEach((b, i) => { b.vy -= 22 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.r += b.w * dt; bits.setMatrixAt(i, _m.compose(_p.set(b.x, b.y, b.z), _q.setFromEuler(_e.set(b.r, b.r * .7, 0)), _s.setScalar(b.s * k))); }); bits.instanceMatrix.needsUpdate = true;
+  }
   const idx = (T, s) => { let a = 0, b = T.s.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (T.s[m] <= s) a = m; else b = m; } return a; };
   const wrap = (T, s) => T.closed ? ((s % T.L) + T.L) % T.L : Math.max(0, Math.min(T.L, s));
   const pt = (T, s) => { const i = idx(T, wrap(T, s)), n = T.P.length, a = T.P[Math.max(0, i - 3)], b = T.P[Math.min(n - 1, i + 3)], p = T.P[i]; return { x: p[0], y: p[1], z: p[2], h: Math.atan2(b[0] - a[0], b[2] - a[2]) }; };
 
   // o: { T, gates, ss, s0, color, x, z }: empieza una carrera por ese recorrido
   function open(o) {
-    close(); cur = { ...o, g: -1, q: o.ss.map(s => pt(o.T, s)) }; const z = o.gates[0].zone; cells = new Set(D.pieces().filter(p => p.zone === z).map(p => p.cell.join()));
+    close(); away = 0; api.bad = false; cur = { ...o, g: -1, q: o.ss.map(s => pt(o.T, s)) }; const z = o.gates[0].zone; cells = new Set(D.pieces().filter(p => p.zone === z).map(p => p.cell.join()));
     const need = (x, y) => { if (!inside(x, y, OUT - .08)) cells.add(Math.round(x / C) + ',' + Math.round(y / C)); };   // si el recorrido o tú estáis fuera, esa casilla también es barrio
     need(o.x, o.z); for (let s = o.s0; s < o.ss.at(-1); s += 3) { const p = o.T.P[idx(o.T, wrap(o.T, s))]; need(p[0], p[2]); }
     U.uCol.value.set(o.color); up = 0; build();
   }
-  function close() { if (wall) { wall.geometry.dispose(); wall.removeFromParent(); wall = null; } cur = null; wipe(); }
+  function close() { if (wall) { wall.geometry.dispose(); wall.removeFromParent(); wall = null; } cur = null; api.bad = false; wipe(); }
   // en cada paso: g, el punto que toca. Devuelve false si has cruzado el muro; aim queda con el sitio al que apunta la flecha (un poco por delante, siguiendo el recorrido)
   function step(dt, S, g) {
     if (!cur) return true; clock += dt; up = Math.min(1, up + dt * 1.100); U.uUp.value = 1 - (1 - up) ** 3 + .002; U.uT.value = clock; U.uCar.value.set(S.x, S.y, S.z);
@@ -120,6 +152,9 @@ export function createCourseFx(D) {
     HU.uA.value = near * (.86 + .14 * Math.sin(clock * 5)); colA.material.opacity = .34 * near; colB.material.opacity = .16 * near;
     const T = cur.T, a = g ? cur.ss[g - 1] : cur.s0, b = cur.ss[g]; let bs = a, bd = 1e9; for (let s = a - 12; s <= b; s += 4) { const p = T.P[idx(T, wrap(T, s))], e = Math.hypot(p[0] - S.x, p[2] - S.z); if (e < bd) { bd = e; bs = s; } }
     const p = T.P[idx(T, wrap(T, Math.min(b, bs + 30)))]; api.aim = d < 30 || bs + 30 >= b ? q : { x: p[0], y: p[1], z: p[2] };
+    const ax = api.aim.x - S.x, az = api.aim.z - S.z, ad = Math.hypot(ax, az) || 1, vv = (S.vx * ax + S.vz * az) / ad;   // a qué velocidad te acercas a donde toca ir
+    if (bs > cur.bs) away = 0; cur.bs = bs;   // si avanzas por el recorrido vas bien, aunque una curva te aleje un momento
+    away = d > 24 && vv < -4 ? Math.min(1.300, away + dt) : Math.max(0, away - dt * (vv > 2 ? 5 : 1)); api.bad = away > 1 || (api.bad && away > .4);   // un segundo alejándote: vas mal; en cuanto corriges, se quita
     return inside(S.x, S.z);
   }
 
@@ -130,7 +165,7 @@ export function createCourseFx(D) {
     mk.s.position.set(r.x, r.y + 3.200 + d * .02, r.z_); mk.s.scale.setScalar(racing ? .09 : .13); cols.position.set(r.x, r.y, r.z_); colM.color.set(color); colM2.color.set(color); colM.opacity = .3 * Math.min(1, d / 40); colM2.opacity = .12 * Math.min(1, d / 40);
     mk.draw(r.def.id + color + m, (x, w, h) => { D.drawEmblem(x, r.def.id, w / 2, 84, 62, color, false); sign(x, w, h, r.def.name + (m ? ' ' + m + ' M' : ''), '#111', '#fff'); });
   }
-  const api = { open, close, step, boss, inside, parts, aim: null, get on() { return !!cur; }, get cells() { return cells; }, show(on) { G.visible = on; } };
+  const api = { open, close, step, boss, inside, parts, hit, tick, bad: false, aim: null, get on() { return !!cur; }, get cells() { return cells; }, show(on) { G.visible = on; } };
   return api;
 }
 
@@ -145,15 +180,16 @@ export function createArrow(scene) {
   const geo = make(0), n = geo.attributes.normal, col = new Float32Array(n.count * 3), K = [0xffe34d, 0xf2a900, 0xc97a00].map(c => new THREE.Color(c)); for (let i = 0; i < n.count; i++) K[n.getY(i) > .5 ? 0 : n.getZ(i) < -.5 ? 1 : 2].toArray(col, i * 3); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const g = new THREE.Group(), o = new THREE.Mesh(make(.09), new THREE.MeshBasicMaterial({ color: 0x111111, side: THREE.BackSide, fog: false, transparent: true })), sd = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false, transparent: true })); o.renderOrder = 20; sd.renderOrder = 21; g.add(o, sd); g.visible = false;   // por delante de los hologramas
   tag(g); scene.add(g);
-  const E = new THREE.Euler(0, 0, 0, 'YXZ'), base = new THREE.Quaternion(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), wrap = v => Math.atan2(Math.sin(v), Math.cos(v)); let rel = null, a = 0, t = 0, px = 0, pz = 0;
+  const E = new THREE.Euler(0, 0, 0, 'YXZ'), base = new THREE.Quaternion(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), wrap = v => Math.atan2(Math.sin(v), Math.cos(v)); let rel = null, a = 0, t = 0, px = 0, pz = 0, red = 0; const OK = new THREE.Color(0xffffff), BAD = new THREE.Color(1, .12, .25);
   return {
     g,
-    draw(dt, on, car, S, to) {   // car: el coche ya interpolado · S: su estado (cuesta bajo las ruedas) · to: { x, z }
+    draw(dt, on, car, S, to, bad) {   // car: el coche ya interpolado · S: su estado (cuesta bajo las ruedas) · to: { x, z } · bad: te estás alejando
       a += ((on ? 1 : 0) - a) * Math.min(1, dt * 9); if (a < .03) { g.visible = false; rel = null; return; } t += dt; const P = car.position, k = Math.min(1, dt * 10);
       if (to) { const w = wrap(Math.atan2(to.x - P.x, to.z - P.z) - car.rotation.y); rel = rel === null ? w : rel + wrap(w - rel) * k; }
       px += ((S.grounded ? -S.surfP || 0 : 0) - px) * k; pz += ((S.grounded ? S.surfR || 0 : 0) - pz) * k;   // paralela al suelo del coche; los trucos no la mueven
-      base.setFromEuler(E.set(px, car.rotation.y, pz)); g.quaternion.copy(base).multiply(q.setFromAxisAngle(UP, rel || 0)); g.position.set(P.x, P.y + 2 + Math.sin(t * 4) * .07, P.z); g.scale.setScalar(a * .75); g.visible = true;
+      base.setFromEuler(E.set(px, car.rotation.y, pz)); g.quaternion.copy(base).multiply(q.setFromAxisAngle(UP, rel || 0)); g.position.set(P.x, P.y + 2 + Math.sin(t * 4) * .07, P.z); red += ((bad ? 1 : 0) - red) * Math.min(1, dt * 12); sd.material.color.lerpColors(OK, BAD, red); g.scale.setScalar(a * (.75 + red * .16 * Math.max(0, Math.sin(t * 11))));   // roja y con latido si te alejas
+      g.visible = true;
     },
-    hide() { g.visible = false; a = 0; rel = null; },
+    hide() { g.visible = false; a = red = 0; rel = null; },
   };
 }
