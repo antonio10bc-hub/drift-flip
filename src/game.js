@@ -3259,7 +3259,7 @@ const TALK = createCarTalk({ group: scene, S: () => S, cars: () => {
   return RIV.list.filter(r => r.on && r.C && RIV.beaten(r.z)).map(r => ({ ref: r, o: r.C.car, h: 2.2, name: r.def.name, color: ZCOL[r.z] || '#fff', line: r.def.say[3] }));
 } });
 // barrios por descubrir (src/barrios.js): el MAPA enseña solo los que ya has pisado
-const BARRIOS = createBarrios({ zones: () => ZONES, own: ownOf, cells: z => PIECES.filter(p => p.zone === z).map(p => p.cell), known: z => ZREC[z] != null || RIV.beaten(z), color: z => ZCOL[z] || '#fff', name: z => ZNAME[z], cell: CELL, group: cityWorld, post, el: $('bnew'), sfx: (...a) => AU.sfx(...a) });
+const BARRIOS = createBarrios({ zones: () => ZONES, own: ownOf, cells: z => PIECES.filter(p => p.zone === z).map(p => p.cell), known: z => ZREC[z] != null || RIV.beaten(z), color: z => ZCOL[z] || '#fff', name: z => ZNAME[z], boss: z => RIV.def(z), snap: cfg => snapCar(cfg, { clear: true }), cell: CELL, group: cityWorld, post, el: $('bnew'), sfx: (...a) => AU.sfx(...a) });
 gl.compile(BARRIOS.mesh, camera, scene);   // que no se compile al entrar en el primer barrio, con el coche en marcha
 const barrioNow = () => mine() && !RACE.on && !MODES.over && (!INI || INI.over) && !DFILM?.on && !RIV.duel && !RIV.ring && !RETO.on && !EX.word.on ? pieceAt(S.x, S.z)?.zone || ownOf(Math.round(S.x / CELL), Math.round(S.z / CELL)) : null;
 const MODES = createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini, RIV: () => RIV, RETO: () => RETO });
@@ -3745,6 +3745,7 @@ function frame(now) {
   carFx(dt);
   post.uniforms.uSea.value = cityWorld.visible && !RACE.on ? -283 : -1e6;
   RAIN.step(ph || (rp && REPLAY.state.pause) ? 0 : dt, SEL.on || !garageEl.hidden || GR.on ? 0 : LIGHT_C?.rain || 0, LIGHT_C, running ? S.y : 0, RND.quality.level);
+  if (!running || SEL.on) BARRIOS.warm(dt);
   if (running) audioFrame(dt); else AU.idle(dt, SEL.on ? null : { scene: RACE.on ? 'race' : 'city', id: 'race:' + RACE.id, on: !RACE.on, day: dayNow() });   // selector o pantalla de inicio: calla el mundo y suena el menú
   poolStep();
   if (cityWorld.visible && !RACE.on && !SEL.on && !INI?.film) GLASS?.tick(dt);

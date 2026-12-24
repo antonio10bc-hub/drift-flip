@@ -12,22 +12,22 @@ export function createWordFx(el, { sfx, fmt }) {
     const land = () => {
       if (my !== run) return; slot.className = 'g hit'; sub.textContent = got.size + '/' + w.length + ' · +500'; sfx('letraIn', got.size / w.length, full);
       if (!calm.matches) {
-        slot.animate([{ transform: 'scale(2.3) rotate(-9deg)' }, { transform: 'scale(.86) rotate(3deg)', offset: .45 }, { transform: 'scale(1.08) rotate(-1deg)', offset: .72 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
-        W.animate([{ translate: '0 0' }, { translate: '0 7px' }, { translate: '0 -3px' }, { translate: '0 0' }], { duration: 260 });
+        slot.animate([{ transform: 'scale(2.3) rotate(-9deg)' }, { transform: 'scale(.86) rotate(3deg)', offset: .45 }, { transform: 'scale(1.08) rotate(-1deg)', offset: .72 }, { transform: 'none' }], { duration: 620, easing: 'ease-out' });
+        W.animate([{ translate: '0 0' }, { translate: '0 7px' }, { translate: '0 -3px' }, { translate: '0 0' }], { duration: 380 });
         const r = slot.getBoundingClientRect(), b = el.getBoundingClientRect(), x = r.left - b.left + r.width / 2, y = r.top - b.top + r.height / 2;
         for (let k = 0; k < 14; k++) {
           const s = document.createElement('u'), a = k / 14 * 6.283 + Math.random() * .4, d = r.height * (.8 + Math.random() * 1.1); s.className = 'sp'; s.style.left = x + 'px'; s.style.top = y + 'px'; el.append(s);
-          s.animate([{ transform: `rotate(${a}rad) translateX(${r.height * .3}px) scaleX(1)`, opacity: 1 }, { transform: `rotate(${a}rad) translateX(${d}px) scaleX(.1)`, opacity: 0 }], { duration: 380 + Math.random() * 200, easing: 'cubic-bezier(.1, .8, .3, 1)', fill: 'forwards' });
+          s.animate([{ transform: `rotate(${a}rad) translateX(${r.height * .3}px) scaleX(1)`, opacity: 1 }, { transform: `rotate(${a}rad) translateX(${d}px) scaleX(.1)`, opacity: 0 }], { duration: 620 + Math.random() * 280, easing: 'cubic-bezier(.1, .8, .3, 1)', fill: 'forwards' });
         }
       }
-      if (full) later(() => { if (my !== run) return; el.classList.add('full'); sub.textContent = '¡COMPLETO! +' + fmt(prize); sfx('letraFull'); }, 480);
-      later(() => { if (my === run) el.classList.remove('on'); }, full ? 4200 : 1900);
+      if (full) later(() => { if (my !== run) return; el.classList.add('full'); sub.textContent = '¡COMPLETO! +' + fmt(prize); sfx('letraFull'); }, 700);
+      later(() => { if (my === run) el.classList.remove('on'); }, full ? 4900 : 2400);
     };
     if (calm.matches) { later(land, 250); return; }
     later(() => {   // la letra sale del hilo de luz, sobre el coche, y va a su hueco en arco
       if (my !== run) return; const p = at(), r = slot.getBoundingClientRect(), b = el.getBoundingClientRect(), f = document.createElement('i'); f.className = 'fly'; f.textContent = w[i]; el.append(f);
       const x1 = r.left - b.left + r.width / 2, y1 = r.top - b.top + r.height / 2, x0 = p.x - b.left, y0 = p.y - b.top, mx = (x0 + x1) / 2 + (x1 < x0 ? -1 : 1) * 60, my_ = Math.min(y0, y1) - 26, T = (x, y, s, q) => `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s}) rotate(${q}deg)`;
-      f.animate([{ transform: T(x0, y0, .3, 0), opacity: 0 }, { transform: T(x0, y0 - 20, 1.5, 0), opacity: 1, offset: .22 }, { transform: T(mx, my_, 1.7, 200), offset: .62 }, { transform: T(x1, y1, 2.3, 360), opacity: 1 }], { duration: 440, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => { f.remove(); land(); };
+      f.animate([{ transform: T(x0, y0, .3, 0), opacity: 0 }, { transform: T(x0, y0 - 20, 1.5, 0), opacity: 1, offset: .22 }, { transform: T(mx, my_, 1.7, 200), offset: .62 }, { transform: T(x1, y1, 2.3, 360), opacity: 1 }], { duration: 820, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => { f.remove(); land(); };
     }, fly * 1000);
   }
   return { show, hide, get on() { return el.classList.contains('on'); } };

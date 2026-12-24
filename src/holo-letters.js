@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 const COLS = 8, CELL = 128, LAYERS = 8, FAR = 700, SIZE = 1.5, SPARKS = 12;
-export const LET_UP = (SIZE - 1) * 1.9, LET_T = 1.05, LET_FLY = .66;   // cuánto se levanta para que el haz siga saliendo de la barra · lo que dura cogerla (s) · en qué punto se vuelve hilo de luz
+export const LET_UP = (SIZE - 1) * 1.9, LET_T = 1.8, LET_FLY = .66;   // cuánto se levanta para que el haz siga saliendo de la barra · lo que dura cogerla (s) · en qué punto se vuelve hilo de luz
 
 export function makeHoloLetters(world, letters, fonts) {   // letters: [{ ch, col, x, y, z, a }]; a = 1 entera, de 1 a 0 la animación de cogerla, 0 no se dibuja; up: cuánto se dibuja por encima de su punto
   const chars = [...new Set(letters.map(l => l.ch))], rows = Math.ceil(chars.length / COLS), n = letters.length;

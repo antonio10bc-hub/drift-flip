@@ -422,7 +422,7 @@ export function makeAudio() {
         nz(o, t + dt, { buf: BROWN, type: 'lowpass', f: rnd(130, 175) - i * 18, f2: rnd(38, 52), sweep: sd, Q: 1.1, d: sd, v: rnd(.5, .85) * (1 - i * .18), a: rnd(.18, .35), h: .12 });
       }
     },
-    letra() { const t = now(), s = G(.5); s.connect(revIn); reap(2.6, s); stab(t, [12, 19, 24], { d: .4, v: .055, cut: 4600, gap: .05 }); nz(uiB, t, { buf: PINK, f: 700, f2: 6000, Q: 1, d: .6, v: .28, a: .02 }); for (let i = 0; i < 9; i++) tone(s, t + .06 + i * .05, { f: 1500 + i * 260 + rnd(-60, 60), d: .12, v: .09, a: .003 }); },   // coger una letra: acorde, aire que sube y chispas
+    letra() { const t = now(), s = G(.5); s.connect(revIn); reap(2.6, s); stab(t, [12, 19, 24], { d: .4, v: .055, cut: 4600, gap: .05 }); nz(uiB, t, { buf: PINK, f: 700, f2: 6000, Q: 1, d: 1, v: .28, a: .02 }); for (let i = 0; i < 9; i++) tone(s, t + .06 + i * .085, { f: 1500 + i * 260 + rnd(-60, 60), d: .12, v: .09, a: .003 }); },   // coger una letra: acorde, aire que sube y chispas
     letraIn(k = 0, full = false) { const t = now(), f = MUS.root * 4 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 24][Math.min(9, Math.round(k * 9))] / 12); thump(uiB, t, 150, 52, .2, .55); modal(uiB, t, [[f, .5, .5], [f * 2.76, .25, .25], [f * 5.4, .12, .12]], .4); if (!full) tone(uiB, t + .07, { type: 'triangle', f: f * 1.5, d: .35, v: .12, a: .004 }); },   // encaja en la palabra: más aguda cuantas más tienes
     letraFull() { this.medal(1); },
     barrio() {   // barrio descubierto: escáner que se aleja, acorde ancho y golpe al salir el nombre

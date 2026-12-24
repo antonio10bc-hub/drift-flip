@@ -582,8 +582,8 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 
 1. **El mapa del menú empieza tapado.** Un barrio se descubre al entrar en él conduciendo, y solo entonces se ven su dibujo, su nombre, su rival y sus letras, y se puede viajar allí. Los tapados llevan niebla con un interrogante. El aeropuerto cuenta por sus zonas, como todo lo demás.
 2. **Quien ya jugaba no pierde lo que hizo:** empieza con los barrios donde tiene récord o rival vencido.
-3. **Al descubrirlo, el barrio entero se dibuja como un holograma** desde el coche hacia fuera, con una cortina de luz en su borde y su nombre en grande. Una sola vez por barrio. **La cámara no cambia y no se deja de conducir.**
-4. **Va en el posproceso** (`zoneHolo` en [src/render.js](src/render.js)), no en los materiales: no compila nada en marcha y cuesta cero cuando no sale.
+3. **Al descubrirlo, el barrio entero se dibuja como un holograma** desde el coche hacia fuera, con una cortina de luz en su borde y un cartel arriba con su nombre, quién es su jefe y el coche del jefe, para reconocerlo luego por la calle. El cartel no tapa la carretera y dura unos 6 segundos. Una sola vez por barrio. **La cámara no cambia y no se deja de conducir.**
+4. **Va en el posproceso** (`zoneHolo` en [src/render.js](src/render.js)), no en los materiales: no compila nada en marcha y cuesta cero cuando no sale. El coche del jefe se dibuja una vez, en los menús, antes de salir a conducir.
 5. **No interrumpe:** no se descubre nada en un duelo, un reto, una carrera, una repetición o la primera partida en el yermo, ni mientras sale la palabra de las letras. Hay que estar dentro un momento, así que rozar la esquina no cuenta.
 6. **El minimapa sí se ve entero:** es para conducir, no para elegir destino.
 7. Se guarda en `driftflip.barrios`. Una zona nueva entra sola en la cuenta.
