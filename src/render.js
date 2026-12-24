@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { LOD } from './boxes.js';
 import { createQuality } from './quality.js';
-import { FLOOR } from './floor.js';
+import { FLOOR, depthTex } from './floor.js';
 import { PARTY } from './combo-city.js';
 import { updateStill } from './still.js';
 
@@ -71,8 +71,8 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
   gl.setPixelRatio(1);
   gl.outputColorSpace = THREE.LinearSRGBColorSpace;
 
-  const target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
-  target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+  const target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: true });
+  target.depthTexture = depthTex();
   const graded = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
 
   const post = new THREE.ShaderMaterial({

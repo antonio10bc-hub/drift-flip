@@ -91,7 +91,7 @@ export function glassMat(m, { far = false } = {}) {
 
 // keep: lo único que sale en el reflejo (ciudad, suelo, mar, cielo). El cubo se pinta en uno mientras se enseña el otro
 export function createGlassEnv({ gl, scene, sky, sun, keep, stand }) {   // stand: el suplente del faro del coche, que aquí se esconde
-  const mk = () => new THREE.WebGLCubeRenderTarget(SIZE, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const mk = () => new THREE.WebGLCubeRenderTarget(SIZE, { stencilBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   let show = mk(), draw = mk(), face = 0, wait = 0;
   const cam = new THREE.CubeCamera(1, 1400, draw); cam.position.copy(EYE); cam.coordinateSystem = gl.coordinateSystem; cam.updateCoordinateSystem(); cam.updateMatrixWorld(true);
   const sk = sky.material.uniforms, seen = new THREE.Vector4(9, 9, 9, 9), next = new THREE.Vector4(), now = new THREE.Vector4(), pos = new THREE.Vector3();

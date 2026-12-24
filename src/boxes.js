@@ -6,7 +6,7 @@
 //   dibuja las cajas que ocuparían menos de un píxel: así el coste depende de lo que se ve y no del tamaño del mapa.
 // Una caja es [w, h, d, color, x, y, z, ry, …]; en los lotes con inclinación (tilt), [8] y [9] son rx y rz.
 import * as THREE from 'three';
-import { floorMat } from './floor.js';
+import { floorMat, paintOnce, FLOOR_ORDER } from './floor.js';
 
 const BASE = new THREE.BoxGeometry(1, 1, 1), BP = BASE.attributes.position.array, BN = BASE.attributes.normal.array, BI = BASE.index.array;
 const _m = new THREE.Matrix4(), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Matrix3();
@@ -158,21 +158,22 @@ export function boxMeshes(geo, list, mat, { hull = false, cell = 120, layers = f
   }
   return out;
 }
-// Capas de suelo: solo la cara de arriba, de la más baja a la más alta y lo primero que se dibuja. No se comparan entre sí por profundidad
-// (parpadeaban: hay menos de 6 mm entre una y otra), sino que cada una pinta encima de la anterior. El desplazamiento las deja un pelo por
-// detrás de lo que se apoya en ellas (rayas, marcas de rueda, sombras).
-const layerMats = new Map();
+// Capas de suelo: solo la cara de arriba, de la más alta a la más baja y después de los edificios. No se comparan entre sí por profundidad
+// (parpadeaban: hay menos de 6 mm entre una y otra), sino que cada píxel es de la primera que llega (paintOnce, floor.js). El desplazamiento las
+// deja un pelo por detrás de lo que se apoya en ellas (rayas, marcas de rueda, sombras).
+const layerMats = new Map(); let floors = 0;
 export function layerMat(mat) {
   let m = layerMats.get(mat);
-  if (!m) { layerMats.set(mat, m = floorMat(mat.clone())); m.depthFunc = THREE.AlwaysDepth; m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 4; }
+  if (!m) { layerMats.set(mat, m = paintOnce(floorMat(mat.clone()))); m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 4; }
   return m;
 }
 function floorMesh(share, ids, list, mat) {
-  const top = k => list[k][5] + list[k][1] / 2; ids.sort((a, b) => top(a) - top(b) || a - b);
+  const top = k => list[k][5] + list[k][1] / 2; ids.sort((a, b) => top(b) - top(a) || b - a);
   const idx = new Uint32Array(ids.length * 6), box = new THREE.Box3();
   ids.forEach((k, i) => { const e = list[k], r = Math.hypot(e[0], e[2]) / 2; box.expandByPoint(_c.set(e[4] - r, 0, e[6] - r)); box.expandByPoint(_c.set(e[4] + r, top(k), e[6] + r)); for (let j = 0; j < 6; j++) idx[i * 6 + j] = BI[TOP + j] + k * 24; });
   const g = share(ids, idx); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-  const m = new THREE.Mesh(g, layerMat(mat)); m.renderOrder = -5; m.userData.layer = true; return m;
+  const m = new THREE.Mesh(g, layerMat(mat)); m.renderOrder = FLOOR_ORDER - ++floors * 1e-4; m.userData.layer = true;   // donde se pisan dos mapas manda el último en montarse
+  return m;
 }
 
 // ---------- piezas repetidas (InstancedMesh) por zona ----------

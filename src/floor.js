@@ -110,6 +110,18 @@ export function floorMat(m, { road = false, wild = false, sand = true } = {}) {
   return m;
 }
 
+// ---------- el suelo se pinta una vez ----------
+// El suelo tapa mucha pantalla y son varias capas a milímetros unas de otras, que no se pueden comparar por profundidad. Antes se pintaba todo,
+// de abajo arriba y antes que los edificios: cada píxel, dos o tres veces, y lo que quedaba tapado también. Ahora va después de lo demás y de
+// arriba abajo: la primera capa que llega a un píxel lo marca en la plantilla (stencil) y las de debajo ya no lo tocan.
+// Quien dibuje la ciudad en un destino propio tiene que darle plantilla (stencilBuffer: true, o depthTex si además lee la profundidad).
+export const FLOOR_ORDER = 5;   // después de los edificios (0) y antes del cielo (10)
+export function paintOnce(m) {
+  m.depthFunc = THREE.LessDepth;   // a igual profundidad manda lo que se apoya en él
+  m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.NotEqualStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; return m;
+}
+export const depthTex = () => new THREE.DepthTexture(1, 1, THREE.UnsignedInt248Type, undefined, undefined, undefined, undefined, undefined, undefined, THREE.DepthStencilFormat);
+
 // ---------- lo que no es suelo: edificios, árboles y mobiliario ----------
 // Mismo bloque (25 cm) y mismo contraste que el suelo, para que no parezcan de dos juegos distintos. Se elige por color: verde y rosa son
 // copas, marrón es madera, azul es cristal y lo demás, obra. El amarillo de barras y rampas y los blancos de aviso quedan limpios.

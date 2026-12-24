@@ -6,7 +6,7 @@ import { createPad } from './pad.js';
 import { createCourseFx, createArrow } from './course-fx.js';
 import { createCarTalk } from './car-talk.js';
 import * as THREE from 'three';
-import { floorMat, skinAll, FLOOR } from './floor.js';
+import { floorMat, skinAll, FLOOR, paintOnce, depthTex, FLOOR_ORDER } from './floor.js';
 import { createComboCity } from './combo-city.js';
 import { makeStego } from './beasts.js';
 import { seaMat, seaLife, setShore, shoreTex } from './sea.js';
@@ -96,8 +96,8 @@ for (let y = 0; y < TN; y++) for (let x = 0; x < TN; x++) {
 }
 const gtex = new THREE.DataTexture(td, TN, TN); gtex.wrapS = gtex.wrapT = THREE.RepeatWrapping;
 gtex.magFilter = THREE.NearestFilter; gtex.minFilter = THREE.NearestMipmapNearestFilter; gtex.generateMipmaps = true; gtex.repeat.set(80, 80); gtex.needsUpdate = true;
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200), floorMat(new THREE.MeshToonMaterial({ map: gtex, gradientMap: grad })));
-ground.rotation.x = -Math.PI / 2; ground.renderOrder = -6; scene.add(ground);   // primero el suelo y encima sus capas (boxes.js)
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200), paintOnce(floorMat(new THREE.MeshToonMaterial({ map: gtex, gradientMap: grad }))));
+ground.rotation.x = -Math.PI / 2; ground.renderOrder = FLOOR_ORDER + 1; scene.add(ground);   // el último: solo donde ninguna capa (boxes.js) ha pintado
 let world = new THREE.Group(); scene.add(world);
 const cityWorld = world;
 
@@ -3547,7 +3547,7 @@ SEL.onPick = selPick;
 const WARM = (() => {
   let rt = null, ready = false, kids = null, progs = null, n = 0, wait = 0; const cam = new THREE.PerspectiveCamera(100, 1, 1, 9000); cam.position.set(0, 2600, 0); cam.up.set(0, 0, 1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
   function shot(list) {   // dibuja a 1×1 solo esas mallas, con el mismo formato que la pantalla (si no, la tarjeta las prepara otra vez)
-    if (!rt) { rt = new THREE.WebGLRenderTarget(1, 1); rt.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); }
+    if (!rt) { rt = new THREE.WebGLRenderTarget(1, 1, { stencilBuffer: true }); rt.depthTexture = depthTex(); }
     const old = gl.getRenderTarget(), hid = [], roots = [cityWorld, WATER], vis = roots.map(o => o.visible);
     const hide = (o, keep) => { if (o.visible && !o.isLight && !keep) { o.visible = false; hid.push(o); } };
     for (const o of scene.children) hide(o, roots.includes(o)); if (list) for (const o of cityWorld.children) hide(o, list.has(o));
