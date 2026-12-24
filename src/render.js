@@ -83,12 +83,15 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       uInv: F(new THREE.Matrix4()), uVP: F(new THREE.Matrix4()), uCam: V3(0, 0, 0), uSkyA: V3(.5, .6, .7), uSkyB: V3(.2, .3, .5), uSteps: F(16), uLite: F(0), uSea: F(-1e6),
       uFish: F(0), uFishA: F(1), uAsp: F(1), uDof: F(0), uFocus: F(.1), uHeat: F(0), uHD: F(0),
       // modo foto: el coche (su caja, en sus ejes) sale siempre nítido; uPan, lo que corre el fondo en el barrido; uFocP, el punto tocado para enfocar
-      uMot: F(0), uPan: V3(0, 0, 0), uFocP: F(new THREE.Vector2(-1, -1)), uCarM: F(new THREE.Matrix4()), uCarI: F(new THREE.Matrix4()), uBxA: V3(0, 0, 0), uBxB: V3(0, 0, 0), uWh: F([0, 1, 2, 3].map(() => new THREE.Vector4())),
+      uMot: F(0), uPan: V3(0, 0, 0), uFocP: F(new THREE.Vector2(-1, -1)), // un barrio recién descubierto (src/barrios.js): casillas, origen, coche, color, radio del frente (0: apagado), ancho del holograma y fuerza
+      tZone: F(null), uZm: F(new THREE.Vector4(0, 0, 1, 1)), uZo: V3(0, 0, 0), uZk: V3(0, 0, 0), uZc: F(new THREE.Color(1, 1, 1)), uZr: F(0), uZb: F(60), uZa: F(1), uZcell: F(80),
+      uCarM: F(new THREE.Matrix4()), uCarI: F(new THREE.Matrix4()), uBxA: V3(0, 0, 0), uBxB: V3(0, 0, 0), uWh: F([0, 1, 2, 3].map(() => new THREE.Vector4())),
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
     fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 uTex; uniform float uNear, uFar, uSat, uVig, uVig2; uniform vec3 uInk; varying vec2 vUv;
     uniform float uCon, uLift, uBloom, uInkA, uInkW, uTime, uWet, uRain, uInkFar, uInkK, uFish, uFishA, uAsp, uDof, uFocus, uHeat, uHD, uMot; uniform vec3 uSh, uHi, uPan, uBxA, uBxB; uniform vec2 uFocP; uniform mat4 uCarM, uCarI; uniform vec4 uWh[4];
     uniform mat4 uInv, uVP; uniform vec3 uCam, uSkyA, uSkyB; uniform float uSteps, uSea, uLite;
+    uniform sampler2D tZone; uniform vec4 uZm; uniform vec3 uZo, uZk, uZc; uniform float uZr, uZb, uZa, uZcell;
     vec2 U, T;   // coordenada de lectura (deformada por el ojo de pez) y lo que mide un punto de tinta, brillo o desenfoque en ella
     float iz(vec2 o){ float z = texture2D(tDepth, U + o * T).r * 2. - 1.; return ((uFar + uNear) - z * (uFar - uNear)) / (2. * uFar * uNear); }
     vec3 hot(vec2 o){ vec3 c = texture2D(tDiffuse, U + o * T).rgb; float mx = max(c.r, max(c.g, c.b)), ch = mx - min(c.r, min(c.g, c.b));
@@ -132,6 +135,16 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       if (sea) return mix(c, rc, mix(.16, .62, fz) * up);
       vec3 wetc = c * mix(1., .74, uWet);
       return mix(c, mix(wetc, rc * mix(vec3(1.), vec3(.86, .93, 1.), .6), mix(kD, kP, pud) * min(1., uWet * 1.25)), up); }
+    // barrio descubierto: un frente de luz sale del coche; detrás, todo queda en holograma (rejilla y aristas de su color) y se rellena por bloques
+    vec3 zoneHolo(vec3 c, float ink){
+      if (texture2D(tDepth, U).r >= .99999) return c; vec3 p = wpos(U), n = abs(normalize(cross(dFdx(p), dFdy(p)))); vec2 g = p.xz / uZcell, id = floor(g + .5);
+      if (texture2D(tZone, (id - uZm.xy + .5) / uZm.zw).r < .5) return c;
+      float d = length(p.xz - uZo.xz) + max(0., p.y - uZo.y) * .7, a = uZr - d, cd = length(p - uCam); if (a < 0. || a > uZb) return c;   // a: metros detrás del frente; uZb: lo que abarca hasta la cola
+      float q = cd < 60. ? 4. : cd < 160. ? 8. : 16., w = clamp(cd * .0012, .03, .1), hc = h(floor(p.xz / 5.) + floor(p.y / 5.) * 7.); vec3 f = abs(fract(p / q + .01) - .5);
+      f = step(.5 - w, f) * step(n, vec3(.7)); float line = max(f.x, max(f.y, f.z)), l = dot(c, vec3(.3, .59, .11)), s = smoothstep(0., .18, (uZb - a) / 46. - hc * .8), fr = smoothstep(5., 0., a);
+      float run = smoothstep(.9, 1., fract(d / 26. - uTime * 1.3)), k = s * uZa * smoothstep(4., 8., length(p - uZk));
+      vec3 o = uZc * (.06 + .5 * l) + mix(uZc, vec3(1.), .25) * line * .8 + mix(uZc, vec3(1.), .6) * ink * .95 + uZc * run * .55 + vec3(1.) * fr;
+      return mix(c, o, k * .95); }
     vec3 lpos(vec2 uv){ return (uCarI * vec4(wpos(uv), 1.)).xyz; }
     bool inCar(vec3 q){ return all(greaterThan(q, uBxA)) && all(lessThan(q, uBxB)); }
     vec2 lens(vec2 v){ vec2 d = (v - .5) * vec2(uAsp, 1.); float r = length(d) / (length(vec2(uAsp, 1.)) * .5); return mix(v, .5 + d / vec2(uAsp, 1.) * (r > 0. ? tan(r * uFishA) / tan(uFishA) / r : 1.), uFish); }
@@ -182,6 +195,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       c *= mix(uSh, uHi, smoothstep(.15, .8, l));
       c = uLift + c * (1. - uLift);
       c = mix(c, uInk, e * uInkA);
+      if (uZr > 0.) c = zoneHolo(c, e);
       vec2 d = vUv - .5; c *= 1. - (uVig + uVig2) * smoothstep(.28, .75, dot(d, d) * 2.2); c *= 1. - uFish * .55 * smoothstep(.82, 1.02, fr); gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }`,
     depthTest: false, depthWrite: false,
   });
@@ -206,7 +220,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     for (const o of scene.children) o.matrixWorldAutoUpdate = o.visible;   // los mapas escondidos no recalculan matrices
     updateStill(scene); scene.matrixWorldAutoUpdate = false;   // lo quieto no rehace su matriz (src/still.js)
     gl.setRenderTarget(target); gl.render(scene, camera); scene.matrixWorldAutoUpdate = true;
-    if (u.uMot.value || u.uDof.value || u.uWet.value > .01 || u.uHeat.value > .01 || u.uSea.value > -1e5) {
+    if (u.uMot.value || u.uDof.value || u.uWet.value > .01 || u.uHeat.value > .01 || u.uSea.value > -1e5 || u.uZr.value) {
       u.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); u.uInv.value.copy(u.uVP.value).invert(); u.uCam.value.setFromMatrixPosition(camera.matrixWorld);
       u.uSkyA.value.copy(sky.material.uniforms.uHor.value); u.uSkyB.value.copy(sky.material.uniforms.uMid.value);
     }

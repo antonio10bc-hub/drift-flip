@@ -20,7 +20,9 @@ import { makeSelector, ISLANDS, globeSpots } from './selector.js';
 import { bake, rebake } from './bake.js';
 import { rig } from './rig.js';
 import { splitMats, cullCopies } from './still.js';
-import { makeHoloLetters } from './holo-letters.js';
+import { makeHoloLetters, LET_T, LET_FLY } from './holo-letters.js';
+import { createWordFx } from './word-fx.js';
+import { createBarrios } from './barrios.js';
 import { occScan, occSteps, occGrid, occBrk, moversAt } from './cam-occ.js';
 import { createDebris, createMega, partsOfGroup, boxSize } from './destroy.js';
 import { makeLocuras2 } from './locuras2.js';
@@ -1886,7 +1888,7 @@ function step(dt) {
 
   // cartel al cambiar de distrito
   const md = MODES.active();
-  if (md.hasDistricts) { const dN = md.districtAt(S.x, S.z); if (S.dist !== dN) { if (S.dist) zoneMsg(ZNAME[dN]); S.dist = dN; } }
+  if (md.hasDistricts) { const dN = md.districtAt(S.x, S.z); if (S.dist !== dN) { if (S.dist && (BARRIOS.has(dN) || !ZONES.includes(dN))) zoneMsg(ZNAME[dN]); S.dist = dN; } }   // si es nuevo, su nombre sale en grande
 
   // decorado pequeño rompible (árboles, farolas, bidones, palés, bolardos): estalla en voxels sin frenar en seco
   const BK = md.brk;   // rompibles del mapa en el que estás (indexados en Grid)
@@ -2399,7 +2401,7 @@ function retoReady(on) {   // tras una vuelta que se puede mandar, el botón sal
   SHARE.run(r).then(u => { if ($('rtb').hidden || RETO.on) return; rtsUrl = u; b.lastElementChild.textContent = RETO.last ? 'DEVOLVER EL RETO' : 'RETAR A UN AMIGO'; b.hidden = false; }).catch(() => {});
 }
 $('rts').addEventListener('click', e => { e.stopPropagation(); $('rts').blur(); if (rtsUrl) SHARE.send(rtsUrl).then(r => { if (r === 'copied') pop('¡ENLACE COPIADO!', '#5ad06a'); }); });
-function goZone(z) { RIV.cancel(); RETO.cancel(); placeAt(RIV.meet(z, ZFIRST[z].entry, RETO.mark())); S.combo = null; N.cur = N.run = N.guide = null; MENU.toggle(false); zoneMsg(ZNAME[z]); }
+function goZone(z) { if (!BARRIOS.has(z)) return; RIV.cancel(); RETO.cancel(); placeAt(RIV.meet(z, ZFIRST[z].entry, RETO.mark())); S.combo = null; N.cur = N.run = N.guide = null; MENU.toggle(false); zoneMsg(ZNAME[z]); }
 
 // ---------- CIRCUITOS DEL MUNDO (src/circuits.js + src/race.js): carrera de 3 vueltas contra 9 rivales, cada circuito en su escena ----------
 const LAPS = 3;
@@ -2803,6 +2805,7 @@ const { AUTO, ATS } = createAutotest({ RACE, WORLD_CIRCUITS, K, getS: () => S, g
 const RCAM = createRaceCam({ RACE, camera, sky, post, car, getS: () => S, V, clamp, rnd, groundH, camVis, camClose, camRail, camMovers, segHit });   // cámara de cine tras la meta
 const { RHUD, drawRaceMini } = createRaceHud({ $, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, setTxt, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S, TAU });
 const ALBUM = createAlbum();
+const ownOf = (i, j) => { const z = PIECE_AT.get(i + ',' + j)?.zone || areaOf(i * CELL, j * CELL); return z === 'runway' ? 'pistas' : z; };   // la pista de despegue va con la plataforma
 const MENU = createMenu({
   album: ALBUM, riv: () => RIV, reto: { info: () => RETO.info(), mark: () => RETO.mark(), go: goReto, get friend() { return RETO.friend; }, share: a => RETO.share(a), forget: () => RETO.setFriend(null) },
   share: { run: r => SHARE.run(r), car: (n, c) => SHARE.car(n, c), send: u => SHARE.send(u) },
@@ -2813,7 +2816,7 @@ const MENU = createMenu({
   el: mapEl, sfx: n => AU.sfx('ui', n), fmt, fmtT, t, inRace: () => RACE.on, stats: STATS, best: BEST, classes: CLASES, medals: MEDAL,
   canOpen: () => running && !SEL.on && !PHOTO?.ph && garageEl.hidden && !GR.on && setEl.hidden && !isRP() && !CREATOR?.paused,
   onOpen: () => { STATS.score(score, mine()); for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; },
-  nav: { cell: CELL, keys: ZKEY, zones: () => ZONES, pieces: () => PIECES, color: z => ZCOL[z], name: z => ZNAME[z], rec: z => ZREC[z], at: (x, z) => pieceAt(x, z)?.zone || areaOf(x, z), go: goZone },
+  nav: { cell: CELL, keys: ZKEY, zones: () => ZONES, pieces: () => PIECES, color: z => ZCOL[z], name: z => ZNAME[z], rec: z => ZREC[z], at: (x, z) => pieceAt(x, z)?.zone || areaOf(x, z), go: goZone, own: ownOf, seen: z => BARRIOS.has(z), count: () => BARRIOS.count },
   photo: () => MMA.photo(), car: () => S, snap: () => snapCar(CAR.cfg, { clear: true }),
   words: () => [{ title: 'LETRAS DE LA CIUDAD', ...EX.W }, { title: 'LETRAS DEL AEROPUERTO', ...EX.WA }], missing: () => EX.letters.filter(L => !L.W.got.has(L.i) && !L.off).map(L => ({ x: L.x, z: L.z, css: L.W.css })),
   circuits: {
@@ -3122,16 +3125,13 @@ seedAt('g:ex'); EX = (() => {
   // una I va en el aire, en el vuelo de la catapulta de la grúa imán (la del polígono, si cayó allí; si no, la segunda)
   const catI = CRANE ? ([2, 7].find(i => districtOf(spots[i].x, spots[i].z) === 'poligono') ?? 7) : -1;
   const letters = spots.map((p, i) => {
-    return { ...p, i, W, ch: WORD[i], col: 0xff2f55, a: W.got.has(i) ? 0 : 1, y: p.h + 1.9, cat: i === catI, key: -1 };
+    return { ...p, i, W, ch: WORD[i], col: 0xff2f55, a: W.got.has(i) ? 0 : 1, y: p.h + 1.9, cat: i === catI, up: i === catI ? 0 : undefined, key: -1 };
   });
   // aviso para quien edita el mapa: carteles congelados sin su rampa debajo y letras sin su barra (pasa si se cambia una pieza)
   for (const s of free) if (!sc.some(c => Math.hypot(c.x - s.x, c.z - s.z) < 3)) console.warn('Drift Flip: cartel congelado sin su rampa en', s.x.toFixed(1), s.z.toFixed(1), '(src/fixed.js)');
   letters.forEach(L => { if (!L.cat && L.i && !rails.some(r => { const n = railNear(r, L.x, L.z); return n && n.d < 1.5 && Math.abs(n.h - L.h) < 1.5; })) console.warn('Drift Flip: letra', WORD[L.i], 'congelada sin su barra en', L.x.toFixed(1), L.z.toFixed(1), '(src/fixed.js)'); });
-  const elL = $('lets'); let north = false, lT = 0;   // la palabra solo sale unos segundos, al coger una letra (entera, en TROFEOS)
-  const showL = () => { elL.classList.add('on'); clearTimeout(lT); lT = setTimeout(() => elL.classList.remove('on'), 4000); };
-  const hudL = (n = north) => { north = n; const Q = n ? WA : W; elL.classList.toggle('air', n); elL.innerHTML = [...Q.w].map((c, i) => `<i${Q.got.has(i) ? ' class="g"' : ''}>${c}</i>`).join(''); };   // la palabra del mapa en el que estás
-  hudL();
-  return { pops, signs, letters, hudL, showL, W, WA, get north() { return north; } };
+  const word_ = createWordFx($('wfx'), { sfx: (...a) => AU.sfx(...a), fmt });   // la palabra solo sale unos segundos, al coger una letra (entera, en TROFEOS)
+  return { pops, signs, letters, word: word_, W, WA };
 })();
 await stage(.65, RAND);
 // ================= EL NORTE: el nudo (src/city-link.js) y el aeropuerto (src/airport.js), que se cargan aparte y se montan con la ciudad ya terminada =================
@@ -3246,7 +3246,7 @@ if (!/[?&]autotest/.test(location.search)) DFILM = createDuelFilm({ scene, camer
   grid: h => { S.yaw = camYaw.v = h; S.vx = S.vz = S.w = S.trauma = S.camOcc = 0; MSLOW.t = 0; camPos.set(S.x - Math.sin(h) * 7, S.y + 3.2, S.z - Math.cos(h) * 7); camLook.set(S.x + Math.sin(h) * 3, S.y + 1.1, S.z + Math.cos(h) * 3); syncPrevPose(); },   // los dos en la salida, mirando al recorrido
   go: h => { S.vx = Math.sin(h) * 15; S.vz = Math.cos(h) * 15; } });
 const filmKit = { film: o => DFILM?.start(o), unfilm: () => DFILM?.stop(), name: z => ZNAME[z] };
-RIV = createRivals({ ...filmKit, fx: COURSEFX, group: cityWorld, makeCar, part, pieces: () => PIECES, boxes, groundH, gravity: G, railAt, ring: RING, spawn, V, angDiff, sfx: (...a) => AU.sfx(...a), pop, traffic: TRAFFIC, healRails: railRestoreAll, meter: METER, stats: STATS,
+RIV = createRivals({ ...filmKit, hush: () => BARRIOS.title || EX.word.on, fx: COURSEFX, group: cityWorld, makeCar, part, pieces: () => PIECES, boxes, groundH, gravity: G, railAt, ring: RING, spawn, V, angDiff, sfx: (...a) => AU.sfx(...a), pop, traffic: TRAFFIC, healRails: railRestoreAll, meter: METER, stats: STATS,
   slow: (x, y, z, soft) => { if (soft) MSLOW.t = Math.max(MSLOW.t, .35); else bigHit(x, y, z, 1); }, score: n => { score += n; }, color: z => ZCOL[z] || '#fff', inside: (x, z) => pieceAt(x, z)?.zone,
   el: { hud: $('duel'), card: $('riv') }, changed: () => {},
   guide: guideTo });
@@ -3258,14 +3258,23 @@ const TALK = createCarTalk({ group: scene, S: () => S, cars: () => {
   if (RIV.duel || RETO.on || RIV.ring) return RIV.duel ? [{ ref: RIV.duel.r, o: RIV.duel.r.C.car, h: 2 }] : [];
   return RIV.list.filter(r => r.on && r.C && RIV.beaten(r.z)).map(r => ({ ref: r, o: r.C.car, h: 2.2, name: r.def.name, color: ZCOL[r.z] || '#fff', line: r.def.say[3] }));
 } });
+// barrios por descubrir (src/barrios.js): el MAPA enseña solo los que ya has pisado
+const BARRIOS = createBarrios({ zones: () => ZONES, own: ownOf, cells: z => PIECES.filter(p => p.zone === z).map(p => p.cell), known: z => ZREC[z] != null || RIV.beaten(z), color: z => ZCOL[z] || '#fff', name: z => ZNAME[z], cell: CELL, group: cityWorld, post, el: $('bnew'), sfx: (...a) => AU.sfx(...a) });
+gl.compile(BARRIOS.mesh, camera, scene);   // que no se compile al entrar en el primer barrio, con el coche en marcha
+const barrioNow = () => mine() && !RACE.on && !MODES.over && (!INI || INI.over) && !DFILM?.on && !RIV.duel && !RIV.ring && !RETO.on && !EX.word.on ? pieceAt(S.x, S.z)?.zone || ownOf(Math.round(S.x / CELL), Math.round(S.z / CELL)) : null;
 const MODES = createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini, RIV: () => RIV, RETO: () => RETO });
 MEGA = createMega({ scene, BOX, grad, HULL, boxes, GB, D: DEB, getStat: z => MODES.active().stat?.(z),
   onBrk: R => { const md = MODES.active(), BK = md.hasBreakables && md.brk; if (!BK) return; for (const o of bkGrid(BK).range(R[0] - 1, R[2] - 1, R[3] + 1, R[5] + 1, [])) if (!o.broken && o.h > R[1] && o.x + o.r > R[0] && o.x - o.r < R[3] && o.z + o.r > R[2] && o.z - o.r < R[5]) brkSmash(BK, o); } });
 
 function letterPos(L) { const q = railAt(L.rail, L.at); L.off = !!L.rail.off || q.h > 300; L.x = q.x; L.y = q.h + 1.9; L.z = q.z; }   // sobre su barra, vaya donde vaya
 function lettersFx(dt) {   // en cada fotograma (también en la repetición): posición, flotar y deshacerse al cogerla
-  for (const L of EX.letters) { if (L.a <= 0) continue; if (L.rail) letterPos(L); if (L.W.got.has(L.i)) L.a = Math.max(0, L.a - dt * 2.2); }
-  EX.holo.update(simT); const n = S.z > LINK_Z0; if (n !== EX.north) EX.hudL(n);
+  const k = 1 - Math.exp(-dt * 16);
+  for (const L of EX.letters) {
+    if (L.a <= 0) continue; if (!L.W.got.has(L.i)) { if (L.rail) letterPos(L); continue; }
+    L.a = Math.max(0, L.a - dt / LET_T); if (L.a < .3 || running === false) continue;   // cogida: se viene con el coche, por encima, hasta que se va en un hilo de luz
+    L.x += (car.position.x + S.vx * .06 - L.x) * k; L.y += (car.position.y + 2.6 - L.y) * k; L.z += (car.position.z + S.vz * .06 - L.z) * k;
+  }
+  EX.holo.update(simT);
 }
 function extrasStep(dt, spd) {
   const md = MODES.active();
@@ -3293,11 +3302,14 @@ function extrasStep(dt, spd) {
     if (L.W.got.has(L.i)) continue;
     if (L.cat && !S.mag && !S.cat && L.key !== CRANE.n) { L.key = CRANE.n; const q = catSpot(CRANE.cat[CRANE.n % CRANE.cat.length]); L.x = q.x; L.y = q.y; L.z = q.z; }   // sigue al próximo destino de la grúa
     if (L.rail) letterPos(L);
-    if (L.off || Math.hypot(S.x - L.x, S.y + .6 - L.y, S.z - L.z) > 3) continue;
-    const Q = L.W, at = V(L.x, L.y, L.z); Q.got.add(L.i); EX.hudL(Q === EX.WA); EX.showL(); try { localStorage.setItem(Q.key, JSON.stringify([...Q.got])); } catch (e) {}
-    for (let i = 0; i < 26; i++) spawn(i % 3 ? L.col : 0xffffff, at, V(rnd(-6, 6), rnd(2, 8), rnd(-6, 6)), rnd(.6, 1.1), rnd(.18, .38), { g: 12, basic: true });
-    if (Q.got.size === Q.w.length) { score += Q.prize; pop('¡' + Q.w + ' COMPLETO! +' + fmt(Q.prize), '#fff'); AU.sfx('sky'); }
-    else { score += 500; pop('LETRA ' + Q.w[L.i] + ' · ' + Q.got.size + '/' + Q.w.length, '#fff'); AU.sfx('clean'); }
+    if (L.off || Math.hypot(S.x - L.x, S.y + .6 - L.y - (L.cat ? 0 : .5), S.z - L.z) > 3.6) continue;   // la letra es grande: rozarla vale
+    const Q = L.W, at = V(L.x, L.y, L.z); Q.got.add(L.i); BARRIOS.hide(); try { localStorage.setItem(Q.key, JSON.stringify([...Q.got])); } catch (e) {}
+    if (mine()) EX.word.show({ w: Q.w, got: Q.got, i: L.i, css: Q.css, prize: Q.prize, fly: LET_T * LET_FLY, at: () => { const p = V(L.x, L.y + 2.2, L.z).project(camera), ok = p.z < 1; return { x: ok ? clamp((p.x + 1) / 2, .05, .95) * innerWidth : innerWidth / 2, y: ok ? clamp((1 - p.y) / 2, .08, .9) * innerHeight : innerHeight / 2 }; } });
+    for (let i = 0; i < 30; i++) spawn(i % 3 ? L.col : 0xffffff, at, V(S.vx * .5 + rnd(-6, 6), rnd(2, 8), S.vz * .5 + rnd(-6, 6)), rnd(.6, 1.1), rnd(.18, .38), { g: 12, basic: true });
+    for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; spawn(i % 4 ? L.col : 0xffffff, at, V(S.vx * .7 + Math.cos(a) * 13, rnd(-.5, 1), S.vz * .7 + Math.sin(a) * 13), rnd(.35, .6), rnd(.14, .26), { basic: true, drag: 2 }); }   // anillo que se abre
+    S.trauma = Math.min(1, S.trauma + .22);
+    if (Q.got.size === Q.w.length) { score += Q.prize; AU.sfx('sky'); } else score += 500;
+    AU.sfx('letra');
   }
 }
 
@@ -3525,9 +3537,25 @@ function openSel(back = false) {
   RIV?.cancel(); RETO?.cancel();
   running = false; mapEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
   selEl.hidden = false; requestAnimationFrame(fitSel); selEl.classList.toggle('back', back); selFl.classList.remove('go'); document.body.classList.add('sel'); start.hidden = true;
-  scene.fog.near = 420; scene.fog.far = 1500; SEL.solo = FIRST; selEl.classList.toggle('uno', FIRST); SEL.open(FIRST ? 'ciudad' : MAP_ID, { back }); AU.sfx('ui', 'open');
+  scene.fog.near = 420; scene.fog.far = 1500; SEL.solo = FIRST; selEl.classList.toggle('uno', FIRST); SEL.open(FIRST ? 'ciudad' : MAP_ID, { back }); AU.sfx('ui', 'open'); worldFilm();
 }
-function closeSel() { optEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; SEL.close(); selEl.hidden = true; document.body.classList.remove('sel'); setLook(RND.getLook()); camera.fov = 62; camera.updateProjectionMatrix(); }
+// la primera vez que el globo sale con los circuitos (la segunda que se va al mundo), se añaden uno a uno. ?mundo la repite
+const FILMK = 'driftflip.globo', filmQ = /[?&]mundo\b/.test(location.search), capEl = selEl.querySelector('.cap'); let filmSeen = false; try { filmSeen = !!localStorage.getItem(FILMK) && !filmQ; } catch (e) { filmSeen = true; }
+function worldFilm() {
+  if (FIRST || filmSeen || /^#[rc]=/.test(location.hash) || /[?&](autotest|piezas)/.test(location.search)) return;
+  filmSeen = true; const done = () => { try { localStorage.setItem(FILMK, '1'); } catch (e) {} };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
+  const back = SEL.index; selEl.classList.add('cine'); selEl.classList.remove('fin'); SEL.setSign(null); SEL.select(0); SEL.setSign(null);
+  const cap = (a, b, c, col) => { capEl.innerHTML = '<small></small><b></b><p></p>'; [a, b, c].forEach((s, i) => { capEl.children[i].textContent = s; }); capEl.style.setProperty('--c', col); capEl.style.setProperty('--n', b.length); capEl.classList.remove('go'); void capEl.offsetWidth; capEl.classList.add('go'); };
+  const dots = n => { capEl.nextElementSibling.innerHTML = SELI.slice(1).map((_, k) => `<i${k < n ? ' class="on"' : ''}></i>`).join(''); };
+  dots(0); cap('世界', 'EL MUNDO SE ABRE', 'NUEVOS CIRCUITOS', '#f2c230');
+  SEL.startFilm((ev, k, n) => {
+    if (ev === 'fly') { capEl.classList.remove('go'); AU.sfx('tick', 'move', 1); }
+    else if (ev === 'hit') { const I = ISLANDS[k]; cap(I.kana, I.name, 'CIRCUITO ' + k + '/' + (n - 1), '#' + SEL.acc(k).toString(16).padStart(6, '0')); dots(k); AU.sfx('sitio', k - 1); }
+    else { selEl.classList.add('fin'); cap('準備完了', (n - 1) + ' CIRCUITOS', 'ELIGE DÓNDE CORRER', '#ff1f3d'); AU.sfx('medal', 1); }
+  }, () => { done(); selEl.classList.remove('cine', 'fin'); capEl.classList.remove('go'); SEL.select(back); requestAnimationFrame(fitSel); });
+}
+function closeSel() { selEl.classList.remove('cine', 'fin'); optEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; SEL.close(); selEl.hidden = true; document.body.classList.remove('sel'); setLook(RND.getLook()); camera.fov = 62; camera.updateProjectionMatrix(); }
 function SEL_BACK() { closeSel(); running = true; }
 SEL.onBack = SEL_BACK;
 const selPick = (id, cls = null) => {
@@ -3700,10 +3728,10 @@ function frame(now) {
         if (hitstop > 0) { physAcc = 0; break; }
       }
       interpPose(physAcc / FIXED_DT); if (!RACE.on && !MODES.over) { const k = clamp(physAcc / FIXED_DT, 0, 1); RIV.draw(k); RETO.draw(k); ARROW.draw(dt, !!N.guide && !N.guide.dead, car, S, N.guide?.to.entry, COURSEFX.bad); if (DFILM?.on) ARROW.hide(); }
-      DFILM?.step(dt); INI?.draw(dt);
+      DFILM?.step(dt); INI?.draw(dt); BARRIOS.step(dt, barrioNow(), S);
       if (RACE.done) RCAM.step(RACE.slow > 0 ? dt * .6 : dt);
     }
-    if (!rp) COURSEFX.tick(dt); TALK.step(dt, !rp && !PHOTO?.ph && !DFILM?.on && (!INI || INI.over), camera); COURSEFX.show(!rp && !PHOTO?.ph); if (rp || PHOTO?.ph) ARROW.hide();   // en la repetición y en las fotos, sin hologramas
+    if (!rp) COURSEFX.tick(dt); TALK.step(dt, !rp && !PHOTO?.ph && !DFILM?.on && (!INI || INI.over) && !BARRIOS.title && !EX.word.on, camera); COURSEFX.show(!rp && !PHOTO?.ph); if (rp || PHOTO?.ph) ARROW.hide();   // en la repetición y en las fotos, sin hologramas
     if (!rp && !IS_TOUCH && (!INI || INI.over)) { miniT -= dt; if (miniT <= 0) { miniT = .033; md.drawMini(); } }
   }
   else { physAcc = 0; prevP.ok = false; camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, S.y + 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, S.y + .8, S.z); car.position.set(S.x, S.y, S.z); sky.position.copy(camera.position); }
@@ -3720,6 +3748,7 @@ function frame(now) {
   if (running) audioFrame(dt); else AU.idle(dt, SEL.on ? null : { scene: RACE.on ? 'race' : 'city', id: 'race:' + RACE.id, on: !RACE.on, day: dayNow() });   // selector o pantalla de inicio: calla el mundo y suena el menú
   poolStep();
   if (cityWorld.visible && !RACE.on && !SEL.on && !INI?.film) GLASS?.tick(dt);
+  if (BARRIOS.on && mapEl.hidden && setEl.hidden && garageEl.hidden && !GR.on && !ph) BARRIOS.draw(dt, car.position, running && !SEL.on && !rp && !RACE.on);
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
   { const pA = .5 + .5 * Math.sin(now * .009), pB = 1 - pA; BOOST_M_A.color.copy(_bc1).lerp(_bc2, pA); BOOST_M_B.color.copy(_bc1).lerp(_bc2, pB); }
   present();
@@ -3733,7 +3762,7 @@ let shown = 0; last = performance.now();
 requestAnimationFrame(frame);
 import('./touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { get DFILM() { return DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return RIV; }, get RETO() { return RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, get INI() { return INI; }, pick: id => { FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
+  window.__dbg = { get DFILM() { return DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return RIV; }, get RETO() { return RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, BARRIOS, get CDET() { return CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return MEGA; }, DEB, get simT() { return simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return PIECES; }, get SEL() { return SEL; }, get INI() { return INI; }, pick: id => { FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX, get PH() { return PHOTO.ph; }, PHOTO, RACE, enterRace, exitRace, PORT, PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return REPLAY.state; }, get REPLAY() { return REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return CITYFX; }, get DRONES() { return DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 if (/[?&]piezas/.test(location.search)) {

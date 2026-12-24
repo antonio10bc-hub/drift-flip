@@ -8,6 +8,7 @@ import { N_RIVALS } from './race.js';
 import { makeMarks, THEME } from './marks.js';
 import { makeHolo } from './holo.js';
 import { makeSkyFx } from './skyfx.js';
+import { createGlobeFilm } from './globe-film.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
 // cada mapa en su sitio de verdad (aprox.): la ciudad en mitad del Atlántico y los circuitos en su país; las flechas van hacia el este
@@ -119,6 +120,11 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
   // ---------- estado, cámara y controles ----------
   const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 30, 200), look: new THREE.Vector3(), onPick: null, onBack: null, card: null, back: false, opt: false, onEnter: null, onOptKey: null, solo: false, sp: new THREE.Vector3(), px: { h: {}, c: {} }, ipx: [], optHl: 0 };   // opt: dentro de un sitio, con sus modos colgando de la isla
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  // la segunda vez que se va al mundo: los circuitos se añaden uno a uno (src/globe-film.js). Cualquier toque o tecla la salta
+  const spinQ = new THREE.Quaternion(), UP_ = new THREE.Vector3(0, 1, 0); let film = null, filmMix = 0, filmEnd = null, filmT = 0;
+  function startFilm(cb, end) { film = createGlobeFilm({ globe, spots, sites: isl.map(s => s.g), acc: ISLANDS.map(I => THEME[I.id][1]), R: GR, cb }); filmEnd = end; filmMix = 1; filmT = 0; }
+  function stopFilm(call = true) { if (!film) return; film.dispose(); film = null; const f = filmEnd; filmEnd = null; if (call) f?.(); }
+  const skipFilm = e => { if (!film) return false; if (!e?.repeat && filmT > .6) stopFilm(); return true; };
   function hitAt(cx, cy) {   // el globo tapa los dioramas de detrás
     ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
     const h = ray.intersectObjects([...(st.solo ? [isl[st.i]] : isl).map(s => s.hit), globe.userData.hit], false)[0]; return h && h.object.userData.i !== undefined ? h.object.userData.i : -1;
@@ -128,8 +134,9 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
     const h = ray.intersectObjects([...ilt.map(o => o.hit), isl[st.i].hit], false)[0]; if (!h) return -1;
     return h.object.userData.ilt != null ? h.object.userData.ilt + 1 : 0;
   }
-  addEventListener('pointermove', e => { if (!st.on || st.go || e.target.closest?.('#set')) return; if (st.opt) { const k = isletAt(e.clientX, e.clientY); if (k >= 0) st.onOptHover?.(k); document.body.style.cursor = k >= 0 ? 'pointer' : ''; return; } const h = hitAt(e.clientX, e.clientY); if (h !== st.hov) { st.hov = h; if (h >= 0 && h !== st.i) st.onHover?.(h); } });
+  addEventListener('pointermove', e => { if (!st.on || st.go || film || e.target.closest?.('#set')) return; if (st.opt) { const k = isletAt(e.clientX, e.clientY); if (k >= 0) st.onOptHover?.(k); document.body.style.cursor = k >= 0 ? 'pointer' : ''; return; } const h = hitAt(e.clientX, e.clientY); if (h !== st.hov) { st.hov = h; if (h >= 0 && h !== st.i) st.onHover?.(h); } });
   addEventListener('pointerdown', e => {
+    if (st.on && !e.target.closest?.('#set, #selM') && skipFilm(e)) return;
     if (!st.on || st.go || e.target.closest?.('#set, #sel .card, #sel button, #sel .hint, #selopt button')) return;
     const i = hitAt(e.clientX, e.clientY);
     if (st.opt) { const k = isletAt(e.clientX, e.clientY); if (k >= 0) st.onOptPick?.(k); else if (i >= 0 && i !== st.i) select(i); else st.onOptBack?.(); return; }   // dentro de un sitio: tocar fuera de las tarjetas vuelve (u otro sitio, va a él)
@@ -138,6 +145,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
   });
   addEventListener('keydown', e => {
     if (!st.on || st.go) return;
+    if (film && !/^(Key[MC]|Shift|Control|Alt|Meta)/.test(e.code)) { skipFilm(e); e.preventDefault(); return; }
     if (st.opt && st.onOptKey?.(e)) { e.preventDefault(); return; }   // dentro del sitio: las tarjetas de modo se llevan sus teclas
     if (st.solo && /^(Arrow(Left|Right)|Key[AD])$/.test(e.code)) return;   // primera partida: no hay otro sitio al que ir
     if (e.code === 'ArrowRight' || e.code === 'KeyD') { select((st.i + 1) % isl.length); e.preventDefault(); }
@@ -182,13 +190,16 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
     st.t += dt; const t = st.t;
     for (const a of anim) a(t, dt);
     for (let k = parts.length - 1; k >= 0; k--) { const q = parts[k]; q.life -= dt; q.o.position.y += q.vy * dt * 4; q.o.scale.setScalar(q.s * (.5 + (2.4 - q.life) * .5)); q.o.material.opacity = clamp(q.life / 2.4, 0, 1) * .9; if (q.life <= 0) { q.o.visible = false; puffPool.push(q); parts[k] = parts[parts.length - 1]; parts.pop(); } }
+    if (film) { filmT += dt; const k = film.step(dt); if (film.k === k && film.seen(k)) st.i = k; if (film.done) stopFilm(); }
+    filmMix += ((film ? 1 : 0) - filmMix) * Math.min(1, dt * 2.2); if (!film && filmMix < .002) filmMix = 0;
     const cur = isl[st.i];
-    globe.quaternion.slerp(faceQ(cur.I, st.go || st.opt ? 0 : Math.sin(t * .22) * .05), Math.min(1, dt * (st.go ? 6 : 2.6)));
+    const fq = faceQ(film ? isl[film.k].I : cur.I, st.go || st.opt ? 0 : Math.sin(t * .22) * .05); if (film?.spin) fq.multiply(spinQ.setFromAxisAngle(UP_, -film.spin));
+    globe.quaternion.slerp(fq, film?.spin ? 1 : Math.min(1, dt * (st.go ? 6 : film ? 4.4 : 2.6)));
     root.updateMatrixWorld(true);
     { const D = globe.worldToLocal(_o.copy(camera.position)).length(), hz = Math.acos(Math.min(1, GR / D)) + .3; _o.divideScalar(D); for (const s of globe.userData.sectors) s.m.visible = s.dir.angleTo(_o) - s.ang < hz; }   // la cara de atrás del globo no se dibuja (margen: el relieve asoma)
     isl.forEach((s, k) => {
-      const on = k === st.i, hv = k === st.hov && !on;
-      s.g.visible = on || !st.solo; paintRing(k, on ? 2 : !s.g.visible ? -1 : hv ? 1 : 0);
+      const on = film ? film.seen(k) : k === st.i, hv = k === st.hov && !on;   // en la cinemática se quedan encendidas todas las que ya han salido
+      s.g.visible = film ? film.seen(k) : on || !st.solo; paintRing(k, on ? 2 : !s.g.visible ? -1 : hv ? 1 : 0);
       s.holo.step(on, s.popT, dt, t);
       s.beacon.visible = !on;
       if (!on) { const gem = s.beacon.userData.gem, bs = hv ? 1.6 : 1; gem.rotation.y = t * 1.5 + k; gem.position.y = 1.5 + Math.sin(t * 2 + k) * .15; s.beacon.scale.setScalar(s.beacon.scale.x + (bs - s.beacon.scale.x) * Math.min(1, dt * 10)); }
@@ -197,6 +208,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
     root.updateMatrixWorld(true); cur.g.getWorldPosition(wp); nrm.copy(wp).sub(O).normalize();
     SKYFX.step(cur.I.id, _b.copy(wp).sub(O), nrm, t, dt);
     let camT = tmp.copy(CAM).multiplyScalar(camK()), lookT = LOOK, k = Math.min(1, dt * 2.4), fov = V.fov;
+    if (film) { const w = film.wide; camT.multiplyScalar(1 + w * .5).add(_o.set(Math.sin(filmT * .5) * 7, w * 6, 0)); lookT = _l.copy(LOOK).lerp(_t.set(0, 24, 10), w * .8); k = Math.min(1, dt * 3); fov = V.fov - film.kick * 5; }
     if (st.opt && !st.go) { const dp = _o.copy(wp).sub(O); camT.lerp(dp.addScaledVector(nrm, 16), .14); lookT = _l.copy(LOOK).lerp(wp.clone().sub(O), .12); fov = V.fov - 3; }   // dentro: un poco de zoom hacia la isla
     if (st.go) {   // confirmado: la cámara se lanza hacia el sitio y destello
       st.go.t += dt; const g = ease(Math.min(1, st.go.t / .9)), dp = wp.clone().sub(O);
@@ -207,7 +219,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
     camera.position.copy(st.cam).add(O); camera.lookAt(st.look.x + O.x, st.look.y + O.y, st.look.z + O.z);
     if (Math.abs(camera.fov - fov) > .01) camera.fov += (fov - camera.fov) * Math.min(1, dt * 6);
     // desplazamiento en pantalla (sin mover la cámara ni cambiar la perspectiva); al confirmar vuelve al centro para el zoom
-    camera.updateProjectionMatrix(); { const off = offNow(), gk = st.go ? 1 - ease(Math.min(1, st.go.t / .9)) : 1, E = camera.projectionMatrix.elements; E[8] = -off[0] * 2 * gk; E[9] = off[1] * 2 * gk; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
+    camera.updateProjectionMatrix(); { const off = offNow(), gk = (1 - filmMix) * (st.go ? 1 - ease(Math.min(1, st.go.t / .9)) : 1), E = camera.projectionMatrix.elements; E[8] = -off[0] * 2 * gk; E[9] = off[1] * 2 * gk; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
     sky.position.copy(camera.position);
     for (let k = 0; k < ilt.length; k++) {   // islitas: aparecen una tras otra; la señalada crece
       const o = ilt[k]; o.t += dt; o.holo.step(o.t > 0, Math.max(0, o.t), dt, t + k);
@@ -229,13 +241,14 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
   }
   return {
     get on() { return st.on; },
+    get film() { return film; }, startFilm, stopFilm, skipFilm,
     open(id, { back = false } = {}) { st.on = true; st.back = back; root.visible = true; st.go = null; const i = ISLANDS.findIndex(I => I.id === id); for (const s of isl) s.popT = 0; select(i >= 0 ? i : 0); st.cam.set(0, 40, 210); st.look.copy(LOOK); globe.quaternion.copy(faceQ(isl[st.i].I, 1.2)); },
-    close() { st.on = false; root.visible = false; st.hov = -1; },
+    close() { stopFilm(false); filmMix = 0; st.on = false; root.visible = false; st.hov = -1; },
     step, select, confirm, enter, setSign: SKYFX.setSign, get solo() { return st.solo; }, set solo(v) { st.solo = v; },   // solo: se ve un único sitio (primera partida)
     get opt() { return st.opt; }, set opt(v) { st.opt = v; }, set onEnter(f) { st.onEnter = f; }, set onOptKey(f) { st.onOptKey = f; }, set onOptBack(f) { st.onOptBack = f; }, set onOptPick(f) { st.onOptPick = f; }, set onOptHover(f) { st.onOptHover = f; }, set optHl(k) { st.optHl = k; }, get islePx() { return st.ipx; }, setIslets,
     get anchorPx() { return st.px; },
     get sitePx() { return { x: (st.sp.x + 1) / 2 * innerWidth, y: (1 - st.sp.y) / 2 * innerHeight }; },
     set onPick(f) { st.onPick = f; }, set onHover(f) { st.onHover = f; }, set onGo(f) { st.onGo = f; }, set onBack(f) { st.onBack = f; }, set card(f) { st.card = f; },
-    get index() { return st.i; },
+    get index() { return st.i; }, acc: k => THEME[ISLANDS[k].id][1],
   };
 }

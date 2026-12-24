@@ -28,6 +28,20 @@ export function bubble(x, w, h, txt, name, color, k) {   // bocadillo de cómic:
   if (!name) return; x.font = FONT(34); const nw = x.measureText(name).width + 34; x.fillStyle = '#111'; x.fillRect(a + 14, y - 40, nw + 12, 54); x.fillStyle = color; x.fillRect(a + 20, y - 34, nw, 42); x.fillStyle = '#111'; x.fillText(name, a + 20 + nw / 2, y - 12);
 }
 
+// las paredes que rodean un grupo de casillas (Set de «i,j»), out por fuera de su centro en fracción de casilla. along: metros a lo largo del muro
+export function wallGeo(cells, C, H, out) {
+  const has = (i, j) => cells.has(i + ',' + j), pos = [], al = [], ix = []; let run = 0;
+  const quad = (x0, z0, x1, z1) => { const n = pos.length / 3, l = Math.hypot(x1 - x0, z1 - z0) * C; for (const [x, z, a] of [[x0, z0, run], [x1, z1, run + l]]) for (const y of [-4, H]) { pos.push(x * C, y, z * C); al.push(a); } ix.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); run += l; };
+  for (const c of cells) {
+    const [i, j] = c.split(',').map(Number), e = (a, b, d) => has(a, b) ? (has(d[0], d[1]) ? 1 - out : .5) : out;   // hasta dónde llega el lado: esquina hacia fuera, recta o esquina hacia dentro
+    for (const s of [1, -1]) {
+      if (!has(i + s, j)) quad(i + s * out, j - e(i, j - 1, [i + s, j - 1]), i + s * out, j + e(i, j + 1, [i + s, j + 1]));
+      if (!has(i, j + s)) quad(i - e(i - 1, j, [i - 1, j + s]), j + s * out, i + e(i + 1, j, [i + 1, j + s]), j + s * out);
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('along', new THREE.Float32BufferAttribute(al, 1)); g.setIndex(ix); return g;
+}
+
 // D: { group, cell, pieces(), drawEmblem, surfs, rails, boxes, railAt }
 export function createCourseFx(D) {
   const C = D.cell, G = new THREE.Group(); D.group.add(G);
@@ -52,16 +66,7 @@ export function createCourseFx(D) {
     return false;
   }
   function build() {
-    const pos = [], al = [], ix = []; let run = 0;
-    const quad = (x0, z0, x1, z1) => { const n = pos.length / 3, l = Math.hypot(x1 - x0, z1 - z0) * C; for (const [x, z, a] of [[x0, z0, run], [x1, z1, run + l]]) for (const y of [-4, H]) { pos.push(x * C, y, z * C); al.push(a); } ix.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); run += l; };
-    for (const c of cells) {
-      const [i, j] = c.split(',').map(Number), e = (a, b, d) => has(a, b) ? (has(d[0], d[1]) ? 1 - OUT : .5) : OUT;   // hasta dónde llega el lado: esquina hacia fuera, recta o esquina hacia dentro
-      for (const s of [1, -1]) {
-        if (!has(i + s, j)) quad(i + s * OUT, j - e(i, j - 1, [i + s, j - 1]), i + s * OUT, j + e(i, j + 1, [i + s, j + 1]));
-        if (!has(i, j + s)) quad(i - e(i - 1, j, [i - 1, j + s]), j + s * OUT, i + e(i + 1, j, [i + 1, j + s]), j + s * OUT);
-      }
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('along', new THREE.Float32BufferAttribute(al, 1)); g.setIndex(ix);
+    const g = wallGeo(cells, C, H, OUT);
     wall = tag(new THREE.Mesh(g, wallM)); wall.renderOrder = 11; G.add(wall);
   }
 

@@ -11,7 +11,7 @@ const IC = { mapa: 'map', reto: 'challenge', album: 'album', garaje: 'car', trof
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function createMenu(D) {
-  // D: { el, sfx, fmt, fmtT, inRace, canOpen, onOpen, nav: { zones, first, color, name, rec, keys, at(x, z), go(z), pieces() }, photo(), car(), words(), missing(),
+  // D: { el, sfx, fmt, fmtT, inRace, canOpen, onOpen, nav: { zones, first, color, name, rec, keys, at(x, z), go(z), pieces(), own(i, j), seen(z), count() }, photo(), car(), words(), missing(),
   //      circuits: { list, rec }, classes, medals, garage, album, snap(cfg), stats, best, world(), settings() }
   const el = D.el, { sfx, fmt, fmtT } = D;
   el.innerHTML = `<div class="mn"><nav class="mnr"></nav><section class="mnb"><header><h2></h2><i lang="ja"></i><button class="mnx" data-set="1" aria-label="AJUSTES">${icon('settings')}</button><button class="mnx" data-x="1" aria-label="CERRAR">${icon(IC.cerrar)}</button></header><div class="mnc"></div></section></div>`;
@@ -39,12 +39,21 @@ export function createMenu(D) {
       return borders;
     };
     function draw() {
-      const x = cv.getContext('2d'), C = D.nav.cell, { B, c } = D.photo(), k = CS / C, zs = D.nav.zones(), T = cells(), me = D.car(), here = D.nav.at(me.x, me.z);
+      const x = cv.getContext('2d'), C = D.nav.cell, { B, c } = D.photo(), k = CS / C, zs = D.nav.zones().filter(D.nav.seen), T = cells(), me = D.car(), here = D.nav.at(me.x, me.z);
       fit();
       x.fillStyle = '#18181b'; x.fillRect(0, 0, cv.width, cv.height);
       const [ox, oy] = P(B.x0, B.z0);
       x.save(); if (wide) x.setTransform(0, -k / c.ppmX, k / c.ppmZ, 0, ox, oy); else x.setTransform(-k / c.ppmX, 0, 0, -k / c.ppmZ, ox, oy); x.drawImage(c, 0, 0); x.restore();
       x.fillStyle = 'rgba(17,17,17,.1)'; x.fillRect(0, 0, cv.width, cv.height);
+      const w0 = (wide ? ROWS : COLS) * CS, h0 = (wide ? COLS : ROWS) * CS, seen = L => D.nav.seen(D.nav.own(Math.round(L.x / C), Math.round(L.z / C)));
+      if (zs.length < D.nav.zones().length) {   // barrios sin descubrir (src/barrios.js): tapados, con su cuadrícula apenas insinuada
+        const p = document.createElement('canvas'), q = 20; p.width = p.height = q; const y = p.getContext('2d'); y.fillStyle = '#15151b'; y.fillRect(0, 0, q, q); y.strokeStyle = '#22222c'; y.lineWidth = 5; for (const o of [-q, 0, q]) { y.beginPath(); y.moveTo(o - 4, q + 4); y.lineTo(o + q + 4, -4); y.stroke(); } const fog = x.createPattern(p, 'repeat');
+        x.save(); x.beginPath(); x.rect((cv.width - w0) / 2 - 10, (cv.height - h0) / 2 - 10, w0 + 20, h0 + 20); x.clip();
+        const dark = (i, j) => !D.nav.seen(D.nav.own(i, j)), E = [];
+        for (let j = -6; j <= 17; j++) for (let i = -5; i <= 5; i++) { if (!dark(i, j)) continue; const [a, b] = P((i - .5) * C, (j - .5) * C), [d, e] = P((i + .5) * C, (j + .5) * C); x.fillStyle = fog; x.fillRect(Math.min(a, d) - .5, Math.min(b, e) - .5, Math.abs(d - a) + 1, Math.abs(e - b) + 1); for (const [u, v, s] of [[1, 0, [.5, -.5, .5, .5]], [-1, 0, [-.5, -.5, -.5, .5]], [0, 1, [-.5, .5, .5, .5]], [0, -1, [-.5, -.5, .5, -.5]]]) if (!dark(i + u, j + v)) E.push([i + s[0], j + s[1], i + s[2], j + s[3]]); }
+        x.strokeStyle = '#111'; x.lineWidth = 10; x.beginPath(); for (const [a, b, d, e] of E) { x.moveTo(...P(a * C, b * C)); x.lineTo(...P(d * C, e * C)); } x.stroke(); x.restore();
+        x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = Math.max(44, 20 * px) + "px 'Dela Gothic One', sans-serif"; x.fillStyle = '#4a4a58'; for (const z of D.nav.zones()) if (!D.nav.seen(z)) x.fillText('?', ...P(T[z].mid[0] * C, T[z].mid[1] * C));
+      }
       {   // lo de fuera del mapa jugable (descampado, campo, mar abierto) no interesa: un mismo fondo de tinta con trama para todo
         const w = (wide ? ROWS : COLS) * CS, h = (wide ? COLS : ROWS) * CS, m = 10, a = (cv.width - w) / 2 - m, b = (cv.height - h) / 2 - m, W = w + m * 2, H = h + m * 2, q = 16, t = document.createElement('canvas'); t.width = t.height = q;
         const y = t.getContext('2d'); y.fillStyle = '#212128'; y.fillRect(0, 0, q, q); y.fillStyle = '#2d2d36'; y.beginPath(); y.arc(q / 2, q / 2, 3.4, 0, 7); y.fill();
@@ -62,7 +71,7 @@ export function createMenu(D) {
         for (const [a, b, d, e] of T[z].e) { x.moveTo(...P(a * C, b * C)); x.lineTo(...P(d * C, e * C)); }
         x.stroke();
       }
-      for (const L of D.missing()) { const [a0, b0] = P(L.x, L.z), hw = (wide ? ROWS : COLS) * CS / 2 - 12, hh = (wide ? COLS : ROWS) * CS / 2 - 12, a = Math.max(cv.width / 2 - hw, Math.min(cv.width / 2 + hw, a0)), b = Math.max(cv.height / 2 - hh, Math.min(cv.height / 2 + hh, b0)); x.fillStyle = '#fff'; x.fillRect(a - 9, b - 9, 18, 18); x.fillStyle = L.css; x.fillRect(a - 6, b - 6, 12, 12); }   // letras que faltan
+      for (const L of D.missing()) { if (!seen(L)) continue; const [a0, b0] = P(L.x, L.z), hw = (wide ? ROWS : COLS) * CS / 2 - 12, hh = (wide ? COLS : ROWS) * CS / 2 - 12, a = Math.max(cv.width / 2 - hw, Math.min(cv.width / 2 + hw, a0)), b = Math.max(cv.height / 2 - hh, Math.min(cv.height / 2 + hh, b0)); x.fillStyle = '#fff'; x.fillRect(a - 9, b - 9, 18, 18); x.fillStyle = L.css; x.fillRect(a - 6, b - 6, 12, 12); }   // letras que faltan
       x.textAlign = 'center'; x.textBaseline = 'middle';
       const fs = Math.max(24, 9.5 * px), F = fs + "px 'Dela Gothic One', sans-serif", er = Math.max(27, 12 * px), W = D.riv(), inn = (v, m, q) => Math.max(q, Math.min(m - q, v)), put = [];
       for (const z of zs) {   // nombre, en el centro de su territorio
@@ -71,7 +80,7 @@ export function createMenu(D) {
         x.fillStyle = z === hot || z === here ? '#ff1f3d' : 'rgba(17,17,17,.86)'; x.fillRect(lx - w / 2, y - h / 2, w, h); x.fillStyle = '#fff'; x.fillText(D.nav.name(z), lx, y + 1);
       }
       for (const z of zs) {   // su rival, donde está ahora mismo (en tu rojo si lo has vencido)
-        const w = W.where(z), [a, b] = P(w.x, w.z_), y = b - er * 1.5; x.fillStyle = '#111'; x.beginPath(); x.moveTo(a, b + 4); x.lineTo(a - er * .62, y + er * .6); x.lineTo(a + er * .62, y + er * .6); x.closePath(); x.fill(); drawEmblem(x, RIVAL[z].id, a, y, er, zCol(z));
+        const w = W.where(z); if (!seen({ x: w.x, z: w.z_ })) continue; const [a, b] = P(w.x, w.z_), y = b - er * 1.5; x.fillStyle = '#111'; x.beginPath(); x.moveTo(a, b + 4); x.lineTo(a - er * .62, y + er * .6); x.lineTo(a + er * .62, y + er * .6); x.closePath(); x.fill(); drawEmblem(x, RIVAL[z].id, a, y, er, zCol(z));
       }
       const rt = D.reto.mark(); if (rt) { const [a, b] = P(rt.x, rt.z), q = Math.max(62, 26 * px); drawGhost(x, inn(a, cv.width, q * .6), inn(b, cv.height, q * .6), q, rt.n, rt.done); }   // salida del reto del día
       const [a, b] = P(me.x, me.z); x.save(); x.translate(a, b); x.rotate(wide ? Math.PI / 2 - me.yaw : -me.yaw); { const q = Math.max(1, .42 * px); x.scale(q, q); }
@@ -82,7 +91,9 @@ export function createMenu(D) {
       const p = a - (VW - (wide ? ROWS : COLS)) / 2, q = b - (VH - (wide ? COLS : ROWS)) / 2, u = wide ? q : p, v = wide ? ROWS - p : q, i = Math.round(3.5 - u), j = Math.round(TOP - v);
       return D.nav.pieces().find(p => p.cell[0] === i && p.cell[1] === j)?.zone;
     };
-    const hover = z => { if (z === hot) return; hot = z; if (cv) { draw(); cv.style.cursor = z ? 'pointer' : ''; } };
+    let nope = 0; const locked = () => { const h = box.querySelector('.mh'); sfx('del'); if (!h) return; h.classList.remove('no'); void h.offsetWidth; h.classList.add('no'); clearTimeout(nope); nope = setTimeout(() => h.classList.remove('no'), 500); };   // sin descubrir: no se viaja
+    const hover = z => { if (z && !D.nav.seen(z)) z = null; if (z === hot) return; hot = z; if (cv) { draw(); cv.style.cursor = z ? 'pointer' : ''; } };
+    const go = z => D.nav.seen(z) ? D.nav.go(z) : locked();
     return {
       cells, id: 'mapa', name: 'MAPA', kana: '縄張り', icon: IC.mapa, when: () => !D.inRace(),
       render() {
@@ -90,15 +101,16 @@ export function createMenu(D) {
         box.innerHTML = '<canvas></canvas><div class="zs"></div>';   // encima, un botón invisible por territorio: para el mando, el teclado y los lectores de pantalla
         cv = box.querySelector('canvas'); draw();
         const C = D.nav.cell, at = (X, Z) => { const [a, b] = P(X, Z); return `left:${(a / cv.width * 100).toFixed(1)}%;top:${(b / cv.height * 100).toFixed(1)}%`; }, T = cells(), rt = D.reto.mark();
-        box.querySelector('.zs').innerHTML = D.nav.zones().map(z => `<button data-z="${z}" aria-label="${D.nav.name(z)}" style="${at(T[z].mid[0] * C, T[z].mid[1] * C)}"></button>`).join('') + (rt ? `<button class="rt" data-s="reto" aria-label="RETO DEL DÍA" style="${at(rt.x, rt.z)}"></button>` : '');
+        box.querySelector('.zs').innerHTML = D.nav.zones().map(z => `<button data-z="${z}" aria-label="${D.nav.seen(z) ? D.nav.name(z) : 'BARRIO SIN DESCUBRIR'}" style="${at(T[z].mid[0] * C, T[z].mid[1] * C)}"></button>`).join('') + (rt ? `<button class="rt" data-s="reto" aria-label="RETO DEL DÍA" style="${at(rt.x, rt.z)}"></button>` : '');
+        const nz = D.nav.zones().length; if (D.nav.count() < nz) box.insertAdjacentHTML('beforeend', `<p class="mh"><b>${D.nav.count()}/${nz}</b><span>ENTRA CONDUCIENDO EN UN BARRIO PARA DESBLOQUEARLO</span></p>`);
         document.fonts?.load("25px 'Dela Gothic One'").then(() => { if (cv.isConnected) draw(); }).catch(() => {});
         cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hover(zoneOf(e) || null); }); cv.addEventListener('pointerleave', () => hover(null));
         cv.addEventListener('click', e => {
-          const z = zoneOf(e); if (z) D.nav.go(z); });
+          const z = zoneOf(e); if (z) go(z); });
       },
       hover: d => hover(d.z || null),
-      click: d => { if (d.z) D.nav.go(d.z); },
-      key(e) { const m = /^(?:Digit(\d)|Key([HM]))$/.exec(e.code), z = m && D.nav.zones()[D.nav.keys.indexOf(m[1] || m[2])]; if (z) D.nav.go(z); return !!z; },
+      click: d => { if (d.z) go(d.z); },
+      key(e) { const m = /^(?:Digit(\d)|Key([HM]))$/.exec(e.code), z = m && D.nav.zones()[D.nav.keys.indexOf(m[1] || m[2])]; if (z) go(z); return !!z; },
     };
   })();
 
