@@ -5,14 +5,15 @@
 // escondidas al montar, con userData.noRig, instanciadas o los sprites se quedan como estaban.
 import * as THREE from 'three';
 import { plain, mergedMat } from './bake.js';
+import { boneBox } from './still.js';
 
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0), _v = new THREE.Vector3(), _n = new THREE.Matrix3(), _c = new THREE.Color(), _s = new THREE.Sphere(), _M = new THREE.Matrix4();
 class RigSkeleton extends THREE.Skeleton {
   constructor(joints, roots) { super(joints, joints.map(() => new THREE.Matrix4())); this.roots = roots; }   // roots[i]: objeto raíz del hueso i
   update() {
-    const { bones, roots, boneMatrices: B } = this;
-    for (let i = 0; i < bones.length; i++) (roots[i].visible && bones[i].visible ? bones[i].matrixWorld : ZERO).toArray(B, i * 16);
-    if (this.boneTexture) this.boneTexture.needsUpdate = true;
+    const { bones, roots, boneMatrices: B } = this; let moved = false;
+    for (let i = 0, k = 0; i < bones.length; i++) { const e = (roots[i].visible && bones[i].visible ? bones[i].matrixWorld : ZERO).elements; for (let j = 0; j < 16; j++, k++) { const v = Math.fround(e[j]); if (B[k] !== v) { B[k] = v; moved = true; } } }
+    if (moved && this.boneTexture) this.boneTexture.needsUpdate = true;   // parado, ni se sube a la tarjeta
   }
 }
 // roots: objetos móviles · parent: dónde se cuelgan las mallas (por defecto, el propio objeto si solo hay uno: así se recorta con él)
@@ -63,5 +64,7 @@ export function rig(roots, { parent = roots.length === 1 ? roots[0] : null, marg
   for (const o of gone) o.removeFromParent();
   if (rigid) { const prune = o => { for (const c of [...o.children]) prune(c); if (o.type === 'Group' && !roots.includes(o) && !o.children.some(c => c.visible)) o.removeFromParent(); }; roots.forEach(prune); }
   for (const m of out) parent.add(m);
+  for (const r of roots) r._bones = true;
+  boneBox(roots.filter(r => r !== parent));   // lo que se queda en puro hueso sale del recorrido del dibujo
   return out;
 }

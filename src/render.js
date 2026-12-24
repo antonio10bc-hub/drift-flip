@@ -4,6 +4,7 @@ import { LOD } from './boxes.js';
 import { createQuality } from './quality.js';
 import { FLOOR } from './floor.js';
 import { PARTY } from './combo-city.js';
+import { updateStill } from './still.js';
 
 export const INK = 0x0f0f1b;
 export const RAIL = 0xf2c230;
@@ -203,7 +204,8 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     sky.material.uniforms.uTime.value = t;
     if (u.uFish.value > 0) { u.uAsp.value = camera.aspect; u.uFishA.value = Math.min(1.45, Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.hypot(camera.aspect, 1))); }
     for (const o of scene.children) o.matrixWorldAutoUpdate = o.visible;   // los mapas escondidos no recalculan matrices
-    gl.setRenderTarget(target); gl.render(scene, camera);
+    updateStill(scene); scene.matrixWorldAutoUpdate = false;   // lo quieto no rehace su matriz (src/still.js)
+    gl.setRenderTarget(target); gl.render(scene, camera); scene.matrixWorldAutoUpdate = true;
     if (u.uMot.value || u.uDof.value || u.uWet.value > .01 || u.uHeat.value > .01 || u.uSea.value > -1e5) {
       u.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); u.uInv.value.copy(u.uVP.value).invert(); u.uCam.value.setFromMatrixPosition(camera.matrixWorld);
       u.uSkyA.value.copy(sky.material.uniforms.uHor.value); u.uSkyB.value.copy(sky.material.uniforms.uMid.value);

@@ -101,14 +101,21 @@ export function settle(...lists) {
 }
 
 // ---------- mallas por zona ----------
-// lado de la zona: el pedido o más, para que cada trozo tenga unos MIN_TRIS triángulos (cada malla es una llamada de dibujo, que en un móvil
-// flojo cuesta más que unos miles de triángulos de sobra)
+// Cada trozo es una llamada de dibujo, que cuesta más que unos miles de triángulos de sobra. Por eso no se reparte en una cuadrícula fija (donde hay
+// poco salen decenas de trozos de cuatro cajas), sino partiendo por la mitad mientras cada mitad se quede con al menos "min" triángulos.
 const MIN_TRIS = 9000;
-function cellSize(cell, tris, n, xz) {
-  if (tris < MIN_TRIS * 2) return 1e6;
-  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  for (let k = 0; k < n; k++) { const [x, z] = xz(k); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
-  return Math.max(cell, Math.sqrt((x1 - x0) * (z1 - z0) / (tris / MIN_TRIS)));
+// ids: índices · xz(k): dónde está cada uno · tris(k): lo que pesa · devuelve listas de índices
+export function clusters(ids, xz, tris, { cell = 120, min = MIN_TRIS } = {}) {
+  const out = [], X = new Map(ids.map(k => [k, xz(k)]));
+  const cut = L => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, t = 0;
+    for (const k of L) { const [x, z] = X.get(k); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; t += tris(k); }
+    const ax = x1 - x0 > z1 - z0 ? 0 : 1, span = Math.max(x1 - x0, z1 - z0);
+    if (L.length < 2 || t < min * 2 || span <= cell) { out.push(L); return; }
+    const S = [...L].sort((a, b) => X.get(a)[ax] - X.get(b)[ax] || a - b); let q = 0, i = 0; while (q < t / 2 && i < S.length - 1) q += tris(S[i++]);
+    cut(S.slice(0, i)); cut(S.slice(i));
+  };
+  if (ids.length) cut(ids); return out;
 }
 const _c = new THREE.Vector3();
 // tamaño (en metros) que ocupa LOD.px píxeles en el punto más cercano de la esfera s de la malla o; 0 si la cámara está dentro o es plana
@@ -128,16 +135,13 @@ function lodRange(r, scene, camera) {
 }
 // geo: boxGeo(list) · hull: es un lote de contornos · cell: lado de la zona en metros
 export function boxMeshes(geo, list, mat, { hull = false, cell = 120, layers = false, lod = true } = {}) {
-  const cells = new Map(), floor = [], out = [];
-  cell = cellSize(cell, list.length * 12, list.length, k => [list[k][4], list[k][6]]);
-  list.forEach((e, k) => {
-    if (layers && isLayer(e)) { floor.push(k); return; }
-    const big = Math.max(e[0], e[2]) > cell, key = big ? 'g' : Math.floor(e[4] / cell) + ',' + Math.floor(e[6] / cell);
-    let L = cells.get(key); if (!L) cells.set(key, L = []); L.push(k);
-  });
+  const floor = [], out = [];
+  const big = [], rest = [];
+  list.forEach((e, k) => { (layers && isLayer(e) ? floor : Math.max(e[0], e[2]) > cell ? big : rest).push(k); });
+  const cells = clusters(rest, k => [list[k][4], list[k][6]], () => 12, { cell }); if (big.length) cells.push(big);
   const share = (ids, idx) => { const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.userData.boxIds = ids; return g; };
   if (floor.length) out.push(floorMesh(share, floor, list, mat));
-  for (const ids of cells.values()) {
+  for (const ids of cells) {
     const size = k => mid3(list[k][0], list[k][1], list[k][2]); ids.sort((a, b) => size(b) - size(a) || a - b);
     const idx = new Uint32Array(ids.length * 36), ends = new Uint32Array(ids.length + 1), box = new THREE.Box3(); let q = 0;
     ids.forEach((k, i) => {
@@ -177,14 +181,12 @@ function floorMesh(share, ids, list, mat) {
 // varias cajas hecha con sizedGeo) lo que se quita son las cajas pequeñas de la pieza.
 const _M = new THREE.Matrix4(), _C = new THREE.Color();
 export function instancedZones(n, at, geo, mat, { cell = 260, tint = true, lod = 'copias' } = {}) {
-  const cells = new Map(), size = new Float32Array(n), out = [];
-  cell = cellSize(cell, n * geo.index.count / 3, n, k => { at(k, _M, _C); return [_M.elements[12], _M.elements[14]]; });
+  const size = new Float32Array(n), xz = [], out = [];
   for (let k = 0; k < n; k++) {
-    at(k, _M, _C); const e = _M.elements, key = Math.floor(e[12] / cell) + ',' + Math.floor(e[14] / cell);
+    at(k, _M, _C); const e = _M.elements; xz.push([e[12], e[14]]);
     size[k] = mid3(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10]));
-    let L = cells.get(key); if (!L) cells.set(key, L = []); L.push(k);
   }
-  for (const L of cells.values()) {
+  for (const L of clusters(xz.map((_, k) => k), k => xz[k], () => geo.index.count / 3, { cell })) {
     L.sort((a, b) => size[b] - size[a] || a - b);
     const im = new THREE.InstancedMesh(geo, mat, L.length);
     L.forEach((k, i) => { at(k, _M, _C); im.setMatrixAt(i, _M); if (tint) im.setColorAt(i, _C); });

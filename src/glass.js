@@ -97,16 +97,16 @@ export function createGlassEnv({ gl, scene, sky, sun, keep, stand }) {   // stan
   const sk = sky.material.uniforms, seen = new THREE.Vector4(9, 9, 9, 9), next = new THREE.Vector4(), now = new THREE.Vector4(), pos = new THREE.Vector3();
   U.uGlEnv.value = show.texture;
   const mood = v => v.set(sk.uHor.value.x, sk.uHor.value.y, sk.uHor.value.z, sk.uNight.value);
-  function paint(k) {   // una cara
+  function paint(k, fresh = false) {   // una cara · fresh: con las matrices sin calcular todavía (al arrancar); si no, valen las del fotograma
     const hid = []; for (const o of scene.children) if (o.visible && !o.isLight && o !== sky && !keep.includes(o)) { o.visible = false; hid.push(o); }
     const sv = stand?.visible; if (stand) stand.visible = true;
     const rt = gl.getRenderTarget(); pos.copy(sky.position); sky.position.copy(EYE); sky.updateMatrixWorld();
     const { lines, px } = LOD; LOD.lines = SIZE; LOD.px = 1.5;   // en el reflejo, las cajas menudas no se notan
-    gl.setRenderTarget(draw, k); gl.render(scene, cam.children[k]); gl.setRenderTarget(rt); LOD.lines = lines; LOD.px = px;
+    scene.matrixWorldAutoUpdate = fresh; gl.setRenderTarget(draw, k); gl.render(scene, cam.children[k]); gl.setRenderTarget(rt); scene.matrixWorldAutoUpdate = true; LOD.lines = lines; LOD.px = px;
     sky.position.copy(pos); sky.updateMatrixWorld(); for (const o of hid) o.visible = true; if (stand) stand.visible = sv;
   }
   const swap = () => { [show, draw] = [draw, show]; U.uGlEnv.value = show.texture; face = 0; };
-  function refresh() { for (let k = 0; k < 6; k++) paint(k); swap(); mood(seen); }
+  function refresh() { for (let k = 0; k < 6; k++) paint(k, true); swap(); mood(seen); }
   return {
     refresh, U,
     // una cara por fotograma como mucho, y solo si la luz ha cambiado: con el cielo quieto no cuesta nada

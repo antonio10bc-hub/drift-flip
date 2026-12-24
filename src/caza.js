@@ -24,7 +24,7 @@ export const CAZA = [
   { id: 'apuros', name: 'EL AVIÓN EN APUROS', clue: 'ATERRIZA ARDIENDO DE VEZ EN CUANDO, EN LA PISTA', r: 15, root: G => G.air, pts: G => { const x = G.AIR.X, j = x?.jets()[0]; return j && [[-11, 0], [0, 0], [12, 0], [0, 5], [0, -5]].map(([a, b]) => P(j.x + a, x.E.y + 4, j.z + b)); } },
 ];
 
-const seen = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+const seen = o => { for (; o; o = o.parent) if (!o.visible && !o.userData.bones) return false; return true; };   // bones: la caja de los huesos está siempre escondida (still.js)
 // G: lo del juego (city, air, BOSS, LOC, SEA, CRANE, DRONES, AIR, party()) · clear(a, b, all): ¿nada entre a y b? (all: también lo que no choca, como los árboles)
 export function createHunt({ camera, G, car, clear }) {
   const _v = new Vector3(), _a = new Vector3(), _b = new Vector3(), _i = new Matrix4();

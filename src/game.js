@@ -17,8 +17,9 @@ import { buildRace, makeRivals, medalTimes, HW as RHW } from './race.js';
 import { CIRCUITS as WORLD_CIRCUITS, CIRCUIT_BY_ID, TRACK } from './circuits.js';
 import { buildCity, makeTraffic, onRoad, districtOf, DISTRICT_NAME, SOUTH_LIMIT, NORTH_LIMIT, LINK_Z0, LINK_Z1, ringPath, pathAt, CELL, IN, CIRCUITS } from './city.js';
 import { makeSelector, ISLANDS, globeSpots } from './selector.js';
-import { bake } from './bake.js';
+import { bake, rebake } from './bake.js';
 import { rig } from './rig.js';
+import { splitMats, cullCopies } from './still.js';
 import { makeHoloLetters } from './holo-letters.js';
 import { occScan, occSteps, occGrid, occBrk, moversAt } from './cam-occ.js';
 import { createDebris, createMega, partsOfGroup, boxSize } from './destroy.js';
@@ -3178,7 +3179,7 @@ function airSigns(A) {
   NAV.first = firstOf(NAV.pieces, NAV.zones); useNav(NAV);
   const before = new Set(airGroup.children); buildPorticos(zones, ZFIRST, airGroup); const gates = airGroup.children.filter(o => !before.has(o));
   for (const g of [...cones.slice(nCone).map(c => c.g), ...AIR.signs.map(s => s.g)]) bake(g, { geo: BOX });
-  bake(airGroup, { geo: BOX, chunk: 160 });
+  bake(airGroup, { geo: BOX, chunk: 160 }); rebake(airGroup);
   joinBrk(CITY.brk, A.brk);
   // carteles, pórticos y conos son grupos sueltos (muchas llamadas de dibujo): van por zonas de 160 m que se ocultan de lejos (AIR.cull)
   const lots = new Map();
@@ -3191,10 +3192,17 @@ function airSigns(A) {
   for (const o of [...EX.signs.map(s => s.g), ...AIR.signs.map(s => s.g), ...gates]) if (o?.parent === airGroup || o?.parent === cityWorld) lot(o, 420);
   // lo pequeño y suelto (coches, faroles, adornos con movimiento) deja de dibujarse cuando ocuparía 2 o 3 píxeles: desde el aeropuerto, la ciudad queda a casi 1 km.
   // Se apaga con la capa de la malla y no con visible, que lo usa cada cosa para lo suyo
-  const SMALL = []; for (const w of [cityWorld, airGroup]) w.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.parent === w) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const s = o.geometry.boundingSphere, r = s.radius + s.center.length(); if (r < 9) SMALL.push([o, Math.max(420, r * 190) ** 2]); });
+  // El contorno de tinta (4,5 cm, material por detrás) se apaga antes: a 130 m no llega ni a un cuarto de píxel
+  // La lista se hace con el juego ya arrancado: antes, casi todo lo que hay en ella desaparece al fusionarse
+  let SMALL = null; const small = L => { for (const w of [cityWorld, airGroup]) w.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.car || o.geometry.userData.sizes) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    const s = o.geometry.boundingSphere, r = s.radius + s.center.length(), ink = o.material.side === THREE.BackSide && !o.material.map;
+    if (ink) L.push([o, s.center, 130 + s.radius]); else if (o.parent !== w && r < 9) L.push([o, s.center, Math.max(420, r * 190)]);
+  }); return L; };
   let cullK = 0;
-  const cullSmall = () => { const p = camera.position, n = SMALL.length; for (let k = Math.ceil(n / 12); k--;) { const [o, far] = SMALL[cullK = (cullK + 1) % n], e = o.matrixWorld.elements; o.layers.mask = (p.x - e[12]) ** 2 + (p.y - e[13]) ** 2 + (p.z - e[14]) ** 2 < far ? 1 : 0; } };
-  AIR.cull = () => { if (SMALL.length) cullSmall(); const p = camera.position; for (const L of lots.values()) { const [x, z, far] = L.userData.at; L.visible = Math.hypot(p.x - x, p.z - z) < far; } };
+  const cullSmall = () => { const p = camera.position, n = SMALL.length; for (let k = Math.ceil(n / 12); k--;) { const [o, c, far] = SMALL[cullK = (cullK + 1) % n]; o.layers.mask = _V1.copy(c).applyMatrix4(o.matrixWorld).distanceToSquared(p) < far * far ? 1 : 0; } };
+  const _V1 = new THREE.Vector3(), cullMoving = cullCopies(airGroup);
+  AIR.cull = () => { if (_booted) { SMALL ||= small([]); cullSmall(); } const p = camera.position; cullMoving(p); for (const L of lots.values()) { const [x, z, far] = L.userData.at; L.visible = Math.hypot(p.x - x, p.z - z) < far; } };
   skinAll(airGroup);   // la misma textura que la ciudad (src/floor.js)
   const north = swapSets(city, false); world = cityWorld;
   boxes.push(...north.b); surfs.push(...north.s); rails.push(...north.r);
@@ -3210,9 +3218,9 @@ function airSigns(A) {
   });
   EX.holo = makeHoloLetters(cityWorld, EX.letters, FONTS);
 }
-// mapa terminado: rejillas de colisión y fusión del decorado estático en mallas por zona de 160 m (de ~3.300 mallas a unas decenas)
+// mapa terminado: rejillas de colisión y fusión del decorado estático en mallas por zona (de ~3.300 mallas a unas decenas)
 reindex();
-bake(cityWorld, { geo: BOX, chunk: 160 });
+bake(cityWorld, { geo: BOX, chunk: 160 }); rebake(cityWorld);
 // lo que se mueve de una pieza (conos, carteles, rampas hidráulicas, jefe y sus patas, grúa) también se fusiona, pero dentro de su grupo
 Math.random = RAND;   // mundo terminado: a partir de aquí (chispas, sonidos, tráfico...) vuelve el azar normal
 for (const g of [...cones.map(c => c.g), ...EX.signs.map(s => s.g), ...EX.pops.map(p => p.g), ...(CRANE ? [CRANE.head] : [])]) bake(g, { geo: BOX });
@@ -3227,6 +3235,7 @@ setShore(WATER.material, shoreTex([-304, -480, 304, -282], null, boxes.filter(b 
 const SEALIFE = seaLife({ parent: cityWorld, toon: CITY.M.toon, part });
 const GLASS = REAL_GLASS ? createGlassEnv({ gl, scene, sky, sun, keep: [cityWorld, ground, WATER], stand: STAND }) : null;   // lo que reflejan los rascacielos
 skinAll(cityWorld, [airGroup, car]);   // textura de la ciudad en lo que no son coches (src/floor.js)
+splitMats(cityWorld);   // cada tipo de malla con su material: así Three.js no cambia de sombreador a mitad de fotograma (src/still.js)
 // lo quieto no recalcula su matriz en cada fotograma
 cityWorld.updateMatrixWorld(true); for (const o of cityWorld.children) if (!o.userData.dyn) o.traverse(q => { if (!q.userData.dyn) q.matrixAutoUpdate = false; });
 
@@ -3526,6 +3535,7 @@ const selPick = (id, cls = null) => {
   const same = id === MAP_ID && !selFirst, circ = CIRCUIT_BY_ID[id]; closeSel();
   if (circ) { if (!same || !RACE.on || RACE.cls !== cls) enterRace(id, cls); MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {} }   // circuito: carrera desde la parrilla
   else if (!same || selFirst || RACE.on) enterCity();
+  if (!circ) MMA.photo();   // la foto del minimapa, bajo el destello del viaje: si no, paraba el juego 0,1 s al dar la primera acelerada
   selFl.classList.remove('go'); void selFl.offsetWidth; selFl.classList.add('go');
   AU.init(); AU.sfx('travel'); zoneMsg(circ ? circ.name + (cls ? ' · COPA ' + CLASES[cls].label : '') : 'CIUDAD');
   if (selFirst) { selFirst = false; start.hidden = false; fitStart(); } else running = true;
