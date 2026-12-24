@@ -5,7 +5,7 @@ const DT = 1 / 60;
 export function createDuelTest({ K, getS, step, clearHitstop, placeAt, RIV, RETO, reindex, boxes, surfs, rails, ring, railAt }) {
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), keys = () => { for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space']) K[k] = false; };
   const Q = new URLSearchParams(location.search), V = +Q.get('v') || 24, only = Q.get('zona')?.split('-');
-  const tick = drive => { keys(); drive?.(getS()); clearHitstop(); step(DT); RIV.step(DT, getS(), RETO.on); RETO.step(DT, getS()); };
+  const tick = drive => { keys(); drive?.(getS()); clearHitstop(); step(DT); RIV.step(DT, getS(), RETO.quiet); RETO.step(DT, getS()); };
   const aim = (x, z, v) => s => { const a = wrap(Math.atan2(x - s.x, z - s.z) - s.yaw), sp = Math.hypot(s.vx, s.vz); if (s.grind) { s.grind.bal *= .5; return; } K.KeyW = sp < v * (Math.abs(a) > .6 ? .5 : 1); K.KeyA = a > .06; K.KeyD = a < -.06; if (sp > v + 4 && s.grounded) K.KeyS = true; };
   function* ram(r) {   // a por él, de frente
     tick();
@@ -31,8 +31,8 @@ export function createDuelTest({ K, getS, step, clearHitstop, placeAt, RIV, RETO
     const o = {}, r = RIV.list.find(q => q.z === 'parque');
     if (yield* ram(r)) { placeAt({ x: 0, z: 300, y: 1, yaw: 0 }); for (let i = 0; i < 400; i++) tick(); o.anula = !RIV.duel; } yield;
     for (const z in RIV.won) delete RIV.won[z];   // jugador nuevo: CHISPA tiene que venir a por él
-    placeAt({ x: r.T.P[4][0], y: 1, z: r.T.P[4][2], yaw: Math.atan2(r.T.P[8][0] - r.T.P[4][0], r.T.P[8][2] - r.T.P[4][2]) }); let i = 4, saw = 0;
-    for (let f = 0; f < 5400 && !RIV.duel; f++) { const P = r.T.P, n = Math.floor(P.length * .3); tick(s => { while (Math.hypot(P[i % n][0] - s.x, P[i % n][2] - s.z) < 9) i++; aim(P[i % n][0], P[i % n][2], 14)(s); }); if (RIV.hunt) saw ||= f / 60; if (f % 240 === 0) yield; if (RIV.duel) o.caza = { sale: +saw.toFixed(1), golpe: +(f / 60).toFixed(1), quien: RIV.duel.r.z }; }
+    { const a = r.T.P[52], b = r.T.P[56]; placeAt({ x: a[0], y: a[1] + .5, z: a[2], yaw: Math.atan2(b[0] - a[0], b[2] - a[2]) }); } let i = 4, saw = 0;   // da vueltas entre la segunda zona y la tercera, lejos de donde él espera
+    for (let f = 0; f < 5400 && !RIV.duel; f++) { const P = r.T.P, Z = P.slice(52, 115), q = () => Z[i % Z.length]; tick(s => { while (Math.hypot(q()[0] - s.x, q()[2] - s.z) < 9) i++; aim(q()[0], q()[2], 14)(s); }); if (RIV.hunt) saw ||= f / 60; if (f % 240 === 0) yield; if (RIV.duel) o.caza = { sale: +saw.toFixed(1), golpe: +(f / 60).toFixed(1), quien: RIV.duel.r.z }; }
     o.caza ||= { no: true, sale: saw }; RIV.cancel(); yield;
     for (const q of RIV.list) RIV.won[q.z] = 1; RIV.won.n = 20; o.cero = {};
     for (const modo of ['mantener', 'trucos']) {   // sin trucos no se le alcanza; con acelerones, sí

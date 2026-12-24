@@ -694,6 +694,7 @@ const tailSet = (brk, rev = false, gy = null) => {
   beam.visible = n > 0 && gy != null && car.position.y - gy < 1.6;
   if (beam.visible) { beam.material.opacity = .3 * n; beam.material.color.setHex(0xffe6b0).multiply(_tint); beam.position.y = gy - car.position.y + .06; }
 };
+const CASAS = CITY.brk.list.filter(o => o.casa);
 const LAMPS = CITY.brk.list.filter(o => o.lamp);
 const poolTex = (() => { const N = 32, d = new Uint8Array(N * N * 4);   // charco por anillos (como el sombreado toon): centro, medio y borde
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot(x + .5 - N / 2, y + .5 - N / 2) / (N / 2), i = (y * N + x) * 4;
@@ -971,7 +972,16 @@ const trickAxis = T => T.roll && T.yaw ? 'cork' : T.roll ? 'roll' : T.pitch ? 'p
 const glassT = { s: -9, t: -9, n: 0, r: 0 };   // jarrones: último sonido, racha y última reposición
 // cómo se parte cada rompible: farolas y postes en dos tramos, cajas y palés en tablas, bidones enteros, árboles por la mitad
 const MBRK = new Set();   // rompibles rotos en destrucción masiva (vuelven rebobinados a los 10 s)
-const FRAC = { lamp: { size: 3.6 }, crate: { planks: 3 }, drum: { size: 3 }, tree: { size: 1.8 }, bush: { size: 1.4 }, def: { size: 1.6 } };
+const FRAC = { lamp: { size: 3.6 }, crate: { planks: 3 }, drum: { size: 3 }, tree: { size: 1.8 }, bush: { size: 1.4 }, casa: { size: 1.5, max: 60, life: 5 }, def: { size: 1.6 } };
+const inCasa = (o, x, z) => Math.abs(o.x - x) < o.hw + 2 && Math.abs(o.z - z) < o.hd + 2;   // la casa de la meta del parque es un rectángulo, no un círculo
+// el rival también la atraviesa: se rompe a su paso, sin puntos para nadie
+function casaRival(r) {
+  const BK = CITY.brk; for (const o of CASAS) if (!o.broken && r.y < o.h && inCasa(o, r.x, r.z_)) {
+    BK.smash(o); o.t = simT; o.asmT = 0; FXL.push([simT, 'b', o]); if (megaOn()) MBRK.add(o); AU.sfx('smash', 'concrete', o.x, 1.5, o.z, 2); dustRing(o.x, 0, o.z, 12, 5, .7);
+    DEB.frac(BK.parts(o), { x: r.x, z: r.z_, vx: r.vx, vz: r.vz, gy: 0 }, { ...FRAC.casa, H: o.h });
+  }
+}
+const casasUp = () => { for (const o of CASAS) if (o.broken) { CITY.brk.fix(o); FXL.push([simT, 'B', o]); o.asmT = 0; MBRK.delete(o); } };   // al empezar un duelo o el reto, en pie
 function brkSmash(BK, o, shock = false) {
   BK.smash(o); o.t = simT; FXL.push([simT, 'b', o]); o.asmT = 0;
   if (megaOn()) { MBRK.add(o); dxAdd(o.glass ? 3000 : 2000 + o.h * 1500, o.glass ? 10 : 25, false); }
@@ -985,7 +995,8 @@ function brkSmash(BK, o, shock = false) {
     return;
   }
   const kind = o.lamp ? 'lamp' : brkKind(o);
-  score += 25; if (!shock) { S.vx *= .975; S.vz *= .975; S.trauma = Math.min(1, S.trauma + .12); } AU.sfx('smash', kind, o.x, o.h / 2, o.z, 1 + o.h / 6);
+  score += 25; if (!shock) { S.vx *= .975; S.vz *= .975; S.trauma = Math.min(1, S.trauma + .12); } AU.sfx('smash', o.casa ? 'concrete' : kind, o.x, o.h / 2, o.z, 1 + o.h / 6);
+  if (o.casa && !shock) { bigHit(o.x, 1.5, o.z, 1); AU.sfx('crash', .75); showTrick('¡CASA ROTA!', addCombo('CASA', 500)); }   // la meta del circuito del parque
   DEB.frac(BK.parts(o), { x: S.x, z: S.z, vx: S.vx, vz: S.vz, gy: 0 }, { ...(FRAC[kind] || FRAC.def), H: o.h });
   if (o.hydrant && CITYFX) CITYFX.triggerGeyser(o.x, o.z);                                          // hidrante roto → géiser de agua interactivo
   if (o.vending) {                                                                                  // jihanki rota → lluvia de latas de colores
@@ -1110,7 +1121,7 @@ function megaThru(o) {
   else { AU.sfx('smash', 'concrete', o.x, o.y, o.z, 1); DEB.frac([{ w: 1.8, h: Math.max(.4, o.y), d: 1.2, c: 0x9c9ca8, x: o.x, y: o.y / 2, z: o.z, ry: S.yaw }], { x: S.x, z: S.z, vx: S.vx, vz: S.vz }, { size: 1, H: 2 }); dxAdd(30000, 30); }
   return true;
 }
-const brkKind = o => o.glass ? 'glass' : (o.hydrant || o.vending) ? 'metal' : o.cafe ? 'crate' : o.cols[1] === 0xfff2c0 ? 'lamp' : o.cols[2] === 0xe8c870 ? 'crate' : o.cols[1] === 0x2a2a36 ? 'drum' : o.h > 3 ? 'tree' : 'bush';
+const brkKind = o => o.casa ? 'casa' : o.glass ? 'glass' : (o.hydrant || o.vending) ? 'metal' : o.cafe ? 'crate' : o.cols[1] === 0xfff2c0 ? 'lamp' : o.cols[2] === 0xe8c870 ? 'crate' : o.cols[1] === 0x2a2a36 ? 'drum' : o.h > 3 ? 'tree' : 'bush';
 
 // ---------- trucos ----------
 // giros en vueltas completas sobre cada eje del coche: roll (eje largo), pitch (morro abajo +) y yaw (plano)
@@ -1894,7 +1905,7 @@ function step(dt) {
   const BK = md.brk;   // rompibles del mapa en el que estás (indexados en Grid)
   if (spd > 3 && md.hasBreakables) for (const o of bkGrid(BK).near(S.x, S.z, qBk)) {
     if (o.broken) continue; const dx = o.x - S.x, dz = o.z - S.z, rr = o.r + 1.5;
-    if (dx * dx + dz * dz > rr * rr || S.y > o.h) continue;
+    if (o.casa ? !inCasa(o, S.x, S.z) || S.y > o.h : dx * dx + dz * dz > rr * rr || S.y > o.h) continue;
     if (spd < BRK_SP.pole && S.grounded && megaOn() && !o.glass && o.h > 3) {   // árboles y farolas: muy despacio te paran, no se rompen
       const d = Math.hypot(dx, dz) || 1, vn = (S.vx * dx + S.vz * dz) / d; if (vn > 0) { S.vx -= dx / d * vn * 1.2; S.vz -= dz / d * vn * 1.2; } continue;
     }
@@ -2193,7 +2204,7 @@ function splash() {   // caer al mar: chapuzón y vuelta al muelle (o a la orill
 }
 const qBk = [];
 const bkGrid = bk => bk._g || (bk._g = new Grid(bk.list, brkAABB, 16, 2), bk._g.reindex(), bk._g);
-const bkGlass = bk => bk._gl || (bk._gl = bk.list.filter(o => o.glass || o.hydrant || o.vending || o.cafe));
+const bkGlass = bk => bk._gl || (bk._gl = bk.list.filter(o => o.glass || o.hydrant || o.vending || o.cafe || o.casa));
 const elDx = $('dx'), elDxd = $('dxd'), elDxn = $('dxn'), elFlash = $('tflash'), elLines = $('tlines');
 function turboHud(lvl) {
   const cd = S.turboCd > 0, dk = RACE.on && RACE.draft > 0 && !cd && !S.drifting ? clamp(RACE.draft / 1.3, 0, 1) : 0;   // en la estela: la barra se llena de REBUFO
@@ -2252,7 +2263,7 @@ const pieceAt = (x, z) => PIECE_AT.get(Math.round(x / CELL) + ',' + Math.round(z
 function linkPieces(pieces, circ) {   // pieza siguiente del circuito (las sueltas apuntan a su vecina)
   for (const p of pieces) {
     let c; if (p.idx >= 0) { const C = circ[p.zone]; c = p.idx < p.n - 1 ? C.cells[p.idx + 1] : C.closed ? C.cells[0] : C.next; }
-    else c = circ.spurs.to[circ.spurs.cells.findIndex(q => sameCell(q, p.cell))];
+    else c = circ[p.zone]?.loose?.find(q => sameCell(q[0], p.cell))?.[2] || circ.spurs.to[circ.spurs.cells.findIndex(q => sameCell(q, p.cell))];
     p.next = c ? pieces.find(q => sameCell(q.cell, c)) : null;
   }
 }
@@ -2264,7 +2275,8 @@ linkPieces(NAV.pieces, CIRCUITS); NAV.first = firstOf(NAV.pieces, NAV.zones); us
 const areaOf = (x, z) => z < LINK_Z0 ? districtOf(x, z) : AIR.mod.airDistrictOf(x, z);
 const ZREC = (() => { try { return JSON.parse(localStorage.getItem('driftflip.zonas')) || {}; } catch (e) { return {}; } })();
 if (!(ZREC.v >= 2)) delete ZREC.terminal;
-if (ZREC.v !== 3) { delete ZREC.hangares; delete ZREC.carga; ZREC.v = 3; }   // circuitos nuevos: su récord empieza de cero
+if (!(ZREC.v >= 3)) { delete ZREC.hangares; delete ZREC.carga; }   // circuitos nuevos: su récord empieza de cero
+if (!(ZREC.v >= 4)) { delete ZREC.parque; ZREC.v = 4; }
 const fmtT = t => t == null ? '—' : Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
 const N = { cur: null, vis: false, last: null, run: null, guide: null };
 let RIV = null, RETO = null; const METER = createMeter();   // rivales con territorio (src/rivals.js): se montan cuando ya existe todo el mapa · medición mínima (src/medir.js)
@@ -3246,11 +3258,11 @@ if (!/[?&]autotest/.test(location.search)) DFILM = createDuelFilm({ scene, camer
   grid: h => { S.yaw = camYaw.v = h; S.vx = S.vz = S.w = S.trauma = S.camOcc = 0; MSLOW.t = 0; camPos.set(S.x - Math.sin(h) * 7, S.y + 3.2, S.z - Math.cos(h) * 7); camLook.set(S.x + Math.sin(h) * 3, S.y + 1.1, S.z + Math.cos(h) * 3); syncPrevPose(); },   // los dos en la salida, mirando al recorrido
   go: h => { S.vx = Math.sin(h) * 15; S.vz = Math.cos(h) * 15; } });
 const filmKit = { film: o => DFILM?.start(o), unfilm: () => DFILM?.stop(), name: z => ZNAME[z] };
-RIV = createRivals({ ...filmKit, hush: () => BARRIOS.title || EX.word.on, fx: COURSEFX, group: cityWorld, makeCar, part, pieces: () => PIECES, boxes, groundH, gravity: G, railAt, ring: RING, spawn, V, angDiff, sfx: (...a) => AU.sfx(...a), pop, traffic: TRAFFIC, healRails: railRestoreAll, meter: METER, stats: STATS,
+RIV = createRivals({ ...filmKit, hush: () => BARRIOS.title || EX.word.on, fx: COURSEFX, group: cityWorld, makeCar, part, pieces: () => PIECES, boxes, groundH, gravity: G, railAt, ring: RING, spawn, V, angDiff, sfx: (...a) => AU.sfx(...a), pop, traffic: TRAFFIC, healRails: () => { railRestoreAll(); casasUp(); }, casa: casaRival, meter: METER, stats: STATS,
   slow: (x, y, z, soft) => { if (soft) MSLOW.t = Math.max(MSLOW.t, .35); else bigHit(x, y, z, 1); }, score: n => { score += n; }, color: z => ZCOL[z] || '#fff', inside: (x, z) => pieceAt(x, z)?.zone,
   el: { hud: $('duel'), card: $('riv') }, changed: () => {},
   guide: guideTo });
-RETO = createReto({ ...filmKit, fx: COURSEFX, color: z => ZCOL[z], group: cityWorld, makeCar, part, riv: RIV, spawn, V, angDiff, placeAt, sfx: (...a) => AU.sfx(...a), pop, healRails: () => { MEGA?.restoreAll(); railRestoreAll(); }, score: n => { score += n; }, meter: METER, stats: STATS, guide: guideTo, groundH, cfg: () => CAR.cfg, tilt: () => tilt.rotation, name: z => ZNAME[z], btn: $('rtb'), ready: retoReady });
+RETO = createReto({ ...filmKit, fx: COURSEFX, color: z => ZCOL[z], group: cityWorld, makeCar, part, riv: RIV, spawn, V, angDiff, placeAt, sfx: (...a) => AU.sfx(...a), pop, healRails: () => { MEGA?.restoreAll(); railRestoreAll(); casasUp(); }, score: n => { score += n; }, meter: METER, stats: STATS, guide: guideTo, groundH, cfg: () => CAR.cfg, tilt: () => tilt.rotation, name: z => ZNAME[z], btn: $('rtb'), ready: retoReady });
 $('rtb').addEventListener('pointerdown', e => { e.preventDefault(); RETO.again(S); });
 // quién puede hablar ahora mismo (src/car-talk.js): solo los jefes de zona, los que ya has vencido y el de tu duelo
 const TALK = createCarTalk({ group: scene, S: () => S, cars: () => {
@@ -3721,7 +3733,7 @@ function frame(now) {
         const sd = raceSlow(FIXED_DT), endK = RACE.done && takeOver();
         step(sd); REPLAY.record(sd); STATS.score(score, mine()); if (mine()) { const v = Math.hypot(S.vx, S.vz); STATS.drive(v, sd); STATS.max('kmh', Math.round(v * 3.6)); }
         if (endK) giveBack(endK);
-        if (RACE.on) raceStep(sd, FIXED_DT); else if (!INI || INI.over) { RIV.step(sd, S, RETO.on); RETO.step(sd, S); nav(sd); } else INI.post(sd);
+        if (RACE.on) raceStep(sd, FIXED_DT); else if (!INI || INI.over) { RIV.step(sd, S, RETO.quiet); RETO.step(sd, S); nav(sd); } else INI.post(sd);
         if (teleported) { teleported = false; syncPrevPose(); break; }
         snapCurPose();
         physAcc -= FIXED_DT;

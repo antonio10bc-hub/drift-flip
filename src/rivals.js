@@ -176,7 +176,7 @@ export function createRivals(D) {
     const r = byZone[z]; if (!r || r.cd > 0 || !S.grounded || S.grind || S.wall || Math.hypot(S.vx, S.vz) < 8) return;
     const first = !won.n; if (first ? drove < (called ? 45 : 12) || (z !== 'parque' && drove < 60) : !beaten(z) || clock - lastDuel < REVENGE) return;
     if (call === r && Math.hypot(r.x - S.x, r.z_ - S.z) < 60) return;   // te está esperando a la vista: no desaparece para salir por detrás
-    const T = r.T, near = nearS(T, S); if (near.d > 26 || (!T.closed && T.ps.length - 1 - pieceOf(T, near.s) < 4)) return;
+    const T = r.T, near = nearS(T, S); if (near.d > 26 || (!T.closed && T.ps.length - 1 - pieceOf(T, near.s) < (T.ps.length < 8 ? 3 : 4))) return;
     let i = crumbs.length - 1, l = 0; while (i > 0 && l < HUNT_BACK) { l += Math.hypot(crumbs[i][0] - crumbs[i - 1][0], crumbs[i][2] - crumbs[i - 1][2]); i--; }
     if (l < HUNT_BACK) return; body(r); hunt = { r, i, f: 0, t: 0, first }; r.mode = 'caza'; r.v = Math.hypot(S.vx, S.vz) + 6; r.off = 0; r.prev = null;
     [r.x, r.y, r.z_] = crumbs[i]; const b = crumbs[i + 1]; r.yaw = r.h = Math.atan2(b[0] - r.x, b[2] - r.z_); r.pitch = r.roll = 0; r.tr = null; show(r, true); D.sfx('claxon', r.def.cfg.claxon); D.pop(r.def.name + ' VIENE A POR TI', D.color(z));
@@ -230,7 +230,7 @@ export function createRivals(D) {
   }
 
   // ---------- cada paso de la simulación (60 por segundo) ----------
-  function step(dt, S, quiet) {   // quiet: hay un reto del día en marcha (src/reto.js): nadie te busca ni te corta el paso
+  function step(dt, S, quiet) {   // quiet: hay un reto del día en marcha (src/reto.js): nadie te busca ni te corta el paso. Si es una zona, su jefe espera justo tras la salida del reto y se quita
     clock += dt; crumb(S); const sp = Math.hypot(S.vx, S.vz); if (sp > 5) { drove += dt; D.meter.drive(dt); }
     for (const r of list) { r.prev = r.on || r === duel?.r ? pose(r) : null; r.cd = Math.max(0, r.cd - dt); } boss.prev = boss.on ? pose(boss) : null;
     if (!quiet && !duel && !hunt && !ringRun) maybeHunt(S, D.inside(S.x, S.z));
@@ -244,12 +244,13 @@ export function createRivals(D) {
         r.s += r.v * dt; if (r.T.closed) r.s = wrap(r.T, r.s); r.show = stop && (!r.wait || r === call) && r.v < 2;   // en los abiertos, al llegar no se queda aparcado: hace trompos hasta que le retas
         if (stop && !r.wait && dS > 120) { r.s = Math.min(r.T.mid[0] * .5, r.T.hold); r.prev = null; place(r); r.yaw = r.h; }
       }
-      const near = Math.hypot(r.x - S.x, r.z_ - S.z) < SEE; if (near !== !!r.on) { if (near) { body(r); r.yaw = r.h; r.prev = null; } show(r, near); }
+      const near = quiet !== r.z && Math.hypot(r.x - S.x, r.z_ - S.z) < SEE; if (near !== !!r.on) { if (near) { body(r); r.yaw = r.h; r.prev = null; } show(r, near); }
       if (!near) continue;
       r.off = clamp(r.off + r.offV * dt, -2.400, 2.400); r.offV += (-9 * r.off - 5 * r.offV) * dt; if (r.st) r.off *= Math.exp(-6 * dt);
       if (r === duel?.r || r === hunt?.r) r.show = false;
       if (r.show) { r.yaw += 5.200 * dt; r.lean = (r.lean || 0) + (.09 - (r.lean || 0)) * dt * 5; r.slip = 0; } else lean(r, dt, r.h, r.slope); trail(r, S, dt);
       for (const c of D.traffic.cars) if (!c.fly && r.v > 6 && r.y < 2.500 && Math.hypot(c.box.x - r.x, c.box.z - r.z_) < 3.600 && D.traffic.smash(c, r) && fxNear(r, S)) D.sfx('smash', 'metal', r.x, .8, r.z_, 1.200);   // el tráfico no le frena: lo aparta
+      if (r.z === 'parque' && r.v > 6) D.casa(r);
       if (!quiet) touch(r, S);
     }
     callStep(dt, S, quiet); seek = quiet ? null : duel ? duel.r : hunt ? hunt.r : ringRun ? null : seekOf(S); FX.boss(seek, S, seek && D.color(seek.z), !!duel, D.hush() ? '' : call && call === seek ? CALL_SAY[(callN - 1 + CALL_SAY.length) % CALL_SAY.length] : seek && !duel && !hunt && seek.cd <= 0 && clock % 9 < 3 && Math.hypot(seek.x - S.x, seek.z_ - S.z) < 90 ? seek.def.call : '', !call);

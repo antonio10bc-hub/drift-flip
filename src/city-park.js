@@ -1,9 +1,25 @@
 // Drift Flip · PARQUE: Gran Parque Central unificado y Skatepark Olímpico.
+// árboles y arbustos de la pradera, congelados donde estaban: [0 cerezo · 1 árbol · 2 arbusto, x, z, tamaño]
+// eje del recorrido (DISENO.md §3.6): en su pasillo, 7,5 m a cada lado, no se pone mobiliario ni árboles
+const ROUTE = [[-48, -80, 72, -80], [72, -80, 80, -60], [80, -60, 80, 57], [80, 57, 57, 80], [57, 80, -106, 80]];
+const TREES = [
+  [1, -53.895, -53.235, 1.197], [0, -27.852, -52.382, 1.077], [0, -51.904, -27.233, 1.208], [0, 52.3, -53.915, 0.981], [0, 27.412, -52.767, 1.145],
+  [0, 52.433, -26.435, 1.09], [0, -52.866, 53.257, 1.025], [0, -27.183, 54.175, 1.22], [1, -54.158, 27.727, 1.075], [0, 51.95, 52.103, 1.159],
+  [1, 27.122, 53.95, 1.224], [0, 67, 54.195, 1.122], [1, 91.218, 52.547, 1.111], [0, -90.893, 52.742, 1.025], [0, 69.144, -52.4, 1.162],
+  [0, 91.063, -54.121, 1.038], [0, -14.129, -51.792, 1.123], [1, -13.101, 52.922, 0.921], [1, 14.796, 53.361, 0.979], [0, -53.888, -67.124, 1.162],
+  [0, -51.608, 91.547, 1.124], [1, 52.911, -90.614, 1.234], [1, 52.434, -68.351, 0.964], [0, 54.255, 66.68, 1.088], [1, 52.556, 92.506, 1.042],
+  [0, -25.654, -67.766, 1.191], [0, 25.655, -92.302, 0.936], [0, -26.81, 91.416, 1.043], [0, 26.724, 69.314, 1.153], [0, 26.561, 90.861, 0.939],
+  [2, -87.531, 56.386, 1], [2, -54.516, 11.813, 1], [0, -50.78, 98.702, 1.103], [0, -53.293, -91.518, 0.887], [1, 52.715, 70.259, 0.887],
+  [2, -89.117, -28.091, 1], [1, -97.373, -25.441, 0.882], [1, -65.567, 55.126, 1.022], [0, -87.921, 24.964, 0.968], [1, 30.926, -84.916, 1.028],
+  [2, -50.016, 24.81, 1], [2, 51.56, 6.425, 1], [0, -8.269, -51.644, 1.078], [0, -29.31, 25.236, 0.948], [0, -20.235, -56.945, 0.906],
+  [1, -86.888, 29.057, 1.161], [2, -86.9, -22.854, 1], [1, -50.136, -4.556, 0.976], [2, -90.327, -30.448, 1], [2, -10.552, 50.926, 1],
+  [2, 59.064, 23.648, 1], [0, -56.359, 9.365, 1.051], [0, 62.32, 52.793, 1.038],
+];
 export function createPark(ctx) {
   const {
     B, BR, WB, boxes, rails, list, fx,
     setT, getK, setK, W, WY,
-    solid, decoR, deco, shadow, ramp, qp, rail, arc, platform, brk, cone,
+    solid, decoR, deco, shadow, ramp, qp, rail, arc, platform, brk, cone, tree, getPF, getT,
     GR, IN, TAU, clamp, rngOf, shade, createRng, footBusy,
   } = ctx;
 
@@ -134,7 +150,35 @@ export function createPark(ctx) {
     }
   };
 
-  // ---------- 9 PIEZAS DEL SKATEPARK OLÍMPICO (100% jugables, mismo t:'S'/'T' y accesos) ----------
+  // galones de luz en el suelo hacia la pieza: los mismos que guían en la primera partida
+  const guide = (z0, n) => { for (let i = 0; i < n; i++) for (const k of [-1, 1]) decoR(.5, .05, 2.6, 0x35d8ff, k * .95, .04, z0 + i * 3, -k * .75, false, true); };
+  // costado de una zona recta: árbol, jardinera, banco y farola, siempre fuera de la línea de marcha
+  const flank = (sd, z0, z1, x = 15) => {
+    const m = (z0 + z1) / 2; tree(sd * (x + 2), z0, 1.1); tree(sd * (x + 2), z1, .95);
+    skatePlanter(sd * (x + 1), m - 4, 3, 4.4, 0, sd > 0 ? COL.coral : COL.teal, false); skateBench(sd * (x + 1), m + 4, sd > 0 ? -Math.PI / 2 : Math.PI / 2, 4.4); localGlobeLamp(sd * (x + 3), m);
+  };
+  const quarter = r => { const p = [...Array(13)].map((_, i) => { const a = Math.PI - i / 12 * Math.PI / 2; return [23 + Math.cos(a) * r, -23 + Math.sin(a) * r]; }); return p.slice(1).map((b, i) => [p[i], b]); };
+  // casa de ladrillo hueca: se rompe entera al tocarla (casa: src/game.js) y vuelve a estar en pie al rato
+  // (el tejado y los costados van a trozos: al romperse, ninguno tapa la cámara)
+  const brickHouse = (lx, lz) => {
+    const Wd = 11, D = 6, H = 3.9, cols = [0xc8553d, 0xd8694c, 0xb84a36], nx = 6, ny = 4;
+    brk(lx, lz, 6.4, H + 2.8, [0xc8553d, 0xf4f4ec, 0x3a6ea8], (Bt, X, Z) => {
+      const T = getT(), c = Math.cos(T.rho), s = Math.sin(T.rho), put = (w, h, d, col, x, y, z, hull = true, glow = false) => Bt.box(w, h, d, col, X + x * c + z * s, y, Z - x * s + z * c, T.rho, hull, glow);
+      for (const f of [-1, 1]) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        if (j < 3 && (i === 2 || i === 3)) continue;                                                // hueco de la puerta
+        put(Wd / nx - .06, H / ny - .06, .7, cols[(i * 7 + j * 5) % 3], (i - (nx - 1) / 2) * Wd / nx, (j + .5) * H / ny, f * (D / 2 - .35));
+      }
+      for (const e of [-1, 1]) { for (let j = 0; j < 2; j++) for (const k of [-1, 1]) put(.7, H / 2 - .04, D / 2 - .74, cols[j], e * (Wd / 2 - .35), H * (j + .5) / 2, k * (D / 4 - .35)); put(1.5, 1.2, .3, 0x9fdcff, e * 3.7, 2.1, -D / 2, false); put(1.8, .2, .4, 0xf4f4ec, e * 3.7, 1.42, -D / 2 - .02, false); }
+      put(3.5, 2.85, .3, 0x3a6ea8, 0, 1.43, -D / 2 + .3); put(.3, .3, .3, 0xf2c230, 1.2, 1.4, -D / 2 + .1, false);
+      const tiles = (w, h, d, col, y, n, m) => { for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) put(w / n - .04, h, d / m - .04, col, (i - (n - 1) / 2) * w / n, y, (j - (m - 1) / 2) * d / m); };
+      tiles(Wd + 1, .35, D + 1, 0xf4f4ec, H + .15, 4, 3);
+      for (let i = 0; i < 3; i++) tiles(Wd + .6 - i * .1, .75, (D + .4) * (1 - i * .32), i % 2 ? 0x3f5a7a : 0x4c6a8c, H + .65 + i * .7, 4, i < 2 ? 2 : 1);
+      put(1, 1.9, 1, cols[2], 3.4, H + 2, 1);
+    });
+    const o = list[list.length - 1], odd = getT().odd; Object.assign(o, { casa: true, hw: (odd ? D : Wd) / 2, hd: (odd ? Wd : D) / 2 });
+  };
+
+  // ---------- PIEZAS DEL SKATEPARK OLÍMPICO ----------
   const P = {
     barras: { t: 'S', f() {
       ramp(0, -14, 0, 6, 7, 1.5);
@@ -153,23 +197,15 @@ export function createPark(ctx) {
       localGlobeLamp(20.5, 20.5);
     } },
 
-    hueco: { t: 'S', f() {
-      ramp(0, -26, 0, 8, 10, 2.4);
-      ramp(0, 26, Math.PI, 8, 10, 2.4);
-      rail([[0, -15.4, 3.1], [0, -10, 2.2], [0, 0, 1.7], [0, 10, 2.2], [0, 15.4, 3.1]]);   // de labio a labio: la barra te cruza el hueco
-      rail(arc(-30, 0, 18, -.6, .6, 1, 1, 10));
-      // manual pad / hubba equilibrando el flanco +x + bandas de aviso del hueco + mobiliario
-      skateHubba(13.8, 0, 3.4, .75, 15, COL.coral, true);
-      for (const zc of [-13.5, 13.5]) {
-        deco(7.6, .016, .65, COL.gold, 0, .028, zc, 0, false);
-        deco(5.2, .016, .4, COL.teal, 0, .028, zc + (zc < 0 ? 1.2 : -1.2), 0, false);
+    // ---- las seis del circuito, la primera carrera del juego (DISENO.md §3.6): una cosa por zona, grande y en línea con la siguiente ----
+    recta: { t: 'S', exact: true, noScatter: true, f() {   // 1 · una sola barra, como la primera de la primera partida, en línea con la de la calle
+      const [x, z] = W(0, -36); Object.assign(getPF(), { entry: { x, z, yaw: getT().rho }, exitAt: W(0, 27), linkKind: 'puente' });
+      rail([[0, -14, 1.2], [0, 22, 1.2]]).straight = true;
+      guide(-26, 3);
+      for (const sd of [-1, 1]) {
+        deco(.4, .016, 38, sd > 0 ? COL.coral : COL.teal, sd * 7, .028, 1, 0, false);
+        flank(sd, -15, 15);
       }
-      skatePlanter(20.5, -13, 3.2, 4.8, 0, COL.teal, false);
-      skateBench(20.5, 11, -Math.PI / 2, 4.4);
-      skatePlanter(-20.8, -16, 3.2, 4.2, 0, COL.gold, false);
-      skatePlanter(-20.8, 16, 3.2, 4.2, 0, COL.coral, false);
-      localGlobeLamp(20.8, -20.8);
-      localGlobeLamp(-20.8, 20.8);
     } },
 
     halfpipe: { t: 'S', f() {
@@ -226,44 +262,49 @@ export function createPark(ctx) {
       stadiumFloodPole(-27.8, 23.5, 18.5, Math.PI * .25, true);
     } },
 
-    mega: { t: 'S', f() {
-      ramp(0, -29, 0, 12, 27, 9);
-      ramp(0, 29, Math.PI, 16, 17, 6, 0, GR, false);
-      rail([[-13, -12, 1.2], [-15, 4, 1.2], [-13, 18, 1.2]]);
-      rail([[13, -12, 1.2], [13, 18, 1.2]]);
-      // barra bonus elevada bajando por el hombro derecho de la rampa de recepción
-      rail([[8.4, 12.4, 6.7], [8.4, 28.4, 1.15]]);
+    rampas: { t: 'S', exact: true, noScatter: true, f() {   // 3 · dos rampas opuestas, anchas; la mesa de en medio evita quedarse corto
+      ramp(0, -21, 0, 14, 15, 3.4);
+      solid(13, 3.05, 12, COL.conc, 0, 0, 0, true, true);
+      ramp(0, 21, Math.PI, 14, 15, 3.4);
+      deco(12.4, .05, 11.4, COL.teal, 0, 3.07, 0, 0, false);
+      for (const z of [-2.6, 0, 2.6]) for (const k of [-1, 1]) decoR(.7, .05, 4.4, COL.stoneCap, k * 1.45, 3.11, z, -k * .75, false);
+      for (const sd of [-1, 1]) { deco(.3, 1, 11.6, sd > 0 ? COL.coral : COL.gold, sd * 6.55, 1.6, 0, 0, false); flank(sd, -14, 14, 13); }
+    } },
 
-      // galones de velocidad pintados sobre los peldaños de la rampa de lanzamiento de 27 m
-      const k = getK(), nSteps = Math.max(8, Math.round(27 * k / 1.3));
-      for (const idx of [2, 5, 8, 11, 14]) {
-        if (idx >= nSteps) continue;
-        const yStep = (idx + .6) / nSteps * 9;
-        const zStep = -29 + (idx + .5) * 27 / nSteps;
-        const cc = idx % 2 ? COL.gold : COL.coral;
-        deco(5.6, .08, .58, cc, 0, yStep + .04, zStep, 0, false, true);
-        deco(1.6, .08, .52, COL.teal, -3.9, yStep + .04, zStep, 0, false);
-        deco(1.6, .08, .52, COL.teal, 3.9, yStep + .04, zStep, 0, false);
-      }
+    curva: { t: 'T', exact: true, noScatter: true, f() {   // 4 · una sola barra que gira y te deja delante del salto
+      rail([[0, -27, 1.2], ...arc(23, -23, 23, Math.PI, Math.PI / 2, 1.2, 1.2, 16), [33, 0, 1.2]]).straight = true;
+      for (const [r, c] of [[15.5, COL.coral], [30.5, COL.teal]]) for (const [a, b] of quarter(r)) decoR(.4, .016, Math.hypot(b[0] - a[0], b[1] - a[1]) + .1, c, (a[0] + b[0]) / 2, .028, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], b[1] - a[1]), false);
+      tree(-16, 16, 1.2); tree(-17, 3, 1); tree(-3, 17, 1); skatePlanter(-10, 10, 4, 4, 0, COL.gold, false);
+      skateBench(-14, -10, Math.PI / 2, 4.4); skateBench(10, 14, Math.PI, 4.4); skatePlanter(15, -15, 4, 4, 0, COL.coral, false);
+      localGlobeLamp(-17, -17); localGlobeLamp(17, 17);
+    } },
 
-      // andamiaje de acero y paneles laterales de seguridad en las 2 rampas gigantes
+    mega: { t: 'S', exact: true, noScatter: true, f() {   // 5 · el salto: dos rampas igual de altas y una barra de labio a labio
+      const H = 5.2, L = 14, G0 = 3.5;   // hueco de 7 m: por el centro lo salva la barra a cualquier velocidad; por el borde, desde unos 60 km/h
       for (const sd of [-1, 1]) {
-        // cerchas y paneles del lanzador de 9 m
-        for (const [zr, hr] of [[-22, 2.3], [-15, 4.6], [-8, 7.0], [-2.5, 9.0]]) {
-          decoR(.34, hr, .34, COL.steel, sd * 6.25, hr / 2, zr, 0, true);
-          decoR(.26, .34, 4.6, COL.steelLt, sd * 6.25, hr * .55, zr - 2.2, 0, false);
+        ramp(0, sd * (G0 + L), sd > 0 ? Math.PI : 0, 13, L, H);
+        rail([[sd * 10, -9, 1.2], [sd * 10, 13, 1.2]]);
+        // andamiaje y paneles de los costados
+        for (const e of [-1, 1]) {
+          for (const [z, h] of [[G0 + .7, H - .3], [G0 + 5, H * .62], [G0 + 9, H * .32]]) decoR(.34, h, .34, COL.steel, sd * 6.7, h / 2, e * z, 0, true);
+          deco(.28, 1.5, 7, sd > 0 ? COL.coral : COL.navy, sd * 6.75, 1.5, e * (G0 + 4), 0, false);
+          deco(.32, .35, 7.1, COL.gold, sd * 6.77, 2.4, e * (G0 + 4), 0, false);
         }
-        deco(.28, 2.2, 14, sd > 0 ? COL.coral : COL.navy, sd * 6.32, 3.2, -10.5, 0, false);
-        deco(.32, .45, 14.2, COL.gold, sd * 6.34, 4.5, -10.5, 0, false);
-        // barandilla alta de seguridad en la cresta de la rampa de recepción (y = 6 m)
-        decoR(.28, 6.0, .28, COL.steel, sd * 8.25, 3.0, 12.6, 0, true);
-        decoR(.28, 3.2, .28, COL.steel, sd * 8.25, 1.6, 20.5, 0, true);
-        deco(.26, 1.4, 11, COL.teal, sd * 8.3, 2.2, 18.5, 0, false);
-        // torres gemelas de focos LED de estadio + jardineras
-        stadiumFloodPole(sd * 19.8, 0, 15.5, sd > 0 ? -Math.PI / 2 : Math.PI / 2, sd > 0);
-        skatePlanter(sd * 19.5, -15, 3.2, 4.8, 0, sd > 0 ? COL.coral : COL.teal, false);
-        skatePlanter(sd * 19.5, 15, 3.2, 4.8, 0, COL.gold, false);
+        stadiumFloodPole(sd * 17, 0, 15.5, sd > 0 ? -Math.PI / 2 : Math.PI / 2, sd > 0);
+        skatePlanter(sd * 16.5, -14, 3, 4, 0, sd > 0 ? COL.coral : COL.teal, false);
+        skatePlanter(sd * 16.5, 14, 3, 4, 0, COL.gold, false);
       }
+      rail([[0, -G0 - .2, H + .7], [0, 0, H + .55], [0, G0 + .2, H + .7]]).straight = true;
+      for (const u of [3, 6, 9]) deco(5, .08, .55, u === 6 ? COL.coral : COL.gold, 0, H * u / L + .22, -G0 - L + u, 0, false, true);
+      deco(12, .016, 8, COL.gold, 0, .028, 0, 0, false);
+    } },
+
+    casa: { t: 'S', exact: true, noScatter: true, f() {   // 6 · la meta: una casa de ladrillo que se atraviesa, como la pared de la primera partida
+      guide(-34, 3);
+      brickHouse(0, -19);
+      const k = getK();
+      for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) decoR(1.4 * k, .016, 1.4 * k, (i + j) % 2 ? COL.iron : 0xf4f4ec, (i - 5.5) * 1.4, .028, -9 + j * 1.4, 0, false);   // línea de meta
+      for (const sd of [-1, 1]) flank(sd, -3, 17, 14);
     } },
 
     terrazas: { t: 'T', f() {
@@ -287,24 +328,6 @@ export function createPark(ctx) {
       localGlobeLamp(20.5, 20.5);
     } },
 
-    piramide: { t: 'T', f() {
-      ramp(2, -17, 0, 8, 8, 2.6, 0, GR, false);
-      platform(2, -2, 14, 14, 2.6);
-      ramp(9, -2, Math.PI / 2, 8, 5, 1.4, 2.6);
-      rail([[-4.4, -7, 3.6], [-4.4, 5, 3.6], [-4.4, 16, 1.2]]);
-      rail(ctx.corner(22));
-      for (let i = 0; i < 4; i++) cone(-14 + i * 3, 18);
-      // acentos de coping coral/dorado + bolardos de esquina + jardineras y banco escalonado
-      const k = getK();
-      decoR(14 * k + .16, .28, 14 * k + .16, COL.coral, 2, 2.2, -2, 0, false);
-      for (const sz of [-7.8, 3.8]) decoR(.55, .95, .55, COL.gold, 7.8, 3.08, sz, 0, true);
-      skatePlanter(-12.5, -16.5, 4.2, 3.2, 0, COL.teal, false);
-      skatePlanter(16.5, -17.5, 4.2, 3.2, 0, COL.coral, false);
-      skateBench(-17.5, 2, Math.PI / 2, 5.2);
-      localGlobeLamp(-20.5, -20.5);
-      localGlobeLamp(-20.5, 20.5);
-    } },
-
     arco: { t: 'T', f() {
       ramp(0, -26, 0, 6, 6, 1.4);
       rail(arc(32, -32, 26, Math.PI * .97, Math.PI * .53, 1, 1.6, 18));
@@ -323,50 +346,6 @@ export function createPark(ctx) {
       localGlobeLamp(-21, 22);
     } },
 
-    escalera: { t: 'T', f() {
-      ramp(3, -30, 0, 8, 8, 3, 0, GR, false);   // en línea con la segunda rampa
-      platform(0, -14, 20, 16, 3);
-      ramp(4, -6, 0, 8, 7, 3, 3, GR, false);
-      platform(4, 8, 18, 14, 6);
-      rail([[4, 3, 7.1], [4.4, 6.6, 7.1], [6.2, 9.8, 7.1], [9.4, 11.6, 7], [13, 12, 6.4], [20, 12, 4], [29, 12, 1.2]]);   // gira arriba, hacia la salida
-      rail([[-14, -20, 1.2], [-14, 14, 4]]);
-      // acentos de color en ambas terrazas + escalera arquitectónica entre niveles + jardineras
-      const k = getK();
-      decoR(20 * k + .16, .28, 16 * k + .16, COL.teal, 0, 2.55, -14, 0, false);
-      decoR(18 * k + .16, .28, 14 * k + .16, COL.coral, 4, 5.55, 8, 0, false);
-      for (let s = 0; s < 6; s++) {
-        const sh = 3 + (s + 1) * .5;
-        deco(4.2, sh - 3, 1.05, s % 2 ? COL.sand : COL.conc, -4.5, 3 + (sh - 3) / 2, -5.5 + s * 1.08, 0, false);
-      }
-      skatePlanter(-7.4, -19.5, 3.6, 3.4, 3, COL.gold, false);
-      skatePlanter(7.4, -19.5, 3.6, 3.4, 3, COL.coral, false);
-      skatePlanter(-2.6, 12.6, 3.4, 3.4, 6, COL.teal, false);
-      // barandilla protectora trasera en el nivel superior de 6 m
-      for (const bx of [-3, 1, 5, 9, 12]) decoR(.18, 1.05, .18, COL.steel, bx, 6.52, 14.6, 0, false);
-      deco(15.2, .14, .16, COL.coping, 4.5, 7.05, 14.6, 0, false);
-      localGlobeLamp(-20.5, 18.5);
-      localGlobeLamp(19, -19);
-    } },
-
-    aro: { t: 'T', f() {
-      ramp(-12, -13, 0, 6, 18, 6, 0, GR, false);
-      platform(-12, 12, 14, 14, 6);
-      rail([[-12, 6.4, 7.1], [-11.4, 9, 7.1], [-9.4, 11.2, 7.1], [-6, 12, 7], [8, 12, 4], [28, 12, 1.2]]);   // recoge la rampa y gira hacia la salida
-      rail(ctx.corner(24));
-      // coping y monumento-aro escultórico en la esquina trasera de la torre de 6 m
-      const k = getK();
-      decoR(14 * k + .16, .3, 14 * k + .16, COL.gold, -12, 5.55, 12, 0, false);
-      skatePlanter(-16.5, 16.5, 3.4, 3.4, 6, COL.teal, false);
-      // pórtico escultórico elevado sobre la esquina trasera (marca visual de 'aro')
-      for (const [ax, az] of [[-18.2, 9.5], [-18.2, 17.5]]) decoR(.42, 4.2, .42, COL.coral, ax, 8.1, az, 0, true);
-      deco(.5, .5, 8.6, COL.gold, -18.2, 10.3, 13.5, 0, true);
-      wbLocal(.55, .28, 7.2, 0xffe498, -18.2, 10.0, 13.5, 0);
-      // graderío bajo y jardineras mirando a la barra curva
-      skateBench(-21.2, -4, Math.PI / 2, 5.4);
-      skatePlanter(-21, -15, 3.2, 4.2, 0, COL.coral, false);
-      localGlobeLamp(-21.5, -21);
-      localGlobeLamp(20.5, 21.5);
-    } },
   };
 
   // ---------- SUELO DE CADA PLAZA DE SKATEPARK INTEGRADO SOBRE LA PRADERA UNIFICADA ----------
@@ -574,11 +553,11 @@ export function createPark(ctx) {
     // 4 pilares monumentales en las esquinas del parque (±106.8, ±106.8)
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) addCornerPillar(sx * WALL, sz * WALL, true);
 
-    // 4 lados del muro perimetral con portales amplios de 24 m en 0 y ±40 (más salida del circuito en +80 Norte y entrada -80 Oeste)
+    // 4 lados del muro perimetral con portales amplios de 24 m en 0 y ±40 (más el paso al centro en +80 Norte y, al Oeste, la entrada en -80 y la salida del circuito en +80)
     const sides = [
       { fixed: -WALL, alongX: true,  gates: [[-40, 24, false], [0, 24, true], [40, 24, false]] },
       { fixed:  WALL, alongX: true,  gates: [[-40, 24, false], [0, 24, true], [40, 24, false], [80, 22, false]] },
-      { fixed: -WALL, alongX: false, gates: [[-80, 22, false], [-40, 24, false], [0, 24, true], [40, 24, false]] },
+      { fixed: -WALL, alongX: false, gates: [[-80, 22, false], [-40, 24, false], [0, 24, true], [40, 24, false], [80, 22, false]] },
       { fixed:  WALL, alongX: false, gates: [[-40, 24, false], [0, 24, true], [40, 24, false]] },
     ];
     for (const s of sides) {
@@ -595,7 +574,8 @@ export function createPark(ctx) {
 
     // ==================== 4. HELPERS DE NATURALEZA Y MOBILIARIO (CERO Math.random) ====================
     const placedZones = [];   // zonas reservadas extra (estanque, templete, pérgolas)
-    const zoneBusy = (x, z, r) => placedZones.some(z0 => Math.abs(x - z0.x) < z0.hw + r && Math.abs(z - z0.z) < z0.hd + r);
+    const onRoute = (x, z) => ROUTE.some(([ax, az, bx, bz]) => { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - ax - dx * t, z - az - dz * t) < 7.5; });
+    const inZone = (x, z, r) => placedZones.some(z0 => Math.abs(x - z0.x) < z0.hw + r && Math.abs(z - z0.z) < z0.hd + r), zoneBusy = (x, z, r) => onRoute(x, z) || inZone(x, z, r);
 
     const addSakura = (x, z, s = 1.0) => {
       const rl = rngOf(x, z, s * 19);
@@ -802,10 +782,7 @@ export function createPark(ctx) {
     }
 
     // ==================== 6. TEMPLETE / PABELLÓN DE MÚSICA DEL PARQUE (CON BARRA GRINDABLE) ====================
-    const bandCands = [
-      [80, 52.9], [-80, -27.1], [80, 27.1], [0, -52.9], [0, 52.9],
-      [-52.9, 80], [52.9, -80], [52.9, 80], [-52.9, -80], [-80, 52.9], [80, -52.9],
-    ];
+    const bandCands = [[0, 52.9], [0, -52.9]];   // fuera del recorrido
     let band = null;
     for (const [bx, bz] of bandCands) {
       if (pond && Math.hypot(bx - pond.x, bz - pond.z) < 42) continue;
@@ -859,7 +836,7 @@ export function createPark(ctx) {
           [c + (c < 0 ? 12.9 : -12.9), u, 11.5, 6.2],
         ];
         for (const [wx, wz, ww, wd] of segs) {
-          if (zoneBusy(wx, wz, 2.5)) continue;
+          if (inZone(wx, wz, 2.5)) continue;
           B.box(ww, .016, wd, COL.sandLt, wx, .0192, wz, 0, false);
         }
       }
@@ -904,7 +881,7 @@ export function createPark(ctx) {
     const pergolaSpots = [
       [-50.5, -20, 0], [50.5, 20, 0], [-29.5, 62, 0], [29.5, -62, 0],
       [-62, 29.5, Math.PI / 2], [62, -29.5, Math.PI / 2],
-      [-20, -50.5, Math.PI / 2], [20, 50.5, Math.PI / 2],
+      [20, 50.5, Math.PI / 2],
     ];
     let nPerg = 0;
     for (const [px, pz, ry] of pergolaSpots) {
@@ -945,45 +922,9 @@ export function createPark(ctx) {
     }
 
     // ==================== 9. BOSQUEDES DE CEREZOS SAKURA, ARBOLADO Y ARBUSTOS ====================
-    // Comprueba que un punto cae sobre césped real (fuera de las 9 losas de skatepark, paseos ±40 y pista perimetral)
-    const onHardSurface = (x, z, pad = 1.6) => {
-      if (Math.abs(x) > 101.4 - pad || Math.abs(z) > 101.4 - pad) return true;
-      if (Math.abs(Math.abs(x) - 40) < 7.5 + pad || Math.abs(Math.abs(z) - 40) < 7.5 + pad) return true;
-      if (Math.abs(x) < 27.1 + pad && Math.abs(z) < 27.1 + pad) return true;
-      const nearCell = (v) => Math.abs(v) < 21.5 + pad || Math.abs(Math.abs(v) - 80) < 21.5 + pad;
-      return nearCell(x) && nearCell(z);
-    };
-
-    // Bosquecillos de cerezos en flor en las zonas verdes abiertas (registrados en fx.sakuras)
-    const sakuraGroves = [
-      // 12 glorietas verdes en las esquinas de los 4 cruces ±40
-      [-53, -53], [-27, -53], [-53, -27], [53, -53], [27, -53], [53, -27],
-      [-53, 53], [-27, 53], [-53, 27], [53, 53], [27, 53], [53, 27],
-      // corredores verdes junto a los paseos (flanqueando las plazas)
-      [-92, -53], [-68, -53], [68, 53], [92, 53], [-92, 53], [-68, 53], [68, -53], [92, -53],
-      [-14, -53], [14, -53], [-14, 53], [14, 53],
-      [-53, -92], [-53, -68], [-53, 68], [-53, 92], [53, -92], [53, -68], [53, 68], [53, 92],
-      [-27, -92], [-27, -68], [27, -92], [27, -68], [-27, 68], [-27, 92], [27, 68], [27, 92],
-    ];
-    for (const [gx, gz] of sakuraGroves) {
-      const tx = gx + R.rnd(-1.4, 1.4), tz = gz + R.rnd(-1.4, 1.4);
-      if (onHardSurface(tx, tz, 1.3) || footBusy(tx, tz, 0, 1.5, 1.5, .85) || zoneBusy(tx, tz, 2.0)) continue;
-      const sc = R.rnd(.92, 1.24);
-      if (R.next() < .68) addSakura(tx, tz, sc);
-      else addParkTree(tx, tz, sc, false);
-    }
-
-    // Relleno orgánico de árboles frondosos y arbustos con flores en las franjas de pradera libres
-    let nExtra = 0;
-    for (let tries = 0; tries < 180 && nExtra < 44; tries++) {
-      const tx = R.rnd(-99, 99), tz = R.rnd(-99, 99);
-      if (onHardSurface(tx, tz, 1.3)) continue;
-      if (footBusy(tx, tz, 0, 1.4, 1.4, .85) || zoneBusy(tx, tz, 1.8)) continue;
-      const roll = R.next();
-      if (roll < .32) addSakura(tx, tz, R.rnd(.85, 1.15));
-      else if (roll < .62) addParkTree(tx, tz, R.rnd(.85, 1.2), false);
-      else addParkBush(tx, tz);
-      nExtra++;
+    for (const [k, x, z, sc] of TREES) {
+      const r = k === 2 ? 1.4 : 1.5; if (footBusy(x, z, 0, r, r, .85) || zoneBusy(x, z, 1.8)) continue;
+      if (k === 0) addSakura(x, z, sc); else if (k === 1) addParkTree(x, z, sc, false); else addParkBush(x, z);
     }
   }
 

@@ -44,7 +44,10 @@ export const deckY = x => { const a = Math.abs(x); return a <= DECK.flat ? DECK.
 export const SOUTH_LIMIT = 282;   // borde del muelle: más al sur es mar (los barcos están en la fila de celdas del mar)
 // circuitos: orden de las celdas de cada zona (la salida de cada pieza apunta a la siguiente)
 export const CIRCUITS = {
-  parque: { cells: [[-1, -1], [0, -1], [1, -1], [1, 0], [0, 0], [-1, 0], [-1, 1], [0, 1], [1, 1]], next: [1, 2] },
+  // parque: la primera carrera del juego, corta y sencilla (DISENO.md §3.6). loose: sus celdas sueltas [celda, de dónde se entra, a dónde se sale, punto al que se alinea su paso];
+  // clear: pasos con la calle libre, sin rampas ni barras; extra: pasos que no son de su recorrido
+  parque: { cells: [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1]], loose: [[[0, 0], [1, 0], [-1, 0]], [[-1, 0], [0, 0], [-1, 1], [-79.81, 80]], [[-1, -1], null, [0, -1]]],
+    clear: [[[-1, -1], [0, -1]], [[1, -1], [1, 0]], [[1, 0], [1, 1]], [[1, 1], [0, 1]], [[0, 1], [-1, 1]], [[1, 1], [1, 2]]], extra: [[[1, 0], [0, 0]], [[1, 1], [1, 2]]] },
   centro: { cells: [[1, 2], [1, 3], [0, 3], [0, 2], [-1, 2], [-1, 3], [-2, 3], [-3, 3], [-3, 2], [-2, 2], [-2, 1], [-3, 1], [-3, 0], [-2, 0], [-2, -1], [-3, -1], [-3, -2], [-2, -2], [-1, -2], [0, -2], [1, -2], [2, -2], [3, -2], [3, -1], [2, -1], [2, 0], [3, 0], [3, 1], [2, 1]], prev: [1, 1] },
   poligono: { cells: [[2, 3], [2, 2], [3, 2], [3, 3]], closed: true },   // empieza en la fábrica de jarrones y acaba en la grúa imán
   // puerto: 5 celdas en tierra (oeste → este) y 5 barcos en el mar (este → oeste). Los barcos del medio solo se alcanzan desde el primero o el último.
@@ -743,7 +746,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     } },
   };
   const ASSIGN = {
-    parque: { '-1,-1': P.barras, '0,-1': P.hueco, '1,-1': P.terrazas, '1,0': P.piramide, '0,0': P.halfpipe, '-1,0': P.arco, '-1,1': P.escalera, '0,1': P.mega, '1,1': P.aro },
+    parque: { '0,-1': P.recta, '1,-1': P.terrazas, '1,0': P.rampas, '1,1': P.curva, '0,1': P.mega, '-1,1': P.casa, '0,0': P.halfpipe, '-1,0': P.arco, '-1,-1': P.barras },
     centro: { '1,2': C.subida, '2,-2': C.subida, '-1,-2': C.dobla, '1,-2': C.giratoria, '-2,-1': C.pinball, '0,2': C.apex, '-2,2': C.hongyadong },
     poligono: { '2,2': Q.tejados, '3,2': Q.torre, '3,3': Q.grua, '2,3': Q.fabrica },
     puerto: { '-2,-3': H.llegada, '-1,-3': H.muro, '0,-3': H.nave, '1,-3': H.cajas, '2,-3': H.embarque, '2,-4': H.barcoA, '1,-4': H.barcoB, '0,-4': H.barcoC, '-1,-4': H.barcoD, '-2,-4': H.barcoE },
@@ -791,19 +794,20 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
   const place = (zone, c, yin, yout, idx = -1, n = 0) => {
     seedAt('p' + c);
     const d = ((yout - yin + Math.PI * 3) % (Math.PI * 2)) - Math.PI, turn = Math.abs(d) > .5, sea = c[1] === -4, port = zone === 'puerto';
-    if (sea) setT(c[0] * CELL, c[1] * CELL, 0, 1, 1, 0); else setT(c[0] * CELL, c[1] * CELL, yin, d < 0 ? -1 : 1, port ? 1 : K0, port ? 0 : JIT);
+    const own = (ASSIGN[zone] || {})[c.join(',')], K1 = port || own?.exact ? 1 : K0;   // exact: pieza medida a mano, sin escalar ni desplazar
+    if (sea) setT(c[0] * CELL, c[1] * CELL, 0, 1, 1, 0); else setT(c[0] * CELL, c[1] * CELL, yin, d < 0 ? -1 : 1, K1, K1 === 1 ? 0 : JIT);
     const cx = c[0] * CELL, cz = c[1] * CELL; let entry;
     if (sea) entry = { x: cx + 14, z: cz + 8, yaw: -Math.PI / 2 }; else { const [x, z] = W(0, -30); entry = { x, z, yaw: yin }; }   // barcos: en cubierta, carril libre
-    let pc = (ASSIGN[zone] || {})[c.join(',')]; const t = turn ? 'T' : 'S';
+    let pc = own; const t = turn ? 'T' : 'S';
     const tw = zone === 'centro' && towMod.ASSIGN[c.join(',')];
     if (tw && tw.t === t && (!pc || pc.t !== t)) { rot[t]++; pc = tw; }   // ocupa el turno del genérico: el reparto de las demás celdas no cambia
-    if (!pc || pc.t !== t) pc = zone === 'centro' ? ROT[t][rot[t]++ % ROT[t].length] : turn ? P.piramide : P.hueco;
-    if (!sea) { floorBlob(FLOOR[zone], zone); K = .82; arrow(0, -30, 0); if (turn) arrow(30, 0, Math.PI / 2); else arrow(0, 30, 0); K = port ? 1 : K0; }
+    if (!pc || pc.t !== t) pc = zone === 'centro' ? ROT[t][rot[t]++ % ROT[t].length] : turn ? P.curva : P.recta;
+    if (!sea) { floorBlob(FLOOR[zone], zone); K = .82; arrow(0, -30, 0); if (turn) arrow(30, 0, Math.PI / 2); else arrow(0, 30, 0); K = K1; }
     const b0 = boxes.length, s0 = surfs.length, r0 = rails.length; PF = {};
     pc.f(); if (PF.entry) entry = PF.entry;   // la pieza puede poner su salida en otro sitio (delante de su primera rampa)
     if (!sea && !pc.noScatter) scatter(zone, turn, b0, s0, r0);
     pieces.push({ ...PF, zone, idx, n, cell: c, cx, cz, yin, yout, din: [Math.sin(yin), Math.cos(yin)], dout: [Math.sin(yout), Math.cos(yout)], entry, sea, r0, r1: rails.length });
-    if (!spawn) { const [x, z] = W(0, -30); spawn = { x, z, yaw: yin }; }
+    if (!spawn) spawn = { x: entry.x, z: entry.z, yaw: yin };
   };
   for (const [zone, cir] of Object.entries(CIRCUITS)) {
     if (zone === 'spurs') continue;
@@ -813,6 +817,7 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       const yin = prev ? yawOf(prev, c) : yawOf(c, next), yout = next ? yawOf(c, next) : yin;
       place(zone, c, yin, yout, k, n);
     });
+    for (const [c, from, to] of cir.loose || []) { const y = yawOf(c, to); place(zone, c, from ? yawOf(from, c) : y, y); }
   }
   CIRCUITS.spurs.cells.forEach((c, k) => { const y = yawOf(c, CIRCUITS.spurs.to[k]); place('centro', c, y, y); });
 
@@ -870,8 +875,9 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       return Math.abs((x - mx) * dx + (z - mz) * dz) < A && Math.abs((x - mx) * dz - (z - mz) * dx) < L;
     });
   }
-  const addLink = (a, b) => { if (!a || !b || a[1] < -3 || b[1] < -3 || Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return; links.set(lk(a, b), { from: a, to: b }); };
-  for (const [zone, cir] of Object.entries(CIRCUITS)) { if (zone === 'spurs') continue; const cs = cir.cells; cs.forEach((c, k) => addLink(c, k < cs.length - 1 ? cs[k + 1] : cir.closed ? cs[0] : cir.next)); }
+  const addLink = (a, b, aim) => { if (!a || !b || a[1] < -3 || b[1] < -3 || Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return; links.set(lk(a, b), { from: a, to: b, aim }); };
+  for (const [zone, cir] of Object.entries(CIRCUITS)) { if (zone === 'spurs') continue; const cs = cir.cells; cs.forEach((c, k) => addLink(c, k < cs.length - 1 ? cs[k + 1] : cir.closed ? cs[0] : cir.next)); for (const [c, , to, aim] of cir.loose || []) addLink(c, to, aim); for (const [a, b] of cir.extra || []) addLink(a, b); }
+  const CLEAR = new Set(Object.values(CIRCUITS).flatMap(c => c.clear || []).map(([a, b]) => lk(a, b)));
   CIRCUITS.spurs.cells.forEach((c, k) => addLink(c, CIRCUITS.spurs.to[k]));
   // enlaces (marco local: +z = hacia la pieza siguiente, en metros reales)
   const LINK = {
@@ -889,11 +895,11 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
     for (let v = 0; v <= 14; v++) { const X = x + s * v, Z = z + c * v; if (boxes.some(b => b.h > 2.3 && !(b.y0 > 3.5) && Math.abs(X - b.x) < b.hw + 1.4 && Math.abs(Z - b.z) < b.hd + 1.4)) return true; }
     return false;
   }
-  function linkConn({ from, to }) {
+  function linkConn({ from, to, aim }) {
     seedAt('l' + lk(from, to));
     const mx = (from[0] + to[0]) / 2 * CELL, mz = (from[1] + to[1]) / 2 * CELL, rho = Math.atan2(to[0] - from[0], to[1] - from[1]), c = Math.cos(rho), s = Math.sin(rho);
-    if (pieceOf(from).noLinkOut) return;
-    const hint = pieceOf(from).exitAt, e = pieceOf(to).entry, [px, pz] = hint || [e.x, e.z], lat0 = (px - mx) * c - (pz - mz) * s, lat = clamp(lat0, hint ? -9 : -5, hint ? 9 : 5);   // alineado con la entrada siguiente (o con la barra de salida de la pieza)
+    if (pieceOf(from).noLinkOut || CLEAR.has(lk(from, to))) return;
+    const hint = pieceOf(from).exitAt, e = pieceOf(to).entry, [px, pz] = hint || aim || [e.x, e.z], lat0 = (px - mx) * c - (pz - mz) * s, lat = clamp(lat0, hint ? -9 : -5, hint ? 9 : 5);   // alineado con la entrada siguiente (o con la barra de salida de la pieza)
     const at = (u, v) => [mx + u * c + v * s, mz - u * s + v * c];   // (lateral, a lo largo) → mundo
     let l0 = null, l1 = null; for (let v = -24; v <= 24; v += .5) { const [x, z] = at(lat, v); if (laneNear(x, z)) { if (l0 === null) l0 = v; l1 = v; } }
     if (l0 !== null) {   // cruza el carril: trampolín antes y rampa de caída después, a un lado de la línea de la marcha

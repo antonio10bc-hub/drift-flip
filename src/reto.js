@@ -6,9 +6,9 @@ import { rig } from './rig.js';
 
 const KEY = 'driftflip.reto', KEYF = 'driftflip.amigo', GATE = 24, FAR = 135, FAR_T = 2.5, HZ = 10, NEAR = 260, TAU = Math.PI * 2;
 // [zona, pieza de salida, pasos, segundos del fantasma]. Los segundos salen de ?autotest=duelos&zona=reto: lo que tarda el piloto automático a 24 m/s, algo más holgado.
-// El orden es el del calendario: dos días seguidos nunca caen en la misma zona. En el centro se esquivan los tramos con rampa a la barra infinita: te sacan del recorrido. La salida nunca va donde espera un rival (T.hold) ni pegada a una pared. Cambiarlo cambia el reto de hoy a todo el mundo.
+// El orden es el del calendario: dos días seguidos nunca caen en la misma zona. En el centro se esquivan los tramos con rampa a la barra infinita: te sacan del recorrido. La salida nunca va donde espera un rival (T.hold: en el parque, que es corto, se sale 14 m antes) ni pegada a una pared. Cambiarlo cambia el reto de hoy a todo el mundo.
 export const COURSES = [
-  ['parque', 0, 7, 26.5], ['terminal', 0, 8, 32.5], ['centro', 3, 8, 33.5], ['mercado', 0, 9, 28], ['puerto', 0, 9, 38], ['carga', 0, 8, 24], ['nudo', 1, 5, 19],
+  ['parque', 0, 5, 17.5], ['terminal', 0, 8, 32.5], ['centro', 3, 8, 33.5], ['mercado', 0, 9, 28], ['puerto', 0, 9, 38], ['carga', 0, 8, 24], ['nudo', 1, 5, 19],
   ['centro', 10, 8, 32], ['hoteles', 0, 9, 28], ['poligono', 0, 8, 33], ['hangares', 0, 8, 28.5], ['centro', 22, 6, 24], ['llegadas', 1, 4, 12.5], ['pistas', 0, 9, 39],
 ];
 export const dayNow = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
@@ -29,7 +29,7 @@ export function createReto(D) {
   const ID = { z: 'reto', def: { id: 'reto', name: 'RETO DEL DÍA' } }, SHORT = { z: 'reto', def: { id: 'reto', name: 'RETO' } };
   let seen = null, shift = 0, day = -1, C = null, run = null, tick = 0, again = 0, armed = true, told = false, drove = 0;
   let DC = null, X = null;   // DC: el recorrido de hoy · X: reto de un amigo que se está corriendo (C es el suyo mientras dure)
-  let F = (() => { try { const o = JSON.parse(localStorage.getItem(KEYF)); return o && COURSES[o.i] && Array.isArray(o.g) ? o : null; } catch { return null; } })();   // el último que te han mandado: { i, t, sp, g, name, cfg, won, my: { t, sp, g, cfg } }
+  let F = (() => { try { const o = JSON.parse(localStorage.getItem(KEYF)); return o && COURSES[o.i] && Array.isArray(o.g) && o.sp?.length === COURSES[o.i][2] ? o : null; } catch { return null; } })();   // el último que te han mandado: { i, t, sp, g, name, cfg, won, my: { t, sp, g, cfg } }
   const FX = D.fx;   // muro, puertas y flecha (src/course-fx.js)
   const saveF = () => { try { if (F) localStorage.setItem(KEYF, JSON.stringify(F)); else localStorage.removeItem(KEYF); } catch {} };
   let FC = null; const use = f => { if (f && FC?.i !== f.i) FC = course(f.i); X = f; C = f ? FC : DC; armed = false; drop(); };
@@ -39,8 +39,9 @@ export function createReto(D) {
     const [z, k0, n, goal] = COURSES[i], T = D.riv.list.find(r => r.z === z).T, m = T.ps.length, gates = [], ss = [];
     let a = T.s.findIndex(s => s > T.mid[k0]) - 1; const back = T.s.findIndex(s => s > T.mid[k0] - 14); while (a > 0 && !T.flat(a) && a > back) a--;
     if (!T.flat(a)) { a = 0; for (let k = 0; k < T.P.length && T.s[k] <= T.mid[k0]; k++) if (T.flat(k)) a = k; }   // la salida, siempre en el suelo
+    const pegado = !T.closed && Math.abs(T.hold - T.s[a]) < 12; if (pegado) a = 0;   // ahí espera el jefe del barrio: se sale desde el principio del recorrido, y él se aparta mientras dura (src/rivals.js)
     const s0 = T.s[a]; for (let j = 1; j <= n; j++) { const k = (k0 + j) % m; let s = T.mid[k]; while (T.closed && s <= (ss.at(-1) ?? s0 + 5)) s += T.L; gates.push(T.gate[k]); ss.push(s); }
-    const c = { i, z, T, n, gates, ss, s0, goal, len: ss.at(-1) - s0 };
+    const c = { i, z, T, n, gates, ss, s0, goal, pegado, len: ss.at(-1) - s0 };
     // ritmo del fantasma: se busca el tope de velocidad con el que clava su tiempo, frenando en las curvas como un rival
     const sim = cap => { const g = { T, s: s0, off: 0, v: 14 }, out = [s0]; for (let f = 1; f < 60 * 200; f++) { const lim = place(g); g.v += clamp(Math.min(lim, cap) - g.v, -24 / 60, 13 / 60); g.s += g.v / 60; if (f % 6 === 0) out.push(g.s); if (g.s >= ss.at(-1)) { out.push(g.s); return { out, t: f / 60 }; } } return { out, t: 200 }; };
     let lo = 8, hi = 60; for (let k = 0; k < 12; k++) { const mid = (lo + hi) / 2; if (sim(mid).t > goal) lo = mid; else hi = mid; }
@@ -147,7 +148,7 @@ export function createReto(D) {
     go(S, amigo) { sync(); if (amigo ? F : X) use(amigo ? F : null); begin(S, true); },
     get friend() { return F && { ...F, zone: COURSES[F.i][0] }; }, setFriend(f) { if (X) this.cancel(); F = f; FC = null; saveF(); },
     share(amigo) { const r = amigo ? F?.my && F.my.t < F.t && F.my : own(); return r && { ...r, i: amigo ? F.i : DC.i }; }, get last() { return !!X; },   // la vuelta que se puede mandar
-    get on() { return !!run; }, get run() { return run; }, get course() { sync(); return C; }, get data() { return M; },
+    get on() { return !!run; }, get quiet() { return run ? C.pegado ? C.z : true : false; }, get run() { return run; }, get course() { sync(); return C; }, get data() { return M; },
     info() { sync(); return { day, n: dayDate(day), zone: DC.z, len: DC.len, steps: DC.n, goal: DC.t, best: M.best ?? null, done: done(), racha: streak(), max: M.max || 0, tries: M.n || 0, hist: M.hist || [], x: DC.x, z: DC.zz, h: DC.h, path: DC.T.P, ss: DC.ss, s0: DC.s0, T: DC.T, gates: DC.gates }; },
     snap: () => G?.on && G.q ? G.q : null, replay(q) { if (!G) return; G.c.car.visible = !!q; if (q) put(q); beam.visible = false; },
     mark: () => DC && { x: DC.x, z: DC.zz, n: dayDate(day), done: done() },
