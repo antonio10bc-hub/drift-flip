@@ -31,6 +31,8 @@ export const RIVAL = {
     say: ['SOY EL MÁS RÁPIDO. CREO', '¿VES? NO MENTÍA', 'VALE. ERA UN FAROL', 'ESTA VEZ VA EN SERIO'] },
   runway: { id: 'turbina', call: 'AQUÍ SE VIENE A CORRER', name: 'TURBINA', v: 30, burst: true, smoke: 0x9ccaff, cfg: dep({ pintura: 'marino', cuerpo: 'shooting', capo: 'rendijas', ruedas: 'turbina', aleron: 'doble', escape: 'central', vinilo: 'lineas', altura: 'ras', claxon: 'triple' }),
     say: ['AUTORIZADO PARA DESPEGAR', 'NI EL AVIÓN ME SIGUE', 'ME HE QUEDADO SIN PISTA', 'MOTORES EN MARCHA OTRA VEZ'] },
+  nave: { id: 'helice', call: '¿TE DAN MIEDO LAS ALTURAS?', air: 'spin', name: 'HÉLICE', v: 20, smoke: 0xe6f0b0, cfg: cla({ pintura: 'crema', cuerpo: 'aletas', vinilo: 'franjas', acento: 'rojo', ruedas: 'aspas', claxon: 'melodia' }),
+    say: ['ABRÓCHATE. HAY TURBULENCIAS', 'ATERRIZAJE PERFECTO. EL MÍO', 'ME HE QUEDADO EN TIERRA', 'YA HE PASADO LA REVISIÓN'] },
 };
 export const CERO = { id: 'cero', name: 'CERO', smoke: 0xffffff, cfg: dep({ pintura: 'negro', acento: 'blanco', cuerpo: 'prototipo', acabado: 'mate', aleron: 'cisne', ruedas: 'aero', lunas: 'oscuras', vinilo: 'ninguno', claxon: 'triple' }),
   say: ['ALCÁNZAME Y LA CIUDAD ES TUYA', 'NADIE ME HA TOCADO NUNCA', 'UNO. AHORA ERES TÚ EL UNO', 'OTRA VEZ, DESDE CERO'] };

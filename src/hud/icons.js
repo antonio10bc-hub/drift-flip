@@ -11,7 +11,7 @@ rival-chispa rival-neon rival-brasa rival-marea rival-rayo rival-pixel rival-cob
 rival-menta rival-farol rival-cero rival-hidden ghost ghost-done medal-1 medal-2 medal-3 sun
 moon rain fog haze hunt-bicho hunt-ballena hunt-delfines hunt-lejos hunt-dirigible hunt-monorrail
 hunt-grua hunt-drones hunt-combo hunt-zepelin hunt-escuadrilla hunt-pinguinos hunt-pato hunt-platillo hunt-gato hunt-apuros
-rival-turbina`.split(/\s+/);
+rival-turbina rival-helice`.split(/\s+/);
 const AT = new Map(IDS.map((id, i) => [id, [i % COLS, i / COLS | 0]]));
 const at = id => { const p = AT.get(id); if (!p) throw new Error('icono desconocido: ' + id); return p; };
 

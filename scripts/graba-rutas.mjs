@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const only = process.argv.slice(2), file = root + 'src/rivals/rival-routes.js';
-const LOTS = only.length ? [only] : [['centro'], ['puerto', 'parque', 'poligono'], ['nudo', 'terminal', 'llegadas', 'hangares'], ['pistas', 'carga', 'hoteles', 'mercado'], ['runway']];   // un arranque del juego por lote, de uno en uno para no calentar el ordenador (CLAUDE.md)
+const LOTS = only.length ? [only] : [['centro'], ['puerto', 'parque', 'poligono'], ['nudo', 'terminal', 'llegadas', 'hangares'], ['pistas', 'carga', 'hoteles', 'mercado'], ['runway', 'nave']];   // un arranque del juego por lote, de uno en uno para no calentar el ordenador (CLAUDE.md)
 const run = L => new Promise((res, rej) => {
   const k = spawn(process.execPath, ['scripts/smoke.mjs', '--url', `/?autotest=circuitos&graba&zona=${L.join('-')}`, '--wait', 'window.__autotest?.done', '--timeout', '100', '--eval', 'JSON.stringify(window.__autotest.zonas)'], { cwd: root });
   let out = ''; k.stdout.on('data', d => out += d); k.on('close', () => { const l = out.split('\n').find(s => s.startsWith('"')); l ? res(JSON.parse(JSON.parse(l))) : rej(new Error(L + ': ' + out.slice(-300))); });

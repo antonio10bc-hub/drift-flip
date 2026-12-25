@@ -8,8 +8,8 @@ const PI = Math.PI;
 // un punto cada 6 m como mucho, como en las piezas: así se mide bien el avance
 const dense = L => L.flatMap((p, i) => { const q = L[i + 1]; if (!q) return [p]; const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 6)); return Array.from({ length: n }, (_, k) => [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); });
 
-// step: [casilla, centro por el que se pasa, rumbo de entrada, rumbo de salida, por dónde va (puntos hasta el paso siguiente)]
-const W = -PI / 2, E = PI / 2;
+// step: [casilla, centro por el que se pasa, rumbo de entrada, rumbo de salida, por dónde va (puntos hasta el paso siguiente), altura a la que empieza]
+const W = -PI / 2, E = PI / 2, N = 0, S = PI;
 export const ARENAS = {
   // la pista: ida pegada al aeropuerto y vuelta por el lado del campo
   runway: { r: 10, entry: { x: 192, z: ZC - LANE, yaw: W }, steps: [
@@ -21,13 +21,22 @@ export const ARENAS = {
     [[1, 14], [80, ZC + LANE], E, E, [[30, ZC + LANE], [80, ZC + LANE], [160, ZC + LANE], [210, ZC + LANE]]],
     [[3, 14], [Q, ZC], E, W, [[215, ZC + LANE], ...arc(Q - LANE, ZC, LANE, 0, PI), [215, ZC - LANE], [190, ZC - LANE]]],
   ] },
+  // el hangar gigante: por dentro de puerta a puerta, media vuelta fuera, rampa interior a la cubierta y salto por el borde norte
+  nave: { r: 14, entry: { x: 187, z: 1056, yaw: S }, steps: [
+    [[2, 13], [187, 1030], S, S, [[187, 1056], [187, 1030], [187, 1002]]],
+    [[2, 12], [187, 960], S, S, [[187, 1002], [187, 960], [187, 925]]],
+    [[2, 11], [196, 858], S, E, [[187, 925], [187, 868], ...arc(197, 868, 10, -PI / 2, 0).map(([x, z]) => [x, 1736 - z]), [210, 859]]],
+    [[3, 11], [238, 881], E, N, [[210, 859], [219, 863], [229, 871], [238, 881], [246, 891], [250.3, 901], [250.3, 912]]],
+    [[3, 12], [250.3, 965], N, N, [[250.3, 912], [250.3, 965], [250.3, 988]], 6],
+    [[3, 13], [218.7, 1073], N, W, [[250.3, 988], [250.3, 1042], ...arc(218.7, 1042, 31.6, PI / 2, -PI / 2, 14), [187, 1036]], 21],
+  ] },
 };
 export const ARENA_ZONES = Object.keys(ARENAS);
 const OWNER = new Map(ARENA_ZONES.flatMap(z => ARENAS[z].steps.map(s => [s[0].join(), z])));
 export const arenaOf = (x, z) => OWNER.get(Math.round(x / CELL) + ',' + Math.round(z / CELL));   // de qué barrio de estos es un punto, si es de alguno
 export const ARENA_CIRCUITS = Object.fromEntries(ARENA_ZONES.map(z => [z, { cells: ARENAS[z].steps.map(s => s[0]), closed: true }]));
 // r: a qué distancia del centro cuenta el paso (18 en una pieza normal) · via: la trazada · bare: no hay pieza que enseñar en holograma
-export const arenaPieces = () => ARENA_ZONES.flatMap(zone => { const A = ARENAS[zone], n = A.steps.length; return A.steps.map(([cell, [cx, cz], yin, yout, via], idx) => {
-  const back = [cx - Math.sin(yin) * 30, cz - Math.cos(yin) * 30], entry = idx ? { x: back[0], z: back[1], yaw: yin } : { ...A.entry };
+export const arenaPieces = () => ARENA_ZONES.flatMap(zone => { const A = ARENAS[zone], n = A.steps.length; return A.steps.map(([cell, [cx, cz], yin, yout, via, y], idx) => {
+  const entry = idx ? { x: via[0][0], z: via[0][1], yaw: yin, ...(y && { y }) } : { ...A.entry };
   return { zone, idx, n, cell, cx, cz, yin, yout, din: [Math.sin(yin), Math.cos(yin)], dout: [Math.sin(yout), Math.cos(yout)], entry, sea: false, r0: 0, r1: 0, r: A.r, via: dense(via), bare: true };
 }); });

@@ -72,6 +72,12 @@ const SIGN = {
     for (let k = 0; k < 12; k++) { const a = t * (5 + v * .25) + k / 12 * TAU; box(k, sin(a) * 1.350, 1.250 + cos(a) * 1.350, -2.700, .2, .95, .3, k % 3 ? 0xdfe8f4 : 0x4a8cff, 0, 0, -a); }
     for (let k = 0; k < 12; k++) { const u = fr(t * 2.600 + k / 12), s = (1 - u) * 1.050 + .08; box(12 + k, sin(k * 9) * .14, 1.250 + cos(k * 7) * .14, -3 - u * (1.600 + v * .13), s, s, .7, u < .2 ? 0xffffff : u < .5 ? 0x8fd4ff : u < .75 ? 0x4a8cff : 0xff8a2a, 0, 0, t * 4 + k); }
   } },
+  // hélice: una de tres palas girando delante del morro y dos hilos de aire que se enroscan por detrás
+  helice: { c: 0xd8f05a, trail: 1, f(t, v, box) {
+    for (let k = 0; k < 3; k++) { const a = t * (7 + v * .3) + k / 3 * TAU; for (const [i, r, l, c] of [[0, .75, 1.100, 0xffffff], [1, 1.600, .7, 0xffffff], [2, 2.150, .45, 0xff3a4a]]) box(k * 3 + i, sin(a) * r, 1.100 + cos(a) * r * .85, 2.900, .36, l, .12, c, 0, 0, -a); }
+    box(9, 0, 1.100, 2.950, .5, .5, .5, 0xf2c230, 0, 0, t * 6);
+    for (let k = 0; k < 14; k++) { const u = (k >> 1) / 7, a = u * 5 - t * 7 + (k % 2) * Math.PI, r = 1.200 + u * .5, s = .3 * (1 - u) + .08; box(10 + k, sin(a) * r, 1.250 + cos(a) * r * .8, -2.400 - u * (3 + v * .07), s, s, .6, k % 2 ? 0xffffff : 0xd8f05a); }
+  } },
   // cero: un cero enorme girando a su alrededor, blanco sobre negro
   cero: { c: 0xffffff, trail: 2, f(t, v, box, bar) {
     const n = 12, pt = (a, r) => { const x = sin(a) * 1.900 * r, y = 1.700 + cos(a) * 2.500 * r, w = t * 1.300; return [x * cos(w), y, x * sin(w) - .2]; };

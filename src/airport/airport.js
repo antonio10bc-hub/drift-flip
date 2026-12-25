@@ -30,8 +30,8 @@ const ci = v => Math.max(-3, Math.min(3, v));
 // ---------- zonas y circuitos ----------
 export const AIR_ZONES = ['terminal', 'llegadas', 'hangares', 'pistas', 'carga'];
 export const LINK_ZONES = ['hoteles', 'mercado'];   // los distritos del barrio van al final para no cambiar las teclas del mapa
-export const AIR_NAME = { nudo: 'EL NUDO', hoteles: 'HOTELES', mercado: 'EL MERCADO', terminal: 'TERMINAL', llegadas: 'LLEGADAS', hangares: 'HANGARES', pistas: 'PLATAFORMA', carga: 'CARGA', runway: 'LA PISTA' };
-export const AIR_COL = { nudo: '#b08af0', hoteles: '#ff6ab0', mercado: '#40c8b0', terminal: '#8ad8f0', llegadas: '#f2c230', hangares: '#5ad06a', pistas: '#e86a8a', carga: '#ff8a30', runway: '#4a8cff' };
+export const AIR_NAME = { nudo: 'EL NUDO', hoteles: 'HOTELES', mercado: 'EL MERCADO', terminal: 'TERMINAL', llegadas: 'LLEGADAS', hangares: 'HANGARES', pistas: 'PLATAFORMA', carga: 'CARGA', runway: 'LA PISTA', nave: 'HANGAR GIGANTE' };
+export const AIR_COL = { nudo: '#b08af0', hoteles: '#ff6ab0', mercado: '#40c8b0', terminal: '#8ad8f0', llegadas: '#f2c230', hangares: '#5ad06a', pistas: '#e86a8a', carga: '#ff8a30', runway: '#4a8cff', nave: '#c8e04a' };
 export const airZoneOf = (i, j) => Math.abs(i) <= 1 ? (j >= 2 ? 'llegadas' : j <= -2 ? 'pistas' : 'terminal') : i <= -2 ? 'hangares' : 'carga';
 export const RUNWAY = { x0: -262, x1: 262, z0: -348, z1: -312, zc: -330 };
 // CUBIERTA de la terminal (losa a 15 m sobre las 3×3 celdas del centro y sus calles, con el atrio del carrusel abierto) y PLATAFORMA (explanada de las pistas)
