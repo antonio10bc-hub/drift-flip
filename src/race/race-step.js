@@ -1,4 +1,5 @@
 // Drift Flip · carrera en marcha: rebufo, puesto, golpes con rivales, vueltas, meta y medallas.
+import { addSector } from './sectors.js';
 import * as THREE from 'three';
 import { sparkColor } from '../car/car-colors.js';
 import { medalTimes } from './racers.js';
@@ -152,7 +153,7 @@ export function createRaceStep({
           [.333, .667].forEach((q, si) => {
             if (!(RACE.secMask & (1 << si)) && crossed((st + Math.round(n * q)) % n)) {
               RACE.secMask |= 1 << si;
-              const tSec = RACE.clk - RACE.lap; RACE.curSec[si] = tSec;
+              const tSec = RACE.clk - RACE.lap; RACE.curSec[si] = tSec; addSector(RACE.secs, si, RACE.clk - RACE.go);
               const ref = rc.sec?.[si] ?? goldLap * ((si + 1) / 3);
               LATE.RHUD.split(si + 1, tSec - ref, rc.sec?.[si] == null);
             }
@@ -161,7 +162,7 @@ export function createRaceStep({
         if (crossed(st)) {
           if (RACE.lap !== null && RACE.cps === 7 && !RACE.done) {   // tras la meta ya no cuentan vueltas ni récords
             const t = RACE.clk - RACE.lap, rc = RACE.rec[rk()] || (RACE.rec[rk()] = {}), rec = rc.lap == null || t < rc.lap; RACE.last = t; RACE.lapN++; if (LATE.AUTO.on) LATE.AUTO.st.laps.push(+t.toFixed(1));
-            RACE.curSec[2] = t;
+            RACE.curSec[2] = t; addSector(RACE.secs, 2, RACE.clk - RACE.go);
             const ref3 = rc.sec?.[2] ?? (medalTimes(RACE.T)[0] / LAPS);
             if (RACE.lapN < LAPS) LATE.RHUD.split(3, t - ref3, rc.sec?.[2] == null);
             if (RACE.best == null || t < RACE.best) RACE.best = t;

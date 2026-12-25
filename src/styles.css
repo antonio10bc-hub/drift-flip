@@ -581,7 +581,8 @@ body.sel .hud, body.sel #tc { display: none !important; }
 #race .rp span { display: flex; flex-direction: column; padding-top: 5px; }
 #race .rp i { font-style: normal; font-size: 20px; color: var(--ink); }
 #race .rp small { font-size: 10px; color: var(--grey); }
-#race .rp small::after { content: ' 順位'; color: var(--red); }
+#race .rp .ga { display: none; }
+#race .rp small:not(.ga)::after { content: ' 順位'; color: var(--red); }
 #race .rm { display: flex; flex-direction: column; justify-content: center; gap: 3px; background: var(--ink); color: #fff; border: 3px solid var(--ink); padding: 6px 14px 6px 12px; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); transform: skewX(-10deg); margin-left: -2px; }
 #race .rl { font-size: 11px; color: #bbb; }
 #race .rl b { font-weight: 400; font-size: 18px; color: #fff; margin-left: 4px; }
@@ -597,7 +598,7 @@ body.sel .hud, body.sel #tc { display: none !important; }
 #race .rg.up b { color: var(--red-soft); }
 #race.final .rg:is(.up, .risk) b { color: var(--rail); }
 #race.p1 .rp { background: var(--red); }
-#race.p1 .rp b, #race.p1 .rp i, #race.p1 .rp small, #race.p1 .rp small::after { color: #fff; }
+#race.p1 .rp b, #race.p1 .rp i, #race.p1 .rp small, #race.p1 .rp small:not(.ga)::after { color: #fff; }
 #race.up { animation: rUp .5s ease-out; }
 #race.down { animation: rDown .4s ease-out; }
 @keyframes rUp { 0% { transform: translateX(-50%) scale(1); } 25% { transform: translateX(-50%) scale(1.18) rotate(-3deg); } 100% { transform: translateX(-50%) scale(1); } }
@@ -714,6 +715,12 @@ body.fin .hud:not(#rend, #garage, #mycars), body.fin :is(#tc, #joy, #tlines, #tf
 #rend .nx { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; font-size: 10px; color: var(--red); padding: 10px 0 0; }
 #rend .nx span { font-size: 13px; } #rend .nx small { color: var(--grey); }
 #rend .nx:empty { display: none; }
+/* dónde se fue el tiempo: una barra por sector, hacia arriba lo ganado y hacia abajo lo perdido */
+#rend .sc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; height: 40px; margin-top: 10px; background: linear-gradient(var(--ink), var(--ink)) 0 50% / 100% 2px no-repeat; }
+#rend .sc i { height: calc(var(--k) * 19px); border: 2px solid var(--ink); box-sizing: border-box; min-height: 5px; align-self: end; transform-origin: 50% 100%; margin-bottom: 20px; background: #3fb950; animation: finSec .4s calc(3.1s + var(--w, 0s)) cubic-bezier(.2, 1.4, .4, 1) both; }
+#rend .sc .lo { align-self: start; transform-origin: 50% 0; margin: 20px 0 0; background: var(--red); }
+#rend.hold .sc i { animation-play-state: paused; }
+@keyframes finSec { from { transform: scaleY(0); } }
 #rend .bl { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--grey); padding: 9px 0 13px; }
 #rend .bl b { font-weight: 400; font-size: 15px; color: var(--ink); margin-right: auto; }
 #rend .bt { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
@@ -761,7 +768,16 @@ body.fin .hud:not(#rend, #garage, #mycars), body.fin :is(#tc, #joy, #tlines, #tf
   #race .rt { font-size: 16px; }
   #race .rm { padding: 4px 10px; }
   #rlb { display: none; }
+  #race .rp span { min-width: 52px; }
+  #race .rp small:has(+ .ga:not([hidden])) { display: none; }
+  #race .rp .ga:not([hidden]) { display: block; font-size: 13px; color: var(--ink); }
   #rcd .lights i { width: 20px; height: 20px; }
+}
+@media (max-width: 480px) {   /* móvil de pie: la placa entera cabe a lo ancho; el margen de la medalla, en dos líneas */
+  #race .rp { padding: 2px 6px 0 8px; }
+  #race .rp small:not(.ga)::after { content: none; }
+  #race .rm { padding: 4px 14px 4px 8px; }
+  #race .rg b { white-space: normal; max-width: 62px; font-size: 12px; line-height: 1.15; }
 }
 @media (max-aspect-ratio: 1 / 1) {   /* vertical: clasificación arriba, resultado abajo y la carrera en medio */
   #rend .cls { left: 14px; bottom: auto; top: calc(max(var(--bar), env(safe-area-inset-top, 0px)) + 10px); width: 200px; gap: 2px; font-size: 11px; }

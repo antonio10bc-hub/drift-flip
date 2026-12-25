@@ -5,15 +5,16 @@ import { $, setTxt } from '../core/dom.js';
 import { TAU, clamp } from '../core/math.js';
 import { N_RIVALS, medalTimes } from './racers.js';
 import { medalPace } from './medal-pace.js';
+import { sectorGaps } from './sectors.js';
 export function createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, racePlace, raceProg, MMS, mmX, RHW, rails, getS, sfx, LATE }) {
   const box = $('race'), cd = $('rcd'), lb = $('rlb'), end = $('rend'), fl = $('rfl');
-  box.innerHTML = '<div class="rp"><b id="rPos">1</b><span><i id="rSuf">º</i><small>DE ' + (N_RIVALS + 1) + '</small></span></div><div class="rm"><div class="rl">VUELTA <b id="rLap">1</b><small>/' + LAPS + '</small></div><div class="rt" id="rTime">0:00.0</div><div class="rx" id="rLast"></div></div><div class="rg" id="rGoal"><i></i><b></b></div>';
+  box.innerHTML = '<div class="rp"><b id="rPos">1</b><span><i id="rSuf">º</i><small>DE ' + (N_RIVALS + 1) + '</small><small class="ga" id="rGap" hidden></small></span></div><div class="rm"><div class="rl">VUELTA <b id="rLap">1</b><small>/' + LAPS + '</small></div><div class="rt" id="rTime">0:00.0</div><div class="rx" id="rLast"></div></div><div class="rg" id="rGoal"><i></i><b></b></div>';
   cd.innerHTML = '<div class="lights"><i></i><i></i><i></i></div><b id="rcdN"></b><div class="lb"><s></s><u></u></div><small id="rcdH"></small>';
   const mkHud = (id, cls = 'hud') => { const e = document.createElement('div'); e.id = id; e.className = cls; e.hidden = true; document.body.append(e); return e; };
   const spEl = mkHud('rsplit'), fnEl = mkHud('rfinal'), wrEl = mkHud('rwarn'), hdEl = mkHud('rhold'), tpEl = mkHud('rtip');
   hdEl.innerHTML = '<i></i><b>P</b><span>MANTÉN</span>' + icon('restart');
   fnEl.innerHTML = '<b>¡ÚLTIMA VUELTA!</b>';
-  const ePos = $('rPos'), eLap = $('rLap'), eTime = $('rTime'), eLast = $('rLast'), eN = $('rcdN'), eH = $('rcdH'), lamps = [...cd.querySelectorAll('.lights i')], eBar = cd.querySelector('.lb u'), eGo = $('rGoal'), sec = v => v.toFixed(1).replace('.', ',');
+  const eGap = $('rGap'), ePos = $('rPos'), eLap = $('rLap'), eTime = $('rTime'), eLast = $('rLast'), eN = $('rcdN'), eH = $('rcdH'), lamps = [...cd.querySelectorAll('.lights i')], eBar = cd.querySelector('.lb u'), eGo = $('rGoal'), sec = v => v.toFixed(1).replace('.', ',');
   let place = 0, tLb = 0, cdT = 0, spT = 0, fnT = 0, lastWr = '', board = [], eTot = null, endT0 = 0, med = 0, MT = null, pace = 0, paceT = 0, goalK = '', hdT = 0, tpT = 0, cd0 = 3.6, plT = 0, said = 0;   // cd0: con cuánto empieza el semáforo · said: el puesto que ya ha sonado · med: medalla que falta por enseñar · pace: a la que vas
   const kick = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
@@ -76,6 +77,7 @@ export function createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, racePla
     // meta: rótulo a toda pantalla y, después, la clasificación a la izquierda y tu resultado a la derecha; en medio sigue la carrera
     end(d) {
       const win = d.place === 1, pod = d.place <= 3, next = d.medal === 1 ? null : d.medal ? d.medal - 1 : 3, miss = next ? sec(Math.max(.1, d.total - d.mt[next - 1])) : '', nxt = next ? null : LATE.nextCircuit();
+      const gaps = sectorGaps(RACE.secs, next || 1, RACE), big = Math.max(.6, ...gaps.map(Math.abs));   // dónde está ese tiempo: arriba y verde, ganado; abajo y rojo, perdido
       board = [{ me: true, name: 'TÚ', col: '#ff1f3d', fin: () => d.total, p: () => 0 }, ...RACE.riv.list.map(r => ({ name: r.name, col: r.def.col, fin: () => r.fin, p: () => RACE.riv.prog(r) }))];
       end.innerHTML = '<i class="bar t"></i><i class="bar b"></i>'
         + `<div class="ttl"><i></i><small>${win ? '優勝' : pod ? '表彰台' : 'ゴール'}</small><b>${win ? '¡VICTORIA!' : pod ? '¡PODIO!' : 'META'}</b></div>`
@@ -83,6 +85,7 @@ export function createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, racePla
         + `<div class="res${win ? ' w' : ''}"><div class="pos"><b>${d.place}<i>º</i></b><span><small>${RACE.def.name}</small><em>${fmtT(0)}</em>${d.rec ? '<u>¡RÉCORD!</u>' : ''}</span></div>`
         + `<div class="mds">${[3, 2, 1].map(m => `<div class="${d.medal && d.medal <= m ? 'on' : ''}${m === d.medal ? ' top' : ''}" style="--mc:${MEDAL_C[m]}">${d.medal && d.medal <= m ? icon('medal-' + m) : '<i></i>'}<b>${MEDAL[m]}</b><small>${fmtT(d.mt[m - 1])}</small></div>`).join('')}</div>`
         + `<p class="nx">${d.newMedal ? '<u>¡MEDALLA NUEVA!</u>' : ''}${!d.medal ? `<span>${pod ? d.place + 'º, PERO A ' + miss + ' S DEL BRONCE' : miss + ' S PARA EL BRONCE'}</span>` : ''}</p>`
+        + `<p class="sc" aria-hidden="true">${gaps.map(g => `<i class="${g > 0 ? 'lo' : 'up'}" style="--k:${Math.max(.12, Math.abs(g) / big).toFixed(2)}"></i>`).join('')}</p>`
         + `<p class="bl"><span>MEJOR VUELTA</span><b>${fmtT(RACE.best)}</b>${d.lapRec ? '<u>¡RÉCORD!</u>' : ''}</p>`
         + '<div class="bt">' + (next ? `<button data-key="KeyP"><b>P</b>A POR ${['', 'EL ORO', 'LA PLATA', 'EL BRONCE'][next]}<small>${'TE FALTAN ' + miss + ' S'}</small></button>` : `<button data-key="Enter"><b>↵</b>SIGUIENTE CIRCUITO<small>${nxt.name}</small></button><button data-key="KeyP"><b>P</b>REPETIR</button>`)
         + '<button data-key="KeyL"><b>L</b>REPETICIÓN</button><button data-key="KeyZ"><b>Z</b>MUNDO</button></div></div>';
@@ -130,6 +133,7 @@ export function createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, racePla
         tLb = .25;
         const me = raceProg();
         const rows = [{ me: true, p: me, name: t('TÚ'), col: '#ff1f3d' }, ...RACE.riv.list.map(r => ({ p: RACE.riv.prog(r), name: r.name, col: r.def.col }))].sort((a, b) => b.p - a.p);
+        { const j = rows.findIndex(r => r.me), on = j > 0 && RACE.go !== null; eGap.hidden = !on; if (on) setTxt(eGap, '+' + Math.max(0, Math.round(rows[j - 1].p - me)) + ' M'); }   // en pantallas pequeñas no cabe la lista: solo lo que te saca el de delante
         // cinco filas (con las diez taparía la barra de turbo): el líder y los que tienes alrededor
         const j0 = Math.max(1, Math.min(rows.findIndex(r => r.me) - 2, rows.length - 4));
         lb.innerHTML = rows.map((r, j) => j && (j < j0 || j >= j0 + 4) ? '' : `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i>${j + 1} ${r.name}${j ? `<small>+${Math.max(0, Math.round(rows[0].p - r.p))} M</small>` : ''}</li>`).join('');

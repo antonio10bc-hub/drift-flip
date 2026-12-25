@@ -1,4 +1,5 @@
 // Drift Flip · entrar y salir de un circuito: montaje de la escena, parrilla, récords y coche de cada clase.
+import { newSectors } from './sectors.js';
 import * as THREE from 'three';
 import { seaMat } from '../render/sea.js';
 import { makeCar } from '../car/car.js';
@@ -85,7 +86,7 @@ export function createRaceEnter({
   function raceStart(again) {   // a la parrilla: semáforo, rivales en su sitio, vueltas a cero
     S.combo = null; elCombo.hidden = true;
     placeAt(RACE.R.spawn); RACE.riv.grid();
-    Object.assign(RACE, { cd: again ? CD_AGAIN : CD, go: null, lap: null, lapN: 0, cps: 0, idx: -1, last: null, done: null, slow: 0, resc: null, best: null, padCd: 0, outT: 0, cutI: null, cutT: 0, draft: 0, launch: 0, thrPrev: false, secMask: 0, curSec: [] });
+    Object.assign(RACE, { cd: again ? CD_AGAIN : CD, go: null, lap: null, lapN: 0, cps: 0, idx: -1, last: null, done: null, slow: 0, resc: null, best: null, padCd: 0, outT: 0, cutI: null, cutT: 0, draft: 0, launch: 0, thrPrev: false, secMask: 0, curSec: [], secs: newSectors() });
     for (const h of RACE.R.hoops) { h.cd = 0; h.hitT = 0; }
     for (const r of RACE.riv.list) r.fin = null;
     RACE.t0 = RACE.t; METER.track('race_started', { ...raceId(), clase: CAR.cfg.clase });
