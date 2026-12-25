@@ -197,7 +197,7 @@ export function createRivals(D) {
   }
 
   // ---------- la llamada: si aún no has corrido ningún duelo, el jefe del barrio te espera haciendo trompos y te pide que choques con él ----------
-  let call = null, called = false, callT = 0, callN = 0, arrow = 0, guided = false;
+  let call = null, called = false, callT = 0, callN = 0;
   function callStep(dt, S, quiet) {
     const r = !quiet && !won.n && !duel && !hunt && !ringRun && seek && seek.on && seek.cd <= 0 ? seek : null, d = r ? Math.hypot(r.x - S.x, r.z_ - S.z) : 1e9;
     if (r && d < (call === r ? CALL + 30 : CALL)) {
@@ -205,9 +205,7 @@ export function createRivals(D) {
       const flat = !r.st && Math.abs(r.slope || 0) < .05; if (flat && d < 90) r.wait = 1;
       if ((callT -= dt) <= 0) { callT = 3.600; callN++; if (d < 100) D.sfx('claxon', r.def.cfg.claxon); r.sqV = -2.200; }
     } else if (call) { call.wait = 0; call = null; }
-    const on = !!call && (arrow += dt) < 60 && d > 12; if (on) { D.guide(call, { x: call.x, z: call.z_ }, CALLP); guided = true; } else if (guided) { guided = false; if (!duel) D.guide(null); }   // la flecha, solo el primer minuto
   }
-  const CALLP = { r0: 0, r1: 0, cx: 1e6, cz: 1e6 };   // no es una pieza: el minimapa no tiene nada que marcar
 
   // ---------- CERO: el último, en la barra infinita. No se le gana una carrera: se le alcanza ----------
   let ringRun = null, ringCd = 0;

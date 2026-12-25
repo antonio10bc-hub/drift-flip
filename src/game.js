@@ -2300,7 +2300,7 @@ function buildPorticos(zones, first, grp) { for (const z of zones) {
 } }
 buildPorticos(ZONES, ZFIRST, world);
 FONTS.then(() => Object.keys(PORT).forEach(drawSign));
-// flecha guía: al completar una pieza apunta a la entrada de la siguiente, y en un duelo o reto, al recorrido; suelta, se apaga si te desvías
+// flecha guía: solo con un duelo o un reto en marcha (N.guide.riv). La pieza siguiente al ir por libre (N.guide sin riv) se marca nada más que en el minimapa
 const ARROW = createArrow(scene);
 function placeAt(e) {   // teletransporte limpio a una entrada (parado, mirando hacia la pieza)
   S.x = e.x; S.z = e.z; S.yaw = e.yaw; S.y = groundH(e.x, e.z, e.y ?? 1); S.vx = S.vz = S.vy = S.w = 0;
@@ -3616,6 +3616,7 @@ const WARM = (() => {
     all() { shot(null); rt.dispose(); rt = null; },   // lo que falte, con el cartel puesto
   };
 })();
+const FIRST_BACK = 28;   // metros entre donde apareces tras la primera partida y CHISPA
 function startFirst(m) {
   closeSel(); selFirst = false; start.hidden = true; MODES.over = 'yermo';
   const city = swapSets({ b: [], s: [], r: [] }); cityWorld.visible = WATER.visible = BWALL_G.visible = false; ARROW.hide(); N.cur = N.run = N.guide = null;
@@ -3639,6 +3640,7 @@ function startFirst(m) {
     compile: WARM.start,
     toCity: () => {
       swapSets(city); MODES.over = null; cityWorld.visible = WATER.visible = BWALL_G.visible = true; RND.cycle.setTime(.23); setLook(RND.getBase()); RND.cycle.setTime(.23); score = 0; enterCity();
+      const e = CITY.spawn; placeAt({ x: e.x - Math.sin(e.yaw) * FIRST_BACK, z: e.z - Math.cos(e.yaw) * FIRST_BACK, yaw: e.yaw });   // CHISPA espera en la salida de su circuito: tú, bastante más atrás, con sitio para coger carrerilla
     },
     end: () => { zoneMsg('CIUDAD'); RIV.meet('parque', { x: S.x, y: S.y, z: S.z, yaw: S.yaw }); },   // CHISPA espera a la vista (DISENO.md §20.7)
     music: { ready: () => AU.musicReady(), drop: left => AU.musicDrop(left) },
@@ -3753,7 +3755,7 @@ function frame(now) {
         physAcc -= FIXED_DT;
         if (hitstop > 0) { physAcc = 0; break; }
       }
-      interpPose(physAcc / FIXED_DT); if (!RACE.on && !MODES.over) { const k = clamp(physAcc / FIXED_DT, 0, 1); RIV.draw(k); RETO.draw(k); ARROW.draw(dt, !!N.guide && !N.guide.dead, car, S, N.guide?.to.entry, COURSEFX.bad); if (DFILM?.on) ARROW.hide(); }
+      interpPose(physAcc / FIXED_DT); if (!RACE.on && !MODES.over) { const k = clamp(physAcc / FIXED_DT, 0, 1); RIV.draw(k); RETO.draw(k); ARROW.draw(dt, !!N.guide?.riv, car, S, N.guide?.to.entry, COURSEFX.bad); if (DFILM?.on) ARROW.hide(); }
       DFILM?.step(dt); INI?.draw(dt); { const z = barrioNow(); if (BARRIOS.step(dt, z, S)) METER.track('district_discovered', { barrio: z, lleva: BARRIOS.count }); }
       if (RACE.done) RCAM.step(RACE.slow > 0 ? dt * .6 : dt);
     }

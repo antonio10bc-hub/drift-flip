@@ -191,10 +191,10 @@ export function createCourseFx(D) {
   return api;
 }
 
-// ---------- la flecha: maciza, flotando sobre el coche y paralela a él. Solo gira a los lados: nunca se inclina para señalar ----------
+// ---------- la flecha: un galón de holograma, grueso, flotando sobre el coche y paralela a él. Solo gira a los lados: nunca se inclina para señalar ----------
 export function createArrow(scene) {
   const make = e => {   // un galón macizo: dos brazos con las puntas cortadas rectas, alargado porque la cámara va baja y lo aplasta. e: cuánto engorda (el contorno)
-    const W = 1.400 + e, H = .2 + e, M = 2.300, T = 2.700, k = e * Math.hypot(1, M), out = x => T + k - x * M, inn = x => T - 2.100 - k - x * M, o = [];
+    const W = 1.400 + e, H = .35 + e, M = 2.300, T = 2.700, k = e * Math.hypot(1, M), out = x => T + k - x * M, inn = x => T - 2.100 - k - x * M, o = [];
     const quad = (a, b, c, d) => o.push(...a, ...b, ...c, ...a, ...c, ...d);
     for (const m of [1, -1]) {   // cada brazo; el espejo invierte el orden para que las caras miren hacia fuera
       const q = (...p) => { const v = p.map(([x, y, z]) => [x * m, y, z]); quad(...(m > 0 ? v : v.reverse())); }, A = y => [0, y, out(0)], B = y => [W, y, out(W)], C = y => [W, y, inn(W) + e * (M * 2 - 1.200)], D = y => [0, y, inn(0)];
@@ -202,17 +202,26 @@ export function createArrow(scene) {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o, 3)); g.computeVertexNormals(); return g;
   };
-  const geo = make(0), n = geo.attributes.normal, col = new Float32Array(n.count * 3), K = [0xffe34d, 0xffb800, 0xc97a00].map(c => new THREE.Color(c)); for (let i = 0; i < n.count; i++) K[n.getY(i) > .5 ? 0 : n.getZ(i) < -.2 ? 1 : 2].toArray(col, i * 3); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const g = new THREE.Group(), o = new THREE.Mesh(make(.09), new THREE.MeshBasicMaterial({ color: 0x111111, side: THREE.BackSide, fog: false, transparent: true })), sd = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false, transparent: true })); o.renderOrder = 20; sd.renderOrder = 21; g.add(o, sd); g.visible = false;   // por delante de los hologramas
+  // cuerpo de luz con los cantos encendidos, líneas de barrido en los costados y un galón claro que corre hacia la punta
+  const UA = { uC: { value: new THREE.Color() }, uT: { value: 0 } }, body = new THREE.ShaderMaterial({ uniforms: UA, transparent: true, fog: false, toneMapped: false,
+    vertexShader: 'varying vec3 vP, vN; void main(){ vP = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform vec3 uC; uniform float uT; varying vec3 vP, vN;
+      void main(){
+        float k = (2.7 - vP.z - abs(vP.x) * 2.3) / 2.1, top = step(.5, abs(vN.y));                             // k: 0 en el filo de delante, 1 en el de detrás
+        float edge = mix(step(.25, abs(vP.y)), max(step(.4, abs(k - .5)), step(1.28, abs(vP.x))), top);
+        float run = step(.68, fract(k * .9 + uT * 1.1)) * top, scan = step(.5, fract(vP.y / .175 - uT * .9)) * (1. - top);
+        vec3 c = mix(uC * mix(.8 + scan * .2, 1., top), vec3(1., 1., .88), max(edge * .6, run * .45));
+        gl_FragColor = vec4(c, clamp(.6 + edge * .35 + run * .2 + scan * .25, 0., .95)); }` });
+  const g = new THREE.Group(), sd = new THREE.Mesh(make(0), body), o = new THREE.Mesh(make(.07), new THREE.MeshBasicMaterial({ color: 0x111111, side: THREE.BackSide, fog: false, transparent: true, opacity: .8 })); sd.renderOrder = 20; o.renderOrder = 21; g.add(sd, o); g.visible = false;   // el cuerpo primero: escribe profundidad y el contorno de tinta solo asoma por fuera, sin oscurecerlo
   tag(g); scene.add(g);
-  const E = new THREE.Euler(0, 0, 0, 'YXZ'), base = new THREE.Quaternion(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), wrap = v => Math.atan2(Math.sin(v), Math.cos(v)); let rel = null, a = 0, t = 0, px = 0, pz = 0, red = 0; const OK = new THREE.Color(0xffffff), BAD = new THREE.Color(1, .12, .25);
+  const E = new THREE.Euler(0, 0, 0, 'YXZ'), base = new THREE.Quaternion(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), wrap = v => Math.atan2(Math.sin(v), Math.cos(v)); let rel = null, a = 0, t = 0, px = 0, pz = 0, red = 0; const OK = new THREE.Color(1, .8, .05), BAD = new THREE.Color(1, .12, .25);
   return {
     g,
     draw(dt, on, car, S, to, bad) {   // car: el coche ya interpolado · S: su estado (cuesta bajo las ruedas) · to: { x, z } · bad: te estás alejando
       a += ((on ? 1 : 0) - a) * Math.min(1, dt * 9); if (a < .03) { g.visible = false; rel = null; return; } t += dt; const P = car.position, k = Math.min(1, dt * 10);
       if (to) { const w = wrap(Math.atan2(to.x - P.x, to.z - P.z) - car.rotation.y); rel = rel === null ? w : rel + wrap(w - rel) * k; }
       px += ((S.grounded ? -S.surfP || 0 : 0) - px) * k; pz += ((S.grounded ? S.surfR || 0 : 0) - pz) * k;   // paralela al suelo del coche; los trucos no la mueven
-      base.setFromEuler(E.set(px, car.rotation.y, pz)); g.quaternion.copy(base).multiply(q.setFromAxisAngle(UP, rel || 0)); g.position.set(P.x, P.y + 2 + Math.sin(t * 4) * .07, P.z); red += ((bad ? 1 : 0) - red) * Math.min(1, dt * 12); sd.material.color.lerpColors(OK, BAD, red); g.scale.setScalar(a * (.75 + red * .16 * Math.max(0, Math.sin(t * 11))));   // roja y con latido si te alejas
+      base.setFromEuler(E.set(px, car.rotation.y, pz)); g.quaternion.copy(base).multiply(q.setFromAxisAngle(UP, rel || 0)); g.position.set(P.x, P.y + 2.1 + Math.sin(t * 4) * .07, P.z); red += ((bad ? 1 : 0) - red) * Math.min(1, dt * 12); UA.uC.value.lerpColors(OK, BAD, red); UA.uT.value = t; g.scale.setScalar(a * (.75 + red * .16 * Math.max(0, Math.sin(t * 11))));   // roja y con latido si te alejas
       g.visible = true;
     },
     hide() { g.visible = false; a = red = 0; rel = null; },
