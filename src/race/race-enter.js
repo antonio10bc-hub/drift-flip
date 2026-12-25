@@ -81,17 +81,18 @@ export function createRaceEnter({
     const b = RACE.back || CITY.spawn; placeAt({ x: b.x, z: b.z, yaw: b.yaw }); S.combo = null; elCombo.hidden = true;
   }
   const raceId = () => ({ circuito: RACE.id, copa: RACE.cls || 'libre' }), raceLeft = how => METER.track('race_left', { ...raceId(), como: how, vuelta: RACE.lapN + 1, segundos: Math.round(RACE.t - (RACE.t0 || 0)) });
-  function raceStart() {   // a la parrilla: semáforo, rivales en su sitio, vueltas a cero
+  const CD = 3.6, CD_AGAIN = 2.6;   // segundos de semáforo: la primera vez desde el 3; al reintentar, desde el 2
+  function raceStart(again) {   // a la parrilla: semáforo, rivales en su sitio, vueltas a cero
     S.combo = null; elCombo.hidden = true;
     placeAt(RACE.R.spawn); RACE.riv.grid();
-    Object.assign(RACE, { cd: 3.6, go: null, lap: null, lapN: 0, cps: 0, idx: -1, last: null, done: null, slow: 0, resc: null, best: null, padCd: 0, outT: 0, cutI: null, cutT: 0, draft: 0, launch: 0, thrPrev: false, secMask: 0, curSec: [] });
+    Object.assign(RACE, { cd: again ? CD_AGAIN : CD, go: null, lap: null, lapN: 0, cps: 0, idx: -1, last: null, done: null, slow: 0, resc: null, best: null, padCd: 0, outT: 0, cutI: null, cutT: 0, draft: 0, launch: 0, thrPrev: false, secMask: 0, curSec: [] });
     for (const h of RACE.R.hoops) { h.cd = 0; h.hitT = 0; }
     for (const r of RACE.riv.list) r.fin = null;
     RACE.t0 = RACE.t; METER.track('race_started', { ...raceId(), clase: CAR.cfg.clase });
-    LATE.RCAM.reset(); LATE.RHUD.reset(); LATE.RHUD.count(3); AU.sfx('count', 3);
+    LATE.RCAM.reset(); LATE.RHUD.reset(); LATE.RHUD.count(again ? 2 : 3); AU.sfx('count', again ? 2 : 3);
   }
   function raceRespawn(start) {   // P: vuelve a empezar la carrera · O: a la pista, donde estabas
-    if (start) { if (!RACE.done) raceLeft('reinicia'); raceStart(); return; }
+    if (start) { if (!RACE.done) raceLeft('reinicia'); raceStart(true); return; }
     S.combo = null; elCombo.hidden = true; RACE.resc = null;
     const CL = RACE.T.CL, n = CL.length; let i = RACE.T.near(S.x, S.z, RACE.idx); for (let k = 0; k < n && CL[i].gap; k++) i = (i + 1) % n;
     const p = CL[(i + 2) % n]; placeAt({ x: p.x, z: p.z, yaw: p.h, y: p.y + 1 }); RACE.idx = i; AU.sfx('ui', 'part');

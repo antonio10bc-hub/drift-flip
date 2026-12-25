@@ -620,9 +620,9 @@ html.mob { --l1: calc(max(10px, env(safe-area-inset-top, 0px)) + 90px); }
 #rcd small { min-height: 18px; font-size: 13px; letter-spacing: .08em; color: var(--rail); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
 #rcd.locked small { color: #5ad06a; }
 #rcd.miss small { color: var(--red-soft); }
-/* salida turbo: la barra se llena desde el 3; hay que acelerar cuando llega a la zona dorada (el último 27 %) */
+/* salida turbo: la barra se llena desde que empieza el semáforo; hay que acelerar en la zona dorada (--gz: su ancho, que cambia al reintentar) */
 #rcd .lb { position: relative; width: min(260px, 70vw); height: 16px; background: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--red); transform: skewX(-10deg); }
-#rcd .lb s { position: absolute; top: 0; bottom: 0; right: 0; width: 26.8%; background: repeating-linear-gradient(90deg, var(--rail) 0 6px, #a87c10 6px 9px); }
+#rcd .lb s { position: absolute; top: 0; bottom: 0; right: 0; width: var(--gz, 26.8%); background: repeating-linear-gradient(90deg, var(--rail) 0 6px, #a87c10 6px 9px); }
 #rcd .lb u { position: absolute; left: 0; top: 4px; bottom: 4px; width: 0; background: #fff; border-right: 4px solid var(--red); box-sizing: border-box; }
 #rcd.sweet .lb { outline: 4px solid var(--rail); }
 #rcd.locked .lb u { background: #5ad06a; border-color: #fff; }

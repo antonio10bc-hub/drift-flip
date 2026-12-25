@@ -5,7 +5,7 @@ import { $, setTxt } from '../core/dom.js';
 import { TAU, clamp } from '../core/math.js';
 import { N_RIVALS, medalTimes } from './racers.js';
 import { medalPace } from './medal-pace.js';
-export function createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, racePlace, raceProg, MMS, mmX, RHW, rails, getS, LATE }) {
+export function createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, racePlace, raceProg, MMS, mmX, RHW, rails, getS, sfx, LATE }) {
   const box = $('race'), cd = $('rcd'), lb = $('rlb'), end = $('rend'), fl = $('rfl');
   box.innerHTML = '<div class="rp"><b id="rPos">1</b><span><i id="rSuf">º</i><small>DE ' + (N_RIVALS + 1) + '</small></span></div><div class="rm"><div class="rl">VUELTA <b id="rLap">1</b><small>/' + LAPS + '</small></div><div class="rt" id="rTime">0:00.0</div><div class="rx" id="rLast"></div></div><div class="rg" id="rGoal"><i></i><b></b></div>';
   cd.innerHTML = '<div class="lights"><i></i><i></i><i></i></div><b id="rcdN"></b><div class="lb"><s></s><u></u></div><small id="rcdH"></small>';
@@ -14,14 +14,14 @@ export function createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, racePla
   hdEl.innerHTML = '<i></i><b>P</b><span>MANTÉN</span>' + icon('restart');
   fnEl.innerHTML = '<b>¡ÚLTIMA VUELTA!</b>';
   const ePos = $('rPos'), eLap = $('rLap'), eTime = $('rTime'), eLast = $('rLast'), eN = $('rcdN'), eH = $('rcdH'), lamps = [...cd.querySelectorAll('.lights i')], eBar = cd.querySelector('.lb u'), eGo = $('rGoal'), sec = v => v.toFixed(1).replace('.', ',');
-  let place = 0, tLb = 0, cdT = 0, spT = 0, fnT = 0, lastWr = '', board = [], eTot = null, endT0 = 0, med = 0, MT = null, pace = 0, paceT = 0, goalK = '', hdT = 0, tpT = 0;   // med: medalla que falta por enseñar · pace: a la que vas
+  let place = 0, tLb = 0, cdT = 0, spT = 0, fnT = 0, lastWr = '', board = [], eTot = null, endT0 = 0, med = 0, MT = null, pace = 0, paceT = 0, goalK = '', hdT = 0, tpT = 0, cd0 = 3.6, plT = 0, said = 0;   // cd0: con cuánto empieza el semáforo · said: el puesto que ya ha sonado · med: medalla que falta por enseñar · pace: a la que vas
   const kick = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
   end.addEventListener('click', e => { const b = e.target.closest('[data-key]'); if (!b) return; b.blur(); for (const n of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(n, { code: b.dataset.key, key: b.dataset.key })); });   // los botones de la meta hacen lo mismo que su tecla
 
   const RHUD = {
     reset() {
-      place = 0; spT = 0; fnT = 0; lastWr = ''; med = 0; MSHOW.stop();
+      cd0 = RACE.cd; cd.style.setProperty('--gz', (2.1 - 1.55) / (cd0 - 1.55) * 100 + '%'); place = said = plT = 0; spT = 0; fnT = 0; lastWr = ''; med = 0; MSHOW.stop();
       end.hidden = true; document.body.classList.remove('fin'); cd.hidden = false; spEl.hidden = true; fnEl.hidden = true; wrEl.hidden = true; wrEl.innerHTML = '';
       box.classList.remove('final'); eN.textContent = ''; eH.textContent = '';
       lamps.forEach(l => l.className = ''); cd.className = 'hud';
@@ -53,7 +53,7 @@ export function createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, racePla
     sweet(left, launch) {
       const inZ = left <= 2.1 && left > 1.55, st = launch === 1 ? 'locked' : inZ ? 'sweet' : launch < 0 ? 'miss' : '';
       for (const c of ['locked', 'sweet', 'miss']) cd.classList.toggle(c, c === st);
-      eBar.style.width = clamp((3.6 - left) / 2.05, 0, 1) * 100 + '%';
+      eBar.style.width = clamp((cd0 - left) / (cd0 - 1.55), 0, 1) * 100 + '%';
       setTxt(eH, launch === 1 ? '' : launch === -2 ? '¡TARDE!' : launch === -1 ? '¡PRONTO!' : left > 1.55 ? 'ACELERA EN DORADO' : '');
     },
     split(sec, delta, goldRef) {
@@ -123,7 +123,8 @@ export function createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, racePla
       else setTxt(eTime, fmtT(RACE.clk - RACE.go));
       setTxt(eLap, String(Math.min(LAPS, RACE.lapN + 1)));
       const pl = racePlace();
-      if (pl !== place) { if (place) kick(box, pl < place ? 'up' : 'down'); place = pl; setTxt(ePos, String(pl)); box.classList.toggle('p1', pl === 1); }
+      if (pl !== place) { if (place) kick(box, pl < place ? 'up' : 'down'); place = pl; setTxt(ePos, String(pl)); box.classList.toggle('p1', pl === 1); plT = .3; }
+      if (plT > 0 && (plT -= dt) <= 0 && place !== said) { if (said && RACE.go !== null) sfx('place', place < said, place === 1); said = place; }   // suena cuando el puesto se asienta: rueda con rueda no repica
       tLb -= dt;
       if (tLb <= 0 && !lb.hidden) {
         tLb = .25;

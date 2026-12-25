@@ -337,7 +337,7 @@ const LEAP = createLeaps({ RACE, tip: (...a) => LATE.RHUD.tip(...a), getS: () =>
 const { AUTO, ATS } = createAutotest({ RACE, WORLD_CIRCUITS, K, getS: () => S, getSimT: () => LIVE.simT, clearHitstop: () => { LIVE.hitstop = 0; }, medalTimes, MEDAL, raceProg, raceRespawn, raceSlow, step, record: dt => LIVE.REPLAY.record(dt), raceStep, updParts, enterRace, placeAt, cutHere });
 const RCAM = createRaceCam({ RACE, camera, sky, post, car, getS: () => S, groundH, camVis, camClose, camRail, camMovers, segHit });   // cámara de cine tras la meta
 const MSHOW = createMedalShow({ snapObj, part, sfx: (...a) => AU.sfx(...a) });   // la medalla a lo grande: en la meta y al volver al globo
-const { RHUD, drawRaceMini } = createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S, LATE });
+const { RHUD, drawRaceMini } = createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S, sfx: (...a) => AU.sfx(...a), LATE });
 const { ALBUM, ownOf, MENU } = createMainMenu({ mapEl, setEl, CAR, snapCar, spinCar, garageEl, isRP, AU, STATS, mine, ZCOL, ZNAME, pieceAt, areaOf, ZREC, fmtT, MMA, ZKEY, goReto, SHARE, goZone, MEDAL, LATE });
 // ---------- bucle ----------
 $('qk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: b.dataset.key, key: b.dataset.key.slice(3).toLowerCase() })); });   // accesos rápidos: hacen lo mismo que su tecla

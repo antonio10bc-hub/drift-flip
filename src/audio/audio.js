@@ -242,6 +242,11 @@ export function makeAudio() {
       for (const [m, v] of [[1, .12], [2, .05], [3, .02]]) tone(uiB, t, { type: m === 1 ? 'square' : 'sine', f: f * m, d: n ? .18 : .5, h: n ? .12 : .3, v, lp: 2600, a: .004 });
       if (!n) { thump(uiB, t, 110, 38, .5, .7); nz(s, t, { buf: PINK, f: 600, f2: 3500, Q: .7, d: .8, v: .6 }); this.crowd(.8); }
     },
+    place(up, first) {   // adelantas: soplido que sube y golpe (con acorde si te pones primero) · te pasan: soplido que baja y golpe sordo
+      const t = now(); nz(carIn, t, { buf: PINK, f: up ? 500 : 2600, f2: up ? 3600 : 400, Q: .9, d: .26, v: up ? .6 : .4, a: .02 });
+      if (!up) { thump(uiB, t + .04, 90, 40, .2, .35); return; }
+      thump(uiB, t + .05, first ? 130 : 110, 42, .22, first ? .6 : .35); modal(uiB, t + .05, [[first ? 1320 : 990, .16, .4], [first ? 2640 : 1980, .1, .2]], .3); if (first) { stab(t + .06, [0, 7, 12, 19], { d: .5, v: .08, cut: 3600, gap: .03, rv: .4 }); this.crowd(.5); }
+    },
     finalLap() { const t = now(), s = G(.5); s.connect(revIn); reap(3.2, s); MUS.duck(.45, 1); for (let k = 0; k < 3; k++) { modal(s, t + k * .16, [[1046.5, .5, .5], [2637, .3, .25], [4186, .2, .15]], .35); modal(uiB, t + k * .16, [[1046.5, .4, .5], [2637, .25, .25]], .25); } nz(uiB, t, { buf: PINK, f: 300, f2: 4000, Q: .8, d: .7, v: .3, a: .2 }); thump(uiB, t, 110, 40, .4, .45); this.crowd(.7); },   // ¡ÚLTIMA VUELTA!: campana triple + subida
     finish(place) {   // meta sin medalla: acorde que cae si quedas atrás, que sube si ganas
       const t = now(), s = G(.5); s.connect(revIn); reap(3, s); MUS.duck(.35, 1.4); thump(uiB, t, 120, 40, .4, .5); this.crowd(place <= 3 ? .9 : .5);
@@ -419,7 +424,7 @@ export function makeAudio() {
   // un sonido puntual: suena ya y se apunta para la repetición
   let clock = () => 0;
   // separación mínima entre dos disparos del mismo sonido: evita que se apilen (choques en cadena, rompibles en racimo, claxon mantenido…)
-  const GAP = { pass: .16, crowd: 1, rivalGrind: .15, rivalLand: .15, crash: .08, land: .1, badLand: .25, smash: .03, honk: .4, grindOn: .08, grindOff: .08, wallOn: .15, wallJump: .1, sky: .4, turbo: .15, turboReady: .2, bank: .15, lose: .3, clean: .15, holoZap: .15, bumper: .08, magGrab: .3, catapult: .3, roar: .6, fire: .25, boing: .2, dragon: .6, trumpet: .6, stampede: .4, claw: .5, clawDrop: .3, samba: .15, burner: .5, puff: .12, toucan: .3, leaf: .12, hop: .12, yeti: .6, snow: .3, whoosh: .2, cork: .4, squeak: .12, claxon: .15, trick: .08, jump: .08, draftGo: .5, lip: .2, manual: .2, chute: .3, splash: .5, bell: 1, horn: 1, thunder: 1, ui: .03, tick: .028, count: .2 }, lastAt = {};
+  const GAP = { place: .5, pass: .16, crowd: 1, rivalGrind: .15, rivalLand: .15, crash: .08, land: .1, badLand: .25, smash: .03, honk: .4, grindOn: .08, grindOff: .08, wallOn: .15, wallJump: .1, sky: .4, turbo: .15, turboReady: .2, bank: .15, lose: .3, clean: .15, holoZap: .15, bumper: .08, magGrab: .3, catapult: .3, roar: .6, fire: .25, boing: .2, dragon: .6, trumpet: .6, stampede: .4, claw: .5, clawDrop: .3, samba: .15, burner: .5, puff: .12, toucan: .3, leaf: .12, hop: .12, yeti: .6, snow: .3, whoosh: .2, cork: .4, squeak: .12, claxon: .15, trick: .08, jump: .08, draftGo: .5, lip: .2, manual: .2, chute: .3, splash: .5, bell: 1, horn: 1, thunder: 1, ui: .03, tick: .028, count: .2 }, lastAt = {};
   const NOREC = ['letraIn', 'letraFull', 'barrio', 'sitio', 'ui', 'tick', 'dive', 'garageIn', 'replayIn', 'replayOut', 'start', 'travel'];
   A.sfx = (name, ...args) => {
     if (!ac || !SFX[name]) return;   // suena aunque esté en mute (master a 0): así la repetición y el vídeo exportado tienen audio
