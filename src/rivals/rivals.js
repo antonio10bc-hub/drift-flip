@@ -7,6 +7,7 @@ import { ROUTES } from './rival-routes.js';
 import { RIVAL, CERO, emblemSvg, drawEmblem } from './rivals-data.js';
 import { createAura } from './rival-fx.js';
 import { TAU } from '../core/math.js';
+import { createBoostFx } from './boost-fx.js';
 
 const KEY = 'driftflip.rivales', MINE = '#ff1f3d';
 const SEE = 260, HIT = 3.5, GATE = 24;   // metros: a qué distancia existe el coche, a cuál os tocáis y cuánto te puedes separar del centro de cada paso
@@ -228,14 +229,25 @@ export function createRivals(D) {
 
   // ---------- CERO: el último, en la barra infinita. No se le gana una carrera: se le alcanza ----------
   // dos fases: la barra infinita de la ciudad y, cuando le alcanzas, La Gran Vuelta del aeropuerto. top: a cuánto acaba corriendo
-  const PHASE = [{ ring: () => D.ring, z: 0, far: 420, gap: RING_GAP, T: RING_T, top: 76 }, { ring: () => D.ring2(), z: 650, far: 620, gap: 150, T: 90, top: 78 }];
+  const PHASE = [{ ring: () => D.ring, z: 0, far: 420, gap: RING_GAP, T: RING_T, top: 76, esc: 1 }, { ring: () => D.ring2(), z: 650, far: 620, gap: 150, T: 90, top: 78, esc: 2 }];   // esc: cuántas veces se te escapa de un acelerón cuando ya le tienes
+  const NEAR = 17, LOAD = .45, KICK = 190, FADE = .75; let BF = null;   // a cuántos metros salta · cuánto carga · cuánto corre de más y en cuánto se le pasa (KICK × FADE = metros que gana). Si ibas más rápido que él, sale además con tu velocidad: la ventaja es la misma para todos
   let ringRun = null, ringCd = 0, tipT = 0; const seenF = [];
   const phase = () => won.f2 === 1 ? 1 : 0;   // f2: ya le alcanzaste en la ciudad. Si pierdes en el aeropuerto, se repite desde ahí
   function chase(i, G) {   // empieza a correr: los dos en la barra y él por delante
-    const p = PHASE[i]; G.spd = Math.max(26, Math.min(G.spd, 34)); ringRun = { i, t: 0, off: 0, dir: G.dir, v: G.spd, g: G, idle: 0, tricks: 0 }; Object.assign(boss, { t: G.t + G.dir * p.gap, prev: null, tr: null, lean: 0, pitch: 0, roll: 0, on: false }); show(boss, true);
+    const p = PHASE[i]; G.spd = Math.max(26, Math.min(G.spd, 34)); ringRun = { i, t: 0, off: 0, dir: G.dir, v: G.spd, g: G, idle: 0, tricks: 0, esc: 0, load: 0, b: 9 }; BF ??= createBoostFx(D); Object.assign(boss, { t: G.t + G.dir * p.gap, prev: null, tr: null, lean: 0, pitch: 0, roll: 0, on: false }); show(boss, true);
     hud(true, boss); el.hud.querySelector('b').textContent = 'CERO · ' + (i + 1) + '/2'; D.sfx('claxon', CERO.cfg.claxon);
   }
-  function film(kind, i, o = {}) { const p = PHASE[i]; hud(false); D.tip?.(''); FX.boss(null); el.card.hidden = true; cardT = 0; body(boss); D.finale({ kind, ring: p.ring(), gap: p.gap, T: p.T, ...o }); }
+  // con él a tiro: carga, estallido y ventaja nueva. Mientras tanto no se le puede tocar
+  function escape(q, p, G, gap, S, dt) {
+    q.b += dt; if (!q.load && q.esc < p.esc && q.b > 3 && q.t > 1 && (G && gap < NEAR || Math.hypot(S.x - boss.x, S.y - boss.y, S.z - boss.z_) < 13)) { q.load = .001; D.sfx('trick', 'cork'); D.sfx('claxon', CERO.cfg.claxon); }
+    if (q.load) {
+      q.load += dt; const mine = Math.hypot(S.vx, S.vz); boss.v = Math.max(q.v, mine + 3); BF.charge(Math.min(1, q.load / LOAD), { x: boss.x, y: boss.y, z_: boss.z_, mx: Math.sin(boss.h) * boss.v, mz: Math.cos(boss.h) * boss.v });
+      if (q.load >= LOAD) { q.load = 0; q.b = 0; q.esc++; q.over = Math.max(0, mine - q.v); BF.fire(p.ring(), q.dir, boss.t, boss); boss.tr = { t: 0, d: q.esc % 2 ? 1 : -1, k: 'roll', dur: .7 }; S.trauma = Math.min(1, S.trauma + .75); D.slow(0, 0, 0, true); D.sfx('smash', 'boom', boss.x, boss.y, boss.z_); D.sfx('draftGo'); D.sfx('turbo', 2); D.pop(q.esc > 1 ? '¡OTRA VEZ!' : '¡SE ESCAPA!', '#ff1f3d'); }
+    }
+    if (q.b < 9) { boss.v = Math.max(boss.v, q.v + (q.over || 0) * Math.exp(-q.b / 1.600) + KICK * Math.exp(-q.b / FADE)); if (q.b > 2.200 && q.b - dt <= 2.200 && q.esc === p.esc) D.pop('YA NO LE QUEDA TURBO: ¡A POR ÉL!', '#ffd21f'); }
+    return !q.load && q.b > 1.200 && q.esc >= p.esc;   // ¿se le puede tocar?
+  }
+  function film(kind, i, o = {}) { BF?.stop(); const p = PHASE[i]; hud(false); D.tip?.(''); FX.boss(null); el.card.hidden = true; cardT = 0; body(boss); D.finale({ kind, ring: p.ring(), gap: p.gap, T: p.T, ...o }); }
   function caught(S) {
     const q = ringRun, p = PHASE[q.i], spd = S.grind?.spd || 30; ringRun = null; D.mount(p.ring(), boss.t - q.dir * 4.600, q.dir, spd);
     if (!q.i) {
@@ -256,12 +268,12 @@ export function createRivals(D) {
       const gap = G ? ((((boss.t - G.t) * dir) % ring.len) + ring.len) % ring.len : q.gap ?? p.gap; q.gap = gap;
       hudSet(1 - Math.min(1, gap / (p.gap * 1.500)), 1, -gap, Math.ceil(p.T - q.t) + ' S · ' + Math.round(gap) + ' M');
       if (G && G !== q.g) { q.g = G; q.idle = 0; q.tricks++; } else if (G) q.idle += dt;   // acaba de caer en la barra
-      D.tip?.(q.off > 1.300 ? 'vuelve' : q.idle > (q.tricks < 2 ? 1 : 4.500) && !q.off ? 'salta' : '');
-      const touch = Math.hypot(S.x - boss.x, S.z - boss.z_) < 5 && Math.abs(S.y - boss.y) < 4 && q.t > 1;
+      D.tip?.(q.load || q.b < 1.500 ? '' : q.off > 1.300 ? 'vuelve' : q.idle > (q.tricks < 2 ? 1 : 4.500) && !q.off ? 'salta' : '');
+      const open = escape(q, p, G, gap, S, dt), touch = open && Math.hypot(S.x - boss.x, S.z - boss.z_) < 5 && Math.abs(S.y - boss.y) < 4 && q.t > 1;
       if (touch) { caught(S); return; }
-      if (q.off > 3.500 || q.t > p.T) { ringRun = null; ringCd = 4; hud(false); D.tip?.(''); card(boss, CERO.say[1], 'lose'); D.sfx('lose'); if (i) D.pop('CERO TE ESPERA EN LA GRAN VUELTA', '#fff'); }
+      if (q.off > 3.500 || q.t > p.T) { ringRun = null; ringCd = 4; BF.stop(); hud(false); D.tip?.(''); card(boss, CERO.say[1], 'lose'); D.sfx('lose'); if (i) D.pop('CERO TE ESPERA EN LA GRAN VUELTA', '#fff'); }
     }
-    boss.t += dir * boss.v * dt; const at = D.railAt(ring, boss.t); boss.x = at.x; boss.y = at.h - .25; boss.z_ = at.z; boss.h = Math.atan2(at.dx * dir, at.dz * dir); lean(boss, dt, boss.h, Math.atan(at.dh * dir)); trail(boss, S, dt);
+    boss.t += dir * boss.v * dt; const at = D.railAt(ring, boss.t); boss.x = at.x; boss.y = at.h - .25; boss.z_ = at.z; boss.h = Math.atan2(at.dx * dir, at.dz * dir); lean(boss, dt, boss.h, Math.atan(at.dh * dir)); if (ringRun?.load) boss.pitch -= dt * 6 * (1 - boss.pitch / -.5); trail(boss, S, dt);
   }
   // en las películas (src/rivals/final-film.js) lo coloca la cámara de cine
   function cast(o, dt) { clock += dt; body(boss); if (boss.on !== !o.hide) show(boss, !o.hide); Object.assign(boss, { x: o.x, y: o.y, z_: o.z, h: o.h, yaw: o.yaw, pitch: o.pitch, roll: o.roll, v: o.v, t: o.t, lean: 0, slip: 0, sq: 0, st: 2, st0: 2, tr: null, prev: null }); }
@@ -323,7 +335,7 @@ export function createRivals(D) {
   function draw(a) {   // entre dos pasos: igual de suave que tu coche, a cualquier refresco de pantalla
     for (const r of [...list, boss]) {
       if (!r.C) continue; r.C.car.visible = r.sh.visible = !!r.on; r.fx.show(!!r.on); if (!r.on) continue; const p = r.prev || pose(r), m = (u, v) => u + (v - u) * a, C = r.C, x = m(p[0], r.x), y = m(p[1], r.y), z = m(p[2], r.z_);
-      const q = pose(r), w3 = k => p[k] + D.angDiff(q[k], p[k]) * a; put(r, x, y, z, w3(3), w3(4), w3(5), clock + a / 60); C.tilt.position.y = (r.ty ??= C.tilt.position.y) + (r.sq || 0);
+      const q = pose(r), w3 = k => p[k] + D.angDiff(q[k], p[k]) * a; put(r, x, y, z, w3(3), w3(4), w3(5), clock + a / 60); if (r === boss) BF?.move(clock + a / 60, r.t, x, y, z); C.tilt.position.y = (r.ty ??= C.tilt.position.y) + (r.sq || 0);
       for (const w of C.wheels) { w.sp.rotation.x += (r.show ? 16 : r.v) / 60 / .36; if (w.front) w.piv.rotation.y = clamp(D.angDiff(r.h, r.yaw) * 2, -.5, .5); }
     }
   }
@@ -336,7 +348,7 @@ export function createRivals(D) {
   const replay = A => { for (const r of [...list, boss]) { if (!r.C) continue; const q = A?.find(e => e[0] === r.z); r.C.car.visible = r.sh.visible = !!q; r.fx.show(!!q); if (q) put(r, ...q.slice(1)); } };
   return {
     kit: { place, lean, hud, hudSet, card }, step, draw, snap, replay, drawEmblem, emblemSvg, list, boss, mine: MINE,
-    cancel() { D.unfilm?.(); if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); } D.tip?.(''); crumbs.length = 0; el.card.hidden = true; cardT = 0; },
+    cancel() { D.unfilm?.(); if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); } BF?.stop(); D.tip?.(''); crumbs.length = 0; el.card.hidden = true; cardT = 0; },
     get bad() { return FX.bad; }, get duel() { return duel; }, get hunt() { return hunt; }, get ring() { return ringRun; }, get last() { return last; }, get busy() { return !!(duel || ringRun || hunt); },
     get call() { return call; }, meet, where: z => byZone[z], get seek() { return seek; },
     cast, beaten, count, total: TOTAL, get open() { return open(); }, def: z => RIVAL[z], cero: CERO, get ceroDone() { return won.cero === 1; }, get won() { return won; },

@@ -1282,7 +1282,7 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 @media (max-height: 500px) and (orientation: landscape) { .mnb > header { padding: 6px 14px 6px 20px; } .mnb h2 { font-size: 22px; } #map .mnx { width: 34px; height: 34px; } .mnc { padding: 10px 16px; } .mnr { padding: 6px 0; } #map .mnr button { padding: 5px 4px; gap: 2px; } }
 
 /* ===== Rivales (src/rivals/rivals.js): marcador del duelo y tarjeta de presentación ===== */
-#duel { left: 50%; top: max(14px, env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: grid; grid-template-columns: auto 230px minmax(88px, auto); align-items: center; gap: 14px; padding: 7px 14px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--c); -webkit-text-stroke: 0; white-space: nowrap; }
+#duel { left: 50%; width: max-content; top: max(14px, env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: grid; grid-template-columns: auto 230px minmax(88px, auto); align-items: center; gap: 14px; padding: 7px 14px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--c); -webkit-text-stroke: 0; white-space: nowrap; }
 #duel b { font-weight: 400; font-size: 17px; }
 #duel div { position: relative; height: 8px; margin: 0 13px; background: var(--ink); }
 #duel div::after { content: ''; position: absolute; right: -9px; top: -7px; width: 9px; height: 22px; background: repeating-conic-gradient(var(--ink) 0 25%, #fff 0 50%) 0 0 / 9px 9px; }
@@ -1425,6 +1425,11 @@ body.dinc .hud, body.dinc #act, body.dinc #tlines, body.dinc #qk, body.dinc #pop
 #fin.ya strong { font-size: min(26vh, 26vw); top: 36%; }
 #fin u { position: absolute; right: max(20px, env(safe-area-inset-right, 0px)); bottom: 0; height: 10vh; display: none; align-items: center; text-decoration: none; font-size: 14px; z-index: 2; } #fin.in:not(.cnt) u { display: flex; }
 #ctip { left: 50%; bottom: 25%; transform: translateX(-50%); font-size: clamp(14px, 2.6vh, 22px); padding: 6px 14px; white-space: nowrap; -webkit-text-stroke: 0; } #ctip[hidden] { display: none; }
+/* el acelerón de CERO (src/rivals/boost-fx.js): líneas de velocidad que se abren desde el centro */
+#zlines { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: repeating-conic-gradient(from 3deg at 50% 45%, #fff0 0 3deg, #fff 3.3deg 4.4deg, #fff0 4.7deg 9deg, #ff1f3d 9.3deg 10.6deg, #fff0 11deg 17deg, #15151c 17.2deg 17.9deg, #fff0 18.2deg 20deg); -webkit-mask: radial-gradient(ellipse at 50% 45%, transparent 38%, #000 82%); mask: radial-gradient(ellipse at 50% 45%, transparent 38%, #000 82%); }
+#zlines[hidden] { display: none; } #zlines.on { animation: zLines 1s steps(12) both; }
+@keyframes zLines { 0% { opacity: 1; transform: scale(1); } 60% { opacity: .85; } 100% { opacity: 0; transform: scale(1.5); } }
+@media (prefers-reduced-motion: reduce) { #zlines.on { animation: none; } }
 @keyframes finFlash { from { opacity: .95; } }
 @keyframes finSlam { from { transform: scale(2.6); opacity: 0; } 60% { transform: scale(.94); opacity: 1; } }
 @keyframes finFrom { from { transform: translateY(40px) scale(.7); opacity: 0; } }
