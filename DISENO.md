@@ -401,6 +401,10 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/race/circui
 7. **La llamada al menú y al globo** ([src/menu/globe-call.js](src/menu/globe-call.js)): con el taller ya presentado y tras unos segundos conduciendo libre, el botón TAB proyecta los circuitos en holograma y late. Al abrir el menú, la llamada pasa a MUNDO, con el mismo holograma pequeño al lado, hasta que se use: sin animación grande y sin quitar los mandos. Abrir el menú antes de tiempo no la gasta. Quien ya ha corrido un circuito no la ve. `?globo` la fuerza. Las maquetas de `public/icons/circuitos.webp` son las del globo, en su mismo orden: un circuito nuevo pide rehacer la tira.
 8. **Una sola llamada holográfica a la vez**, cada una hasta que se use, y nunca en un duelo, un reto o una carrera: primero el taller, luego el TAB y el globo. Si todo brilla, nada llama la atención.
 
+9. **La ficha de un barrio** ([src/menu/map-card.js](src/menu/map-card.js)): al pasar por encima de uno descubierto salen su jefe, si está vencido, tu récord y sus letras, en el rincón contrario para no taparlo. **Viajar se confirma:** el primer toque la deja puesta con VIAJAR y CANCELAR; viaja VIAJAR, Intro o un segundo toque en el mismo barrio, pero no un doble clic rápido. ESC cierra la ficha antes que el menú.
+10. **Enseñar a viajar:** con dos barrios descubiertos y sin haber viajado nunca, un bocadillo señala uno en el mapa hasta el primer viaje. Mientras sale, MUNDO no llama, salvo al llegar desde la llamada del TAB, que entonces espera él.
+11. **Las letras por coger salen como letras**, no como cuadrados, y **la flecha de tu coche late siempre** con una onda alrededor, para verla de un vistazo. Va encima del lienzo: el mapa no se repinta.
+
 ### 17.8 El álbum y la caza de fotos ([src/photo/album.js](src/photo/album.js), [src/photo/caza.js](src/photo/caza.js))
 
 1. **Cada foto del modo foto se guarda sola** en este navegador (IndexedDB `driftflip`), entera y en PNG, y se ve en la sección ÁLBUM del menú. Ya no se descarga al hacerla: el aviso y el visor tienen DESCARGAR. Si no se puede guardar (sin sitio, modo privado), se descarga como antes y se avisa: una foto nunca se pierde en silencio.
@@ -560,6 +564,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 5. **Hecho es hecho:** ganar una vez da el visto y suma a la racha; perder después no quita nada. La racha se rompe al saltarse un día entero, y la mejor se guarda.
 6. **Durante el reto nadie molesta:** los rivales no te buscan ni chocan, y las barras no se rompen.
 7. **Un aviso al día como mucho**, y nunca en la primera partida.
+8. **La primera vez se explica en la calle:** a menos de 130 m, el haz del fantasma es azul y late, con anillos y el cartel «ATRAVIÉSAME», hasta que se corre un reto. Nunca antes del primer duelo ni con otra llamada puesta (§17.7).
 
 ## 22. Compartir y copia de seguridad ([src/share/share.js](src/share/share.js), [src/share/backup.js](src/share/backup.js))
 
@@ -610,7 +615,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 
 ## 26. Barrios por descubrir ([src/city/barrios.js](src/city/barrios.js))
 
-1. **El mapa del menú empieza tapado.** Un barrio se descubre al entrar en él conduciendo, y solo entonces se ven su dibujo, su nombre, su rival y sus letras, y se puede viajar allí. Los tapados llevan niebla con un interrogante. El aeropuerto cuenta por sus zonas, como todo lo demás.
+1. **El mapa del menú empieza tapado.** Un barrio se descubre al entrar en él conduciendo, y solo entonces se ven su dibujo, su nombre, su rival y sus letras, y se puede viajar allí. Los tapados llevan niebla, su frontera a trazos y el coche de su jefe a contraluz con un interrogante, sin nombre ni color. El aeropuerto cuenta por sus zonas, como todo lo demás.
 2. **Quien ya jugaba no pierde lo que hizo:** empieza con los barrios donde tiene récord o rival vencido.
 3. **Al descubrirlo, el barrio entero se dibuja como un holograma** desde el coche hacia fuera, con una cortina de luz en su borde y un cartel arriba con su nombre, quién es su jefe y el coche del jefe, para reconocerlo luego por la calle. El cartel no tapa la carretera y dura unos 6 segundos. Una sola vez por barrio. **La cámara no cambia y no se deja de conducir.**
 4. **Va en el posproceso** (`zoneHolo` en [src/render/render.js](src/render/render.js)), no en los materiales: no compila nada en marcha y cuesta cero cuando no sale. El coche del jefe se dibuja una vez, en los menús, antes de salir a conducir.

@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { icon, drawIcon } from '../hud/icons.js';
 import { rig } from '../core/rig.js';
 import { TAU } from '../core/math.js';
+import { t as tr } from '../i18n.js';
+import { label } from './course-fx.js';
 
 const KEY = 'driftflip.reto', KEYF = 'driftflip.amigo', GATE = 24, FAR = 135, FAR_T = 2.5, HZ = 10, NEAR = 260;
 // [zona, pieza de salida, pasos, segundos del fantasma]. Los segundos salen de ?autotest=duelos&zona=reto: lo que tarda el piloto automático a 24 m/s, algo más holgado.
@@ -69,6 +71,16 @@ export function createReto(D) {
   function drop() { if (!G) return; G.c.car.removeFromParent(); for (const m of G.ms) m.geometry.dispose(); G = null; }
   const beamM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .25, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending });
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.200, 2.200, 90, 10, 1, true), beamM); beam.visible = false; beam.userData.dyn = beam.userData.noMini = true; D.group.add(beam);
+  // la primera vez que se pasa cerca (y hasta que se corre un reto), el haz es un holograma azul que late, con anillos y un cartel que dice qué hacer. Nunca con otra llamada puesta
+  const ringM = beamM.clone(), hoops = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, .3, 28, 1, true), ringM); m.visible = false; m.renderOrder = 12; m.userData.dyn = m.userData.noMini = true; D.group.add(m); return m; }), lab = label(D.group, 560, 150, .062); ringM.color.setHex(0x35d8ff); ringM.opacity = .8;
+  function call(on, d) {
+    lab.s.visible = on; for (const m of hoops) m.visible = on; if (!on) return; const q = performance.now() / 1000;
+    beamM.color.setHex(0x35d8ff); beamM.opacity = .42 + .16 * Math.sin(q * 5.7);
+    hoops.forEach((m, i) => { const k = (q * .6 + i / 3) % 1; m.position.set(C.x, C.y + k * 6, C.zz); m.scale.set(1 - k * .55, 1 - k * .7, 1 - k * .55); });
+    lab.s.position.set(C.x, C.y + 3 + d * .02, C.zz);
+    lab.draw('c', (x, w, h) => { const s = tr('ATRAVIÉSAME'); x.font = "56px 'Dela Gothic One', sans-serif"; const tw = Math.min(w - 40, x.measureText(s).width + 56), a = (w - tw) / 2, c = w / 2; x.lineJoin = 'round'; x.beginPath(); x.moveTo(a + 12, 10); x.lineTo(a + tw, 10); x.lineTo(a + tw - 12, 104); x.lineTo(c + 24, 104); x.lineTo(c, 138); x.lineTo(c - 24, 104); x.lineTo(a, 104); x.closePath(); x.lineWidth = 12; x.strokeStyle = '#35d8ff'; x.stroke(); x.fillStyle = '#111'; x.fill(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, c, 60, tw - 30); });
+  }
+  const free = () => { const c = document.body.classList; return !M.n && !X && D.riv.won.n && !D.riv.busy && !c.contains('gcall') && !c.contains('mcall'); };
   const w = { T: null, s: 0, off: 0, v: 0, yaw: 0, pitch: 0, roll: 0, st: 0 };   // el fantasma del día, sobre su recorrido
   function ghostAt(t) {   // [x, y, z, giro, inclinaciones…] en el segundo t
     const r = rival(); if (r) {
@@ -132,10 +144,10 @@ export function createReto(D) {
     const d = Math.hypot(S.x - C.x, S.z - C.zz);
     if (!run && !told && Math.hypot(S.vx, S.vz) > 5 && (drove += dt) > 20 && !D.riv.busy) { told = true; if (D.riv.won.n) hello(); }   // un aviso al día, y no en la primera partida
     if (run || d < NEAR) body(); if (G) G.p = G.q;
-    if (run) { G.q = ghostAt(run.t); G.on = true; }
+    if (run) { G.q = ghostAt(run.t); G.on = true; call(false); }
     else if (G) { G.on = d < NEAR; G.q = [C.x, C.y + .15 + Math.sin(performance.now() / 500) * .12, C.zz, C.h, 0, 0, 0]; G.p = G.q; }
     if (!run) {
-      beam.visible = d < 520 && d > 5; beam.position.set(C.x, C.y + 40, C.zz); beamM.color.setHex(!X && done() ? 0x5ad06a : 0xffffff); beamM.opacity = .22;
+      beam.visible = d < 520 && d > 5; beam.position.set(C.x, C.y + 40, C.zz); beamM.color.setHex(!X && done() ? 0x5ad06a : 0xffffff); beamM.opacity = .22; call(d < 130 && !!free(), d);
       if (d > 14) armed = true;
       if (armed && d < 4.500 && Math.abs(S.y - C.y) < 2.500 && S.grounded && !S.grind && !S.wall && Math.hypot(S.vx, S.vz) > 4 && !D.riv.busy && !facing(S)) { armed = false; begin(S); }
     }
@@ -155,7 +167,7 @@ export function createReto(D) {
     share(amigo) { const r = amigo ? F?.my && F.my.t < F.t && F.my : own(); return r && { ...r, i: amigo ? F.i : DC.i }; }, get last() { return !!X; },   // la vuelta que se puede mandar
     get on() { return !!run; }, get quiet() { return run ? C.pegado ? C.z : true : false; }, get run() { return run; }, get course() { sync(); return C; }, get data() { return M; },
     info() { sync(); return { day, n: dayDate(day), zone: DC.z, len: DC.len, steps: DC.n, goal: DC.t, best: M.best ?? null, done: done(), racha: streak(), max: M.max || 0, tries: M.n || 0, hist: M.hist || [], x: DC.x, z: DC.zz, h: DC.h, path: DC.T.P, ss: DC.ss, s0: DC.s0, T: DC.T, gates: DC.gates }; },
-    snap: () => G?.on && G.q ? G.q : null, replay(q) { if (!G) return; G.c.car.visible = !!q; if (q) put(q); beam.visible = false; },
+    snap: () => G?.on && G.q ? G.q : null, replay(q) { if (!G) return; G.c.car.visible = !!q; if (q) put(q); beam.visible = false; call(false); },
     mark: () => DC && { x: DC.x, z: DC.zz, n: dayDate(day), done: done() },
     test(n) { shift = n - dayNow(); if (run) stop(); if (X) use(null); sync(); },   // solo pruebas: salta a otro día
   };

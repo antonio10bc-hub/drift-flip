@@ -17,10 +17,10 @@ export function createGlobeCall({ sfx, track, raced }) {
       if (free && left <= 0 && st !== 'pide') { put('pide'); sfx('pieza', 4); track('menu_call'); }
       cls('mcall', free && st === 'pide' && !document.body.classList.contains('gcall'));   // nunca con la del taller
     },
-    open(on, race) {   // se abre o se cierra el menú
+    open(on, race, busy) {   // se abre o se cierra el menú · busy: el mapa está enseñando a viajar, y MUNDO espera (salvo si se viene de la llamada del TAB)
       if (!on) return cls('mcta', false); if (race) return;
-      if (st === 'pide') { put('globo'); track('menu_opened', { con_llamada: true }); cls('mcall', false); }
-      if (st === 'globo') cls('mcta', true);
+      const now = st === 'pide'; if (now) { put('globo'); track('menu_opened', { con_llamada: true }); cls('mcall', false); }
+      if (st === 'globo' && (now || !busy)) cls('mcta', true);
     },
     used() { if (st === 'globo') { put('hecho'); track('globe_opened'); } cls('mcta', false); },
     get state() { return st; },

@@ -1,0 +1,53 @@
+// Drift Flip · lo que el MAPA del TAB dibuja y cuenta de cada barrio (DISENO.md §17.7): la silueta del jefe en los que faltan por descubrir, las letras
+// por coger, la ficha de un barrio (que es también la confirmación para viajar) y el bocadillo que enseña a viajar. Lo monta src/menu/menu.js.
+import { RIVAL } from '../rivals/rivals-data.js';
+
+const KEY = 'driftflip.viajar', F = "'Dela Gothic One', sans-serif", TWICE = 350;   // TWICE: ms para que un doble clic sin querer no cuente como confirmar
+
+// el coche del jefe a contraluz: cuerpo negro con un filo gris. pic(z): su imagen; ready(): ya están todas. De una en una, para no dar tirones al abrir
+export function createShadows({ pic, ready }) {
+  const got = new Map(); let job = 0;
+  const flat = (im, c) => { const v = document.createElement('canvas'); v.width = im.width; v.height = im.height; const x = v.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = c; x.fillRect(0, 0, v.width, v.height); return v; };
+  return {
+    load(zs) {
+      const my = ++job, L = zs.filter(z => !got.has(z)); if (!L.length) return;
+      const next = async () => { if (my !== job) return; const z = L.shift(); if (!z) return ready(); const u = pic(z); if (u) { const im = new Image(); im.src = u; try { await im.decode(); got.set(z, [flat(im, '#6a6a7e'), flat(im, '#08080c')]); } catch {} } requestAnimationFrame(next); };
+      requestAnimationFrame(next);
+    },
+    draw(x, z, a, b, w) {   // silueta con el interrogante encima; mientras no está, solo el interrogante
+      const p = got.get(z); if (p) { const h = w * p[0].height / p[0].width, e = w * .016; for (const [u, v] of [[-e, 0], [e, 0], [0, -e], [0, e]]) x.drawImage(p[0], a - w / 2 + u, b - h / 2 + v, w, h); x.drawImage(p[1], a - w / 2, b - h / 2, w, h); }
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = w * (p ? .24 : .36) + 'px ' + F; x.fillStyle = p ? '#8a8a9e' : '#4a4a58'; x.fillText('?', a, b);
+    },
+  };
+}
+
+export function drawLetter(x, ch, css, a, b, s) {   // la letra por coger, con su color y filo de tinta
+  x.save(); x.font = s + 'px ' + F; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.strokeStyle = '#111'; x.lineWidth = s * .42; x.strokeText(ch, a, b); x.strokeStyle = '#fff'; x.lineWidth = s * .2; x.strokeText(ch, a, b); x.fillStyle = css; x.fillText(ch, a, b); x.restore();
+}
+
+// D: { box, nav, riv(), fmtT, letters(z): [{ ch, css, got }], touch }
+export function createZoneCard(D) {
+  let el = null, pin = null, at = 0, tip = null; const get = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+  let used = get() === 'hecho' && !/[?&]viajar/.test(location.search);
+  const off = () => { el?.remove(); el = null; };
+  function show(z, side, ask) {   // side: clases del rincón, para no tapar el barrio
+    off(); const r = RIVAL[z], won = D.riv().beaten(z), L = D.letters(z), pic = D.nav.pic(z);
+    el = document.createElement('div'); el.className = 'zc ' + side + (ask ? ' ask' : ''); el.style.setProperty('--c', D.nav.color(z));
+    el.innerHTML = `<h3>${D.nav.name(z)}</h3><div class="b">${pic ? '<img alt="">' : ''}<dl>` + (r ? `<div><dt>JEFE</dt><dd><span>${r.name}</span> <em class="${won ? 'ok' : ''}">${won ? 'VENCIDO' : 'SIN VENCER'}</em></dd></div>` : '')
+      + `<div><dt>RÉCORD</dt><dd>${D.fmtT(D.nav.rec(z))}</dd></div>` + (L.length ? `<div><dt>LETRAS</dt><dd class="l">${L.map(l => `<i class="${l.got ? 'ok' : ''}" style="--l:${l.css}">${l.ch}</i>`).join('')}</dd></div>` : '') + '</dl></div>'
+      + (ask ? '<div class="q"><button class="mnk red" data-viaja="1">VIAJAR</button><button class="mnk" data-queda="1">CANCELAR</button></div>' : '');
+    if (pic) el.querySelector('img').src = pic; D.box.append(el);
+  }
+  return {
+    get pin() { return pin; }, get teach() { return !used && D.nav.count() > 1; },   // teach: con dos barrios descubiertos y sin haber viajado nunca
+    hover(z, side) { if (pin) return; if (z) show(z, side, false); else off(); },
+    pick(z, side) {   // primer toque: pregunta. true: el segundo sobre el mismo barrio, o sea, que sí
+      if (pin === z) return performance.now() - at > TWICE; pin = z; at = performance.now(); show(z, side, true); tip?.remove(); return false;
+    },
+    close() { const v = !!pin; pin = null; off(); return v; },
+    done() { used = true; try { localStorage.setItem(KEY, 'hecho'); } catch {} tip?.remove(); },
+    tip(px, py) {   // px, py: el barrio al que señala, en % del mapa
+      tip = document.createElement('p'); tip.className = 'vt' + (py < 22 ? ' dn' : ''); tip.style.cssText = `left:${px}%;top:${py}%;--p:${px}%`; tip.textContent = D.touch() ? 'TOCA UN BARRIO PARA VIAJAR' : 'HAZ CLIC EN UN BARRIO PARA VIAJAR'; D.box.append(tip);
+    },
+  };
+}

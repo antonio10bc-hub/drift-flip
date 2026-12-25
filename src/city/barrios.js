@@ -47,7 +47,7 @@ export function createBarrios(D) {
   }
   const off = () => { fx = null; u.uZr.value = 0; wall.visible = false; };
   return {
-    has: z => got.has(z), get count() { return got.size; }, get on() { return !!fx; }, get title() { return !D.el.hidden; }, reveal, all: () => { D.zones().forEach(z => got.add(z)); save(); },
+    has: z => got.has(z), pic, get count() { return got.size; }, get on() { return !!fx; }, get title() { return !D.el.hidden; }, reveal, all: () => { D.zones().forEach(z => got.add(z)); save(); },
     // z: barrio en el que conduces ahora, o null si no cuenta (menús, duelos, carreras, repetición…). true si acaba de descubrirse
     step(dt, z, S) {
       if (!z) { calm = stay = 0; cand = null; return false; }
