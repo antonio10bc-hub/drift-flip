@@ -107,7 +107,7 @@ export function createCourseFx(D) {
     const onS = f => way.some(q => { const dx = q[0] - f.x, dz = q[2] - f.z, u = dx * f.s + dz * f.c, v = dx * f.c - dz * f.s; return u > -2 && u < f.end + 1 && Math.abs(v) < f.w / 2 + 2; });
     const onR = r => { for (let k = 0; k <= r.len; k += 2) { const a = D.railAt(r, k); if (way.some(q => Math.hypot(q[0] - a.x, q[2] - a.z) < 5 && Math.abs(q[1] - a.h) < 6)) return true; } return false; };
     const B = D.boxes.filter(b => b.floor && !b.dyn && b.h > .3 && b.h < 14 && b.hw < 22 && b.hd < 22 && cell(b.x, b.z) && way.some(q => Math.abs(q[0] - b.x) < b.hw && Math.abs(q[2] - b.z) < b.hd && Math.abs(q[1] - b.h) < 1.500));
-    const s1 = S.filter(onS), r1 = R.filter(onR); return s1.length + r1.length + B.length ? { S: s1, R: r1, B, fit: true } : { S, R, B, fit: false };
+    const s1 = S.filter(onS), r1 = R.filter(onR); return s1.length + r1.length + B.length ? { S: s1, R: r1, B, fit: true } : p.bare ? { S: [], R: [], B, fit: false } : { S, R, B, fit: false };
   }
   function build2(p, q, T, s) {
     const L = parts(p, T, s), W = []; for (let k = -48; k <= 48; k += 1.5) if (T.closed || (s + k >= 0 && s + k <= T.L)) W.push({ k, ...pt(T, s + k) });

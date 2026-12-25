@@ -67,6 +67,11 @@ const SIGN = {
   farol: { c: 0xff7a2a, trail: 3, f(t, v, box) {
     for (let k = 0; k < 8; k++) { const a = t * .9 + k / 8 * TAU, x = sin(a) * 2.500, z = cos(a) * 3.400, y = 1.900 + sin(t * 2 + k * 1.700) * .4; box(k * 3, x, y, z, .62, .56, .62, k % 2 ? 0xff4a2a : 0xffa02a, a); box(k * 3 + 1, x, y, z, .7, .2, .7, 0xffe89a, a); box(k * 3 + 2, x, y + .37, z, .34, .16, .34, 0x2a1a1a, a); }
   } },
+  // turbina: un aro de álabes girando en la zaga y el chorro del reactor, más largo cuanto más corre
+  turbina: { c: 0x4a8cff, trail: 2, f(t, v, box) {
+    for (let k = 0; k < 12; k++) { const a = t * (5 + v * .25) + k / 12 * TAU; box(k, sin(a) * 1.350, 1.250 + cos(a) * 1.350, -2.700, .2, .95, .3, k % 3 ? 0xdfe8f4 : 0x4a8cff, 0, 0, -a); }
+    for (let k = 0; k < 12; k++) { const u = fr(t * 2.600 + k / 12), s = (1 - u) * 1.050 + .08; box(12 + k, sin(k * 9) * .14, 1.250 + cos(k * 7) * .14, -3 - u * (1.600 + v * .13), s, s, .7, u < .2 ? 0xffffff : u < .5 ? 0x8fd4ff : u < .75 ? 0x4a8cff : 0xff8a2a, 0, 0, t * 4 + k); }
+  } },
   // cero: un cero enorme girando a su alrededor, blanco sobre negro
   cero: { c: 0xffffff, trail: 2, f(t, v, box, bar) {
     const n = 12, pt = (a, r) => { const x = sin(a) * 1.900 * r, y = 1.700 + cos(a) * 2.500 * r, w = t * 1.300; return [x * cos(w), y, x * sin(w) - .2]; };

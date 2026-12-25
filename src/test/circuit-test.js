@@ -9,6 +9,7 @@ export function createCircuitTest({ K, getS, step, clearHitstop, placeAt, NAV, r
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   // trazada de una pieza: recta o cuarto de vuelta de 32 m, a `lane` metros del eje
   function line(p, lane) {
+    if (p.via) return p.via.map(([x, z], i, L) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k = lane * .3; return [x + (b[1] - a[1]) / l * k, z - (b[0] - a[0]) / l * k]; });   // barrio sin piezas: su trazada (src/airport/air-arenas.js), con carriles más juntos
     const [ax, az] = p.din, [bx, bz] = p.dout, out = [], turn = Math.abs(ax * bx + az * bz) < .5;
     if (!turn) { for (let u = -32; u <= 40; u += 6) out.push([p.cx + ax * u + az * lane, p.cz + az * u - ax * lane]); return out; }
     const side = Math.sign(ax * bz - az * bx), ox = p.cx - ax * 32 + bx * 32, oz = p.cz - az * 32 + bz * 32, r = 32 + lane * (side < 0 ? 1 : -1);
@@ -26,7 +27,7 @@ export function createCircuitTest({ K, getS, step, clearHitstop, placeAt, NAV, r
       keys(); if (s.grind) s.grind.bal *= .5; else { K.KeyW = v < V * (Math.abs(a) > .6 ? .6 : 1); K.KeyA = a > .07; K.KeyD = a < -.07; if (v > V + 4 && s.grounded) K.KeyS = true; }
       clearHitstop(); step(1 / 60); clock.t += 1 / 60; if (++n % 240 === 0) yield;
       const q = getS(); if (log) log.push([q.x, q.y, q.z, q.grind ? 2 : q.grounded ? 0 : 1]); const dx = q.x - p.cx, dz = q.z - p.cz, u = dx * p.dout[0] + dz * p.dout[1], w = dx * p.dout[1] - dz * p.dout[0];
-      if (Math.hypot(dx, dz) < 18) center = true;
+      if (Math.hypot(dx, dz) < (p.r ?? 18)) center = true;
       if (center && u > 22 && Math.abs(w) < 18) return null;
       const left = (L.length - i) * 6 + Math.hypot(T[0] - q.x, T[1] - q.z); if (left < best - 1) { best = left; still = 0; } else still += 1 / 60;
       if (still > STUCK) return [q.x, q.y, q.z].map(Math.round).join() + (center ? ' (pasado el centro)' : '');

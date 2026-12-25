@@ -11,7 +11,7 @@ import { S, K, pressed, RACE, GR, LIVE } from '../game/state.js';
 
 export function createMainMenu({ mapEl, setEl, CAR, snapCar, spinCar, garageEl, isRP, AU, STATS, mine, ZCOL, ZNAME, pieceAt, areaOf, ZREC, fmtT, MMA, ZKEY, goReto, SHARE, goZone, MEDAL, LATE }) {
   const ALBUM = createAlbum();
-  const ownOf = (i, j) => { const z = LIVE.PIECE_AT.get(i + ',' + j)?.zone || areaOf(i * CELL, j * CELL); return z === 'runway' ? 'pistas' : z; };   // la pista de despegue va con la plataforma
+  const ownOf = (i, j) => { return LIVE.PIECE_AT.get(i + ',' + j)?.zone || areaOf(i * CELL, j * CELL); };
   const MENU = createMenu({
     album: ALBUM, riv: () => LIVE.RIV, reto: { info: () => LIVE.RETO.info(), mark: () => LIVE.RETO.mark(), go: goReto, get friend() { return LIVE.RETO.friend; }, share: a => LIVE.RETO.share(a), forget: () => LIVE.RETO.setFriend(null) },
     share: { run: r => SHARE.run(r), car: (n, c) => SHARE.car(n, c), send: u => SHARE.send(u) },

@@ -66,8 +66,8 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; i
 /* ===== HUD base y placas ===== */
 .hud { position: fixed; pointer-events: none; font-family: var(--font); color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
 .box { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); -webkit-text-stroke: 0; padding: 8px 12px 12px; line-height: 1; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); background-image: linear-gradient(var(--red), var(--red)); background-size: 100% 4px; background-position: 0 100%; background-repeat: no-repeat; }
-/* iconos: una celda de src/icons.webp (10 × 8), elegida con --x y --y (src/hud/icons.js) */
-x-i { display: inline-block; flex: none; box-sizing: border-box; background: url(./icons.webp) calc(var(--x) * 100% / 9) calc(var(--y) * 100% / 7) / 1000% 800% no-repeat; pointer-events: none; -webkit-text-stroke: 0; }
+/* iconos: una celda de src/icons.webp (10 × 9), elegida con --x y --y (src/hud/icons.js) */
+x-i { display: inline-block; flex: none; box-sizing: border-box; background: url(./icons.webp) calc(var(--x) * 100% / 9) calc(var(--y) * 100% / 8) / 1000% 900% no-repeat; pointer-events: none; -webkit-text-stroke: 0; }
 x-i > u { display: grid; place-items: center; height: 100%; text-decoration: none; line-height: 1; color: var(--ink); }
 .ic { width: 1.6em; height: 1.6em; vertical-align: -.45em; margin-right: 6px; }
 
@@ -434,7 +434,7 @@ body:has(#start:not([hidden])) :is(.hud, #tlines, #tflash, #rfl) { visibility: h
 #mycars .c.on { border-color: var(--red); box-shadow: 0 0 0 2px var(--red); }
 #mycars .c img { display: block; width: 100%; aspect-ratio: 8 / 5; image-rendering: pixelated; }
 #mycars .c span { display: block; padding: 4px 6px; text-align: left; color: var(--red); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#mycars .c.on span::after { content: ''; display: inline-block; width: 16px; height: 16px; margin-left: 4px; vertical-align: -.3em; background: url(./icons.webp) calc(6 * 100% / 9) calc(3 * 100% / 7) / 1000% 800%; }
+#mycars .c.on span::after { content: ''; display: inline-block; width: 16px; height: 16px; margin-left: 4px; vertical-align: -.3em; background: url(./icons.webp) calc(6 * 100% / 9) calc(3 * 100% / 8) / 1000% 900%; }
 #mycars .c .cls { position: absolute; top: 4px; left: 4px; padding: 1px 5px; font: 400 9px var(--font); background: var(--ink); color: #fff; }
 #mycars .c .star { position: absolute; top: 1px; right: 3px; width: 26px; height: 26px; }
 #mycars .c .ac { display: flex; gap: 4px; padding: 0 6px 6px; }
@@ -1157,7 +1157,7 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 .cz > .h, #map .cz > .h { position: relative; border: 3px dashed #b8b8b8; display: flex; flex-direction: column; }
 #map .cz > button.h { background: none; } #map .cz > button.h:hover { border-color: var(--ink); } #map .cz > button.h:hover .hn { background: var(--ink); } #map .cz .mp { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; margin: 0; }
 .mnh.cz1 { margin: 2px 0 10px; color: var(--red); }
-.cz .hn { display: block; width: 60%; aspect-ratio: 1; margin: 0 auto; background: #c4c4c4; -webkit-mask: url(./icons.webp) calc(var(--x) * 100% / 9) calc(var(--y) * 100% / 7) / 1000% 800%; mask: url(./icons.webp) calc(var(--x) * 100% / 9) calc(var(--y) * 100% / 7) / 1000% 800%; }   /* silueta: el icono solo hace de molde */
+.cz .hn { display: block; width: 60%; aspect-ratio: 1; margin: 0 auto; background: #c4c4c4; -webkit-mask: url(./icons.webp) calc(var(--x) * 100% / 9) calc(var(--y) * 100% / 8) / 1000% 900%; mask: url(./icons.webp) calc(var(--x) * 100% / 9) calc(var(--y) * 100% / 8) / 1000% 900%; }   /* silueta: el icono solo hace de molde */
 .cz b { font: 400 10px/1.35 var(--font); padding: 7px 8px; text-align: left; color: var(--grey); }
 #map .cz .g { border: 3px solid var(--ink); display: flex; flex-direction: column; box-shadow: 3px 3px 0 var(--red); }
 .cz .g b { color: var(--ink); }

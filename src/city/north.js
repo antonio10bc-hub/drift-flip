@@ -37,7 +37,7 @@ export async function mountNorth({
   }
   {
     AIR.mod = await AIR_MOD; Object.assign(ZCOL, AIR.mod.AIR_COL); Object.assign(ZNAME, AIR.mod.AIR_NAME);
-    const { buildAirport, makeJumbo, makeLinkTrain, AIR_ZONES, LINK_ZONES, AIR_CIRCUITS_W, AIR_ZC, LINK_CIRCUIT } = AIR.mod;
+    const { buildAirport, makeJumbo, makeLinkTrain, AIR_ZONES, LINK_ZONES, AIR_CIRCUITS_W, AIR_ZC, LINK_CIRCUIT, ARENA_ZONES, ARENA_CIRCUITS, arenaPieces } = AIR.mod;
     const city = swapSets({ b: [], s: [], r: [] }, false), nCone = cones.length; LIVE.world = airGroup;
     const A = AIR.A = buildAirport({ world: airGroup, boxes, surfs, rails, grad, railPath, arcPts, seedAt });
     for (const b of boxes) if (b.z > LINK_Z0) b.st = 1;
@@ -57,9 +57,9 @@ export async function mountNorth({
     AIR.X = AIR.mod.makeEvents({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, addCombo, showTrick, pop, sfx: (...a) => AU.sfx(...a), spawn, V, jumbo: AIR.J, squad: AIR.Q, train: AIR.T, S: () => S });
     AIR.O = AIR.mod.makeAround({ world: airGroup, part, glow, BOX, bake, railPath, rails, boxes, surfs, drawPoly, mat, RAIL, HULL, S: () => S });
     if (LIVE.LIGHT_C) AIR.O.setNight(LIVE.LIGHT_C.night ?? (LIVE.LIGHT_C.win ? 1 : 0));
-    const zones = ['nudo', ...AIR_ZONES, ...LINK_ZONES], r0 = city.r.length;
+    const zones = ['nudo', ...AIR_ZONES, ...LINK_ZONES, ...ARENA_ZONES], r0 = city.r.length;
     for (const p of A.pieces) { p.r0 += r0; p.r1 += r0; }   // sus barras van detrás de las de la ciudad
-    NAV.pieces.push(...A.pieces); NAV.zones.push(...zones); linkPieces(NAV.pieces, { ...CIRCUITS, ...AIR_CIRCUITS_W, nudo: LINK_CIRCUIT, spurs: { cells: [...CIRCUITS.spurs.cells, ...AIR.mod.AIR_SPURS_W.cells], to: [...CIRCUITS.spurs.to, ...AIR.mod.AIR_SPURS_W.to] } });
+    NAV.pieces.push(...A.pieces, ...arenaPieces()); NAV.zones.push(...zones); linkPieces(NAV.pieces, { ...CIRCUITS, ...AIR_CIRCUITS_W, ...ARENA_CIRCUITS, nudo: LINK_CIRCUIT, spurs: { cells: [...CIRCUITS.spurs.cells, ...AIR.mod.AIR_SPURS_W.cells], to: [...CIRCUITS.spurs.to, ...AIR.mod.AIR_SPURS_W.to] } });
     NAV.first = firstOf(NAV.pieces, NAV.zones); useNav(NAV);
     const before = new Set(airGroup.children); buildPorticos(zones, LIVE.ZFIRST, airGroup); const gates = airGroup.children.filter(o => !before.has(o));
     for (const g of [...cones.slice(nCone).map(c => c.g), ...AIR.signs.map(s => s.g)]) bake(g, { geo: BOX });

@@ -17,10 +17,14 @@ const RING_GAP = 160, RING_T = 80;       // CERO: ventaja al salir y tiempo para
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), dec = c => c === 126 ? 92 : c;
 
 // D: { group, makeCar, part, pieces(), groundH, gravity, railAt, ring, spawn, V, angDiff, sfx, pop, slow(x, y, z), traffic, healRails(), score(n), meter, stats, el: { hud, card }, guide(p | null), inside(x, z) → zona }
+const OLD = ['parque', 'centro', 'poligono', 'puerto', 'nudo', 'terminal', 'llegadas', 'hangares', 'pistas', 'carga', 'hoteles', 'mercado'];   // los 12 primeros
 export function createRivals(D) {
   const won = (() => { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && typeof o === 'object' ? o : {}; } catch { return {}; } })();   // { zona: 1 (vencido) | 0 (visto), cero, n: duelos, pend: 1 mientras el primero no se acabe }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(won)); } catch {} };
-  const beaten = z => won[z] === 1, count = () => Object.keys(RIVAL).filter(beaten).length;
+  const beaten = z => won[z] === 1, count = () => Object.keys(RIVAL).filter(beaten).length, TOTAL = Object.keys(RIVAL).length;
+  // CERO, una vez ganado el derecho, no se pierde aunque la ciudad crezca. v < 2: partidas de cuando los jefes eran 12
+  if (!(won.v >= 2)) { if (won.cero === 1 || OLD.every(beaten)) won.lib = 1; won.v = 2; save(); }
+  const open = () => won.lib === 1 || won.cero === 1 || count() === TOTAL;
 
   // ---------- recorrido de cada zona: puntos cada 2 m, largo acumulado, velocidad que admite cada curva y dónde está el centro de cada pieza ----------
   function route(z) {
@@ -65,7 +69,7 @@ export function createRivals(D) {
   // cuántos pasos tiene su duelo: los circuitos cortos se dan dos veces; los abiertos dejan sitio para llegar al final
   const lenOf = R => R.closed ? (R.ps.length < 7 ? R.ps.length * 2 : R.ps.length) : R.ps.length < 8 ? R.ps.length - 1 : Math.min(R.ps.length - 2, 12);
 
-  const list = Object.entries(RIVAL).map(([z, def]) => { const T = route(z); return { z, def, T, n: T.n, s: Math.min(T.mid[0] * .5, T.closed ? 1e9 : T.hold), v: 0, off: 0, offV: 0, x: 0, y: 0, z_: 0, yaw: 0, pitch: 0, roll: 0, st: 0, mode: 'ronda', cd: 0, C: null, spin: 0, boost: 0, prev: null }; });
+  const list = Object.entries(RIVAL).filter(([z]) => ROUTES[z]).map(([z, def]) => { const T = route(z); return { z, def, T, n: T.n, s: Math.min(T.mid[0] * .5, T.closed ? 1e9 : T.hold), v: 0, off: 0, offV: 0, x: 0, y: 0, z_: 0, yaw: 0, pitch: 0, roll: 0, st: 0, mode: 'ronda', cd: 0, C: null, spin: 0, boost: 0, prev: null }; });
   const byZone = Object.fromEntries(list.map(r => [r.z, r]));
   const boss = { z: 'cero', def: CERO, mode: 'fuera', C: null, x: 0, y: 0, z_: 0, yaw: 0, pitch: 0, roll: 0, st: 2, t: 0, v: 20, cd: 0, prev: null };
 
@@ -156,8 +160,8 @@ export function createRivals(D) {
     const first = how === 'gana' && !beaten(r.z);
     if (how === 'gana') {
       won[r.z] = 1; save(); D.score(first ? 5000 : 2000); D.stats.add('duelos'); D.sfx('bank', 5000, true); D.meter.once('duelo-gana'); D.slow(r.x, r.y, r.z_, true); card(r, r.def.say[2], 'win');
-      D.pop(first ? '¡TERRITORIO TUYO! ' + count() + '/12' : '¡REVANCHA GANADA!', MINE); D.changed(r.z);
-      if (first && count() === 12) setTimeout(() => { D.pop('ALGUIEN TE ESPERA EN LA BARRA INFINITA', '#f2c230'); D.sfx('sky'); D.meter.once('ciudad-completa'); }, 3200);
+      D.pop(first ? '¡TERRITORIO TUYO! ' + count() + '/' + TOTAL : '¡REVANCHA GANADA!', MINE); D.changed(r.z);
+      if (first && count() === TOTAL && won.lib !== 1) { won.lib = 1; save(); setTimeout(() => { D.pop('ALGUIEN TE ESPERA EN LA BARRA INFINITA', '#f2c230'); D.sfx('sky'); D.meter.once('ciudad-completa'); }, 3200); }
     } else { D.sfx('lose'); D.meter.once('duelo-pierde'); card(r, r.def.say[1], 'lose'); D.sfx('claxon', r.def.cfg.claxon); }
   }
   // tu avance en metros de su recorrido: el último paso hecho más lo que llevas hacia el siguiente
@@ -171,7 +175,7 @@ export function createRivals(D) {
     const dist = Math.hypot(S.x - p.cx, S.z - p.cz);
     if (dist < GATE) { FX.hit(S); D.sfx('pieza', d.g); d.g++; if (d.g === d.gates.length) return end('gana'); }
     if (!FX.step(dt, S, d.g)) return end(null, true);
-    d.me = myWay(S); const gap = r.s - d.me; d.far = dist > FAR ? d.far + dt : 0; if (d.far > FAR_T) return end(null);
+    d.me = myWay(S); const gap = r.s - d.me; d.far = dist > (p.bare ? Math.max(FAR, d.ss[d.g] - (d.ss[d.g - 1] ?? d.s0) + 40) : FAR) ? d.far + dt : 0; if (d.far > FAR_T) return end(null);
     if (r.s >= d.ss.at(-1)) return end('pierde');
     // ritmo: el suyo, algo más si va detrás y algo menos si se escapa, para que siempre haya carrera
     const lim = place(r), burst = r.def.burst && d.t % 7 < 1.600 && d.t > 3; r.boost = burst ? .2 : Math.max(0, r.boost - dt);
@@ -225,7 +229,7 @@ export function createRivals(D) {
   // ---------- CERO: el último, en la barra infinita. No se le gana una carrera: se le alcanza ----------
   let ringRun = null, ringCd = 0;
   function bossStep(dt, S) {
-    const ready = count() === 12, on = ready && Math.hypot(S.x, S.z) < 420; if (!on && !ringRun) { if (boss.on) show(boss, false); return; }
+    const ready = open(), on = ready && Math.hypot(S.x, S.z) < 420; if (!on && !ringRun) { if (boss.on) show(boss, false); return; }
     body(boss); if (!boss.on) { boss.prev = null; show(boss, true); }
     const ring = D.ring, G = S.grind?.r === ring ? S.grind : null; ringCd = Math.max(0, ringCd - dt);
     if (!ringRun && G && ringCd <= 0 && !duel) {
@@ -316,7 +320,7 @@ export function createRivals(D) {
     cancel() { D.unfilm?.(); if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); } crumbs.length = 0; el.card.hidden = true; cardT = 0; },
     get bad() { return FX.bad; }, get duel() { return duel; }, get hunt() { return hunt; }, get ring() { return ringRun; }, get last() { return last; }, get busy() { return !!(duel || ringRun || hunt); },
     get call() { return call; }, meet, where: z => byZone[z], get seek() { return seek; },
-    beaten, count, def: z => RIVAL[z], cero: CERO, get ceroDone() { return won.cero === 1; }, get won() { return won; },
+    beaten, count, total: TOTAL, get open() { return open(); }, def: z => RIVAL[z], cero: CERO, get ceroDone() { return won.cero === 1; }, get won() { return won; },
     near: L => list.filter(r => r.on && Math.hypot(r.x - L.x, r.z_ - L.z) < 140).map(r => ({ id: 'riv:' + r.z, x: r.x, y: r.y, z: r.z_, v: r.v, tow: false })),
     marks: () => [...list, boss].filter(r => r.on || r === seek).map(r => ({ x: r.x, z: r.z_, id: r.def.id, zone: r.z, edge: r === seek, won: beaten(r.z) || (r === boss && won.cero === 1), hot: r === duel?.r || r === hunt?.r })),
   };

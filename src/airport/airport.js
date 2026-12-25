@@ -20,6 +20,7 @@ import { buildLink } from '../city/city-link.js';
 import { BARRIO_CIRCUITS, BARRIO_SPURS, barrioOf } from './air-barrio.js';
 import { buildTerminal } from './air-terminal.js';
 import { buildTower } from './air-tower.js';
+import { arenaOf } from './air-arenas.js';
 import { fixRamps, AIR_RAMPS } from '../city/flow-fixes.js';
 
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0];
@@ -29,8 +30,8 @@ const ci = v => Math.max(-3, Math.min(3, v));
 // ---------- zonas y circuitos ----------
 export const AIR_ZONES = ['terminal', 'llegadas', 'hangares', 'pistas', 'carga'];
 export const LINK_ZONES = ['hoteles', 'mercado'];   // los distritos del barrio van al final para no cambiar las teclas del mapa
-export const AIR_NAME = { nudo: 'EL NUDO', hoteles: 'HOTELES', mercado: 'EL MERCADO', terminal: 'TERMINAL', llegadas: 'LLEGADAS', hangares: 'HANGARES', pistas: 'PLATAFORMA', carga: 'CARGA', runway: 'PISTA DE DESPEGUE' };
-export const AIR_COL = { nudo: '#b08af0', hoteles: '#ff6ab0', mercado: '#40c8b0', terminal: '#8ad8f0', llegadas: '#f2c230', hangares: '#5ad06a', pistas: '#e86a8a', carga: '#ff8a30' };
+export const AIR_NAME = { nudo: 'EL NUDO', hoteles: 'HOTELES', mercado: 'EL MERCADO', terminal: 'TERMINAL', llegadas: 'LLEGADAS', hangares: 'HANGARES', pistas: 'PLATAFORMA', carga: 'CARGA', runway: 'LA PISTA' };
+export const AIR_COL = { nudo: '#b08af0', hoteles: '#ff6ab0', mercado: '#40c8b0', terminal: '#8ad8f0', llegadas: '#f2c230', hangares: '#5ad06a', pistas: '#e86a8a', carga: '#ff8a30', runway: '#4a8cff' };
 export const airZoneOf = (i, j) => Math.abs(i) <= 1 ? (j >= 2 ? 'llegadas' : j <= -2 ? 'pistas' : 'terminal') : i <= -2 ? 'hangares' : 'carga';
 export const RUNWAY = { x0: -262, x1: 262, z0: -348, z1: -312, zc: -330 };
 // CUBIERTA de la terminal (losa a 15 m sobre las 3×3 celdas del centro y sus calles, con el atrio del carrusel abierto) y PLATAFORMA (explanada de las pistas)
@@ -38,7 +39,7 @@ export const ROOF = { x: 126, z0: -112, z1: 114, hole: 26, top: 15.4, y0: 14.8 }
 export const APRON = { x: 120, z0: -312, z1: -120 };
 export const JUMBO_X = 190;   // donde espera el avión de carga antes de despegar (junto a su camión escalera y su rampa de embarque)
 const Z0 = 640 + AIR_DZ;   // el centro del aeropuerto cae en (0, 800) del mundo
-const localDistrict = (x, z) => z < -290 ? 'runway' : airZoneOf(ci(Math.round(x / CELL)), ci(Math.round(z / CELL)));
+const localDistrict = (x, z) => arenaOf(-x, Z0 - z) || (z < -290 ? 'runway' : airZoneOf(ci(Math.round(x / CELL)), ci(Math.round(z / CELL))));
 // terminal (centro) → llegadas (norte) → hangares; pistas y carga son circuitos cerrados. La salida de cada pieza apunta a la siguiente.
 export const AIR_CIRCUITS = {
   terminal: { cells: [[0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1]], closed: true },   // anillo alrededor del carrusel (AIR_SPURS)
@@ -810,6 +811,7 @@ export function makeJumbo(H) {
 import * as MOD from '../city/modelos.js';
 export { makeBarrioLife } from './air-barrio.js';
 export { makeEvents } from './air-events.js';
+export { ARENA_ZONES, ARENA_CIRCUITS, arenaPieces } from './air-arenas.js';
 import { buildEvents } from './air-events.js';
 export { LINK_CIRCUIT, makeLinkTrain } from '../city/city-link.js';
 export { makeTerminalLife } from './air-terminal.js';

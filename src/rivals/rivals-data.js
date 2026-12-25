@@ -29,6 +29,8 @@ export const RIVAL = {
     say: ['PERDONA. LAS NORMAS SON LAS NORMAS', 'TRAZADA LIMPIA, VICTORIA LIMPIA', 'HE PISADO UNA LÍNEA. MERECIDO', 'HE REPASADO LAS NORMAS'] },
   mercado: { id: 'farol', call: 'NUNCA HE PERDIDO. CREO', air: 'flip', name: 'FAROL', v: 23.5, burst: true, smoke: 0xffb060, cfg: cla({ pintura: 'mandarina', cuerpo: 'furgon', vinilo: 'ninguno', claxon: 'cucaracha' }),
     say: ['SOY EL MÁS RÁPIDO. CREO', '¿VES? NO MENTÍA', 'VALE. ERA UN FAROL', 'ESTA VEZ VA EN SERIO'] },
+  runway: { id: 'turbina', call: 'AQUÍ SE VIENE A CORRER', name: 'TURBINA', v: 30, burst: true, smoke: 0x9ccaff, cfg: dep({ pintura: 'marino', cuerpo: 'shooting', capo: 'rendijas', ruedas: 'turbina', aleron: 'doble', escape: 'central', vinilo: 'lineas', altura: 'ras', claxon: 'triple' }),
+    say: ['AUTORIZADO PARA DESPEGAR', 'NI EL AVIÓN ME SIGUE', 'ME HE QUEDADO SIN PISTA', 'MOTORES EN MARCHA OTRA VEZ'] },
 };
 export const CERO = { id: 'cero', name: 'CERO', smoke: 0xffffff, cfg: dep({ pintura: 'negro', acento: 'blanco', cuerpo: 'prototipo', acabado: 'mate', aleron: 'cisne', ruedas: 'aero', lunas: 'oscuras', vinilo: 'ninguno', claxon: 'triple' }),
   say: ['ALCÁNZAME Y LA CIUDAD ES TUYA', 'NADIE ME HA TOCADO NUNCA', 'UNO. AHORA ERES TÚ EL UNO', 'OTRA VEZ, DESDE CERO'] };

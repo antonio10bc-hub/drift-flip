@@ -39,7 +39,7 @@ export function createNav({ FONTS, scene, part, GB, groundH, CITY, isRP, skLast,
   function drawSign(z) {
     const { cv, tex } = PORT[z], x = cv.getContext('2d');
     x.fillStyle = '#0f0f1b'; x.fillRect(0, 0, 256, 96); x.strokeStyle = ZCOL[z]; x.lineWidth = 6; x.strokeRect(3, 3, 250, 90);
-    x.textAlign = 'center'; x.fillStyle = ZCOL[z]; x.font = "30px 'Dela Gothic One', sans-serif"; x.fillText(ZNAME[z], 128, 40);
+    x.textAlign = 'center'; x.fillStyle = ZCOL[z]; x.font = "30px 'Dela Gothic One', sans-serif"; x.fillText(ZNAME[z], 128, 40, 236);
     x.fillStyle = '#e8c870'; x.font = "18px 'Dela Gothic One', sans-serif"; x.fillText('RÉCORD ' + fmtT(ZREC[z]), 128, 74); tex.needsUpdate = true;
   }
   function buildPorticos(zones, first, grp) { for (const z of zones) {
@@ -98,7 +98,7 @@ export function createNav({ FONTS, scene, part, GB, groundH, CITY, isRP, skLast,
   }
   function nav(dt) {
     const p = pieceAt(S.x, S.z);
-    if (p && Math.hypot(S.x - p.cx, S.z - p.cz) < 18) {   // pasa por el centro de la pieza
+    if (p && Math.hypot(S.x - p.cx, S.z - p.cz) < (p.r ?? 18)) {   // pasa por el centro de la pieza
       if (N.cur !== p) { N.cur = p; if (N.run && N.run.zone !== p.zone) N.run = null; if (p.idx === 0) N.run = { zone: p.zone, k: -1, t0: LIVE.simT }; }
       N.vis = true;
     }
