@@ -130,8 +130,8 @@ export function makeRivals(R, H) {
       r.aggCd = Math.max(0, (r.aggCd || 0) - dt);   // a ratos: 1,5 s echándose encima y luego 5 s de respiro (si no, te encajona contra una rampa)
       if (r.def.aggr && me && me.on && !a.f && !r.rail && !r.air) {
         const dx = me.x - r.x, dz = me.z - r.z, al = dx * a.dx + dz * a.dz, la = dx * lx + dz * lz, near = Math.abs(al) < 7 && Math.abs(la) < 8;
-        // antes de echarse encima avisa: bocinazo, chispas rojas hacia ti y «¡BRASA!» (race-step.js lee r.warnNew)
-        if (near && !(r.agg > 0) && !(r.warn > 0) && r.aggCd <= 0) { r.warn = .55; r.warnNew = true; r.warnSd = Math.sign(la) || 1; if (sfx) sfx('honk', r.x, r.y + 1, r.z); }
+        // antes de echarse encima avisa: bocinazo, chispas rojas hacia ti y su placa roja abajo (race-step.js lee r.warn)
+        if (near && !(r.agg > 0) && !(r.warn > 0) && r.aggCd <= 0) { r.warn = .55; r.warnSd = Math.sign(la) || 1; if (sfx) sfx('honk', r.x, r.y + 1, r.z); }
         if (r.agg > 0 && near) offT = clamp(r.off + la, -4.5, 4.5);
       }
       if (r.warn > 0) { r.warn -= dt; if (r.warn <= 0) r.agg = 1.5; }

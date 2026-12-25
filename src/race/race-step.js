@@ -73,11 +73,11 @@ export function createRaceStep({
       LATE.RHUD.sweet(RACE.cd, RACE.launch);
       if (now !== before && now >= 1) { LATE.RHUD.count(now); AU.sfx('count', now); }
       if (RACE.cd <= 0) {
-        RACE.go = RACE.clk; LATE.RHUD.count(0); AU.sfx('count', 0);
+        RACE.go = RACE.clk; LATE.RHUD.count(0, RACE.launch === 1 && thr); AU.sfx('count', 0);
         if (RACE.launch === 1 && thr) {
           const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
           S.vx = fx * 18; S.vz = fz * 18; S.boost = 1.25; S.boostL = 1; turboKick(1);
-          pop('¡SALIDA PERFECTA!', '#f2c230'); AU.sfx('turbo', 2);
+          AU.sfx('turbo', 2);
         } else AU.sfx('turbo', 1);
       }
     }
@@ -99,7 +99,6 @@ export function createRaceStep({
         for (let q = 0; q < RACE.gust * 4; q++) { const a = rnd(-12, 12), h = rnd(-.5, 3); spawn(q % 2 ? 0xf4f0e8 : 0xd8d0c4, V(S.x + p.dx * a - lx * nd * 9, S.y + h, S.z + p.dz * a - lz * nd * 9), V(lx * nd * rnd(14, 22) + S.vx * .8, rnd(-.5, .5), lz * nd * rnd(14, 22) + S.vz * .8), .7, rnd(.2, .4), { basic: true }); }
       }
     }
-    for (const r of RACE.riv.list) if (r.warnNew) { r.warnNew = false; if (Math.hypot(r.x - S.x, r.z - S.z) < 14) pop('¡CUIDADO: ' + r.name + '!', r.def.col); }   // BRASA avisa antes de echarse encima
     RACE.hitCd = Math.max(0, RACE.hitCd - dt); RACE.padCd = Math.max(0, RACE.padCd - dt);
     const hit = RACE.riv.collide(S, !!(S.grind || S.wall || S.lip || S.mag || RACE.resc || S.leap));
     if (hit) {   // choque con un rival: más suave (poca cámara lenta, empujón corto) y con mucho más efecto
@@ -110,7 +109,7 @@ export function createRaceStep({
       for (let i = 0; i < 10; i++) spawn(i % 2 ? rc : 0xffffff, p, V(rnd(-6, 6), rnd(4, 10), rnd(-6, 6)), rnd(.7, 1.1), rnd(.25, .4), { g: 30 });   // lascas de pintura
       for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; spawn(i % 2 ? rc : 0xffffff, p, V(Math.cos(a) * 14, .5, Math.sin(a) * 14), .22, .3, { basic: true }); }   // onda del golpe
       dustRing(hit.x, hit.y - .6, hit.z, 10, 7, .55); LATE.RHUD.flash(hit.r.def.col);
-      AU.sfx('crash', clamp(hit.J / 16, .35, 1)); pop('¡CHOQUE CON ' + hit.r.name + '!', hit.r.def.col); LIVE.score += Math.round(hit.J * 10);
+      AU.sfx('crash', clamp(hit.J / 16, .35, 1)); LIVE.score += Math.round(hit.J * 10);
     }
     if (RACE.hitCd <= 0 && !S.leap) for (const f of R.hits) {   // animales del circuito (ñus, hipopótamos): te lanzan por los aires, nunca te frenan
       const h = f(S); if (!h) continue;
@@ -202,14 +201,14 @@ export function createRaceStep({
         const dx = r.x - S.x, dz = r.z - S.z, al = dx * fx + dz * fz, la = dx * fz - dz * fx;
         if (Math.abs(r.y - S.y) > 3.5) continue;
         if (al > 3 && al < 22 && Math.abs(la) < 3.4 && sp > 18 && S.grounded) {
-          items.push({ d: al - 100, cls: 'draft', col: '#3ad8ff', txt: `▲ REBUFO · ${r.name} ${Math.round(al)} M` });
+          items.push({ d: al - 100, cls: 'draft', col: '#3ad8ff', txt: '▲ REBUFO' });
         } else if (al < 2 && al > -22 && Math.abs(la) < 9) {
           const side = la > 1.2 ? '◀ ' : la < -1.2 ? '▶ ' : '▼ ';
           const ram = r.def.aggr && (r.warn > 0 || Math.abs(al) < 10);
-          items.push({ d: Math.abs(al) - (ram ? 50 : 0), cls: ram ? 'ram' : 'near', col: r.def.col, txt: `${side}${r.name} ${Math.max(1, Math.round(-al))} M${ram ? ' !' : ''}` });
+          items.push({ d: Math.abs(al) - (ram ? 50 : 0), cls: ram ? 'ram' : 'near', col: r.def.col, txt: side + r.name + (ram ? ' !' : '') });
         }
       }
-      LATE.RHUD.radar(items.sort((a, b) => a.d - b.d).slice(0, 2));   // los dos que más importan: rebufo, BRASA y el más cercano
+      LATE.RHUD.radar(items.sort((a, b) => a.d - b.d).filter((it, i) => it.cls !== 'draft' || !i).slice(0, 2));   // los dos que más importan: rebufo, BRASA y el más cercano
     } else LATE.RHUD.radar([]);
     // caer al vacío (por un hueco o una abertura): de vuelta a la pista
     const ty = CL[i].y;

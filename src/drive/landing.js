@@ -2,7 +2,7 @@
 import { TAU, clamp, rnd, angDiff } from '../core/math.js';
 import { V } from '../core/vec.js';
 import { VMAX } from '../game/constants.js';
-import { S, K, LIVE } from '../game/state.js';
+import { S, K, LIVE, RACE } from '../game/state.js';
 
 export function createLanding({ qpH, gradH, spawn, dustRing, AU, pop, addCombo, showTrick, balStep, loseCombo, finishTrick, manualStart }) {
   function openChute() {
@@ -35,7 +35,7 @@ export function createLanding({ qpH, gradH, spawn, dustRing, AU, pop, addCombo, 
       else if (K.Space && Math.abs(S.sSm) > .3 && sp > 8) driftLink();   // caer derrapando enlaza el combo con el derrape
       // si no, se cobra tras BANK_GRACE en suelo plano (en step)
     }
-    else if (!bad && S.airT > .7) { const pts = Math.round(S.airT * 200); LIVE.score += pts; pop('AIRE +' + pts, '#fff'); }
+    else if (!bad && S.airT > .7) { const pts = Math.round(S.airT * 200); LIVE.score += pts; if (!RACE.on) pop('AIRE +' + pts, '#fff'); }
     S.trick = null; S.airT = 0;
   }
   // giros libres en el aire (A/D mantenidas): cada media vuelta completa puntúa al caer

@@ -261,7 +261,8 @@ export function createLeaps(H) {
         S.grind = S.wall = S.lip = S.mag = S.manual = S.trick = S.vflip = S.chute = S.hop = null; S.trickBuf = null; S.grounded = false; S.apex = null;
         const v0 = L.vFoot ?? spd, pr = predict(L, S.x, Math.max(S.y, d.y), S.z, v0, h);
         S.leap = launch(L, S.x, Math.max(S.y, d.y), S.z, v0, h); L.vFoot = null;
-        S.leap.why = L.m !== 'idle' ? ['OCUPADO', '#ff4a4a'] : Math.abs(pr.dl) > Math.abs(pr.dy) ? ['TORCIDO', '#ffa020'] : pr.dy > 0 ? ['MUY RÁPIDO', '#ff4a4a'] : ['MUY LENTO', '#5a9aff'];   // con el color de la luz del pórtico S.leap.si = lp.sR; L.lastU = u; L.lamp = 'off'; lp.lampM.color.setHex(LAMP.off);
+        S.leap.why = L.m !== 'idle' ? ['OCUPADO', '#ff4a4a'] : Math.abs(pr.dl) > Math.abs(pr.dy) ? ['TORCIDO', '#ffa020'] : pr.dy > 0 ? ['MUY RÁPIDO', '#ff4a4a'] : ['MUY LENTO', '#5a9aff'];   // con el color de la luz del pórtico
+        S.leap.si = lp.sR; L.lastU = u; L.lamp = 'off'; lp.lampM.color.setHex(LAMP.off);
         sfx('jump'); return true;
       }
       L.lastU = u;
@@ -278,7 +279,7 @@ export function createLeaps(H) {
       sfx(Q.L.lp.snd?.rel ?? 'fire', S.x, S.y, S.z); showTrick('¡ATAJO!', addCombo(Q.L.lp.combo || 'ATAJO', 1000)); note(RACE.id, 9);
     } else if (p.done === 'miss') {
       const M = Q.M; S.leap = null; S.yaw = M.h1; S.vx = M.q.dx * MISS_V; S.vz = M.q.dz * MISS_V; S.vy = -2; S.apex = null;
-      pop('¡CASI! ' + Q.why[0], Q.why[1]); sfx('land');
+      pop(Q.why[0], Q.why[1]); sfx('land');
     }
   }
   function tiltPose(tilt) { const p = me.pose; if (p) tilt.rotation.set(p.rx, 0, p.rz); }
