@@ -1106,16 +1106,16 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 @keyframes meGlow { 0%, 100% { filter: drop-shadow(0 0 2px #35d8ff); } 50% { filter: drop-shadow(0 0 5px #35d8ff) brightness(1.15); } }
 @keyframes meTurn { to { rotate: 360deg; } }
 @keyframes meWave { 0% { scale: .8; opacity: .7; } 70%, 100% { scale: 1.4; opacity: 0; } }
-/* «haz clic en un barrio para viajar», en la cabecera del mapa: chapa de holograma con una barrida de luz */
-.mnb > header:has(.vt) > i { flex: none; }
-#map .vt { position: relative; overflow: hidden; margin: -2px auto; padding: 10px 20px; font-size: 14px; line-height: 1.2; text-align: center; background: repeating-linear-gradient(0deg, rgba(53, 216, 255, .13) 0 2px, transparent 2px 5px), var(--ink); color: #fff; border: 2px solid #35d8ff; transform: skewX(-10deg); animation: vtIn .45s cubic-bezier(.2, 1.2, .4, 1) both, vtGlow 1.2s .45s ease-in-out infinite alternate; }
-#map .vt span { display: block; transform: skewX(10deg); }
+/* «haz clic en un barrio para viajar»: chapa de holograma bien grande, a caballo entre la cabecera blanca y lo negro, con una barrida de luz. Mide según el ancho de la cabecera para no pisar el título ni los botones */
+.mnb > header:has(.vt) { position: relative; z-index: 3; container-type: inline-size; }
+#map .vt { position: absolute; left: 50%; top: calc(100% + 2px); translate: -50% -50%; width: max-content; box-sizing: border-box; pointer-events: none; overflow: hidden; margin: 0; padding: .3em .45em; font-size: min(42px, 3.8cqi); line-height: 1.12; text-align: center; background: repeating-linear-gradient(0deg, rgba(53, 216, 255, .13) 0 2px, transparent 2px 5px), var(--ink); color: #fff; border: 4px solid #35d8ff; transform: skewX(-10deg); animation: vtIn .45s cubic-bezier(.2, 1.2, .4, 1) both, vtGlow 1.2s .45s ease-in-out infinite alternate; }
+#map .vt span { display: block; max-width: 15.4em; text-wrap: balance; transform: skewX(10deg); }
 #map .vt::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; background: linear-gradient(90deg, transparent, rgba(53, 216, 255, .55), transparent); animation: vtScan 2.2s ease-in-out infinite; }
 @keyframes vtIn { 0% { opacity: 0; scale: .4 1; } 40% { opacity: 1; } 55% { opacity: .3; } }
-@keyframes vtGlow { from { box-shadow: 0 0 4px #35d8ff; } to { box-shadow: 0 0 18px 2px #35d8ff; } }
+@keyframes vtGlow { from { box-shadow: 0 0 4px #35d8ff; } to { box-shadow: 0 0 30px 4px #35d8ff; } }
 @keyframes vtScan { 0% { translate: -110% 0; } 60%, 100% { translate: 320% 0; } }
 @media (prefers-reduced-motion: reduce) { #map .vt, #map .vt::after, #map .s-mapa .me canvas, #map .me i { animation: none; } #map .me i + i, #map .vt::after { display: none; } }
-@media (max-aspect-ratio: 1 / 1) { .mnb > header:has(.vt) > i { display: none; } #map .vt { padding: 7px 12px; font-size: 11px; } }
+@media (max-aspect-ratio: 1 / 1) { #map .vt { top: calc(100% - 4px); translate: -50% 0; font-size: min(33px, 6cqi); } }   /* en vertical cuelga de la cabecera: centrado taparía cerrar */
 @media (max-aspect-ratio: 1 / 1) { #map .zc.izq, #map .zc.der { left: 14px; right: 18px; width: auto; } #map .zc.aba { top: auto; bottom: 18px; } }
 /* medallas */
 .coin { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-sizing: border-box; font: 400 12px/1 var(--font); color: var(--ink); border: 2px dashed #b8b8b8; }

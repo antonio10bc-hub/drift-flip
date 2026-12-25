@@ -403,7 +403,7 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/race/circui
 8. **Una sola llamada holográfica a la vez**, cada una hasta que se use, y nunca en un duelo, un reto o una carrera: primero el taller, luego el TAB y el globo. Si todo brilla, nada llama la atención.
 
 9. **La ficha de un barrio** ([src/menu/map-card.js](src/menu/map-card.js)): al pasar por encima de uno descubierto salen su jefe, si está vencido, tu récord y sus letras, en el rincón contrario para no taparlo. **Viajar se confirma:** el primer toque la deja puesta con VIAJAR y CANCELAR; viaja VIAJAR, Intro o un segundo toque en el mismo barrio, pero no un doble clic rápido. ESC cierra la ficha antes que el menú.
-10. **Enseñar a viajar:** con dos barrios descubiertos, un aviso en la cabecera del mapa, lejos de lo que hay que tocar, hasta que se toca un barrio. Mientras sale, MUNDO no llama, salvo al llegar desde la llamada del TAB, que entonces espera él.
+10. **Enseñar a viajar:** con dos barrios descubiertos, un aviso bien grande, centrado a caballo entre la cabecera blanca y lo negro (en vertical, colgado de la cabecera), hasta que se toca un barrio. No pisa el título ni los botones. Mientras sale, MUNDO no llama, salvo al llegar desde la llamada del TAB, que entonces espera él.
 11. **Las letras por coger salen como letras**, no como cuadrados, y **la flecha de tu coche está siempre animada**, en holograma y con discreción: retícula fina, onda corta y brillo. Va encima del lienzo: el mapa no se repinta.
 
 ### 17.8 El álbum y la caza de fotos ([src/photo/album.js](src/photo/album.js), [src/photo/caza.js](src/photo/caza.js))
