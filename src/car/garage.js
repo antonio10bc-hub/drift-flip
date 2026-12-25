@@ -22,7 +22,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const savePresets = () => { try { localStorage.setItem('driftflip.presets', JSON.stringify(presets)); } catch {} };
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const hex = c => '#' + c.toString(16).padStart(6, '0');
-  let tab = 0, row = 0, pv = null, styleMsg = '', styleT = 0, fcl = 'all', ren = -1, cpd = -1, delAsk = -1, delT = 0, helpOn = false; const hist = [];
+  let tab = 0, row = 0, pv = null, fcl = 'all', ren = -1, cpd = -1, delAsk = -1, delT = 0, helpOn = false; const hist = [];
   try { helpOn = localStorage.getItem('driftflip.ayudaTaller') === '1'; } catch {}   // plegada hasta que la abras
   // filas de la pestaña: fuera las que la clase deja en una sola pieza (en las rarezas, casi todo lo de forma) y los textos de las rarezas
   const rowKeys = () => { const cl = C.cfg.clase; return TABS[tab][1].filter(k => !(MODULES[k].text ? cl === 'rarezas' : (CLASES[cl].p[k]?.length ?? 2) < 2)); };
@@ -46,7 +46,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const render = () => {
     if (!pv) markTried(C.cfg);
     const keys = rowKeys(), used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0); row = Math.max(0, Math.min(row, keys.length - 1));
-    const cl = C.cfg.clase, RND = `<button data-r="1">${CALL}<span>${styleMsg || 'ALEATORIO'}</span></button>`;
+    const cl = C.cfg.clase, RND = `<button data-r="1">${CALL}<span>ALEATORIO</span></button>`;
     if (MOB) {   // móvil: solo las clases arriba y ALEATORIO abajo (sin pestañas, MIS COCHES ni vista previa)
       el.innerHTML = '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '<button data-x="1" aria-label="CERRAR">' + icon('close') + '</button></div>'
         + `<div class="ft">${RND}</div>`;
@@ -161,7 +161,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     else if (d.ns) { sub.querySelector('#gname')?.focus(); sfx('click'); return; }
     else if (d.help) { helpOn = !helpOn; try { localStorage.setItem('driftflip.ayudaTaller', helpOn ? '1' : '0'); } catch {} sfx('click'); }
     else if (d.cl) selCls(d.cl);
-    else if (d.r) { push(); const st = C.random(); hooks.random?.(); sfx('rnd'); changed(); if (st) { styleMsg = 'ESTILO ' + st; clearTimeout(styleT); styleT = setTimeout(() => { styleMsg = ''; render(); }, 2200); } }
+    else if (d.r) { push(); C.random(); hooks.random?.(); sfx('rnd'); changed(); }
     else if (d.u) undo();
     else if (d.k) { row = Math.max(0, rowKeys().indexOf(d.k)); if (d.v) apply(d.k, d.v); else if (MODULES[d.k].tune) apply(d.k, String(+C.cfg[d.k] + +d.d)); else cyc(d.k, +d.d); }
     render(); if (!sub.hidden) renderSub(); b.blur();
