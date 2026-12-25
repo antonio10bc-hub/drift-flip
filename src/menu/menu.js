@@ -3,6 +3,7 @@
 // En apaisado, los iconos van a la izquierda; en vertical (móvil), abajo, al alcance del pulgar.
 import { albumSection } from './menu-album.js';
 import { retoSection } from './menu-reto.js';
+import { garageSection } from './menu-garage.js';
 import { drawGhost } from '../rivals/reto.js';
 import { createShadows, createZoneCard, drawLetter } from './map-card.js';
 import { premiere, shake } from './map-reveal.js';
@@ -114,6 +115,7 @@ export function createMenu(D) {
     const travel = z => { CARD.close(); D.nav.go(z); };
     const go = z => { if (!D.nav.seen(z)) { shut(); locked(); if (shk) return; shk = z; draw(); return shake({ cv, SH, z, at: mid(z), w: shW(), end: () => { shk = null; draw(); } }); } if (CARD.pick(z, side(z))) return travel(z); if (CARD.pin === z) { sfx('click'); draw(); } };   // viajar se confirma: el primer toque abre la ficha; el segundo, o VIAJAR, viaja
     return {
+      focus(z) { const c = cv; SH.load([z]); setTimeout(() => { if (cur === 'mapa' && !el.hidden && c === cv && c.isConnected && !CARD.pin) go(z); }, 380); },   // desde el ÁLBUM: primero se ve el mapa y luego responde ese barrio
       cells, id: 'mapa', name: 'MAPA', kana: '縄張り', icon: IC.mapa, when: () => !D.inRace(),
       render() {
         hot = shk = late = null; wide = innerWidth > innerHeight; CARD.close();
@@ -138,45 +140,13 @@ export function createMenu(D) {
   const coin = (m, big) => m ? icon('medal-' + m, `coin${big ? ' big' : ''} m${m}`) : `<i class="coin${big ? ' big' : ''} m0"></i>`;
 
   // ---------- RETO DEL DÍA (src/menu/menu-reto.js) ----------
-  const RET = { id: 'reto', name: 'RETO DEL DÍA', tab: 'RETO', kana: '挑戦', icon: IC.reto, when: () => !D.inRace(), dot: () => !D.reto.mark()?.done, ...retoSection({ box, reto: D.reto, nav: D.nav, photo: D.photo, fmt, share: D.share }) };
+  const RET = { id: 'reto', name: 'RETO DEL DÍA', tab: 'RETO', kana: '挑戦', icon: IC.reto, when: () => !D.inRace(), dot: () => !D.reto.mark()?.done, ...retoSection({ box, reto: D.reto, nav: D.nav, photo: D.photo, fmt, share: D.share, calm }) };
 
   // ---------- ÁLBUM: la caza y tus fotos (src/menu/menu-album.js) ----------
-  const ALB = { id: 'album', name: 'ÁLBUM', kana: '写真', icon: IC.album, ...albumSection({ box, album: D.album, alive: () => cur === 'album' && !el.hidden, sfx }) };
+  const ALB = { id: 'album', name: 'ÁLBUM', kana: '写真', icon: IC.album, ...albumSection({ box, album: D.album, alive: () => cur === 'album' && !el.hidden, sfx, place: z => { if (D.inRace() || !D.nav.zones().includes(z)) return null; return () => { show('mapa'); MAP.focus(z); }; } }) };
 
-  // ---------- GARAJE: tus coches guardados, con los favoritos delante ----------
-  const GAR = (() => {
-    let copied = -1, ask = -1, del = -1;   // del: el coche que espera el segundo toque para borrarse
-    const card = (p, k, on) => `<div class="cc${on ? ' on' : ''}"><button class="im" data-wear="${k}" aria-label="PONÉRTELO"><img alt=""></button><span>${esc(p.name)}</span>`
-      + `<button class="fv${p.fav ? ' on' : ''}" data-fav="${k}" aria-label="FAVORITO" aria-pressed="${!!p.fav}">${icon('favourite')}</button><button class="dl" data-del="${k}" aria-label="QUITAR">${icon('close')}</button>`
-      + (del === k ? `<span class="as"><button class="ok" data-delok="${k}">¿BORRAR?</button><button data-delno="1">NO</button></span></div>` : `<button class="cp" data-code="${k}">${copied === k ? '¡ENLACE COPIADO!' : 'COMPARTIR'}</button></div>`);
-    const G = {
-      id: 'garaje', name: 'GARAJE', kana: '車庫', icon: IC.garaje, when: () => !D.inRace(), enter() { del = -1; },
-      render() {
-        const my = D.garage.list(), all = my.map((p, i) => [p, i]), fav = all.filter(([p]) => p.fav), rest = all.filter(([p]) => !p.fav), saved = my.some(p => D.garage.worn(p.cfg));
-        const grid = L => '<div class="cs">' + L.map(([p, k]) => card(p, k, D.garage.worn(p.cfg))).join('') + '</div>';
-        box.innerHTML = `<div class="gb"><button class="mnk red" data-open="1">ABRIR EL TALLER</button>${saved ? '' : '<button class="mnk" data-save="1">GUARDAR EL QUE LLEVO</button>'}</div>`
-          + (fav.length ? '<h3>FAVORITOS</h3>' + grid(fav) : '') + (rest.length ? '<h3>MIS COCHES</h3>' + grid(rest) : '')
-          + (my.length ? fav.length ? '' : '<p class="mnh">PULSA ♥ EN UN COCHE PARA TENERLO SIEMPRE EL PRIMERO</p>' : '<p class="mnh">AÚN NO HAS GUARDADO NINGÚN COCHE. MONTA EL TUYO EN EL TALLER O GUARDA EL QUE LLEVAS.</p>');
-        const L = [...fav, ...rest], im = box.querySelectorAll('.cc img'), my2 = ++job; let i = 0;   // miniaturas: una por fotograma, para no dar tirones al abrir
-        const pump = () => { if (my2 !== job || el.hidden || i >= L.length) return; im[i].src = D.garage.thumb(L[i][0].cfg); i++; requestAnimationFrame(pump); };
-        pump();
-      },
-      click(d) {
-        const top = box.scrollTop, was = del; del = -1;
-        if (d.open) { D.garage.open(); return; }
-        if (d.wear) { D.garage.wear(D.garage.list()[+d.wear].cfg); }
-        else if (d.fav) { D.garage.fav(+d.fav); sfx('save'); }
-        else if (d.save) { D.garage.save(); }
-        else if (d.del) { if (was !== +d.del) del = +d.del; sfx('click'); }   // dos toques: no se puede deshacer
-        else if (d.delok) D.garage.remove(+d.delok);
-        else if (d.delno) sfx('click');
-        else if (d.code) { const p = D.garage.list()[+d.code]; D.share.send(D.share.car(p.name, p.cfg)).then(r => { if (r !== 'copied') return; copied = +d.code; sfx('save'); if (cur === 'garaje' && !el.hidden) { const t = box.scrollTop; G.render(); box.scrollTop = t; } clearTimeout(ask); ask = setTimeout(() => { copied = -1; if (cur === 'garaje' && !el.hidden) { const t = box.scrollTop; G.render(); box.scrollTop = t; } }, 1400); }); return; }
-        else return;
-        G.render(); box.scrollTop = top;
-      },
-    };
-    return G;
-  })();
+  // ---------- GARAJE: el que llevas y tus coches guardados (src/menu/menu-garage.js) ----------
+  const GAR = { id: 'garaje', name: 'GARAJE', kana: '車庫', icon: IC.garaje, when: () => !D.inRace(), ...garageSection({ box, garage: D.garage, classes: D.classes, share: D.share, alive: () => cur === 'garaje' && !el.hidden, calm, sfx }) };
 
   // ---------- TROFEOS: medallas, palabras y récords ----------
   const TRO = {
@@ -184,11 +154,12 @@ export function createMenu(D) {
     render() {
       const cl = Object.keys(D.classes), n = [0, 0, 0, 0], M = D.circuits.list.map(c => ['', ...cl].map(k => { const m = D.circuits.rec(k ? c.id + '|' + k : c.id).medal || 0; n[m]++; return m; }));
       const total = M.length * (cl.length + 1), zs = D.nav.zones(), zr = zs.filter(z => D.nav.rec(z) != null).length;
+      const known = z => D.nav.seen(z) || mineZ(z) || D.nav.rec(z) != null;   // lo que el mapa aún esconde, aquí tampoco se cuenta
       box.innerHTML = '<div class="tr"><div><div class="md">' + [1, 2, 3].map(m => `<div>${coin(m, true)}<b>${n[m]}</b><small>${D.medals[m]}</small></div>`).join('') + `<p>${total - n[0]}/${total}<small>MEDALLAS</small></p></div>`
         + '<div class="tb"><table><thead><tr><th></th><th>LIBRE</th>' + cl.map(k => `<th>${D.classes[k].label}</th>`).join('') + '</tr></thead><tbody>'
         + D.circuits.list.map((c, i) => `<tr><th>${c.name}</th>${M[i].map(m => `<td>${coin(m)}</td>`).join('')}</tr>`).join('') + '</tbody></table></div></div>'
-        + '<div>' + `<h3>RIVALES VENCIDOS <small>${D.riv().count()}/12</small></h3><div class="rvs">` + [...zs, 'cero'].map(z => { const r = z === 'cero' ? CERO : RIVAL[z], w = z === 'cero' ? D.riv().ceroDone : mineZ(z), hid = z === 'cero' && D.riv().count() < 12; return `<div class="${w ? 'g' : ''}" style="--c:${z === 'cero' ? '#fff' : D.nav.color(z)}">${hid ? icon('rival-hidden', 'em') + '<b>???</b>' : emblemSvg(r.id) + '<b>' + r.name + '</b>'}</div>`; }).join('') + '</div>' + D.words().map(w => `<h3>${w.title} <small>${w.got.size}/${w.w.length}</small></h3><div class="wd" style="--c:${w.css}">${[...w.w].map((ch, i) => `<i class="${w.got.has(i) ? 'g' : ''}">${ch}</i>`).join('')}</div>`).join('')
-        + `<h3>TERRITORIOS CON RÉCORD <small>${zr}/${zs.length}</small></h3><div class="zr">` + zs.map(z => `<div class="${D.nav.rec(z) != null ? 'g' : ''}" style="--c:${D.nav.color(z)}"><span>${D.nav.name(z)}</span><b>${fmtT(D.nav.rec(z))}</b></div>`).join('') + '</div></div></div>';
+        + '<div>' + `<h3>RIVALES VENCIDOS <small>${D.riv().count()}/12</small></h3><div class="rvs">` + [...zs, 'cero'].map(z => { const r = z === 'cero' ? CERO : RIVAL[z], w = z === 'cero' ? D.riv().ceroDone : mineZ(z), hid = z === 'cero' ? D.riv().count() < 12 : !known(z); return `<div class="${w ? 'g' : ''}" style="--c:${z === 'cero' ? '#fff' : D.nav.color(z)}">${hid ? icon('rival-hidden', 'em') + '<b>???</b>' : emblemSvg(r.id) + '<b>' + r.name + '</b>'}</div>`; }).join('') + '</div>' + D.words().map(w => `<h3>${w.title} <small>${w.got.size}/${w.w.length}</small></h3><div class="wd" style="--c:${w.css}">${[...w.w].map((ch, i) => `<i class="${w.got.has(i) ? 'g' : ''}">${ch}</i>`).join('')}</div>`).join('')
+        + `<h3>TERRITORIOS CON RÉCORD <small>${zr}/${zs.length}</small></h3><div class="zr">` + zs.map(z => `<div class="${D.nav.rec(z) != null ? 'g' : ''}" style="--c:${D.nav.color(z)}"><span>${known(z) ? D.nav.name(z) : '???'}</span><b>${fmtT(D.nav.rec(z))}</b></div>`).join('') + '</div></div></div>';
     },
   };
 

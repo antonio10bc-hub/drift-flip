@@ -9,7 +9,7 @@ import { fmt } from '../core/dom.js';
 import { BEST } from '../game/saved.js';
 import { S, K, pressed, RACE, GR, LIVE } from '../game/state.js';
 
-export function createMainMenu({ mapEl, setEl, CAR, snapCar, garageEl, isRP, AU, STATS, mine, ZCOL, ZNAME, pieceAt, areaOf, ZREC, fmtT, MMA, ZKEY, goReto, SHARE, goZone, MEDAL, LATE }) {
+export function createMainMenu({ mapEl, setEl, CAR, snapCar, spinCar, garageEl, isRP, AU, STATS, mine, ZCOL, ZNAME, pieceAt, areaOf, ZREC, fmtT, MMA, ZKEY, goReto, SHARE, goZone, MEDAL, LATE }) {
   const ALBUM = createAlbum();
   const ownOf = (i, j) => { const z = LIVE.PIECE_AT.get(i + ',' + j)?.zone || areaOf(i * CELL, j * CELL); return z === 'runway' ? 'pistas' : z; };   // la pista de despegue va con la plataforma
   const MENU = createMenu({
@@ -28,7 +28,7 @@ export function createMainMenu({ mapEl, setEl, CAR, snapCar, garageEl, isRP, AU,
     circuits: {
       list: WORLD_CIRCUITS, rec: k => RACE.rec[k] || {},
     },
-    garage: { ...garageEl.cars, open: () => { MENU.toggle(false); garageEl.cars.open(); } },
+    garage: { ...garageEl.cars, cfg: () => CAR.cfg, spin: spinCar, open: () => { MENU.toggle(false); garageEl.cars.open(); } },
     world: () => { LATE.GLOBO.used(); MENU.toggle(false); LATE.openSel(true); }, settings: () => { MENU.toggle(false); LATE.toggleSet(true); },
   });
 

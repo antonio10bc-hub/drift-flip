@@ -10,7 +10,7 @@ export function createCarShots({ gl, part }) {
   const thumbCv = document.createElement('canvas'); thumbCv.width = TW; thumbCv.height = TH;
   const _tb = new THREE.Box3(), _tc = new THREE.Vector3(), _ts = new THREE.Vector3(), TDIR = new THREE.Vector3(6.2, 2.9, 7.2).normalize();
   function snapCar(cfg, o = {}) { const c = makeCar(part, { cfg, persist: false }); const url = snapObj(c.car, o, c); c.dispose(); return url; }
-  function snapObj(obj, o = {}, c = obj) {   // o.clear: sin fondo (PNG transparente) · o.dir: desde dónde se mira · o.k: encuadre (más bajo = más cerca) · c: lo que recibe o.pose
+  function snapObj(obj, o = {}, c = obj) {   // o.clear: sin fondo (PNG transparente) · o.dir: desde dónde se mira · o.k: encuadre (más bajo = más cerca) · o.raw: el lienzo, sin pasarlo a imagen · c: lo que recibe o.pose
     thumbScene.add(obj);
     obj.updateMatrixWorld(true); _tb.setFromObject(obj); _tb.getCenter(_tc); _tb.getSize(_ts);   // encuadre a la medida: el truck es más alto, el clásico más largo
     const r = Math.max(_ts.length() * .5, 2.4); thumbCam.position.copy(_tc).addScaledVector(o.dir || TDIR, r / Math.sin(THREE.MathUtils.degToRad(thumbCam.fov * .5)) * (o.k || .62)); thumbCam.lookAt(_tc);
@@ -26,8 +26,17 @@ export function createCarShots({ gl, part }) {
     gl.setRenderTarget(prev);
     if (o.clear) { thumbScene.background = bg; gl.setClearColor(cc, ca); }
     thumbScene.remove(obj);
-    return cv.toDataURL();
+    return o.raw ? cv : cv.toDataURL();
   }
 
-  return { snapCar, snapObj };
+  // una vuelta entera alrededor de un coche, en n fotogramas sin fondo: more() dibuja el siguiente que falte; at[f], los ya hechos
+  function spinCar(cfg, n) {
+    let c = makeCar(part, { cfg, persist: false }); const at = [], up = new THREE.Vector3(0, 1, 0), stop = () => { c?.dispose(); c = null; };
+    return { w: TW, h: TH, n, at, stop, more() {
+      if (!c) return; const v = Object.assign(document.createElement('canvas'), { width: TW, height: TH }); v.getContext('2d').drawImage(snapObj(c.car, { clear: true, raw: true, dir: TDIR.clone().applyAxisAngle(up, at.length / n * Math.PI * 2) }), 0, 0);
+      if (at.push(v) >= n) stop();
+    } };
+  }
+
+  return { snapCar, snapObj, spinCar };
 }

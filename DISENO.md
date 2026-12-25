@@ -407,6 +407,10 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/race/circui
 11. **Las letras por coger salen como letras**, no como cuadrados, y **la flecha de tu coche está siempre animada**, en holograma y con discreción: retícula fina, onda corta y brillo. Va encima del lienzo: el mapa no se repinta.
 12. **Un barrio recién descubierto se estrena en el mapa** ([src/menu/map-reveal.js](src/menu/map-reveal.js)): la primera vez que se abre, la frontera a trazos se cierra con su color, el coche del jefe deja de estar a contraluz y la niebla se va. Segundo y medio, una sola vez y sin quitar los mandos. Con movimiento reducido no sale.
 13. **Un barrio oculto responde al tocarlo:** su silueta da una sacudida y parpadea el cartel que dice cómo desbloquearlo.
+14. **GARAJE enseña primero el coche que llevas** ([src/menu/menu-garage.js](src/menu/menu-garage.js)): en grande, girando sobre una plataforma de holograma, con su nombre y su clase. Son 60 fotogramas que se dibujan una vez y se copian: no se renderiza en 3D mientras se mira. Debajo, los guardados y huecos a trazos.
+15. **Lo que el mapa esconde, TROFEOS tampoco lo cuenta:** jefes y barrios sin descubrir salen como «???».
+16. **En RETO el fantasma recorre el plano en bucle**, con su estela, para ver por dónde se va y hacia dónde.
+17. **Del ÁLBUM al mapa:** tocar una silueta sin cazar abre el mapa y responde su barrio (`zone` en `CAZA`): sale su ficha o, si está oculto, da la sacudida. Una pieza nueva de la caza lleva su `zone`, salvo que valga en cualquier sitio.
 
 ### 17.8 El álbum y la caza de fotos ([src/photo/album.js](src/photo/album.js), [src/photo/caza.js](src/photo/caza.js))
 

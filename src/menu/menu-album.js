@@ -3,15 +3,15 @@ import { CAZA } from '../photo/caza.js';
 import { icon } from '../hud/icons.js';
 const NAME = Object.fromEntries(CAZA.map(c => [c.id, c.name]));
 
-// box: donde se pinta · album: src/photo/album.js · alive(): sigue abierta esta sección · sfx
-export function albumSection({ box, album, alive, sfx }) {
+// box: donde se pinta · album: src/photo/album.js · alive(): sigue abierta esta sección · sfx · place(zona): cómo ir a verla en el mapa, o null si ahora no se puede
+export function albumSection({ box, album, alive, sfx, place }) {
   let data = null, at = -1, big = '', ask = 0, run = 0;
   const when = id => new Date(id).toLocaleDateString(document.documentElement.lang === 'en' ? 'en-GB' : 'es-ES', { day: 'numeric', month: 'numeric', year: 'numeric' });
   const free = () => { if (big) URL.revokeObjectURL(big); big = ''; };
   function grid() {
     const { fotos, caza } = data, n = CAZA.filter(c => caza.has(c.id)).length;
-    box.innerHTML = `<h3>LA CAZA <small>${n}/${CAZA.length}</small></h3><p class="mnh cz0">${n === CAZA.length ? '¡LAS TIENES TODAS!' : 'HAZLES UNA FOTO MIENTRAS CONDUCES (F O EL BOTÓN DE LA CÁMARA) Y LA SILUETA SE RELLENA CON ELLA'}</p><div class="cz">`
-      + CAZA.map(c => { const h = caza.get(c.id); return h ? `<button class="g" data-hunt="${c.id}"><img alt="" src="${album.thumb('c' + c.id, h.thumb)}"><b>${c.name}</b></button>` : `<div>${icon('hunt-' + c.id, 'hn')}<b>${c.clue}</b></div>`; }).join('')
+    box.innerHTML = `<h3>LA CAZA <small>${n}/${CAZA.length}</small></h3><p class="mnh cz0">${n === CAZA.length ? '¡LAS TIENES TODAS!' : 'HAZLES UNA FOTO MIENTRAS CONDUCES (F O EL BOTÓN DE LA CÁMARA) Y LA SILUETA SE RELLENA CON ELLA'}</p>${CAZA.some(c => !caza.has(c.id) && c.zone && place(c.zone)) ? '<p class="mnh cz1">TOCA UNA SILUETA PARA VER DÓNDE BUSCAR</p>' : ''}<div class="cz">`
+      + CAZA.map(c => { const h = caza.get(c.id); return h ? `<button class="g" data-hunt="${c.id}"><img alt="" src="${album.thumb('c' + c.id, h.thumb)}"><b>${c.name}</b></button>` : c.zone && place(c.zone) ? `<button class="h" data-zona="${c.zone}">${icon('hunt-' + c.id, 'hn')}<b>${c.clue}</b>${icon('map', 'ic mp')}</button>` : `<div class="h">${icon('hunt-' + c.id, 'hn')}<b>${c.clue}</b></div>`; }).join('')
       + `</div><h3>MIS FOTOS <small>${fotos.length}</small></h3>` + (fotos.length ? '<div class="fs">' + fotos.map((f, i) => `<button data-foto="${i}" aria-label="FOTO ${i + 1}"><img alt="" loading="lazy" src="${album.thumb('f' + f.id, f.thumb)}"></button>`).join('') + '</div>' : '<p class="mnh">AQUÍ SE GUARDAN SOLAS TODAS LAS FOTOS QUE HAGAS</p>');
   }
   async function view(i) {
@@ -31,7 +31,8 @@ export function albumSection({ box, album, alive, sfx }) {
     },
     async click(d, b) {
       if (!data) return;
-      if (d.foto) { view(+d.foto); sfx('click'); }
+      if (d.zona) { sfx('click'); place(d.zona)?.(); }
+      else if (d.foto) { view(+d.foto); sfx('click'); }
       else if (d.hunt) { const i = data.fotos.findIndex(f => f.id === data.caza.get(d.hunt).foto); if (i >= 0) { view(i); sfx('click'); } }   // (si borraste esa foto, queda el recorte)
       else if (d.go) { view(at + +d.go); sfx('click'); }
       else if (d.back) { back(); sfx('click'); }
