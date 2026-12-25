@@ -12,8 +12,17 @@ export function createDrive({
   driveHud, followCam, LATE,
 }) {
   // P y O: otra vez desde la salida, o de vuelta a la pista (o a la pieza). true: este paso ya no simula nada más
+  const HOLD_P = 500; let holdP = 0;
   function restartKeys() {
-    if (RACE.on && (pressed.KeyP || pressed.KeyO)) { const p = pressed.KeyP; pressed.KeyP = pressed.KeyO = false; LATE.raceRespawn(p); return true; }
+    if (RACE.on) {
+      const now = performance.now(), again = () => { RACE.again = false; pressed.KeyP = false; holdP = 0; LATE.RHUD.hold(null); LATE.raceRespawn(true); return true; };
+      if (RACE.again || (pressed.KeyP && (RACE.done || RACE.go === null))) return again();   // en la meta y en el semáforo, al instante
+      if (pressed.KeyP) { pressed.KeyP = false; holdP = now; LATE.RHUD.hold(0); }   // en carrera hay que mantenerla: un toque sin querer no la tira
+      if (holdP) { const k = (now - holdP) / HOLD_P; if (K.KeyP && k >= 1) return again(); if (K.KeyP) LATE.RHUD.hold(k); else { holdP = 0; LATE.RHUD.hold(null); } }
+      if (pressed.KeyO) { pressed.KeyO = false; LATE.raceRespawn(false); return true; }
+      return false;
+    }
+    holdP = 0; RACE.again = false;
     if (pressed.KeyP) { pressed.KeyP = false; if (LIVE.RETO?.again(S)) return true; LIVE.RIV?.cancel(); reset(); N.cur = N.run = N.guide = N.last = null; return true; }
     if (pressed.KeyO) { pressed.KeyO = false; LATE.restartPiece(); return true; }
     return false;

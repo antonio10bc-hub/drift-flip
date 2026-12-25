@@ -6,6 +6,7 @@
 import { MOB, JOY } from './mobile.js';
 import { icon } from '../hud/icons.js';
 import { $ } from '../core/dom.js';
+import { RACE } from '../game/state.js';
 const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
 const vib = ms => { try { navigator.vibrate?.(ms); } catch {} };
 
@@ -70,8 +71,16 @@ function mobile() {
   // mantener el botón del mapa: reiniciar (en carrera, volver a la pista)
   const mb = document.querySelector('#qk [data-key="KeyZ"]');
   let lpT = 0, lpDone = false;
-  mb?.addEventListener('pointerdown', () => { lpDone = false; mb.classList.add('lp'); lpT = setTimeout(() => { lpDone = true; mb.classList.remove('lp'); vib(30); key('keydown', 'KeyP'); key('keyup', 'KeyP'); }, 600); });
+  mb?.addEventListener('pointerdown', () => { lpDone = false; mb.classList.add('lp'); lpT = setTimeout(() => { lpDone = true; mb.classList.remove('lp'); vib(30); if (RACE.on) RACE.again = true; else { key('keydown', 'KeyP'); key('keyup', 'KeyP'); } }, 600); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) mb?.addEventListener(ev, () => { clearTimeout(lpT); mb.classList.remove('lp'); });
+  // en carrera, un botón a la vista para reiniciar: se mantiene, como la P (en la parrilla basta un toque)
+  const rb = document.querySelector('#qk [data-key="KeyP"]');
+  if (rb) {
+    let dn = false; const off = () => { if (dn) { dn = false; key('keyup', 'KeyP'); } };
+    rb.addEventListener('pointerdown', e => { e.preventDefault(); dn = true; key('keydown', 'KeyP'); rb.setPointerCapture?.(e.pointerId); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) rb.addEventListener(ev, off);
+    rb.addEventListener('click', e => e.stopImmediatePropagation());
+  }
   $('qk')?.addEventListener('click', e => { if (lpDone && e.target.closest('[data-key="KeyZ"]')) { lpDone = false; e.stopImmediatePropagation(); } }, true);
   // pantalla de inicio: los gestos en vez de las teclas
   const st = $('start')?.firstElementChild;

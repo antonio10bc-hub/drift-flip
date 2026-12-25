@@ -127,10 +127,10 @@ export function createPad(D) {
     drive(dt) {
       const x = gp.axes[0], l = Math.max(0, Math.abs(x) - DEAD) / (1 - DEAD), j = Math.sign(x) * Math.min(1, l) ** CURVE;
       if (j && !D.auto()) { steering = JOY.on = true; JOY.x = j; } else if (steering) { steering = JOY.on = false; JOY.x = 0; }   // con el stick quieto valen las teclas
-      want({ KeyW: gp.buttons[RT].value > TRIG, KeyS: gp.buttons[LT].value > TRIG, KeyA: j < -.5, KeyD: j > .5, Space: down(A) || down(LB), KeyB: down(Y) });
+      want({ KeyW: gp.buttons[RT].value > TRIG, KeyS: gp.buttons[LT].value > TRIG, KeyA: j < -.5, KeyD: j > .5, Space: down(A) || down(LB), KeyB: down(Y), KeyP: down(DOWN) });   // reiniciar se mantiene: en carrera un toque no basta
       const t = flicked(); if (t) { JOY.trick = t; tips = Math.min(tips, 1.5); }
       if (hit(X)) tap('KeyQ'); if (hit(B)) tap('KeyE'); if (hit(RB)) tap('Digit1');
-      if (hit(UP)) tap('KeyF'); else if (hit(DOWN)) tap('KeyP'); else if (hit(LEFT)) tap('KeyO'); else if (hit(RIGHT)) tap('KeyL');
+      if (hit(UP)) tap('KeyF'); else if (hit(LEFT)) tap('KeyO'); else if (hit(RIGHT)) tap('KeyL');
       else if (hit(VIEW)) tap('Tab'); else if (hit(MENU)) tap('KeyC');
       if (tips > 0) tips -= dt;
     },

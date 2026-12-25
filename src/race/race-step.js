@@ -63,14 +63,14 @@ export function createRaceStep({
           RACE.launch = 1; AU.sfx('turboReady', 2);
           const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), p = V(S.x - fx * 2.1, S.y + .5, S.z - fz * 2.1);
           for (let k = 0; k < 14; k++) spawn(k % 2 ? 0xf2c230 : 0x5ad06a, p, V(-fx * rnd(6, 14) + rnd(-2, 2), rnd(1, 4), -fz * rnd(6, 14) + rnd(-2, 2)), .35, .2, { basic: true });
-        } else if (RACE.cd > 2.1) RACE.launch = -1;
+        } else RACE.launch = RACE.cd > 2.1 ? -1 : RACE.launch === 1 ? 1 : -2;   // pronto o tarde: el semáforo lo dice
       }
       RACE.thrPrev = thr;
       if (RACE.launch === 1 && thr && Math.random() < .35) {
         const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
         spawn(0xf2c230, V(S.x - fx * 2.2 + rnd(-.4, .4), S.y + .45, S.z - fz * 2.2 + rnd(-.4, .4)), V(-fx * rnd(5, 10), rnd(.5, 2), -fz * rnd(5, 10)), .22, .16, { basic: true });
       }
-      LATE.RHUD.sweet(RACE.launch === 1 ? 2 : (RACE.cd <= 2.1 && RACE.cd > 1.6 ? 1 : 0));
+      LATE.RHUD.sweet(RACE.cd, RACE.launch);
       if (now !== before && now >= 1) { LATE.RHUD.count(now); AU.sfx('count', now); }
       if (RACE.cd <= 0) {
         RACE.go = RACE.clk; LATE.RHUD.count(0); AU.sfx('count', 0);

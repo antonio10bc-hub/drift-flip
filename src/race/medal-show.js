@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { TAU, clamp, rnd } from '../core/math.js';
 
-const N = 24, FW = 260, FH = 340, SOLID = 1.15, HOLD = 3, FLY = .65, END = .9;   // fotogramas por vuelta y su tamaño · segundos: maciza, echa a volar, vuelo y chispas del final
+const N = 24, FW = 260, FH = 340, SOLID = 1.15, HOLD = 3, FLY = .65, END = .9, QUICK = 2.2;   // fotogramas por vuelta y su tamaño · segundos: maciza, echa a volar, vuelo y chispas del final · cuántas veces más rápido va la de una medalla repetida
 const COL = [null,
   { kana: '金メダル', name: 'MEDALLA DE ORO', css: '#f2c230', hi: '#fff0a8', c: 0xf2c230, l: 0xffe680, d: 0xc8901a },
   { kana: '銀メダル', name: 'MEDALLA DE PLATA', css: '#c8ccd8', hi: '#ffffff', c: 0xc8ccd8, l: 0xf4f6ff, d: 0x8a90a4 },
@@ -59,7 +59,7 @@ export function createMedalShow({ snapObj, part, sfx }) {
   function frame(now) {
     raf = 0; const c = cur; if (!c) return; raf = requestAnimationFrame(frame);
     if (!more(c.M, 3)) return;
-    const dt = Math.min(.05, c.last ? (now - c.last) / 1000 : 0), { C, M } = c; c.last = now; c.t += dt; const t = c.t;
+    const dt = Math.min(.05, c.last ? (now - c.last) / 1000 : 0), { C, M } = c; c.last = now; c.t += dt * c.sp; const t = c.t;
     const W = innerWidth, H = innerHeight; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const s = Math.min(H * .5, W * .84, 430), cx = W / 2, cy = H * (W < H ? .36 : .4), fly = clamp((t - HOLD) / FLY, 0, 1), base = cy + s * .5, on = clamp(t / .3, 0, 1) * (1 - clamp((t - HOLD) / .25, 0, 1));
     x.clearRect(0, 0, W, H); tx.style.top = base + 6 + 'px';
@@ -98,10 +98,10 @@ export function createMedalShow({ snapObj, part, sfx }) {
   return {
     get on() { return !!cur; }, get still() { return still.matches; }, get t() { return cur ? cur.t : -1; },
     prep: m => { const M = prep(m); let k = 0; const go = () => { if (!more(M, 1) && ++k < 99) requestAnimationFrame(go); }; if (!still.matches) requestAnimationFrame(go); },
-    // host: dónde se cuelga · to(): el hueco (elemento) al que vuela · dim: cuánto oscurece lo de detrás · onFly: al echar a volar · onLand: al encajar · onEnd: al acabar o si se corta antes
-    show({ medal: m, sub, host, to, dim = 0, onFly, onLand, onEnd }) {
-      stop(); const C = COL[m]; cur = { medal: m, C, M: prep(m), t: 0, last: 0, to, dim, onFly, onLand, onEnd };
-      tx.className = 'tx'; tx.style.setProperty('--c', C.css); [C.kana, C.name, sub].forEach((s, i) => { tx.children[i].textContent = s; }); x.clearRect(0, 0, cv.width, cv.height); host.append(el); sfx('sitio', 2); raf = requestAnimationFrame(frame);
+    // quick: la corta, para una medalla que ya tenías · name y kana: otro título (un logro del mundo) · host: dónde se cuelga · to(): el hueco (elemento) al que vuela · dim: cuánto oscurece lo de detrás · onFly: al echar a volar · onLand: al encajar · onEnd: al acabar o si se corta antes
+    show({ medal: m, name, kana, quick, sub, host, to, dim = 0, onFly, onLand, onEnd }) {
+      stop(); const C = COL[m]; cur = { medal: m, C, M: prep(m), t: 0, sp: quick ? QUICK : 1, last: 0, to, dim, onFly, onLand, onEnd };
+      tx.className = 'tx'; tx.style.setProperty('--c', C.css); [kana || C.kana, name || C.name, sub].forEach((s, i) => { tx.children[i].textContent = s; }); x.clearRect(0, 0, cv.width, cv.height); host.append(el); sfx('sitio', 2); raf = requestAnimationFrame(frame);
     },
     skip() { if (cur && cur.t < HOLD) { if (cur.t < SOLID) cur.solid = true; cur.t = HOLD; } },   // directa a su hueco
     stop,

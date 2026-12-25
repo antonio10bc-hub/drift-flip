@@ -23,6 +23,7 @@ export function bindMenuInput({ mapEl, setEl, start, resize, toggleLines, nextFi
     if (e.code === 'KeyB' && !e.repeat && LIVE.running && !isRP() && e.target.tagName !== 'INPUT') { AU.sfx('claxon', CAR.cfg.claxon); if (!RACE.on) LIVE.CITYFX?.scarePigeons(S.x, S.z, 36); }   // sin autorrepetición: mantener B no apila bocinazos   // claxon elegido en el taller
     if (e.code === 'KeyM' && !e.repeat) { AU.init(); const muted = AU.toggle(); try { localStorage.setItem('driftflip.sonido', muted ? '0' : '1'); } catch (er) {} sndLabel(); if (!muted && LIVE.running) engineStart(); }
     if (e.code === 'F9' && RACE.on && LIVE.running) { e.preventDefault(); if (AUTO.on) AUTO.stop(); else AUTO.start(); pop(AUTO.on ? 'PILOTO AUTOMÁTICO' : 'PILOTO MANUAL', '#fff'); return; }
+    if (e.code === 'Enter' && !e.repeat && RACE.on && RACE.done && LIVE.running && !isRP() && !LIVE.PHOTO?.ph && !LIVE.PHOTO?.fly && mapEl.hidden && document.activeElement?.tagName !== 'BUTTON') { LATE.goNext(); return; }   // en la meta: al siguiente circuito
     if (e.code === 'KeyK') toggleLines();
     if ((e.code === 'KeyL' || (e.code === 'Escape' && isRP())) && LIVE.running && !LIVE.PHOTO?.fly && !LIVE.PHOTO?.ph && garageEl.hidden && !GR.on) LIVE.REPLAY.toggleReplay();
     if (!LIVE.running && !LATE.SEL.on && !start.hidden && (e.code === 'KeyW' || e.code === 'Space')) start.click();

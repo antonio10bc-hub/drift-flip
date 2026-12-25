@@ -134,7 +134,7 @@ const LATE = {
   get dxAdd() { return dxAdd; }, get elFlash() { return elFlash; }, get endDrift() { return endDrift; }, get extrasStep() { return extrasStep; },
   get garageEl() { return garageEl; }, get groundH() { return groundH; }, get inWater() { return inWater; }, get isRP() { return isRP; }, get land() { return land; },
   get lettersFx() { return lettersFx; }, get lipStart() { return lipStart; }, get lipStep() { return lipStep; }, get mine() { return mine; },
-  get openChute() { return openChute; }, get openCreator() { return openCreator; }, get openSel() { return openSel; }, get placeAt() { return placeAt; },
+  get openChute() { return openChute; }, get openCreator() { return openCreator; }, get goNext() { return goNext; }, get nextCircuit() { return nextCircuit; }, get openSel() { return openSel; }, get placeAt() { return placeAt; },
   get pullIn() { return pullIn; }, get raceGroup() { return raceGroup; }, get raceRescue() { return raceRescue; }, get raceRespawn() { return raceRespawn; },
   get railBroken() { return railBroken; }, get railKick() { return railKick; }, get rememberCar() { return rememberCar; }, get restartPiece() { return restartPiece; },
   get segHit() { return segHit; }, get showTrick() { return showTrick; }, get spawn() { return spawn; }, get startFirst() { return startFirst; },
@@ -333,11 +333,11 @@ const { raceSlow, ordinal, MEDAL, MEDAL_C, raceProg, racePlace, KP, raceStep } =
   raceId, raceRescue, rescueStep, raceEdge, raceIdx, cutHere, cutWallEdge, LATE,
 });
 // ---- interfaz de carrera y minimapa (src/race/race-hud.js) + piloto automático / ?autotest (src/test/autotest.js) ----
-const LEAP = createLeaps({ RACE, getS: () => S, G, pop: (t, c) => pop(t, c), showTrick: (n, p) => showTrick(n, p), addCombo: (n, p) => addCombo(n, p), sfx: (n, ...a) => AU.sfx(n, ...a), spawn: (...a) => spawn(...a), endDrift: ok => endDrift(ok), groundH: (x, z, y) => groundH(x, z, y), camPos, camLook, actorCtx: () => ({ M: CITY.M, group: raceGroup }) });
+const LEAP = createLeaps({ RACE, tip: (...a) => LATE.RHUD.tip(...a), getS: () => S, G, pop: (t, c) => pop(t, c), showTrick: (n, p) => showTrick(n, p), addCombo: (n, p) => addCombo(n, p), sfx: (n, ...a) => AU.sfx(n, ...a), spawn: (...a) => spawn(...a), endDrift: ok => endDrift(ok), groundH: (x, z, y) => groundH(x, z, y), camPos, camLook, actorCtx: () => ({ M: CITY.M, group: raceGroup }) });
 const { AUTO, ATS } = createAutotest({ RACE, WORLD_CIRCUITS, K, getS: () => S, getSimT: () => LIVE.simT, clearHitstop: () => { LIVE.hitstop = 0; }, medalTimes, MEDAL, raceProg, raceRespawn, raceSlow, step, record: dt => LIVE.REPLAY.record(dt), raceStep, updParts, enterRace, placeAt, cutHere });
 const RCAM = createRaceCam({ RACE, camera, sky, post, car, getS: () => S, groundH, camVis, camClose, camRail, camMovers, segHit });   // cámara de cine tras la meta
 const MSHOW = createMedalShow({ snapObj, part, sfx: (...a) => AU.sfx(...a) });   // la medalla a lo grande: en la meta y al volver al globo
-const { RHUD, drawRaceMini } = createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S });
+const { RHUD, drawRaceMini } = createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S, LATE });
 const { ALBUM, ownOf, MENU } = createMainMenu({ mapEl, setEl, CAR, snapCar, spinCar, garageEl, isRP, AU, STATS, mine, ZCOL, ZNAME, pieceAt, areaOf, ZREC, fmtT, MMA, ZKEY, goReto, SHARE, goZone, MEDAL, LATE });
 // ---------- bucle ----------
 $('qk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: b.dataset.key, key: b.dataset.key.slice(3).toLowerCase() })); });   // accesos rápidos: hacen lo mismo que su tecla
@@ -418,7 +418,7 @@ function enterCity() {   // desde el selector: a la ciudad (sale del circuito si
   placeAt(CITY.spawn); S.combo = null; elCombo.hidden = true; S.dist = null;
   LIVE.MAP_ID = 'ciudad'; try { localStorage.setItem('driftflip.mundo', LIVE.MAP_ID); } catch (e) {}
 }
-const { selFl, SEL, optEl, layoutOpt, openSel, closeSel, selPick } = await createWorldSelect({
+const { selFl, SEL, optEl, layoutOpt, openSel, closeSel, selPick, nextCircuit, goNext } = await createWorldSelect({
   mapEl, start, RAND, GLOBE_P, RND, scene, camera, grad, BOX, glow, part, sky, setLook, CAR, snapCar, snapObj, AU, zoneMsg, fmtT, MMA, CLSCAR, enterRace,
   ordinal, MEDAL, MEDAL_C, enterCity, fitStart, MSHOW, LATE,
 });

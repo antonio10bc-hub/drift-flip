@@ -63,7 +63,8 @@ export async function createWorldSelect({
     optHint.textContent = CIRCUIT_BY_ID[I.id] ? 'ENTRAR' : 'JUGAR';
     c.querySelector('[data-s=go]').textContent = !I.play ? 'PRÓXIMAMENTE' : CIRCUIT_BY_ID[I.id] ? 'ENTRAR' : !LIVE.selFirst && I.id === LIVE.MAP_ID ? 'SEGUIR AQUÍ' : 'JUGAR';
     fitSel();
-    selEl.querySelector('.dots').innerHTML = SELI.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('');
+    fillWorld();
+    selEl.querySelector('.dots').className = 'dots'; selEl.querySelector('.dots').innerHTML = SELI.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('');
     if (nope) { c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); AU.sfx('lose'); } else { const n = SELI.length, d = (i - selPrev + n) % n; AU.sfx('tick', 'move', d && d <= n / 2 ? 1 : -1); }
     selPrev = i;
   };
@@ -71,6 +72,13 @@ export async function createWorldSelect({
   SEL.onHover = () => AU.sfx('tick', 'hover'); SEL.onGo = () => { AU.sfx('ui', 'go'); AU.sfx('dive'); };
   const SELI = ISLANDS.map((_, k) => k);
   // el nombre y la kana del póster se encogen hasta caber en una línea (el póster se estrecha con la ventana y los nombres largos no caben)
+  // cuántos oros de gran premio llevas del mundo (arriba, bajo el título): es la meta de todo el globo
+  const WORLD = ISLANDS.filter(I => CIRCUIT_BY_ID[I.id]), wpEl = selEl.querySelector('.wp'), MODOS = ['', ...Object.keys(CLASES)], recOf = (id, cls) => RACE.rec[cls ? id + '|' + cls : id] || {};
+  const golds = () => WORLD.filter(I => recOf(I.id).medal === 1).length, isFull = id => MODOS.every(c => recOf(id, c).medal);
+  function fillWorld(n = golds()) { wpEl.hidden = LIVE.FIRST; wpEl.classList.toggle('full', n === WORLD.length); wpEl.innerHTML = icon('medal-1') + `<b>ORO ${n}/${WORLD.length}</b><span>${WORLD.map((_, k) => `<i${k < n ? ' class="on"' : ''}></i>`).join('')}</span>`; }
+  // el siguiente circuito al acabar uno: el primero que venga, hacia el este, sin oro en la misma modalidad (y si no queda ninguno, el de al lado)
+  function nextCircuit() { const n = WORLD.length, i = WORLD.findIndex(I => I.id === RACE.id), L = WORLD.map((_, k) => WORLD[(i + 1 + k) % n]); return L.find(I => I.id !== RACE.id && recOf(I.id, RACE.cls).medal !== 1) || L[0]; }
+  function goNext() { AU.sfx('ui', 'go'); selPick(nextCircuit().id, RACE.cls); }
   function fitSel() {
     if (selEl.hidden) return;
     for (const el of selEl.querySelectorAll('.card .kana, .card h2')) {
@@ -102,11 +110,21 @@ export async function createWorldSelect({
     return true;
   }
   function closeOpt() { selEl.classList.remove('p4'); SEL.select(SEL.index); AU.sfx('ui', 'close'); }   // vuelve al póster del sitio (y su cartel); quita las islitas
-  function optHl(k) { if (k !== optSel) { const n = optBox.children.length; AU.sfx('tick', 'move', (k - optSel + n) % n <= n / 2 ? 1 : -1); } optSel = k; SEL.optHl = k; [...optBox.children].forEach((b, j) => b.classList.toggle('hl', j === k)); }
+  function optDots() {   // abajo, un icono por modo con su medalla: se ve de un vistazo qué copas faltan, y se pueden tocar
+    const d = selEl.querySelector('.dots'); d.className = 'dots md5';
+    d.innerHTML = [...optBox.children].map((b, k) => { const m = b.querySelector('.md'); return `<button data-o="${k}" class="${k === optSel ? 'on' : ''}" aria-label="${b.querySelector('b').textContent}">${m.classList.contains('no') ? '<i></i>' : m.outerHTML.replace(/class="[^"]*"/, 'class="ic"')}</button>`; }).join('');
+  }
+  function fitOpt() {   // el nombre del modo se encoge hasta caber entero
+    const b = optBox.children[optSel]?.querySelector('b'); if (!b) return; b.style.fontSize = '';
+    for (let f = parseFloat(getComputedStyle(b).fontSize); f > 11 && b.scrollWidth > b.clientWidth + 1; f--) b.style.fontSize = f + 'px';
+  }
+  function optHl(k) { if (k !== optSel) { const n = optBox.children.length; AU.sfx('tick', 'move', (k - optSel + n) % n <= n / 2 ? 1 : -1); } optSel = k; SEL.optHl = k; [...optBox.children].forEach((b, j) => b.classList.toggle('hl', j === k)); optDots(); optW = 0; }
   function optGo(k) { const b = optBox.children[k]; if (!b) return; optEl.classList.add('out'); selEl.classList.remove('p4'); SEL.confirm(b.dataset.opt || null); }
+  let optW = 0;
   function layoutOpt() {   // ficha en el póster: solo la del modo señalado, grande, encima de los botones (◀ ▶ cambian de modo); las islitas del cielo señalan cuál
     const row = selEl.querySelector('.card .row').getBoundingClientRect(), f = n => n.toFixed(1);
     for (const b of optBox.children) b.style.cssText = `left:${f(row.left + 6)}px;top:${f(row.top - b.offsetHeight - 26)}px;width:${f(row.width - 10)}px;--dx:-40px`;
+    if (optW !== row.width) { optW = row.width; optBox.classList.toggle('nar', row.width < 330); fitOpt(); }
   }
   optBox.addEventListener('pointerover', e => { const b = e.target.closest('[data-opt]'); if (b) optHl([...optBox.children].indexOf(b)); });
   optBox.addEventListener('click', e => { const b = e.target.closest('[data-opt]'); if (!b) return; e.stopPropagation(); b.blur(); optGo([...optBox.children].indexOf(b)); });
@@ -120,7 +138,7 @@ export async function createWorldSelect({
     else return false;
     return true;
   };
-  selEl.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
+  selEl.addEventListener('click', e => { const o = e.target.closest('[data-o]'); if (o) { e.stopPropagation(); o.blur(); optHl(+o.dataset.o); return; } const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
     const n = SELI.length; if (SEL.opt && (a === 'prev' || a === 'next')) { const m = optBox.children.length; optHl((optSel + (a === 'prev' ? m - 1 : 1)) % m); } else if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') { b.blur(); if (SEL.opt) optGo(optSel); else SEL.enter(); } else if (a === 'back') SEL_BACK(); });
   function openSel(back = false) {
     LIVE.RIV?.cancel(); LIVE.RETO?.cancel();
@@ -130,7 +148,7 @@ export async function createWorldSelect({
   }
   // vuelves de un circuito con medalla: se abren sus modos, la medalla se enseña a lo grande y vuela a su icono (gran premio o copa de clase). Cualquier toque o tecla la manda directa
   let prizeT = 0, prizeW = null;
-  const seat = w => optBox.querySelector(`[data-opt="${w.cls || ''}"] .md`), setSeat = (w, m, cls = '') => { const e = seat(w); if (e) e.outerHTML = m ? icon('medal-' + m, 'md' + cls) : '<i class="md no"></i>'; };
+  const seat = w => optBox.querySelector(`[data-opt="${w.cls || ''}"] .md`), setSeat = (w, m, cls = '') => { const e = seat(w); if (e) e.outerHTML = m ? icon('medal-' + m, 'md' + cls) : '<i class="md no"></i>'; if (SEL.opt) optDots(); };
   function prize() {
     const w = RACE.won, i = w ? ISLANDS.findIndex(I => I.id === w.id) : -1; if (i < 0 || SEL.film) return;   // con la película de los circuitos en marcha, para la próxima
     RACE.won = null; if (SEL.index !== i) SEL.select(i);
@@ -138,11 +156,22 @@ export async function createWorldSelect({
     prizeT = setTimeout(() => {
       if (!SEL.opt) SEL.enter(); optHl(Math.max(0, [...optBox.children].findIndex(b => b.dataset.opt === (w.cls || ''))));
       if (MSHOW.still) { prizeW = null; return; }
-      setSeat(w, w.prev);
-      MSHOW.show({ medal: w.medal, sub: ISLANDS[i].name + ' · ' + (w.cls ? 'COPA ' + CLASES[w.cls].label : 'GRAN PREMIO'), host: document.body, to: () => seat(w), dim: .55, onLand: () => { setSeat(w, w.medal, ' stamp'); prizeW = null; }, onEnd: () => { if (prizeW === w) { setSeat(w, w.medal); prizeW = null; } } });
+      setSeat(w, w.prev); const gold = !w.cls && w.medal === 1 && w.prev !== 1; if (gold) fillWorld(golds() - 1);   // el contador del mundo sube cuando la medalla llega
+      MSHOW.show({ medal: w.medal, sub: ISLANDS[i].name + ' · ' + (w.cls ? 'COPA ' + CLASES[w.cls].label : 'GRAN PREMIO'), quick: w.prev === w.medal, host: document.body, to: () => seat(w), dim: .55,
+        onLand: () => { setSeat(w, w.medal, ' stamp'); if (gold) { fillWorld(); wpEl.classList.remove('up'); void wpEl.offsetWidth; wpEl.classList.add('up'); } },
+        onEnd: () => { if (prizeW !== w) return; setSeat(w, w.medal); fillWorld(); prizeW = null; if (SEL.on) feat(w.id); } });
     }, 750);
   }
-  function endPrize() { clearTimeout(prizeT); if (prizeW) { MSHOW.stop(); prizeW = null; } }
+  // logros del mundo, una vez cada uno: las cinco medallas de un circuito y los nueve oros de gran premio
+  const FEATK = 'driftflip.logros'; let feats = []; try { feats = JSON.parse(localStorage.getItem(FEATK)) || []; } catch (e) {}
+  function feat(id) {
+    const f = golds() === WORLD.length && !feats.includes('mundo') ? { k: 'mundo', name: '¡CAMPEÓN DEL MUNDO!', kana: '世界制覇', sub: WORLD.length + ' DE ' + WORLD.length + ' OROS', to: () => wpEl.querySelector('.ic') }
+      : isFull(id) && !feats.includes(id) ? { k: id, name: '¡CIRCUITO COMPLETO!', kana: '完全制覇', sub: ISLANDS.find(I => I.id === id).name + ' · ' + MODOS.length + '/' + MODOS.length + ' MEDALLAS', to: () => selEl.querySelector('.dots') } : null;
+    if (!f) return;
+    feats.push(f.k); try { localStorage.setItem(FEATK, JSON.stringify(feats)); } catch (e) {}
+    prizeW = f; prizeT = setTimeout(() => MSHOW.show({ ...f, medal: 1, host: document.body, dim: .7, onLand: () => { const e = f.k === 'mundo' ? wpEl : selEl.querySelector('.dots'); e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); }, onEnd: () => { if (prizeW !== f) return; prizeW = null; if (SEL.on) feat(id); } }), 250);
+  }
+  function endPrize() { clearTimeout(prizeT); if (prizeW) { prizeW = null; MSHOW.stop(); } }
   const hush = e => {   // mientras se enseña, el globo no hace caso a nada más
     if (!prizeW || !SEL.on || e.target.closest?.('#set, #selM') || /^(Key[MC]|Shift|Control|Alt|Meta)/.test(e.code || '')) return false;
     e.stopImmediatePropagation(); e.preventDefault(); if (e.type !== 'click' && !e.repeat) MSHOW.skip(); return true;
@@ -180,5 +209,5 @@ export async function createWorldSelect({
   };
   SEL.onPick = selPick;
 
-  return { selFl, SEL, optEl, layoutOpt, openSel, closeSel, selPick };
+  return { selFl, SEL, optEl, layoutOpt, openSel, closeSel, selPick, nextCircuit, goNext };
 }

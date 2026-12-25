@@ -16,8 +16,12 @@ const LAMP = { off: 0x303038, ok: 0x3aff6a, fast: 0xff2a2a, slow: 0x3a8aff, aim:
 const NECK = 4, HANG = 1.5, EXIT_T = 1.4, BACK_T = 1.2, MISS_T = 1.15, RELEASE_V = 38, MISS_V = 24;
 
 export function createLeaps(H) {
-  const { RACE, getS, G, pop, showTrick, addCombo, sfx, spawn, endDrift, actorCtx, groundH } = H;
+  const { RACE, getS, G, pop, showTrick, addCombo, sfx, spawn, endDrift, actorCtx, groundH, tip } = H;
   const _v = new THREE.Vector3();
+  // la explicación del atajo sale al acercarse las dos primeras veces en cada circuito, hasta que lo aciertas
+  const TIPK = 'driftflip.atajos', TIPS = 2; let seen = {}; try { seen = JSON.parse(localStorage.getItem(TIPK)) || {}; } catch (e) {}
+  const note = (id, n) => { seen[id] = n; try { localStorage.setItem(TIPK, JSON.stringify(seen)); } catch (e) {} };
+  const SAVES = { costa: 2, tokio: 3, sabana: 4, rio: 3, capadocia: 2, yucatan: 3, sidney: 3, alpes: 3, muralla: 3 };   // s que ahorra frente a ir por la pista, medidos con ?autotest&atajos ([AUTO-SALTO]: pista − acierta)
   let R = null, LS = [];
   const cam = { p: new THREE.Vector3(), l: new THREE.Vector3() };
 
@@ -238,6 +242,10 @@ export function createLeaps(H) {
     sync(); const S = getS(); if (!LS.length) return false;
     if (S.leap) return true;
     for (const L of LS) {
+      if (RACE.go !== null && !RACE.done && L.m === 'idle' && (seen[RACE.id] || 0) < TIPS && RACE.idx >= 0) {
+        const n = R.T.CL.length, far = (((L.lp.sR - RACE.idx) % n) + n) % n / n * R.T.L;
+        if (far < 200 && far > 60 && !L.told) { L.told = true; note(RACE.id, (seen[RACE.id] || 0) + 1); tip(Math.round(L.lp.v * 3.6), SAVES[RACE.id] ?? 3, L.lp.side); } else if (far > 260) L.told = false;
+      }
       const lp = L.lp, d = lp.lip, u = (S.x - d.x) * d.dx + (S.z - d.z) * d.dz, v = (S.x - d.x) * -d.dz + (S.z - d.z) * d.dx, spd = Math.hypot(S.vx, S.vz), h = Math.atan2(S.vx, S.vz);
       // luz: solo cuando vienes hacia la rampa
       let lamp = 'off';
@@ -251,7 +259,9 @@ export function createLeaps(H) {
       if (L.lastU < 0 && u >= 0 && u < 4 && Math.abs(v) < 3.2 && S.y > d.y - 1.2 && S.y < d.y + 2.5 && spd > 5) {
         if (S.drifting) endDrift(true);
         S.grind = S.wall = S.lip = S.mag = S.manual = S.trick = S.vflip = S.chute = S.hop = null; S.trickBuf = null; S.grounded = false; S.apex = null;
-        S.leap = launch(L, S.x, Math.max(S.y, d.y), S.z, L.vFoot ?? spd, h); L.vFoot = null; S.leap.si = lp.sR; L.lastU = u; L.lamp = 'off'; lp.lampM.color.setHex(LAMP.off);
+        const v0 = L.vFoot ?? spd, pr = predict(L, S.x, Math.max(S.y, d.y), S.z, v0, h);
+        S.leap = launch(L, S.x, Math.max(S.y, d.y), S.z, v0, h); L.vFoot = null;
+        S.leap.why = L.m !== 'idle' ? ['OCUPADO', '#ff4a4a'] : Math.abs(pr.dl) > Math.abs(pr.dy) ? ['TORCIDO', '#ffa020'] : pr.dy > 0 ? ['MUY RÁPIDO', '#ff4a4a'] : ['MUY LENTO', '#5a9aff'];   // con el color de la luz del pórtico S.leap.si = lp.sR; L.lastU = u; L.lamp = 'off'; lp.lampM.color.setHex(LAMP.off);
         sfx('jump'); return true;
       }
       L.lastU = u;
@@ -265,10 +275,10 @@ export function createLeaps(H) {
     if (was === 'fly' && Q.ph === 'carry') { cam.p.copy(H.camPos); cam.l.copy(H.camLook); pop('¡' + (Q.L.lp.name || 'ATAJO') + '!', '#f2c230'); RACE.slow = .3; }
     if (p.done === 'hit') {   // te suelta lanzado por la pista en s1
       const q = Q.L.C.q; S.leap = null; S.yaw = q.h; S.vx = q.dx * RELEASE_V; S.vz = q.dz * RELEASE_V; S.vy = -1; S.boost = Math.max(S.boost, .9); S.apex = null;
-      sfx(Q.L.lp.snd?.rel ?? 'fire', S.x, S.y, S.z); showTrick('¡ATAJO!', addCombo(Q.L.lp.combo || 'ATAJO', 1000));
+      sfx(Q.L.lp.snd?.rel ?? 'fire', S.x, S.y, S.z); showTrick('¡ATAJO!', addCombo(Q.L.lp.combo || 'ATAJO', 1000)); note(RACE.id, 9);
     } else if (p.done === 'miss') {
       const M = Q.M; S.leap = null; S.yaw = M.h1; S.vx = M.q.dx * MISS_V; S.vz = M.q.dz * MISS_V; S.vy = -2; S.apex = null;
-      pop('¡CASI!', '#fff'); sfx('land');
+      pop('¡CASI! ' + Q.why[0], Q.why[1]); sfx('land');
     }
   }
   function tiltPose(tilt) { const p = me.pose; if (p) tilt.rotation.set(p.rx, 0, p.rz); }
