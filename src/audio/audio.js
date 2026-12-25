@@ -619,6 +619,16 @@ export function makeAudio() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); else if (ac.state === 'running') { MUS.sleep(); ac.suspend().catch(() => {}); } });   // segundo plano: el motor no sigue rugiendo con la pestaña oculta · vuelta / llamada: se reanuda
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => { wake(); if (!muted) MUS.prime(); }, { passive: true });   // iOS solo reanuda dentro de un gesto
   };
+  // al acabar de cargar: si el navegador ya deja sonar (un toque durante la carga, app instalada, web visitada a menudo), la música entra sola. Se tantea con un
+  // contexto aparte: con el bueno parado, los sonidos se irían acumulando hasta el primer gesto
+  A.auto = async () => {
+    if (ac || muted) return;
+    try {
+      const p = new (window.AudioContext || window.webkitAudioContext)(); p.resume().catch(() => {});
+      await new Promise(r => { p.onstatechange = r; setTimeout(r, 600); });
+      const ok = p.state === 'running'; p.close().catch(() => {}); if (ok && !muted && !document.hidden) A.init();
+    } catch (e) {}
+  };
   A.blocked = () => !!ac && !muted && ac.state === 'suspended';   // el navegador aún no deja sonar (el mando no cuenta como gesto)
   A.toggle = () => { muted = !muted; if (ac) { master.gain.setTargetAtTime(muted ? 0 : .9 * VOL.gen, ac.currentTime, .05); if (!muted) { wake(); SFX.ui('mute'); } else setTimeout(sleep, 150); } return muted; };
   A.setMuted = m => { muted = m; if (master) master.gain.value = muted ? 0 : .9 * VOL.gen; };

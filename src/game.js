@@ -465,7 +465,7 @@ function drive(dt) {
 }
 let miniT = 0, shown = 0, last = performance.now();
 function frame(now) {
-  if (shown < 3 && ++shown === 3) { loaded(); METER.loaded(); }   // con dos fotogramas ya pintados, fuera la pantalla de carga
+  if (shown < 3 && ++shown === 3) { loaded(); METER.loaded(); AU.auto(); }   // con dos fotogramas ya pintados, fuera la pantalla de carga
   if (ATS.run) { ATS.frame(); last = now; requestAnimationFrame(frame); return; }   // ?autotest: solo simulación, sin dibujar
   const raw = (now - last) / 1000, dt = Math.max(0, Math.min(.05, raw)); last = now;   // el primer rAF puede llegar con un now anterior a last
   PAD.step(dt); METER.tick(raw, usage()); { const n = rookie(); GCALL.step(dt, USE.section, n); INTRO.rookie(n); GLOBO.step(dt, USE.section, !n && GCALL.done); }
