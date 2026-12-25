@@ -52,6 +52,7 @@ import { createMenu } from './menu.js';
 import { createSpeedo } from './speedo.js';
 import { createRivals } from './rivals.js';
 import { createMeter } from './medir.js';
+import { createGarageCall } from './garage-call.js';
 import { icon, drawIcon } from './icons.js';
 import { createReto, drawGhost, ghostSvg, COURSES } from './reto.js';
 import { createDuelFilm } from './duel-film.js';
@@ -996,7 +997,7 @@ function brkSmash(BK, o, shock = false) {
   }
   const kind = o.lamp ? 'lamp' : brkKind(o);
   score += 25; if (!shock) { S.vx *= .975; S.vz *= .975; S.trauma = Math.min(1, S.trauma + .12); } AU.sfx('smash', o.casa ? 'concrete' : kind, o.x, o.h / 2, o.z, 1 + o.h / 6);
-  if (o.casa && !shock) { bigHit(o.x, 1.5, o.z, 1); AU.sfx('crash', .75); showTrick('¡CASA ROTA!', addCombo('CASA', 500)); }   // la meta del circuito del parque
+  if (o.casa && !shock) { bigHit(o.x, 1.5, o.z, 1); AU.sfx('crash', .75); showTrick('¡CASA ROTA!', addCombo('CASA', 500)); if (mine()) GCALL.house(); }   // la meta del circuito del parque
   DEB.frac(BK.parts(o), { x: S.x, z: S.z, vx: S.vx, vz: S.vz, gy: 0 }, { ...(FRAC[kind] || FRAC.def), H: o.h });
   if (o.hydrant && CITYFX) CITYFX.triggerGeyser(o.x, o.z);                                          // hidrante roto → géiser de agua interactivo
   if (o.vending) {                                                                                  // jihanki rota → lluvia de latas de colores
@@ -2279,7 +2280,7 @@ if (!(ZREC.v >= 3)) { delete ZREC.hangares; delete ZREC.carga; }   // circuitos 
 if (!(ZREC.v >= 4)) { delete ZREC.parque; ZREC.v = 4; }
 const fmtT = t => t == null ? '—' : Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
 const N = { cur: null, vis: false, last: null, run: null, guide: null };
-let RIV = null, RETO = null; const METER = createMeter();   // rivales con territorio (src/rivals.js): se montan cuando ya existe todo el mapa · medición mínima (src/medir.js)
+let RIV = null, RETO = null; const METER = createMeter(), GCALL = createGarageCall({ sfx: () => AU.sfx('pieza', 4), track: METER.track });   // rivales con territorio (src/rivals.js): se montan cuando ya existe todo el mapa · medición mínima (src/medir.js)
 // pórtico de salida en la primera pieza de cada zona: sin colisión (no estorba), con cartel del récord
 const PORT = {};
 function drawSign(z) {
@@ -3727,7 +3728,7 @@ function frame(now) {
   if (shown < 3 && ++shown === 3) { loaded(); METER.loaded(); }   // con dos fotogramas ya pintados, fuera la pantalla de carga
   if (ATS.run) { ATS.frame(); last = now; requestAnimationFrame(frame); return; }   // ?autotest: solo simulación, sin dibujar
   const raw = (now - last) / 1000, dt = Math.max(0, Math.min(.05, raw)); last = now;   // el primer rAF puede llegar con un now anterior a last
-  PAD.step(dt); METER.tick(raw, usage());
+  PAD.step(dt); METER.tick(raw, usage()); GCALL.step(dt, USE.section);
   const rp = isRP(), ph = PHOTO.ph, fly = PHOTO.fly, md = MODES.active(); if (INI?.over) INI = null;
   post.uniforms.uFish.value = SEL.on || !running ? 0 : ph ? +!!PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on && !RACE.done ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
   RND.quality.tick(raw, running && !SEL.on && !rp && !ph && mapEl.hidden && setEl.hidden && garageEl.hidden && !GR.on && !CREATOR?.paused && !INI?.lock && !DFILM?.on);
