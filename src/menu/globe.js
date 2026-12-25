@@ -1,6 +1,7 @@
 // Drift Flip · las cuentas del globo del menú (la Tierra de src/menu/earth.js en vóxeles), sin Three.js: solo arrays.
 // Las hace src/menu/globe-worker.js en otro hilo mientras el principal monta la ciudad (src/boot.js lo arranca); src/menu/selector.js hace las mallas.
 import { isLand, coast, relief, biome } from './earth.js';
+import { city, volcano, river, field, hash } from './earth-detail.js';
 const GR = 58, VS = .5;   // radio y vóxel. Medio vóxel: la máscara de tierra es de medio grado, justo un vóxel
 const D2R = Math.PI / 180;
 const vec = () => ({ x: 0, y: 0, z: 0 }), dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
@@ -11,6 +12,9 @@ const BIO = {   // [suelo, copa], y cuánto se levanta
   grass: [0x6ab85a, 0x5aa84a, 1], taiga: [0x4a8a4a, 0x2f6f3f, 2], tundra: [0x9aa88a, 0xb0b8a0, 1], desert: [0xe8c87a, 0xd8b068, 1],
   savanna: [0xb8b85a, 0xa8a848, 1], jungle: [0x3f9a3a, 0x2a7a2a, 2], ice: [0xf4f8fc, 0xffffff, 1],
 };
+const LEAF = { jungle: [0x2a7a2a, 0x3f9a3a, 0x1f6a34, 0x58ac3c], taiga: [0x2f6f3f, 0x3a7c48, 0x27603a, 0x44884a], grass: [0x3f8f3a, 0x4a9c40, 0x35803a, 0x5aa84a] };   // copas de los árboles
+const TOWER = [0xd8dce4, 0x9aa4b4, 0xc4b8a8, 0x6f7c90, 0xf2e2b0];
+const SEA = [0x2a62a0, 0x285c98, 0x2e69a8];
 const RING = [.041, .052], CORE = .012;   // anillo pintado de cada sitio
 
 // el globo en sectores, cada uno con sus vértices, su eje (dir) y su apertura (ang) para saltarse los que quedan detrás. slotS/slotV[q]: sector y primer vértice
@@ -48,27 +52,45 @@ export function buildGlobe(spots) {
     const lat = Math.asin(v.y) / D2R, lon = Math.atan2(v.x, v.z) / D2R;
     let near = -1, ni = 0; for (let i = 0; i < nSpots; i++) { const a = dot(spots[i], v); if (a > near) { near = a; ni = i; } }
     const ang = Math.acos(Math.min(1, near)), site = spots[ni].id;
-    let land = isLand(lat, lon), c, up = 0, top = null;
+    let land = isLand(lat, lon), c, up = 0, top = null, mid = null; const hs = hash(Math.round(x / VS), Math.round(y / VS), Math.round(z / VS)), far = ang > .075 && !(site === 'ciudad' && ang < BASE_A * 1.7);   // far: lejos de los sitios, que van despejados
     if (site === 'ciudad' && ang < BASE_A * 1.25) land = true;   // la isla de la ciudad
     if (!land) {
       const cd = coast(lat, lon), pole = Math.abs(lat) > 77;
-      c = pole ? 0xe4eef6 : cd <= 1 ? 0x4a9ad0 : cd <= 3 ? 0x3a86c4 : 0x2a62a0;
+      c = pole ? 0xe4eef6 : cd <= 1 ? 0x4a9ad0 : cd <= 3 ? 0x3a86c4 : SEA[noise(v) > .3 ? 2 : noise(v) < -.35 ? 1 : 0];   // corrientes: manchas anchas y suaves
+      if (!pole && far) {
+        const warm = Math.abs(lat) < 27;
+        if (cd <= 2 && warm) c = hs > .93 ? 0xf08a7a : cd <= 1 ? 0x58c8d0 : 0x46aed0;   // arrecifes
+        else if (cd === 0 && hs > .72) c = 0xe8f4fa;   // espuma
+        else if (Math.abs(lat) > 63 && fine(v) > .9 - (Math.abs(lat) - 63) * .05) c = 0xf0f8fc, up = hs > .7 ? 1 : 0, top = 0xffffff;   // hielo a la deriva
+      }
       if (site === 'ciudad' && ang < BASE_A * 1.7) c = 0x5ab0d8;   // laguna clara alrededor de la isla
       if (pole && fine(v) > .3) up = 1, top = 0xffffff;
     } else {
       const b = biome(lat, lon), [g0, g1, u] = BIO[b], h = relief(lat, lon), n = fine(v), cd = coast(lat, lon);
       c = g0; up = u; top = n > .4 ? g1 : g0;
+      const wet = far && !h && b !== 'ice' ? river(lat, lon) : 0, plot = far && !h && b === 'grass' ? field(lat, lon) : 0, leaf = LEAF[b];
       if (b === 'desert' && n > .6) up = 2, top = 0xd8a858;   // dunas
       if (b === 'grass' && noise(v) > .35) up = 2, top = 0x3f8f3a;   // bosques
-      if (h) { up = 1 + h * 2; top = h >= 3 ? 0xf4f6fa : h === 2 ? (n > 0 ? 0x8a8070 : 0x9a8c78) : 0x9a8460; }
+      if (far && !h) {   // árboles sueltos: un vóxel más que sus vecinos, cada uno de su verde
+        if (plot) up = 1, top = plot;
+        else if (leaf && (b !== 'grass' || up === 2)) { top = leaf[hs * 97 % 4 | 0]; mid = leaf[2]; if (hs > .74) up++; if (b === 'taiga' && lat > 61 && hs > .5) top = 0xe8f0f4; }
+        else if (b === 'savanna' && hs > .955) up = 3, top = 0x6f8f34, mid = 0x7a5a38;   // acacias
+        else if (b === 'desert' && hs > .985) up = 2, top = 0xb87a48;   // peñas
+        else if (b === 'tundra' && hs > .8) top = 0xe4ecec;
+      }
+      if (h) { up = 1 + h * 2; top = h >= 3 ? 0xf4f6fa : h === 2 ? (hs > .8 ? 0xe8ecf0 : n > 0 ? 0x8a8070 : 0x9a8c78) : 0x9a8460; if (h && far && hs > .8) up++; }
       if (cd === 0 && !h && b !== 'ice' && b !== 'tundra') { c = 0xe8d8a0; up = 0; top = null; }   // playa
+      if (wet === 2) { c = 0x3f92d0; up = 0; top = null; } else if (wet === 1 && b !== 'tundra' && b !== 'taiga') { up = 1; top = hs > .7 ? 0x3f8f3a : 0x6ab85a; }   // ríos y lagos, con su vega
+      const V = far && volcano(v.x, v.y, v.z), T = far && !V && city(v.x, v.y, v.z);
+      if (V) { const k = 1 - V[1]; up = 1 + Math.round(k * 9 * V[0].s); top = k > .8 ? 0xff6a20 : k > .68 ? 0x3a2a2a : hs > .88 && k > .3 ? 0xff8a30 : hs > .5 ? 0x5a4a48 : 0x6a5650; if (k > .8) up -= 2; mid = 0x5a4a48; }   // cono con su cráter
+      if (T) { const k = 1 - T[1]; c = 0x8a8e98; up = hs > .42 ? 1 + Math.round((k * 5 + 1) * (.35 + .65 * hs) * (.6 + T[0].s * .25)) : 0; top = up ? TOWER[hs * 991 % 5 | 0] : null; mid = hs * 57 % 1 > .5 ? 0xf2d27a : 0x7f8a9c; }   // torres y calles
       if (ang < .07 && up > 1) { up = 1; if (h) top = h >= 3 ? 0xf4f6fa : 0x9a8460; }   // bajo cada sitio el terreno se allana: las montañas no tapan el monumento ni su circuito
       if (site === 'ciudad' && ang > BASE_A * .9 && ang < BASE_A * 1.25) { c = 0xf0e0a8; up = 0; top = null; }   // playa de la isla
     }
     const rs = site === 'ciudad' ? 2 : 1, inRing = ang > RING[0] * rs && ang < RING[1] * rs, inCore = ang < CORE * rs;   // en la isla de la ciudad, el anillo también al doble
     if (inRing || inCore) { up = Math.min(up, land ? 1 : 0); if (up) top = c; }
     let kTop = put(x, y, z, c);
-    for (let k = 1; k <= up; k++) kTop = put(x + v.x * VS * k, y + v.y * VS * k, z + v.z * VS * k, k === up ? top : land ? 0x8a7a5a : 0xdde8f0);
+    for (let k = 1; k <= up; k++) kTop = put(x + v.x * VS * k, y + v.y * VS * k, z + v.z * VS * k, k === up ? top : mid ? mid : land ? 0x8a7a5a : 0xdde8f0);
     if (inRing || inCore) rings[ni].cells.push([kTop, up ? top : c, inCore]);
   };
   for (let x = -GR; x <= GR; x += VS) for (let y = -GR; y <= GR; y += VS) {

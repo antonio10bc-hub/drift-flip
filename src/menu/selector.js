@@ -8,6 +8,7 @@ import { N_RIVALS } from '../race/racers.js';
 import { makeMarks, THEME } from './marks.js';
 import { makeHolo } from './holo.js';
 import { makeSkyFx } from './skyfx.js';
+import { makeGlobeLife } from './globe-life.js';
 import { createGlobeFilm } from './globe-film.js';
 import { TAU, clamp } from '../core/math.js';
 
@@ -116,6 +117,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
     return { I, g, beacon, body, holo, hit, popT: 0 };
   });
 
+  const life = makeGlobeLife({ globe, bx, dyn, bake, BOX, GR, dirOf, puff: (...a) => puff(root, ...a) }); anim.push(t => life(t));   // monumentos, barcos, ballenas y humo (src/menu/globe-life.js)
   const SKYFX = makeSkyFx({ root, bx, dyn, bake, BOX, glow, camera, sky });   // cielo del sitio, lo que vuela y el cartel del récord (src/menu/skyfx.js)
   const _b = new THREE.Vector3(), _o = new THREE.Vector3(), _l = new THREE.Vector3(), _t = new THREE.Vector3();
   // ---------- estado, cámara y controles ----------
