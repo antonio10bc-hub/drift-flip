@@ -1216,7 +1216,7 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
   .s-trofeos .rvs > :last-child { grid-column: 1 / -1; }
   .s-trofeos .rvs > div { padding-block: 0; padding-inline: min(8px, .7cqw); height: min(28px, 4.6cqh); box-sizing: border-box; font-size: clamp(6px, min(1.8cqh, .88cqw), 11px); gap: min(6px, .5cqw); }
   .s-trofeos .wd i { flex: 0 0 auto; height: min(42px, 7cqh); font-size: clamp(9px, 3cqh, 20px); }
-  .s-trofeos .zr { gap: min(6px, .9cqh); } .s-trofeos .zr > div { padding-block: 0; height: min(28px, 4.6cqh); box-sizing: border-box; align-items: center; font-size: clamp(7px, 1.9cqh, 11px); }
+  .s-trofeos .zr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: min(6px, .9cqh); } .s-trofeos .zr > div { padding-block: 0; height: min(28px, 4.6cqh); box-sizing: border-box; align-items: center; font-size: clamp(7px, 1.9cqh, 11px); }
   .s-trofeos .md { margin-bottom: min(16px, 2cqh); gap: min(24px, 1.5cqw); } .s-trofeos .md > div { column-gap: min(12px, .9cqw); } .s-trofeos .md b, .s-trofeos .md p { font-size: min(32px, 6cqh, 2.7cqw); } .s-trofeos .md small { font-size: min(11px, 1.1cqw); }
   .s-trofeos .md .coin.big { width: min(80px, 14cqh, 6.7cqw); height: min(80px, 14cqh, 6.7cqw); }
   .s-trofeos .tr table { font-size: clamp(8px, 2.4cqh, 13px); } .s-trofeos .tr thead { height: min(24px, 4cqh); } .s-trofeos .tr thead th { font-size: clamp(7px, 1.8cqh, 10px); padding-bottom: min(6px, 1cqh); }

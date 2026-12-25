@@ -34,5 +34,5 @@ export const AMB_MAP = {
   'race:sidney': { sea: .45, city: .1, ev: 'puerto' }, 'race:alpes': { wind: .5, ev: 'monte' }, 'race:muralla': { wind: .35, leaves: .05, ev: 'monte' },
   'air:runway': { jet: .6, wind: .15, ev: 'aero' }, 'air:pistas': { jet: .45, wind: .1, ev: 'aero' }, 'air:terminal': { jet: .18, city: .12, ev: 'aero' },
   'air:hoteles': { city: .24, wind: .05, ev: 'centro' }, 'air:mercado': { city: .22, leaves: .06, ev: 'centro' },
-  'air:nudo': { city: .2, jet: .1, wind: .06, ev: 'centro' }, 'air:llegadas': { jet: .2, city: .15, ev: 'aero' }, 'air:hangares': { jet: .2, ind: .1, ev: 'taller' }, 'air:nave': { jet: .15, ind: .14, ev: 'taller' }, 'air:carga': { jet: .2, ind: .14, ev: 'muelle' },
+  'air:nudo': { city: .2, jet: .1, wind: .06, ev: 'centro' }, 'air:llegadas': { jet: .2, city: .15, ev: 'aero' }, 'air:hangares': { jet: .2, ind: .1, ev: 'taller' }, 'air:cintas': { jet: .12, ind: .2, ev: 'muelle' }, 'air:nave': { jet: .15, ind: .14, ev: 'taller' }, 'air:carga': { jet: .2, ind: .14, ev: 'muelle' },
 }, AMB_DEF = { city: .08, wind: .1, ev: 'none' };

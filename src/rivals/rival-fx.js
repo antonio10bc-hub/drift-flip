@@ -78,6 +78,12 @@ const SIGN = {
     box(9, 0, 1.100, 2.950, .5, .5, .5, 0xf2c230, 0, 0, t * 6);
     for (let k = 0; k < 14; k++) { const u = (k >> 1) / 7, a = u * 5 - t * 7 + (k % 2) * Math.PI, r = 1.200 + u * .5, s = .3 * (1 - u) + .08; box(10 + k, sin(a) * r, 1.250 + cos(a) * r * .8, -2.400 - u * (3 + v * .07), s, s, .6, k % 2 ? 0xffffff : 0xd8f05a); }
   } },
+  // imán: una herradura roja flotando encima y chatarra que cae hacia el coche desde todos los lados
+  iman: { c: 0xa06aff, trail: 5, f(t, v, box) {
+    const y = 3.100 + sin(t * 2.400) * .18, a = t * 1.400, cs = cos(a), sn = sin(a), U = (i, x, h, w, l, c) => box(i, x * cs, y + h, -x * sn, w, l, .5, c, a);
+    U(0, 0, .75, 1.700, .5, 0xff1f3d); for (const s of [-1, 1]) { U(s < 0 ? 1 : 2, s * .6, .2, .5, .7, 0xff1f3d); U(s < 0 ? 3 : 4, s * .6, -.35, .52, .42, 0xffffff); }
+    for (let k = 0; k < 19; k++) { const u = fr(t * (.55 + hash(k) * .3) + hash(k, 1)), b = hash(k, 2) * TAU + u * 1.600, r = 1.300 + (1 - u) * 3.200, s = (.2 + hash(k, 3) * .26) * Math.min(1, u * 6); box(5 + k, sin(b) * r, .4 + hash(k, 4) * 1.900, cos(b) * (r + .9), s * 1.700, s * .6, s, k % 3 ? 0xb8c0cc : 0xa06aff, t * 5 + k, t * 4 + k); }
+  } },
   // cero: un cero enorme girando a su alrededor, blanco sobre negro
   cero: { c: 0xffffff, trail: 2, f(t, v, box, bar) {
     const n = 12, pt = (a, r) => { const x = sin(a) * 1.900 * r, y = 1.700 + cos(a) * 2.500 * r, w = t * 1.300; return [x * cos(w), y, x * sin(w) - .2]; };

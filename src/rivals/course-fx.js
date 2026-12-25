@@ -15,7 +15,7 @@ export function label(group, w = 256, h = 160, size = .13) {
 }
 const FONT = px => px + "px 'Dela Gothic One', sans-serif";
 function sign(x, w, h, txt, bg, fg) {   // chapa con pico hacia abajo
-  x.font = FONT(46); const tw = Math.min(w - 12, x.measureText(txt).width + 36), a = (w - tw) / 2, b = h - 92;
+  x.font = FONT(46); const tw = Math.min(w - 12, x.measureText(t(txt)).width + 36), a = (w - tw) / 2, b = h - 92;
   x.lineJoin = 'round'; x.lineWidth = 12; x.strokeStyle = '#111'; x.beginPath(); x.moveTo(a, b); x.lineTo(a + tw, b); x.lineTo(a + tw, b + 60); x.lineTo(w / 2 + 20, b + 60); x.lineTo(w / 2, b + 84); x.lineTo(w / 2 - 20, b + 60); x.lineTo(a, b + 60); x.closePath(); x.stroke(); x.fillStyle = bg; x.fill();
   x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, w / 2, b + 32, w - 30);
 }
@@ -26,7 +26,7 @@ export function bubble(x, w, h, txt, name, color, k) {   // bocadillo de cómic:
   x.translate(c, h); x.scale(k, k); x.translate(-c, -h); x.lineJoin = 'round'; x.beginPath(); x.moveTo(a + 14, y); x.lineTo(a + tw, y + 6); x.lineTo(a + tw - 12, b); x.lineTo(c + 44, b); x.lineTo(c, h - 8); x.lineTo(c - 4, b); x.lineTo(a, b - 4); x.closePath();
   x.save(); x.translate(8, 8); x.fillStyle = '#111'; x.fill(); x.restore(); x.lineWidth = 16; x.strokeStyle = '#111'; x.stroke(); x.fillStyle = '#fff'; x.fill();
   x.fillStyle = '#111'; x.textAlign = 'center'; x.textBaseline = 'middle'; rows.forEach((r, i) => x.fillText(r, c, y + 54 + i * 58, w - 60));
-  if (!name) return; x.font = FONT(34); const nw = x.measureText(name).width + 34; x.fillStyle = '#111'; x.fillRect(a + 14, y - 40, nw + 12, 54); x.fillStyle = color; x.fillRect(a + 20, y - 34, nw, 42); x.fillStyle = '#111'; x.fillText(name, a + 20 + nw / 2, y - 12);
+  if (!name) return; x.font = FONT(34); const nw = x.measureText(t(name)).width + 34; x.fillStyle = '#111'; x.fillRect(a + 14, y - 40, nw + 12, 54); x.fillStyle = color; x.fillRect(a + 20, y - 34, nw, 42); x.fillStyle = '#111'; x.fillText(name, a + 20 + nw / 2, y - 12);
 }
 
 // las paredes que rodean un grupo de casillas (Set de «i,j»), out por fuera de su centro en fracción de casilla. along: metros a lo largo del muro

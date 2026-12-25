@@ -33,6 +33,8 @@ export const RIVAL = {
     say: ['AUTORIZADO PARA DESPEGAR', 'NI EL AVIÓN ME SIGUE', 'ME HE QUEDADO SIN PISTA', 'MOTORES EN MARCHA OTRA VEZ'] },
   nave: { id: 'helice', call: '¿TE DAN MIEDO LAS ALTURAS?', air: 'spin', name: 'HÉLICE', v: 20, smoke: 0xe6f0b0, cfg: cla({ pintura: 'crema', cuerpo: 'aletas', vinilo: 'franjas', acento: 'rojo', ruedas: 'aspas', claxon: 'melodia' }),
     say: ['ABRÓCHATE. HAY TURBULENCIAS', 'ATERRIZAJE PERFECTO. EL MÍO', 'ME HE QUEDADO EN TIERRA', 'YA HE PASADO LA REVISIÓN'] },
+  cintas: { id: 'iman', call: 'ACÉRCATE. NO PODRÁS EVITARLO', name: 'IMÁN', v: 22, shove: 1.500, push: true, smoke: 0xc8b0ff, cfg: tru({ pintura: 'granate', cuerpo: 'grua', extra: 'balizas', vinilo: 'ninguno', claxon: 'barco' }),
+    say: ['SABÍA QUE VENDRÍAS', 'TE HAS QUEDADO PEGADO', 'POLOS OPUESTOS. TÚ, DELANTE', 'NO ME PUEDO DESPEGAR DE TI'] },
 };
 export const CERO = { id: 'cero', name: 'CERO', smoke: 0xffffff, cfg: dep({ pintura: 'negro', acento: 'blanco', cuerpo: 'prototipo', acabado: 'mate', aleron: 'cisne', ruedas: 'aero', lunas: 'oscuras', vinilo: 'ninguno', claxon: 'triple' }),
   say: ['ALCÁNZAME Y LA CIUDAD ES TUYA', 'NADIE ME HA TOCADO NUNCA', 'UNO. AHORA ERES TÚ EL UNO', 'OTRA VEZ, DESDE CERO'] };
