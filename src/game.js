@@ -12,6 +12,7 @@ import { carSetup } from './car/paint.js';
 import { bodySet, CLASES } from './car/classes.js';
 import { makeAudio } from './audio/audio.js';
 import { medalTimes } from './race/racers.js';
+import { createMedalShow } from './race/medal-show.js';
 import { HW as RHW } from './race/track.js';
 import { CIRCUITS as WORLD_CIRCUITS } from './race/circuits.js';
 import { buildCity } from './city/city.js';
@@ -335,7 +336,8 @@ const { raceSlow, ordinal, MEDAL, MEDAL_C, raceProg, racePlace, KP, raceStep } =
 const LEAP = createLeaps({ RACE, getS: () => S, G, pop: (t, c) => pop(t, c), showTrick: (n, p) => showTrick(n, p), addCombo: (n, p) => addCombo(n, p), sfx: (n, ...a) => AU.sfx(n, ...a), spawn: (...a) => spawn(...a), endDrift: ok => endDrift(ok), groundH: (x, z, y) => groundH(x, z, y), camPos, camLook, actorCtx: () => ({ M: CITY.M, group: raceGroup }) });
 const { AUTO, ATS } = createAutotest({ RACE, WORLD_CIRCUITS, K, getS: () => S, getSimT: () => LIVE.simT, clearHitstop: () => { LIVE.hitstop = 0; }, medalTimes, MEDAL, raceProg, raceRespawn, raceSlow, step, record: dt => LIVE.REPLAY.record(dt), raceStep, updParts, enterRace, placeAt, cutHere });
 const RCAM = createRaceCam({ RACE, camera, sky, post, car, getS: () => S, groundH, camVis, camClose, camRail, camMovers, segHit });   // cámara de cine tras la meta
-const { RHUD, drawRaceMini } = createRaceHud({ RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S });
+const MSHOW = createMedalShow({ snapObj, part, sfx: (...a) => AU.sfx(...a) });   // la medalla a lo grande: en la meta y al volver al globo
+const { RHUD, drawRaceMini } = createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S });
 const { ALBUM, ownOf, MENU } = createMainMenu({ mapEl, setEl, CAR, snapCar, spinCar, garageEl, isRP, AU, STATS, mine, ZCOL, ZNAME, pieceAt, areaOf, ZREC, fmtT, MMA, ZKEY, goReto, SHARE, goZone, MEDAL, LATE });
 // ---------- bucle ----------
 $('qk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: b.dataset.key, key: b.dataset.key.slice(3).toLowerCase() })); });   // accesos rápidos: hacen lo mismo que su tecla
@@ -418,7 +420,7 @@ function enterCity() {   // desde el selector: a la ciudad (sale del circuito si
 }
 const { selFl, SEL, optEl, layoutOpt, openSel, closeSel, selPick } = await createWorldSelect({
   mapEl, start, RAND, GLOBE_P, RND, scene, camera, grad, BOX, glow, part, sky, setLook, CAR, snapCar, snapObj, AU, zoneMsg, fmtT, MMA, CLSCAR, enterRace,
-  ordinal, MEDAL, MEDAL_C, enterCity, fitStart, LATE,
+  ordinal, MEDAL, MEDAL_C, enterCity, fitStart, MSHOW, LATE,
 });
 // ---------- primera partida (src/start/inicio.js): el yermo es otro sitio, con las listas de piezas vacías; la ciudad espera guardada y sin tocar ----------
 const { WARM } = createWarm({ gl, scene, camera, cityWorld, STAND, WATER });
@@ -515,7 +517,7 @@ await stage(.9);
 startLoop();
 import('./input/touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { PORTAL, INTRO, GLOBO, garageEl, get DFILM() { return LIVE.DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return LIVE.RIV; }, get RETO() { return LIVE.RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, BARRIOS, get CDET() { return LIVE.CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return LIVE.MEGA; }, DEB, get simT() { return LIVE.simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return LIVE.PIECES; }, get SEL() { return SEL; }, get INI() { return LIVE.INI; }, pick: id => { LIVE.FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX: LIVE.EX, get PH() { return LIVE.PHOTO.ph; }, PHOTO: LIVE.PHOTO, RACE, enterRace, exitRace, PORT, PIECES: LIVE.PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return LIVE.REPLAY.state; }, get REPLAY() { return LIVE.REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return LIVE.CITYFX; }, get DRONES() { return LIVE.DRONES; }, setLook, LOOKS };
+  window.__dbg = { MSHOW, openSel, PORTAL, INTRO, GLOBO, garageEl, get DFILM() { return LIVE.DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return LIVE.RIV; }, get RETO() { return LIVE.RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, BARRIOS, get CDET() { return LIVE.CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return LIVE.MEGA; }, DEB, get simT() { return LIVE.simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return LIVE.PIECES; }, get SEL() { return SEL; }, get INI() { return LIVE.INI; }, pick: id => { LIVE.FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX: LIVE.EX, get PH() { return LIVE.PHOTO.ph; }, PHOTO: LIVE.PHOTO, RACE, enterRace, exitRace, PORT, PIECES: LIVE.PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return LIVE.REPLAY.state; }, get REPLAY() { return LIVE.REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return LIVE.CITYFX; }, get DRONES() { return LIVE.DRONES; }, setLook, LOOKS };
 }
 if (import.meta.env.DEV) import('./test/cero-key.js').then(m => m.createCeroKey({ RING, rails, railAt, placeAt }));   // tecla 0: directo a CERO. No entra en lo publicado
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)

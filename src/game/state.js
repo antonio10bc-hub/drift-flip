@@ -9,7 +9,7 @@ export function resetS(at) { for (const k in S) S[k] = undefined; Object.assign(
 
 export const K = {}, pressed = {}, pressT = {};   // teclas: pulsadas, recién pulsadas y cuándo
 export const N = { cur: null, vis: false, last: null, run: null, guide: null };   // navegación: pieza actual, última, circuito en marcha y guía
-export const RACE = { on: false, cls: null, rivCls: null, id: null, def: null, T: null, R: null, riv: null, set: null, city: null, slow: 0, idx: -1, lap: null, lapN: 0, go: null, cd: 0, last: null, cps: 0, back: null, grip: 1, done: null, t: 0, hitCd: 0, rec: {} };   // circuito del mundo en marcha
+export const RACE = { on: false, cls: null, rivCls: null, id: null, def: null, T: null, R: null, riv: null, set: null, city: null, slow: 0, idx: -1, lap: null, lapN: 0, go: null, cd: 0, last: null, cps: 0, back: null, grip: 1, done: null, t: 0, hitCd: 0, rec: {}, won: null };   // circuito del mundo en marcha · won: medalla ganada que el globo aún no ha enseñado ({ id, cls, medal, prev })
 export const GR = { lift: 0, yaw: 0, pitch: .12, dist: 10, spin: 0, trick: null, drag: null, on: false, tgt: null };   // taller: coche flotando y cámara
 export const AIR = { A: null, J: null, T: null, signs: [], mod: null };   // norte del mapa: el nudo y el aeropuerto (src/city/city-link.js, src/airport/airport.js), con su avión de carga (J) y su tren (T)
 

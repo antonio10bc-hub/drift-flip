@@ -4,7 +4,7 @@ import { N_RIVALS } from './racers.js';
 import { icon } from '../hud/icons.js';
 import { $, setTxt } from '../core/dom.js';
 import { TAU } from '../core/math.js';
-export function createRaceHud({ RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace, raceProg, MMS, mmX, RHW, rails, getS }) {
+export function createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace, raceProg, MMS, mmX, RHW, rails, getS }) {
   const box = $('race'), cd = $('rcd'), lb = $('rlb'), end = $('rend'), fl = $('rfl');
   box.innerHTML = '<div class="rp"><b id="rPos">1</b><span><i id="rSuf">º</i><small>DE ' + (N_RIVALS + 1) + '</small></span></div><div class="rm"><div class="rl">VUELTA <b id="rLap">1</b><small>/' + LAPS + '</small></div><div class="rt" id="rTime">0:00.0</div><div class="rx" id="rLast"></div></div>';
   cd.innerHTML = '<div class="lights"><i></i><i></i><i></i></div><b id="rcdN"></b><small id="rcdH"></small>';
@@ -12,14 +12,14 @@ export function createRaceHud({ RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace
   const spEl = mkHud('rsplit'), fnEl = mkHud('rfinal'), wrEl = mkHud('rwarn');
   fnEl.innerHTML = '<b>¡ÚLTIMA VUELTA!</b><small>ファイナルラップ</small>';
   const ePos = $('rPos'), eLap = $('rLap'), eTime = $('rTime'), eLast = $('rLast'), eN = $('rcdN'), eH = $('rcdH'), lamps = [...cd.querySelectorAll('i')];
-  let place = 0, tLb = 0, cdT = 0, spT = 0, fnT = 0, lastWr = '', board = [], eTot = null, endT0 = 0;
+  let place = 0, tLb = 0, cdT = 0, spT = 0, fnT = 0, lastWr = '', board = [], eTot = null, endT0 = 0, med = 0;   // med: medalla que falta por enseñar
   const kick = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
   end.addEventListener('click', e => { const b = e.target.closest('[data-key]'); if (b) for (const n of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(n, { code: b.dataset.key, key: b.dataset.key })); });   // los botones de la meta hacen lo mismo que su tecla
 
   const RHUD = {
     reset() {
-      place = 0; spT = 0; fnT = 0; lastWr = '';
+      place = 0; spT = 0; fnT = 0; lastWr = ''; med = 0; MSHOW.stop();
       end.hidden = true; document.body.classList.remove('fin'); cd.hidden = false; spEl.hidden = true; fnEl.hidden = true; wrEl.hidden = true; wrEl.innerHTML = '';
       box.classList.remove('final'); eN.textContent = ''; eH.textContent = '';
       lamps.forEach(l => l.className = ''); cd.className = 'hud';
@@ -66,6 +66,7 @@ export function createRaceHud({ RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace
         + `<p class="bl"><span>MEJOR VUELTA</span><b>${fmtT(RACE.best)}</b>${d.lapRec ? '<u>¡RÉCORD!</u>' : ''}</p>`
         + '<div class="bt"><button data-key="KeyP"><b>P</b>REPETIR</button><button data-key="KeyL"><b>L</b>REPETICIÓN</button><button data-key="KeyZ"><b>Z</b>MUNDO</button></div></div>';
       const li = [...end.querySelectorAll('.cls li')]; board.forEach((r, i) => { r.el = li[i]; });
+      med = MSHOW.still ? 0 : d.medal || 0; for (const c of ['wait', 'hold', 'won']) end.classList.toggle(c, !!med); if (med) MSHOW.prep(med);   // la medalla se enseña primero: las tarjetas entran cuando echa a volar (hold) y su hueco sigue vacío hasta que llega (wait)
       eTot = end.querySelector('.pos em'); endT0 = performance.now(); tLb = 0; this.standings();
       board.forEach(r => r.el.style.setProperty('--d', 1.9 + r.pos * .07 + 's'));
       end.hidden = false; lb.hidden = wrEl.hidden = true; document.body.classList.add('fin');
@@ -83,7 +84,11 @@ export function createRaceHud({ RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace
     flash(c) { fl.style.background = `radial-gradient(circle,transparent 35%,${c}88)`; fl.style.transition = 'none'; fl.style.opacity = 1; void fl.offsetWidth; fl.style.transition = 'opacity .45s ease-out'; fl.style.opacity = 0; },
     step(dt) {
       if (RACE.done) {
-        if (eTot) { const k = Math.min(1, Math.max(0, (performance.now() - endT0) / 1000 - 2.3) / .9); setTxt(eTot, fmtT(RACE.done.total * (1 - (1 - k) ** 3))); if (k === 1) eTot = null; }   // el tiempo sube hasta el tuyo
+        if (med && performance.now() - endT0 > 1900) {
+          const m = med, seat = () => end.querySelector('.mds .top .ic'), land = () => { end.classList.remove('wait'); if (seat()) kick(seat(), 'stamp'); }, cards = () => { if (!end.classList.contains('hold')) return; end.classList.remove('hold'); endT0 = performance.now() - 1850; }; med = 0;
+          MSHOW.show({ medal: m, sub: RACE.done.newMedal ? '¡MEDALLA NUEVA!' : RACE.def.name, host: end, to: seat, onFly: cards, onLand: land, onEnd: () => { cards(); end.classList.remove('wait'); } });
+        }
+        if (eTot && !end.classList.contains('hold')) { const k = Math.min(1, Math.max(0, (performance.now() - endT0) / 1000 - 2.3) / .9); setTxt(eTot, fmtT(RACE.done.total * (1 - (1 - k) ** 3))); if (k === 1) eTot = null; }   // el tiempo sube hasta el tuyo
         tLb -= dt; if (tLb <= 0) { tLb = .25; this.standings(); }
         return;
       }
@@ -105,7 +110,7 @@ export function createRaceHud({ RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace
         lb.innerHTML = rows.map((r, j) => j && (j < j0 || j >= j0 + 4) ? '' : `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i>${j + 1} ${r.name}${j ? `<small>+${Math.max(0, Math.round(rows[0].p - r.p))} M</small>` : ''}</li>`).join('');
       }
     },
-    hide() { document.body.classList.remove('fin'); box.hidden = cd.hidden = lb.hidden = end.hidden = spEl.hidden = fnEl.hidden = wrEl.hidden = true; box.classList.remove('final'); lastWr = ''; },
+    hide() { med = 0; MSHOW.stop(); document.body.classList.remove('fin'); box.hidden = cd.hidden = lb.hidden = end.hidden = spEl.hidden = fnEl.hidden = wrEl.hidden = true; box.classList.remove('final'); lastWr = ''; },
   };
 
   function drawRaceMini() {

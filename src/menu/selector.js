@@ -119,7 +119,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
   const SKYFX = makeSkyFx({ root, bx, dyn, bake, BOX, glow, camera, sky });   // cielo del sitio, lo que vuela y el cartel del récord (src/menu/skyfx.js)
   const _b = new THREE.Vector3(), _o = new THREE.Vector3(), _l = new THREE.Vector3(), _t = new THREE.Vector3();
   // ---------- estado, cámara y controles ----------
-  const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 30, 200), look: new THREE.Vector3(), onPick: null, onBack: null, card: null, back: false, opt: false, onEnter: null, onOptKey: null, solo: false, sp: new THREE.Vector3(), px: { h: {}, c: {} }, ipx: [], optHl: 0 };   // opt: dentro de un sitio, con sus modos colgando de la isla
+  const st = { on: false, i: 0, hov: -1, t: 0, go: null, cam: new THREE.Vector3(0, 30, 200), look: new THREE.Vector3(), onPick: null, onBack: null, card: null, back: false, opt: false, onEnter: null, onOptKey: null, solo: false, busy: null, sp: new THREE.Vector3(), px: { h: {}, c: {} }, ipx: [], optHl: 0 };   // opt: dentro de un sitio, con sus modos colgando de la isla
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   // la segunda vez que se va al mundo: los circuitos se añaden uno a uno (src/menu/globe-film.js). Cualquier toque o tecla la salta
   const spinQ = new THREE.Quaternion(), UP_ = new THREE.Vector3(0, 1, 0); let film = null, filmMix = 0, filmEnd = null, filmT = 0;
@@ -145,7 +145,7 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
     if (i === st.i) enter(); else select(i);
   });
   addEventListener('keydown', e => {
-    if (!st.on || st.go) return;
+    if (!st.on || st.go || st.busy?.(e)) return;
     if (film && !/^(Key[MC]|Shift|Control|Alt|Meta)/.test(e.code)) { skipFilm(e); e.preventDefault(); return; }
     if (st.opt && st.onOptKey?.(e)) { e.preventDefault(); return; }   // dentro del sitio: las tarjetas de modo se llevan sus teclas
     if (st.solo && /^(Arrow(Left|Right)|Key[AD])$/.test(e.code)) return;   // primera partida: no hay otro sitio al que ir
@@ -249,7 +249,8 @@ export function makeSelector({ scene, camera, part, bake, BOX, glow, sky, grad, 
     get opt() { return st.opt; }, set opt(v) { st.opt = v; }, set onEnter(f) { st.onEnter = f; }, set onOptKey(f) { st.onOptKey = f; }, set onOptBack(f) { st.onOptBack = f; }, set onOptPick(f) { st.onOptPick = f; }, set onOptHover(f) { st.onOptHover = f; }, set optHl(k) { st.optHl = k; }, get islePx() { return st.ipx; }, setIslets,
     get anchorPx() { return st.px; },
     get sitePx() { return { x: (st.sp.x + 1) / 2 * innerWidth, y: (1 - st.sp.y) / 2 * innerHeight }; },
-    set onPick(f) { st.onPick = f; }, set onHover(f) { st.onHover = f; }, set onGo(f) { st.onGo = f; }, set onBack(f) { st.onBack = f; }, set card(f) { st.card = f; },
+    set onPick(f) { st.onPick = f; }, set busy(f) { st.busy = f; },   // busy(e): true si algo por encima se queda la tecla
+    set onHover(f) { st.onHover = f; }, set onGo(f) { st.onGo = f; }, set onBack(f) { st.onBack = f; }, set card(f) { st.card = f; },
     get index() { return st.i; }, acc: k => THEME[ISLANDS[k].id][1],
   };
 }

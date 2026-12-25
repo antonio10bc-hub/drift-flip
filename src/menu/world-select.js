@@ -14,7 +14,7 @@ import { K, pressed, RACE, LIVE } from '../game/state.js';
 
 export async function createWorldSelect({
   mapEl, start, RAND, GLOBE_P, RND, scene, camera, grad, BOX, glow, part, sky, setLook, CAR, snapCar, snapObj, AU, zoneMsg, fmtT, MMA, CLSCAR, enterRace,
-  ordinal, MEDAL, MEDAL_C, enterCity, fitStart, LATE,
+  ordinal, MEDAL, MEDAL_C, enterCity, fitStart, MSHOW, LATE,
 }) {
   // ================= MAPA DEL MUNDO (src/menu/selector.js): al empezar y con Z, globo voxel con un diorama de cada mapa para elegir dónde conducir =================
   const selEl = $('sel'), selFl = $('selfl');
@@ -126,8 +126,29 @@ export async function createWorldSelect({
     LIVE.RIV?.cancel(); LIVE.RETO?.cancel();
     LIVE.running = false; mapEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
     selEl.hidden = false; requestAnimationFrame(fitSel); selEl.classList.toggle('back', back); selFl.classList.remove('go'); document.body.classList.add('sel'); start.hidden = true;
-    scene.fog.near = 420; scene.fog.far = 1500; SEL.solo = LIVE.FIRST; selEl.classList.toggle('uno', LIVE.FIRST); SEL.open(LIVE.FIRST ? 'ciudad' : LIVE.MAP_ID, { back }); AU.sfx('ui', 'open'); worldFilm();
+    scene.fog.near = 420; scene.fog.far = 1500; SEL.solo = LIVE.FIRST; selEl.classList.toggle('uno', LIVE.FIRST); SEL.open(LIVE.FIRST ? 'ciudad' : LIVE.MAP_ID, { back }); AU.sfx('ui', 'open'); worldFilm(); prize();
   }
+  // vuelves de un circuito con medalla: se abren sus modos, la medalla se enseña a lo grande y vuela a su icono (gran premio o copa de clase). Cualquier toque o tecla la manda directa
+  let prizeT = 0, prizeW = null;
+  const seat = w => optBox.querySelector(`[data-opt="${w.cls || ''}"] .md`), setSeat = (w, m, cls = '') => { const e = seat(w); if (e) e.outerHTML = m ? icon('medal-' + m, 'md' + cls) : '<i class="md no"></i>'; };
+  function prize() {
+    const w = RACE.won, i = w ? ISLANDS.findIndex(I => I.id === w.id) : -1; if (i < 0 || SEL.film) return;   // con la película de los circuitos en marcha, para la próxima
+    RACE.won = null; if (SEL.index !== i) SEL.select(i);
+    prizeW = w; if (!MSHOW.still) MSHOW.prep(w.medal);
+    prizeT = setTimeout(() => {
+      if (!SEL.opt) SEL.enter(); optHl(Math.max(0, [...optBox.children].findIndex(b => b.dataset.opt === (w.cls || ''))));
+      if (MSHOW.still) { prizeW = null; return; }
+      setSeat(w, w.prev);
+      MSHOW.show({ medal: w.medal, sub: ISLANDS[i].name + ' · ' + (w.cls ? 'COPA ' + CLASES[w.cls].label : 'GRAN PREMIO'), host: document.body, to: () => seat(w), dim: .55, onLand: () => { setSeat(w, w.medal, ' stamp'); prizeW = null; }, onEnd: () => { if (prizeW === w) { setSeat(w, w.medal); prizeW = null; } } });
+    }, 750);
+  }
+  function endPrize() { clearTimeout(prizeT); if (prizeW) { MSHOW.stop(); prizeW = null; } }
+  const hush = e => {   // mientras se enseña, el globo no hace caso a nada más
+    if (!prizeW || !SEL.on || e.target.closest?.('#set, #selM') || /^(Key[MC]|Shift|Control|Alt|Meta)/.test(e.code || '')) return false;
+    e.stopImmediatePropagation(); e.preventDefault(); if (e.type !== 'click' && !e.repeat) MSHOW.skip(); return true;
+  };
+  for (const n of ['keydown', 'pointerdown', 'click']) addEventListener(n, hush, true);
+  SEL.busy = hush;   // las teclas del mando y las táctiles van a window y ahí llegan antes al globo
   // la primera vez que el globo sale con los circuitos (la segunda que se va al mundo), se añaden uno a uno. ?mundo la repite
   const FILMK = 'driftflip.globo', filmQ = /[?&]mundo\b/.test(location.search), capEl = selEl.querySelector('.cap'); let filmSeen = false; try { filmSeen = localStorage.getItem(FILMK) === '1' && !filmQ; } catch (e) { filmSeen = true; }
   function worldFilm() {
@@ -144,7 +165,7 @@ export async function createWorldSelect({
       else { selEl.classList.add('fin'); cap('準備完了', (n - 1) + ' CIRCUITOS', 'ELIGE DÓNDE CORRER', '#ff1f3d'); AU.sfx('medal', 1); }
     }, () => { done(); selEl.classList.remove('cine', 'fin'); capEl.classList.remove('go'); SEL.select(back); requestAnimationFrame(fitSel); });
   }
-  function closeSel() { selEl.classList.remove('cine', 'fin'); optEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; SEL.close(); selEl.hidden = true; document.body.classList.remove('sel'); setLook(RND.getLook()); camera.fov = 62; camera.updateProjectionMatrix(); }
+  function closeSel() { endPrize(); selEl.classList.remove('cine', 'fin'); optEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; SEL.close(); selEl.hidden = true; document.body.classList.remove('sel'); setLook(RND.getLook()); camera.fov = 62; camera.updateProjectionMatrix(); }
   function SEL_BACK() { closeSel(); LIVE.running = true; }
   SEL.onBack = SEL_BACK;
   const selPick = (id, cls = null) => {

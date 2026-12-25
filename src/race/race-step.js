@@ -172,9 +172,11 @@ export function createRaceStep({
               for (const r of RACE.riv.list) r.fin = RACE.riv.prog(r) > me ? Math.min(r.fin ?? tot, tot) : null;   // la lista de tiempos cuadra con tu puesto
               if (mine()) { STATS.add('carreras'); if (pl === 1) STATS.add('victorias'); }
               const best = rc.total == null || tot < rc.total; RACE.done = { place: pl, total: tot, rec: best, lapRec: rec };
-              const MT = medalTimes(RACE.T), md = MT.findIndex(t => tot <= t) + 1; Object.assign(RACE.done, { medal: md, mt: MT, newMedal: md > 0 && (rc.medal == null || md < rc.medal) }); if (RACE.done.newMedal) rc.medal = md;
-              if (md > 0) {   // medalla: confeti de su color y fanfarria (más larga cuanto mejor)
-                const cc = [0, 0xf2c230, 0xd8dce6, 0xd08a4a][md]; AU.sfx('medal', md);
+              const MT = medalTimes(RACE.T), md = MT.findIndex(t => tot <= t) + 1; Object.assign(RACE.done, { medal: md, mt: MT, newMedal: md > 0 && (rc.medal == null || md < rc.medal) }); 
+              if (md > 0 && md <= (rc.medal ?? 9)) { const w = RACE.won; RACE.won = { id: RACE.id, cls: RACE.cls, medal: md, prev: w && w.id === RACE.id && w.cls === RACE.cls ? w.prev : rc.medal || 0 }; }   // al volver al globo vuela a su icono (también si la repites; una peor que la guardada, no)
+              if (RACE.done.newMedal) rc.medal = md;
+              if (md > 0) {   // medalla: confeti de su color; la fanfarria suena cuando se enseña (src/race/medal-show.js)
+                const cc = [0, 0xf2c230, 0xd8dce6, 0xd08a4a][md];
                 for (let k = 0; k < (RACE.done.newMedal ? 90 : 40); k++) { const a = rnd(0, TAU), v = rnd(3, 9); spawn(k % 3 ? cc : 0xffffff, V(S.x, S.y + 2, S.z), V(Math.cos(a) * v + S.vx * .6, rnd(8, 18), Math.sin(a) * v + S.vz * .6), rnd(1.2, 2.2), rnd(.18, .32), { g: 9 }); }
               }
               METER.track('race_ended', { ...raceId(), clase: CAR.cfg.clase, puesto: pl, segundos: +tot.toFixed(1), medalla: ['ninguna', 'oro', 'plata', 'bronce'][md], record: best });
@@ -182,7 +184,7 @@ export function createRaceStep({
               RACE.slow = .9; LATE.RHUD.flash('#fff'); LATE.RCAM.reset(); LATE.AUTO.k = -1;   // cruce a cámara lenta: desde aquí conduce AUTO.cruise y filma RCAM
               if (LATE.AUTO.on) LATE.AUTO.finish();
               if (best) rc.total = tot; if (rc.place == null || pl < rc.place) rc.place = pl; saveRec();
-              LATE.RHUD.end(RACE.done); if (!(md > 0)) AU.sfx('finish', pl);   // con medalla ya suena su fanfarria
+              LATE.RHUD.end(RACE.done); AU.sfx('finish', pl);
             } else {
               LATE.RHUD.lap(t, rec);
               if (RACE.lapN === LAPS - 1 && !RACE.done) { LATE.RHUD.finalLap(); LATE.RHUD.flash('#ff1f3d'); AU.sfx('finalLap'); } else AU.sfx('bank', 1000, rec);   // última vuelta: su propia campana (no se apila con la de vuelta)
