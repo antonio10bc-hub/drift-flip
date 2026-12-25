@@ -124,6 +124,9 @@ x-i > u { display: grid; place-items: center; height: 100%; text-decoration: non
 @keyframes wfxN { 50% { -webkit-text-stroke-color: var(--c); } }
 @keyframes wfxW { 40% { transform: translateY(-.32em) scale(1.12); } }
 
+/* regla general: mientras sale la palabra solo quedan la velocidad, el minimapa y los botones (y los mandos táctiles). Lo nuevo con .hud ya queda oculto; si no la lleva, se añade aquí */
+body.letra:not(.garage) :is(.hud, #act, #zn, #clsban, #padh):not(#wfx, #spd, #mm, #qk) { opacity: 0 !important; visibility: hidden !important; transition: opacity .15s, visibility 0s .15s !important; }
+
 /* barrio descubierto (src/barrios.js): su nombre en grande, como un holograma de su color */
 #bnew { left: 0; right: 0; top: max(8vh, 64px); z-index: 4; display: flex; justify-content: center; align-items: center; gap: min(1.2vw, 16px); -webkit-text-stroke: 0; }
 #bnew[hidden] { display: none; }

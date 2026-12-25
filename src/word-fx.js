@@ -3,10 +3,11 @@
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 export function createWordFx(el, { sfx, fmt }) {
   let tm = [], run = 0; const later = (f, ms) => tm.push(setTimeout(f, ms)), stop = () => { tm.forEach(clearTimeout); tm = []; el.querySelectorAll('.fly, .sp').forEach(e => e.remove()); };
-  const hide = () => { stop(); el.classList.remove('on'); };
+  const on = v => { el.classList.toggle('on', v); document.body.classList.toggle('letra', v); };   // body.letra: mientras sale, todo lo demás que avisa se aparta (styles.css, DISENO.md §17.10)
+  const hide = () => { stop(); on(false); };
   // w: palabra · got: las que ya tienes, con la nueva · i: la nueva · css: su color · at(): dónde está en pantalla cuando sale volando · fly: segundos hasta que sale
   function show({ w, got, i, css, prize, at, fly = .7 }) {
-    stop(); const my = ++run, full = got.size === w.length; el.hidden = false; el.style.setProperty('--c', css); el.className = 'hud on';
+    stop(); const my = ++run, full = got.size === w.length; el.hidden = false; el.style.setProperty('--c', css); el.className = 'hud'; on(true);
     el.innerHTML = `<div class="w">${[...w].map((c, k) => `<i class="${got.has(k) && k !== i ? 'g' : k === i ? 'n' : ''}" style="--k:${k}">${c}</i>`).join('')}</div><small></small>`;
     const W = el.firstElementChild, slot = W.children[i], sub = el.lastElementChild; sub.textContent = (got.size - 1) + '/' + w.length;
     const land = () => {
@@ -21,7 +22,7 @@ export function createWordFx(el, { sfx, fmt }) {
         }
       }
       if (full) later(() => { if (my !== run) return; el.classList.add('full'); sub.textContent = '¡COMPLETO! +' + fmt(prize); sfx('letraFull'); }, 700);
-      later(() => { if (my === run) el.classList.remove('on'); }, full ? 4900 : 2400);
+      later(() => { if (my === run) on(false); }, full ? 4900 : 2400);
     };
     if (calm.matches) { later(land, 250); return; }
     later(() => {   // la letra sale del hilo de luz, sobre el coche, y va a su hueco en arco

@@ -25,8 +25,9 @@ export function createHudFx({ $, fmt, setTxt, setSty, clamp }) {
   const eTn = eT.querySelector('b'), eTs = eT.querySelector('small');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const anim = (el, frames, ms, easing = 'cubic-bezier(.2, 1.5, .4, 1)') => { if (!calm.matches) el.animate(frames, { duration: ms, easing }); };
+  const letter = () => document.body.classList.contains('letra');
   const setCls = (el, c) => { if (el._c !== c) { el._c = c; el.className = c; } };
-  let trickT = 0, popT = 0, mult = 0, rank = 0, grow = 1, tier = 1, items = null, nItems = -1, col = '#fff';
+  let trickT = 0, popT = 0, late = false, mult = 0, rank = 0, grow = 1, tier = 1, items = null, nItems = -1, col = '#fff';
 
   function hero(name, sub, cls, t, k) {
     setTxt(eTn, name); setTxt(eTs, sub); setCls(eT, 'hud ' + cls); trickT = t;
@@ -51,13 +52,14 @@ export function createHudFx({ $, fmt, setTxt, setSty, clamp }) {
       anim(eT, [{ translate: '0 0', rotate: '0deg' }, { translate: '-9px 0' }, { translate: '8px 0' }, { translate: '-5px 0' }, { translate: '0 0' }], 300, 'linear');
     },
     pop(text, color = '#fff') {
-      setTxt(eP, text); if (col !== color) { col = color; eP.style.setProperty('--c', color); }; popT = POP_T; setSty(eP, 'opacity', '1');
+      setTxt(eP, text); if (col !== color) { col = color; eP.style.setProperty('--c', color); }; popT = POP_T; late = letter(); setSty(eP, 'opacity', '1');
       anim(eP, [{ translate: '0 -14px', scale: '.8 1.25', opacity: 0 }, { translate: '0 0', scale: 1, opacity: 1 }], 180);
     },
     // cada fotograma: c = combo en marcha, bank = 0..1 de lo que falta para cobrarlo, drift = puntos del derrape (o null), lvl = nivel de turbo
     step(dt, c, bank, drift, lvl) {
       if (trickT > 0) { trickT -= dt; if (trickT < OUT) setSty(eT, 'opacity', String(+clamp(trickT / OUT, 0, 1).toFixed(2))); }
-      if (popT > 0) { popT -= dt; if (popT < OUT) setSty(eP, 'opacity', String(+clamp(popT / OUT, 0, 1).toFixed(2))); }
+      if (popT > 0 && !(late && letter())) { popT -= dt;   // el aviso que llega mientras sale la palabra de las letras espera a que se vaya
+        if (popT < OUT) setSty(eP, 'opacity', String(+clamp(popT / OUT, 0, 1).toFixed(2))); }
       if (eC.hidden !== !c) eC.hidden = !c;
       if (c) {
         if (c.items !== items) { items = c.items; nItems = -1; mult = 0; rank = 0; }

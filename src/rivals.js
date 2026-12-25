@@ -108,8 +108,8 @@ export function createRivals(D) {
   }
 
   // ---------- rótulos ----------
-  const el = D.el; let cardT = 0;
-  function card(r, text, cls = '') { el.card.className = 'hud ' + cls; el.card.innerHTML = `<i>${emblemSvg(r.def.id)}</i><span><b>${r.def.name}</b><small>${text}</small></span>`; el.card.style.setProperty('--c', D.color(r.z)); el.card.hidden = true; void el.card.offsetWidth; el.card.hidden = false; cardT = 2.600; }
+  const el = D.el; let cardT = 0, late = false;   // late: la tarjeta llegó mientras salía la palabra de las letras y espera a que se vaya
+  function card(r, text, cls = '') { el.card.className = 'hud ' + cls; el.card.innerHTML = `<i>${emblemSvg(r.def.id)}</i><span><b>${r.def.name}</b><small>${text}</small></span>`; el.card.style.setProperty('--c', D.color(r.z)); el.card.hidden = true; void el.card.offsetWidth; el.card.hidden = false; cardT = 2.600; late = D.solo(); }
   function hud(on, r) {
     el.hud.hidden = !on; if (!on) return;
     el.hud.style.setProperty('--c', D.color(r.z)); el.hud.innerHTML = `<b>${r.def.name}</b><div><i class="me"></i><i class="ri">${emblemSvg(r.def.id)}</i></div><span></span>`; hud.me = el.hud.querySelector('.me'); hud.ri = el.hud.querySelector('.ri'); hud.tx = el.hud.querySelector('span'); hud.k = '';
@@ -265,8 +265,8 @@ export function createRivals(D) {
       if (r.z === 'parque' && r.v > 6) D.casa(r);
       if (!quiet) touch(r, S);
     }
-    callStep(dt, S, quiet); seek = quiet ? null : duel ? duel.r : hunt ? hunt.r : ringRun ? null : seekOf(S); FX.boss(seek, S, seek && D.color(seek.z), !!duel, D.hush() ? '' : call && call === seek ? CALL_SAY[(callN - 1 + CALL_SAY.length) % CALL_SAY.length] : seek && !duel && !hunt && seek.cd <= 0 && clock % 9 < 3 && Math.hypot(seek.x - S.x, seek.z_ - S.z) < 90 ? seek.def.call : '', !call);
-    if (!quiet) bossStep(dt, S); if (cardT > 0 && (cardT -= dt) <= 0) el.card.hidden = true;
+    callStep(dt, S, quiet); seek = quiet ? null : duel ? duel.r : hunt ? hunt.r : ringRun ? null : seekOf(S); FX.boss(D.solo() ? null : seek, S, seek && D.color(seek.z), !!duel, D.hush() ? '' : call && call === seek ? CALL_SAY[(callN - 1 + CALL_SAY.length) % CALL_SAY.length] : seek && !duel && !hunt && seek.cd <= 0 && clock % 9 < 3 && Math.hypot(seek.x - S.x, seek.z_ - S.z) < 90 ? seek.def.call : '', !call);
+    if (!quiet) bossStep(dt, S); if (cardT > 0 && !(late && D.solo()) && (cardT -= dt) <= 0) el.card.hidden = true;
   }
   let seek = null, zone = null;   // el jefe del barrio en el que estás, si aún no lo has vencido: se marca aunque haya edificios por medio
   const seekOf = S => { zone = D.inside(S.x, S.z) || zone; const r = byZone[zone]; return r && !beaten(r.z) && Math.hypot(r.x - S.x, r.z_ - S.z) < 700 ? r : null; };

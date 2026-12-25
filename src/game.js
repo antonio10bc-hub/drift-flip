@@ -2468,7 +2468,7 @@ function enterRace(id, cls = null) {
   if (!RACE.on) {
     RACE.back = { x: S.x, z: S.z, yaw: S.yaw };
     RACE.city = swapSets(RACE.set); RACE.on = true;
-    cityWorld.visible = false; if (WATER) WATER.visible = false; ground.visible = false; raceGroup.visible = true; ARROW.hide(); N.cur = N.run = N.guide = null;
+    cityWorld.visible = false; if (WATER) WATER.visible = false; ground.visible = false; raceGroup.visible = true; ARROW.hide(); EX.word.hide(); N.cur = N.run = N.guide = null;
     elRace.hidden = false;
   }
   setLook(raceLook(RACE.def));   // cada circuito tiene su luz: un estilo de la ciudad con su ajuste
@@ -3265,7 +3265,7 @@ if (!/[?&]autotest/.test(location.search)) DFILM = createDuelFilm({ scene, camer
   grid: o => { const g = o.grid(); if (g) { placeAt(g); o.h = g.yaw; } const h = o.h; S.yaw = camYaw.v = h; S.vx = S.vz = S.w = S.trauma = S.camOcc = 0; MSLOW.t = 0; camPos.set(S.x - Math.sin(h) * 7, S.y + 3.2, S.z - Math.cos(h) * 7); camLook.set(S.x + Math.sin(h) * 3, S.y + 1.1, S.z + Math.cos(h) * 3); syncPrevPose(); },   // los dos en la salida, mirando al recorrido, y él un poco por detrás (line, en src/rivals.js)
   go: h => { S.vx = Math.sin(h) * 15; S.vz = Math.cos(h) * 15; } });
 const filmKit = { film: o => { if (DFILM) return DFILM.start(o); const g = o.grid?.(); if (g) placeAt(g); }, unfilm: () => DFILM?.stop(), name: z => ZNAME[z] };
-RIV = createRivals({ ...filmKit, hush: () => BARRIOS.title || EX.word.on, fx: COURSEFX, group: cityWorld, makeCar, part, pieces: () => PIECES, boxes, rails, groundH, gravity: G, railAt, ring: RING, spawn, V, angDiff, sfx: (...a) => AU.sfx(...a), pop, traffic: TRAFFIC, healRails: () => { railRestoreAll(); casasUp(); }, casa: casaRival, meter: METER, stats: STATS,
+RIV = createRivals({ ...filmKit, hush: () => BARRIOS.title || EX.word.on, solo: () => EX.word.on, fx: COURSEFX, group: cityWorld, makeCar, part, pieces: () => PIECES, boxes, rails, groundH, gravity: G, railAt, ring: RING, spawn, V, angDiff, sfx: (...a) => AU.sfx(...a), pop, traffic: TRAFFIC, healRails: () => { railRestoreAll(); casasUp(); }, casa: casaRival, meter: METER, stats: STATS,
   slow: (x, y, z, soft) => { if (soft) MSLOW.t = Math.max(MSLOW.t, .35); else bigHit(x, y, z, 1); }, score: n => { score += n; }, color: z => ZCOL[z] || '#fff', inside: (x, z) => pieceAt(x, z)?.zone,
   el: { hud: $('duel'), card: $('riv') }, changed: () => {},
   guide: guideTo });
@@ -3756,7 +3756,7 @@ function frame(now) {
         physAcc -= FIXED_DT;
         if (hitstop > 0) { physAcc = 0; break; }
       }
-      interpPose(physAcc / FIXED_DT); if (!RACE.on && !MODES.over) { const k = clamp(physAcc / FIXED_DT, 0, 1); RIV.draw(k); RETO.draw(k); ARROW.draw(dt, !!N.guide?.riv, car, S, N.guide?.to.entry, COURSEFX.bad); if (DFILM?.on) ARROW.hide(); }
+      interpPose(physAcc / FIXED_DT); if (!RACE.on && !MODES.over) { const k = clamp(physAcc / FIXED_DT, 0, 1); RIV.draw(k); RETO.draw(k); ARROW.draw(dt, !!N.guide?.riv && !EX.word.on, car, S, N.guide?.to.entry, COURSEFX.bad); if (DFILM?.on) ARROW.hide(); }
       DFILM?.step(dt); INI?.draw(dt); { const z = barrioNow(); if (BARRIOS.step(dt, z, S)) METER.track('district_discovered', { barrio: z, lleva: BARRIOS.count }); }
       if (RACE.done) RCAM.step(RACE.slow > 0 ? dt * .6 : dt);
     }
