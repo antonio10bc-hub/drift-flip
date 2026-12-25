@@ -11,29 +11,29 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 const IDS = Object.keys(SIGN);   // el orden es el de los dibujos del suelo (DF)
 
 // caja de holograma: canto encendido, relleno translúcido con líneas de barrido y saltos de señal
-const BV = `uniform float uT, uOff, uGl; varying vec3 vP, vS, vC; varying float vY, vF; float h(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+const BV = `uniform float uT, uOff, uGl; uniform vec2 uSee; varying vec3 vP, vS, vC; varying float vY, vF, vA; float h(float n){ return fract(sin(n * 127.1) * 43758.5453); }
   void main(){ vP = position; vS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vC = instanceColor; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vY = w.y; vec3 n = normalize(mat3(modelMatrix * instanceMatrix) * (normal / vS)); 
-    vec4 p = viewMatrix * w; vF = abs(dot(normalize(p.xyz), normalize(mat3(viewMatrix) * n))); float q = floor(uT * 13.), b = floor(w.y * 2.2); p.x += uOff + ${FLAT ? '0.' : '1.'} * step(1. - .035 - uGl * .1, h(b + q * 7.)) * (h(b + q) - .5) * (.45 + uGl * .15); gl_Position = projectionMatrix * p; }`;
-const BF = `uniform float uT, uOff, uGl; varying vec3 vP, vS, vC; varying float vY, vF; float h(float n){ return fract(sin(n * 127.1) * 43758.5453); }
-  void main(){ vec3 d = (.5 - abs(vP)) * vS; float a = min(d.x, min(d.y, d.z)), c = max(d.x, max(d.y, d.z)), m = d.x + d.y + d.z - a - c, th = clamp(min(vS.x, min(vS.y, vS.z)) * .16, .018, .07), e = 1. - smoothstep(th, th * 1.7, m), g = exp(-m * 7.) * .3;
+    vec4 p = viewMatrix * w; vF = abs(dot(normalize(p.xyz), normalize(mat3(viewMatrix) * n))); float q = floor(uT * 13.), b = floor(w.y * 2.2); p.x += uOff + ${FLAT ? '0.' : '1.'} * step(1. - .035 - uGl * .1, h(b + q * 7.)) * (h(b + q) - .5) * (.45 + uGl * .15); vA = uSee.x * (uSee.y > 0. ? smoothstep(uSee.y * .45, uSee.y, -p.z) : 1.); gl_Position = projectionMatrix * p; }`;
+const BF = `uniform float uT, uOff, uGl; varying vec3 vP, vS, vC; varying float vY, vF, vA; float h(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+  void main(){ if (vA < .02) discard; vec3 d = (.5 - abs(vP)) * vS; float a = min(d.x, min(d.y, d.z)), c = max(d.x, max(d.y, d.z)), m = d.x + d.y + d.z - a - c, th = clamp(min(vS.x, min(vS.y, vS.z)) * .16, .018, .07), e = 1. - smoothstep(th, th * 1.7, m), g = exp(-m * 7.) * .3;
     float s = .72 + .28 * step(.45, fract(vY * 7. - uT * 2.4)), fl = .9 + .1 * h(floor(uT * 24.));
-    if (abs(uOff) > 0.) { float k = e * .34 * fl; if (k < .02) discard; gl_FragColor = vec4(uOff > 0. ? vec3(1., .15, .75) : vec3(.1, .75, 1.), k); return; }
-    vec3 col = mix(vC * (.72 + .4 * s), mix(vC, vec3(1.), .34), e) + vC * g * .5; float al = max(e, (.4 + .22 * (1. - vF) + g + uGl * .2) * s) * fl; gl_FragColor = vec4(col, al); }`;
+    if (abs(uOff) > 0.) { float k = e * .34 * fl * vA; if (k < .02) discard; gl_FragColor = vec4(uOff > 0. ? vec3(1., .15, .75) : vec3(.1, .75, 1.), k); return; }
+    vec3 col = mix(vC * (.72 + .4 * s), mix(vC, vec3(1.), .34), e) + vC * g * .5; float al = max(e, (.4 + .22 * (1. - vF) + g + uGl * .2) * s) * fl; gl_FragColor = vec4(col, al * vA); }`;
 
 const RV = `attribute vec2 aB; uniform float uT; varying vec3 vB; varying vec2 vU; void main(){ vB = vec3(aB, uT); vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
 const H2 = `float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`;
-const RF = `uniform vec3 uC; uniform float uK, uWall; varying vec3 vB; varying vec2 vU; ${H2}
+const RF = `uniform vec3 uC; uniform vec2 uSee; uniform float uK, uWall; varying vec3 vB; varying vec2 vU; ${H2}
   void main(){ float g = 1. - (vB.z - vB.x) / 2.1; if (g <= 0.) discard; float y = vU.y, m = vB.y, a = 0.; vec3 c = uC; g = min(g, 1.);
-    if (uWall > .5) { float br = .55 + .45 * h(vec2(floor(m * 1.6), 3.)); a = pow(max(0., 1. - y / br), 1.6) * .6 * (.6 + .4 * step(.5, fract(y * 9. + vB.z * 1.5))) + step(y, .05) + step(abs(y - br * g), .025) * .9 * step(.4, h(vec2(floor(m * 1.6), 5.))); c = mix(uC, vec3(1.), step(y, .05) * .7); a *= g; if (a < .03) discard; gl_FragColor = vec4(c, a * .85); return; }
+    if (uWall > .5) { float br = .55 + .45 * h(vec2(floor(m * 1.6), 3.)); a = pow(max(0., 1. - y / br), 1.6) * .6 * (.6 + .4 * step(.5, fract(y * 9. + vB.z * 1.5))) + step(y, .05) + step(abs(y - br * g), .025) * .9 * step(.4, h(vec2(floor(m * 1.6), 5.))); c = mix(uC, vec3(1.), step(y, .05) * .7); a *= g; if (a < .03) discard; gl_FragColor = vec4(c, a * .85 * uSee.x); return; }
     if (uK < 1.5) { for (int i = 0; i < 2; i++) { float z = abs(fract(m * (.22 + float(i) * .13) + float(i) * .4) - .5) * 1.4 + .15; a = max(a, step(abs(y - z), .09 * g + .02)); c = mix(c, vec3(1.), step(abs(y - z), .035)); } }
     else if (uK < 2.5) { a = .22 + step(abs(y - .5), .05) + .6 * step(.82, fract(m * .5)) + .4 * step(.9, fract(y * 5.)); c = mix(uC, vec3(1.), step(abs(y - .5), .05)); }
     else if (uK < 3.5) { float n = h(floor(vec2(m * 2.4, y * 9.))); a = step(1. - g * (1. - abs(y - .5) * 1.2), n * .9 + .14); c = mix(uC, vec3(1., .88, .45), step(.7, n) * step(.4, g)); }
     else if (uK < 4.5) { float e = abs(y - .5) * 2.; a = max(step(.8, e + .14 * sin(m * 3.)), .5 * step(.6, fract(m * .35 + e * .8 + vB.z))); c = mix(uC, vec3(1.), step(.85, e)); }
     else if (uK < 5.5) { vec2 q = floor(vec2(m * 1.6, y * 6.)), f = fract(vec2(m * 1.6, y * 6.)); a = step(h(q), g * .9) * (.35 + .65 * step(.32, max(abs(f.x - .5), abs(f.y - .5)))); c = mix(uC, vec3(1.), step(.72, h(q + 3.))); }
     else { float w = .5 + .22 * sin(m * .9), d = abs(y - w); a = step(d, .24 * g + .05) * (.4 + .6 * step(.5, fract(m * .9 + d * 3.))) + step(abs(d - .24 * g - .05), .02); }
-    a *= min(1., g * 1.6); if (a < .03) discard; gl_FragColor = vec4(c, min(1., a) * .92); }`;
+    a *= min(1., g * 1.6); if (a < .03) discard; gl_FragColor = vec4(c, min(1., a) * .92 * uSee.x); }`;
 // el dibujo del suelo: uno por jefe
-const DF = `uniform vec3 uC; uniform float uT, uI, uB; varying vec2 vU; ${H2}
+const DF = `uniform vec3 uC; uniform vec2 uSee; uniform float uT, uI, uB; varying vec2 vU; ${H2}
   #define ON(i) (abs(uI - i) < .5)
   float ln(float d, float w){ return 1. - smoothstep(w * .6, w, abs(d)); }
   float bx(vec2 p){ return max(abs(p.x), abs(p.y)); }
@@ -56,7 +56,7 @@ const DF = `uniform vec3 uC; uniform float uT, uI, uB; varying vec2 vU; ${H2}
     else if (ON(13.)) { float w = an - uT * 5.; a += (1. - fract(w / T * 3.)) * .4 * step(r, .86) + ln(r - .6, .01) + ln(r - .3, .01); a += step(abs(q.x), .008) * .8 + step(abs(q.y), .008) * .8; float k = step(fract(an / T * 36.), .12); a += k * step(.78, r) * step(r, .88); }
     else if (ON(14.)) { float d1 = length(q - vec2(0., .42)), d2 = length(q + vec2(0., .42)), f = atan(q.x, q.y - .42) - atan(q.x, q.y + .42); a += ln(fract(f / T * 14.) - .5, .09) * step(r, .9) + step(d1, .09) + step(d2, .09) + ln(fract(min(d1, d2) * 6. + uT) - .5, .06) * .5 * step(r, .9); c = mix(vec3(1., .3, .5), vec3(.4, .55, 1.), smoothstep(-.3, .3, q.y)); }
     else { float w = fract(an / T * 3. + 1.6 / (r + .25) - uT * .6); if (r < .5) { c = vec3(.03, .03, .06); a += .85; } a += step(.5, r) * step(.65, w) * step(r, .9) * .85; if (abs(r - .5) < .02) { c = vec3(1.); a = 1.; } }
-    a = max(a * (.75 + .25 * step(.4, fract(vU.y * 90. + uT * 2.))), smoothstep(1., .1, r) * .22); if (a < .02) discard; gl_FragColor = vec4(mix(c, vec3(1.), clamp(a - .9, 0., .35)), min(a, 1.) * .9); }`;
+    a = max(a * (.75 + .25 * step(.4, fract(vU.y * 90. + uT * 2.))), smoothstep(1., .1, r) * .22); if (a < .02) discard; gl_FragColor = vec4(mix(c, vec3(1.), clamp(a - .9, 0., .35)), min(a, 1.) * .9 * uSee.x); }`;
 
 // el coche de un jefe, en holograma: opaco, con las líneas de barrido encendidas (si se recortan, el contorno de tinta marca cada una y parece un palé)
 const echoMat = c => new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color(c) }, uT: { value: 0 } },
@@ -70,15 +70,15 @@ function shape(makeCar, part, cfg) {   // un coche entero en una sola malla · a
   C.dispose(); const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(Q, 3)); G.setAttribute('aL', new THREE.Float32BufferAttribute(L, 1)); G.setIndex(I); return G;
 }
 
-// kit: { makeCar, part }, para los coches de luz de FAROL y CERO
+// kit: { makeCar, part }, para los coches de luz de FAROL y CERO · def: otro dibujo (src/car/holo-signs.js), con su suelo en floor
 export function createAura(group, id, kit) {
-  const D = SIGN[id], col = new THREE.Color(D.c), T = { value: 0 }, G = { value: 0 }, all = [], add = o => { o.userData.dyn = o.userData.noMini = o.userData.noRig = true; o.frustumCulled = false; o.visible = false; all.push(o); group.add(o); return o; };
-  const bm = (off, add) => new THREE.ShaderMaterial({ uniforms: { uT: T, uGl: G, uOff: { value: off } }, vertexShader: BV, fragmentShader: BF, transparent: true, depthWrite: false, side: off ? THREE.FrontSide : THREE.DoubleSide, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+  const D = kit.def || SIGN[id], col = new THREE.Color(D.c), T = { value: 0 }, G = { value: 0 }, SEE = { value: new THREE.Vector2(1, 0) }, all = [], add = o => { o.userData.dyn = o.userData.noMini = o.userData.noRig = true; o.frustumCulled = false; o.visible = false; all.push(o); group.add(o); return o; };
+  const bm = (off, add) => new THREE.ShaderMaterial({ uniforms: { uT: T, uGl: G, uSee: SEE, uOff: { value: off } }, vertexShader: BV, fragmentShader: BF, transparent: true, depthWrite: false, side: off ? THREE.FrontSide : THREE.DoubleSide, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
   const im = add(new THREE.InstancedMesh(BOX, bm(0), N)); im.setColorAt(0, col); im.renderOrder = 3; const sp = (LOW ? [] : [-.06, .06]).map(o => { const m = add(new THREE.InstancedMesh(BOX, bm(o, true), N)); m.instanceMatrix = im.instanceMatrix; m.instanceColor = im.instanceColor; m.renderOrder = 2; return m; });
-  const flat = (vs, fs, u) => new THREE.ShaderMaterial({ uniforms: { uC: { value: col }, uT: T, uB: G, ...u }, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -16 });
-  const disc = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), flat('varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', DF, { uI: { value: IDS.indexOf(id) } })));
+  const flat = (vs, fs, u) => new THREE.ShaderMaterial({ uniforms: { uC: { value: col }, uT: T, uB: G, uSee: SEE, ...u }, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -16 });
+  const disc = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), flat('varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', DF, { uI: { value: D.floor ?? IDS.indexOf(id) } })));
   const strip = (x0, y0, x1, y1, wall) => { const g = new THREE.BufferGeometry(), pos = new Float32Array(SEG * 6), ab = new Float32Array(SEG * 4), uv = new Float32Array(SEG * 4), ix = []; for (let i = 0; i < SEG; i++) { uv[i * 4 + 3] = 1; if (i < SEG - 1) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aB', new THREE.BufferAttribute(ab, 2)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(ix); add(new THREE.Mesh(g, flat(RV, RF, { uK: { value: D.trail }, uWall: { value: wall } }))); return { g, pos, ab, x0, y0, x1, y1 }; };
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aB', new THREE.BufferAttribute(ab, 2)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(ix); const m = add(new THREE.Mesh(g, flat(RV, RF, { uK: { value: D.trail }, uWall: { value: wall } }))); return { m, g, pos, ab, x0, y0, x1, y1 }; };
   const tall = D.trail === 2 ? 1.9 : 1.15, R = [strip(-1.5, .1, 1.5, .1, 0), strip(-1.55, .08, -1.7, tall, 1), strip(1.55, .08, 1.7, tall, 1)], pts = [], X = { decoy: 0, inv: 0 }, CZ = id === 'cero', MV = CZ && createMultiverse(add), echo = [];
   const todo = CZ ? Object.values(RIVAL) : id === 'farol' ? [0, 1].map(() => Object.values(RIVAL).find(r => r.id === id)) : [];   // se montan de uno en uno, para no dar un tirón
   let uni = -1, w0 = -99, ph = 0, on = false;
@@ -89,10 +89,11 @@ export function createAura(group, id, kit) {
   return {
     parts: all,
     show(v) { if (v === on) return; on = v; for (const o of all) o.visible = v; pts.length = 0; last = 0; if (!v) w0 = -99; },
+    see(a, near, trail = true) { SEE.value.set(a, near); for (const s of R) s.m.visible = on && trail; if (!trail) pts.length = 0; if (MV) MV.see(a, on); },   // cuánto se ve y desde qué distancia a la cámara se desvanece (el del jugador)
     boom() { b0 = t; },   // momento cumbre ya
     world(v) { if (!v) w0 = -99; else if (MV && !FLAT) { w0 = b0 = t; uni = (uni + 1) % NU; } },   // CERO, en sus películas: tres segundos en otro universo
-    move(x, y, z, yaw, ground, now) {
-      const dt = last ? Math.max(0, Math.min(.05, now - last)) : 0; last = now; t += dt; if (!on) return; if (t - b0 > CYCLE) b0 = t; const B = Math.max(0, 1 - (t - b0) / 1.3) ** 1.6 * Math.min(1, (t - b0) / .09); T.value = t; G.value = FLAT ? 0 : B;
+    move(x, y, z, yaw, ground, now, auto = true) {   // auto: con su momento cumbre cada CYCLE
+      const dt = last ? Math.max(0, Math.min(.05, now - last)) : 0; last = now; t += dt; if (!on) return; if (auto && t - b0 > CYCLE) b0 = t; const B = Math.max(0, 1 - (t - b0) / 1.3) ** 1.6 * Math.min(1, (t - b0) / .09); T.value = t; G.value = FLAT ? 0 : B;
       const d = Math.hypot(x - lx, z - lz); if (d > 14) pts.length = 0; else if (dt) V += (Math.min(40, d / dt) - V) * Math.min(1, dt * 6); lx = x; lz = z;
       const g = Math.min(cl((t - w0) / .7) ** 1.5, cl((3 - t + w0) / .6)); if (MV) { X.inv = uni === 0 && g > .6; MV.move(t, x, y, z, yaw, ground, B, g, uni < 0 ? 2 : uni); }
       n = 0; D.f(t, V, B, box, bar, zig, X); for (const m of [im, ...sp]) { m.count = n; m.position.set(x, y, z); m.rotation.y = yaw; } im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true;
@@ -101,9 +102,9 @@ export function createAura(group, id, kit) {
       for (const o of echo) o.material.uniforms.uT.value = t;
       if (CZ) { ph += dt * (.085 + g * .3 + B * .06); echo.forEach((E, i) => {   // los jefes vencidos, pequeños: caen en espiral, se estiran hacia el agujero y desaparecen dentro
         const at = u => { const r = 6.2 * (1 - u) ** .75, a = i * 2.4 + 2 + u * 3.5 + 6 * u ** 4, X0 = sin(a) * r, Z0 = cos(a) * r + HOLE[2], Y0 = HOLE[1] - 1.9 * (1 - u) ** 1.2 + sin(i * 1.9) * .7 * (1 - u); return _p.set(x + X0 * cos(yaw) + Z0 * sin(yaw), y + Y0, z - X0 * sin(yaw) + Z0 * cos(yaw)); };
-        const u = fr(ph + i / 15), s = .4 * Math.min(1, u * 9) * (1 - u ** 5), st = 1 + 2.2 * u ** 5; E.visible = s > .01; if (!E.visible) return;
+        const u = fr(ph + i / 15), s = .4 * Math.min(1, u * 9) * (1 - u ** 5), st = 1 + 2.2 * u ** 5; E.visible = s > .01 && SEE.value.x > .9; if (!E.visible) return;
         E.position.copy(at(u)); E.lookAt(at(Math.min(.9999, u + .012))); E.scale.set(s / Math.sqrt(st), s / Math.sqrt(st), s * st); }); }
-      else echo.forEach((E, i) => { const o = (i ? -1 : 1) * X.decoy, b = -1.5; E.visible = true; E.position.set(x + o * cos(yaw) + b * sin(yaw), y, z - o * sin(yaw) + b * cos(yaw)); E.rotation.y = yaw; });
+      else echo.forEach((E, i) => { const o = (i ? -1 : 1) * X.decoy, b = -1.5; E.visible = SEE.value.x > .9; E.position.set(x + o * cos(yaw) + b * sin(yaw), y, z - o * sin(yaw) + b * cos(yaw)); E.rotation.y = yaw; });
       const p = pts[0]; if (!p || Math.hypot(x - p[0], y - p[1], z - p[2]) > .8) { if (p) way += Math.hypot(x - p[0], z - p[2]); pts.unshift([x, y, z, t, way]); if (pts.length > SEG - 1) pts.pop(); }
       const L = [[x, y, z, t, way + Math.hypot(x - pts[0][0], z - pts[0][2])], ...pts]; let nx = cos(yaw), nz = -sin(yaw);
       for (let i = 0; i < SEG; i++) { const a = L[Math.min(i, L.length - 1)], b = L[Math.min(i + 1, L.length - 1)], dx = a[0] - b[0], dz = a[2] - b[2], l = Math.hypot(dx, dz); if (l > .2) { nx = dz / l; nz = -dx / l; } for (const s of R) { const j = i * 6, P = s.pos; P[j] = a[0] + nx * s.x0; P[j + 1] = a[1] + s.y0; P[j + 2] = a[2] + nz * s.x0; P[j + 3] = a[0] + nx * s.x1; P[j + 4] = a[1] + s.y1; P[j + 5] = a[2] + nz * s.x1; s.ab[i * 4] = s.ab[i * 4 + 2] = a[3]; s.ab[i * 4 + 1] = s.ab[i * 4 + 3] = a[4]; } }

@@ -1,6 +1,7 @@
 // Drift Flip · piezas del coche: cada módulo con sus variantes, su nombre y cómo se dibuja.
 import { VEH, VEH_KEYS } from './car-oddballs.js';
 import { DK, MET, CARB, W, TIRE, GOLD, RED, SILV, YEL, NEON, PAINTS, PAINT0, NEONS, LUNAS, FAROS, FIN, glowM } from './paint.js';
+import { HOLO_N } from './holo-list.js';
 import { stamp, WRAP, wrapRows } from './decals.js';
 
 // ---------- módulos ----------
@@ -470,6 +471,7 @@ MORE('colgante', { gato: 'GATO DE LA SUERTE', pato: 'PATITO DE GOMA' });
 MORE('humo', { naranja: 'NARANJA', turquesa: 'TURQUESA', acento: 'COLOR ACENTO' });
 MORE('chispas', { morado: 'MORADO', rojo: 'ROJO' });
 MORE('llama', { rojo: 'ROJA', arcoiris: 'ARCOÍRIS' });
+MODULES.holo = { label: 'PROYECCIÓN HOLOGRÁFICA', v: Object.keys(HOLO_N), n: HOLO_N };   // se dibuja en src/car/holo.js
 // las listas simples pasan a { valor: null }
 for (const M of Object.values(MODULES)) if (Array.isArray(M.v)) M.v = Object.fromEntries(M.v.map(k => [k, null]));
 for (const M of Object.values(MODULES)) if (M.color && !M.sw) M.n = { fluor: 'FLÚOR', sandia: 'SANDÍA', petroleo: 'PETRÓLEO', electrico: 'ELÉCTRICO', ...M.n };   // nombres con tilde

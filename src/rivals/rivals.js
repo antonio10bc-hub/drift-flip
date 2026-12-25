@@ -79,6 +79,7 @@ export function createRivals(D) {
     if (r.C) return; const C = r.C = D.makeCar(D.part, { persist: false, cfg: r.def.cfg }); C.car.userData.dyn = C.car.userData.noMini = true; C.car.visible = false; D.group.add(C.car); r.meshes = rig([C.car]);
     r.sh = new THREE.Mesh(new THREE.PlaneGeometry(2.300, 4.700), new THREE.MeshBasicMaterial({ color: 0x0f0f1b, transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 })); r.sh.rotation.x = -Math.PI / 2; r.sh.userData.dyn = r.sh.userData.noMini = true; r.sh.visible = false; D.group.add(r.sh); r.fx = createAura(D.group, r.def.id, { makeCar: D.makeCar, part: D.part });
   }
+  const newHolo = d => setTimeout(() => { D.pop('NUEVA PROYECCIÓN: ' + d.name, '#3ae0ff'); D.sfx('sky'); }, 1700);   // la suya, para tu coche (src/car/holo-list.js)
   const show = (r, on) => { if (r.C) { r.C.car.visible = r.sh.visible = on; r.fx.show(on); } r.on = on; };
   const wrap = (T, s) => T.closed ? ((s % T.L) + T.L) % T.L : clamp(s, 0, T.L);
   const idx = (T, s) => { let a = 0, b = T.s.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (T.s[m] <= s) a = m; else b = m; } return a; };
@@ -161,7 +162,7 @@ export function createRivals(D) {
     if (won.pend) { won.pend = 0; save(); }   // primer duelo corrido hasta el final, se gane o no: se abre el parque
     const first = how === 'gana' && !beaten(r.z);
     if (how === 'gana') {
-      won[r.z] = 1; save(); D.score(first ? 5000 : 2000); D.stats.add('duelos'); D.sfx('bank', 5000, true); D.meter.once('duelo-gana'); D.slow(r.x, r.y, r.z_, true); card(r, r.def.say[2], 'win');
+      won[r.z] = 1; save(); if (first) newHolo(r.def); D.score(first ? 5000 : 2000); D.stats.add('duelos'); D.sfx('bank', 5000, true); D.meter.once('duelo-gana'); D.slow(r.x, r.y, r.z_, true); card(r, r.def.say[2], 'win');
       D.pop(first ? '¡TERRITORIO TUYO! ' + count() + '/' + TOTAL : '¡REVANCHA GANADA!', MINE); D.changed(r.z);
       if (first && count() === TOTAL && won.lib !== 1) { won.lib = 1; save(); setTimeout(() => { D.pop('ALGUIEN TE ESPERA EN LA BARRA INFINITA', '#f2c230'); D.sfx('sky'); D.meter.once('ciudad-completa'); }, 3200); }
     } else { D.sfx('lose'); D.meter.once('duelo-pierde'); card(r, r.def.say[1], 'lose'); D.sfx('claxon', r.def.cfg.claxon); }
@@ -263,7 +264,7 @@ export function createRivals(D) {
       seenF[1] = true; film('huye', 1, { mount: () => D.mount(r2, g.s0, 1, 30), done: () => chase(1, D.car().grind) }); return;
     }
     const first = won.cero !== 1; won.cero = 1; won.f2 = 0; save(); ringCd = 40;
-    film('gana', 1, { done: () => { show(boss, false); D.score(first ? 25000 : 8000); D.stats.add('duelos'); D.meter.track('zero_phase', { fase: 2, segundos: Math.round(q.t) }); D.pop(first ? '¡LA CIUDAD ES TUYA!' : '¡CERO, ALCANZADO!', MINE); D.changed('cero'); } });
+    film('gana', 1, { done: () => { show(boss, false); D.score(first ? 25000 : 8000); D.stats.add('duelos'); D.meter.track('zero_phase', { fase: 2, segundos: Math.round(q.t) }); if (first) newHolo(CERO); D.pop(first ? '¡LA CIUDAD ES TUYA!' : '¡CERO, ALCANZADO!', MINE); D.changed('cero'); } });
   }
   function bossStep(dt, S) {
     ringCd = Math.max(0, ringCd - dt); const i = ringRun ? ringRun.i : phase(), p = PHASE[i], ring = p.ring(), on = open() && (won.cero !== 1 || ringCd <= 0) && Math.hypot(S.x, S.z - p.z) < p.far; if (!on && !ringRun) { if (boss.on) show(boss, false); return; }

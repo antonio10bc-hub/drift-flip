@@ -91,6 +91,7 @@ import { createSmash } from './city/smash.js';
 import { createCarShots } from './car/car-shots.js';
 import { createChute } from './car/chute.js';
 import { createCarFx } from './car/car-fx.js';
+import { createHolo } from './car/holo.js';
 import { createDayLights } from './render/day-lights.js';
 import { createBoss } from './city/boss.js';
 import { createCrane } from './city/crane.js';
@@ -227,6 +228,7 @@ const { FXC, _nc2, carFx, classFx, confetti, carChanged } = createCarFx({ scene,
 const { CHUTE_MIN, CHUTE_VY, chuteVis } = createChute({ BOX, mat, part, car });
 const { snapCar, snapObj, spinCar } = createCarShots({ gl, part });
 const garageEl = makeGarage(CAR, snapCar, { sfx: n => n === 'prev' || n === 'next' ? AU.sfx('tick', 'move', n === 'next' ? 1 : -1) : AU.sfx('ui', n), change: carChanged, clase: cl => showClass(cl), look: (k, tab) => garageLook(k, tab), random: () => INTRO.used() });
+const HOLOG = createHolo({ scene, groundH, CAR, car, part, LATE });   // tu proyección holográfica
 const { showClass } = createClassBanner({ LATE });
 const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.1), new THREE.MeshBasicMaterial({ color: INK, map: makeShadowTex(), transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 }));   // por delante del asfalto de los circuitos (polygonOffset hasta -5)
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
@@ -492,7 +494,7 @@ function frame(now) {
     for (const f of RACE.R.anim) f(RACE.t, rdt, RACE.riv.list, S, camera);   // lo que se mueve en el circuito (hipopótamos, ñus, globos, tranvía…)
   }
   { const pdt = ph || (LIVE.hitstop > 0 && !rp) || (rp && LIVE.REPLAY.state.pause) ? 0 : RACE.slow > 0 || MSLOW.t > 0 ? dt * .3 : dt; updParts(pdt); DEB.update(pdt); }
-  carFx(dt);
+  carFx(dt); HOLOG.step(dt);
   post.uniforms.uSea.value = cityWorld.visible && !RACE.on ? -283 : -1e6;
   RAIN.step(ph || (rp && LIVE.REPLAY.state.pause) ? 0 : dt, SEL.on || !garageEl.hidden || GR.on ? 0 : LIVE.LIGHT_C?.rain || 0, LIVE.LIGHT_C, LIVE.running ? S.y : 0, RND.quality.level);
   if (!LIVE.running || SEL.on) BARRIOS.warm(dt);

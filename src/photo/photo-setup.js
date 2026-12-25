@@ -31,7 +31,7 @@ export function setupPhoto({
     }
     if (!stdSave) {
       stdSave = { vis: [], bg: scene.background };
-      for (const o of scene.children) if (o !== car && o !== shadow && o !== STUDIO && !o.isLight && !(o.parent?.isLight)) { stdSave.vis.push([o, o.visible]); o.visible = false; }
+      for (const o of scene.children) if (o !== car && o !== shadow && o !== STUDIO && !o.userData.holo && !o.isLight && !(o.parent?.isLight)) { stdSave.vis.push([o, o.visible]); o.visible = false; }
       RND.setStudio(true);   // focos de estudio (src/render/render.js), antes de copiar el coche para el reflejo
       const gy = groundH(car.position.x, car.position.z, car.position.y + .6);
       STUDIO.position.set(car.position.x, gy + .02, car.position.z); STUDIO.visible = true;

@@ -1,4 +1,5 @@
 // Drift Flip · clases de coche: qué piezas lleva cada una, coches de fábrica, y cómo se completa y valida un coche guardado.
+import { BOSS } from './holo-list.js';
 import { VEH, VEH_KEYS } from './car-oddballs.js';
 import { SPORT } from './car-sport.js';
 import { STREET, TRUCKS } from './car-street.js';
@@ -18,7 +19,7 @@ export const TABS = [
 export const ORDER = ['cuerpo', 'capo', 'techo', 'accesorio', 'retro', 'ventana', 'aleron', 'paraD', 'paraT', 'faldones', 'escape',
   'ruedas', 'neumatico', 'llantaC', 'pinzaC', 'discos', 'altura', 'caida', 'via', 'huella', 'pintura', 'acabado', 'patron', 'patronC', 'techoC', 'acento', 'lunas',
   'vinilo', 'serLado', 'serCapo', 'serTecho', 'serC', 'dorsal', 'banda', 'placa', 'faros', 'faroC', 'pilotos', 'extra', 'neon', 'neonC', 'neonModo', 'estela',
-  'cabina', 'colgante', 'humo', 'chispas', 'llama', 'motor', 'turbo', 'petardeo', 'claxon', 'tDer', 'tGir', 'tTur'];
+  'cabina', 'colgante', 'humo', 'chispas', 'llama', 'motor', 'turbo', 'petardeo', 'claxon', 'tDer', 'tGir', 'tTur', 'holo'];   // holo: fuera de las pestañas, en su propio recuadro (garage.js)
 export const DEFAULT = Object.fromEntries(ORDER.map(k => [k, MODULES[k].text ? '' : MODULES[k].tune ? '2' : Object.keys(MODULES[k].v)[0]]));
 DEFAULT.placa = 'DRIFT';
 
@@ -195,14 +196,15 @@ export const nameOf = (k, v) => (MODULES[k].n && MODULES[k].n[v]) || String(v).t
 export const partName = nameOf;   // nombre visible de una pieza (modo creador)
 
 // desbloqueos: letras D-R-I-F-T-F-L-I-P recogidas y zonas con récord (lo que ya guarda el juego)
-const LOCKS = {};   // 15-dic (usuario): ninguna pieza bloqueada; el sistema se queda por si vuelve
+const LOCKS = Object.fromEntries(Object.entries(BOSS).map(([id, [name, zone]]) => ['holo:' + id, { jefe: zone, name }]));   // 15-dic (usuario): ninguna pieza bloqueada, salvo las proyecciones de los jefes (se ganan venciéndoles)
 export function progress() {
   let letras = 0, zonas = 0;
   try { letras = (JSON.parse(localStorage.getItem('driftflip.letras')) || []).length; } catch {}
   try { zonas = Object.keys(JSON.parse(localStorage.getItem('driftflip.zonas')) || {}).length; } catch {}
-  return { letras, zonas };
+  let jefes = {}; try { jefes = JSON.parse(localStorage.getItem('driftflip.rivales')) || {}; } catch {}
+  return { letras, zonas, jefes };
 }
-export function lockOf(k, v, pr) { const L = LOCKS[k + ':' + v]; if (!L) return null; pr = pr || progress(); return (L.letras && pr.letras < L.letras) ? L.letras + ' LETRAS' : (L.zonas && pr.zonas < L.zonas) ? L.zonas + (L.zonas > 1 ? ' ZONAS' : ' ZONA') + ' CON RÉCORD' : null; }
+export function lockOf(k, v, pr) { const L = LOCKS[k + ':' + v]; if (!L) return null; pr = pr || progress(); if (L.jefe) return pr.jefes[L.jefe] === 1 ? null : 'VENCE A ' + L.name; return (L.letras && pr.letras < L.letras) ? L.letras + ' LETRAS' : (L.zonas && pr.zonas < L.zonas) ? L.zonas + (L.zonas > 1 ? ' ZONAS' : ' ZONA') + ' CON RÉCORD' : null; }
 
 // config guardada → config completa y válida (las piezas nuevas toman su valor por defecto)
 export function norm(o) {

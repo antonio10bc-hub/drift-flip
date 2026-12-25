@@ -469,6 +469,15 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/race/circui
 4. **Lo que sobresale lo hace 3 cm o más;** con menos, parpadea de lejos.
 5. **Los que solo se ven de lejos o a montones van con `simple`** (silueta, cristales y ruedas). El detalle entero es para los que se tienen al lado.
 
+### 17.13 Proyecciones holográficas ([src/car/holo.js](src/car/holo.js))
+
+1. **Son las firmas de los jefes, para tu coche** (§20.10), con el mismo motor ([src/rivals/rival-fx.js](src/rivals/rival-fx.js)): bordes encendidos, dibujo en el suelo y estela. Valen para las cuatro clases y se guardan con cada coche.
+2. **Las 16 de los jefes se ganan venciéndoles,** y el juego lo anuncia la primera vez. Son las únicas piezas con candado del taller. Se pueden ver al pasar el ratón, pero no llevar. Un código compartido no las regala.
+3. **Las 20 libres** están en [src/car/holo-signs.js](src/car/holo-signs.js) y los nombres en [src/car/holo-list.js](src/car/holo-list.js). Ninguna repite la idea de un jefe. Una nueva va al final de la lista, porque el orden va en los códigos DF-….
+4. **Su recuadro no es una fila más:** oscuro, con el color de la proyección, y a la vista en las cinco pestañas. Al elegirlo, la lista deja sitio a la colección entera.
+5. **Conduciendo no te tapa:** se ve a medias y se desvanece cerca de la cámara. En cada truco tiene su momento cumbre. Luce entera en el taller, parado, en las fotos y en las repeticiones. Persiguiendo a CERO y en las películas no sale.
+6. **ALEATORIO no la cambia,** y los coches de la ciudad no la llevan.
+
 ## 18. Circuitos: premiar el truco, no castigar el error
 
 Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta es para hacer trucos y combos, y equivocarse casi no cuesta nada.** No hay puntos ni clasificaciones de trucos: el truco da **velocidad** y **acceso a atajos**.

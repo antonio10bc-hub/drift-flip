@@ -4,7 +4,10 @@ import { MOB } from '../input/mobile.js';
 import { VEH } from './car-oddballs.js';
 import { PAL } from './paint.js';
 import { MODULES, TUNE_PTS } from './modules.js';
-import { TABS, ORDER, DEFAULT, CLASES, CLS_KEYS, FACTORY, okIn, nameOf, norm } from './classes.js';
+import { TABS, ORDER, DEFAULT, CLASES, CLS_KEYS, FACTORY, okIn, nameOf, norm, lockOf, progress } from './classes.js';
+import { BOSS, FREE, HOLO_N } from './holo-list.js';
+import { HOLO } from './holo-signs.js';
+import { SIGN } from '../rivals/rival-signs.js';
 import { TRY_TOTAL, markTried, triedN, carCode, codeCar } from './car-code.js';
 
 // ---------- taller: pestañas por categoría, ◀ ▶ por pieza, muestras de color (tecla G lo abre/cierra) ----------
@@ -22,14 +25,15 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const savePresets = () => { try { localStorage.setItem('driftflip.presets', JSON.stringify(presets)); } catch {} };
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const hex = c => '#' + c.toString(16).padStart(6, '0');
-  let tab = 0, row = 0, pv = null, fcl = 'all', src = presets.length ? 'mine' : 'fab', men = -1, codeOn = false, ren = -1, cpd = -1, delAsk = -1, delT = 0, helpOn = false; const hist = [];
+  let tab = 0, row = 0, pv = null, fcl = 'all', src = presets.length ? 'mine' : 'fab', men = -1, codeOn = false, ren = -1, cpd = -1, delAsk = -1, delT = 0, helpOn = false, ask = ''; const hist = [];
   try { helpOn = localStorage.getItem('driftflip.ayudaTaller') === '1'; } catch {}   // plegada hasta que la abras
   // filas de la pestaña: fuera las que la clase deja en una sola pieza (en las rarezas, casi todo lo de forma) y los textos de las rarezas
   // tampoco salen las que ahora no harían nada: el tono del segundo color sin segundo color, y las del neón si nada lo lleva
   const lit = c => c.neon !== 'ninguno' || c.acabado === 'ledpulso' || Object.values(c).includes('neon');
   const idle = k => k === 'patronC' ? C.cfg.patron === 'ninguno' : (k === 'neonC' || k === 'neonModo') && !lit(C.cfg);
   const rowKeys = () => { const cl = C.cfg.clase; return TABS[tab][1].filter(k => !idle(k) && !(MODULES[k].text ? cl === 'rarezas' : (CLASES[cl].p[k]?.length ?? 2) < 2)); };
-  const setRow = (i, isTab) => { row = i; const k = rowKeys()[i]; if (k && hooks.look) hooks.look(k, isTab); };   // la cámara enfoca la zona de la pieza
+  const nav = () => [...rowKeys(), 'holo'];   // debajo de las filas de cualquier pestaña, el recuadro de la proyección
+  const setRow = (i, isTab) => { row = i; ask = ''; const k = nav()[i]; if (k && hooks.look) hooks.look(k, isTab); };   // la cámara enfoca la zona de la pieza
   const setTab = i => { tab = i; sfx('click'); setRow(0, true); };
   const saved = () => presets.some(p => same(p.cfg, C.cfg));
   // vista previa al pasar el ratón por ◀ ▶ o por una muestra de color: se monta sin guardar y vuelve al salir
@@ -46,21 +50,29 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const cyc = (k, d) => { const before = JSON.stringify(C.cfg); C.cycle(k, d); if (JSON.stringify(C.cfg) !== before) { hist.push(before); if (hist.length > 40) hist.shift(); sfx('part'); changed(); } };
   const selCls = cl => { const before = JSON.stringify(C.cfg); if (C.setClase(cl)) { hist.push(before); if (hist.length > 40) hist.shift(); sfx('part'); changed(); hooks.clase && hooks.clase(cl); } else sfx('click'); };
   const undo = () => { if (!hist.length) return; C.load(JSON.parse(hist.pop())); sfx('del'); changed(); };
+  // PROYECCIONES HOLOGRÁFICAS: recuadro propio, siempre a la vista bajo las filas. Al elegirlo, la lista deja sitio a la colección entera
+  const css = c => hex((SIGN[c] || HOLO[c] || { c: 0xffffff }).c);
+  const holoBox = on => { const v = C.cfg.holo, pr = progress(), all = Object.keys(HOLO_N).slice(1), n = all.filter(h => !lockOf('holo', h, pr)).length;
+    return `<div class="hb${on ? ' s' : ''}" data-row="holo" style="--h:${v === 'ninguna' ? '#3ae0ff' : css(v)}"><small><span>PROYECCIÓN HOLOGRÁFICA</span><b>${n}/${all.length}</b></small><button data-k="holo" data-d="-1" aria-label="Anterior">${icon('arrow-left')}</button><strong>${nameOf('holo', v)}</strong><button data-k="holo" data-d="1" aria-label="Siguiente">${icon('arrow-right')}</button></div>`; };
+  const holoGrid = () => { const pr = progress(), chip = (h, boss) => { const l = lockOf('holo', h, pr);
+      return `<button data-k="holo" data-v="${h}" class="${C.cfg.holo === h ? 'on' : ''}${l ? ' no' : ''}" style="--h:${css(h)}"${l ? ` title="${l}"` : ''}>${boss ? icon('rival-' + h) : '<i></i>'}<span>${HOLO_N[h]}</span></button>`; };
+    const w = Object.keys(BOSS).filter(h => !lockOf('holo', h, pr)).length;
+    return `<div class="hg"><button data-k="holo" data-v="ninguna" class="w${C.cfg.holo === 'ninguna' ? ' on' : ''}">NINGUNA</button></div><h4>DE LOS JEFES <b>${w}/16</b></h4><p${ask ? ' class="lk"' : ''}>${ask || 'VENCE A UN JEFE Y SU PROYECCIÓN ES TUYA'}</p><div class="hg">${Object.keys(BOSS).map(h => chip(h, true)).join('')}</div><h4>LIBRES</h4><div class="hg">${Object.keys(FREE).map(h => chip(h)).join('')}</div>`; };
   let bdAt = '', bdRow = 0;   // pestaña+clase y fila del último pintado: si no cambian, el panel conserva su scroll
   const render = () => {
     if (!pv) markTried(C.cfg);
-    const keys = rowKeys(), used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0); row = Math.max(0, Math.min(row, keys.length - 1));
+    const keys = rowKeys(), used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0); row = Math.max(0, Math.min(row, keys.length)); const holo = row === keys.length;
     const cl = C.cfg.clase, RND = `<button data-r="1">${CALL}<span>ALEATORIO</span></button>`;
     if (MOB) {   // móvil: solo las clases arriba y ALEATORIO abajo (sin pestañas, MIS COCHES ni vista previa)
       el.innerHTML = '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '<button data-x="1" aria-label="CERRAR">' + icon('close') + '</button></div>'
         + `<div class="ft">${RND}</div>`;
       return;
     }
-    const at = tab + cl, top = at === bdAt ? el.querySelector('.bd')?.scrollTop || 0 : 0;
+    const at = (holo ? 'h' : tab) + cl, top = at === bdAt ? el.querySelector('.bd')?.scrollTop || 0 : 0;
     el.innerHTML = `<div class="hd"><h2>TALLER</h2><button data-help="1" aria-label="TECLAS" aria-expanded="${helpOn}">?</button><button data-x="1" aria-label="CERRAR">${icon('close')}</button></div>`
       + '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '</div>'
-      + '<div class="tb">' + TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab ? 'on' : ''}" aria-label="${t[0]}">${icon(TAB_IC[i])}<small>${i + 1}</small></button>`).join('') + `</div><h3 class="tn">${TABS[tab][0]}</h3><div class="bd">`
-      + keys.map((k, i) => {
+      + '<div class="tb">' + TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab && !holo ? 'on' : ''}" aria-label="${t[0]}">${icon(TAB_IC[i])}<small>${i + 1}</small></button>`).join('') + `</div><h3 class="tn">${holo ? 'PROYECCIONES HOLOGRÁFICAS' : TABS[tab][0]}</h3><div class="bd${holo ? ' hp' : ''}">`
+      + (holo ? holoGrid() : keys.map((k, i) => {
         const M = MODULES[k], at = `<div class="r${i === row ? ' s' : ''}" data-row="${k}"><span class="nm">${M.label}</span>`;
         if (M.text) return at + `<input data-t="${k}" maxlength="${M.text}" value="${esc(C.cfg[k])}" placeholder="SIN TEXTO" autocomplete="off"></div>`;
         const step = v => at + `<button data-k="${k}" data-d="-1" aria-label="Anterior">${icon('arrow-left')}</button>${v}<button data-k="${k}" data-d="1" aria-label="Siguiente">${icon('arrow-right')}</button>`;
@@ -71,15 +83,15 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
           + (i !== row ? '' : '<div class="sw">' + Object.keys(M.v).sort((a, b) => (sw[b] == null) - (sw[a] == null)).map(v => sw[v] == null
             ? `<button data-k="${k}" data-v="${v}" class="${C.cfg[k] === v ? 'on' : ''}" title="${nameOf(k, v)}" style="background:#ddd;color:#111">${v === 'auto' ? 'A' : icon('close')}</button>`
             : `<button data-k="${k}" data-v="${v}" class="${C.cfg[k] === v ? 'on' : ''}" title="${nameOf(k, v)}" style="background:${hex(sw[v])}"></button>`).join('') + '</div>') + '</div>';
-      }).join('')
-      + (keys.includes('tDer') ? `<p>PUESTA A PUNTO: ${TUNE_PTS - used} PUNTOS LIBRES · SUBIR UNO OBLIGA A BAJAR OTRO</p>` : '')
-      + (keys.includes('cabina') && C.cfg.lunas !== 'claras' && C.cfg.techo !== 'descapotable' && !['serie'].includes(C.cfg.cabina) ? '<p>EL INTERIOR SE VE CON LUNAS CLARAS O DESCAPOTABLE</p>' : '')
-      + '</div>'
+      }).join(''))
+      + (!holo && keys.includes('tDer') ? `<p>PUESTA A PUNTO: ${TUNE_PTS - used} PUNTOS LIBRES · SUBIR UNO OBLIGA A BAJAR OTRO</p>` : '')
+      + (!holo && keys.includes('cabina') && C.cfg.lunas !== 'claras' && C.cfg.techo !== 'descapotable' && !['serie'].includes(C.cfg.cabina) ? '<p>EL INTERIOR SE VE CON LUNAS CLARAS O DESCAPOTABLE</p>' : '')
+      + '</div>' + holoBox(holo)
       + (helpOn ? '<div class="hl">' + HELP.map(([k, t]) => `<span><b>${k}</b> ${t}</span>`).join('') + '</div>' : '')
       + `<div class="pz"><span>PIEZAS PROBADAS</span><b>${triedN(cl)}/${TRY_TOTAL[cl]}</b><i style="width:${Math.round(triedN(cl) / TRY_TOTAL[cl] * 100)}%"></i></div>`
       + `<div class="ft">${RND}<button data-u="1" aria-label="DESHACER (Z)" title="DESHACER (Z)"${hist.length ? '' : ' disabled'}>${icon('restart')}</button></div>`;
     const bd = el.querySelector('.bd'); bd.scrollTop = top;
-    if (at === bdAt && row !== bdRow) bd.children[row]?.scrollIntoView({ block: 'nearest' });   // con el teclado, la fila elegida siempre a la vista
+    if (at === bdAt && row !== bdRow && !holo) bd.children[row]?.scrollIntoView({ block: 'nearest' });   // con el teclado, la fila elegida siempre a la vista
     bdAt = at; bdRow = row;
   };
   // ---- submenú MIS COCHES: tarjetas con miniatura; clic para ponértelo, otro clic para quitarlo ----
@@ -166,7 +178,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   let outT = 0;
   const toggle = on => {   // MIS COCHES siempre abierto a la derecha; los dos paneles entran y salen deslizando por los lados
     clearTimeout(outT); el.classList.remove('out'); sub.classList.remove('out');
-    if (on) { el.hidden = false; sub.hidden = MOB; document.body.classList.add('garage'); render(); renderSub(); return; }
+    if (on) { if (row >= rowKeys().length) row = 0; el.hidden = false; sub.hidden = MOB; document.body.classList.add('garage'); render(); renderSub(); return; }
     unpv(); ren = men = -1; codeOn = false; document.body.classList.remove('garage');
     if (el.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.hidden = sub.hidden = true; return; }
     el.classList.add('out'); sub.classList.add('out');   // animación de salida; luego se ocultan de verdad
@@ -174,7 +186,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   };
   const onClick = e => {
     const b = e.target.closest('button'), rw = e.target.closest('[data-row]');
-    if (!b) { if (rw && e.target.tagName !== 'INPUT') { setRow(rowKeys().indexOf(rw.dataset.row)); sfx('click'); render(); } return; }   // clic en la fila: la elige (y abre su paleta)
+    if (!b) { if (rw && e.target.tagName !== 'INPUT') { setRow(nav().indexOf(rw.dataset.row)); sfx('click'); render(); } return; }   // clic en la fila: la elige (y abre su paleta)
     const d = b.dataset; unpv();
     if (d.x) { toggle(false); return; }
     if (d.tab) setTab(+d.tab);
@@ -182,7 +194,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     else if (d.cl) selCls(d.cl);
     else if (d.r) { push(); C.random(); hooks.random?.(); sfx('rnd'); changed(); }
     else if (d.u) undo();
-    else if (d.k) { setRow(Math.max(0, rowKeys().indexOf(d.k))); if (d.v) apply(d.k, d.v); else if (MODULES[d.k].tune) apply(d.k, String(+C.cfg[d.k] + +d.d)); else cyc(d.k, +d.d); }
+    else if (d.k) { setRow(Math.max(0, nav().indexOf(d.k))); if (d.v && lockOf(d.k, d.v)) { ask = lockOf(d.k, d.v); sfx('click'); } else if (d.v) apply(d.k, d.v); else if (MODULES[d.k].tune) apply(d.k, String(+C.cfg[d.k] + +d.d)); else cyc(d.k, +d.d); }
     render(); if (!sub.hidden) renderSub(); b.blur();
   };
   el.addEventListener('click', onClick);
@@ -191,7 +203,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     if (e.code === 'KeyG') { toggle(el.hidden || el.classList.contains('out')); return; }
     if (el.hidden) return;
     unpv();   // con el ratón encima de una muestra, el teclado cambiaba el coche de vista previa y al salir se perdía el cambio
-    const keys = rowKeys(), k = keys[row], M = MODULES[k];
+    const keys = nav(), k = keys[row], M = MODULES[k];
     const dg = e.code.match(/^Digit([1-5])$/);
     if (e.shiftKey && (dg || e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {   // MAYÚS + 1-4 o ←→: clase
       e.preventDefault(); const i = CLS_KEYS.indexOf(C.cfg.clase), n = CLS_KEYS.length;

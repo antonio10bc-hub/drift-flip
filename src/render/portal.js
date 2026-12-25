@@ -40,7 +40,7 @@ export function createPortal({ gl, scene, camera, target, car }) {
   for (const m of [test, mark, hole, top, edge]) { quad.material = m; gl.compile(Q, qc); }
 
   const X = gl.getContext(), query = X.createQuery(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Plane(), _q = new THREE.Vector4(), _v = new THREE.Vector4(), P0 = new THREE.Matrix4(), I0 = new THREE.Matrix4();
-  let on = false, asked = false, hits = 0, free = 0, want = false, k = 0, then = 0;
+  let on = false, big = 0, asked = false, hits = 0, free = 0, want = false, k = 0, then = 0;
   // el plano cercano pasa a ser el corte (Lengyel, «Oblique View Frustum Depth Projection and Clipping»)
   function oblique() {
     _p.normal.set(U.uN.value.x, U.uN.value.y, U.uN.value.z); _p.constant = U.uN.value.w; const l = _p.normal.length(); _p.normal.divideScalar(l); _p.constant /= l; _p.applyMatrix4(camera.matrixWorldInverse);
@@ -50,13 +50,14 @@ export function createPortal({ gl, scene, camera, target, car }) {
   }
   // justo después de dibujar la escena en `target` y antes del acabado
   function draw3d() {
+    const R_ = R * (1 + big * .85), CUT_ = CUT + big * 2;   // eligiendo proyección, el hueco crece hasta que cabe entera
     const now = performance.now() / 1000, dt = Math.min(.05, now - then); then = now;
     if (!on) { k = 0; want = false; hits = 0; return; }
-    car.getWorldPosition(_c); _c.y += .5; const y0 = car.userData.floor ?? 0, cam = camera.position; _d.set(_c.x - cam.x, 0, _c.z - cam.z); const D = _d.length(); if (D < .5) return; _d.divideScalar(D);
-    const far = cam.distanceTo(_c), cut = Math.min(D - .4, D - CUT * D / far);   // en horizontal
+    car.getWorldPosition(_c); _c.y += .5 + big * 1.8; const y0 = car.userData.floor ?? 0, cam = camera.position; _d.set(_c.x - cam.x, 0, _c.z - cam.z); const D = _d.length(); if (D < .5) return; _d.divideScalar(D);
+    const far = cam.distanceTo(_c), cut = Math.min(D - .4, D - CUT_ * D / far);   // en horizontal
     U.uN.value.set(_d.x, -LEAN, _d.z, -(_d.x * cam.x + _d.z * cam.z) - cut + LEAN * _c.y); U.uY.value = y0 + FLOOR; U.uT.value = now % 1000;
     U.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); U.uInv.value.copy(U.uVP.value).invert();
-    _c.project(camera); U.uC.value.set(_c.x * .5 + .5, _c.y * .5 + .5, R / (far * Math.tan(camera.fov * Math.PI / 360)) / 2, camera.aspect);
+    _c.project(camera); U.uC.value.set(_c.x * .5 + .5, _c.y * .5 + .5, R_ / (far * Math.tan(camera.fov * Math.PI / 360)) / 2, camera.aspect);
     const auto = gl.autoClear; gl.autoClear = false; gl.setRenderTarget(target);
     if (asked && X.getQueryParameter(query, X.QUERY_RESULT_AVAILABLE)) { asked = false; if (X.getQueryParameter(query, X.QUERY_RESULT)) { free = 0; if (++hits > 2) want = true; } else { hits = 0; if (++free > 12) want = false; } }
     if (!asked) { X.beginQuery(X.ANY_SAMPLES_PASSED, query); draw(test); X.endQuery(X.ANY_SAMPLES_PASSED); asked = true; }
@@ -69,11 +70,11 @@ export function createPortal({ gl, scene, camera, target, car }) {
       const mw = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false; gl.setRenderTarget(T); gl.clear(); gl.render(scene, camera);
       camera.projectionMatrix.copy(P0); camera.projectionMatrixInverse.copy(I0);
       gl.setRenderTarget(target); draw(hole);
-      const hid = scene.children.filter(o => o !== car && !o.isLight && o.visible); for (const o of hid) o.visible = false;   // el coche, solo y con sus luces: si lo que tapa está pegado a él, también se ve entero
+      const hid = scene.children.filter(o => o !== car && !o.isLight && o.visible && !o.userData.holo); for (const o of hid) o.visible = false;   // el coche, solo y con sus luces: si lo que tapa está pegado a él, también se ve entero
       gl.setRenderTarget(T); gl.clear(false, true, true); gl.render(scene, camera); for (const o of hid) o.visible = true; scene.matrixWorldAutoUpdate = mw;
       gl.setRenderTarget(target); draw(top); draw(edge);
     }
     gl.autoClear = auto;
   }
-  return { draw: draw3d, set(v) { on = v; }, get k() { return k; }, get want() { return want; } };
+  return { draw: draw3d, set(v, wide) { on = v; big = +!!wide; }, get k() { return k; }, get want() { return want; } };
 }

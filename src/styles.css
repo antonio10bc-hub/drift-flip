@@ -415,6 +415,31 @@ body:has(#start:not([hidden])) :is(.hud, #tlines, #tflash, #rfl) { visibility: h
 #garage input { width: 100%; box-sizing: border-box; }
 #garage input:focus, #mycars input:focus { outline: none; border-color: var(--red); }
 #garage .bar { letter-spacing: 2px; }
+/* proyección holográfica: un recuadro de luz, distinto de las demás filas */
+#garage .hb { position: relative; flex: none; display: grid; grid-template-columns: 30px minmax(0, 1fr) 30px; align-items: center; gap: 5px 6px; margin-top: 8px; padding: 7px 9px 9px; cursor: pointer; overflow: hidden; border: 3px solid var(--h); background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(255, 255, 255, .05) 3px 5px), radial-gradient(ellipse at 50% 120%, color-mix(in srgb, var(--h) 55%, transparent), transparent 70%), #0d0d1e; box-shadow: 0 0 0 3px var(--ink), 0 0 14px 1px var(--h); }
+#garage .hb::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, .28) 50%, transparent 60%) no-repeat 0 0 / 250% 100%; animation: holo 4.5s linear infinite; }
+@keyframes holo { 0%, 55% { background-position: 150% 0; } 100% { background-position: -60% 0; } }
+#garage .hb small { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 9px; color: #fff; }
+#garage .hb small b { color: var(--h); font-weight: 400; }
+#garage .hb strong { font: 400 17px/1.2 var(--font); text-align: center; color: #fff; text-shadow: -2px 0 #ff2fae, 2px 0 #1fd6ff, 0 0 10px var(--h); }
+#garage .hb button { height: 28px; min-height: 0; padding: 0; background: transparent; border: 2px solid var(--h); box-shadow: none; }
+#garage .hb button:hover { background: var(--h); border-color: var(--h); }
+#garage .hb .ic { display: block; width: 17px; height: 17px; margin: auto; }
+#garage .hb.s { outline: 3px solid var(--red); outline-offset: 3px; margin: 14px 6px 6px; }
+#garage .hp h4 { display: flex; justify-content: space-between; margin: 12px 0 4px; font: 400 11px var(--font); color: var(--ink); }
+#garage .hp h4 b { color: var(--red); font-weight: 400; }
+#garage .hp p { margin: 0 0 6px; font-size: 9px; }
+#garage .hg { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+#garage .hg button { display: flex; align-items: center; gap: 6px; height: 30px; min-height: 0; min-width: 0; padding: 0 6px; font-size: 10px; text-align: left; background: #0d0d1e; border: 2px solid var(--h, #8a8aa0); box-shadow: none; }
+#garage .hg button.w { grid-column: 1 / -1; justify-content: center; }
+#garage .hg button:hover { background: #2a2a4a; border-color: #fff; }
+#garage .hg button.on { background: var(--h, #8a8aa0); color: #0d0d1e; outline: 2px solid var(--ink); }
+#garage .hg .ic { flex: none; width: 20px; height: 20px; margin: 0; }
+#garage .hg i { flex: none; width: 9px; height: 9px; background: var(--h); transform: rotate(45deg); box-shadow: 0 0 6px var(--h); }
+#garage .hg .on i { background: #0d0d1e; }
+#garage .hg button.no { background: #d9d9e2; border: 2px dashed #8a8aa0; color: #55556a; }
+#garage .hg .no .ic { filter: grayscale(1); opacity: .45; }
+@media (prefers-reduced-motion: reduce) { #garage .hb::after { animation: none; opacity: 0; } }
 #garage .ft { display: grid; grid-template-columns: 3fr 1fr; gap: 6px; }
 #garage .ft button { padding: 5px 2px; font-size: 9px; }
 #garage .ft [data-u] .ic { display: block; width: 24px; height: 24px; margin: auto; transform: scaleX(-1); }   /* la flecha de reiniciar, del revés: hacia atrás */

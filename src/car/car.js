@@ -292,7 +292,7 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
     if (anyClass) cfg = inClass({ ...cfg }, CLS_KEYS[Math.random() * CLS_KEYS.length | 0]);
     const pr = progress(), c = { ...cfg }, base = inClass({ ...DEFAULT }, cfg.clase), SL = STYLES[cfg.clase] || [], [stName, st] = SL[Math.random() * SL.length | 0] || ['', {}];
     for (const k of ORDER) {
-      const M = MODULES[k]; if (M.text || M.tune || (k === 'huella' && opt.persist === false)) continue;   // ciudad y rivales: sin gastar sorteo, para no mover lo que viene después
+      const M = MODULES[k]; if (M.text || M.tune || k === 'holo' || (k === 'huella' && opt.persist === false)) continue;   // ciudad y rivales: sin gastar sorteo, para no mover lo que viene después
       const ks = vals(k).filter(v => !lockOf(k, v, pr));
       const sk = st[k] && st[k].filter(v => ks.includes(v)); if (sk && sk.length) { c[k] = sk[Math.random() * sk.length | 0]; continue; }
       const keep = CLASES[cfg.clase].p[k] ? Math.max(.8, KEEP[k] ?? 0) : KEEP[k] ?? 0;   // piezas de forma que el estilo no nombra: casi siempre las de serie
