@@ -104,7 +104,7 @@ export function createFinalFilm(H) {
       go(u, dt) { const k = clamp((u - .2) / .16, 0, 1); C.tilt = -.25 * (1 - k); C.v = mix(9, 135, ease(k)); C.roll = ease((u - .2) / .35) * TAU; me(dt * .5); cero(dt); },
       cam(u) { rail(C.r, this.at + C.dir * 24, 7.5 * C.dir, 2.6, P); look(P, L.set(W.x, W.y + 1.2, W.z), mix(58, 34, ease((u - .35) * 1.8))); } },
     { d: 1,   // y vuelta a tu coche, con él ya lejos
-      on() { noTitle(); if (!f.fired) f.fire(C.t, W); const g = H.S().grind; g.spd = f.v0; C.tilt = C.roll = 0; ahead(105); C.v = f.v0 + 12; me(0); cero(0); },
+      on() { noTitle(); if (!f.fired) f.fire(C.t, W); const g = H.S().grind; g.spd = f.v0; C.tilt = C.roll = 0; ahead(f.away); C.v = f.v0 + 12; me(0); cero(0); },
       go(u, dt) { me(dt); cero(dt); },
       cam(u) { const S = H.S(), k = ease(u); p0.copy(camera.position); camera.getWorldDirection(l0).multiplyScalar(14).add(p0); by(S, S.yaw, -13, 3, 6, P).lerp(p0, k); L.set(S.x, S.y + 1, S.z).lerp(l0, k); look(P, L, mix(50, fov, k)); } }];
 
@@ -124,7 +124,7 @@ export function createFinalFilm(H) {
 
   // ---------- la película ----------
   let f = null, ya = 0;
-  // o: { kind: 'sale' | 'huye' | 'gana' | 'turbo', full, ring, gap, T, mount(), done() }; en 'turbo', también t0 (dónde está él), charge(k, W, v) y fire(t, W)
+  // o: { kind: 'sale' | 'huye' | 'gana' | 'turbo', full, ring, gap, T, mount(), done() }; en 'turbo', también t0 (dónde está él), away (a cuánto queda), charge(k, W, v) y fire(t, W)
   function start(o) {
     stop(); f = { ...o, i: 0, t: 0 }; fov = camera.fov; shake = 0; drop = 0;
     f.shots = o.kind === 'huye' ? ESCAPE() : o.kind === 'gana' ? WIN() : o.kind === 'turbo' ? TURBO() : o.full ? INTRO() : [count];

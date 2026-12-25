@@ -14,7 +14,7 @@ const SEE = 260, HIT = 3.5, GATE = 24;   // metros: a qué distancia existe el c
 const FAR = 135, FAR_T = 2.5;            // si te alejas tanto del siguiente paso, el duelo se anula
 const HUNT_BACK = 55, REVENGE = 240;     // el que viene a por ti sale a esta distancia por detrás; segundos entre revanchas
 const CALL = 150, CALL_SAY = ['¡EH, TÚ! ¡CHOCA CONMIGO!', '¡VEN DE FRENTE, SIN MIEDO!', '¿A QUE NO ME DAS?', '¡CHÓCAME Y ECHAMOS UNA CARRERA!'];   // mientras no hayas corrido ningún duelo, el jefe del barrio te llama desde esta distancia
-const RING_GAP = 160, RING_T = 80;       // CERO: ventaja al salir y tiempo para alcanzarlo
+const RING_GAP = 160, RING_T = 65;       // CERO: ventaja al salir y tiempo para alcanzarlo
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), dec = c => c === 126 ? 92 : c;
 
 // D: { group, makeCar, part, pieces(), groundH, gravity, railAt, ring, spawn, V, angDiff, sfx, pop, slow(x, y, z), traffic, healRails(), score(n), meter, stats, el: { hud, card }, guide(p | null), inside(x, z) → zona }
@@ -229,8 +229,8 @@ export function createRivals(D) {
 
   // ---------- CERO: el último, en la barra infinita. No se le gana una carrera: se le alcanza ----------
   // dos fases: la barra infinita de la ciudad y, cuando le alcanzas, La Gran Vuelta del aeropuerto. top: a cuánto acaba corriendo
-  const PHASE = [{ ring: () => D.ring, z: 0, far: 420, gap: RING_GAP, T: RING_T, top: 76, esc: 1 }, { ring: () => D.ring2(), z: 650, far: 620, gap: 150, T: 90, top: 78, esc: 2 }];   // esc: cuántas veces se te escapa de un acelerón cuando ya le tienes
-  const NEAR = 17, LOAD = .45, KICK = 190, FADE = .75; let BF = null, seenB = false, inFilm = false;   // a cuántos metros salta · cuánto carga · cuánto corre de más y en cuánto se le pasa (KICK × FADE = metros que gana). Si ibas más rápido que él, sale además con tu velocidad: la ventaja es la misma para todos
+  const PHASE = [{ ring: () => D.ring, z: 0, far: 420, gap: RING_GAP, T: RING_T, top: 76, esc: 1 }, { ring: () => D.ring2(), z: 650, far: 620, gap: 150, T: 75, top: 78, esc: 2 }];   // esc: cuántas veces se te escapa de un acelerón cuando ya le tienes
+  const NEAR = 17, LOAD = .45, KICK = 260, FADE = .75, AWAY = 150; let BF = null, seenB = false, inFilm = false;   // a cuántos metros salta · cuánto carga · cuánto corre de más y en cuánto se le pasa (KICK × FADE = metros que gana). Si ibas más rápido que él, sale además con tu velocidad: la ventaja es la misma para todos. AWAY: a cuánto queda tras la película del primero
   let ringRun = null, ringCd = 0, tipT = 0; const seenF = [];
   const phase = () => won.f2 === 1 ? 1 : 0;   // f2: ya le alcanzaste en la ciudad. Si pierdes en el aeropuerto, se repite desde ahí
   function chase(i, G) {   // empieza a correr: los dos en la barra y él por delante
@@ -242,8 +242,8 @@ export function createRivals(D) {
   const boom = (q, p, t, b) => { BF.fire(p.ring(), q.dir, t, b); D.sfx('smash', 'boom', b.x, b.y, b.z_); D.sfx('draftGo'); D.sfx('turbo', 2); };
   function firstEscape(q, p, S) {   // el primero de la partida se ve en una película corta (final-film.js): al volver, él ya va lejos
     const r = p.ring(); seenB = inFilm = true; if (S.grind?.r !== r || S.grind.dir !== q.dir) D.mount(r, boss.t - q.dir * NEAR, q.dir, Math.max(30, Math.hypot(S.vx, S.vz))); D.tip?.('');
-    D.finale({ kind: 'turbo', t0: boss.t, charge: load, fire: (t, b) => boom(q, p, t, { x: b.x, y: b.y, z_: b.z }), done: () => {
-      inFilm = false; const g = D.car().grind, n = r.len; if (!g) return; const gap = ((((boss.t - g.t) * q.dir) % n) + n) % n; if (gap < 60 || gap > 300) boss.t = g.t + q.dir * 105; Object.assign(q, { load: 0, b: 1.250, over: 0, off: 0, idle: 0, g, gap: 105 }); q.esc++; boss.prev = null; } });
+    D.finale({ kind: 'turbo', away: AWAY, t0: boss.t, charge: load, fire: (t, b) => boom(q, p, t, { x: b.x, y: b.y, z_: b.z }), done: () => {
+      inFilm = false; const g = D.car().grind, n = r.len; if (!g) return; const gap = ((((boss.t - g.t) * q.dir) % n) + n) % n; if (gap < 60 || gap > 300) boss.t = g.t + q.dir * AWAY; Object.assign(q, { load: 0, b: 1.250, over: 0, off: 0, idle: 0, g, gap: AWAY }); q.esc++; boss.prev = null; } });
   }
   function escape(q, p, G, gap, S, dt) {
     q.b += dt; if (!q.load && q.esc < p.esc && q.b > 3 && q.t > 1 && (G && gap < NEAR || Math.hypot(S.x - boss.x, S.y - boss.y, S.z - boss.z_) < 13)) { if (!seenB) { firstEscape(q, p, S); return false; } q.load = .001; D.sfx('trick', 'cork'); D.sfx('claxon', CERO.cfg.claxon); }
