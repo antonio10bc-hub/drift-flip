@@ -440,7 +440,7 @@ const PAD = createPad({   // mando (src/input/pad.js)
   blocked: () => AU.blocked(), pop,
 });
 const { takeOver, giveBack } = createPilotKeys({ AUTO });
-const GLOBO = createGlobeCall({ mapEl, sfx: (...a) => AU.sfx(...a), track: METER.track, raced: () => Object.keys(RACE.rec || {}).length > 0 });   // la llamada al menú y al globo
+const GLOBO = createGlobeCall({ sfx: (...a) => AU.sfx(...a), track: METER.track, raced: () => Object.keys(RACE.rec || {}).length > 0 });   // la llamada al menú y al globo
 const { USE, usage } = createUsage({ mapEl, setEl, RND, garageEl, isRP, mine, METER, MENU, SEL });
 // conducir: simulación a paso fijo, con el dibujo interpolado entre los dos últimos pasos
 function drive(dt) {
