@@ -1,4 +1,4 @@
-// Drift Flip · recorridos de los rivales (src/rival-routes.js). Los conduce el coche automático de ?autotest=circuitos con la física real, así
+// Drift Flip · recorridos de los rivales (src/rivals/rival-routes.js). Los conduce el coche automático de ?autotest=circuitos con la física real, así
 // que nunca atraviesan paredes. Repetir solo si cambia una pieza o un circuito de zona (necesita `npm run build` antes):
 //   node scripts/graba-rutas.mjs            todas las zonas
 //   node scripts/graba-rutas.mjs parque     solo esas: las demás se quedan como están
@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
-const only = process.argv.slice(2), file = root + 'src/rival-routes.js';
+const only = process.argv.slice(2), file = root + 'src/rivals/rival-routes.js';
 const LOTS = only.length ? [only] : [['centro'], ['puerto', 'parque', 'poligono'], ['nudo', 'terminal', 'llegadas', 'hangares'], ['pistas', 'carga', 'hoteles', 'mercado']];   // un arranque del juego por lote, de uno en uno para no calentar el ordenador (CLAUDE.md)
 const run = L => new Promise((res, rej) => {
   const k = spawn(process.execPath, ['scripts/smoke.mjs', '--url', `/?autotest=circuitos&graba&zona=${L.join('-')}`, '--wait', 'window.__autotest?.done', '--timeout', '100', '--eval', 'JSON.stringify(window.__autotest.zonas)'], { cwd: root });

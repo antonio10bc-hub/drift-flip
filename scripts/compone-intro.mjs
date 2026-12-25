@@ -1,6 +1,6 @@
 // Compone y graba la música de la primera partida (DISENO.md §25): node scripts/compone-intro.mjs [carpeta de salida]
 //   yermo    tema tranquilo del tutorial (82 ppm, mi mayor, da la vuelta)
-//   genesis  la ciudad se genera: seis compases que crecen y el golpe en el segundo 11,6, justo cuando la cámara vuelve al coche (UP + DOWN en src/inicio.js)
+//   genesis  la ciudad se genera: seis compases que crecen y el golpe en el segundo 11,6, justo cuando la cámara vuelve al coche (UP + DOWN en src/start/inicio.js)
 // Todo se sintetiza aquí, sin muestras. Se codifica con afconvert, así que solo funciona en macOS.
 import { writeFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';

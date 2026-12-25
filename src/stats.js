@@ -1,4 +1,4 @@
-// Historial del piloto: lo que suma para siempre en este navegador (sección PILOTO del menú, src/menu.js).
+// Historial del piloto: lo que suma para siempre en este navegador (sección PILOTO del menú, src/menu/menu.js).
 // Se guarda lo pendiente sobre lo que ya hay escrito, así dos pestañas abiertas no se pisan.
 const KEY = 'driftflip.piloto', SUM = ['pts', 'm', 'seg', 'eur', 'combos', 'carreras', 'victorias', 'duelos', 'retos'], TOP = ['mult', 'kmh'];
 const read = () => { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };

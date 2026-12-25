@@ -10,7 +10,7 @@ if [ ! -d node_modules ]; then npm ci --silent || { echo "check: npm ci falló";
 out=$(npm run build --silent 2>&1) || { echo "$out" | tail -30; echo "check: npm run build falla"; exit 1; }
 
 # Estilos solo en src/styles.css (CLAUDE.md): nada de <style> inyectado desde JS.
-if grep -nE "createElement\(['\"]style['\"]\)|<style[ >]" src/*.js; then
+if grep -rnE --include='*.js' "createElement\(['\"]style['\"]\)|<style[ >]" src; then
   echo "check: hay estilos inyectados desde JS; van en src/styles.css"; fail=1
 fi
 

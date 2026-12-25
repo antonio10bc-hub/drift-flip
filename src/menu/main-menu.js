@@ -1,0 +1,36 @@
+// Drift Flip · el menú del TAB (src/menu/menu.js) enchufado al juego: mapa, circuitos, garaje, trofeos y piloto.
+import { t } from '../i18n.js';
+import { CLASES } from '../car/classes.js';
+import { CIRCUITS as WORLD_CIRCUITS } from '../race/circuits.js';
+import { CELL } from '../city/city-grid.js';
+import { createAlbum } from '../photo/album.js';
+import { createMenu } from './menu.js';
+import { fmt } from '../core/dom.js';
+import { BEST } from '../game/saved.js';
+import { S, K, pressed, RACE, GR, LIVE } from '../game/state.js';
+
+export function createMainMenu({ mapEl, setEl, CAR, snapCar, garageEl, isRP, AU, STATS, mine, ZCOL, ZNAME, pieceAt, areaOf, ZREC, fmtT, MMA, ZKEY, goReto, SHARE, goZone, MEDAL, LATE }) {
+  const ALBUM = createAlbum();
+  const ownOf = (i, j) => { const z = LIVE.PIECE_AT.get(i + ',' + j)?.zone || areaOf(i * CELL, j * CELL); return z === 'runway' ? 'pistas' : z; };   // la pista de despegue va con la plataforma
+  const MENU = createMenu({
+    album: ALBUM, riv: () => LIVE.RIV, reto: { info: () => LIVE.RETO.info(), mark: () => LIVE.RETO.mark(), go: goReto, get friend() { return LIVE.RETO.friend; }, share: a => LIVE.RETO.share(a), forget: () => LIVE.RETO.setFriend(null) },
+    share: { run: r => SHARE.run(r), car: (n, c) => SHARE.car(n, c), send: u => SHARE.send(u) },
+    backup: { make: async () => (await import('../share/backup.js')).makeBackup(ALBUM), read: async f => (await import('../share/backup.js')).readBackup(f), apply: async b => (await import('../share/backup.js')).applyBackup(b, ALBUM) },
+    carne: async () => { const md = [0, 0, 0, 0]; for (const c of WORLD_CIRCUITS) for (const k of ['', ...Object.keys(CLASES)]) md[RACE.rec[k ? c.id + '|' + k : c.id]?.medal || 0]++; const I = LIVE.RETO.info();
+      return (await import('../photo/carne.js')).makeCarne({ name: STATS.name, car: snapCar(CAR.cfg, { clear: true }), pts: STATS.get('pts'), fmt, medals: md.slice(1), zones: LIVE.ZONES.map(z => [z, ZCOL[z], LIVE.RIV.beaten(z)]),
+        rows: [['MEJOR COMBO', fmt(BEST.combo)], ['DISTANCIA', fmt(STATS.get('m') / 1000) + ' KM'], ['VELOCIDAD MÁXIMA', STATS.get('kmh') + ' KM/H'], ['DAÑOS CAUSADOS', fmt(STATS.get('eur')) + ' €'], ['RIVALES VENCIDOS', LIVE.RIV.count() + '/12'], ['MEJOR RACHA', String(I.max)]] }); },
+    el: mapEl, sfx: n => AU.sfx('ui', n), fmt, fmtT, t, inRace: () => RACE.on, stats: STATS, best: BEST, classes: CLASES, medals: MEDAL,
+    canOpen: () => LIVE.running && !LATE.SEL.on && !LIVE.PHOTO?.ph && garageEl.hidden && !GR.on && setEl.hidden && !isRP() && !LIVE.CREATOR?.paused,
+    onOpen: () => { STATS.score(LIVE.score, mine()); for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; },
+    nav: { cell: CELL, keys: ZKEY, zones: () => LIVE.ZONES, pieces: () => LIVE.PIECES, color: z => ZCOL[z], name: z => ZNAME[z], rec: z => ZREC[z], at: (x, z) => pieceAt(x, z)?.zone || areaOf(x, z), go: goZone, own: ownOf, seen: z => LATE.BARRIOS.has(z), count: () => LATE.BARRIOS.count },
+    photo: () => MMA.photo(), car: () => S, snap: () => snapCar(CAR.cfg, { clear: true }),
+    words: () => [{ title: 'LETRAS DE LA CIUDAD', ...LIVE.EX.W }, { title: 'LETRAS DEL AEROPUERTO', ...LIVE.EX.WA }], missing: () => LIVE.EX.letters.filter(L => !L.W.got.has(L.i) && !L.off).map(L => ({ x: L.x, z: L.z, css: L.W.css })),
+    circuits: {
+      list: WORLD_CIRCUITS, rec: k => RACE.rec[k] || {},
+    },
+    garage: { ...garageEl.cars, open: () => { MENU.toggle(false); garageEl.cars.open(); } },
+    world: () => { MENU.toggle(false); LATE.openSel(true); }, settings: () => { MENU.toggle(false); LATE.toggleSet(true); },
+  });
+
+  return { ALBUM, ownOf, MENU };
+}

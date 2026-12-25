@@ -51,7 +51,7 @@ addEventListener('error', e => { if (e.message) bug(e.message, `${(e.filename ||
 addEventListener('unhandledrejection', e => bug(e.reason?.message || e.reason, e.reason?.stack?.split('\n')[1]?.trim()));
 
 const r1 = v => Math.round(v * 10) / 10;
-const STEP = { wasd: 'conducir', qe: 'trucos', barra: 'barra', parque: 'rampas', paredes: 'paredes' }, STEPS = ['empieza', 'conducir', 'trucos', 'barra', 'rampas', 'paredes', 'ciudad'];   // primera partida (src/inicio.js): fase que se acaba → paso superado
+const STEP = { wasd: 'conducir', qe: 'trucos', barra: 'barra', parque: 'rampas', paredes: 'paredes' }, STEPS = ['empieza', 'conducir', 'trucos', 'barra', 'rampas', 'paredes', 'ciudad'];   // primera partida (src/start/inicio.js): fase que se acaba → paso superado
 
 export function createMeter() {
   const vercel = k => { if (!on) return; window.va ||= function () { (window.vaq ||= []).push(arguments); }; window.va('pageview', { path: '/juego/' + k, route: '/juego/' + k }); };
