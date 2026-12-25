@@ -1,5 +1,5 @@
 // Drift Flip · lo que el MAPA del TAB dibuja y cuenta de cada barrio (DISENO.md §17.7): la silueta del jefe en los que faltan por descubrir, las letras
-// por coger, la ficha de un barrio (que es también la confirmación para viajar) y el bocadillo que enseña a viajar. Lo monta src/menu/menu.js.
+// por coger, la ficha de un barrio (que es también la confirmación para viajar) y el aviso que enseña a viajar. Lo monta src/menu/menu.js.
 import { RIVAL } from '../rivals/rivals-data.js';
 
 const KEY = 'driftflip.viajar', F = "'Dela Gothic One', sans-serif", TWICE = 350;   // TWICE: ms para que un doble clic sin querer no cuente como confirmar
@@ -25,8 +25,8 @@ export function drawLetter(x, ch, css, a, b, s) {   // la letra por coger, con s
   x.save(); x.font = s + 'px ' + F; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.strokeStyle = '#111'; x.lineWidth = s * .42; x.strokeText(ch, a, b); x.strokeStyle = '#fff'; x.lineWidth = s * .2; x.strokeText(ch, a, b); x.fillStyle = css; x.fillText(ch, a, b); x.restore();
 }
 
-// D: { box, nav, riv(), fmtT, letters(z): [{ ch, css, got }], touch }
-export function createZoneCard(D) {
+// D: { box, head, nav, riv(), fmtT, letters(z): [{ ch, css, got }], touch }
+export function createZoneCard(D) {   // head: la cabecera del menú, donde va el aviso
   let el = null, pin = null, at = 0, tip = null; const get = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
   let used = get() === 'hecho' && !/[?&]viajar/.test(location.search);
   const off = () => { el?.remove(); el = null; };
@@ -39,15 +39,16 @@ export function createZoneCard(D) {
     if (pic) el.querySelector('img').src = pic; D.box.append(el);
   }
   return {
-    get pin() { return pin; }, get teach() { return !used && D.nav.count() > 1; },   // teach: con dos barrios descubiertos y sin haber viajado nunca
+    get pin() { return pin; }, get teach() { return !used && D.nav.count() > 1; },   // teach: con dos barrios descubiertos y sin haber tocado ninguno
     hover(z, side) { if (pin) return; if (z) show(z, side, false); else off(); },
     pick(z, side) {   // primer toque: pregunta. true: el segundo sobre el mismo barrio, o sea, que sí
-      if (pin === z) return performance.now() - at > TWICE; pin = z; at = performance.now(); show(z, side, true); tip?.remove(); return false;
+      if (pin === z) return performance.now() - at > TWICE; pin = z; at = performance.now(); show(z, side, true); if (!used) this.done(); return false;
     },
     close() { const v = !!pin; pin = null; off(); return v; },
     done() { used = true; try { localStorage.setItem(KEY, 'hecho'); } catch {} tip?.remove(); },
-    tip(px, py) {   // px, py: el barrio al que señala, en % del mapa
-      tip = document.createElement('p'); tip.className = 'vt' + (py < 22 ? ' dn' : ''); tip.style.cssText = `left:${px}%;top:${py}%;--p:${px}%`; tip.textContent = D.touch() ? 'TOCA UN BARRIO PARA VIAJAR' : 'HAZ CLIC EN UN BARRIO PARA VIAJAR'; D.box.append(tip);
+    tip() {
+      tip?.remove(); tip = document.createElement('p'); tip.className = 'vt'; const b = document.createElement('span'); b.textContent = D.touch() ? 'TOCA UN BARRIO PARA VIAJAR' : 'HAZ CLIC EN UN BARRIO PARA VIAJAR'; tip.append(b); D.head.insertBefore(tip, D.head.querySelector('.mnx'));
     },
+    hush() { tip?.remove(); tip = null; },
   };
 }

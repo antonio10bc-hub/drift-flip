@@ -498,11 +498,13 @@ body.touch #mycars .g { grid-template-columns: repeat(4, 1fr); }
 #sel .dots i { width: 9px; height: 9px; background: rgba(255, 255, 255, .35); border: 2px solid var(--ink); }
 #sel .dots i.on { background: #fff; }
 /* teclas del globo: tres iconos de tecla con lo que hacen */
-#sel #selM { position: absolute; z-index: 1; right: max(18px, env(safe-area-inset-right, 0px)); top: max(18px, env(safe-area-inset-top, 0px)); width: 42px; height: 42px; padding: 0; display: grid; place-items: center; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--red); cursor: pointer; pointer-events: auto; }
-#selM .ic { width: 30px; height: 30px; margin: 0; }
+#sel #selM { position: absolute; z-index: 1; right: max(18px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px)); width: 37px; height: 37px; box-sizing: border-box; padding: 0; display: grid; place-items: center; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--red); cursor: pointer; pointer-events: auto; }
+#selM .ic { width: 27px; height: 27px; margin: 0; }
 #selM .x, #selM.off .w { display: none; }
 #selM.off .x { display: block; }
-#sel .hint { position: absolute; right: max(18px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px)); display: flex; gap: 14px; align-items: flex-end; pointer-events: none; }
+@media (max-aspect-ratio: 1 / 1) { #sel #selM { top: max(18px, env(safe-area-inset-top, 0px)); bottom: auto; width: 42px; height: 42px; } }   /* en vertical el póster ocupa toda la parte de abajo */
+/* el sonido va en la esquina y mide lo que una tecla con su texto (24 + 4 + 9); las teclas, a su izquierda */
+#sel .hint { position: absolute; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 56px); bottom: max(14px, env(safe-area-inset-bottom, 0px)); display: flex; gap: 14px; align-items: flex-end; pointer-events: none; }
 #sel .hint span { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 #sel .hint i { display: flex; gap: 3px; font-style: normal; }
 #sel .hint kbd { display: inline-grid; place-items: center; min-width: 24px; height: 24px; margin: 0 1px; padding: 0 5px; box-sizing: border-box; font: 400 11px/1 var(--font); color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 4px; box-shadow: 0 3px 0 var(--ink); }
@@ -522,9 +524,9 @@ body.touch #mycars .g { grid-template-columns: repeat(4, 1fr); }
 #sel .fd i { width: 14px; height: 14px; box-sizing: border-box; background: rgba(17, 17, 17, .5); border: 3px solid var(--ink); transform: skewX(-10deg); }
 #sel .fd i.on { background: #fff; animation: fdI .3s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes fdI { from { transform: skewX(-10deg) scale(2.2); } }
-#sel.cine .sk { position: absolute; right: max(18px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px)); display: block; font-size: 11px; letter-spacing: .1em; color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
+#sel.cine .sk { position: absolute; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 56px); bottom: max(14px, env(safe-area-inset-bottom, 0px)); display: block; font-size: 11px; letter-spacing: .1em; color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
 body:has(#sel.cine) #qk { display: none !important; }
-@media (max-aspect-ratio: 1 / 1) { #bnew { gap: 4px; } #bnew img { width: 22vw; } #bnew b { font-size: min(10.4vw, calc(61vw / var(--n) * 1.15)); } #sel.cine .cap { bottom: 20vh; } #sel.cine .fd { bottom: 14vh; } #sel .cap b { font-size: min(11.5vw, calc(104vw / var(--n, 9))); } }
+@media (max-aspect-ratio: 1 / 1) { #bnew { gap: 4px; } #bnew img { width: 22vw; } #bnew b { font-size: min(10.4vw, calc(61vw / var(--n) * 1.15)); } #sel.cine .cap { bottom: 20vh; } #sel.cine .fd { bottom: 14vh; } #sel.cine .sk { right: max(18px, env(safe-area-inset-right, 0px)); } #sel .cap b { font-size: min(11.5vw, calc(104vw / var(--n, 9))); } }
 #selfl { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 8; }
 #selfl.go { animation: selfl .7s ease-out forwards; }
 @keyframes selfl { from { opacity: 1; } to { opacity: 0; } }
@@ -1096,17 +1098,24 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 #map .zc .l { display: flex; flex-wrap: wrap; gap: 4px; }
 #map .zc .l i { font-style: normal; width: 24px; height: 24px; display: grid; place-items: center; font-size: 14px; border: 2px dashed var(--grey); color: var(--grey); } #map .zc .l .ok { border: 2px solid var(--ink); background: var(--l); color: #fff; }
 #map .zc .q { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; padding: 2px 14px 16px; }
-#map .vt { position: absolute; z-index: 3; margin: 0; padding: 9px 13px; font-size: 13px; line-height: 1.2; background: var(--ink); color: #fff; border: 2px solid #35d8ff; box-shadow: 0 0 16px #35d8ff; white-space: nowrap; pointer-events: none; translate: calc(var(--p) * -1) calc(-100% - 38px); animation: vtUp .8s ease-in-out infinite alternate; }
-#map .vt.dn { translate: calc(var(--p) * -1) 38px; }
-#map .vt::after { content: ''; position: absolute; left: clamp(12px, var(--p), calc(100% - 12px)); top: 100%; margin-left: -9px; border: 9px solid transparent; border-top-color: #35d8ff; border-bottom: 0; }
-#map .vt.dn::after { top: auto; bottom: 100%; border: 9px solid transparent; border-bottom-color: #35d8ff; border-top: 0; }
 #map .me { position: absolute; z-index: 2; translate: -50% -50%; pointer-events: none; }
-#map .s-mapa .me canvas { animation: meBeat 1.1s ease-in-out infinite; }
-#map .me i { position: absolute; inset: 0; border: 4px solid #fff; border-radius: 50%; box-shadow: 0 0 0 3px var(--red), inset 0 0 0 2px var(--red); opacity: 0; animation: meWave 2.2s ease-out infinite; } #map .me i + i { animation-delay: 1.1s; }
-@keyframes meBeat { 50% { scale: 1.22; } }
-@keyframes meWave { 0% { scale: .5; opacity: 1; } 100% { scale: 2.3; opacity: 0; } }
-@keyframes vtUp { to { transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { #map .vt, #map .s-mapa .me canvas, #map .me i { animation: none; } }
+/* tu flecha: retícula fina que gira despacio, una onda corta y brillo de holograma */
+#map .s-mapa .me canvas { animation: meGlow 2.4s ease-in-out infinite; }
+#map .me i { position: absolute; inset: -7%; border-radius: 50%; background: repeating-conic-gradient(#35d8ff 0 34deg, transparent 0 60deg); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); mask: radial-gradient(closest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); opacity: .85; animation: meTurn 9s linear infinite; }
+#map .me i + i { background: #35d8ff; animation: meWave 2.4s ease-out infinite; }
+@keyframes meGlow { 0%, 100% { filter: drop-shadow(0 0 2px #35d8ff); } 50% { filter: drop-shadow(0 0 5px #35d8ff) brightness(1.15); } }
+@keyframes meTurn { to { rotate: 360deg; } }
+@keyframes meWave { 0% { scale: .8; opacity: .7; } 70%, 100% { scale: 1.4; opacity: 0; } }
+/* «haz clic en un barrio para viajar», en la cabecera del mapa: chapa de holograma con una barrida de luz */
+.mnb > header:has(.vt) > i { flex: none; }
+#map .vt { position: relative; overflow: hidden; margin: -2px auto; padding: 10px 20px; font-size: 14px; line-height: 1.2; text-align: center; background: repeating-linear-gradient(0deg, rgba(53, 216, 255, .13) 0 2px, transparent 2px 5px), var(--ink); color: #fff; border: 2px solid #35d8ff; transform: skewX(-10deg); animation: vtIn .45s cubic-bezier(.2, 1.2, .4, 1) both, vtGlow 1.2s .45s ease-in-out infinite alternate; }
+#map .vt span { display: block; transform: skewX(10deg); }
+#map .vt::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; background: linear-gradient(90deg, transparent, rgba(53, 216, 255, .55), transparent); animation: vtScan 2.2s ease-in-out infinite; }
+@keyframes vtIn { 0% { opacity: 0; scale: .4 1; } 40% { opacity: 1; } 55% { opacity: .3; } }
+@keyframes vtGlow { from { box-shadow: 0 0 4px #35d8ff; } to { box-shadow: 0 0 18px 2px #35d8ff; } }
+@keyframes vtScan { 0% { translate: -110% 0; } 60%, 100% { translate: 320% 0; } }
+@media (prefers-reduced-motion: reduce) { #map .vt, #map .vt::after, #map .s-mapa .me canvas, #map .me i { animation: none; } #map .me i + i, #map .vt::after { display: none; } }
+@media (max-aspect-ratio: 1 / 1) { .mnb > header:has(.vt) > i { display: none; } #map .vt { padding: 7px 12px; font-size: 11px; } }
 @media (max-aspect-ratio: 1 / 1) { #map .zc.izq, #map .zc.der { left: 14px; right: 18px; width: auto; } #map .zc.aba { top: auto; bottom: 18px; } }
 /* medallas */
 .coin { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-sizing: border-box; font: 400 12px/1 var(--font); color: var(--ink); border: 2px dashed #b8b8b8; }

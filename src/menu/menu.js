@@ -25,7 +25,7 @@ export function createMenu(D) {
     const COLS = 7, ROWS = 19.6, TOP = 15.1, CS = 100, IN = .46;   // celdas del mapa jugable (alrededor se ve lo que quepa), píxeles por celda y frontera un poco hacia dentro (así dos zonas vecinas no se tapan la suya)
     let cv, wide = true, VW = ROWS, VH = COLS, px = 1, hot = null, borders = null, bn = 0;
     const SH = createShadows({ pic: z => D.nav.pic(z), ready: () => { if (cur === 'mapa' && !el.hidden && cv?.isConnected) draw(); } });
-    const CARD = createZoneCard({ box, nav: D.nav, riv: D.riv, fmtT, touch: () => matchMedia('(pointer: coarse)').matches || document.body.classList.contains('touch'), letters: z => D.letters().filter(L => D.nav.own(Math.round(L.x / D.nav.cell), Math.round(L.z / D.nav.cell)) === z) });
+    const CARD = createZoneCard({ box, head: el.querySelector('header'), nav: D.nav, riv: D.riv, fmtT, touch: () => matchMedia('(pointer: coarse)').matches || document.body.classList.contains('touch'), letters: z => D.letters().filter(L => D.nav.own(Math.round(L.x / D.nav.cell), Math.round(L.z / D.nav.cell)) === z) });
     const side = z => { const [a, b] = P(cells()[z].mid[0] * D.nav.cell, cells()[z].mid[1] * D.nav.cell); return (a < cv.width / 2 ? 'der' : 'izq') + (b < cv.height / 2 ? ' aba' : ' arr'); };   // la ficha, en el rincón contrario al barrio
     const P = (X, Z) => { const u = 3.5 - X / D.nav.cell, v = TOP - Z / D.nav.cell, a = wide ? ROWS - v : u, b = wide ? u : v; return [(a + (VW - (wide ? ROWS : COLS)) / 2) * CS, (b + (VH - (wide ? COLS : ROWS)) / 2) * CS]; };   // apaisado: el norte, a la derecha
     // el lienzo llena el hueco entero: VW × VH celdas, y px píxeles del lienzo por cada uno de pantalla
@@ -102,7 +102,7 @@ export function createMenu(D) {
     let nope = 0; const locked = () => { const h = box.querySelector('.mh'); sfx('del'); if (!h) return; h.classList.remove('no'); void h.offsetWidth; h.classList.add('no'); clearTimeout(nope); nope = setTimeout(() => h.classList.remove('no'), 500); };   // sin descubrir: no se viaja
     const hover = z => { if (z && !D.nav.seen(z)) z = null; if (z === hot) return; hot = z; if (cv) { draw(); cv.style.cursor = z ? 'pointer' : ''; CARD.hover(z, z && side(z)); } };
     const shut = () => { if (!CARD.close()) return false; sfx('click'); draw(); return true; };
-    const travel = z => { CARD.close(); CARD.done(); D.nav.go(z); };
+    const travel = z => { CARD.close(); D.nav.go(z); };
     const go = z => { if (!D.nav.seen(z)) { shut(); return locked(); } if (CARD.pick(z, side(z))) return travel(z); if (CARD.pin === z) { sfx('click'); draw(); } };   // viajar se confirma: el primer toque abre la ficha; el segundo, o VIAJAR, viaja
     return {
       cells, id: 'mapa', name: 'MAPA', kana: '縄張り', icon: IC.mapa, when: () => !D.inRace(),
@@ -114,14 +114,14 @@ export function createMenu(D) {
         box.querySelector('.zs').innerHTML = D.nav.zones().map(z => `<button data-z="${z}" aria-label="${D.nav.seen(z) ? D.nav.name(z) : 'BARRIO SIN DESCUBRIR'}" style="${at(T[z].mid[0] * C, T[z].mid[1] * C)}"></button>`).join('') + (rt ? `<button class="rt" data-s="reto" aria-label="RETO DEL DÍA" style="${at(rt.x, rt.z)}"></button>` : '');
         const nz = D.nav.zones().length; if (D.nav.count() < nz) box.insertAdjacentHTML('beforeend', `<p class="mh"><b>${D.nav.count()}/${nz}</b><span>ENTRA CONDUCIENDO EN UN BARRIO PARA DESBLOQUEARLO</span></p>`);
         SH.load(D.nav.zones().filter(z => !D.nav.seen(z)));
-        if (CARD.teach && !document.body.classList.contains('mcta')) { const me = D.car(), here = D.nav.at(me.x, me.z), z = D.nav.zones().find(q => D.nav.seen(q) && q !== here), [a, b] = P(T[z].mid[0] * C, T[z].mid[1] * C); CARD.tip(+(a / cv.width * 100).toFixed(1), +(b / cv.height * 100).toFixed(1)); }   // nunca a la vez que la llamada de MUNDO
+        if (CARD.teach && !document.body.classList.contains('mcta')) CARD.tip();   // nunca a la vez que la llamada de MUNDO
         document.fonts?.load("25px 'Dela Gothic One'").then(() => { if (cv.isConnected) draw(); }).catch(() => {});
         cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hover(zoneOf(e) || null); }); cv.addEventListener('pointerleave', () => hover(null));
         cv.addEventListener('click', e => {
           const z = zoneOf(e); if (z) go(z); else shut(); });
       },
       hover: d => hover(d.z || null),
-      click: d => { if (d.viaja) travel(CARD.pin); else if (d.queda) shut(); else if (d.z) go(d.z); }, back: shut, get teach() { return CARD.teach; },
+      click: d => { if (d.viaja) travel(CARD.pin); else if (d.queda) shut(); else if (d.z) go(d.z); }, back: shut, get teach() { return CARD.teach; }, hush: () => CARD.hush(),
       key(e) { if (e.code === 'Enter' && CARD.pin && document.activeElement?.tagName !== 'BUTTON') { travel(CARD.pin); return true; } const m = /^(?:Digit(\d)|Key([HM]))$/.exec(e.code), z = m && D.nav.zones()[D.nav.keys.indexOf(m[1] || m[2])]; if (z) go(z); return !!z; },
     };
   })();
@@ -218,7 +218,7 @@ export function createMenu(D) {
 
   const ALL = [RET, MAP, GAR, TRO, ALB, PIL], list = () => ALL.filter(s => !s.when || s.when()), sec = () => ALL.find(s => s.id === cur);
   function show(id) {
-    const L = list(), s = L.find(q => q.id === id) || L[0]; cur = s.id; job++;
+    const L = list(), s = L.find(q => q.id === id) || L[0]; cur = s.id; job++; MAP.hush();
     rail.innerHTML = L.map(q => `<button data-s="${q.id}" class="${q === s ? 'on' : ''}"${q === s ? ' aria-current="page"' : ''}>${icon(q.icon)}${q.dot?.() ? '<i class="dot"></i>' : ''}<span>${q.tab || q.name}</span></button>`).join('') + `<button class="wd2" data-world="1"><span class="ho ci" aria-hidden="true"><i></i><em>ELIGE CIRCUITO</em></span>${icon(IC.mundo)}<span>MUNDO</span></button>`;
     title.textContent = s.name; kana.textContent = s.kana; box.className = 'mnc s-' + s.id; box.scrollTop = 0; s.enter?.(); s.render();
   }

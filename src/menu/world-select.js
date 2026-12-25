@@ -129,10 +129,10 @@ export async function createWorldSelect({
     scene.fog.near = 420; scene.fog.far = 1500; SEL.solo = LIVE.FIRST; selEl.classList.toggle('uno', LIVE.FIRST); SEL.open(LIVE.FIRST ? 'ciudad' : LIVE.MAP_ID, { back }); AU.sfx('ui', 'open'); worldFilm();
   }
   // la primera vez que el globo sale con los circuitos (la segunda que se va al mundo), se añaden uno a uno. ?mundo la repite
-  const FILMK = 'driftflip.globo', filmQ = /[?&]mundo\b/.test(location.search), capEl = selEl.querySelector('.cap'); let filmSeen = false; try { filmSeen = !!localStorage.getItem(FILMK) && !filmQ; } catch (e) { filmSeen = true; }
+  const FILMK = 'driftflip.globo', filmQ = /[?&]mundo\b/.test(location.search), capEl = selEl.querySelector('.cap'); let filmSeen = false; try { filmSeen = localStorage.getItem(FILMK) === '1' && !filmQ; } catch (e) { filmSeen = true; }
   function worldFilm() {
     if (LIVE.FIRST || filmSeen || /^#[rc]=/.test(location.hash) || /[?&](autotest|piezas)/.test(location.search)) return;
-    filmSeen = true; const done = () => { try { localStorage.setItem(FILMK, '1'); } catch (e) {} };
+    filmSeen = true; const done = () => { LIVE.globeSeen = true; try { localStorage.setItem(FILMK, '1'); } catch (e) {} };
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
     const back = SEL.index; selEl.classList.add('cine'); selEl.classList.remove('fin'); SEL.setSign(null); SEL.select(0); SEL.setSign(null);
     const cap = (a, b, c, col) => { capEl.innerHTML = '<small></small><b></b><p></p>'; [a, b, c].forEach((s, i) => { capEl.children[i].textContent = s; }); capEl.style.setProperty('--c', col); capEl.style.setProperty('--n', b.length); capEl.classList.remove('go'); void capEl.offsetWidth; capEl.classList.add('go'); };
