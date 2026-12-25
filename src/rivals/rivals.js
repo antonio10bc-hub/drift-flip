@@ -76,7 +76,7 @@ export function createRivals(D) {
 
   function body(r) {   // su coche, la primera vez que hace falta
     if (r.C) return; const C = r.C = D.makeCar(D.part, { persist: false, cfg: r.def.cfg }); C.car.userData.dyn = C.car.userData.noMini = true; C.car.visible = false; D.group.add(C.car); r.meshes = rig([C.car]);
-    r.sh = new THREE.Mesh(new THREE.PlaneGeometry(2.300, 4.700), new THREE.MeshBasicMaterial({ color: 0x0f0f1b, transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 })); r.sh.rotation.x = -Math.PI / 2; r.sh.userData.dyn = r.sh.userData.noMini = true; r.sh.visible = false; D.group.add(r.sh); r.fx = createAura(D.group, r.def.id);
+    r.sh = new THREE.Mesh(new THREE.PlaneGeometry(2.300, 4.700), new THREE.MeshBasicMaterial({ color: 0x0f0f1b, transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 })); r.sh.rotation.x = -Math.PI / 2; r.sh.userData.dyn = r.sh.userData.noMini = true; r.sh.visible = false; D.group.add(r.sh); r.fx = createAura(D.group, r.def.id, { makeCar: D.makeCar, part: D.part });
   }
   const show = (r, on) => { if (r.C) { r.C.car.visible = r.sh.visible = on; r.fx.show(on); } r.on = on; };
   const wrap = (T, s) => T.closed ? ((s % T.L) + T.L) % T.L : clamp(s, 0, T.L);
@@ -133,7 +133,7 @@ export function createRivals(D) {
     const T = r.T, n = T.ps.length, k0 = pieceOf(T, r.s), steps = T.closed ? r.n : Math.min(r.n, n - 1 - k0), gates = [], ss = [];
     if (steps < 3) return false;
     for (let i = 1; i <= steps; i++) { const k = (k0 + i) % n; gates.push(T.gate[k]); let s = T.mid[k]; while (T.closed && s <= (ss.at(-1) ?? r.s)) s += T.L; ss.push(s); }
-    r.mode = 'duelo'; r.v = 14; r.boost = 0; duel = { r, gates, ss, s0: r.s, g: 0, t: 0, far: 0, me: r.s, spin: .75, h: r.h }; hunt = null; lastDuel = clock; r.wait = 0;
+    r.mode = 'duelo'; r.v = 14; r.boost = 0; duel = { r, gates, ss, s0: r.s, g: 0, t: 0, far: 0, me: r.s, spin: .75, h: r.h }; hunt = null; lastDuel = clock; r.wait = 0; r.fx?.boom();
     FX.open({ T, gates, ss, s0: r.s, color: D.color(r.z), x: S.x, z: S.z });
     if (!won.n) won.pend = 1; won.n = (won.n || 0) + 1; if (won[r.z] === undefined) won[r.z] = 0; save(); D.meter.once('duelo-empieza'); D.meter.track('duel_started', { rival: r.def.id, barrio: r.z, revancha: beaten(r.z), numero: won.n });
     D.healRails(); D.slow((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2); D.sfx('crash', .8); D.sfx('claxon', r.def.cfg.claxon);
@@ -233,7 +233,7 @@ export function createRivals(D) {
   const NEAR = 17, LOAD = .45, KICK = 260, FADE = .75, AWAY = 150; let BF = null, seenB = false, inFilm = false;   // a cuántos metros salta · cuánto carga · cuánto corre de más y en cuánto se le pasa (KICK × FADE = metros que gana). Si ibas más rápido que él, sale además con tu velocidad: la ventaja es la misma para todos. AWAY: a cuánto queda tras la película del primero
   let ringRun = null, ringCd = 0, tipT = 0; const seenF = [];
   const phase = () => won.f2 === 1 ? 1 : 0;   // f2: ya le alcanzaste en la ciudad. Si pierdes en el aeropuerto, se repite desde ahí
-  function chase(i, G) {   // empieza a correr: los dos en la barra y él por delante
+  function chase(i, G) { boss.fx?.world(false);   // empieza a correr: los dos en la barra y él por delante
     const p = PHASE[i]; G.spd = Math.max(26, Math.min(G.spd, 34)); ringRun = { i, t: 0, off: 0, dir: G.dir, v: G.spd, g: G, idle: 0, tricks: 0, esc: 0, load: 0, b: 9 }; BF ??= createBoostFx(D); Object.assign(boss, { t: G.t + G.dir * p.gap, prev: null, tr: null, lean: 0, pitch: 0, roll: 0, on: false }); show(boss, true);
     hud(true, boss); el.hud.querySelector('b').textContent = 'CERO · ' + (i + 1) + '/2'; D.sfx('claxon', CERO.cfg.claxon);
   }
@@ -254,7 +254,7 @@ export function createRivals(D) {
     if (q.b < 9) { boss.v = Math.max(boss.v, q.v + (q.over || 0) * Math.exp(-q.b / 1.600) + KICK * Math.exp(-q.b / FADE)); if (q.b > 2.200 && q.b - dt <= 2.200 && q.esc === p.esc) D.pop('YA NO LE QUEDA TURBO: ¡A POR ÉL!', '#ffd21f'); }
     return !q.load && q.b > 1.200 && q.esc >= p.esc;   // ¿se le puede tocar?
   }
-  function film(kind, i, o = {}) { BF?.stop(); const p = PHASE[i]; hud(false); D.tip?.(''); FX.boss(null); el.card.hidden = true; cardT = 0; body(boss); D.finale({ kind, ring: p.ring(), gap: p.gap, T: p.T, ...o }); }
+  function film(kind, i, o = {}) { BF?.stop(); const p = PHASE[i]; hud(false); D.tip?.(''); FX.boss(null); el.card.hidden = true; cardT = 0; body(boss); if (o.full || kind === 'huye' || kind === 'gana') boss.fx.world(true); D.finale({ kind, ring: p.ring(), gap: p.gap, T: p.T, ...o }); }
   function caught(S) {
     const q = ringRun, p = PHASE[q.i], spd = S.grind?.spd || 30; ringRun = null; D.mount(p.ring(), boss.t - q.dir * 4.600, q.dir, spd);
     if (!q.i) {
@@ -348,7 +348,7 @@ export function createRivals(D) {
   }
   function put(r, x, y, z, yaw, pitch, roll, now = performance.now() / 1000) {
     const C = r.C; C.car.position.set(x, y, z); C.car.rotation.y = yaw; C.tilt.rotation.set(pitch, 0, roll);
-    const g = D.groundH(x, z, y + 1), k = clamp(1 - (y - g) / 12, .3, 1); r.sh.position.set(x, g + .06, z); r.sh.rotation.z = yaw; r.sh.material.opacity = .3 * k; r.fx.move(x, y, z, yaw, g, now);
+    const g = D.groundH(x, z, y + 1), k = clamp(1 - (y - g) / 12, .3, 1); r.sh.position.set(x, g + .06, z); r.sh.rotation.z = yaw; r.sh.material.opacity = .3 * k; if (r.tr !== r.tr0) { r.tr0 = r.tr; if (r.tr) r.fx.boom(); } r.fx.move(x, y, z, yaw, g, now);   // cada truco, su momento cumbre
   }
   // repetición: dónde estaba cada uno (src/city/modes.js)
   const snap = () => [...list, boss].filter(r => r.on && r.C).map(r => [r.z, ...pose(r)]);

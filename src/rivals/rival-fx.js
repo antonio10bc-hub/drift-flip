@@ -1,137 +1,112 @@
-// Drift Flip · Lo que envuelve a cada jefe (DISENO.md §20): su firma alrededor del coche, una estela de su color y su luz en el suelo.
-// Se reconoce de lejos y sin leer nada. Todo son cajas y una cinta: una malla instanciada, una tira y un disco por jefe, y solo si está cerca.
-// Se mueve con la postura que recibe en cada fotograma, así que sale igual jugando que en la repetición.
+// Drift Flip · Lo que envuelve a cada jefe (DISENO.md §20.10): su firma en holograma, su dibujo en el suelo, su estela y su momento cumbre.
+// Cada firma está en src/rivals/rival-signs.js. Se mueve con la postura y el reloj que recibe, así que sale igual jugando, en pausa y en la repetición.
 import * as THREE from 'three';
-import { TAU } from '../core/math.js';
+import { SIGN, hash } from './rival-signs.js';
+import { RIVAL } from './rivals-data.js';
+import { createMultiverse, HOLE, NU, LOW } from './cero-hole.js';
 
-const N = 24, SEG = 34, BOX = new THREE.BoxGeometry(1, 1, 1);
-const sin = Math.sin, cos = Math.cos, fr = v => v - Math.floor(v), hash = (a, b = 0) => fr(sin(a * 127.1 + b * 311.7) * 43758.5453);
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _a = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1);
+const N = 220, SEG = 60, CYCLE = 6, FLAT = matchMedia('(prefers-reduced-motion: reduce)').matches;   // cajas y tramos de estela por jefe · segundos entre cumbres
+const PI = Math.PI, sin = Math.sin, cos = Math.cos, fr = v => v - Math.floor(v), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _w = new THREE.Color(1, 1, 1), _a = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1), BOX = new THREE.BoxGeometry(1, 1, 1);
+const IDS = Object.keys(SIGN);   // el orden es el de los dibujos del suelo (DF)
 
-// cada firma pinta sus cajas en el sistema del coche (x izquierda, y arriba, z delante; el coche mide unos 2 × 1,4 × 4,6)
-// box(i, x, y, z, ancho, alto, largo, color, giroY, giroX, giroZ) · bar(i, de, a, grosor, color): una barra entre dos puntos
-const ringY = (bar, i, y, w, l, t, c) => { const P = [[-w, y, -l], [w, y, -l], [w, y, l], [-w, y, l]]; for (let k = 0; k < 4; k++) bar(i + k, P[k], P[(k + 1) % 4], t, c); };
-const zig = (bar, i, n, A, B, amp, seed, t, c) => { let a = A; for (let k = 1; k <= n; k++) { const u = k / n, b = k === n ? B : [0, 1, 2].map(j => A[j] + (B[j] - A[j]) * u + (hash(seed, k * 3 + j) - .5) * amp); bar(i + k - 1, a, b, t, c); a = b; } };
-const SIGN = {
-  // chispa: descargas que saltan de la carrocería y estrellas alrededor
-  chispa: { c: 0xffd23a, trail: 1, f(t, v, box, bar) {
-    for (let k = 0; k < 5; k++) { const q = Math.floor(t * 11 + k * .4), a = hash(q, k) * TAU; if (hash(q, k + 9) > .75) continue; zig(bar, k * 3, 3, [sin(a) * .9, .7, cos(a) * 2], [sin(a) * 2.600, .3 + hash(q, k + 3) * 2.200, cos(a) * 3.400], 1, q + k * 7, .11, k % 2 ? 0xffffff : 0xffe34d); }
-    for (let k = 0; k < 4; k++) { const a = t * 2.600 + k / 4 * TAU, x = sin(a) * 2.300, z = cos(a) * 3, y = 1.700 + sin(t * 5 + k) * .3; box(15 + k * 2, x, y, z, .62, .16, .16, 0xffe34d, a); box(16 + k * 2, x, y, z, .16, .62, .16, 0xffe34d, a); }
-  } },
-  // neón: marcos de luz que recorren el coche de delante atrás
-  neon: { c: 0xb05cff, trail: 2, f(t, v, box, bar) {
-    for (let k = 0; k < 5; k++) { const u = fr(t * .8 + k / 5), z = 3.200 - u * 7, w = 1.500 + u * .5, h = 1.900 + u * .7, y = .12, c = k % 2 ? 0x35f0ff : 0xff4df0, g = .11 * Math.min(1, u * 8, (1 - u) * 5); bar(k * 4, [-w, y, z], [w, y, z], g, c); bar(k * 4 + 1, [w, y, z], [w, h, z], g, c); bar(k * 4 + 2, [w, h, z], [-w, h, z], g, c); bar(k * 4 + 3, [-w, h, z], [-w, y, z], g, c); }
-  } },
-  // brasa: llamas en los pasos de rueda y en la zaga
-  brasa: { c: 0xff5a1f, trail: 3, f(t, v, box) {
-    for (let k = 0; k < N; k++) { const u = fr(t * (1.500 + hash(k) * .8) + hash(k, 2)), sd = k % 2 ? 1 : -1, s = (1 - u) * .62 + .06, z = (k % 3 ? -1.700 : 1.300) - u * (1 + v * .07); box(k, sd * (1.150 + hash(k, 3) * .3 + sin(t * 9 + k) * .08), .35 + u * 2.300, z, s, s * 1.300, s, u < .22 ? 0xfff0a0 : u < .5 ? 0xffa51f : u < .78 ? 0xff4a1a : 0x4a2a2a, t * 2 + k, k); }
-  } },
-  // marea: dos olas que abre el morro
-  marea: { c: 0x38c8ff, trail: 4, f(t, v, box) {
-    const on = .45 + Math.min(1, v / 14) * .55; for (let k = 0; k < N; k++) { const sd = k % 2 ? 1 : -1, j = k >> 1, u = fr(j / 12 + t * .9), y = sin(u * Math.PI) * 1.900 * on, s = (.34 + sin(u * Math.PI) * .4) * on; box(k, sd * (1.050 + u * 2.100), y + .1, 2.500 - u * 5, s, s * 1.200, s * 1.300, u < .16 || u > .8 ? 0xffffff : j % 3 ? 0x38c8ff : 0x9be8ff, sd * u, 0, sd * u * 2); }
-  } },
-  // rayo: cada poco le cae uno del cielo
-  rayo: { c: 0xffef5a, trail: 1, f(t, v, box, bar) {
-    const n = Math.floor(t / 1.300), u = fr(t / 1.300) * 1.300; if (u < .3 && fr(u * 16) < .72) zig(bar, 0, 12, [(hash(n) - .5) * 9, 24, (hash(n, 1) - .5) * 9], [0, 1.500, 0], 3, n, .34 * (1 - u * 1.800), 0xffffff);
-    for (let k = 0; k < 4; k++) { const q = Math.floor(t * 9 + k * .3), a = k / 4 * TAU + hash(q, k); zig(bar, 12 + k * 3, 3, [sin(a) * 1.500, 1.600, cos(a) * 2.400], [sin(a + 1) * 1.900, .2, cos(a + 1) * 2.900], .8, q + k, .1, k % 2 ? 0xffef5a : 0xbfeaff); }
-  } },
-  // píxel: se deshace en cuadrados que saltan a golpes, como un videojuego viejo
-  pixel: { c: 0xff5ec8, trail: 5, f(t, v, box) {
-    const g = .44; for (let k = 0; k < N; k++) { const u = fr(t * .75 + hash(k)), st = Math.floor(u * 7), x = Math.round((hash(k, 1) - .5) * 7) * g, y = Math.round(1 + hash(k, 2) * 3 + st * .8) * g, z = -Math.round(4 + st * 1.300 + hash(k, 3) * 3) * g; const s = u > .85 ? .22 : .42; box(k, x, y, z, s, s, s, [0xff5ec8, 0xffffff, 0x4de8ff, 0xffe34d][k % 4]); }
-  } },
-  // cobra: una serpiente enroscada que da vueltas al coche
-  cobra: { c: 0x5ee05a, trail: 6, f(t, v, box) {
-    for (let k = 0; k < 22; k++) { const a = t * 1.900 - k * .29, y = .45 + (1 - k / 22) * 1.900 + sin(t * 4 - k * .6) * .16, s = k ? .5 - k * .015 : .82, w = k ? 0 : .1; box(k, sin(a) * 2.150, y, cos(a) * 3.150, s, k ? s : .5, s + .22 + w, k && k % 4 < 2 ? 0x1c7a35 : 0x5ee05a, a + Math.PI / 2); }
-    const a = t * 1.900, y = 2.550; for (const sd of [0, 1]) { const b = a + .06, r = sd ? .3 : -.3; box(22 + sd, sin(b) * (2.150 + r), y + sin(t * 4) * .16, cos(b) * (3.150 + r), .17, .17, .17, 0xfff04a, a); }
-  } },
-  // óxido: va soltando tuercas y chapas, y humo negro por la chimenea
-  oxido: { c: 0xd9782d, trail: 3, f(t, v, box) {
-    for (let k = 0; k < 13; k++) { const u = fr(t * .8 + k / 13), x = (hash(k, 1) - .5) * 3, y = Math.abs(sin(u * Math.PI * 2.500)) * (1 - u) * 1.900 + .15, s = .22 + hash(k, 2) * .3; box(k, x * (1 + u), y, -2.300 - u * (2 + v * .16), s * 1.500, s * .4, s, k % 3 ? 0xd9782d : 0x9aa0a8, t * 6 + k, t * 8 + k, k); }
-    for (let k = 0; k < 11; k++) { const u = fr(t * .7 + k / 11), s = .3 + u * .95; box(13 + k, .8 + sin(k * 2 + t) * .2 * u, 2.300 + u * 3.200, -.7 - u * (1 + v * .12), s, s, s, u < .15 ? 0xff8a2a : k % 2 ? 0x2c2830 : 0x413a42, k + u, k); }
-  } },
-  // ciclón: un remolino que se abre hacia arriba
-  ciclon: { c: 0xdff2ff, trail: 4, f(t, v, box) {
-    for (let k = 0; k < N; k++) { const h = Math.floor(k / 4), a = t * (7.500 - h * .7) + k * TAU / 4 + h * .6, r = 2 + h * .38; box(k, sin(a) * r, .4 + h * .8, cos(a) * (r + .9 - h * .1), .14, .3 - h * .01, 1.700 + h * .3, k % 4 ? 0xffffff : 0xff3a4a, a + Math.PI / 2, 0, .12); }
-  } },
-  // titán: el suelo tiembla en ondas cuadradas y lleva dos faros giratorios
-  titan: { c: 0xffa21f, trail: 5, f(t, v, box, bar) {
-    for (let k = 0; k < 3; k++) { const u = fr(t * .75 + k / 3); ringY(bar, k * 4, .16, 1.500 + u * 3.600, 3 + u * 3.600, .3 * (1 - u), k % 2 ? 0xffffff : 0xffa21f); }
-    for (let k = 0; k < 4; k++) { const a = t * 4 + k * TAU / 4; bar(12 + k, [sin(a) * .5, 3, cos(a) * .5], [sin(a) * 3.600, 3.250, cos(a) * 3.600], .26, k % 2 ? 0xffd070 : 0xff8a00); }
-    for (let k = 0; k < 8; k++) { const u = fr(t * 1.200 + hash(k)), sd = k % 2 ? 1 : -1; box(16 + k, sd * (1.700 + u * 1.200), .2 + sin(u * Math.PI) * .9, (hash(k, 2) - .5) * 5, .4, .4, .4, 0x8a8a96, k, t * 5 + k); }
-  } },
-  // menta: hojas en espiral
-  menta: { c: 0x4ff0a0, trail: 6, f(t, v, box) {
-    for (let k = 0; k < N; k++) { const u = fr(t * .28 + k / N), a = t * 2 + k * 2.400, r = 1.900 + sin(u * Math.PI) * .9; box(k, sin(a) * r, .2 + u * 3.100, cos(a) * (r + 1), .5, .07, .26, k % 3 ? 0x4ff0a0 : 0xe8fff2, a, sin(t * 5 + k) * .8, cos(t * 4 + k) * .8); }
-  } },
-  // farol: farolillos que lo rodean, encendidos
-  farol: { c: 0xff7a2a, trail: 3, f(t, v, box) {
-    for (let k = 0; k < 8; k++) { const a = t * .9 + k / 8 * TAU, x = sin(a) * 2.500, z = cos(a) * 3.400, y = 1.900 + sin(t * 2 + k * 1.700) * .4; box(k * 3, x, y, z, .62, .56, .62, k % 2 ? 0xff4a2a : 0xffa02a, a); box(k * 3 + 1, x, y, z, .7, .2, .7, 0xffe89a, a); box(k * 3 + 2, x, y + .37, z, .34, .16, .34, 0x2a1a1a, a); }
-  } },
-  // turbina: un aro de álabes girando en la zaga y el chorro del reactor, más largo cuanto más corre
-  turbina: { c: 0x4a8cff, trail: 2, f(t, v, box) {
-    for (let k = 0; k < 12; k++) { const a = t * (5 + v * .25) + k / 12 * TAU; box(k, sin(a) * 1.350, 1.250 + cos(a) * 1.350, -2.700, .2, .95, .3, k % 3 ? 0xdfe8f4 : 0x4a8cff, 0, 0, -a); }
-    for (let k = 0; k < 12; k++) { const u = fr(t * 2.600 + k / 12), s = (1 - u) * 1.050 + .08; box(12 + k, sin(k * 9) * .14, 1.250 + cos(k * 7) * .14, -3 - u * (1.600 + v * .13), s, s, .7, u < .2 ? 0xffffff : u < .5 ? 0x8fd4ff : u < .75 ? 0x4a8cff : 0xff8a2a, 0, 0, t * 4 + k); }
-  } },
-  // hélice: una de tres palas girando delante del morro y dos hilos de aire que se enroscan por detrás
-  helice: { c: 0xd8f05a, trail: 1, f(t, v, box) {
-    for (let k = 0; k < 3; k++) { const a = t * (7 + v * .3) + k / 3 * TAU; for (const [i, r, l, c] of [[0, .75, 1.100, 0xffffff], [1, 1.600, .7, 0xffffff], [2, 2.150, .45, 0xff3a4a]]) box(k * 3 + i, sin(a) * r, 1.100 + cos(a) * r * .85, 2.900, .36, l, .12, c, 0, 0, -a); }
-    box(9, 0, 1.100, 2.950, .5, .5, .5, 0xf2c230, 0, 0, t * 6);
-    for (let k = 0; k < 14; k++) { const u = (k >> 1) / 7, a = u * 5 - t * 7 + (k % 2) * Math.PI, r = 1.200 + u * .5, s = .3 * (1 - u) + .08; box(10 + k, sin(a) * r, 1.250 + cos(a) * r * .8, -2.400 - u * (3 + v * .07), s, s, .6, k % 2 ? 0xffffff : 0xd8f05a); }
-  } },
-  // imán: una herradura roja flotando encima y chatarra que cae hacia el coche desde todos los lados
-  iman: { c: 0xa06aff, trail: 5, f(t, v, box) {
-    const y = 3.100 + sin(t * 2.400) * .18, a = t * 1.400, cs = cos(a), sn = sin(a), U = (i, x, h, w, l, c) => box(i, x * cs, y + h, -x * sn, w, l, .5, c, a);
-    U(0, 0, .75, 1.700, .5, 0xff1f3d); for (const s of [-1, 1]) { U(s < 0 ? 1 : 2, s * .6, .2, .5, .7, 0xff1f3d); U(s < 0 ? 3 : 4, s * .6, -.35, .52, .42, 0xffffff); }
-    for (let k = 0; k < 19; k++) { const u = fr(t * (.55 + hash(k) * .3) + hash(k, 1)), b = hash(k, 2) * TAU + u * 1.600, r = 1.300 + (1 - u) * 3.200, s = (.2 + hash(k, 3) * .26) * Math.min(1, u * 6); box(5 + k, sin(b) * r, .4 + hash(k, 4) * 1.900, cos(b) * (r + .9), s * 1.700, s * .6, s, k % 3 ? 0xb8c0cc : 0xa06aff, t * 5 + k, t * 4 + k); }
-  } },
-  // cero: un cero enorme girando a su alrededor, blanco sobre negro
-  cero: { c: 0xffffff, trail: 2, f(t, v, box, bar) {
-    const n = 12, pt = (a, r) => { const x = sin(a) * 1.900 * r, y = 1.700 + cos(a) * 2.500 * r, w = t * 1.300; return [x * cos(w), y, x * sin(w) - .2]; };
-    for (let k = 0; k < n; k++) { const a = k / n * TAU, b = (k + 1.040) / n * TAU; bar(k, pt(a, 1), pt(b, 1), .34, 0xffffff); bar(n + k, pt(a, 1.180), pt(b, 1.180), .14, 0x15151c); }
-  } },
-};
+// caja de holograma: canto encendido, relleno translúcido con líneas de barrido y saltos de señal
+const BV = `uniform float uT, uOff, uGl; varying vec3 vP, vS, vC; varying float vY, vF; float h(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+  void main(){ vP = position; vS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vC = instanceColor; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vY = w.y; vec3 n = normalize(mat3(modelMatrix * instanceMatrix) * (normal / vS)); 
+    vec4 p = viewMatrix * w; vF = abs(dot(normalize(p.xyz), normalize(mat3(viewMatrix) * n))); float q = floor(uT * 13.), b = floor(w.y * 2.2); p.x += uOff + ${FLAT ? '0.' : '1.'} * step(1. - .035 - uGl * .1, h(b + q * 7.)) * (h(b + q) - .5) * (.45 + uGl * .15); gl_Position = projectionMatrix * p; }`;
+const BF = `uniform float uT, uOff, uGl; varying vec3 vP, vS, vC; varying float vY, vF; float h(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+  void main(){ vec3 d = (.5 - abs(vP)) * vS; float a = min(d.x, min(d.y, d.z)), c = max(d.x, max(d.y, d.z)), m = d.x + d.y + d.z - a - c, th = clamp(min(vS.x, min(vS.y, vS.z)) * .16, .018, .07), e = 1. - smoothstep(th, th * 1.7, m), g = exp(-m * 7.) * .3;
+    float s = .72 + .28 * step(.45, fract(vY * 7. - uT * 2.4)), fl = .9 + .1 * h(floor(uT * 24.));
+    if (abs(uOff) > 0.) { float k = e * .34 * fl; if (k < .02) discard; gl_FragColor = vec4(uOff > 0. ? vec3(1., .15, .75) : vec3(.1, .75, 1.), k); return; }
+    vec3 col = mix(vC * (.72 + .4 * s), mix(vC, vec3(1.), .34), e) + vC * g * .5; float al = max(e, (.4 + .22 * (1. - vF) + g + uGl * .2) * s) * fl; gl_FragColor = vec4(col, al); }`;
 
-const VS = `attribute vec2 aB; uniform float uT; varying vec3 vB; void main(){ vB = vec3(aB, uT); vec4 p = modelViewMatrix * vec4(position, 1.); vU = uv; gl_Position = projectionMatrix * p; }`.replace('varying vec3 vB;', 'varying vec3 vB; varying vec2 vU;');
-// la estela: 1 zigzag · 2 muro de luz · 3 fuego a trozos · 4 espuma · 5 cuadros · 6 escamas. aB: (cuándo pasó por ahí, metros recorridos)
-const FS = `uniform vec3 uC; uniform float uK; varying vec3 vB; varying vec2 vU;
-  float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  void main(){ float g = 1. - (vB.z - vB.x) / 1.25; if (g <= 0.) discard; float y = vU.y, m = vB.y, a = .0; vec3 c = uC;
-    if (uK < 1.5) { float z = abs(fract(m * .22) - .5) * 1.4 + .15; a = step(abs(y - z), .13 * g + .03); c = mix(uC, vec3(1.), step(abs(y - z), .05)); }
-    else if (uK < 2.5) { a = .34 + .6 * step(.86, y) + .4 * step(y, .06) + .2 * step(.8, fract(m * .5)); c = mix(uC, vec3(1.), step(.9, y)); }
-    else if (uK < 3.5) { float n = h(floor(vec2(m * 2., y * 7.))); a = step(1. - g * (1. - abs(y - .5) * 1.3), n * .9 + .12); c = mix(uC, vec3(1., .85, .4), step(.75, n) * step(.45, g)); }
-    else if (uK < 4.5) { float e = abs(y - .5) * 2.; a = max(step(.72, e + .12 * sin(m * 3.)), .35 * step(.5, fract(m * .35 + e * .5))); c = mix(uC, vec3(1.), step(.8, e)); }
-    else if (uK < 5.5) { vec2 q = floor(vec2(m * 1.4, y * 4.)); a = step(h(q), g * .85); c = mix(uC, vec3(1.), step(.72, h(q + 3.))); }
-    else { float w = .5 + .22 * sin(m * .9); a = step(abs(y - w), .2 * g + .05); c = mix(uC * .45, uC, step(.5, fract(m * .7 + abs(y - w) * 2.))); }
-    a *= min(1., g * 1.8); if (a < .03) discard; gl_FragColor = vec4(c, a * .9); }`;
-const GLOW = `uniform vec3 uC; uniform float uT; varying vec2 vU; void main(){ vec2 q = (floor(vU * 26.) + .5) / 26. - .5; float d = length(q) * 2., a = smoothstep(1., .25, d) * .5 + step(abs(d - fract(uT * .8)), .05) * .45 * (1. - fract(uT * .8)); if (a < .03) discard; gl_FragColor = vec4(uC, a); }`;
+const RV = `attribute vec2 aB; uniform float uT; varying vec3 vB; varying vec2 vU; void main(){ vB = vec3(aB, uT); vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+const H2 = `float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`;
+const RF = `uniform vec3 uC; uniform float uK, uWall; varying vec3 vB; varying vec2 vU; ${H2}
+  void main(){ float g = 1. - (vB.z - vB.x) / 2.1; if (g <= 0.) discard; float y = vU.y, m = vB.y, a = 0.; vec3 c = uC; g = min(g, 1.);
+    if (uWall > .5) { float br = .55 + .45 * h(vec2(floor(m * 1.6), 3.)); a = pow(max(0., 1. - y / br), 1.6) * .6 * (.6 + .4 * step(.5, fract(y * 9. + vB.z * 1.5))) + step(y, .05) + step(abs(y - br * g), .025) * .9 * step(.4, h(vec2(floor(m * 1.6), 5.))); c = mix(uC, vec3(1.), step(y, .05) * .7); a *= g; if (a < .03) discard; gl_FragColor = vec4(c, a * .85); return; }
+    if (uK < 1.5) { for (int i = 0; i < 2; i++) { float z = abs(fract(m * (.22 + float(i) * .13) + float(i) * .4) - .5) * 1.4 + .15; a = max(a, step(abs(y - z), .09 * g + .02)); c = mix(c, vec3(1.), step(abs(y - z), .035)); } }
+    else if (uK < 2.5) { a = .22 + step(abs(y - .5), .05) + .6 * step(.82, fract(m * .5)) + .4 * step(.9, fract(y * 5.)); c = mix(uC, vec3(1.), step(abs(y - .5), .05)); }
+    else if (uK < 3.5) { float n = h(floor(vec2(m * 2.4, y * 9.))); a = step(1. - g * (1. - abs(y - .5) * 1.2), n * .9 + .14); c = mix(uC, vec3(1., .88, .45), step(.7, n) * step(.4, g)); }
+    else if (uK < 4.5) { float e = abs(y - .5) * 2.; a = max(step(.8, e + .14 * sin(m * 3.)), .5 * step(.6, fract(m * .35 + e * .8 + vB.z))); c = mix(uC, vec3(1.), step(.85, e)); }
+    else if (uK < 5.5) { vec2 q = floor(vec2(m * 1.6, y * 6.)), f = fract(vec2(m * 1.6, y * 6.)); a = step(h(q), g * .9) * (.35 + .65 * step(.32, max(abs(f.x - .5), abs(f.y - .5)))); c = mix(uC, vec3(1.), step(.72, h(q + 3.))); }
+    else { float w = .5 + .22 * sin(m * .9), d = abs(y - w); a = step(d, .24 * g + .05) * (.4 + .6 * step(.5, fract(m * .9 + d * 3.))) + step(abs(d - .24 * g - .05), .02); }
+    a *= min(1., g * 1.6); if (a < .03) discard; gl_FragColor = vec4(c, min(1., a) * .92); }`;
+// el dibujo del suelo: uno por jefe
+const DF = `uniform vec3 uC; uniform float uT, uI, uB; varying vec2 vU; ${H2}
+  #define ON(i) (abs(uI - i) < .5)
+  float ln(float d, float w){ return 1. - smoothstep(w * .6, w, abs(d)); }
+  float bx(vec2 p){ return max(abs(p.x), abs(p.y)); }
+  void main(){ vec2 q = (vU - .5) * 2.; float r = length(q), an = atan(q.x, q.y), T = 6.28318, a = 0.; vec3 c = uC; if (r > 1.) discard; float ph = 1. - uB;
+    a += ln(r - .94, .012) + ln(r - .9, .006) * .8; float tk = fract(an / T * 48. + uT * .8); a += step(.9, r) * step(r, .94) * step(tk, .35) * .8;
+    a += ln(r - ph * 1.05, .035) * uB * 1.6;
+    if (ON(0.)) { float z = abs(fract(an / T * 8. + uT * .2) - .5), R = .5 + z * .5; a += ln(r - R, .022) + ln(r - R * .72, .012); a += step(.94, h(vec2(floor(an / T * 24.), floor(uT * 14.)))) * step(.3, r) * step(r, .88) * .7; }
+    else if (ON(1.)) { float f = fract(r * 6. - uT * 1.4); vec2 g = abs(fract(q * 7.) - .5); a += step(.44, max(g.x, g.y)) * .55 * smoothstep(.95, .3, r) + step(.86, f) * .5; c = mix(vec3(.2, .94, 1.), vec3(1., .3, .94), step(.5, fract(r * 3. - uT * .7))); }
+    else if (ON(2.)) { float n = h(vec2(floor(an / T * 40.), floor(r * 14. - uT * 5.))); a += step(.35 + r * .6, n) * .85; c = mix(uC, vec3(1., .85, .35), step(.8, n)); a += ln(r - .6 - .08 * sin(an * 9. + uT * 5.), .02); }
+    else if (ON(3.)) { float w = r + .02 * sin(an * 8. + uT * 3.) ; a += ln(fract(w * 5. - uT * .9) - .5, .1) * (1. - r * .6) + ln(fract(length(q - vec2(.2, .3)) * 7. - uT) - .5, .07) * .4 * step(r, .9); }
+    else if (ON(4.)) { float w = an + .5 * (h(vec2(floor(r * 11.), floor(uT * 9.))) - .5), f = abs(fract(w / T * 9.) - .5); a += step(f, .035 / max(r, .2)) * step(r, .9) + ln(r - .55, .012); c = mix(uC, vec3(1.), step(f, .015)); }
+    else if (ON(5.)) { vec2 p = floor(q * 11.) / 11., f = abs(fract(q * 11.) - .5); float d = bx(p + .045), k = step(.5, fract(d * 4. - floor(uT * 6.) / 6.)); a += k * step(h(p + floor(uT * 5.)), .75) * step(max(f.x, f.y), .42) * .7 * step(r, .88); c = mix(uC, vec3(.3, .91, 1.), step(.6, h(p))); }
+    else if (ON(6.)) { vec2 p = vec2(an / T * 26., r * 9. - uT * .5); p.x += .5 * mod(floor(p.y), 2.); vec2 f = fract(p) - .5; a += ln(length(vec2(f.x, f.y * .8 + .3)) - .48, .09) * step(.25, r) * step(r, .88) * .85 + .16; }
+    else if (ON(7.)) { float w = floor(uT * 4.) * .16 + min(1., fract(uT * 4.) * 3.) * .16, t = step(.5, fract((an + w) / T * 16.)), R = .7 + t * .12; a += ln(r - R, .018) + step(r, R) * .16 + ln(r - .48, .02) + step(abs(sin((an + w) * 3.)), .1) * step(.2, r) * step(r, .48); a += step(.68, r) * step(r, .84) * step(min(fract((an + w) / T * 16.), abs(fract((an + w) / T * 16.) - .5)), .05); }
+    else if (ON(8.)) { float s = fract(an / T * 4. + r * 2.2 - uT * 1.5); a += step(.72, s) * (1. - r * .4) * step(r, .9) * .9; c = mix(vec3(1.), vec3(1., .23, .29), step(.9, s) * step(.5, fract(an / T * 2. + r * 1.1 - uT * .75))); }
+    else if (ON(9.)) { float d = bx(q); a += ln(fract(d * 5. - uT * 1.6) - .5, .13) * step(r, .9) * (1. - d * .5); float st = step(.5, fract((q.x + q.y) * 7. + uT)); a += step(.76, r) * step(r, .89) * st * .9; float cr = abs(fract(an / T * 7. + .06 * sin(r * 30.)) - .5); a += step(cr, .018) * step(r, .75); }
+    else if (ON(10.)) { for (int i = 0; i < 3; i++) { float s = float(i), w = an + (s - 1.) * uT * .3 + s, R = (.42 + s * .2) * (.55 + .45 * abs(cos(w * (4. + s)))) ; a += ln(r - R, .016); a += step(r, R) * .1; } }
+    else if (ON(11.)) { float p = abs(fract(an / T * 12. + uT * .05) - .5); a += ln(r - .4 - p * .3, .014) + ln(r - .75 + p * .22, .014) + step(length(vec2((fract(an / T * 12. + .5 + uT * .05) - .5) * r * 3., (r - .8) * 6.)), .3) + smoothstep(.8, 0., r) * .3 * (.8 + .2 * h(vec2(floor(uT * 12.)))); }
+    else if (ON(12.)) { float s = fract(an / T * 14. + uT * 1.2 + r * .6); a += step(s, .5) * smoothstep(.95, .3, r) * .55 * step(.22, r) + ln(r - .5, .012) + ln(r - .22, .02); a += step(abs(q.x), .02) * step(.75, fract(q.y * 5. + uT * 3.)); }
+    else if (ON(13.)) { float w = an - uT * 5.; a += (1. - fract(w / T * 3.)) * .4 * step(r, .86) + ln(r - .6, .01) + ln(r - .3, .01); a += step(abs(q.x), .008) * .8 + step(abs(q.y), .008) * .8; float k = step(fract(an / T * 36.), .12); a += k * step(.78, r) * step(r, .88); }
+    else if (ON(14.)) { float d1 = length(q - vec2(0., .42)), d2 = length(q + vec2(0., .42)), f = atan(q.x, q.y - .42) - atan(q.x, q.y + .42); a += ln(fract(f / T * 14.) - .5, .09) * step(r, .9) + step(d1, .09) + step(d2, .09) + ln(fract(min(d1, d2) * 6. + uT) - .5, .06) * .5 * step(r, .9); c = mix(vec3(1., .3, .5), vec3(.4, .55, 1.), smoothstep(-.3, .3, q.y)); }
+    else { float w = fract(an / T * 3. + 1.6 / (r + .25) - uT * .6); if (r < .5) { c = vec3(.03, .03, .06); a += .85; } a += step(.5, r) * step(.65, w) * step(r, .9) * .85; if (abs(r - .5) < .02) { c = vec3(1.); a = 1.; } }
+    a = max(a * (.75 + .25 * step(.4, fract(vU.y * 90. + uT * 2.))), smoothstep(1., .1, r) * .22); if (a < .02) discard; gl_FragColor = vec4(mix(c, vec3(1.), clamp(a - .9, 0., .35)), min(a, 1.) * .9); }`;
 
-export function createAura(group, id) {
-  const D = SIGN[id], col = new THREE.Color(D.c), U = { uC: { value: col }, uT: { value: 0 }, uK: { value: D.trail } }, tag = o => { o.userData.dyn = o.userData.noMini = o.userData.noRig = true; o.frustumCulled = false; o.visible = false; group.add(o); return o; };
-  const im = tag(new THREE.InstancedMesh(BOX, new THREE.MeshBasicMaterial({ color: 0xffffff }), N)); im.setColorAt(0, col); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.instanceColor.setUsage(THREE.DynamicDrawUsage);
-  const mk = (frag, o) => new THREE.ShaderMaterial({ uniforms: U, vertexShader: o, fragmentShader: frag, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -16 });
-  const glow = tag(new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mk(GLOW, 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }')));
-  const geo = new THREE.BufferGeometry(), pos = new Float32Array(SEG * 6), ab = new Float32Array(SEG * 4), uv = new Float32Array(SEG * 4), ix = [];
-  for (let i = 0; i < SEG; i++) { uv[i * 4 + 3] = 1; if (i < SEG - 1) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('aB', new THREE.BufferAttribute(ab, 2).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(ix);
-  const rib = tag(new THREE.Mesh(geo, mk(FS, VS))), wall = D.trail === 2, pts = []; let on = false, last = 0, t = hash(id.length, id.charCodeAt(0)) * 9, way = 0, lx = 0, lz = 0, V = 0;
-  const box = (i, x, y, z, w, h, l, c, ry = 0, rx = 0, rz = 0) => { im.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(w, h, l))); im.setColorAt(i, _c.setHex(c)); };
-  const bar = (i, a, b, w, c) => { _a.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const l = _a.length() || .01; im.setMatrixAt(i, _m.compose(_p.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), _q.setFromUnitVectors(_z, _a.divideScalar(l)), _s.set(w, w, l + w * .6))); im.setColorAt(i, _c.setHex(c)); };
-  const NONE = new THREE.Matrix4().makeScale(0, 0, 0);
+// el coche de un jefe, en holograma: opaco, con las líneas de barrido encendidas (si se recortan, el contorno de tinta marca cada una y parece un palé)
+const echoMat = c => new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color(c) }, uT: { value: 0 } },
+  vertexShader: 'attribute float aL; varying float vL; varying vec3 vN, vV, vW; void main(){ vL = aL; vec4 w = modelMatrix * vec4(position, 1.), p = viewMatrix * w; vW = w.xyz; vN = mat3(modelMatrix) * normal; vV = normalize(mat3(viewMatrix) * vN) * vec3(1.) ; gl_Position = projectionMatrix * p; }',
+  fragmentShader: 'uniform vec3 uC; uniform float uT; varying float vL; varying vec3 vN, vV, vW; void main(){ float k = step(.42, fract(vW.y * 5. - uT * 1.6)); vec3 n = normalize(vN); float l = .32 + .45 * max(n.y, 0.) + .28 * abs(n.x), f = 1. - abs(vV.z); gl_FragColor = vec4(mix(uC * l, vec3(1.), f * f * .3) * mix(.22, 1., vL) + uC * mix(.06, .24, k), 1.); }' });
+function shape(makeCar, part, cfg) {   // un coche entero en una sola malla · aL: 0 en lo oscuro (cristales y ruedas), para que se reconozca
+  const C = makeCar(part, { persist: false, cfg }), P = [], Q = [], I = [], L = [], n = new THREE.Matrix3(); C.car.updateMatrixWorld(true);
+  C.car.traverseVisible(o => { const g = o.geometry; if (!o.isMesh || !g.attributes.normal || o.material.side === THREE.BackSide) return; const p = g.attributes.position, q = g.attributes.normal, v0 = P.length / 3, m = [o.material].flat()[0].color, vc = g.attributes.color; n.getNormalMatrix(o.matrixWorld);
+    for (let i = 0; i < p.count; i++) { _p.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); P.push(_p.x, _p.y, _p.z); _p.fromBufferAttribute(q, i).applyMatrix3(n).normalize(); Q.push(_p.x, _p.y, _p.z); _c.copy(m || _w); if (vc) _c.setRGB(_c.r * vc.getX(i), _c.g * vc.getY(i), _c.b * vc.getZ(i)); L.push(Math.max(_c.r, _c.g, _c.b) > .45 ? 1 : 0); }
+    if (g.index) for (let i = 0; i < g.index.count; i++) I.push(v0 + g.index.getX(i)); else for (let i = 0; i < p.count; i++) I.push(v0 + i); });
+  C.dispose(); const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(Q, 3)); G.setAttribute('aL', new THREE.Float32BufferAttribute(L, 1)); G.setIndex(I); return G;
+}
+
+// kit: { makeCar, part }, para los coches de luz de FAROL y CERO
+export function createAura(group, id, kit) {
+  const D = SIGN[id], col = new THREE.Color(D.c), T = { value: 0 }, G = { value: 0 }, all = [], add = o => { o.userData.dyn = o.userData.noMini = o.userData.noRig = true; o.frustumCulled = false; o.visible = false; all.push(o); group.add(o); return o; };
+  const bm = (off, add) => new THREE.ShaderMaterial({ uniforms: { uT: T, uGl: G, uOff: { value: off } }, vertexShader: BV, fragmentShader: BF, transparent: true, depthWrite: false, side: off ? THREE.FrontSide : THREE.DoubleSide, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+  const im = add(new THREE.InstancedMesh(BOX, bm(0), N)); im.setColorAt(0, col); im.renderOrder = 3; const sp = (LOW ? [] : [-.06, .06]).map(o => { const m = add(new THREE.InstancedMesh(BOX, bm(o, true), N)); m.instanceMatrix = im.instanceMatrix; m.instanceColor = im.instanceColor; m.renderOrder = 2; return m; });
+  const flat = (vs, fs, u) => new THREE.ShaderMaterial({ uniforms: { uC: { value: col }, uT: T, uB: G, ...u }, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -16 });
+  const disc = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), flat('varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', DF, { uI: { value: IDS.indexOf(id) } })));
+  const strip = (x0, y0, x1, y1, wall) => { const g = new THREE.BufferGeometry(), pos = new Float32Array(SEG * 6), ab = new Float32Array(SEG * 4), uv = new Float32Array(SEG * 4), ix = []; for (let i = 0; i < SEG; i++) { uv[i * 4 + 3] = 1; if (i < SEG - 1) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aB', new THREE.BufferAttribute(ab, 2)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(ix); add(new THREE.Mesh(g, flat(RV, RF, { uK: { value: D.trail }, uWall: { value: wall } }))); return { g, pos, ab, x0, y0, x1, y1 }; };
+  const tall = D.trail === 2 ? 1.9 : 1.15, R = [strip(-1.5, .1, 1.5, .1, 0), strip(-1.55, .08, -1.7, tall, 1), strip(1.55, .08, 1.7, tall, 1)], pts = [], X = { decoy: 0, inv: 0 }, CZ = id === 'cero', MV = CZ && createMultiverse(add), echo = [];
+  const todo = CZ ? Object.values(RIVAL) : id === 'farol' ? [0, 1].map(() => Object.values(RIVAL).find(r => r.id === id)) : [];   // se montan de uno en uno, para no dar un tirón
+  let uni = -1, w0 = -99, ph = 0, on = false;
+  let n = 0, last = 0, t = hash(id.length, id.charCodeAt(0)) * 9, way = 0, V = 0, lx = 0, lz = 0, b0 = t - 2;
+  const box = (x, y, z, w, h, l, c, ry = 0, rx = 0, rz = 0) => { if (n >= N || !(w * h * l)) return; im.setMatrixAt(n, _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(Math.abs(w), Math.abs(h), Math.abs(l)))); im.setColorAt(n++, _c.setHex(c)); };
+  const bar = (a, b, w, c) => { if (n >= N || w < .004) return; _a.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const l = _a.length() || .01; im.setMatrixAt(n, _m.compose(_p.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), _q.setFromUnitVectors(_z, _a.divideScalar(l)), _s.set(w, w, l + w * .5))); im.setColorAt(n++, _c.setHex(c)); };
+  const zig = (k, A, Bp, amp, seed, w, c) => { let a = A; for (let i = 1; i <= k; i++) { const u = i / k, b = i === k ? Bp : [0, 1, 2].map(j => A[j] + (Bp[j] - A[j]) * u + (hash(seed, i * 3 + j) - .5) * amp); bar(a, b, w, c); a = b; } };
   return {
-    show(v) { if (v === on) return; on = v; im.visible = glow.visible = rib.visible = v; pts.length = 0; last = 0; },
-    move(x, y, z, yaw, ground, now) {   // x, y, z: el coche ya dibujado · ground: el suelo debajo · now: el reloj del juego, para que en pausa y en el modo foto se quede quieto
-      const dt = last ? Math.max(0, Math.min(.05, now - last)) : 0; last = now; t += dt; U.uT.value = t;
+    show(v) { if (v === on) return; on = v; for (const o of all) o.visible = v; pts.length = 0; last = 0; if (!v) w0 = -99; },
+    boom() { b0 = t; },   // momento cumbre ya
+    world(v) { if (!v) w0 = -99; else if (MV && !FLAT) { w0 = b0 = t; uni = (uni + 1) % NU; } },   // CERO, en sus películas: tres segundos en otro universo
+    move(x, y, z, yaw, ground, now) {
+      const dt = last ? Math.max(0, Math.min(.05, now - last)) : 0; last = now; t += dt; if (!on) return; if (t - b0 > CYCLE) b0 = t; const B = Math.max(0, 1 - (t - b0) / 1.3) ** 1.6 * Math.min(1, (t - b0) / .09); T.value = t; G.value = FLAT ? 0 : B;
       const d = Math.hypot(x - lx, z - lz); if (d > 14) pts.length = 0; else if (dt) V += (Math.min(40, d / dt) - V) * Math.min(1, dt * 6); lx = x; lz = z;
-      for (let i = 0; i < N; i++) im.setMatrixAt(i, NONE); D.f(t, V, box, bar); im.position.set(x, y, z); im.rotation.y = yaw; im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true;
-      const k = Math.max(0, 1 - (y - ground) / 9); glow.visible = on && k > 0; glow.position.set(x, ground + .07, z); glow.scale.set(9 * k + .01, 1, 9 * k + .01);
+      const g = Math.min(cl((t - w0) / .7) ** 1.5, cl((3 - t + w0) / .6)); if (MV) { X.inv = uni === 0 && g > .6; MV.move(t, x, y, z, yaw, ground, B, g, uni < 0 ? 2 : uni); }
+      n = 0; D.f(t, V, B, box, bar, zig, X); for (const m of [im, ...sp]) { m.count = n; m.position.set(x, y, z); m.rotation.y = yaw; } im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true;
+      disc.position.set(x, ground + .06, z); disc.rotation.y = yaw; const k = Math.max(0, 1 - (y - ground) / 9); disc.visible = k > 0; disc.scale.set(13 * k + .01, 1, 13 * k + .01);
+      if (todo.length) { const r = todo.shift(), last = echo[0]; echo.push(add(new THREE.Mesh(id === 'farol' && last ? last.geometry : shape(kit.makeCar, kit.part, r.cfg), echoMat(SIGN[r.id].c)))); }
+      for (const o of echo) o.material.uniforms.uT.value = t;
+      if (CZ) { ph += dt * (.085 + g * .3 + B * .06); echo.forEach((E, i) => {   // los jefes vencidos, pequeños: caen en espiral, se estiran hacia el agujero y desaparecen dentro
+        const at = u => { const r = 6.2 * (1 - u) ** .75, a = i * 2.4 + 2 + u * 3.5 + 6 * u ** 4, X0 = sin(a) * r, Z0 = cos(a) * r + HOLE[2], Y0 = HOLE[1] - 1.9 * (1 - u) ** 1.2 + sin(i * 1.9) * .7 * (1 - u); return _p.set(x + X0 * cos(yaw) + Z0 * sin(yaw), y + Y0, z - X0 * sin(yaw) + Z0 * cos(yaw)); };
+        const u = fr(ph + i / 15), s = .4 * Math.min(1, u * 9) * (1 - u ** 5), st = 1 + 2.2 * u ** 5; E.visible = s > .01; if (!E.visible) return;
+        E.position.copy(at(u)); E.lookAt(at(Math.min(.9999, u + .012))); E.scale.set(s / Math.sqrt(st), s / Math.sqrt(st), s * st); }); }
+      else echo.forEach((E, i) => { const o = (i ? -1 : 1) * X.decoy, b = -1.5; E.visible = true; E.position.set(x + o * cos(yaw) + b * sin(yaw), y, z - o * sin(yaw) + b * cos(yaw)); E.rotation.y = yaw; });
       const p = pts[0]; if (!p || Math.hypot(x - p[0], y - p[1], z - p[2]) > .8) { if (p) way += Math.hypot(x - p[0], z - p[2]); pts.unshift([x, y, z, t, way]); if (pts.length > SEG - 1) pts.pop(); }
-      // la cinta: a lo ancho por el suelo, o de pie si es un muro de luz. El primer tramo va pegado al coche
-      const L = [[x, y, z, t, way + (pts[0] ? Math.hypot(x - pts[0][0], z - pts[0][2]) : 0)], ...pts]; let nx = cos(yaw), nz = -sin(yaw);
-      for (let i = 0; i < SEG; i++) {
-        const a = L[Math.min(i, L.length - 1)], b = L[Math.min(i + 1, L.length - 1)], dx = a[0] - b[0], dz = a[2] - b[2], l = Math.hypot(dx, dz); if (l > .2) { nx = dz / l; nz = -dx / l; }
-        const w = wall ? 0 : 1.250, j = i * 6; pos[j] = a[0] - nx * w; pos[j + 1] = a[1] + (wall ? .1 : .14); pos[j + 2] = a[2] - nz * w; pos[j + 3] = a[0] + nx * w; pos[j + 4] = a[1] + (wall ? 1.150 : .14); pos[j + 5] = a[2] + nz * w; ab[i * 4] = ab[i * 4 + 2] = a[3]; ab[i * 4 + 1] = ab[i * 4 + 3] = a[4];
-      }
-      geo.attributes.position.needsUpdate = geo.attributes.aB.needsUpdate = true;
+      const L = [[x, y, z, t, way + Math.hypot(x - pts[0][0], z - pts[0][2])], ...pts]; let nx = cos(yaw), nz = -sin(yaw);
+      for (let i = 0; i < SEG; i++) { const a = L[Math.min(i, L.length - 1)], b = L[Math.min(i + 1, L.length - 1)], dx = a[0] - b[0], dz = a[2] - b[2], l = Math.hypot(dx, dz); if (l > .2) { nx = dz / l; nz = -dx / l; } for (const s of R) { const j = i * 6, P = s.pos; P[j] = a[0] + nx * s.x0; P[j + 1] = a[1] + s.y0; P[j + 2] = a[2] + nz * s.x0; P[j + 3] = a[0] + nx * s.x1; P[j + 4] = a[1] + s.y1; P[j + 5] = a[2] + nz * s.x1; s.ab[i * 4] = s.ab[i * 4 + 2] = a[3]; s.ab[i * 4 + 1] = s.ab[i * 4 + 3] = a[4]; } }
+      for (const s of R) s.g.attributes.position.needsUpdate = s.g.attributes.aB.needsUpdate = true;
     },
   };
 }
