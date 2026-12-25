@@ -432,6 +432,14 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/race/circui
 6. **Botones:** en ordenador hay tres: la cámara, el taller, del mismo tamaño, y más grande el menú, en la esquina. El mapa está dentro y repetirlo sobraba, aunque la tecla Z sigue. En el móvil el del mapa va pegado a la cámara, porque mantenerlo pulsado reinicia. El mapa (Z) abre el menú por MAPA y no corta un duelo; en carrera, donde no hay mapa de la ciudad, abre el globo, y con volver se sigue la carrera. En la ciudad, al globo solo se va desde MUNDO, dentro del menú. Lo demás no se añade aquí: se entra por el menú (ajustes en el engranaje de arriba) o con su tecla.
 7. **La llamada al taller** ([src/hud/garage-call.js](src/hud/garage-call.js)): hasta que se entra en el taller por primera vez, el botón proyecta coches en holograma y su G late (en el móvil y con mando, su icono). Sale al romper la casa de la meta del parque o, si no se pasa por ahí, tras un minuto por la ciudad. Solo se ve yendo libre: nunca en un duelo, un reto o una carrera. Quien ya tiene coches guardados no la ve.
 
+### 17.11 El taller en la ciudad ([src/car/garage-view.js](src/car/garage-view.js))
+
+1. **Se abre girando:** la cámara va en 0,8 s, por el lado corto, desde donde esté hasta los tres cuartos delanteros del coche, algo desde arriba. Arrastrar la suelta.
+2. **Nada tapa el coche** ([src/render/portal.js](src/render/portal.js)): la cámara no se aparta de los edificios. Si algo se interpone, se abre un hueco redondo con el borde de holograma y se ve el coche con lo que tiene detrás. Es solo dibujo: no rompe ni mueve nada, y solo cuesta mientras algo tapa.
+3. **La primera vez** ([src/car/garage-intro.js](src/car/garage-intro.js)) se enseñan las cuatro clases en unos 6 s, sin mandos: se enciende su botón y pasan sus coches por la plataforma. Vuelve tu coche y no se guarda nada de lo enseñado. Quien ya había entrado en el taller no la ve; `?taller` la fuerza.
+4. **ALEATORIO es el botón grande** y DESHACER, un cuarto de la fila. Tras la primera vez, un holograma lo señala hasta que se usa.
+5. **Para quitar los mandos un momento** se añade una condición a `LOCK` ([src/input/keys.js](src/input/keys.js)): vale para teclado, mando y táctil.
+
 ## 18. Circuitos: premiar el truco, no castigar el error
 
 Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta es para hacer trucos y combos, y equivocarse casi no cuesta nada.** No hay puntos ni clasificaciones de trucos: el truco da **velocidad** y **acceso a atajos**.

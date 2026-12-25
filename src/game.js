@@ -68,6 +68,8 @@ import { createCityExtras, extrasReset } from './city/city-extras.js';
 import { createSigns } from './city/signs.js';
 import { createSoundFrame } from './audio/sound-frame.js';
 import { createGarageView } from './car/garage-view.js';
+import { createGarageIntro } from './car/garage-intro.js';
+import { createPortal } from './render/portal.js';
 import { bindMenuInput } from './menu/input-menus.js';
 import { createSettingsMenu } from './menu/settings-menu.js';
 import { createRaceStep } from './race/race-step.js';
@@ -223,7 +225,7 @@ const { STAND, TAIL_BRK, beam, tailSet, CASAS, poolStep, CCITY, applyLights } = 
 const { FXC, _nc2, carFx, classFx, confetti, carChanged } = createCarFx({ scene, groundH, CAR, car, exL, exR, applyLights, zoneMsg, LATE });
 const { CHUTE_MIN, CHUTE_VY, chuteVis } = createChute({ BOX, mat, part, car });
 const { snapCar, snapObj } = createCarShots({ gl, part });
-const garageEl = makeGarage(CAR, snapCar, { sfx: n => n === 'prev' || n === 'next' ? AU.sfx('tick', 'move', n === 'next' ? 1 : -1) : AU.sfx('ui', n), change: carChanged, clase: cl => showClass(cl), tab: i => { GR.tgt = GR_VIEW[i]; } });
+const garageEl = makeGarage(CAR, snapCar, { sfx: n => n === 'prev' || n === 'next' ? AU.sfx('tick', 'move', n === 'next' ? 1 : -1) : AU.sfx('ui', n), change: carChanged, clase: cl => showClass(cl), tab: i => { GR.tgt = GR_VIEW[i]; }, random: () => INTRO.used() });
 const { showClass } = createClassBanner({ LATE });
 const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.1), new THREE.MeshBasicMaterial({ color: INK, map: makeShadowTex(), transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 }));   // por delante del asfalto de los circuitos (polygonOffset hasta -5)
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
@@ -336,9 +338,11 @@ const { ALBUM, ownOf, MENU } = createMainMenu({ mapEl, setEl, CAR, snapCar, gara
 $('qk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: b.dataset.key, key: b.dataset.key.slice(3).toLowerCase() })); });   // accesos rápidos: hacen lo mismo que su tecla
 const { toggleSet, sndLabel, engineStart } = createSettingsMenu({ setEl, start, RND, gl, lookCtl, AU, applySet, METER, ALBUM });
 bindMenuInput({ mapEl, setEl, start, resize, toggleLines, nextFilt, CAR, garageEl, isRP, AU, pop, AUTO, MENU, toggleSet, sndLabel, engineStart, LATE });
+const PORTAL = createPortal({ gl, scene, camera, target: RND.target, car }); RND.setAfter(PORTAL.draw);
+const INTRO = createGarageIntro({ scene, camera, gl, CAR, garageEl, sfx: (...a) => AU.sfx(...a) });
 const { GR_VIEW, garageStep } = createGarageView({
   camera, post, sky, groundH, CAR, car, tilt, body, wheels, tipL, tipR, exL, exR, tailSet, chuteVis, garageEl, shadow, spawn, TRL, trailSeg, AU,
-  camPos, camYaw, elBal, SPDO, HFX, camNear, segHit, pullIn, elFlash, elLines, METER,
+  camPos, elBal, SPDO, HFX, PORTAL, INTRO, elFlash, elLines, METER,
 });
 // ---------- repetición y exportación a vídeo (src/photo/replay.js) ----------
 LIVE.REPLAY = createReplay({
@@ -507,7 +511,7 @@ await stage(.9);
 startLoop();
 import('./input/touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { get DFILM() { return LIVE.DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return LIVE.RIV; }, get RETO() { return LIVE.RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, BARRIOS, get CDET() { return LIVE.CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return LIVE.MEGA; }, DEB, get simT() { return LIVE.simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return LIVE.PIECES; }, get SEL() { return SEL; }, get INI() { return LIVE.INI; }, pick: id => { LIVE.FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX: LIVE.EX, get PH() { return LIVE.PHOTO.ph; }, PHOTO: LIVE.PHOTO, RACE, enterRace, exitRace, PORT, PIECES: LIVE.PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return LIVE.REPLAY.state; }, get REPLAY() { return LIVE.REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return LIVE.CITYFX; }, get DRONES() { return LIVE.DRONES; }, setLook, LOOKS };
+  window.__dbg = { PORTAL, INTRO, garageEl, get DFILM() { return LIVE.DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return LIVE.RIV; }, get RETO() { return LIVE.RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, BARRIOS, get CDET() { return LIVE.CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return LIVE.MEGA; }, DEB, get simT() { return LIVE.simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return LIVE.PIECES; }, get SEL() { return SEL; }, get INI() { return LIVE.INI; }, pick: id => { LIVE.FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX: LIVE.EX, get PH() { return LIVE.PHOTO.ph; }, PHOTO: LIVE.PHOTO, RACE, enterRace, exitRace, PORT, PIECES: LIVE.PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return LIVE.REPLAY.state; }, get REPLAY() { return LIVE.REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return LIVE.CITYFX; }, get DRONES() { return LIVE.DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 showPiecesGrid({ start, snapCar, closeSel });

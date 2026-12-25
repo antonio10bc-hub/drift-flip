@@ -11,6 +11,7 @@ import { TRY_TOTAL, markTried, triedN, carCode, codeCar } from './car-code.js';
 // teclas del taller (ayuda plegable, con el mismo estilo que el menú H)
 const HELP = [['G', 'CERRAR'], ['MAYÚS+1-4', 'CLASE'], ['1-8', 'PESTAÑA'], ['↑↓', 'PIEZA'], ['←→', 'CAMBIAR'], ['Z', 'DESHACER'], ['ARRASTRAR', 'VISTA'], ['RUEDA', 'ZOOM'], ['WASD', 'PROBAR'], ['Q E', 'TRUCO'], ['B', 'CLAXON']];
 const TAB_IC = ['car', 'aero', 'tyre', 'paint', 'sticker', 'headlight', 'wheel', 'engine'];   // icono de cada pestaña del taller
+const CALL = '<span class="ho" aria-hidden="true"><i></i><em>¡PRUEBA TU SUERTE!</em></span>';   // la llamada de la primera vez (src/car/garage-intro.js)
 export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con la miniatura del coche; hooks: { sfx(nombre), change() }
   const sfx = n => hooks.sfx && hooks.sfx(n), changed = () => hooks.change && hooks.change();
   const el = document.createElement('div');
@@ -45,10 +46,10 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const render = () => {
     if (!pv) markTried(C.cfg);
     const keys = rowKeys(), used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0); row = Math.max(0, Math.min(row, keys.length - 1));
-    const cl = C.cfg.clase;
+    const cl = C.cfg.clase, RND = `<button data-r="1">${CALL}<span>${styleMsg || 'ALEATORIO'}</span></button>`;
     if (MOB) {   // móvil: solo las clases arriba y ALEATORIO abajo (sin pestañas, MIS COCHES ni vista previa)
       el.innerHTML = '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '<button data-x="1" aria-label="CERRAR">' + icon('close') + '</button></div>'
-        + `<div class="ft"><button data-r="1">${styleMsg || 'ALEATORIO'}</button></div>`;
+        + `<div class="ft">${RND}</div>`;
       return;
     }
     const at = tab + cl, top = at === bdAt ? el.querySelector('.bd')?.scrollTop || 0 : 0;
@@ -69,7 +70,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
       + (keys.includes('tDer') ? `<p>PUESTA A PUNTO: ${TUNE_PTS - used} PUNTOS LIBRES · SUBIR UNO OBLIGA A BAJAR OTRO</p>` : '')
       + (keys.includes('cabina') && C.cfg.lunas !== 'claras' && C.cfg.techo !== 'descapotable' && !['serie'].includes(C.cfg.cabina) ? '<p>EL INTERIOR SE VE CON LUNAS CLARAS O DESCAPOTABLE</p>' : '')
       + '</div>'
-      + `<div class="ft"><button data-r="1">${styleMsg || 'ALEATORIO'}</button><button data-u="1"${hist.length ? '' : ' disabled'}>DESHACER (Z)</button></div>`
+      + `<div class="ft">${RND}<button data-u="1"${hist.length ? '' : ' disabled'}>DESHACER (Z)</button></div>`
       + `<div class="hl${helpOn ? '' : ' off'}"><button data-help="1">TECLAS ${helpOn ? '▾' : '▸'}</button>`
       + (helpOn ? '<div>' + HELP.map(([k, t]) => `<span><b>${k}</b> ${t}</span>`).join('') + '</div>' : '') + '</div>';
     const bd = el.querySelector('.bd'); bd.scrollTop = top;
@@ -160,7 +161,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     else if (d.ns) { sub.querySelector('#gname')?.focus(); sfx('click'); return; }
     else if (d.help) { helpOn = !helpOn; try { localStorage.setItem('driftflip.ayudaTaller', helpOn ? '1' : '0'); } catch {} sfx('click'); }
     else if (d.cl) selCls(d.cl);
-    else if (d.r) { push(); const st = C.random(); sfx('rnd'); changed(); if (st) { styleMsg = 'ESTILO ' + st; clearTimeout(styleT); styleT = setTimeout(() => { styleMsg = ''; render(); }, 2200); } }
+    else if (d.r) { push(); const st = C.random(); hooks.random?.(); sfx('rnd'); changed(); if (st) { styleMsg = 'ESTILO ' + st; clearTimeout(styleT); styleT = setTimeout(() => { styleMsg = ''; render(); }, 2200); } }
     else if (d.u) undo();
     else if (d.k) { row = Math.max(0, rowKeys().indexOf(d.k)); if (d.v) apply(d.k, d.v); else if (MODULES[d.k].tune) apply(d.k, String(+C.cfg[d.k] + +d.d)); else cyc(d.k, +d.d); }
     render(); if (!sub.hidden) renderSub(); b.blur();

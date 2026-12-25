@@ -152,6 +152,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(HORIZON, 150, 700);
   const camera = new THREE.PerspectiveCamera(62, 1, .3, 2000);
 
+  let after = null;   // lo que se añade a la escena ya dibujada, antes del acabado (src/render/portal.js)
   function present() {
     onBeforeRender?.(); FLOOR.uFlLow.value = LOD.px > 1.5 ? 1 : 0;
     const u = post.uniforms, t = performance.now() / 1000;
@@ -160,7 +161,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
     if (u.uFish.value > 0) { u.uAsp.value = camera.aspect; u.uFishA.value = Math.min(1.45, Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.hypot(camera.aspect, 1))); }
     for (const o of scene.children) o.matrixWorldAutoUpdate = o.visible;   // los mapas escondidos no recalculan matrices
     updateStill(scene); scene.matrixWorldAutoUpdate = false;   // lo quieto no rehace su matriz (src/render/still.js)
-    gl.setRenderTarget(target); gl.render(scene, camera); scene.matrixWorldAutoUpdate = true;
+    gl.setRenderTarget(target); gl.render(scene, camera); after?.(); scene.matrixWorldAutoUpdate = true;
     if (u.uMot.value || u.uDof.value || u.uWet.value > .01 || u.uHeat.value > .01 || u.uSea.value > -1e5 || u.uZr.value) {
       u.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); u.uInv.value.copy(u.uVP.value).invert(); u.uCam.value.setFromMatrixPosition(camera.matrixWorld);
       u.uSkyA.value.copy(sky.material.uniforms.uHor.value); u.uSkyB.value.copy(sky.material.uniforms.uMid.value);
@@ -861,6 +862,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
   setLook(BASE);
 
   return {
+    target, setAfter: f => { after = f; },
     gl, scene, camera, post, target, quality, present, resize, toggleLines, IS_TOUCH, SUN_DIR, HORIZON,
     grad, BOX, HULL, RAILM, mat, glow, part, sky, sun, rim, hemi,
     LOOKS, NLOOK, DEF_LOOK, setLook, lookCtl, raceLook, homeLook, filtLook, nextFilt, resetFilt,
