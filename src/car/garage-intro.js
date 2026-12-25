@@ -3,6 +3,7 @@
 // 'driftflip.tallerIntro': 'intro' = a medias · 'llama' = falta usar ALEATORIO · 'hecho'. ?taller la fuerza. Lo que se ve en pantalla es CSS (#gintro).
 import * as THREE from 'three';
 import { CLASES, CLS_KEYS, CLS_TAG, FACTORY } from './classes.js';
+import { createHoloBeam } from './holo-beam.js';
 import { LOCK } from '../input/keys.js';
 import { K, S, GR } from '../game/state.js';
 
@@ -13,8 +14,8 @@ export function createGarageIntro({ scene, camera, gl, CAR, garageEl, sfx }) {
   let st = get(KEY), run = null;
   if (/[?&]taller/.test(location.search)) st = ''; else if (!st && (get('driftflip.taller') === 'hecho' || (get('driftflip.presets') || '[]') !== '[]')) st = 'hecho';   // ya conoce el taller
   const LIST = CLS_KEYS.map(c => FACTORY.filter(f => f.cfg.clase === c).map(f => f.cfg));
-  const el = document.createElement('div'); el.id = 'gintro'; el.hidden = true; el.innerHTML = '<i></i><p><b></b><span></span></p>'; document.body.append(el);
-  const beam = el.firstChild, box = el.lastChild, name = box.firstChild, tag = box.lastChild;
+  const el = document.createElement('div'); el.id = 'gintro'; el.hidden = true; el.innerHTML = '<p><b></b><span></span></p>'; document.body.append(el);
+  const beam = createHoloBeam(el), box = el.lastChild, name = box.firstChild, tag = box.lastChild;
   for (const t of ['pointerdown', 'wheel', 'click']) el.addEventListener(t, e => { e.stopPropagation(); if (e.cancelable) e.preventDefault(); }, { passive: false });
   LOCK.push(() => !!run); garageEl.addEventListener('click', e => { if (run) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);   // el mando pulsa los botones con click()
 
@@ -35,20 +36,20 @@ export function createGarageIntro({ scene, camera, gl, CAR, garageEl, sfx }) {
     const t = run.t - WAIT, i = Math.floor(t / EACH), tot = EACH * CLS_KEYS.length; col.position.set(S.x, S.y + GR.lift + .4, S.z);
     U.uK.value = Math.max(0, Math.min(1, t / .25, (tot + END - t) / END)); if (t < 0) return;
     if (t >= tot) {
-      if (run.i !== 99) { run.i = 99; CAR.load(run.was, true); clear(); box.className = ''; beam.style.opacity = 0; sfx('letraFull'); run.f = 0; }
+      if (run.i !== 99) { run.i = 99; CAR.load(run.was, true); clear(); box.className = ''; beam.clear(); sfx('letraFull'); run.f = 0; }
       U.uF.value = Math.min(1, (t - tot) / END); if (t >= tot + END) { stop(); put('llama'); call(true); } return;
     }
     const u = t - i * EACH, n = Math.floor(u / SWAP), c = CLS_KEYS[i], b = btn(c);
     if (run.i !== i) { run.i = i; run.n = -1; clear(); b?.classList.add('hi'); name.textContent = CLASES[c].label; tag.textContent = CLS_TAG[c]; box.className = ''; void box.offsetWidth; box.className = 'go'; sfx('letraIn', (i + 1) / CLS_KEYS.length); }
     if (run.n !== n) { run.n = n; CAR.load(LIST[i][n % LIST[i].length], true); if (n) sfx('tick', 'move', 1); }
     U.uF.value = (u % (SWAP * 2)) / (SWAP * 2);
-    if (b) {   // haz de luz del botón al coche
-      const r = b.getBoundingClientRect(), p = _v.set(S.x, S.y + GR.lift + .8, S.z).project(camera), x0 = r.left + r.width / 2, y0 = r.bottom, x1 = (p.x * .5 + .5) * innerWidth, y1 = (.5 - p.y * .5) * innerHeight;
-      beam.style.width = Math.hypot(x1 - x0, y1 - y0) + 'px'; beam.style.transform = `translate(${x0}px, ${y0}px) rotate(${Math.atan2(y1 - y0, x1 - x0)}rad)`; beam.style.opacity = 1;
+    if (b) {   // del botón al coche, y desde cero en cada clase
+      const r = b.getBoundingClientRect(), D = camera.position.distanceTo(_v.set(S.x, S.y + GR.lift + .7, S.z)), px = innerHeight / 2 / (D * Math.tan(camera.fov * Math.PI / 360)), p = _v.project(camera);
+      beam.draw(run.t, { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width / 2, h: r.height / 2 }, { x: (p.x * .5 + .5) * innerWidth, y: (.5 - p.y * .5) * innerHeight, w: 2.55 * px, h: 1.55 * px }, Math.min(1, u / .22));
     }
   }
   return {
-    open() { if (st === 'llama') call(true); if (st && st !== 'intro') return; put('intro'); run = { t: 0, i: -1, n: -1, was: { ...CAR.cfg } }; beam.style.opacity = 0; box.className = ''; el.hidden = false; col.visible = true; document.body.classList.add('gintro'); },
+    open() { if (st === 'llama') call(true); if (st && st !== 'intro') return; put('intro'); run = { t: 0, i: -1, n: -1, was: { ...CAR.cfg } }; beam.clear(); box.className = ''; el.hidden = false; col.visible = true; document.body.classList.add('gintro'); },
     close() { stop(); call(false); }, step,
     used() { if (st === 'llama') { put('hecho'); call(false); } },
     get on() { return !!run; }, get state() { return st; },

@@ -1,4 +1,5 @@
 // Drift Flip · taller: el coche flota quieto en el sitio, cámara orbital y mandos que lo animan.
+import * as THREE from 'three';
 import { smokeColor, flamePal } from './car-colors.js';
 import { SMOKE_COLS as smokeCols } from '../render/particles.js';
 import { TAU, clamp, rnd, angDiff, smooth } from '../core/math.js';
@@ -20,6 +21,19 @@ export function createGarageView({
   addEventListener('pointermove', e => { if (!GR.drag) return; GR.yaw -= (e.clientX - GR.drag[0]) * .008; GR.pitch = clamp(GR.pitch + (e.clientY - GR.drag[1]) * .006, -.35, 1.3); GR.drag = [e.clientX, e.clientY]; });
   addEventListener('pointerup', () => { GR.drag = null; });
   addEventListener('wheel', e => { if (!garageEl.hidden && !e.target.closest?.('#garage,#mycars,#circ')) { GR.dist = clamp(GR.dist * (1 + Math.sign(e.deltaY) * .1), 4, 16); GR.tgt = null; e.preventDefault(); } }, { passive: false });
+  // el coche cabe entero entre los dos paneles: cuanto más estrecho es el hueco o más grande el coche, más lejos se pone la cámara. Va aparte de
+  // GR.dist, así que la rueda del ratón sigue acercando lo que se quiera
+  const cars = document.getElementById('mycars'), _b = new THREE.Box3(), _m = new THREE.Matrix4(), _bb = new THREE.Box3(); let size = 2.5, sizeOf = '', far = 1;
+  function carSize() {   // radio en planta de lo que está montado
+    const id = Object.values(CAR.cfg).join(); if (id === sizeOf) return size; sizeOf = id;
+    car.updateMatrixWorld(true); _b.makeEmpty(); const inv = tilt.matrixWorld.clone().invert();
+    body.traverseVisible(o => { if (!o.isMesh || o.material.transparent) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); _b.union(_bb.copy(o.geometry.boundingBox).applyMatrix4(_m.multiplyMatrices(inv, o.matrixWorld))); });
+    return size = _b.isEmpty() ? 2.5 : Math.hypot(_b.max.x - _b.min.x, _b.max.z - _b.min.z) / 2;
+  }
+  function fit() {
+    const a = garageEl.offsetLeft + garageEl.offsetWidth, b = cars && cars.offsetWidth ? cars.offsetLeft : innerWidth, m = innerWidth / 2, half = Math.min(m - a, b - m); if (half < 60) return 1;   // en el móvil los paneles no van a los lados
+    return Math.max(1, (carSize() * innerHeight / 2 / (half * .94 * Math.tan(55 * Math.PI / 360)) + 1) / OPEN[2]);
+  }
   function garageStep(dt) {
     const open = !garageEl.hidden;
     if (!GR.on) {   // entrar: parar el coche en el suelo y olvidar estados de movimiento
@@ -30,7 +44,8 @@ export function createGarageView({
       HFX.clear(); setSty(elLines, 'opacity', '0'); elFlash.style.transition = 'none'; elFlash.style.opacity = 0; S.boost = 0; S.trauma = 0;
       // de donde esté la cámara a la vista del taller, girando alrededor del coche por el lado corto
       const v = V(camera.position.x - S.x, camera.position.y - S.y - .6, camera.position.z - S.z), d = Math.max(3, v.length()), y0 = Math.atan2(v.x, v.z);
-      GR.op = { t: 0, y0, p0: Math.asin(clamp(v.y / d, -1, 1)), d0: d, dy: angDiff(S.yaw + OPEN[0], y0) }; INTRO.open();
+      far = fit();
+      GR.op = { t: 0, y0, p0: Math.asin(clamp(v.y / d, -1, 1)), d0: d / far, dy: angDiff(S.yaw + OPEN[0], y0) }; INTRO.open();
     }
     INTRO.step(dt); PORTAL.set(open); car.userData.floor = S.y;
     const thr = K.KeyW, brk = K.KeyS, hb = K.Space;   // en el taller las flechas eligen pieza: se prueba con WASD
@@ -69,8 +84,9 @@ export function createGarageView({
     }
     if (GR.drag || !open) GR.op = null;
     if (GR.op) { const o = GR.op, td = OPEN[2] * (camera.aspect < 1 ? 1.35 : 1); o.t += dt; const k = smooth(Math.min(1, o.t / SWING)); GR.yaw = o.y0 + o.dy * k; GR.pitch = o.p0 + (OPEN[1] - o.p0) * k; GR.dist = o.d0 + (td - o.d0) * k; }
-    const c = V(S.x, S.y + GR.lift * .55 + .6, S.z), d = GR.dist * Math.cos(GR.pitch);
-    const cp = c.clone().add(V(Math.sin(GR.yaw) * d, Math.sin(GR.pitch) * GR.dist, Math.cos(GR.yaw) * d));
+    const F = fit(); far += ((INTRO.on ? Math.max(far, F) : F) - far) * Math.min(1, dt * 6);   // mientras pasan coches a toda velocidad, solo se aleja
+    const c = V(S.x, S.y + GR.lift * .55 + .6, S.z), D = GR.dist * far, d = D * Math.cos(GR.pitch);
+    const cp = c.clone().add(V(Math.sin(GR.yaw) * d, Math.sin(GR.pitch) * D, Math.cos(GR.yaw) * d));
     const g = groundH(cp.x, cp.z, S.y + 1); cp.y = Math.max(cp.y, (g < S.y + 3 ? g : S.y) + .5);   // una azotea no es suelo: la cámara se queda a su altura, dentro del edificio si hace falta
     if (GR.op) { camera.position.copy(cp); if (GR.op.t >= SWING) GR.op = null; } else camera.position.lerp(cp, Math.min(1, dt * (open ? 8 : 3)));   // lo que tape no la mueve: se abre un portal (src/render/portal.js)
     camera.lookAt(c);

@@ -434,9 +434,9 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/race/circui
 
 ### 17.11 El taller en la ciudad ([src/car/garage-view.js](src/car/garage-view.js))
 
-1. **Se abre girando:** la cámara va en 0,8 s, por el lado corto, desde donde esté hasta los tres cuartos delanteros del coche, algo desde arriba. Arrastrar la suelta.
+1. **Se abre girando:** la cámara va en 0,8 s, por el lado corto, desde donde esté hasta los tres cuartos delanteros del coche, algo desde arriba. Arrastrar la suelta. **El coche cabe entero entre los dos paneles:** la distancia sale del hueco que dejan y del tamaño del coche montado (`fit`), así que en una ventana estrecha o con un autobús la cámara se aleja sola.
 2. **Nada tapa el coche** ([src/render/portal.js](src/render/portal.js)): la cámara no se aparta de los edificios. Si algo se interpone, se abre un hueco redondo con el borde de holograma y se ve el coche con lo que tiene detrás. Es solo dibujo: no rompe ni mueve nada, y solo cuesta mientras algo tapa.
-3. **La primera vez** ([src/car/garage-intro.js](src/car/garage-intro.js)) se enseñan las cuatro clases en unos 6 s, sin mandos: se enciende su botón y pasan sus coches por la plataforma. Vuelve tu coche y no se guarda nada de lo enseñado. Quien ya había entrado en el taller no la ve; `?taller` la fuerza.
+3. **La primera vez** ([src/car/garage-intro.js](src/car/garage-intro.js)) se enseñan las cuatro clases en unos 6 s, sin mandos: se enciende su botón, su marco se proyecta en holograma hasta rodear el coche ([src/car/holo-beam.js](src/car/holo-beam.js)) y pasan sus coches por la plataforma. Vuelve tu coche y no se guarda nada de lo enseñado. Quien ya había entrado en el taller no la ve; `?taller` la fuerza.
 4. **ALEATORIO es el botón grande** y DESHACER, un cuarto de la fila. Tras la primera vez, un holograma lo señala hasta que se usa.
 5. **Para quitar los mandos un momento** se añade una condición a `LOCK` ([src/input/keys.js](src/input/keys.js)): vale para teclado, mando y táctil.
 

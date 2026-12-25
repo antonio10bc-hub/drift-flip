@@ -827,7 +827,7 @@ body.gcall #qk .ho { display: block; position: absolute; left: 50%; bottom: calc
 /* la primera vez en el taller (src/car/garage-intro.js): cada clase se enciende en holograma y luego ALEATORIO se queda llamando */
 #gintro { position: fixed; inset: 0; z-index: 60; touch-action: none; cursor: default; }
 #gintro[hidden] { display: none; }
-#gintro > i { position: absolute; left: 0; top: -9px; height: 18px; transform-origin: 0 50%; background: linear-gradient(90deg, rgba(53, 216, 255, .85), rgba(53, 216, 255, .08)), repeating-linear-gradient(90deg, #fff 0 6px, transparent 6px 16px); clip-path: polygon(0 40%, 100% 0, 100% 100%, 0 60%); mix-blend-mode: screen; animation: giFlick .12s steps(2) infinite; }
+#gintro canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; filter: drop-shadow(0 0 5px rgba(53, 216, 255, .8)); }
 #gintro p { position: absolute; left: 50%; bottom: 11%; margin: 0; transform: translateX(-50%) skewX(-10deg); text-align: center; opacity: 0; white-space: nowrap; font: 400 13px/1.2 var(--font); color: #fff; }
 #gintro p.go { animation: giName 1.2s cubic-bezier(.2, 1.2, .4, 1) both; }
 #gintro b { display: block; padding: 6px 20px; font: 400 clamp(30px, 5vw, 64px)/1.05 var(--font); background: rgba(6, 22, 34, .82); border: 3px solid #35d8ff; box-shadow: 0 0 26px 2px rgba(53, 216, 255, .7), inset 0 0 22px rgba(53, 216, 255, .5); background-image: repeating-linear-gradient(0deg, rgba(53, 216, 255, .22) 0 2px, transparent 2px 5px); }
@@ -839,7 +839,6 @@ body.gintro #garage .cl button.hi::after, body.gcta:not(.gintro) #garage .ft [da
 body.gcta:not(.gintro) #garage .ft [data-r] { z-index: 2; border-color: #35d8ff; box-shadow: 0 0 0 2px var(--ink), 0 0 18px 3px #35d8ff; }
 body.gcta:not(.gintro) #garage .ft [data-r] > span:last-child { display: inline-block; animation: gcBeat 1.1s ease-in-out infinite; }
 body.gcta:not(.gintro) #garage .ho { display: block; position: absolute; left: 50%; bottom: calc(100% + 4px); --w: 190px; width: var(--w); height: calc(var(--w) * .82); margin-left: calc(var(--w) / -2); pointer-events: none; animation: gcIn .5s cubic-bezier(.2, 1.2, .4, 1) both; transform-origin: 50% 100%; }
-@keyframes giFlick { from { filter: brightness(1.2); } to { filter: brightness(.8); } }
 @keyframes giName { 0% { opacity: 0; scale: 1.5 .1; } 14% { opacity: 1; scale: 1; } 90% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1 .1; } }
 @media (prefers-reduced-motion: reduce) { #gintro *, body.gintro #garage .cl button::after, body.gcta #garage .ft [data-r], body.gcta #garage .ft [data-r] *, body.gcta #garage .ft [data-r]::after { animation: none !important; } #gintro p.go { opacity: 1; } }
 body.touch.gcall #tc .tw { border-color: #35d8ff; box-shadow: 0 0 16px 3px #35d8ff; animation: gcBeat 1.1s ease-in-out infinite; }
