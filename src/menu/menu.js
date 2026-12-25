@@ -5,6 +5,7 @@ import { albumSection } from './menu-album.js';
 import { retoSection } from './menu-reto.js';
 import { drawGhost } from '../rivals/reto.js';
 import { createShadows, createZoneCard, drawLetter } from './map-card.js';
+import { premiere, shake } from './map-reveal.js';
 import { icon, drawIcon } from '../hud/icons.js';
 import { RIVAL, CERO, emblemSvg, drawEmblem } from '../rivals/rivals-data.js';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -24,6 +25,8 @@ export function createMenu(D) {
   const MAP = (() => {
     const COLS = 7, ROWS = 19.6, TOP = 15.1, CS = 100, IN = .46;   // celdas del mapa jugable (alrededor se ve lo que quepa), píxeles por celda y frontera un poco hacia dentro (así dos zonas vecinas no se tapan la suya)
     let cv, wide = true, VW = ROWS, VH = COLS, px = 1, hot = null, borders = null, bn = 0;
+    let veil = null, late = null, shk = null;   // veil: barrios que se pintan aún tapados (para su estreno) · late: los que se están estrenando, que aún no enseñan nombre ni jefe · shk: el oculto que está dando la sacudida
+    const vis = z => D.nav.seen(z) && !veil?.has(z), shW = () => Math.max(130, 60 * px), dash = () => [Math.max(14, 7 * px), Math.max(11, 5.5 * px)], mid = z => { const m = cells()[z].mid; return P(m[0] * D.nav.cell, m[1] * D.nav.cell); };
     const SH = createShadows({ pic: z => D.nav.pic(z), ready: () => { if (cur === 'mapa' && !el.hidden && cv?.isConnected) draw(); } });
     const CARD = createZoneCard({ box, head: el.querySelector('header'), nav: D.nav, riv: D.riv, fmtT, touch: () => matchMedia('(pointer: coarse)').matches || document.body.classList.contains('touch'), letters: z => D.letters().filter(L => D.nav.own(Math.round(L.x / D.nav.cell), Math.round(L.z / D.nav.cell)) === z) });
     const side = z => { const [a, b] = P(cells()[z].mid[0] * D.nav.cell, cells()[z].mid[1] * D.nav.cell); return (a < cv.width / 2 ? 'der' : 'izq') + (b < cv.height / 2 ? ' aba' : ' arr'); };   // la ficha, en el rincón contrario al barrio
@@ -43,22 +46,22 @@ export function createMenu(D) {
       return borders;
     };
     function draw() {
-      const x = cv.getContext('2d'), C = D.nav.cell, { B, c } = D.photo(), k = CS / C, zs = D.nav.zones().filter(D.nav.seen), T = cells(), me = D.car(), here = D.nav.at(me.x, me.z);
+      const x = cv.getContext('2d'), C = D.nav.cell, { B, c } = D.photo(), k = CS / C, zs = D.nav.zones().filter(vis), T = cells(), me = D.car(), here = D.nav.at(me.x, me.z);
       fit();
       x.fillStyle = '#18181b'; x.fillRect(0, 0, cv.width, cv.height);
       const [ox, oy] = P(B.x0, B.z0);
       x.save(); if (wide) x.setTransform(0, -k / c.ppmX, k / c.ppmZ, 0, ox, oy); else x.setTransform(-k / c.ppmX, 0, 0, -k / c.ppmZ, ox, oy); x.drawImage(c, 0, 0); x.restore();
       x.fillStyle = 'rgba(17,17,17,.1)'; x.fillRect(0, 0, cv.width, cv.height);
-      const w0 = (wide ? ROWS : COLS) * CS, h0 = (wide ? COLS : ROWS) * CS, seen = L => D.nav.seen(D.nav.own(Math.round(L.x / C), Math.round(L.z / C)));
+      const w0 = (wide ? ROWS : COLS) * CS, h0 = (wide ? COLS : ROWS) * CS, seen = L => vis(D.nav.own(Math.round(L.x / C), Math.round(L.z / C)));
       if (zs.length < D.nav.zones().length) {   // barrios sin descubrir (src/city/barrios.js): tapados, con su cuadrícula apenas insinuada
         const p = document.createElement('canvas'), q = 20; p.width = p.height = q; const y = p.getContext('2d'); y.fillStyle = '#15151b'; y.fillRect(0, 0, q, q); y.strokeStyle = '#22222c'; y.lineWidth = 5; for (const o of [-q, 0, q]) { y.beginPath(); y.moveTo(o - 4, q + 4); y.lineTo(o + q + 4, -4); y.stroke(); } const fog = x.createPattern(p, 'repeat');
         x.save(); x.beginPath(); x.rect((cv.width - w0) / 2 - 10, (cv.height - h0) / 2 - 10, w0 + 20, h0 + 20); x.clip();
-        const dark = (i, j) => !D.nav.seen(D.nav.own(i, j)), E = [];
+        const dark = (i, j) => !vis(D.nav.own(i, j)), E = [];
         for (let j = -6; j <= 17; j++) for (let i = -5; i <= 5; i++) { if (!dark(i, j)) continue; const [a, b] = P((i - .5) * C, (j - .5) * C), [d, e] = P((i + .5) * C, (j + .5) * C); x.fillStyle = fog; x.fillRect(Math.min(a, d) - .5, Math.min(b, e) - .5, Math.abs(d - a) + 1, Math.abs(e - b) + 1); for (const [u, v, s] of [[1, 0, [.5, -.5, .5, .5]], [-1, 0, [-.5, -.5, -.5, .5]], [0, 1, [-.5, .5, .5, .5]], [0, -1, [-.5, -.5, .5, -.5]]]) if (!dark(i + u, j + v)) E.push([i + s[0], j + s[1], i + s[2], j + s[3]]); }
         x.strokeStyle = '#111'; x.lineWidth = 10; x.beginPath(); for (const [a, b, d, e] of E) { x.moveTo(...P(a * C, b * C)); x.lineTo(...P(d * C, e * C)); } x.stroke();
-        const hid = D.nav.zones().filter(z => !D.nav.seen(z)); x.strokeStyle = '#5c5c70'; x.lineWidth = Math.max(4, 1.8 * px); x.lineCap = 'butt'; x.setLineDash([Math.max(14, 7 * px), Math.max(11, 5.5 * px)]); x.beginPath();   // su frontera, a trazos
+        const hid = D.nav.zones().filter(z => !D.nav.seen(z)); x.strokeStyle = '#5c5c70'; x.lineWidth = Math.max(4, 1.8 * px); x.lineCap = 'butt'; x.setLineDash(dash()); x.beginPath();   // su frontera, a trazos
         for (const z of hid) for (const [a, b, d, e] of T[z].e) { x.moveTo(...P(a * C, b * C)); x.lineTo(...P(d * C, e * C)); } x.stroke(); x.restore();
-        for (const z of hid) SH.draw(x, z, ...P(T[z].mid[0] * C, T[z].mid[1] * C), Math.max(130, 60 * px));
+        for (const z of hid) if (z !== shk) SH.draw(x, z, ...mid(z), shW());
       }
       {   // lo de fuera del mapa jugable (descampado, campo, mar abierto) no interesa: un mismo fondo de tinta con trama para todo
         const w = (wide ? ROWS : COLS) * CS, h = (wide ? COLS : ROWS) * CS, m = 10, a = (cv.width - w) / 2 - m, b = (cv.height - h) / 2 - m, W = w + m * 2, H = h + m * 2, q = 16, t = document.createElement('canvas'); t.width = t.height = q;
@@ -80,15 +83,21 @@ export function createMenu(D) {
       for (const L of D.missing()) { if (!seen(L)) continue; const [a0, b0] = P(L.x, L.z), hw = (wide ? ROWS : COLS) * CS / 2 - 12, hh = (wide ? COLS : ROWS) * CS / 2 - 12, a = Math.max(cv.width / 2 - hw, Math.min(cv.width / 2 + hw, a0)), b = Math.max(cv.height / 2 - hh, Math.min(cv.height / 2 + hh, b0)); drawLetter(x, L.ch, L.css, a, b, Math.max(30, 13 * px)); }   // letras que faltan
       x.textAlign = 'center'; x.textBaseline = 'middle';
       const fs = Math.max(24, 9.5 * px), F = fs + "px 'Dela Gothic One', sans-serif", er = Math.max(27, 12 * px), W = D.riv(), inn = (v, m, q) => Math.max(q, Math.min(m - q, v)), put = [];
-      for (const z of zs) {   // nombre, en el centro de su territorio
+      for (const z of zs) if (!late?.has(z)) {   // nombre, en el centro de su territorio
         const [a, b] = P(T[z].mid[0] * C, T[z].mid[1] * C); x.font = F; const w = x.measureText(D.t(D.nav.name(z))).width + fs * .9, h = fs * 1.36, lx = inn(a, cv.width, w / 2 + 6);
         let y = b; for (let k = 0; k < 8 && put.some(q => Math.abs(q[0] - lx) < (q[2] + w) / 2 && Math.abs(q[1] - y) < h + 4); k++) y += h * .5; put.push([lx, y, w]);
         x.fillStyle = z === (CARD.pin || hot) || z === here ? '#ff1f3d' : 'rgba(17,17,17,.86)'; x.fillRect(lx - w / 2, y - h / 2, w, h); x.fillStyle = '#fff'; x.fillText(D.nav.name(z), lx, y + 1);
       }
-      for (const z of zs) {   // su rival, donde está ahora mismo (en tu rojo si lo has vencido)
+      for (const z of zs) if (!late?.has(z)) {   // su rival, donde está ahora mismo (en tu rojo si lo has vencido)
         const w = W.where(z); if (!seen({ x: w.x, z: w.z_ })) continue; const [a, b] = P(w.x, w.z_), y = b - er * 1.5; x.fillStyle = '#111'; x.beginPath(); x.moveTo(a, b + 4); x.lineTo(a - er * .62, y + er * .6); x.lineTo(a + er * .62, y + er * .6); x.closePath(); x.fill(); drawEmblem(x, RIVAL[z].id, a, y, er, zCol(z));
       }
       const rt = D.reto.mark(); if (rt) { const [a, b] = P(rt.x, rt.z), q = Math.max(62, 26 * px); drawGhost(x, inn(a, cv.width, q * .6), inn(b, cv.height, q * .6), q, rt.n, rt.done); }   // salida del reto del día
+    }
+    function open(snap, zs) {   // recién descubiertos: se destapan delante de ti, una sola vez
+      const C = D.nav.cell; D.bell();
+      premiere({ cv, snap, zs, SH, mid, color: zCol, w: shW(), dash: dash(), line: Math.max(5, 2.2 * px), end: () => { late = null; draw(); },
+        area: (x, z) => { for (const [i, j] of cells()[z].own) { const [a, b] = P((i - .5) * C, (j - .5) * C), [d, e] = P((i + .5) * C, (j + .5) * C); x.rect(Math.min(a, d) - 1, Math.min(b, e) - 1, Math.abs(d - a) + 2, Math.abs(e - b) + 2); } },
+        edge: (x, z) => { for (const [a, b, d, e] of cells()[z].e) { x.moveTo(...P(a * C, b * C)); x.lineTo(...P(d * C, e * C)); } } });
     }
     function arrow() {   // tu coche: late con una onda alrededor, para verlo de un vistazo. Va encima del lienzo: así se mueve sin volver a pintar el mapa
       const me = D.car(), [a, b] = P(me.x, me.z), s = 84 * Math.max(1, .42 * px) / px, m = document.createElement('div'), v = document.createElement('canvas'); v.width = v.height = 168;
@@ -99,21 +108,21 @@ export function createMenu(D) {
       const p = a - (VW - (wide ? ROWS : COLS)) / 2, q = b - (VH - (wide ? COLS : ROWS)) / 2, u = wide ? q : p, v = wide ? ROWS - p : q, i = Math.round(3.5 - u), j = Math.round(TOP - v);
       return D.nav.pieces().find(p => p.cell[0] === i && p.cell[1] === j)?.zone;
     };
-    let nope = 0; const locked = () => { const h = box.querySelector('.mh'); sfx('del'); if (!h) return; h.classList.remove('no'); void h.offsetWidth; h.classList.add('no'); clearTimeout(nope); nope = setTimeout(() => h.classList.remove('no'), 500); };   // sin descubrir: no se viaja
+    let nope = 0; const locked = () => { const h = box.querySelector('.mh'); sfx('del'); if (!h) return; h.classList.remove('no'); void h.offsetWidth; h.classList.add('no'); clearTimeout(nope); nope = setTimeout(() => h.classList.remove('no'), 800); };   // sin descubrir: no se viaja
     const hover = z => { if (z && !D.nav.seen(z)) z = null; if (z === hot) return; hot = z; if (cv) { draw(); cv.style.cursor = z ? 'pointer' : ''; CARD.hover(z, z && side(z)); } };
     const shut = () => { if (!CARD.close()) return false; sfx('click'); draw(); return true; };
     const travel = z => { CARD.close(); D.nav.go(z); };
-    const go = z => { if (!D.nav.seen(z)) { shut(); return locked(); } if (CARD.pick(z, side(z))) return travel(z); if (CARD.pin === z) { sfx('click'); draw(); } };   // viajar se confirma: el primer toque abre la ficha; el segundo, o VIAJAR, viaja
+    const go = z => { if (!D.nav.seen(z)) { shut(); locked(); if (shk) return; shk = z; draw(); return shake({ cv, SH, z, at: mid(z), w: shW(), end: () => { shk = null; draw(); } }); } if (CARD.pick(z, side(z))) return travel(z); if (CARD.pin === z) { sfx('click'); draw(); } };   // viajar se confirma: el primer toque abre la ficha; el segundo, o VIAJAR, viaja
     return {
       cells, id: 'mapa', name: 'MAPA', kana: '縄張り', icon: IC.mapa, when: () => !D.inRace(),
       render() {
-        hot = null; wide = innerWidth > innerHeight; CARD.close();
+        hot = shk = late = null; wide = innerWidth > innerHeight; CARD.close();
         box.innerHTML = '<canvas></canvas><div class="zs"></div>';   // encima, un botón invisible por territorio: para el mando, el teclado y los lectores de pantalla
-        cv = box.querySelector('canvas'); draw(); arrow();
+        cv = box.querySelector('canvas'); const fresh = D.nav.fresh(); if (fresh.length) { veil = new Set(fresh); draw(); const v = document.createElement('canvas'); v.width = cv.width; v.height = cv.height; v.getContext('2d').drawImage(cv, 0, 0); late = veil; veil = null; draw(); open(v, fresh); } else draw(); arrow();
         const C = D.nav.cell, at = (X, Z) => { const [a, b] = P(X, Z); return `left:${(a / cv.width * 100).toFixed(1)}%;top:${(b / cv.height * 100).toFixed(1)}%`; }, T = cells(), rt = D.reto.mark();
         box.querySelector('.zs').innerHTML = D.nav.zones().map(z => `<button data-z="${z}" aria-label="${D.nav.seen(z) ? D.nav.name(z) : 'BARRIO SIN DESCUBRIR'}" style="${at(T[z].mid[0] * C, T[z].mid[1] * C)}"></button>`).join('') + (rt ? `<button class="rt" data-s="reto" aria-label="RETO DEL DÍA" style="${at(rt.x, rt.z)}"></button>` : '');
         const nz = D.nav.zones().length; if (D.nav.count() < nz) box.insertAdjacentHTML('beforeend', `<p class="mh"><b>${D.nav.count()}/${nz}</b><span>ENTRA CONDUCIENDO EN UN BARRIO PARA DESBLOQUEARLO</span></p>`);
-        SH.load(D.nav.zones().filter(z => !D.nav.seen(z)));
+        SH.load([...fresh, ...D.nav.zones().filter(z => !D.nav.seen(z))]);
         if (CARD.teach && !document.body.classList.contains('mcta')) CARD.tip();   // nunca a la vez que la llamada de MUNDO
         document.fonts?.load("25px 'Dela Gothic One'").then(() => { if (cv.isConnected) draw(); }).catch(() => {});
         cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hover(zoneOf(e) || null); }); cv.addEventListener('pointerleave', () => hover(null));

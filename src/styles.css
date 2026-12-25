@@ -1083,7 +1083,10 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 #map .mh { position: absolute; left: 14px; bottom: 14px; display: flex; align-items: stretch; margin: 0; max-width: calc(100% - 28px); border: 3px solid var(--ink); font-size: 12px; line-height: 1.2; pointer-events: none; }
 #map .mh b { display: grid; place-items: center; padding: 6px 10px; background: var(--red); color: #fff; font-weight: 400; font-size: 16px; }
 #map .mh span { padding: 8px 12px; background: #fff; color: var(--ink); }
-#map .mh.no { animation: nope .35s; }
+#map .mh.no { animation: nope .35s; } #map .mh.no span { animation: mhNo .25s steps(1) 3; }
+@keyframes mhNo { 50% { background: var(--red); color: #fff; } }
+#map .s-mapa :is(.es, .mshk) { pointer-events: none; } #map .s-mapa .mshk { animation: shNo .42s ease-out; }
+@keyframes shNo { 15% { translate: -9px 0; } 35% { translate: 8px 0; } 55% { translate: -6px 0; } 75% { translate: 4px 0; } }
 #map .zs .rt { width: 44px; height: 44px; }
 /* ficha de un barrio (src/menu/map-card.js): al pasar por encima, y con sus botones al elegirlo */
 #map .zc { position: absolute; z-index: 4; width: 316px; max-width: calc(100% - 28px); background: var(--paper); border: 4px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); pointer-events: none; }
@@ -1097,7 +1100,7 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 #map .zc em { font-style: normal; font-size: 10px; color: var(--grey); white-space: nowrap; } #map .zc em.ok { color: var(--red); }
 #map .zc .l { display: flex; flex-wrap: wrap; gap: 4px; }
 #map .zc .l i { font-style: normal; width: 24px; height: 24px; display: grid; place-items: center; font-size: 14px; border: 2px dashed var(--grey); color: var(--grey); } #map .zc .l .ok { border: 2px solid var(--ink); background: var(--l); color: #fff; }
-#map .zc .q { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; padding: 2px 14px 16px; }
+#map .zc .q { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; padding: 2px 14px 16px; } #map .zc .q.du { grid-template-columns: 1fr; }
 #map .me { position: absolute; z-index: 2; translate: -50% -50%; pointer-events: none; }
 /* tu flecha: retícula fina que gira despacio, una onda corta y brillo de holograma */
 #map .s-mapa .me canvas { animation: meGlow 2.4s ease-in-out infinite; }
@@ -1114,7 +1117,7 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 @keyframes vtIn { 0% { opacity: 0; scale: .4 1; } 40% { opacity: 1; } 55% { opacity: .3; } }
 @keyframes vtGlow { from { box-shadow: 0 0 4px #35d8ff; } to { box-shadow: 0 0 30px 4px #35d8ff; } }
 @keyframes vtScan { 0% { translate: -110% 0; } 60%, 100% { translate: 320% 0; } }
-@media (prefers-reduced-motion: reduce) { #map .vt, #map .vt::after, #map .s-mapa .me canvas, #map .me i { animation: none; } #map .me i + i, #map .vt::after { display: none; } }
+@media (prefers-reduced-motion: reduce) { #map .vt, #map .vt::after, #map .s-mapa .me canvas, #map .me i, #map .s-mapa .mshk, #map .mh.no span { animation: none; } #map .me i + i, #map .vt::after { display: none; } }
 @media (max-aspect-ratio: 1 / 1) { #map .vt { top: calc(100% - 4px); translate: -50% 0; font-size: min(33px, 6cqi); } }   /* en vertical cuelga de la cabecera: centrado taparía cerrar */
 @media (max-aspect-ratio: 1 / 1) { #map .zc.izq, #map .zc.der { left: 14px; right: 18px; width: auto; } #map .zc.aba { top: auto; bottom: 18px; } }
 /* medallas */

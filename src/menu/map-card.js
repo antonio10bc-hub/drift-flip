@@ -11,11 +11,13 @@ export function createShadows({ pic, ready }) {
   return {
     load(zs) {
       const my = ++job, L = zs.filter(z => !got.has(z)); if (!L.length) return;
-      const next = async () => { if (my !== job) return; const z = L.shift(); if (!z) return ready(); const u = pic(z); if (u) { const im = new Image(); im.src = u; try { await im.decode(); got.set(z, [flat(im, '#6a6a7e'), flat(im, '#08080c')]); } catch {} } requestAnimationFrame(next); };
+      const next = async () => { if (my !== job) return; const z = L.shift(); if (!z) return ready(); const u = pic(z); if (u) { const im = new Image(); im.src = u; try { await im.decode(); got.set(z, [flat(im, '#6a6a7e'), flat(im, '#08080c'), im]); } catch {} } requestAnimationFrame(next); };
       requestAnimationFrame(next);
     },
-    draw(x, z, a, b, w) {   // silueta con el interrogante encima; mientras no está, solo el interrogante
-      const p = got.get(z); if (p) { const h = w * p[0].height / p[0].width, e = w * .016; for (const [u, v] of [[-e, 0], [e, 0], [0, -e], [0, e]]) x.drawImage(p[0], a - w / 2 + u, b - h / 2 + v, w, h); x.drawImage(p[1], a - w / 2, b - h / 2, w, h); }
+    has: z => got.has(z),
+    draw(x, z, a, b, w, c = 0) {   // silueta con el interrogante encima; mientras no está, solo el interrogante. c: 0 a contraluz · 1 a todo color
+      const p = got.get(z); if (p) { const h = w * p[0].height / p[0].width, e = w * .016; for (const [u, v] of [[-e, 0], [e, 0], [0, -e], [0, e]]) x.drawImage(p[0], a - w / 2 + u, b - h / 2 + v, w, h); x.drawImage(p[1], a - w / 2, b - h / 2, w, h); if (c) { const g = x.globalAlpha; x.globalAlpha = g * c; x.drawImage(p[2], a - w / 2, b - h / 2, w, h); x.globalAlpha = g; } }
+      if (c > .5) return;
       x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = w * (p ? .24 : .36) + 'px ' + F; x.fillStyle = p ? '#8a8a9e' : '#4a4a58'; x.fillText('?', a, b);
     },
   };
@@ -31,11 +33,11 @@ export function createZoneCard(D) {   // head: la cabecera del menú, donde va e
   let used = get() === 'hecho' && !/[?&]viajar/.test(location.search);
   const off = () => { el?.remove(); el = null; };
   function show(z, side, ask) {   // side: clases del rincón, para no tapar el barrio
-    off(); const r = RIVAL[z], won = D.riv().beaten(z), L = D.letters(z), pic = D.nav.pic(z);
+    off(); const r = RIVAL[z], won = D.riv().beaten(z), duel = r && !won, L = D.letters(z), pic = D.nav.pic(z);
     el = document.createElement('div'); el.className = 'zc ' + side + (ask ? ' ask' : ''); el.style.setProperty('--c', D.nav.color(z));
     el.innerHTML = `<h3>${D.nav.name(z)}</h3><div class="b">${pic ? '<img alt="">' : ''}<dl>` + (r ? `<div><dt>JEFE</dt><dd><span>${r.name}</span> <em class="${won ? 'ok' : ''}">${won ? 'VENCIDO' : 'SIN VENCER'}</em></dd></div>` : '')
       + `<div><dt>RÉCORD</dt><dd>${D.fmtT(D.nav.rec(z))}</dd></div>` + (L.length ? `<div><dt>LETRAS</dt><dd class="l">${L.map(l => `<i class="${l.got ? 'ok' : ''}" style="--l:${l.css}">${l.ch}</i>`).join('')}</dd></div>` : '') + '</dl></div>'
-      + (ask ? '<div class="q"><button class="mnk red" data-viaja="1">VIAJAR</button><button class="mnk" data-queda="1">CANCELAR</button></div>' : '');
+      + (ask ? `<div class="q${duel ? ' du' : ''}"><button class="mnk red" data-viaja="1">${duel ? 'VIAJAR Y RETAR A ' + r.name : 'VIAJAR'}</button><button class="mnk" data-queda="1">CANCELAR</button></div>` : '');
     if (pic) el.querySelector('img').src = pic; D.box.append(el);
   }
   return {

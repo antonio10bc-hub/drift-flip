@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { wallGeo } from '../rivals/course-fx.js';
 
-const KEY = 'driftflip.barrios', T = 4.4, LEAD = 1.7, TAIL = 1.9, H = 70, BAND = 50, STAY = .4, CALM = 1.3;   // T: lo que dura · LEAD: lo que tarda el frente en cubrir el barrio · TAIL: cuándo empieza a volver a su sitio, también desde el coche · STAY: hay que estar dentro, no rozarlo · CALM: respiro al empezar a conducir
+const FRESH = 'driftflip.estreno', KEY = 'driftflip.barrios', T = 4.4, LEAD = 1.7, TAIL = 1.9, H = 70, BAND = 50, STAY = .4, CALM = 1.3;   // T: lo que dura · LEAD: lo que tarda el frente en cubrir el barrio · TAIL: cuándo empieza a volver a su sitio, también desde el coche · STAY: hay que estar dentro, no rozarlo · CALM: respiro al empezar a conducir
 const flat = matchMedia('(prefers-reduced-motion: reduce)');
 
 // D: { zones(), own(i, j): zona de una casilla, cells(z): casillas con pieza, known(z): ya se jugó antes ahí, color, name, boss(z): { name, cfg } de su jefe, snap(cfg): su coche en una imagen, cell, group, post, el, sfx }
@@ -13,6 +13,8 @@ export function createBarrios(D) {
   const first = !Array.isArray(L), got = new Set(first ? D.zones().filter(D.known) : L);   // quien ya jugaba conserva los barrios donde tiene récord o rival vencido
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...got])); } catch (e) {} };
   if (first && got.size) save();
+  // descubiertos que el mapa del TAB aún no ha estrenado (src/menu/map-reveal.js)
+  let fr = []; try { fr = JSON.parse(localStorage.getItem(FRESH)) || []; } catch (e) {} const saveFr = () => { try { localStorage.setItem(FRESH, JSON.stringify(fr)); } catch (e) {} };
 
   // casillas del barrio, en una textura diminuta que lee el sombreador
   const X0 = -5, Z0 = -7, W = 11, N = 26, mask = new Uint8Array(W * N), tex = new THREE.DataTexture(mask, W, N, THREE.RedFormat); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.unpackAlignment = 1; tex.needsUpdate = true;
@@ -38,7 +40,7 @@ export function createBarrios(D) {
     el.classList.add('on'); tm = setTimeout(() => { el.classList.add('out'); tm = setTimeout(() => { el.hidden = true; }, 420); }, 5600);
   }
   function reveal(z, x, y, zz) {
-    got.add(z); save(); const cells = new Set(D.cells(z).map(c => c.join())); mask.fill(0); let far = 0; for (const [a, b] of D.cells(z)) far = Math.max(far, Math.hypot(a * D.cell - x, b * D.cell - zz));
+    got.add(z); save(); if (!fr.includes(z)) { fr.push(z); saveFr(); } const cells = new Set(D.cells(z).map(c => c.join())); mask.fill(0); let far = 0; for (const [a, b] of D.cells(z)) far = Math.max(far, Math.hypot(a * D.cell - x, b * D.cell - zz));
     for (let j = 0; j < N; j++) for (let i = 0; i < W; i++) if (D.own(i + X0, j + Z0) === z) mask[j * W + i] = 255;
     tex.needsUpdate = true; banner(z); D.sfx('barrio');
     if (flat.matches) return;
@@ -47,7 +49,7 @@ export function createBarrios(D) {
   }
   const off = () => { fx = null; u.uZr.value = 0; wall.visible = false; };
   return {
-    has: z => got.has(z), pic, get count() { return got.size; }, get on() { return !!fx; }, get title() { return !D.el.hidden; }, reveal, all: () => { D.zones().forEach(z => got.add(z)); save(); },
+    has: z => got.has(z), pic, fresh: () => { const l = flat.matches ? [] : fr.filter(z => got.has(z)); if (fr.length) { fr = []; saveFr(); } return l; }, get count() { return got.size; }, get on() { return !!fx; }, get title() { return !D.el.hidden; }, reveal, all: () => { D.zones().forEach(z => got.add(z)); save(); },
     // z: barrio en el que conduces ahora, o null si no cuenta (menús, duelos, carreras, repetición…). true si acaba de descubrirse
     step(dt, z, S) {
       if (!z) { calm = stay = 0; cand = null; return false; }
