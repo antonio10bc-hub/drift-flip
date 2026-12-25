@@ -3265,7 +3265,7 @@ if (!/[?&]autotest/.test(location.search)) DFILM = createDuelFilm({ scene, camer
   grid: o => { const g = o.grid(); if (g) { placeAt(g); o.h = g.yaw; } const h = o.h; S.yaw = camYaw.v = h; S.vx = S.vz = S.w = S.trauma = S.camOcc = 0; MSLOW.t = 0; camPos.set(S.x - Math.sin(h) * 7, S.y + 3.2, S.z - Math.cos(h) * 7); camLook.set(S.x + Math.sin(h) * 3, S.y + 1.1, S.z + Math.cos(h) * 3); syncPrevPose(); },   // los dos en la salida, mirando al recorrido, y él un poco por detrás (line, en src/rivals.js)
   go: h => { S.vx = Math.sin(h) * 15; S.vz = Math.cos(h) * 15; } });
 const filmKit = { film: o => { if (DFILM) return DFILM.start(o); const g = o.grid?.(); if (g) placeAt(g); }, unfilm: () => DFILM?.stop(), name: z => ZNAME[z] };
-RIV = createRivals({ ...filmKit, hush: () => BARRIOS.title || EX.word.on, fx: COURSEFX, group: cityWorld, makeCar, part, pieces: () => PIECES, boxes, groundH, gravity: G, railAt, ring: RING, spawn, V, angDiff, sfx: (...a) => AU.sfx(...a), pop, traffic: TRAFFIC, healRails: () => { railRestoreAll(); casasUp(); }, casa: casaRival, meter: METER, stats: STATS,
+RIV = createRivals({ ...filmKit, hush: () => BARRIOS.title || EX.word.on, fx: COURSEFX, group: cityWorld, makeCar, part, pieces: () => PIECES, boxes, rails, groundH, gravity: G, railAt, ring: RING, spawn, V, angDiff, sfx: (...a) => AU.sfx(...a), pop, traffic: TRAFFIC, healRails: () => { railRestoreAll(); casasUp(); }, casa: casaRival, meter: METER, stats: STATS,
   slow: (x, y, z, soft) => { if (soft) MSLOW.t = Math.max(MSLOW.t, .35); else bigHit(x, y, z, 1); }, score: n => { score += n; }, color: z => ZCOL[z] || '#fff', inside: (x, z) => pieceAt(x, z)?.zone,
   el: { hud: $('duel'), card: $('riv') }, changed: () => {},
   guide: guideTo });

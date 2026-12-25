@@ -272,16 +272,20 @@ export function createRivals(D) {
   const seekOf = S => { zone = D.inside(S.x, S.z) || zone; const r = byZone[zone]; return r && !beaten(r.z) && Math.hypot(r.x - S.x, r.z_ - S.z) < 700 ? r : null; };
   // ir a retarle: tú en el pórtico de su circuito (e) y él parado a la vista, a unos 35 m por delante. avoid: el fantasma del reto, que no quede en medio
   function meet(z, e, avoid) {
-    const r = byZone[z], T = r.T; let b = 0, bs = 1e9;
+    const r = byZone[z], T = r.T, cs = [];
     for (let i = 0; i < T.P.length; i++) {
-      if (!T.flat(i) || (!T.closed && T.s[i] > T.hold)) continue; const dx = T.P[i][0] - e.x, dz = T.P[i][2] - e.z, d = Math.hypot(dx, dz); if (d < 18) continue;
-      const c = Math.abs(d - 35) + 45 * Math.abs(D.angDiff(Math.atan2(dx, dz), e.yaw)) + (avoid && Math.hypot(T.P[i][0] - avoid.x, T.P[i][2] - avoid.z) < 12 ? 80 : 0); if (c < bs) { bs = c; b = i; }
+      if (!T.flat(i) || (!T.closed && T.s[i] > T.hold)) continue; const dx = T.P[i][0] - e.x, dz = T.P[i][2] - e.z, d = Math.hypot(dx, dz); if (d < 18) { cs.push([1e3 + d, i]); continue; }   // pegado al pórtico: solo si a ti se te pone en otro lado
+      const c = Math.abs(d - 35) + 45 * Math.abs(D.angDiff(Math.atan2(dx, dz), e.yaw)) + (avoid && Math.hypot(T.P[i][0] - avoid.x, T.P[i][2] - avoid.z) < 12 ? 80 : 0); cs.push([c, i]);
     }
-    if (hunt?.r === r) giveUp(); Object.assign(r, { s: T.s[b], v: 0, off: 0, offV: 0, wait: 1, cd: 0, prev: null, tr: null, show: false, pitch: 0, roll: 0, mode: 'ronda' }); place(r); r.yaw = r.h; zone = z;
-    if (bs < 75) return e;   // si no cabe delante del pórtico: tú a 24 m de él, en terreno despejado (y con sitio detrás para la cámara), mirándole y sin pegarte al límite de la ciudad (272)
+    if (!cs.length) cs.push([1e9, 0]); cs.sort((p, q) => p[0] - q[0]);
+    const stand = b => { Object.assign(r, { s: T.s[b], v: 0, off: 0, offV: 0, wait: 1, cd: 0, prev: null, tr: null, show: false, pitch: 0, roll: 0, mode: 'ronda' }); place(r); r.yaw = r.h; };
+    if (hunt?.r === r) giveUp(); zone = z; const [c0, b0] = cs[0]; stand(b0);
+    const near = Math.hypot(r.x - e.x, r.z_ - e.z) < 60; if (c0 < 75 && near) return e;   // si no cabe delante del pórtico, o queda tan lejos que no se le ve: el primer sitio del recorrido que valga, tú a 24 m de él, en terreno despejado (y con sitio detrás para la cámara), mirándole y sin pegarte al límite de la ciudad (272)
     const open = (x, z1) => { for (let k = 0; k <= 1.45; k += .05) { const X = r.x + (x - r.x) * k, Z = r.z_ + (z1 - r.z_) * k; if (Math.abs(D.groundH(X, Z, r.y + 40) - r.y) > .4 || k <= 1 && D.inside(X, Z) !== z) return false; } return true; };
-    for (const R of [24, 18, 13]) for (let k = 0; k < 24; k++) { const a = r.h + Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12, x = r.x + Math.sin(a) * R, zz = r.z_ + Math.cos(a) * R; if (Math.abs(x) < 262 && open(x, zz)) return { x, y: r.y + .3, z: zz, yaw: a + Math.PI }; }
-    return { ...e, yaw: Math.atan2(r.x - e.x, r.z_ - e.z) };
+    const bars = []; if (!near) for (const q of D.rails) for (let k = 0; k <= q.len; k += 2) { const p = D.railAt(q, k); if (Math.hypot(p.x - e.x, p.z - e.z) < 160) bars.push(p); }
+    const hooks = (x, z1) => bars.some(p => { const dx = x - r.x, dz = z1 - r.z_, u = clamp(((p.x - r.x) * dx + (p.z - r.z_) * dz) / (dx * dx + dz * dz), HIT / Math.hypot(dx, dz), 1); return Math.abs(p.h - r.y) < 3 && Math.hypot(r.x + dx * u - p.x, r.z_ + dz * u - p.z) < 3; });   // una barra en medio te engancha y pasas por encima de él: ninguna a menos de 3 m de tu camino hasta tocarle
+    for (const [c, i] of cs) { if (near && c0 < 1e3 && c >= 1e3) break; stand(i); for (const R of [24, 18, 13]) for (let k = 0; k < 24; k++) { const a = r.h + Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12, x = r.x + Math.sin(a) * R, zz = r.z_ + Math.cos(a) * R; if (Math.abs(x) < 262 && open(x, zz) && !hooks(x, zz)) return { x, y: r.y + .3, z: zz, yaw: a + Math.PI }; } }
+    stand(b0); return { ...e, yaw: Math.atan2(r.x - e.x, r.z_ - e.z) };
   }
   function touch(r, S) {
     const dx = r.x - S.x, dz = r.z_ - S.z, d = Math.hypot(dx, dz); if (d > HIT || Math.abs(r.y - S.y) > 1.700 || S.grind || S.wall || S.mag || r === hunt?.r) return;
