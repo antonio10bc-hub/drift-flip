@@ -953,8 +953,8 @@ function trailSeg(k, p, rec) {   // tramo de huella especial de la rueda k, con 
 const DEB = createDebris({ scene, BOX, grad, HULL, groundH: (x, z, y) => groundH(x, z, y), onFx: e => FXL.push(e), isReplay: isRP, getSimT: () => simT });
 const clearParts = () => { clearP0(); DEB.clear(); };
 let MEGA = null;   // se crea cuando ya existen los modos (necesita el lote estático del mapa activo)
-const MEGA_ON = { v: !/[?&]autotest/.test(location.search) };   // siempre encendido al entrar; X lo apaga hasta recargar (la prueba de recorridos mide el mapa con las paredes enteras)
-const megaOn = () => MEGA_ON.v && !RACE.on;
+const MEGA_ON = !/[?&]autotest/.test(location.search);   // siempre encendida, sin tecla que la apague (la prueba de recorridos mide el mapa con las paredes enteras)
+const megaOn = () => MEGA_ON && !RACE.on;
 let blkB = null, blkO = null;   // caja (o barra / rampa) que ha bloqueado el último blocked()
 
 // ---------- entrada ----------
@@ -2846,11 +2846,6 @@ const MENU = createMenu({
 // ---------- bucle ----------
 let last = performance.now(), running = false;
 const start = $('start');
-function toggleMega() {   // X: apaga o enciende la DESTRUCCIÓN MASIVA (al recargar vuelve encendida)
-  if (RACE.on) { pop('EN CARRERA NO HAY DESTRUCCIÓN MASIVA', '#fff'); return; }
-  MEGA_ON.v = !MEGA_ON.v; METER.track('destruction_toggled', { encendida: MEGA_ON.v });
-  pop(MEGA_ON.v ? '¡DESTRUCCIÓN MASIVA!' : 'DESTRUCCIÓN MASIVA · NO', MEGA_ON.v ? '#ff1f3d' : '#fff'); AU.sfx('ui', 'click');
-}
 $('qk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: b.dataset.key, key: b.dataset.key.slice(3).toLowerCase() })); });   // accesos rápidos: hacen lo mismo que su tecla
 // ---------- menú de ajustes ----------
 // vista previa del estilo: el fotograma que acaba de pintar el juego (detrás del menú), recortado a 16:9
@@ -2895,7 +2890,6 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM' && !e.repeat) { AU.init(); const muted = AU.toggle(); try { localStorage.setItem('driftflip.sonido', muted ? '0' : '1'); } catch (er) {} sndLabel(); if (!muted && running) engineStart(); }
   if (e.code === 'F9' && RACE.on && running) { e.preventDefault(); if (AUTO.on) AUTO.stop(); else AUTO.start(); pop(AUTO.on ? 'PILOTO AUTOMÁTICO' : 'PILOTO MANUAL', '#fff'); return; }
   if (e.code === 'KeyK') toggleLines();
-  if (e.code === 'KeyX' && !e.repeat && running && !isRP() && e.target.tagName !== 'INPUT' && garageEl.hidden && !GR.on && mapEl.hidden) toggleMega();
   if ((e.code === 'KeyL' || (e.code === 'Escape' && isRP())) && running && !PHOTO?.fly && !PHOTO?.ph && garageEl.hidden && !GR.on) REPLAY.toggleReplay();
   if (!running && !SEL.on && !start.hidden && (e.code === 'KeyW' || e.code === 'Space')) start.click();
   if (e.code === 'KeyZ' && running && !PHOTO?.ph && !PHOTO?.fly && !isRP() && garageEl.hidden && !GR.on && mapEl.hidden) { if (RACE.on) openSel(true); else MENU.toggle(true, 'mapa'); }   // el mapa de la ciudad; en carrera, el globo, que es donde se eligen los circuitos
