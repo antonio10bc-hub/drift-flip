@@ -15,6 +15,7 @@ import { TAU, clamp, rnd } from '../core/math.js';
 import { CELL, IN, K0, JIT, districtOf, CIRCUITS, LANES } from './city-grid.js';
 import { pick, INK, rngOf, shade } from './city-util.js';
 import { ringPath, pathAt } from './traffic.js';
+import { coche as modeloCoche, enLote, formaDe } from './modelos.js';
 
 // seedAt(clave): cada pieza, enlace y tramo de calle arranca su propio azar fijo, así tocar una zona no mueve nada de las demás
 export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, arcPts, ring, railNear, seedAt = () => {} }) {
@@ -906,12 +907,8 @@ export function buildCity({ world, scene, boxes, surfs, rails, grad, railPath, a
       ramp(0, -9, 0, 5, 5, 1.6);
       const cc = pick(CONT);
       shadow(2.7, 5.1, 0, 3);
-      solid(2.1, 1.4, 4.4, cc, 0, 3);
-      decoR(1.9, .55, 2.2, 0x283e5e, 0, 1.65, 2.6, 0, false);
-      decoR(1.5, .12, 2.0, shade(cc, 1.12), 0, 1.96, 2.6, 0, false);
-      for (const sx of [-1.02, 1.02]) for (const sz of [-1.35, 1.35]) decoR(.28, .65, .65, 0x1a1a24, sx, .35, 3 + sz, 0, false);
-      decoR(1.6, .22, .12, 0xfff0b8, 0, .85, 5.24, 0, false, true);
-      decoR(1.6, .22, .12, 0xd83a4a, 0, .85, .76, 0, false, true);
+      const [X, Z] = W(0, 3); boxes.push({ x: X, z: Z, hw: (T.odd ? 4.4 : 2.1) * K / 2, hd: (T.odd ? 2.1 : 4.4) * K / 2, h: 1.4, floor: false });
+      modeloCoche(enLote((...a) => B.box(...a), X, Z, T.rho), cc, { forma: formaDe(X, Z) });
     } },
   };
   const PAIRS = [[-2.25, 2.25], [4, 8.5], [-8.5, -4], [7, 11.5], [-11.5, -7]];   // desplazamientos laterales de las dos barras paralelas

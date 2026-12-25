@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { AIR_DZ } from '../city/city-grid.js';
 import { bodyKit } from './air-convoys.js';
 import { seedAt } from '../core/seed.js';
+import { aEscala, avion, camion, coche, enGrupo, enLote, formaDe } from '../city/modelos.js';
 
 const YEL = 0xf2c230, WHITE = 0xf0f2f4, INK = 0x0f0f1b, RED = 0xd83a4a, BLUE = 0x3a8ae8, GREEN = 0x5ad06a, ORANGE = 0xff8a30, GLASS = 0x2a3a5a, STEEL = 0x6a7480, ROAD = 0x3c3e46;
 const ROADZ = 1058, R2 = 1108, RW = 26, XL = 540, MAIN = 970;   // carretera, segunda pista (eje y ancho), medio largo y eje de la pista principal
@@ -28,8 +29,7 @@ export function buildAround({ B }) {
   for (let x = -XL; x <= XL; x += 24) for (const z of [R2 - RW / 2 - 1, R2 + RW / 2 + 1]) b(.6, .6, .6, WHITE, x, .3, z, false, true);
   // terminales satélite: cuerpo de cristal, cubierta en dos alas y aviones aparcados de morro
   const jet = (x, z, c, k = 1) => {   // avión parado, morro hacia -z
-    b(4.4 * k, 4.4 * k, 26 * k, WHITE, x, 4 * k, z, true); b(3.4 * k, 3.2 * k, 3 * k, WHITE, x, 3.7 * k, z - 14.3 * k, true); b(4.5 * k, .6 * k, 24 * k, c, x, 3.2 * k, z); b(4.5 * k, .5 * k, 20 * k, GLASS, x, 4.8 * k, z);
-    b(28 * k, .5 * k, 5 * k, WHITE, x, 3 * k, z + 1, true); b(.7 * k, 6 * k, 4 * k, c, x, 8.6 * k, z + 11 * k, true); b(10 * k, .4 * k, 3 * k, WHITE, x, 5.4 * k, z + 11 * k); for (const s of [-1, 1]) b(2 * k, 2 * k, 4 * k, 0xc8ccd4, x + s * 7 * k, 1.9 * k, z - .5 * k, true);
+    avion(aEscala(enLote((w, h, d, c, X, y, Z, ry, hull, glow) => b(w, h, d, c, X, y, Z, hull, glow), x, z, Math.PI), k), { w: 4.4, h: 4.4, y: 1.8, zA: -13, zB: 13, nl: 4.4, c, ala: { sw: 4, d: 7, dd: 1.6, z: 1.5, dz: 1.9, y: 3 }, est: { w: 10, z: -11.4, y: 5.4, d: 3 }, cola: 'simple', dh: 6, dd: 4.4, mot: [[6.6, 1.7, 3, 2, 4]], tren: [11, 1.8, -1], simple: true });
   };
   for (const { x, c } of T2) {
     b(200, .04, 50, 0x9ea2a8, x, .05, 1147); b(170, 11, 20, 0x7ab4cc, x, 5.5, TZ, true); b(178, 1.6, 26, WHITE, x, 12, TZ, true); b(178.2, .5, 26.2, c, x, 11.2, TZ);
@@ -43,7 +43,7 @@ export function buildAround({ B }) {
   const CAR = [RED, BLUE, WHITE, YEL, 0x2a2a36, 0x8a92a0, 0x2ea88a];
   for (const [px, pz] of PARK) {
     b(74, .04, 42, 0x52555e, px, .05, pz);
-    for (let r = 0; r < 4; r++) for (let k = 0; k < 12; k++) { const x = px - 33 + k * 6, z = pz - 15 + r * 10; b(.25, .03, 5, WHITE, x - 3, .09, z); if (R() < .22) continue; const c = CAR[R() * 7 | 0]; b(2.1, 1, 4.4, c, x, .85, z); b(1.8, .7, 2.2, GLASS, x, 1.6, z + .2); }
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 12; k++) { const x = px - 33 + k * 6, z = pz - 15 + r * 10; b(.25, .03, 5, WHITE, x - 3, .09, z); if (R() < .22) continue; const c = CAR[R() * 7 | 0]; coche(enLote((w, h, d, c, X, y, Z, ry, hull, glow) => b(w, h, d, c, X, y, Z, hull, glow), x, z, (r + k) % 3 ? 0 : Math.PI), c, { forma: formaDe(x, z), simple: true }); }
     for (const e of [-18, 18]) { b(.5, 9, .5, STEEL, px + e, 4.5, pz); b(5, .3, .8, 0xfff2c0, px + e, 9, pz, false, true); }
   }
   // radar, bomberos, depósitos de combustible y cúpula meteorológica
@@ -84,13 +84,13 @@ export function makeAround(H) {
   // radar que gira
   const rad = copies(1, g => { P(g, 1, 3, 1, STEEL, 0, 22.5, 0, false); P(g, 14, 4.6, .8, WHITE, 0, 25.6, .6, false); P(g, 14, .5, 1, RED, 0, 28, .6, false); P(g, 2, 1.4, 2.6, STEEL, 0, 25, -1, false); P(g, .8, .8, .8, 0xff3040, 0, 28.8, .6, false, glow(0xff3040)); });
   // tráfico de la carretera de acceso
-  const NC = 14, cars = copies(NC, g => { P(g, 2.4, 1.2, 5, WHITE, 0, .95, 0, false); P(g, 2.1, .8, 2.6, GLASS, 0, 1.9, -.2, false); P(g, 1.9, .3, .15, 0xfff2c0, 0, .95, 2.55, false, glow(0xfff2c0)); P(g, 1.9, .3, .15, 0xff3040, 0, .95, -2.55, false, glow(0xff3040)); });
-  const lorry = copies(4, g => { P(g, 2.8, 3, 9, ORANGE, 0, 2.2, -1.2, false); P(g, 2.6, 2.4, 2.4, WHITE, 0, 1.7, 5, false); P(g, 2.2, .3, .15, 0xfff2c0, 0, 1, 6.25, false, glow(0xfff2c0)); });
+  const NC = 14, cars = copies(NC, g => coche(aEscala(enGrupo(g, part, glow), 1.14), WHITE, { forma: 'suv', simple: true }));
+  const lorry = copies(4, g => camion(enGrupo(g, part, glow), ORANGE, { w: 2.8, h: 3.7 }));
   // vuelos de la segunda pista: 0-26 s aterriza uno, 28-52 s despega otro; siempre de oeste a este
   const LOOP = 56, plane = c => g => {
-    P(g, 5, 5, 34, WHITE, 0, 0, 0); P(g, 3.8, 3.6, 3.6, WHITE, 0, -.3, 18.6); P(g, 5.1, .8, 32, c, 0, -1, 0, false); P(g, 5.1, .6, 28, GLASS, 0, .9, 0, false); P(g, 36, .6, 6, WHITE, 0, -1.2, -1); P(g, .8, 7.5, 5, c, 0, 5.6, -14.5); P(g, 13, .5, 3.6, WHITE, 0, 1.4, -14.8);
-    for (const s of [-1, 1]) { P(g, 2.4, 2.4, 5, 0xc8ccd4, s * 9, -2.6, 1.5); P(g, .7, .5, .7, s > 0 ? 0xff3040 : 0x40ff80, s * 18, -.9, -1, false, glow(s > 0 ? 0xff3040 : 0x40ff80)); P(g, .8, 2.2, 1.6, INK, s * 2.4, -3.4, -2, false); }
-    P(g, 1.4, .9, .5, 0xfffbe0, 0, -1.8, 20.3, false, glow(0xfffbe0)); P(g, .6, 2.2, 1.2, INK, 0, -3.4, 13, false);
+    avion(enGrupo(g, part, glow), { w: 5, h: 5, y: -2.5, zA: -14, zB: 16.6, nl: 4.6, c, ala: { sw: 5.2, d: 8, dd: 2, z: 1, dz: 2.6, y: -1.2, e: .6, x0: 2.4 }, est: { w: 13, z: -14, y: 1.4, d: 3.6 }, cola: 'simple', dh: 7.5, dd: 5.4, mot: [[8, -2.8, 3, 2.5, 5]] });
+    for (const s of [-1, 1]) for (const e of [-.7, .7]) P(g, .9, 1.3, 1.3, INK, s * 2.2, -3.9, -2 + e, false); P(g, .6, 1.3, 1.3, INK, 0, -3.9, 13, false); for (const [x, z] of [[-2.2, -2], [2.2, -2], [0, 13]]) P(g, .3, 1.6, .3, STEEL, x, -3.1, z, false);
+    P(g, 1.4, .5, .4, 0xfffbe0, 0, -2.6, 14.2, false, glow(0xfffbe0));
   }, PL = copies(2, plane(BLUE));   // los dos comparten modelo: menos llamadas de dibujo
   const fly = { a: { x: 0, y: -90 }, d: { x: 0, y: -90 } }, GY = 4.6;
   const landing = t => { if (t > 26) return null; const T = 11, x0 = -1250, xt = -330; if (t < T) { const u = t / T; return { x: x0 + (xt - x0) * u, y: GY + 88 * (1 - u) ** 1.25, p: -.03 + .1 * u * u }; } const s = t - T, v = 83.6, d = v / 15 * .5; return { x: xt + v * s - d * s * s, y: GY, p: Math.max(0, .07 - s * .04) }; };

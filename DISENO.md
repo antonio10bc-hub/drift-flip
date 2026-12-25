@@ -443,6 +443,14 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/race/circui
 4. **ALEATORIO es el botón grande** y DESHACER, un cuarto de la fila. Tras la primera vez, un holograma lo señala hasta que se usa.
 5. **Para quitar los mandos un momento** se añade una condición a `LOCK` ([src/input/keys.js](src/input/keys.js)): vale para teclado, mando y táctil.
 
+### 17.12 Los vehículos del mundo ([src/city/modelos.js](src/city/modelos.js))
+
+1. **Ningún vehículo es un cubo con ruedas.** Coches, taxis, autobuses, camiones, aviones, helicópteros, trenes y barcos salen de `modelos.js`, y los comparten la ciudad, el aeropuerto y los circuitos. Uno nuevo se añade ahí y se coloca desde su zona, no se dibuja con cajas sueltas.
+2. **Lo que se reconoce de lejos va primero:** la silueta (capó, morro en escalones, proa en punta), los cristales y las ruedas. Después, faros, espejos, parachoques, puertas y matrículas.
+3. **El modelo solo dibuja.** No pone colisiones ni gasta azar: las cajas, suelos y barras son de quien lo coloca. Los techos y lomos por los que se rueda van lisos y a su altura de siempre.
+4. **Lo que sobresale lo hace 3 cm o más;** con menos, parpadea de lejos.
+5. **Los que solo se ven de lejos o a montones van con `simple`** (silueta, cristales y ruedas). El detalle entero es para los que se tienen al lado.
+
 ## 18. Circuitos: premiar el truco, no castigar el error
 
 Un circuito es una pista divertida: **todo lo que hay en el borde y en la recta es para hacer trucos y combos, y equivocarse casi no cuesta nada.** No hay puntos ni clasificaciones de trucos: el truco da **velocidad** y **acceso a atajos**.

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { AIR_DZ } from '../city/city-grid.js';
 import { bodyKit } from './air-convoys.js';
+import { avion, contenedor, enGrupo, enLote } from '../city/modelos.js';
 
 const YEL = 0xf2c230, WHITE = 0xf0f2f4, INK = 0x0f0f1b, RED = 0xd83a4a, BLUE = 0x3a8ae8, GREEN = 0x5ad06a, ORANGE = 0xff8a30, GLASS = 0x2a3a5a, STEEL = 0x6a7480, PI = Math.PI;
 const GREY = [0x8a8e96, 0x9a9ea6];
@@ -15,7 +16,7 @@ const SC = { x: -200, z: 785, top: 16, ring: 5.6 }, HOIST = { x: -186, z0: 892, 
 const up = (o, ...k) => ({ ...o, ...Object.fromEntries(k.map(q => [q, o[q] + AIR_DZ])) });
 
 export function buildYards(K) {
-  const { B, setT, solid, deco, paint, ramp, rail, belts, arrow, screen, drums, pallets } = K;
+  const { B, setT, solid, hit, deco, paint, ramp, rail, belts, arrow, screen, drums, pallets } = K;
   setT(0, 640, PI, 1);   // con este marco se escribe en coordenadas del mundo
   // ===================== HANGAR GIGANTE =====================
   const { x0, x1, z0, z1, top, y0, door } = HANGAR, slab = (a, b, c, d) => { solid(b - a, top - y0, d - c, 0xd8dce2, (a + b) / 2, (c + d) / 2, y0, true, true); };
@@ -83,7 +84,7 @@ export function buildYards(K) {
   for (const x of [-250, -234, -218, -170, -158]) deco(.4, .02, 46, YEL, x, .05, 872, 0, false); for (let k = 0; k < 10; k++) deco(9, .02, 1.2, k % 2 ? INK : GREEN, -200, .05, 858 + k * 1.2, 0, false);
   // patio de contenedores: subida, pasillo alto con barra en los dos cantos y pilas para wallride
   const CC = [RED, BLUE, GREEN, ORANGE, 0x8a3ab0, 0x2ea88a];
-  const stack = (x, z, n, k) => { for (let i = 0; i < n; i++) { solid(5, 2.6, 12, CC[(i * 2 + k) % 6], x, z, i * 2.6, true, true); for (let v = -4; v <= 4; v += 2) deco(5.08, 2.2, .3, 0x2a2a36, x, i * 2.6 + 1.3, z + v, 0, false); } };
+  const stack = (x, z, n, k) => { for (let i = 0; i < n; i++) { hit(5, 2.6, 12, x, z, i * 2.6, true); contenedor(enLote(deco, x, z), 5, 2.6, 12, CC[(i * 2 + k) % 6], 0, i * 2.6, 0); } };
   ramp(-242, 834, 0, 5, 14, 5.2, 0, GREY, false); stack(-242, 854.1, 2, 0); stack(-242, 866.2, 2, 3); for (const e of [-1, 1]) rail([[-242 + e * 2.2, 849, 5.8], [-242 + e * 2.2, 871.5, 5.8]]);
   stack(-226, 878, 3, 1); stack(-256, 880, 4, 2); stack(-150, 838, 3, 4); stack(-150, 852, 2, 5);
   for (const [x, z] of [[-164, 866], [-228, 846], [-166, 720], [-238, 716]]) pallets(x, z);
@@ -99,14 +100,14 @@ export function makeYardLife(H) {
   const setDoor = d => { for (const { b, id, i } of d.box) { const y = i ? LH + d.k * LH : d.k * HG.door; b.y0 = y > .3 ? y : 0; b.h = y + LH; leaf.set(id, b.x, b.z, 0, y); } };
   // avión colgado del puente grúa
   const crane = copies(1, g => {
-    const T = PLANE.y; P(g, 4.2, 4.2, 25, WHITE, 0, T - 2.1, -1); P(g, 3.4, 3.4, 2.4, WHITE, 0, T - 2.3, 12.6); P(g, 4.28, .6, 25, ORANGE, 0, T - 3, -1, false); P(g, 4.28, .45, 22, GLASS, 0, T - 1.5, -1, false); P(g, 2.6, .6, .3, GLASS, 0, T - 1.2, 13.4, false);
-    for (const s of [-1, 1]) { P(g, 6, .5, 5, WHITE, s * 5, T - 2.65, 0); P(g, 2, 2, 4, 0xd8dce4, s * 6, T - 4, 1.4); P(g, .6, 4.4, 3, ORANGE, s * 4.6, T + 1.2, -11.6); for (const z of [-7, 7]) P(g, .14, 17 - T, .14, INK, s * 2.3, (17 + T) / 2, z, false); }
-    P(g, 9, .4, 2.6, WHITE, 0, T - .7, -11.6); P(g, .22, .22, 22, YEL, 0, T + .5, 0, true); for (let z = -10; z <= 10; z += 5) P(g, .18, .5, .18, 0x4a4a56, 0, T + .25, z, false);
+    const T = PLANE.y; avion(enGrupo(g, part, glow), { y: T - 4.2, zA: -13.5, zB: 11.5, nl: 3.4, c: ORANGE, ala: { sw: 6, n: 1, d: 5, z: 0, y: T - 2.65, x0: 2 }, est: { w: 9, z: -11.6, y: T - .7, d: 2.6 }, dx: 4.6, dh: 4.4, dd: 3, mot: [[6, T - 4, 1.4, 2, 4]] });
+    for (const s of [-1, 1]) { for (const z of [-7, 7]) P(g, .14, 17 - T, .14, INK, s * 2.3, (17 + T) / 2, z, false); }
+    P(g, .22, .22, 22, YEL, 0, T + .5, 0, true); for (let z = -10; z <= 10; z += 5) P(g, .18, .5, .18, 0x4a4a56, 0, T + .25, z, false);
     for (const z of [-7, 7]) P(g, 23.6, 1.2, 1.4, YEL, 0, 17.4, z); P(g, 1, .6, 1, 0xffb020, 9, 18.3, 7, false, glow(0xffb020));
   });
   const plane = body({ decks: [[0, -14, 0, 4.2, 27.4, 0, PLANE.y], [2, 0, PI / 2, 5, 6, 0, PLANE.y - 2.4], [-2, 0, -PI / 2, 5, 6, 0, PLANE.y - 2.4]], bars: [[[[0, PLANE.y + .5, -11], [0, PLANE.y + .5, 11]], { label: '¡AVIÓN COLGADO!', comboName: 'AVIÓN COLGADO', comboPts: 300, steady: .7 }]], hit: [[0, -1, 4.2, 25, PLANE.y - .1, 4.1]] });
   // contenedor de la grúa y su carro con cables
-  const box = copies(1, g => { P(g, 4.8, 2.6, 12, 0x2ea88a, 0, LIFT.h - 1.3, 0); for (let z = -5; z <= 5; z += 2) P(g, 4.88, 2.2, .3, 0x1a6a58, 0, LIFT.h - 1.3, z, false); P(g, 4.9, .25, .4, YEL, 0, LIFT.h, 5.9, false, glow(YEL)); P(g, 4.9, .25, .4, YEL, 0, LIFT.h, -5.9, false, glow(YEL)); });
+  const box = copies(1, g => { contenedor(enGrupo(g, part, glow), 4.8, 2.6, 12, 0x2ea88a, 0, LIFT.h - 2.6, 0); P(g, 4.9, .25, .4, YEL, 0, LIFT.h, 5.9, false, glow(YEL)); P(g, 4.9, .25, .4, YEL, 0, LIFT.h, -5.9, false, glow(YEL)); });
   const trolley = copies(1, g => { P(g, 7, 1.4, 5, STEEL, 0, 27.6, 0); P(g, .8, .6, .8, 0xffb020, 0, 28.6, 0, false, glow(0xffb020)); });
   const cables = new THREE.InstancedMesh(BOX, H.mat(INK), 4); cables.userData.dyn = cables.userData.noMini = true; cables.frustumCulled = false; world.add(cables);
   const cont = body({ decks: [[0, -6, 0, 4.8, 12, 0, LIFT.h]], hit: [[0, 0, 4.8, 12, LIFT.h - .05, 2.6]] }), _m = new THREE.Matrix4();

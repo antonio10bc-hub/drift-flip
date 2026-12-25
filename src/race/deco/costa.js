@@ -7,6 +7,7 @@
 // pueblos al fondo. Vida: gente que pasea por el paseo y las aceras, público junto a la valla y banderas que ondean.
 import * as THREE from 'three';
 import { Bat, Prefab, makePeople, makeFlags, solids, trackTools, rngFor, hp, shade, TAU } from './kit.js';
+import { aEscala, coche, enLote, lancha, velero } from '../../city/modelos.js';
 
 const G0 = -272, CS = 16, NC = 34;            // cuadrícula del pueblo (la misma que usaba el relleno antiguo)
 const isAve = i => i % 4 === 2, isSt = j => j % 3 === 2;   // avenidas norte-sur y calles este-oeste
@@ -95,9 +96,10 @@ export function build(R, { group, M, anim }) {
   const potPF = pf(B => { B.box(.6, .55, .6, 0xb0603a, 0, .28, 0); B.box(.68, .1, .68, 0xc07048, 0, .56, 0, 0, false); B.box(.6, .55, .6, 0x4a8a3e, 0, .85, 0, .4, false); B.box(.24, .2, .24, 0xe0304a, .15, 1.15, .1, 0, false); B.box(.2, .2, .2, 0xf088b0, -.15, 1.05, -.12, 0, false); });
   const binPF = pf(B => { B.box(.55, .9, .55, 0x3a6a4a, 0, .45, 0); B.box(.62, .1, .62, 0x2a4a3a, 0, .92, 0, 0, false); });
   const bollardPF = pf(B => { B.box(.24, .9, .24, 0x2e3a36, 0, .45, 0); B.box(.26, .12, .26, 0xf4f4f0, 0, .72, 0, 0, false); });
-  const carHatch = pf(B => { for (const [x, z] of [[-.8, 1.15], [.8, 1.15], [-.8, -1.15], [.8, -1.15]]) B.box(.28, .56, .6, 0x1a1a1e, x, .28, z, 0, false); B.box(2, .02, 4, 0x55555e, 0, .02, 0, 0, false); B.box(1.72, .72, 3.7, 0xffffff, 0, .68, 0); B.box(1.6, .5, 1.9, GLASS, 0, 1.27, -.25, 0, false); B.box(1.56, .14, 1.7, 0xffffff, 0, 1.57, -.3); B.box(1.5, .16, .05, 0xfff2d0, 0, .82, 1.86, 0, false); B.box(1.5, .16, .05, 0xc83040, 0, .82, -1.86, 0, false); for (const s of [-1, 1]) B.box(1.76, .18, .12, 0x3a3a40, 0, .4, s * 1.86, 0, false); });
-  const carSedan = pf(B => { for (const [x, z] of [[-.84, 1.35], [.84, 1.35], [-.84, -1.35], [.84, -1.35]]) B.box(.28, .58, .62, 0x1a1a1e, x, .29, z, 0, false); B.box(2.1, .02, 4.6, 0x55555e, 0, .02, 0, 0, false); B.box(1.78, .66, 4.4, 0xffffff, 0, .66, 0); B.box(1.62, .52, 2.2, GLASS, 0, 1.24, -.1, 0, false); B.box(1.58, .14, 1.9, 0xffffff, 0, 1.55, -.15); B.box(1.5, .16, .05, 0xfff2d0, 0, .8, 2.21, 0, false); B.box(1.5, .16, .05, 0xc83040, 0, .8, -2.21, 0, false); });
-  const scooter = pf(B => { B.box(.14, .5, .5, 0x1a1a1e, 0, .25, .62, 0, false); B.box(.14, .5, .5, 0x1a1a1e, 0, .25, -.6, 0, false); B.box(.56, .5, 1.1, 0xffffff, 0, .62, -.25); B.box(.48, .12, .7, 0x3a2a24, 0, .92, -.3, 0, false); B.box(.3, .8, .3, 0xffffff, 0, .75, .55); B.box(.7, .06, .06, 0x2a2a30, 0, 1.18, .58, 0, false); });
+  const enPieza = B => (w, h, d, c, x, y, z, hull = false) => B.box(w, h, d, c, x, y, z, 0, hull);
+  const carHatch = pf(B => { B.box(2, .02, 4, 0x55555e, 0, .02, 0, 0, false); coche(aEscala(enPieza(B), .88, .96, .87), 0xffffff, { forma: 'compacto' }); });
+  const carSedan = pf(B => { B.box(2.1, .02, 4.6, 0x55555e, 0, .02, 0, 0, false); coche(aEscala(enPieza(B), .89, .99, 1.02), 0xffffff); });
+  const scooter = pf(B => { for (const z of [-.6, .62]) { B.box(.14, .5, .34, 0x1a1a1e, 0, .25, z, 0, false); B.box(.12, .34, .5, 0x1a1a1e, 0, .25, z, 0, false); B.box(.2, .18, .18, 0xb8bec8, 0, .25, z, 0, false); } B.box(.5, .42, .8, 0xffffff, 0, .62, -.36); B.box(.42, .12, 1, 0xffffff, 0, .38, .1, 0, false); B.box(.42, .14, .74, 0x3a2a24, 0, .9, -.32, 0, false); B.box(.46, .7, .12, 0xffffff, 0, .72, .5); B.box(.18, .5, .18, 0x2a2a30, 0, .9, .56, 0, false); B.box(.24, .12, .5, 0xffffff, 0, .54, .66, 0, false); B.box(.7, .06, .08, 0x2a2a30, 0, 1.18, .5, 0, false); B.box(.22, .2, .16, 0xfff2d0, 0, 1.08, .6, 0, false); B.box(.2, .1, .08, 0xc83040, 0, .72, -.78, 0, false); for (const s of [-1, 1]) { B.box(.05, .2, .05, 0x2a2a30, s * .26, 1.28, .48, 0, false); B.box(.14, .1, .05, 0xb8bec8, s * .28, 1.4, .47, 0, false); } B.box(.36, .3, .3, 0x3a2a24, 0, 1.06, -.76, 0, false); });
   const stallPF = pf(B => { B.box(3, .9, 1.6, 0x9a7a56, 0, .45, 0); B.box(2.9, .12, 1.5, 0xc8a878, 0, .96, 0, 0, false); for (let k = 0; k < 6; k++) B.box(.6, .3, .5, [0xe0402a, 0xf2a030, 0x6aa84a, 0xf2d040, 0x9a3a6a, 0x88c040][k], -1.1 + (k % 3) * 1.1, 1.17, k < 3 ? -.35 : .35, 0, false); for (const s of [-1, 1]) for (const t of [-1, 1]) B.box(.1, 2.4, .1, 0xd8d0c0, s * 1.4, 1.2, t * .75, 0, false); B.box(3.4, .12, 2.2, 0xffffff, 0, 2.5, 0, 0, true, .18); });
 
   // ================= tipos de celda =================
@@ -496,13 +498,13 @@ export function build(R, { group, M, anim }) {
     for (let k = 0; k < 46; k++) { const x0 = rnd(-250, 240); PE.add(x0, .08, 162.6 + rnd(0, 1.6), 0, { walk: { ax: x0, az: 162.6 + rnd(0, 1.4), bx: x0 + rnd(20, 70) * (next() < .5 ? -1 : 1), bz: 162.6 + rnd(0, 1.4), v: rnd(.8, 1.4) } }); }
     for (const x of [-170, 60, 150]) { B.box(2.6, 2.4, 2, 0xf4f4f0, x, 1.2, 163.2); B.box(3.2, .3, 2.6, 0xf088b0, x, 2.6, 163.2, 0, true, .2); B.box(.5, .9, .5, 0xf2d0a0, x + .6, 3.2, 163.2, 0, false); }
     // puerto deportivo: pantalanes de madera y barcos amarrados (bosque de mástiles)
-    const DK = 0xb08a5a;
+    const DK = 0xb08a5a, barco = (x, z) => enLote((w, h, d, c, X, Y, Z, ry, hull) => B.box(w, h, d, c, X, Y, Z, ry, hull), x, z);
     for (const z of [174, 198]) B.box(110, .5, 2.4, DK, 121, .25, z);
     for (let x = 70; x <= 172; x += 8.5) for (const z0 of [175.2, 199.2]) { B.box(1.4, .45, 14, DK, x, .22, z0 + 7); SO.add(x, z0 + 7, 1.4, 14, .5); }
     for (let x = 74.25; x < 172; x += 8.5) for (const z0 of [176, 200]) {
       const r = hp(x, z0, 81), y = .0, c = pick([0xf4f4f0, 0xf4f4f0, 0x1f3f8a, 0xd83a4a, 0x2a2a36]);
-      if (r < .65) { B.box(2.6, 1.1, 8.6, c, x, .4, z0 + 6.2); B.box(2.2, .14, 8.2, 0xc8945a, x, 1.02, z0 + 6.2, 0, false); B.box(1.8, .8, 2.6, 0xf4f4f0, x, 1.4, z0 + 5.4); B.box(.2, 12 + r * 4, .2, 0xe8e8e0, x, 7 + r * 2, z0 + 6.6, 0, false); B.box(.12, .12, 4.4, 0xc8c8c0, x, 2.4, z0 + 4.6, 0, false); if (r < .2) B.box(.1, 7, 3, 0xf8f8f4, x, 6.4, z0 + 8.4, 0, false); }
-      else { B.box(2.8, 1.3, 9.4, c, x, .5, z0 + 6.4); B.box(2.4, 1.2, 4, 0xf4f4f0, x, 1.7, z0 + 5.6); B.box(2.5, .55, 3.4, GLASS, x, 1.9, z0 + 6.6, 0, false); B.box(2.2, .2, 1.4, 0x8a6a4a, x, 1.18, z0 + 1.2, 0, false); }
+      if (r < .65) velero(barco(x, z0 + 6.2), c, { alto: 12 + r * 4, vela: r < .2, L: 8.6, w: 2.6 });
+      else lancha(barco(x, z0 + 6.4), c);
       SO.add(x, z0 + 6.3, 2.8, 9.4, 1.6);
     }
     // espigón de escollera con paseo y el faro blanco y rojo al final
@@ -514,7 +516,7 @@ export function build(R, { group, M, anim }) {
     oct(6.4, .4, 22.2, 0x3a3a42); for (let k = 0; k < 16; k++) B.box(.08, .9, .08, IRON, LX + Math.cos(k / 16 * TAU) * 3.05, 22.9, LZ + Math.sin(k / 16 * TAU) * 3.05, 0, false);
     oct(3.4, .3, 22.5, 0x3a3a42, false); for (let k = 0; k < 4; k++) B.lamp(3, 2.4, 3 * .414, 0xfff0a8, LX, 23.9, LZ, k * Math.PI / 4); oct(3.8, .9, 25.5, 0xd83a3a); oct(2.4, .8, 26.3, 0xd83a3a); B.box(.3, 1.6, .3, IRON, LX, 27.4, LZ, 0, false);
     // veleros fondeados al oeste
-    for (let k = 0; k < 10; k++) { const x = -250 + k * 13 + rnd(-3, 3), z = rnd(186, 250), c = pick([0xf4f4f0, 0x1f3f8a, 0xd83a4a]); B.box(2.4, 1, 7.4, c, x, .3, z); B.box(1.6, .7, 2.2, 0xf4f4f0, x, 1.1, z - .6); B.box(.18, 10 + rnd(0, 3), .18, 0xe8e8e0, x, 6, z + .6, 0, false); }
+    for (let k = 0; k < 10; k++) { const x = -250 + k * 13 + rnd(-3, 3), z = rnd(186, 250), c = pick([0xf4f4f0, 0x1f3f8a, 0xd83a4a]); velero(barco(x, z), c, { alto: 10 + rnd(0, 3), vela: false, L: 7.4 }); }
     for (let x = -250; x < -110; x += 4) B.box(.7, .7, .7, x % 8 ? 0xf4f4f0 : 0xd83a3a, x, .2, 182, 0, false);   // boyas de la zona de baño
   }
 

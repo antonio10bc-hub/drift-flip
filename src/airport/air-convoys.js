@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { AIR_DZ } from '../city/city-grid.js';
 import { makeMoverRail } from '../city/map-kit.js';
+import { LINEA, autobus, avion, coche, enGrupo, rueda } from '../city/modelos.js';
 
 const YEL = 0xf2c230, WHITE = 0xf0f2f4, INK = 0x0f0f1b, RED = 0xd83a4a, BLUE = 0x3a8ae8, GLASS = 0x2a3a5a;
 const D2R = Math.PI / 180;
@@ -61,17 +62,13 @@ export function makeConvoys(H) {
   // ---------- AVIONES RODANDO ----------
   const NP = 3, STEP = 51, VP = 8.5, PL = loop(-40, 120, 840 + AIR_DZ, 920 + AIR_DZ, 21), TOP = 5.6;
   const planeModel = copies(NP, g => {
-    P(g, 4.2, 4.2, 25, WHITE, 0, 3.5, 0); P(g, 3.6, 3.6, 2.6, WHITE, 0, 3.3, 13.6); P(g, 2.4, 2.4, 1.8, WHITE, 0, 3.1, 15.4); P(g, 2.6, .6, .3, GLASS, 0, 4.4, 14.9, false);
-    P(g, 4.28, .6, 25, 0x2ea88a, 0, 2.6, 0, false); P(g, 4.28, .45, 22, GLASS, 0, 4.1, 0, false); P(g, 13, .4, 2.8, WHITE, 0, 4.9, -11);
-    for (const s of [-1, 1]) {
-      P(g, .6, 4.6, 3.4, 0x2ea88a, s * 6.2, 7, -11.2); for (let k = 0; k < 3; k++) P(g, 3.1, .5, 6 - k * 1.4, k === 2 ? 0x2ea88a : WHITE, s * (3.6 + k * 3), 2.85, 1 - k * 1.6);
-      P(g, 2, 2, 4, 0xd8dce4, s * 5.4, 1.6, 2.4); P(g, 1.5, 1.5, .2, INK, s * 5.4, 1.6, 4.45, false); P(g, .8, 1.4, 1.4, INK, s * 1.6, .7, -2, false);
-    }
-    P(g, .4, 1.4, .8, INK, 0, .7, 11, false); P(g, .22, .22, 23.5, YEL, 0, TOP + .5, -.75, true); for (let z = -11; z <= 10; z += 5) P(g, .18, .5, .18, 0x4a4a56, 0, TOP + .25, z, false);
+    avion(enGrupo(g, part, glow), { ...LINEA, c: 0x2ea88a });
+    P(g, .22, .22, 23.5, YEL, 0, TOP + .5, -.75, true); for (let z = -11; z <= 10; z += 5) P(g, .18, .5, .18, 0x4a4a56, 0, TOP + .25, z, false);
     for (const s of [-1, 1]) { const b = P(g, .22, .22, 9.2, YEL, s * 6.9, 3.6, -1.6, true); b.rotation.y = s * -1.12; }
     // camión escalera: sube desde el suelo hasta la cola
     for (let i = 0; i < 10; i++) { const h = (i + .6) / 10 * TOP; P(g, 3.6, h, 1.32, i % 2 ? 0xd8dce4 : 0xb8bcc4, 0, h / 2, -25.4 + i * 1.3, true); }
     for (const s of [-1, 1]) P(g, .15, .15, 13.6, YEL, s * 1.9, TOP / 2 + .5, -19.5, false).rotation.x = -Math.atan(TOP / 13);
+    { const p = enGrupo(g, part, glow); for (const s of [-1, 1]) { for (const z of [-22, -16, -14.8]) rueda(p, s * 1.9, z, .46, .26); for (let k = 0; k < 6; k++) p(.1, .7, .1, 0x4a4a56, s * 1.9, (k + .5) / 6 * TOP + .2, -26 + (k + .5) / 6 * 13); } }
     P(g, .5, .35, .5, 0xffb020, 0, TOP + 3.6, -11, false, glow(0xffb020));
   });
   const planes = Array.from({ length: NP }, (_, i) => ({ i, o: {}, b: body({
@@ -81,11 +78,11 @@ export function makeConvoys(H) {
   // ---------- TREN DE AUTOBUSES Y TAXIS ----------
   const BL = loop(-100, 100, 432 + AIR_DZ, 448 + AIR_DZ, 8), NB = 3, BLEN = 13.5, VB = 8, RT = 3.4;
   const busModel = copies(NB, g => {
-    P(g, 3, 2.8, 12, 0x3a8ae8, 0, 2, 0); P(g, 3.06, 1, 11, GLASS, 0, 2.4, 0, false); P(g, 3.06, .3, 12.04, WHITE, 0, 1.3, 0, false); P(g, 2.7, 2.4, 1.6, INK, 0, 1.95, 6.7, false);
-    P(g, .22, .22, BLEN, YEL, 0, RT + .5, .75, true); for (const z of [-5, -1, 3, 7]) P(g, .18, .5, .18, 0x4a4a56, 0, RT + .25, z, false); wheels(g, [-4, 4], 1.45);
+    autobus(enGrupo(g, part, glow), 0x2a6ac0, { base: 0x3a8ae8, fuelle: true });
+    P(g, .22, .22, BLEN, YEL, 0, RT + .5, .75, true); for (const z of [-5, -1, 3, 7]) P(g, .18, .5, .18, 0x4a4a56, 0, RT + .25, z, false);
   });
   const truckModel = copies(1, g => { for (let i = 0; i < 8; i++) { const h = (i + .6) / 8 * RT; P(g, 3, h, 1.28, i % 2 ? 0xffa050 : 0xff8a30, 0, h / 2, -4.4 + i * 1.25); } for (const s of [-1, 1]) P(g, .15, .15, 10.6, YEL, s * 1.6, RT / 2 + .4, 0, false).rotation.x = -Math.atan(RT / 10); wheels(g, [2, 4], 1.55); });
-  const NT = 5, taxiModel = copies(NT, g => { P(g, 2.1, .8, 4.4, YEL, 0, .8, 0); P(g, 1.9, .65, 2.3, GLASS, 0, 1.45, -.2); P(g, 2.14, .25, 4.42, INK, 0, .8, 0, false); P(g, .9, .35, .5, WHITE, 0, 1.95, -.2, false, glow(WHITE)); wheels(g, [-1.4, 1.4], 1); });
+  const NT = 5, taxiModel = copies(NT, g => { coche(enGrupo(g, part, glow), YEL, { taxi: true }); });
   const buses = Array.from({ length: NB }, (_, i) => ({ i, o: {}, b: body({ decks: [[0, -6, 0, 3, i < NB - 1 ? BLEN + .3 : 12, 0, RT]], hit: [[0, 0, 3, 12, 3]],
     bars: [[[[0, RT + .5, -6], [0, RT + .5, i < NB - 1 ? BLEN - 6.2 : 5.5]], { label: '¡TREN DE AUTOBUSES!', comboName: 'AUTOBÚS', comboPts: 200, steady: .8 }]] }) }));
   buses.forEach((c, i) => { if (i < NB - 1) Object.assign(c.b.bars[0], { link: buses[i + 1].b.bars[0], linkName: '¡TREN DE AUTOBUSES!', linkCombo: 'AUTOBÚS' }); });   // de un autobús al siguiente sin soltarse

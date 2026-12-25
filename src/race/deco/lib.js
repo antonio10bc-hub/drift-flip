@@ -1,6 +1,7 @@
 // Drift Flip · BIBLIOTECA DE PIEZAS de los decorados detallados (DISENO.md §17.8): árboles de cada clima, rocas, animales, mobiliario, coches,
 // ventanas y tejados. Cada pieza es un Prefab (src/race/deco/kit.js) que se crea la primera vez que se usa y se repite con instancias.
 import { Prefab, TAU, shade, rngFor } from './kit.js';
+import { aEscala, coche, todoterreno } from '../../city/modelos.js';
 
 export const GLASS = 0x2c3846, FR = 0xf4efe4, STONE = 0xe6dcc8, IRON = 0x2a2c34, TILE = 0xc4643c, TILE2 = 0xb0562f, SLATE = 0x5a6474;
 export const CARS = [0xd83a3a, 0x3a6ad8, 0xf4f4f0, 0xf2c230, 0x6ad0b0, 0x2a2a30, 0xb8bcc4, 0x8a2a3a, 0x4a8a5a, 0xe87a3a];
@@ -175,9 +176,11 @@ export function library(pf) {
   def('pot', () => pf(B => { B.box(.6, .55, .6, 0xb0603a, 0, .28, 0); B.box(.68, .1, .68, 0xc07048, 0, .56, 0, 0, false); B.box(.6, .55, .6, 0x4a8a3e, 0, .85, 0, .4, false); B.box(.24, .2, .24, 0xe0304a, .15, 1.15, .1, 0, false); B.box(.2, .2, .2, 0xf088b0, -.15, 1.05, -.12, 0, false); }));
   def('bin', () => pf(B => { B.box(.55, .9, .55, 0x3a6a4a, 0, .45, 0); B.box(.62, .1, .62, 0x2a4a3a, 0, .92, 0, 0, false); }));
   def('bollard', () => pf(B => { B.box(.24, .9, .24, 0x2e3a36, 0, .45, 0); B.box(.26, .12, .26, 0xf4f4f0, 0, .72, 0, 0, false); }));
-  def('carHatch', () => pf(B => { for (const [x, z] of [[-.8, 1.15], [.8, 1.15], [-.8, -1.15], [.8, -1.15]]) B.box(.28, .56, .6, 0x1a1a1e, x, .28, z, 0, false); B.box(2, .02, 4, 0x55555e, 0, .02, 0, 0, false); B.box(1.72, .72, 3.7, 0xffffff, 0, .68, 0); B.box(1.6, .5, 1.9, GLASS, 0, 1.27, -.25, 0, false); B.box(1.56, .14, 1.7, 0xffffff, 0, 1.57, -.3); B.box(1.5, .16, .05, 0xfff2d0, 0, .82, 1.86, 0, false); B.box(1.5, .16, .05, 0xc83040, 0, .82, -1.86, 0, false); for (const s of [-1, 1]) B.box(1.76, .18, .12, 0x3a3a40, 0, .4, s * 1.86, 0, false); }));
-  def('carSedan', () => pf(B => { for (const [x, z] of [[-.84, 1.35], [.84, 1.35], [-.84, -1.35], [.84, -1.35]]) B.box(.28, .58, .62, 0x1a1a1e, x, .29, z, 0, false); B.box(2.1, .02, 4.6, 0x55555e, 0, .02, 0, 0, false); B.box(1.78, .66, 4.4, 0xffffff, 0, .66, 0); B.box(1.62, .52, 2.2, GLASS, 0, 1.24, -.1, 0, false); B.box(1.58, .14, 1.9, 0xffffff, 0, 1.55, -.15); B.box(1.5, .16, .05, 0xfff2d0, 0, .8, 2.21, 0, false); B.box(1.5, .16, .05, 0xc83040, 0, .8, -2.21, 0, false); }));
-  def('jeep', () => pf(B => { for (const [x, z] of [[-.9, 1.4], [.9, 1.4], [-.9, -1.4], [.9, -1.4]]) B.box(.36, .8, .8, 0x1a1a1e, x, .4, z, 0, false); B.box(2, .9, 4.4, 0xffffff, 0, .95, 0); B.box(1.9, .8, 2.6, 0xffffff, 0, 1.8, -.5); B.box(1.95, .5, 2.4, GLASS, 0, 1.9, -.4, 0, false); B.box(1.9, .12, 2.7, 0x3a3a3a, 0, 2.26, -.5, 0, false); B.box(.9, .9, .3, 0x2a2a2a, 0, 1.3, -2.3, 0, false); }));
+  // blancos: cada copia los tiñe de su color
+  const enPieza = B => (w, h, d, c, x, y, z, hull = false) => B.box(w, h, d, c, x, y, z, 0, hull);
+  def('carHatch', () => pf(B => { B.box(2, .02, 4, 0x55555e, 0, .02, 0, 0, false); coche(aEscala(enPieza(B), .88, .96, .87), 0xffffff, { forma: 'compacto' }); }));
+  def('carSedan', () => pf(B => { B.box(2.1, .02, 4.6, 0x55555e, 0, .02, 0, 0, false); coche(aEscala(enPieza(B), .89, .99, 1.02), 0xffffff); }));
+  def('jeep', () => pf(B => todoterreno(enPieza(B), 0xffffff)));
   def('scooter', () => pf(B => { B.box(.14, .5, .5, 0x1a1a1e, 0, .25, .62, 0, false); B.box(.14, .5, .5, 0x1a1a1e, 0, .25, -.6, 0, false); B.box(.56, .5, 1.1, 0xffffff, 0, .62, -.25); B.box(.48, .12, .7, 0x3a2a24, 0, .92, -.3, 0, false); B.box(.3, .8, .3, 0xffffff, 0, .75, .55); B.box(.7, .06, .06, 0x2a2a30, 0, 1.18, .58, 0, false); }));
   def('stall', () => pf(B => { B.box(3, .9, 1.6, 0x9a7a56, 0, .45, 0); B.box(2.9, .12, 1.5, 0xc8a878, 0, .96, 0, 0, false); for (let k = 0; k < 6; k++) B.box(.6, .3, .5, [0xe0402a, 0xf2a030, 0x6aa84a, 0xf2d040, 0x9a3a6a, 0x88c040][k], -1.1 + (k % 3) * 1.1, 1.17, k < 3 ? -.35 : .35, 0, false); for (const s of [-1, 1]) for (const t of [-1, 1]) B.box(.1, 2.4, .1, 0xd8d0c0, s * 1.4, 1.2, t * .75, 0, false); B.box(3.4, .12, 2.2, 0xffffff, 0, 2.5, 0, 0, true, .18); }));
   def('vending', () => pf(B => { B.box(1, 1.9, .8, 0xffffff, 0, .95, 0); B.glow(.8, .9, .06, 0xe8f4ff, 0, 1.3, .41); for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) B.glow(.12, .2, .04, [0xd83a3a, 0x3a7ad8, 0xf2c230, 0x5ad06a][(k + r) % 4], -.27 + k * .18, 1.05 + r * .28, .45); B.box(.5, .18, .1, 0x1a1a1e, 0, .45, .41, 0, false); }));

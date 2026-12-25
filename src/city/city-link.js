@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { buildBarrio } from '../airport/air-barrio.js';
 import { LIT } from '../airport/air-around.js';
 import { CELL, AIR_DZ, DECK, deckY, LINK_Z0, LINK_Z1 } from './city-grid.js';
+import { enGrupo, rueda, vagon } from './modelos.js';
 
 const HP = Math.PI / 2, YEL = 0xf2c230, WHITE = 0xf4f4f0, INK = 0x0f0f1b;
 const ASPH = 0x34363e, CONC = 0x9a9ea8, BEAM = 0x6a7080, PIER = 0x7e8796, BAR = 0x8c94a2;
@@ -17,7 +18,7 @@ const TRAIN = { x: 52, y: 27, z0: 212, z1: 500 + AIR_DZ };   // vía: eje, altur
 const BR = { x: 40, w: 11, z1: 526 + AIR_DZ, y1: 15.4 };     // ramales a la cubierta de la terminal
 
 export function buildLink(K) {
-  const { B, seedAt, setT, solid, deco, paint, ramp, qp, rail, platform, suitcases, cart, palm, drums, cone, arrow, car, taxi, bus, stanchions, boxes, surfs, rails, pieces } = K;
+  const { B, seedAt, setT, solid, deco, paint, ramp, qp, rail, platform, suitcases, cart, palm, drums, cone, arrow, car, taxi, bus, pon, stanchions, boxes, surfs, rails, pieces } = K;
   const DARK = [0x3a3d46, 0x42454f], GREY = [0xa8a8b2, 0xb4b4be], glow = (w, h, d, c, x, y, z) => deco(w, h, d, c, x, y, z, 0, false, true);
   const world = () => setT(0, 0, 0, 1);
   // ¿hay sitio en el suelo para un pilar? (rampas, barras y cajas del aeropuerto; las de la ciudad se miraron al elegir la vía)
@@ -177,7 +178,7 @@ export function buildLink(K) {
     { n: 'alquiler', f() {   // coches de alquiler en fila con barra sobre los techos y un camión portacoches de trampolín
       const C = [0xd83a4a, 0x3a8ae8, 0xf2c230, 0x5ad06a, 0xf4f4e8]; [-16, -8, 0, 8, 16].forEach((z, k) => car(-13, z, C[k], 0, true)); rail([[-13, -21, 2.3], [-13, 21, 2.3]]);
       [-16, -8, 0, 8, 16].forEach((z, k) => { car(-21, z, C[(k + 2) % 5], 0, true); paint(5, .2, WHITE, -21, z + 4, .05); });
-      ramp(0, -23, 0, 4.4, 9, 2.8, 0, GREY, false); solid(4.4, .5, 15, 0x5a6070, 0, -6.5, 2.3, true, true); for (const z of [-11, -2]) for (const x of [-1.9, 1.9]) deco(.6, 1.2, 1.4, INK, x, .6, z, 0, false); ramp(0, 1, 0, 4.4, 5, 1.4, 2.8, GREY, true, .5);
+      ramp(0, -23, 0, 4.4, 9, 2.8, 0, GREY, false); solid(4.4, .5, 15, 0x5a6070, 0, -6.5, 2.3, true, true); for (const z of [-11, -9.4, -3.6, -2]) for (const x of [-1.9, 1.9]) rueda(pon(0, 0), x, z, .6, .5); for (const s of [-1, 1]) { deco(.16, .3, 14.6, 0xf2c230, s * 2.24, 2.55, -6.5, 0, false); for (let z = -13; z < 1; z += 2.4) deco(.2, .16, .3, 0xffb020, s * 2.26, 2.35, z, 0, false, true); deco(.3, .5, 12, 0x3a3e4c, s * 1.2, 2.05, -6.5, 0, false); } ramp(0, 1, 0, 4.4, 5, 1.4, 2.8, GREY, true, .5);
       platform(17, 6, 14, 18, 3.6, 0xd8dce4); deco(.2, 1.8, 14, 0x8ec8dc, 9.95, 1.8, 6, 0, false); ramp(17, -17, 0, 6, 14, 3.6); rail([[17, -2, 4.6], [17, 14, 4.6]]);
       deco(.5, 2, 9, 0x5ad06a, 10.4, 4.9, 6); for (const s of [-.3, .3]) glow(.06, .5, 7, WHITE, 10.4 + s, 5, 6);
       cone(7, -20); cart(7, 21);
@@ -207,9 +208,9 @@ export function makeLinkTrain(H) {
   const g = new THREE.Group(); g.userData.dyn = true; world.add(g);
   for (let k = -1; k <= 1; k++) {
     const z = k * 9.6, end = k !== 0;
-    part(g, 2.7, 2.9, 9, 0xf4f4e8, 0, -3.4, z); part(g, 2.76, .5, 9.04, 0xd83a4a, 0, -4.5, z, false); part(g, 2.76, 1, 7.6, 0x2a3a5a, 0, -3, z, false);
-    for (const e of [-2.6, 2.6]) part(g, .5, 1.5, 1, 0x3a3a46, 0, -1.4, z + e, false);
-    if (end) { part(g, 2.3, 2.3, 1.3, 0xf4f4e8, 0, -3.6, z + k * 5); part(g, 2.1, .9, .3, 0x2a3a5a, 0, -3.1, z + k * 5.65, false); part(g, .7, .3, .1, 0xfff2c0, 0, -4.3, z + k * 5.7, false, glow(0xfff2c0)); }
+    const p = enGrupo(g, part, glow); vagon((w, h, d, c, x, y, e, hull, br) => p(w, h, d, c, x, y, z + e, hull, br), 0xd83a4a, { w: 2.7, h: 2.9, L: 9, y: -4.85, morro: end ? k : 0 });
+    for (const e of [-2.6, 2.6]) { p(.5, 1.5, 1, 0x3a3a46, 0, -1.4, z + e); p(1.3, .22, 1.7, 0x3a3a46, 0, -1.86, z + e); p(.9, .3, 1.4, 0xf2c230, 0, -.85, z + e); }   // colgadores
+    p(1.7, .26, 2.4, 0xd4d8d0, 0, -1.88, z);   // aire acondicionado
   }
   bake(g, { geo: BOX });
   // paradas: ciudad, estación, terminal, estación (vuelta)

@@ -6,6 +6,7 @@ import { rig } from '../core/rig.js';
 import { seedAt } from '../core/seed.js';
 import { LANES } from './city-grid.js';
 import { pick, shade } from './city-util.js';
+import { cabina, enLote } from './modelos.js';
 
 // ---------- tráfico ligero: coches lentos que rodean la ciudad, se paran ante el jugador y la grúa sirve de rampa ----------
 export function ringPath(h, dir, R = 9) {   // cuadrado de lado 2h con esquinas redondeadas, en sentido dir
@@ -29,13 +30,8 @@ function carModel(type, c) {   // modelos de coche a lo largo de +z, con el suel
   };
   if (type === 'rail') {   // góndola larga con una barra de grind amarilla encima: grind en marcha
     const L = 15, RH = 2.6;
-    B.box(2.4, 2.2, 2.6, c, 0, 1.4, L / 2 - 1.4);
-    B.box(2.5, .28, 2.75, 0x2a2c38, 0, .42, L / 2 - 1.4, 0, false);                // paragolpes
-    B.box(2.44, .75, 1.05, GL, 0, 1.92, L / 2 - .5, 0, false);
-    B.box(.55, .6, 1.08, 0x7ac4e4, -.5, 1.95, L / 2 - .5, 0, false);               // reflejo parabrisas
-    B.box(2.5, .14, .45, shade(c, .75), 0, 2.42, L / 2 - .15, 0, false);           // visera
-    B.box(1.5, .52, .12, 0x3a3e4c, 0, 1.0, L / 2 - .07, 0, false);                 // parrilla
-    B.box(.5, .25, .1, 0xfff2c0, -.8, .8, L / 2 - .06, 0, false, true); B.box(.5, .25, .1, 0xfff2c0, .8, .8, L / 2 - .06, 0, false, true);
+    cabina(enLote((...a) => B.box(...a)), 2.4, 2.1, 2.6, c, 0, L / 2 - 1.4, .4);
+    for (const s of [-1, 1]) { B.box(.34, .5, 1.5, 0xc4cad4, s * 1.1, .62, 2.6); for (let z = -6; z < 4; z += 2) B.box(.12, .16, .26, 0xffb020, s * 1.3, 1.02, z, 0, false, true); }   // depósitos y luces de gálibo
     B.box(.48, .22, .1, 0xff3040, -.9, .9, -L / 2 + .06, 0, false, true); B.box(.48, .22, .1, 0xff3040, .9, .9, -L / 2 + .06, 0, false, true);
     B.box(2.5, .5, L - 3, 0x3a3a46, 0, .9, -1.4); B.box(2.6, .2, L - 3, c, 0, 1.25, -1.4, 0, false);
     for (let z = -L / 2 + .6; z < L / 2 - 2.6; z += 2.4) B.box(.22, RH - 1.3, .22, 0x2a2a36, 0, (RH + 1.3) / 2, z);
@@ -50,12 +46,7 @@ function carModel(type, c) {   // modelos de coche a lo largo de +z, con el suel
       slope: { B: W2, ang: Math.atan2(RT - RH, z2 - z1), y: (RH + RT) / 2, z: (z1 + z2) / 2 } };
   }
   // grúa portacoches: plataforma inclinada desde el suelo (detrás) hasta 2.6 m (delante): rampa en marcha
-  B.box(2.4, 1.9, 2.4, c, 0, 1.25, 3.3);
-  B.box(2.5, .28, 2.55, 0x2a2c38, 0, .42, 3.3, 0, false);
-  B.box(2.44, .72, .95, GL, 0, 1.72, 4.1, 0, false);
-  B.box(.5, .55, .98, 0x7ac4e4, -.5, 1.75, 4.1, 0, false);
-  B.box(1.4, .45, .12, 0x3a3e4c, 0, .92, 4.5, 0, false);
-  B.box(.5, .25, .1, 0xfff2c0, -.8, .8, 4.53, 0, false, true); B.box(.5, .25, .1, 0xfff2c0, .8, .8, 4.53, 0, false, true);
+  cabina(enLote((...a) => B.box(...a)), 2.4, 1.85, 2.4, c, 0, 3.3, .35); for (const s of [-1, 1]) { B.box(.36, .4, 2.2, 0xc4cad4, s * 1.05, .62, .3); B.box(.12, .9, .12, 0x3a3a46, s * 1.1, 2.4, 1.95, 0, false); }
   B.box(.8, .3, 2.2, 0xffa020, 0, 2.35, 3.3, 0, false, true);   // rotativo
   B.box(1.6, .7, 6, 0x3a3a46, 0, .6, -.6);
   const RL = 6.5, RH = 3.2, len = Math.hypot(RH, RL);

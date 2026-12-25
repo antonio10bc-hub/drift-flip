@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { AIR_DZ } from '../city/city-grid.js';
 import { TAU, clamp } from '../core/math.js';
+import { avion, enGrupo } from '../city/modelos.js';
 
 const G = 34, YEL = 0xf2c230, WHITE = 0xf0f2f4, INK = 0x0f0f1b, RED = 0xd83a4a;
 export const TOWER = { x: -150, z: 934 + AIR_DZ, top: 88 };
@@ -74,10 +75,9 @@ export function makeSquadron(H) {
   const { world, part, glow, BOX, bake, railPath, rails, addCombo, showTrick, sfx, spawn, V: V3, grab, railAt, kickFx } = H, S = H.S;
   // un avión: el lomo queda a y = 0, con su barra amarilla; morro hacia +z
   const g = new THREE.Group(), P = (w, h, d, c, x, y, z, hull, m) => part(g, w, h, d, c, x, y, z, hull, m);
-  P(3.6, 3.6, 24, WHITE, 0, -2.2, 0); P(3, 3, 3, WHITE, 0, -2.4, 13.2); P(1.8, 1.8, 1.6, WHITE, 0, -2.7, 15.2); P(2.6, 2.8, 4, WHITE, 0, -1.9, -13.6);
-  P(3.7, .9, 24, RED, 0, -3, 0, false); P(2.4, .7, .4, 0x2a3a5a, 0, -1.6, 14.6, false);
-  for (const s of [-1, 1]) { for (let k = 0; k < 3; k++) P(4.2, .5, 6 - k * 1.3, k === 2 ? RED : WHITE, s * (3.8 + k * 4.1), -2.9, 1 - k * 1.7); P(1.7, 1.7, 3.6, 0xd8dce4, s * 5.4, -4, 2.6); P(.5, 4, 3, RED, s * 4.4, .4, -13.8); }
-  P(9.4, .4, 2.8, WHITE, 0, -1.2, -13.8); P(.3, .3, LEN, YEL, 0, .5, 0, true, glow(YEL)); for (const z of [-12, -4, 4, 12]) P(.2, .8, .2, INK, 0, 0, z, false);
+  avion(enGrupo(g, part, glow), { w: 3.6, h: 3.6, y: -4, zA: -12, zB: 12, nl: 4, c: RED, ala: { sw: 4.1, d: 6, dd: 1.3, z: 1, dz: 1.7, y: -2.9, x0: 1.7 }, est: { w: 9.4, z: -13.6, y: -1.2, d: 2.8 }, dx: 4.4, dh: 4, dd: 3, mot: [[5.4, -4, 2.6, 1.7, 3.6]] });
+  P(2.6, 2.8, 4, WHITE, 0, -1.9, -13.6); P(1.6, 1.7, 1.4, WHITE, 0, -1.7, -16.2); P(.8, .8, .4, 0x2c2e3a, 0, -1.7, -17, false);
+  P(.3, .3, LEN, YEL, 0, .5, 0, true, glow(YEL)); for (const z of [-12, -4, 4, 12]) P(.2, .8, .2, INK, 0, 0, z, false);
   bake(g, { geo: BOX }); g.updateMatrixWorld(true);
   const inst = []; g.traverse(o => { if (!o.isMesh) return; const m = new THREE.InstancedMesh(o.geometry, o.material, N); m.userData.dyn = m.userData.noMini = true; m.frustumCulled = false; m.renderOrder = o.renderOrder; m.userData.base = o.matrixWorld.clone(); inst.push(m); world.add(m); });
   const planes = Array.from({ length: N }, (_, k) => {

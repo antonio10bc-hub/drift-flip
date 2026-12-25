@@ -7,6 +7,7 @@ import { PEOPLE } from './air-barrio.js';
 import { loop } from './air-convoys.js';
 import { makeMoverRail } from '../city/map-kit.js';
 import { TAU } from '../core/math.js';
+import { enLote, furgoneta } from '../city/modelos.js';
 
 const HP = Math.PI / 2, WHITE = 0xf4f0e8, INK = 0x1a1c28, STEEL = 0x5a6070, YEL = 0xf2c230, RED = 0xd83a4a, GREEN = 0x4a9a6a, ORANGE = 0xe8803a, BLUE = 0x3a6ab8, PINK = 0xff5aa0, WOOD = 0x9a6a42, CREAM = 0xf4e8c8, TEAL = 0x20a0a8;
 const X = 200, Z0 = 300, Z1 = 1000, R = 24, bump = (x, z, px, pz) => { const d = Math.hypot(x - px, z - pz); return d < 95 ? .5 + .5 * Math.cos(d / 95 * Math.PI) : 0; };
@@ -67,7 +68,7 @@ export function buildStories(K, T) {
   sitio('torre', -44, 744, 5, 5, (x, z) => { for (let k = 0; k < 9; k++) box(1.7 - (k % 3) * .3, .62, 1.1, [RED, BLUE, YEL, 0x7a4ac8, GREEN, ORANGE][k % 6], x + Math.sin(k * 1.7) * .22, .4 + k * .62, z + Math.cos(k * 2.1) * .16, k * .35); gente(x + 2, z + 1); gente(x - 1.8, z + 1.4); });
   // cazadores de aviones: sillas, escalera de mano, trípodes y la furgoneta
   for (const [n, px, pz, a] of [['spotters', 262, 1072, 0], ['spotters2', -262, 1068, 0]]) sitio(n, px, pz, 8, 13, (x, z) => {
-    box(2.2, 1.7, 4.8, n === 'spotters' ? TEAL : ORANGE, x + 2.2, 1.25, z - 3.4); box(2.24, .5, 4.84, WHITE, x + 2.2, 1.9, z - 3.4, 0, false); box(2, .6, .2, 0x2a3a5a, x + 2.2, 1.8, z - .95, 0, false); for (const e of [-1, 1]) for (const v of [-1.6, 1.6]) box(.3, .8, .8, INK, x + 2.2 + e, .4, z - 3.4 + v, 0, false);
+    furgoneta(enLote(box, x + 2.2, z - 3.4), n === 'spotters' ? TEAL : ORANGE, { base: WHITE });
     for (let k = 0; k < 4; k++) { const v = -4.5 + k * 2.6; silla(x - 2.4, z + v, [RED, BLUE, YEL, GREEN][k], a); gente(x - .8, z + v + .5, a); box(.1, 1.5, .1, INK, x - 3.3, .75, z + v + 1, 0, false); box(.35, .35, .9, INK, x - 3.3, 1.6, z + v + 1.1, 0, false); }
     box(1.6, .7, 1, 0x6ab0d0, x + 1, .4, z + 1.4); box(1.64, .2, 1.04, WHITE, x + 1, .8, z + 1.4, 0, false); for (const e of [-.5, .5]) box(.12, 2.6, .12, YEL, x + 2.2 + e, 1.3, z + 4.4, 0, false); for (let k = 0; k < 5; k++) box(1, .1, .3, YEL, x + 2.2, .4 + k * .5, z + 4.4, 0, false); gente(x + 2.2, z + 4.4, a, 2.5);
   }, 70);

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { CELL } from '../city/city-grid.js';
 import { bodyKit, loop } from './air-convoys.js';
 import { makeArch } from './air-arch.js';
+import { coche, enGrupo, enLote, furgoneta, moto as modeloMoto, motor, rueda as ruedaDe } from '../city/modelos.js';
 
 const HP = Math.PI / 2, PI = Math.PI, YEL = 0xf2c230, WHITE = 0xf4f0e8, INK = 0x1a1c28, STEEL = 0x5a6070, RED = 0xd83a4a, BLUE = 0x3a7ad0, WOOD = 0x9a6a42;
 const PINK = 0xff5aa0, AQUA = 0x3ae0e0, GOLD = 0xffd060, LIME = 0x8aff7a, WATER = 0x58c8e8;
@@ -18,14 +19,14 @@ export const barrioOf = x => x > 40 ? 'hoteles' : x < -40 ? 'mercado' : 'nudo';
 export const PEOPLE = [];   // vecinos y viajeros: [x, z, rumbo, altura del suelo]
 
 export function buildBarrio(K, lit, dz) {
-  const { seedAt, setT, W, solid, deco, ramp, qp, rail, platform, palm, cone, suitcases, drums, pallets, arrow, car, taxi, brk, rails, pieces } = K;
+  const { seedAt, setT, W, solid, deco, ramp, qp, rail, platform, palm, cone, suitcases, drums, pallets, arrow, car, taxi, brk, pon, rails, pieces } = K;
   const A = makeArch({ deco, solid, W, lit, dz }), { edif, sign, face, stall, lights, line, awning, shop, pick, rnd } = A; PEOPLE.length = 0;
   const GREY = [0xa8a8b2, 0xb4b4be], glow = (w, h, d, c, x, y, z, ry = 0) => deco(w, h, d, c, x, y, z, ry, false, true), flat = (w, d, c, x, z, y = .075) => deco(w, .02, d, c, x, y, z, 0, false);
   const curva = (r, h, a0 = .12, a1 = .12) => rail(Array.from({ length: 13 }, (_, i) => { const a = PI - a0 - (HP - a0 - a1) * i / 12; return [32 + r * Math.cos(a), -32 + r * Math.sin(a), typeof h === 'function' ? h(i / 12) : h]; }));
   const gente = (x, z, n = 1, y = 0) => { for (let k = 0; k < n; k++) { const [X, Z] = W(x + rnd(-1.6, 1.6) * (n > 1), z + rnd(-1.6, 1.6) * (n > 1)); PEOPLE.push([X, Z, rnd(0, 6.28), y]); } };
   const mesa = (x, z, c = RED) => brk(x, z, 1.3, 2.7, [c, WHITE, WOOD], (B, X, Z) => { B.box(1.2, .1, 1.2, WHITE, X, .85, Z); B.box(.14, .85, .14, INK, X, .42, Z, 0, false); B.box(2.6, .14, 2.6, c, X, 2.5, Z); B.box(1.3, .18, 1.3, WHITE, X, 2.65, Z, 0, false); B.box(.1, 1.7, .1, WHITE, X, 1.7, Z, 0, false); for (const a of [-1, 1]) { B.box(.5, .5, .5, c, X + a, .25, Z); } });
   const arbol = (x, z, c = 0x4f9a4a, c2 = 0x67b85a) => brk(x, z, 1.1, 6, [c, c2, 0x7a5a3a], (B, X, Z) => { B.box(1.8, .5, 1.8, 0xb8b0a4, X, .25, Z); B.box(.45, 2.8, .45, 0x7a5a3a, X, 1.8, Z); B.box(3, 1.8, 3, c, X, 4, Z); B.box(2, 1.3, 2, c2, X + .2, 5.4, Z - .1); });
-  const moto = (x, z, c) => brk(x, z, .9, 1.3, [c, INK], (B, X, Z) => { B.box(.4, .5, 1.5, c, X, .75, Z); for (const e of [-.65, .65]) B.box(.2, .6, .6, INK, X, .3, Z + e, 0, false); B.box(.9, .1, .1, INK, X, 1.2, Z + .5, 0, false); B.box(.35, .15, .8, 0x3a2a24, X, 1.07, Z - .3, 0, false); });
+  const moto = (x, z, c) => brk(x, z, .9, 1.3, [c, INK], (B, X, Z) => modeloMoto(enLote((...a) => B.box(...a), X, Z), c));
   const cajas = (x, z, C) => brk(x, z, 1, 1.5, [WOOD, ...C], (B, X, Z) => { for (let k = 0; k < 3; k++) { const a = X + (k % 2 - .5) * 1.1, y = k > 1 ? .75 : 0; B.box(1, .6, .9, WOOD, k > 1 ? X : a, y + .3, Z); B.box(.85, .25, .75, C[k % C.length], k > 1 ? X : a, y + .68, Z, 0, false); } });
   const rueda = (x, z) => brk(x, z, .8, 1.7, [INK, 0x3a3c46], (B, X, Z) => { for (let k = 0; k < 4; k++) { B.box(1.3, .38, 1.3, k & 1 ? 0x2a2c36 : INK, X + (k & 1) * .1, .2 + k * .4, Z, k * .2); } });
   const poste = (x, z, str, c, h = 13, bc = 0x2a2438) => {   // tótem de carretera con el nombre en vertical, visible por las dos caras
@@ -139,7 +140,7 @@ export function buildBarrio(K, lit, dz) {
     } },
     { turn: true, f() {   // TRANVÍA-BAR: un tranvía viejo que ya no va a ninguna parte; se recorre por el techo
       const X = -15.5, c = 0x2e8a6a; ramp(X, -26, 0, 3.4, 12, 4, 0, [WOOD, 0xa87850]);
-      for (const z of [-6.8, 6.6]) { solid(3.4, 3.2, 13, c, X, z, .8, true, true); deco(3.5, 1.1, 12, 0xfff0c0, X, 2.7, z, 0, false); deco(3.52, .3, 13.04, 0xf2e0b0, X, 1.8, z, 0, false); for (let k = -5; k <= 5; k += 2) deco(3.54, 1.1, .25, c, X, 2.7, z + k, 0, false); for (const e of [-4, 4]) deco(3, .8, 2, INK, X, .4, z + e, 0, false); } deco(2.8, 2.6, .8, INK, X, 2, -.1, 0, false); { const p = face(X, -.1, 3.4, 26, 'e'); p.lit(24, 1, 0, 2.7, 0xffd890, .12); sign(p, 'TRAM-BAR', 0, 4.9, .34, GOLD, { board: 0x3a1a24, o: -.5 }); }
+      for (const z of [-6.8, 6.6]) { solid(3.4, 3.2, 13, c, X, z, .8, true, true); deco(3.5, 1.1, 12, 0xfff0c0, X, 2.7, z, 0, false); deco(3.52, .3, 13.04, 0xf2e0b0, X, 1.8, z, 0, false); for (let k = -5; k <= 5; k += 2) deco(3.54, 1.1, .25, c, X, 2.7, z + k, 0, false); for (const e of [-4, 4]) { deco(2.7, .5, 2.6, INK, X, .55, z + e, 0, false); for (const o of [-.8, .8]) for (const s of [-1, 1]) ruedaDe(pon(X, z), s * 1.3, e + o, .38, .24); } deco(3.56, .16, 13.06, GOLD, X, 3.5, z, 0, false); for (const e of [-1, 1]) { const f = z + e * 6.5; if (Math.abs(f) < 3) continue; deco(2.6, 1, .16, 0x2a3a5a, X, 2.75, f, 0, false); deco(.12, 1, .24, c, X, 2.75, f, 0, false); deco(.6, .5, .3, 0xfff2c0, X, 1.5, f, 0, false, true); deco(3, .3, .5, INK, X, .95, f, 0, false); deco(1.4, .3, .2, GOLD, X, 3.62, f, 0, false); } for (const u of [-4.6, 4.6]) { deco(3.6, 2.3, 1.2, 0x8a6a3a, X, 2.05, z + u, 0, false); deco(3.68, 2.1, .46, 0xfff0c0, X, 2.05, z + u - .27, 0, false); deco(3.68, 2.1, .46, 0xfff0c0, X, 2.05, z + u + .27, 0, false); } } deco(2.8, 2.6, .8, INK, X, 2, -.1, 0, false); { const p = face(X, -.1, 3.4, 26, 'e'); p.lit(24, 1, 0, 2.7, 0xffd890, .12); sign(p, 'TRAM-BAR', 0, 4.9, .34, GOLD, { board: 0x3a1a24, o: -.5 }); }
       rail([[X, -12, 4.9], [X, 13, 4.9], [X + 1.2, 16, 4.6], [X + 5, 17.4, 3.8], [-2, 17.4, 2.6], [8, 16.4, 1.1]], true); for (const s of [-.9, .9]) deco(.2, .12, 50, STEEL, X + s, .07, 0, 0, false);
       edif(-23.4, 0, 6.4, 50, 10, 0xc88a5a, { st: 'pisos', zig: true, y0: 3.7, sides: 'ens' }); edif(5, 23.4, 42, 6.4, 7, 0xa85a5a, { st: 'pisos', y0: 3.7, sides: 'sne', shops: { s: [[-15, 9, { c: 0x4a8ab0, sign: 'LIBROS', s: .2 }], [-4, 9, { c: 0xd8a04a }], [7, 9, { c: 0x5a9a6a, sign: 'TE' }], [17, 8, { c: 0x8a5a9a }]] } });
       for (const [x, z, q] of [[-10.4, -14, RED], [-10.4, -4, 0x2e8a6a], [-10.4, 6, GOLD]]) mesa(x, z, q); lights(-13.6, -13, -9, 14, 4.4, 9, [0xffe08a]); curva(32, 1.2); edif(21, -21, 9, 9, 6.6, 0xe8c890, { st: 'pisos', y0: 3.4 }); arbol(12, 18); gente(-10.6, 1, 4); gente(14, 18, 2);
@@ -154,11 +155,11 @@ export function buildBarrio(K, lit, dz) {
     } },
     { c: [0, 6], f() {   // AVIÓN-BAR: el primer avión que aterrizó aquí, varado y lleno de bombillas. Escalera a la cola, barra por el lomo y ala de pista de baile
       const x = 14; ramp(x, -27, 0, 4.4, 13, 7, 0, [0xd8dce4, 0xb8bcc4]);
-      solid(5, 5, 36, 0xf0ece0, x, 4, 2, true, true); deco(5.1, .9, 36, RED, x, 3.6, 4, 0, false); deco(5.12, .3, 36, GOLD, x, 4.25, 4, 0, false); deco(4.2, 4.2, 3, 0xf0ece0, x, 4.3, 23.4); deco(2.8, 2.8, 1.8, 0xf0ece0, x, 4, 25.6); deco(3.6, .8, .3, 0x2a3a5a, x, 5.7, 24.9, 0, false);
+      solid(5, 5, 36, 0xf0ece0, x, 4, 2, true, true); deco(5.1, .9, 36, RED, x, 3.6, 4, 0, false); deco(5.12, .3, 36, GOLD, x, 4.25, 4, 0, false); deco(4.3, 4.3, 2, 0xf0ece0, x, 4.2, 22.9); deco(3.4, 3.4, 1.4, 0xf0ece0, x, 4, 24.5); deco(2.3, 2.3, 1, 0xf0ece0, x, 3.8, 25.6); deco(1.1, 1.1, .5, INK, x, 3.7, 26.3); deco(4.36, .8, 1.9, RED, x, 3.6, 22.9, 0, false); deco(3.6, .8, .5, 0x2a3a5a, x, 5.95, 23.9, 0, false); for (const u of [-.7, .7]) deco(.14, .8, .6, 0xf0ece0, x + u, 5.95, 23.9, 0, false); deco(4.38, .7, .9, 0x2a3a5a, x, 5.6, 23.1, 0, false); for (let z = -11; z < 20; z += 5) deco(5.05, 4.6, .1, 0xcac4b4, x, 4.4, z, 0, false);
       for (const s of ['e', 'o']) { const p = face(x, 4, 5, 36, s); for (let u = -16; u <= 16; u += 2) { p(1, .9, .08, 0x2a3a5a, u, 5.4, .04); p.lit(.9, .8, u, 5.4, 0xffc870, .1); } sign(p, 'AVION-BAR', 0, 9.6, .4, PINK, { o: -1.2, board: 0x2a1a34 }); p(3, 3.4, .2, INK, 8, 3.8, .05); p(3.4, .2, 1.6, WOOD, 8, 2, .8); }
       for (const [y, w, c] of [[8.6, 3.2, RED], [10.6, 2.6, RED], [12.4, 2, GOLD]]) for (const s of [-1, 1]) deco(.5, 2.1, w, c, x + s * 3.4, y, -12 - (y - 8) * .3);
       solid(25, .7, 8, 0xe0dccc, -1, 2, 3.7, true, true); deco(25.1, .25, 8.1, GOLD, -1, 4.3, 2, 0, false, true); for (let k = 0; k < 6; k++) for (let j = 0; j < 4; j++) flat(1.9, 1.9, [PINK, AQUA, GOLD, 0x8a5ad0][(k * 3 + j) % 4], -11 + k * 2, -1 + j * 2, 4.42);   // el ala, con su pista de baile
-      solid(8, .7, 6, 0xe0dccc, x + 6.6, 3, 3.7, true, true); for (const s of [-1, 1]) { deco(2.4, 2.4, 5, 0xc8ccd4, s > 0 ? 21 : -6, 2.4, 4); glow(1.6, 1.6, .2, 0xffb050, s > 0 ? 21 : -6, 2.4, 6.6); } solid(1, 3.7, 1, STEEL, -12.6, 2);
+      solid(8, .7, 6, 0xe0dccc, x + 6.6, 3, 3.7, true, true); for (const s of [-1, 1]) { motor(pon(s > 0 ? 21 : -6, 4), 0, 2.4, 0, 2.4, 5, RED, { pilon: .3 }); glow(1.2, 1.2, .1, 0xffb050, s > 0 ? 21 : -6, 2.4, 6.72); } solid(1, 3.7, 1, STEEL, -12.6, 2);
       ramp(-9.5, -19.5, 0, 5, 17.5, 4.4, 0, [WOOD, 0xa87850], false); rail([[x, -13, 7.9], [x, 21, 7.9], [x, 26, 6.4]]);
       for (const [a, b] of [[-20, -18], [-20, -6], [-20, 6], [-16, 16], [-21, 20], [8, 16]]) mesa(a, b, pick([RED, GOLD, AQUA])); lights(-24, -20, x - 2, -8, 7.4, 13, [0xffe08a, 0xff8ab0, 0x8ae0ff]); lights(-24, 22, x - 2, 10, 7.4, 13, [0xffe08a, 0xff8ab0, 0x8ae0ff]); for (const z of [-20, 22]) solid(.4, 7.4, .4, WOOD, -24, z);
       gente(-20, 0, 3); gente(-17, 11, 3); gente(-4, 3, 4, 4.4); gente(8.6, 13, 2);
@@ -197,12 +198,11 @@ export function buildBarrio(K, lit, dz) {
 // ===================== LO QUE SE MUEVE: taxis y furgonetas por el barrio, y gente que salta cuando haces trucos cerca =====================
 export function makeBarrioLife(H) {
   const { world, part, glow, BOX, mat, sfx, S } = H, { body, copies } = bodyKit(H);
-  const P = (g, w, h, d, c, x, y, z, hull, m) => part(g, w, h, d, c, x, y, z, hull, m), wheels = (g, zs, x) => { for (const z of zs) for (const s of [-1, 1]) P(g, .35, .8, .8, INK, s * x, .4, z, false); };
-  const lamps = (g, w, z0, z1) => { P(g, w, .22, .12, 0xfff2c0, 0, .85, z0, false, glow(0xfff2c0)); P(g, w, .2, .12, 0xff3a4a, 0, .85, z1, false, glow(0xff3a4a)); };
+  const P = (g, w, h, d, c, x, y, z, hull, m) => part(g, w, h, d, c, x, y, z, hull, m);
   const KIND = {
-    taxi: { len: 4.4, w: 2.1, h: 1.5, make(g) { P(g, 2.1, .8, 4.4, YEL, 0, .8, 0); P(g, 1.9, .65, 2.3, 0x2a3a5a, 0, 1.45, -.2); P(g, 2.14, .25, 4.42, INK, 0, .8, 0, false); P(g, .9, .35, .5, WHITE, 0, 1.95, -.2, false, glow(WHITE)); lamps(g, 1.8, 2.24, -2.24); wheels(g, [-1.4, 1.4], 1); } },
-    furgo: { len: 5.6, w: 2.3, h: 2.6, make(g) { P(g, 2.3, 2, 3.8, 0xf4ead8, 0, 1.6, -.8); P(g, 2.34, .5, 3.84, 0xd8584a, 0, 1.4, -.8, false); P(g, 2.2, 1.3, 1.8, 0xd8584a, 0, 1.2, 1.9); P(g, 2, .8, .9, 0x2a3a5a, 0, 1.9, 1.5); P(g, 1.4, .5, 1.4, 0xf2a83a, 0, 2.8, -1, false); lamps(g, 1.9, 2.84, -2.74); wheels(g, [-1.8, 1.8], 1.05); } },
-    limo: { len: 7.6, w: 2.1, h: 1.5, make(g) { P(g, 2.1, .8, 7.6, 0xf4f0f4, 0, .8, 0); P(g, 1.9, .65, 4.8, 0x2a2438, 0, 1.45, -.2); P(g, 2.14, .14, 7, PINK, 0, .5, 0, false, glow(PINK)); lamps(g, 1.8, 3.84, -3.84); wheels(g, [-2.8, 2.8], 1); } },
+    taxi: { len: 4.4, w: 2.1, h: 1.5, make(g) { coche(enGrupo(g, part, glow), YEL, { taxi: true }); } },
+    furgo: { len: 5.6, w: 2.3, h: 2.6, make(g) { furgoneta(enGrupo(g, part, glow), 0xd8584a, { toldo: 0xf2a83a }); } },
+    limo: { len: 7.6, w: 2.1, h: 1.5, make(g) { coche(enGrupo(g, part, glow), 0xf4f0f4, { L: 7.5 }); P(g, 1.94, .1, 6.6, PINK, 0, .2, 0, false, glow(PINK)); for (const s of [-1, 1]) for (const z of [-1.4, 0, 1.4]) P(g, .1, .1, .7, PINK, s * .5, 1.6, z, false, glow(PINK)); } },
   };
   // dos vueltas: la corta rodea el parque y el avión-bar; la larga, los dos distritos
   const R1 = loop(-40, 40, 358, 522, 11), R2 = loop(-200, 200, 367, 513, 11), V = 9;

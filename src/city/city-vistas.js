@@ -3,9 +3,10 @@
 // Cero colisiones, cero mutación de Math.random global, cero intrusión en la zona jugable, ≤ 6 draw calls.
 import * as THREE from 'three';
 import { skinMat } from '../render/floor.js';
-import { instancedZones } from '../core/boxes.js';
+import { boxGeo, instancedZones } from '../core/boxes.js';
 import { DECK, deckY, NORTH_LIMIT } from './city-grid.js';
 import { seeded } from '../core/math.js';
+import { coche, enLote, furgoneta } from './modelos.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const UP = new THREE.Vector3(0, 1, 0);
@@ -848,6 +849,7 @@ export function createCityVistas({ world, BOX, grad, WORLD = 272, SOUTH_LIMIT = 
         len,
         w,
         h,
+        big: isBig,
         col: pick(CAR_COLS),
       });
     }
@@ -892,12 +894,14 @@ export function createCityVistas({ world, BOX, grad, WORLD = 272, SOUTH_LIMIT = 
     addTwoWaySplineTraffic(fullBridgePts, { countPerLane: 10, laneOff: 3.4, speedMin: 26, speedMax: 37 });
   }
 
-  const carBodyMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, fog: true });
-  const carBodyMesh = new THREE.InstancedMesh(BOX, carBodyMat, trafficCars.length);
-  carBodyMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  carBodyMesh.userData.dyn = true;
-  carBodyMesh.userData.noMini = true;
-  carBodyMesh.frustumCulled = false;
+  // Tres modelos (coche de lejos, coche y furgoneta) hechos a 1 × 1 × 1: cada vehículo lo estira a su medida y le da su color
+  const carBodyMat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad, fog: true, vertexColors: true });
+  const unidad = (dibuja, w, h, l) => { const L = []; dibuja(enLote((a, b, c, col, x, y, z) => L.push([a / w, b / h, c / l, col, x / w, y / h - .5, z / l, 0]))); return boxGeo(L); };
+  const lejos = trafficCars.map(c => !c.big && !deckCars.includes(c));   // los que no cruzan el tablero jugable, solo la silueta
+  const carBodies = [[(c, i) => lejos[i], unidad(p => coche(p, 0xffffff, { simple: true }), 2, 1.56, 4.3)], [(c, i) => !c.big && !lejos[i], unidad(p => coche(p, 0xffffff), 2, 1.56, 4.3)], [c => c.big, unidad(p => furgoneta(p, 0xdfe3e8, { base: 0xffffff }), 2.3, 2.65, 5.6)]].map(([cuales, geo]) => {
+    const L = trafficCars.filter(cuales), m = new THREE.InstancedMesh(geo, carBodyMat, L.length); L.forEach((c, i) => { c.body = m; c.slot = i; });
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.userData.dyn = true; m.userData.noMini = true; m.frustumCulled = false; return m;
+  });
 
   const carLightMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.42, fog: true });
   const carLightMesh = new THREE.InstancedMesh(BOX, carLightMat, trafficCars.length);
@@ -910,13 +914,13 @@ export function createCityVistas({ world, BOX, grad, WORLD = 272, SOUTH_LIMIT = 
     const cl = new THREE.Color();
     for (let i = 0; i < trafficCars.length; i++) {
       const c = trafficCars[i];
-      carBodyMesh.setColorAt(i, cl.setHex(c.col));
+      c.body.setColorAt(c.slot, cl.setHex(c.col));
       carLightMesh.setColorAt(i, cl.setHex(c.isHeadlight ? HEAD_COL : TAIL_COL));
     }
-    if (carBodyMesh.instanceColor) carBodyMesh.instanceColor.needsUpdate = true;
+    for (const m of carBodies) if (m.instanceColor) m.instanceColor.needsUpdate = true;
     if (carLightMesh.instanceColor) carLightMesh.instanceColor.needsUpdate = true;
   }
-  group.add(carBodyMesh);
+  group.add(...carBodies);
   group.add(carLightMesh);
 
   // =========================================================================
@@ -972,6 +976,14 @@ export function createCityVistas({ world, BOX, grad, WORLD = 272, SOUTH_LIMIT = 
     addSB(bx + L * 0.03, 13.2, 0, L * 0.095, 1.0, W * 1.08, 0x202a38);
     addSB(bx - L * 0.06, 12.2, 0, 3.2, 4.4, 2.6, 0xc83a38);
     addSB(bx + L * 0.01, 16.0, 0, 1.0, 4.2, 1.0, 0xd4dce6);
+
+    // Detalle: chapa y puertas de los contenedores, ventanas del puente, botes salvavidas, barandillas, franja de la chimenea y grúas de cubierta
+    for (let s = 0; s < stacks; s++) { const cx = L * 0.30 - s * (cLen + 0.95); for (let k = -2; k <= 2; k++) for (const e of [-1, 1]) addSB(cx + k * cLen * .2, 6.75, e * W * .23, .22, 2.3, W * .39, 0x3a404c); }
+    for (let s = 1; s < stacks; s++) for (const e of [-1, 1]) addSB(L * 0.30 - s * (cLen + 0.95) + cLen / 2 + .47, 8.4, e * W * .42, .4, 5.6, .4, 0x8a929e);
+    for (let k = 0; k < 4; k++) { addSB(bx, 6.6 + k * 1.5, 0, L * .125, .62, W * .85, 0x2a3a5a); addSB(bx + L * .081, 6.6 + k * 1.5, 0, .3, .62, W * .66, 0x2a3a5a); }
+    for (const e of [-1, 1]) { addSB(bx + L * .01, 9.6, e * W * .46, 4.2, 1.1, 1.1, 0xff8a30); addSB(bx + L * .01, 10.2, e * W * .46, 3, .4, .8, 0xf4f7fc); addSB(-L * .02, 6, e * W * .47, L * .84, .14, .14, 0xf4f7fc); for (let k = 0; k < 12; k++) addSB(-L * .42 + k * L * .073, 5.7, e * W * .47, .14, .7, .14, 0xf4f7fc); addSB(L * .5, 4.6, e * W * .2, 1, 1.2, .3, 0x20242e); }
+    addSB(-L * .02, 4.4, 0, L * .905, .4, W * 1.02, 0xf4f7fc); addSB(bx - L * .06, 13.2, 0, 3.3, .8, 2.7, 0xf4f7fc); addSB(bx - L * .06, 14.6, 0, 2.6, .5, 2.1, 0x2a2c36);
+    addSB(bx + L * .01, 17.2, 0, .3, .3, 5, 0xd4dce6); addSB(bx + L * .01, 15.2, 0, .5, .4, 3.4, 0xf4f7fc); addSB(L * .47, 7.4, 0, .5, 4, .5, 0xd4dce6); addSB(L * .47, 5.9, 0, 2.6, .9, W * .3, 0xe0aa30); addSB(L * .56, 6.7, 0, L * .05, .8, W * .3, sp.hull);
 
     // Estela de espuma sutil en popa (y = 0.22 fijo sobre la superficie del mar)
     addSB(-L * 0.64, 0.22, 0, L * 0.24, 0.18, W * 0.56, 0xdff5ff, true);
@@ -1068,7 +1080,7 @@ export function createCityVistas({ world, BOX, grad, WORLD = 272, SOUTH_LIMIT = 
       );
       _S.set(sw, sh, sl);
       _M.compose(_P, _Q, _S);
-      carBodyMesh.setMatrixAt(i, _M);
+      c.body.setMatrixAt(c.slot, _M);
 
       // Bloque luminoso de faros (delante) o pilotos traseros (detrás) orientado en 3D
       const lLen = 1.65 * lightLenMul * edgeFade;
@@ -1087,7 +1099,7 @@ export function createCityVistas({ world, BOX, grad, WORLD = 272, SOUTH_LIMIT = 
       _M.compose(_P, _Q, _S);
       carLightMesh.setMatrixAt(i, _M);
     }
-    carBodyMesh.instanceMatrix.needsUpdate = true;
+    for (const m of carBodies) m.instanceMatrix.needsUpdate = true;
     carLightMesh.instanceMatrix.needsUpdate = true;
   }
 

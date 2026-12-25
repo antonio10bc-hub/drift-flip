@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { AIR_DZ } from '../city/city-grid.js';
 import { rig } from '../core/rig.js';
+import { autobus, carro, cisterna, enGrupo, sigueme, tractor } from '../city/modelos.js';
 
 const YEL = 0xf2c230, WHITE = 0xf0f2f4, INK = 0x0f0f1b, ORANGE = 0xff8a30;
 const SUIT = [0xd83a4a, 0x3a8ae8, 0xf2c230, 0x5ad06a, 0xe86a8a, 0x2a2a36, 0xff8a30, 0x8a3ab0, 0x2ea88a];
@@ -62,15 +63,12 @@ export function makeTerminalLife(H) {
   const im = new THREE.InstancedMesh(BOX, mat(0xffffff), bags.length); im.userData.dyn = im.userData.noMini = true; im.frustumCulled = false; const col = new THREE.Color(); bags.forEach((b, i) => im.setColorAt(i, col.setHex(b.c))); world.add(im);
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3();
   // vehículos de rampa
-  const P = (g, w, h, d, c, x, y, z, hull, m) => part(g, w, h, d, c, x, y, z, hull, m);
-  const wheels = (g, zs, x = 1) => { for (const z of zs) for (const s of [-1, 1]) P(g, .35, .8, .8, INK, s * x, .4, z, false); };
-  const lamp = g => P(g, .5, .3, .3, 0xffb020, 0, 0, 0, false, glow(0xffb020));
+  const en = g => enGrupo(g, part, glow);
   const KIND = {
-    bus: { len: 12, w: 3, h: 3.4, make(g) { P(g, 3, 2.9, 12, 0xf4f4f0, 0, 1.95, 0); P(g, 3.06, 1, 11, 0x2a3a5a, 0, 2.3, 0, false); P(g, 3.06, .4, 12.04, 0x3a8ae8, 0, 1.1, 0, false); P(g, 2.4, .25, .1, 0xfff2c0, 0, .9, 6.05, false, glow(0xfff2c0)); wheels(g, [-4, 4], 1.4); } },
-    tug: { len: 13, w: 2.2, h: 1.9, make(g) { P(g, 2, 1.1, 2.8, YEL, 0, .85, 4.8); P(g, 1.8, .9, 1.1, 0x2a3a5a, 0, 1.75, 4.4); lamp(g).position.set(0, 2.35, 4.4); wheels(g, [4, 5.7]);
-      for (const z of [.6, -3.6]) { P(g, 1.8, .2, 3.4, 0x8a8e96, 0, .7, z); wheels(g, [z - 1.1, z + 1.1], .9); [-1.1, 0, 1.1].forEach((k, i) => P(g, 1.3, .8, .8, SUIT[(i * 2 + (z > 0 ? 1 : 4)) % 9], 0, 1.2, z + k)); P(g, .15, .15, 1, INK, 0, .6, z + 2.1, false); } } },
-    fuel: { len: 9, w: 2.6, h: 3.1, make(g) { P(g, 2.5, 2, 6, WHITE, 0, 1.9, -1.4); P(g, 2.56, .5, 6.04, 0xd83a4a, 0, 1.8, -1.4, false); P(g, 2.4, 2.2, 2.2, 0xd83a4a, 0, 1.6, 3.2); P(g, 2.44, .8, 1.4, 0x2a3a5a, 0, 2.1, 3.65, false); lamp(g).position.set(0, 2.9, 3); wheels(g, [-3, -1.2, 3.1], 1.15); } },
-    follow: { len: 4.6, w: 2.1, h: 1.7, make(g) { P(g, 2, .8, 4.4, YEL, 0, .75, 0); P(g, 1.8, .7, 2.2, 0x2a3a5a, 0, 1.4, -.2); P(g, 2.02, .3, 1, INK, 0, .8, 1, false); P(g, 1.9, .6, .3, INK, 0, 2.1, -.4); P(g, 1.6, .3, .32, YEL, 0, 2.1, -.4, false, glow(YEL)); wheels(g, [-1.4, 1.4], .95); } },
+    bus: { len: 12, w: 3, h: 3.4, make(g) { autobus(en(g), 0x3a8ae8); } },
+    tug: { len: 13, w: 2.2, h: 1.9, make(g) { const p = en(g); tractor(p, 4.8); for (const z of [.9, -3.6]) carro(p, z, [0, 1, 2, 3, 4].map(i => SUIT[(i * 2 + (z > 0 ? 1 : 4)) % 9])); } },
+    fuel: { len: 9, w: 2.6, h: 3.1, make(g) { cisterna(en(g), 0xd83a4a); } },
+    follow: { len: 4.6, w: 2.1, h: 1.7, make(g) { sigueme(en(g)); } },
   };
   const cars = [['bus', 0, 1], ['tug', .25, 1], ['fuel', .52, 1], ['tug', .78, 1], ['follow', .1, -1], ['bus', .36, -1], ['tug', .6, -1], ['fuel', .84, -1]].map(([k, f, dir]) => {
     const T = KIND[k], g = new THREE.Group(); g.userData.dyn = true; world.add(g); T.make(g);

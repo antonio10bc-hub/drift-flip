@@ -9,6 +9,7 @@ import { createRng } from '../city/map-kit.js';
 import { bake } from '../core/bake.js';
 import { LOD } from '../core/boxes.js';
 import { TAU } from '../core/math.js';
+import { carguero, enGrupo, ferry, lancha, velero } from '../city/modelos.js';
 
 const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const SKIN = [0xf0c8a0, 0xd8a078, 0xa87050, 0x7a4a30, 0xf4d8b8];
@@ -134,10 +135,11 @@ export function buildEnv(def, X) {
   for (const L of E.boats || []) {
     for (let i = 0; i < L.n; i++) {
       const g = K.dyn(), kind = L.kind[i % L.kind.length], hull = pick(L.col ?? [0xf4f4f0]);
-      if (kind === 'vela') { part(g, 2.4, 1, 7, hull, 0, .4, 0); part(g, 2, .5, 3, 0xc8a070, 0, 1, -.6, false); part(g, .2, 9, .2, 0xe8e8e0, 0, 5.4, .6, false); for (let k = 0; k < 4; k++) part(g, .1, 2, 4 - k * .9, 0xffffff, 0, 1.8 + k * 2, -.6 + k * .45, false); }
-      else if (kind === 'ferry') { part(g, 6, 2, 20, 0x2a7a4a, 0, .6, 0); part(g, 5.4, 1.8, 14, 0xf2d040, 0, 2.5, 0); part(g, 4.6, 1.4, 8, 0xf4f4f0, 0, 4, 0); part(g, 1, 2, 1, 0xd83a3a, 0, 5.6, -2, false); }
-      else if (kind === 'lancha') { part(g, 2.2, .9, 6, hull, 0, .35, 0); part(g, 1.8, .8, 2, 0x2a3a5a, 0, 1.1, -.4); part(g, 2.6, .1, 4, 0xffffff, 0, -.05, -5, false); }
-      else { part(g, 9, 4, 52, hull, 0, 1.2, 0); part(g, 8, .4, 50, 0xb83a3a, 0, -.8, 0, false); for (let k = 0; k < 6; k++) part(g, 7.6, 2.4 + (k % 3), 5.4, pick([0xd83a3a, 0x3a7ad8, 0xf2c230, 0x3ab85a, 0xe8823a]), 0, 4.3, -16 + k * 6.2); part(g, 8, 7, 6, 0xf4f4f0, 0, 6.5, 22); part(g, 2, 3, 2, 0xd83a3a, 0, 11.5, 23, false); }
+      const p = enGrupo(g, part);
+      if (kind === 'vela') velero(p, hull, { alto: 9 });
+      else if (kind === 'ferry') ferry(p);
+      else if (kind === 'lancha') { lancha(p, hull, { L: 6.4, w: 2.2 }); part(g, 2.6, .1, 4, 0xffffff, 0, -.05, -5.2, false); }
+      else { const C = []; for (let k = 0; k < 6; k++) C.push(pick([0xd83a3a, 0x3a7ad8, 0xf2c230, 0x3ab85a, 0xe8823a])); carguero(p, hull, C); }
       bake(g, {});
       const lane = rnd(L.at[0], L.at[1]), len = L.to - L.from, v = (L.v ?? 4) * rnd(.6, 1.3) * (next() < .5 ? 1 : -1), off = rnd(0, len), bob = rnd(0, TAU);
       K.anim(t => {

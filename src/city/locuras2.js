@@ -8,6 +8,7 @@ import { bake } from '../core/bake.js';
 import { makeWhale } from './beasts.js';
 import { makeMoverRail } from './map-kit.js';
 import { TAU, clamp, smooth, angDiff } from '../core/math.js';
+import { enGrupo, vagon } from './modelos.js';
 
 const D2R = Math.PI / 180;
 
@@ -170,9 +171,8 @@ export function makeLocuras2(H) {
     const P = ringPath(127, 1, 12), h0 = TA.h, cars = [];
     for (let k = 0; k < 3; k++) {
       const g = dynGroup();
-      part(g, 2.6, 2.8, 9, 0xf4f4e8, 0, 1.6, 0); part(g, 2.66, .5, 9.04, k ? 0x3a8ae8 : 0xd83a4a, 0, .55, 0, false);
-      part(g, 2.66, .9, 7.6, 0x2a3a5a, 0, 2.15, 0, false); part(g, 1.2, .7, 7, 0x3a3a46, 0, -.1, 0);
-      if (k === 0) { part(g, 2.4, 2.2, 1.4, 0xf4f4e8, 0, 1.3, 5.1); part(g, 2.2, .9, .3, 0x2a3a5a, 0, 2, 5.85, false); part(g, .6, .3, .1, 0xfff2c0, 0, .9, 5.85, false, glow(0xfff2c0)); }
+      part(g, 1.2, .7, 7, 0x3a3a46, 0, -.1, 0); vagon(enGrupo(g, part, glow), k ? 0x3a8ae8 : 0xd83a4a, { morro: k === 0 ? 1 : 0, faldon: false });
+      for (const z of [-4, 0, 4]) part(g, .16, .5, .16, 0x3a3a46, 0, 3.1, z, false);   // pies de la barra del techo
       const rail = moverRail(g, [[0, 3.35, -4.2], [0, 3.35, 4.2]], { label: '¡MONORRAÍL!', comboName: 'TREN', comboPts: 250 });
       bake(g, { geo: BOX });
       const box = { x: 0, z: 0, hw: 1.3, hd: 4.5, h: h0 + 3, floor: true, dyn: true }; boxes.push(box); const cr = { box, dx: 0, dz: 0 }; carriers.push(cr);

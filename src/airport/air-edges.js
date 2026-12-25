@@ -3,6 +3,7 @@
 //   ESTE: motel de carretera, minigolf, gasolinera, casitas, fábrica, desguace de aviones e invernaderos.  OESTE: bloques con ropa tendida, fútbol, silos, patio de contenedores con su tren y huertas.
 import { makeArch } from './air-arch.js';
 import { bodyKit } from './air-convoys.js';
+import { aEscala, camion, coche as modeloCoche, contenedor, enGrupo, enLote, formaDe, avion, locomotora, plataforma } from '../city/modelos.js';
 
 const YEL = 0xf2c230, WHITE = 0xf4f0e8, INK = 0x1a1c28, RED = 0xd83a4a, BLUE = 0x3a6ab8, GREEN = 0x4a9a6a, ORANGE = 0xe8803a, STEEL = 0x6a7480, WOOD = 0x9a6a42, GLASS = 0x2a3a5a, ROAD = 0x3c3e46, WALK = 0xb0aca4, PINK = 0xff5aa0;
 const GRASS = 0x7cae5c, EARTH = 0xa8845a, LEAF = [0x4f8a4a, 0x3f7448, 0x5f9a4c], MILL = [[452, 742], [470, 860], [458, 980], [-452, 760], [-470, 880], [-456, 1000]], TRACK = -327, T0 = 604, T1 = 1186;
@@ -17,7 +18,8 @@ export function buildEdges({ B, seedAt }, lit) {
   const casa = (x, z, w, d, h, c, o = {}) => { const P = A.edif(s * x, z, w, d, h, c, { sides: fr() + 'sn', ...o, shops: o.shops && { [fr()]: o.shops } }); return P[fr()] || NO; };
   const arbol = (x, z, k = 1) => { const h = rnd(1.6, 2.6) * k; b(.6 * k, h, .6 * k, 0x5a4434, x, h / 2, z); b(3.4 * k, 2.6 * k, 3.4 * k, pick(LEAF), x, h + 1.1 * k, z, k > 1); b(2.2 * k, 1.4 * k, 2.2 * k, pick(LEAF), x, h + 2.9 * k, z); };
   const solar = (x0, x1, z0, z1, c, y = .3) => b(x1 - x0, y, z1 - z0, c, (x0 + x1) / 2, y / 2, (z0 + z1) / 2);
-  const CAR = [RED, BLUE, WHITE, YEL, 0x2a2a36, 0x8a92a0, 0x2ea88a], coche = (x, z, ry = 0, c = pick(CAR)) => { b(2.1, 1, 4.4, c, x, .95, z, false, false, ry); b(1.8, .7, 2.2, GLASS, x, 1.7, z, false, false, ry); };
+  const en = (x, z, ry = 0, y = 0) => enLote((w, h, d, c, X, Y, Z, r, hull, glow) => b(w, h, d, c, X, Y, Z, hull, glow, r), x, z, ry, y);   // un modelo en este lado
+  const CAR = [RED, BLUE, WHITE, YEL, 0x2a2a36, 0x8a92a0, 0x2ea88a], coche = (x, z, ry = 0, c = pick(CAR)) => modeloCoche(en(x, z, ry, .2), c, { forma: formaDe(x, z), simple: true });
   const farola = (x, z, d = 1) => { b(.3, 7, .3, STEEL, x, 3.5, z); b(2.4, .25, .4, STEEL, x + d, 7, z); b(1, .2, .5, 0xfff2c0, x + d * 1.8, 6.85, z, false, true); };
   const casita = (x, z, c, t) => {   // chalé con tejado a dos aguas, jardín, valla y buzón
     solar(x - 10, x + 10, z - 8.4, z + 8.4, pick([GRASS, 0x8aba62, 0x72a656]), .34); b(8, 3.6, 9, c, x, 2.1, z, true); for (let k = 0; k < 4; k++) b(9.4 - k * 2.3, .8, 10, t, x, 4.3 + k * .7, z, k === 0); b(1.1, 2.2, 1.1, 0x9a5a48, x + 2.2, 6.4, z + 2.6);
@@ -68,7 +70,7 @@ export function buildEdges({ B, seedAt }, lit) {
   // fábrica con chimeneas y depósito
   nave(335, 560, 24, 50, 9, 0xb06a4a, 0x7a8a94); nave(398, 548, 46, 26, 11, 0x8a9a8a, 0xb8604a); chimenea(382, 578, 34); chimenea(394, 578, 27); for (const x of [410, 422]) { b(9, 12, 9, 0xd8dce4, x, 6, 577, true); b(9.2, 1, 9.2, ORANGE, x, 9, 577); } nave(480, 560, 40, 40, 8, 0x9a8a7a, 0x5a7a6a); for (let z = 538; z < 586; z += 6) coche(422, z > 566 ? 566 : z, Math.PI / 2);
   // desguace de aviones: fuselajes sin alas, colas apiladas y la grúa del imán
-  const fus = (x, z, c, ry, L = 26) => { const dx = Math.sin(ry), dz = Math.cos(ry); b(4.2, 4.2, L, WHITE, x, 2.6, z, true, false, ry); b(4.3, .6, L, c, x, 2, z, false, false, ry); b(4.3, .5, L * .8, GLASS, x, 3.4, z, false, false, ry); b(3.2, 3.2, .3, INK, x + dx * L / 2, 2.6, z + dz * L / 2, false, false, ry); if (R() < .6) b(.6, 5.4, 4, c, x - dx * L * .42, 7, z - dz * L * .42, true, false, ry); };
+  const fus = (x, z, c, ry, L = 26) => { const dx = Math.sin(ry), dz = Math.cos(ry); const p = en(x, z, ry); avion(p, { y: .5, zA: -L / 2, zB: L / 2, c, cola: null, romo: true }); p(3.2, 3.2, .3, INK, 0, 2.6, L / 2); for (let k = -3; k <= 3; k++) p(.14, 3.2, .4, STEEL, k * .5, 2.6, L / 2); for (const e of [-1, 1]) { p(1.4, .5, 5, STEEL, e * 2.4, 1.7, 0); p(1, .3, 1, 0x8a5a44, e * 2.2, 3.9, L * .2 * e); } if (R() < .6) { p(.6, 3.2, 4, c, 0, 6, -L * .42, true); p(.6, 2.3, 3, c, 0, 8.6, -L * .42 - .5, true); p(.7, .16, 3, WHITE, 0, 6.6, -L * .42); p(.7, 4, .16, INK, 0, 6.6, -L * .42 - 1.3); } };
   fus(334, 628, BLUE, .2, 28); fus(334, 656, ORANGE, 1.4, 22); fus(384, 624, GREEN, 1.7); fus(388, 640, RED, 1.5); fus(386, 658, 0x7a4ac8, 1.62); fus(480, 640, YEL, .4, 30);
   for (let k = 0; k < 5; k++) b(10 - k, .7, 4, [BLUE, RED, WHITE, ORANGE, GREEN][k], 418, .7 + k * .72, 622, true, false, k * .5); for (let k = 0; k < 16; k++) b(rnd(1, 3), rnd(.8, 2.4), rnd(1, 3), pick([STEEL, 0x8a5a44, 0xb8bcc4, RED]), rnd(408, 426), .9, rnd(636, 664), false, false, R() * 3);
   b(4, 3, 5, YEL, 404, 1.8, 648, true); b(1, 20, 1, YEL, 404, 13, 648, true); b(20, 1, 1, YEL, 411, 23, 648, true); b(.15, 9, .15, INK, 420, 18.5, 648); b(3, .8, 3, RED, 420, 13.8, 648, true); b(2, 1.4, 4, 0x8a92a0, 420, 12.6, 648); cartel(320, 641, 'AVIONES USADOS', 0x2a4a3a, YEL, .3, 9);
@@ -89,11 +91,11 @@ export function buildEdges({ B, seedAt }, lit) {
   for (const [x, z] of [[374, 455], [426, 455], [374, 507], [426, 507]]) { b(.7, 17, .7, STEEL, x, 8.5, z, true); b(.6, 2.6, 4.4, 0xfff6d8, x, 17.6, z, false, true); } for (let k = 0; k < 11; k++) { const c = k % 2 ? RED : BLUE, x = rnd(382, 418), z = rnd(464, 496); b(.6, .8, .4, c, x, 1.5, z); b(.4, .7, .3, WHITE, x, .8, z); b(.4, .4, .4, 0xe8b088, x, 2.1, z); } cartel(322, 490, 'C D NUDO', 0x1a3a6a, YEL, .5, 11);
   // silos y harinera
   for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) { const x = 340 + i * 10 - 2, z = 540 + j * 11; b(8, 20, 5.6, 0xe4e0d4, x, 10, z, true); b(5.6, 20, 8, 0xe4e0d4, x, 10, z, true); b(6.4, 1.4, 6.4, 0xb8b4a8, x, 20.6, z); b(8.1, .5, 5.7, 0x4a78b8, x, 15, z); b(5.7, .5, 8.1, 0x4a78b8, x, 15, z); } b(6, 27, 6, 0x4a78b8, 340, 13.5, 584, true); b(3, 1.6, 46, STEEL, 342, 22.4, 562, true); cartel(321, 560, 'HARINAS', 0x4a78b8, WHITE, .5, 8);
-  nave(398, 546, 44, 24, 9, 0x4a78b8, 0xe8803a); for (let k = 0; k < 7; k++) { const x = 380 + k * 6.4; b(2.8, 3.2, 10, [ORANGE, WHITE, GREEN, BLUE][k % 4], x, 2.6, 576, true); b(2.6, 2.6, 2.4, pick([RED, WHITE, YEL]), x, 1.8, 569, true); } nave(480, 560, 38, 36, 8, 0xc8a878, 0x4a78b8);
+  nave(398, 546, 44, 24, 9, 0x4a78b8, 0xe8803a); for (let k = 0; k < 7; k++) { const x = 380 + k * 6.4; camion(aEscala(en(x, 575, Math.PI), 1, 1.1, 1.16), [ORANGE, WHITE, GREEN, BLUE][k % 4], { cab: pick([RED, WHITE, YEL]), w: 2.8 }); } nave(480, 560, 38, 36, 8, 0xc8a878, 0x4a78b8);
   // puerto seco: vía con su tren (lo mueve makeEdges), grúa pórtico y pilas de contenedores
   for (const e of [-.8, .8]) b(.16, .2, T1 - T0, 0xb0b4bc, -TRACK + e, .5, (T0 + T1) / 2); b(5, .24, T1 - T0, 0x7a7064, -TRACK, .3, (T0 + T1) / 2); for (let z = T0 + 2; z < T1; z += 3) b(3.2, .12, .5, 0x4a3a30, -TRACK, .43, z);
-  for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const n = 1 + (R() * 4 | 0), x = 344 + (i > 0 ? 24 : 0) + i * 9; if (x > 356 && x < 372) continue; for (let k = 0; k < n; k++) { const c = pick([ORANGE, BLUE, GREEN, RED, 0x7a4ac8, YEL]); b(5.4, 2.8, 12, c, x, 1.7 + k * 2.8, 620 + j * 14, true); b(5.5, .3, 12.1, INK, x, 3 + k * 2.8, 620 + j * 14); } }
-  for (const z of [632, 648]) for (const x of [321, 350]) b(1.2, 19, 1.2, YEL, x, 9.5, z, true); for (const z of [632, 648]) b(38, 1.4, 1.4, YEL, 337, 19.4, z, true); b(5, 2.4, 18, INK, 333, 20.8, 640); b(.2, 7, .2, INK, 333, 16, 640); b(3, 2.8, 12, ORANGE, 333, 11, 640, true); nave(480, 640, 36, 44, 8, 0xe8803a, 0x4a78b8);
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const n = 1 + (R() * 4 | 0), x = 344 + (i > 0 ? 24 : 0) + i * 9; if (x > 356 && x < 372) continue; for (let k = 0; k < n; k++) { const c = pick([ORANGE, BLUE, GREEN, RED, 0x7a4ac8, YEL]); contenedor(en(x, 620 + j * 14), 5.4, 2.8, 12, c, 0, .3 + k * 2.8, 0); } }
+  for (const z of [632, 648]) for (const x of [321, 350]) b(1.2, 19, 1.2, YEL, x, 9.5, z, true); for (const z of [632, 648]) b(38, 1.4, 1.4, YEL, 337, 19.4, z, true); b(5, 2.4, 18, INK, 333, 20.8, 640); b(.2, 7, .2, INK, 333, 16, 640); contenedor(en(333, 640), 3, 2.8, 12, ORANGE, 0, 9.6, 0); nave(480, 640, 36, 44, 8, 0xe8803a, 0x4a78b8);
   // embocaduras del tren: cochera al sur y túnel en la loma al norte
   b(10, 8, 14, 0xb06a4a, -TRACK, 4.2, T0 - 5, true); b(6, 5.4, .3, INK, -TRACK, 2.9, T0 + 2.2); for (let k = 0; k < 4; k++) b(44 - k * 9, 4, 26 - k * 5, pick(LEAF), -TRACK, 2 + k * 4, T1 + 10 + k, k === 0); b(8, 7, 2, 0x9a9a94, -TRACK, 3.5, T1 - 3, true); b(6, 5.4, .3, INK, -TRACK, 2.9, T1 - 4.1);
   // granja: granero, silo, vacas, huerta en bancales, estanque y espantapájaros
@@ -107,8 +109,8 @@ export function buildEdges({ B, seedAt }, lit) {
 // lo que se mueve: coches por los dos bulevares, el mercancías y los molinos de viento de la ladera
 export function makeEdges(H) {
   const { world, part, glow } = H, { copies } = bodyKit(H), P = (g, w, h, d, c, x, y, z, hull, m) => part(g, w, h, d, c, x, y, z, hull, m);
-  const NC = 12, Z0 = 322, LEN = 880, cars = copies(NC * 2, g => { P(g, 2.4, 1.2, 5, 0xe8ecf0, 0, 1.1, 0, false); P(g, 2.1, .8, 2.6, 0xe8ecf0, 0, 2, -.2, false); P(g, 1.9, .3, .15, 0xfff2c0, 0, 1.1, 2.55, false, glow(0xfff2c0)); P(g, 1.9, .3, .15, 0xff3040, 0, 1.1, -2.55, false, glow(0xff3040)); });
-  const loco = copies(1, g => { P(g, 3.2, 3, 13, ORANGE, 0, 2.2, 0, false); P(g, 3, 1.4, 5, ORANGE, 0, 4.4, 2.6, false); }), NW = 9, wag = copies(NW, g => { P(g, 2.9, 3.3, 5.9, BLUE, 0, 2.4, 3.1, false); P(g, 2.9, 3.3, 5.9, RED, 0, 2.4, -3.1, false); });
+  const NC = 12, Z0 = 322, LEN = 880, cars = copies(NC * 2, g => modeloCoche(aEscala(enGrupo(g, part, glow), 1.14), 0xe8ecf0, { forma: 'suv', simple: true }));
+  const loco = copies(1, g => locomotora(enGrupo(g, part, glow), ORANGE)), NW = 9, wag = copies(NW, g => plataforma(enGrupo(g, part, glow), [RED, BLUE]));
   const blade = copies(MILL.length, g => { for (let k = 0; k < 2; k++) P(g, k ? 34 : 1.3, k ? 1.3 : 34, .4, 0xf4f4f0, 0, 0, 0, false); });
   const J = { t: 0 }, wrap = v => ((v % LEN) + LEN) % LEN;
   const place = () => {

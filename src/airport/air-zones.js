@@ -4,6 +4,7 @@
 import { AIR_DZ } from '../city/city-grid.js';
 import { makeArch } from './air-arch.js';
 import { PEOPLE } from './air-barrio.js';
+import { avion as modeloAvion, enLote } from '../city/modelos.js';
 
 const HP = Math.PI / 2, WHITE = 0xf4f0e8, INK = 0x1a1c28, STEEL = 0x5a6070, YEL = 0xf2c230, RED = 0xd83a4a, GREEN = 0x4a9a6a, RUST = 0xb0603a, ORANGE = 0xe8803a, BLUE = 0x3a6ab8, AQUA = 0x3ae0e0, PINK = 0xff5aa0, GOLD = 0xffd060;
 // las aerolíneas: nombre, color de la cola, color del detalle
@@ -11,7 +12,7 @@ const LINES = [['NIMBO', 0x3a8ae8, WHITE], ['FENIX', 0xe8503a, GOLD], ['KOALA', 
 const ZC = 640 + AIR_DZ, ROOF = { x: 126, z0: ZC - 114, z1: ZC + 112, y: 14.8 };
 
 export function buildZones(K, lit, dz) {
-  const { seedAt, setT, W, solid, deco, palm, suitcases, stanchions, cone, drums, pallets, cart, brk, BR, list, cones, boxes, surfs, rails, pieces } = K;
+  const { seedAt, setT, W, solid, hit, deco, palm, suitcases, stanchions, cone, drums, pallets, cart, brk, BR, list, cones, boxes, surfs, rails, pieces } = K;
   const A = makeArch({ deco, solid, W, lit, dz }), { edif, sign, face, stall, lights, awning, pick, rnd } = A, FLIP = { e: 'o', o: 'e', n: 'n', s: 's' }; let m = 1, T0 = '';
   const flat = (w, d, c, x, z, y = .08) => deco(w, .02, d, c, m * x, y, z, 0, false), glow = (w, h, d, c, x, y, z) => deco(w, h, d, c, m * x, y, z, 0, false, true);
   const gente = (x, z, n = 1, y = 0, r = 1.8) => { for (let k = 0; k < n; k++) { const [X, Z] = W(m * x + rnd(-r, r) * (n > 1), z + rnd(-r, r) * (n > 1)); PEOPLE.push([X, Z, rnd(0, 6.28), y]); } };
@@ -53,9 +54,9 @@ export function buildZones(K, lit, dz) {
   // avión de línea aparcado con los colores de la casa
   const avion = (x, z, [n, c, c2]) => {
     if (!libre(x, z, 18, 12, .2)) { why('avión sin sitio', x, z); return; }
-    solid(18, 3.2, 3.4, WHITE, m * x, z, 1, true, true); deco(18.1, .5, 3.5, c, m * x, 2, z, 0, false); deco(2.6, 2.6, 2.8, WHITE, m * (x + 10.2), 2.5, z); deco(.3, .6, 2.2, 0x2a3a5a, m * (x + 11.4), 3.1, z, 0, false); deco(3.2, 4, .5, c, m * (x - 7.8), 6, z); deco(2, 2, .56, c2, m * (x - 7.8), 6.4, z, 0, false); deco(2.4, .3, 7, WHITE, m * (x - 8), 4.4, z);
-    solid(4, .5, 14, 0xd8dce4, m * x, z, 1.1, true, true); for (const s of [-1, 1]) { deco(3, 1.4, 1.4, c, m * (x + 1), .95, z + s * 4.4); } for (const [a, b] of [[7, 0], [-1, 1.2], [-1, -1.2]]) deco(.7, 1, .5, INK, m * (x + a), .5, z + b, 0, false);
-    for (const s of ['n', 's']) { const p = cara(x, z, 18, 3.4, s); for (let u = -6; u < 7; u += 1.2) { p(.5, .55, .06, 0x2a3a5a, u, 3.1, .02); } sign(p, n, 0, 3.85, .13, c, { glow: false, o: .06 }); }
+    hit(18, 3.2, 3.4, m * x, z, 1, true); hit(4, .5, 14, m * x, z, 1.1, true);
+    modeloAvion(enLote(deco, m * x, z, m * Math.PI / 2), { w: 3.4, h: 3.2, y: 1, zA: -9, zB: 9, nl: 3, c, c2, ala: { sw: 5.3, n: 1, d: 4, z: 0, y: 1.35 }, est: { w: 7, z: -8, y: 4, d: 2.4 }, cola: 'simple', dh: 4, dd: 3.2, mot: [[4.4, .95, 1, 1.3, 3]], tren: [7, 1.2, -1, 1], simple: true });
+    for (const s of ['n', 's']) { const p = cara(x, z, 18, 3.4, s); for (let u = -6; u < 7; u += 1.2) { p(.5, .55, .06, 0x2a3a5a, u, 3.1, .06); } sign(p, n, 0, 3.85, .13, c, { glow: false, o: .06 }); }
   };
   const celda = (i, j, f) => { const p = pieces.find(q => q.cell[0] === i && q.cell[1] === j); if (!p) return; T0 = i + ':' + j; const d = ((p.yout - p.yin + Math.PI * 5) % (Math.PI * 2)) - Math.PI; m = Math.abs(d) > .5 && d < 0 ? -1 : 1; seedAt('a:z' + i + ',' + j); setT(p.cx, p.cz, p.yin, 1); f(); m = 1; };
 

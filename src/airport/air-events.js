@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { AIR_DZ } from '../city/city-grid.js';
 import { bodyKit } from './air-convoys.js';
 import { clamp } from '../core/math.js';
+import { LINEA, avion, bomberos, enGrupo, rueda } from '../city/modelos.js';
 
 const WHITE = 0xf0f2f4, INK = 0x0f0f1b, YEL = 0xf2c230, RED = 0xd83a4a, GLASS = 0x2a3a5a, STEEL = 0x5a6070, HP = Math.PI / 2;
 const ZC = 970 + AIR_DZ;                                                     // eje de la pista
@@ -50,17 +51,14 @@ export function makeEvents(H) {
   const TA = 9, V0 = 58, XT = -200, XS = 30, DEC = V0 * V0 / 2 / (XS - XT), TS = TA + V0 / DEC, GO = 50, OUT = 73, TOP = 5.6, FX = 46, EVERY = 4;
   const E = { t: -1, last: -1, foam: 0, slid: 0, paid: false, siren: 0, x: 0, y: 0 };
   const plane = copies(1, g => {
-    P(g, 4.2, 4.2, 25, WHITE, 0, 3.5, 0, true); P(g, 3.6, 3.6, 2.6, WHITE, 0, 3.3, 13.6, true); P(g, 2.4, 2.4, 1.8, WHITE, 0, 3.1, 15.4, true); P(g, 2.6, .6, .3, GLASS, 0, 4.4, 14.9);
-    P(g, 4.28, .7, 25, 0x8a3ab0, 0, 2.6, 0); P(g, 4.28, .45, 22, GLASS, 0, 4.1, 0); P(g, 13, .4, 2.8, WHITE, 0, 4.9, -11, true); P(g, .22, .22, 23.5, YEL, 0, TOP + .5, -.75, true);
-    for (const s of [-1, 1]) { P(g, .6, 4.6, 3.4, 0x8a3ab0, s * 6.2, 7, -11.2, true); for (let k = 0; k < 3; k++) P(g, 3.1, .5, 6 - k * 1.4, k === 2 ? 0x8a3ab0 : WHITE, s * (3.6 + k * 3), 2.85, 1 - k * 1.6, true); P(g, 2, 2, 4, s > 0 ? 0x2a2a30 : 0xd8dce4, s * 5.4, 1.6, 2.4, true); P(g, .8, 1.4, 1.4, INK, s * 1.6, .7, -2); }
-    P(g, 1.5, 1.5, .3, 0xff8a30, 5.4, 1.6, 4.5, false, glow(0xff8a30)); P(g, 1.2, .8, 1.6, 0xff5a20, 5.4, 2.7, 1.6, false, glow(0xff5a20)); P(g, .4, 1.4, .8, INK, 0, .7, 11); P(g, .5, .4, .5, 0xff3030, 0, TOP + .2, -12, false, glow(0xff3030));
+    avion(enGrupo(g, part, glow), { ...LINEA, c: 0x8a3ab0, averia: true }); P(g, .22, .22, 23.5, YEL, 0, TOP + .5, -.75, true);
+    P(g, 1.5, 1.5, .3, 0xff8a30, 5.4, 1.6, 4.5, false, glow(0xff8a30)); P(g, 1.2, .8, 1.6, 0xff5a20, 5.4, 2.7, 1.6, false, glow(0xff5a20)); P(g, .5, .4, .5, 0xff3030, 0, TOP + .2, -12, false, glow(0xff3030));
   });
   const pb = body({ decks: [[0, -13, 0, 4.2, 26, 0, TOP], [2, 1, HP, 5, 9.3, 0, 3.1], [-2, 1, -HP, 5, 9.3, 0, 3.1]], hit: [[0, 2.5, 4.2, 25, 5.5]], bars: [[[[0, TOP + .5, -12.5], [0, TOP + .5, 11]], { label: '¡AVIÓN EN APUROS!', comboName: 'AVIÓN EN APUROS', comboPts: 500, steady: .8 }]] });
   const engine = copies(2, g => {   // camión de bomberos con cañón de espuma en el techo
-    P(g, 3, 2.4, 8, RED, 0, 1.9, 0, true); P(g, 3.06, .5, 8.04, WHITE, 0, 1.5, 0); P(g, 2.7, 1, .2, GLASS, 0, 2.5, 4); P(g, 3.08, .8, 1.6, GLASS, 0, 2.5, 2.8); P(g, 2.4, .4, 4.6, STEEL, 0, 3.3, -1.2); P(g, .6, .7, .6, STEEL, 0, 3.5, 2); P(g, .35, .35, 2.4, INK, 0, 4, 3);
-    for (const s of [-1, 1]) { P(g, .8, .45, .7, s > 0 ? 0x3a8aff : 0xff3030, s * .9, 3.35, 3.2, false, glow(s > 0 ? 0x3a8aff : 0xff3030)); for (const z of [-2.6, 2.6]) P(g, .5, 1.2, 1.2, INK, s * 1.4, .6, z); }
+    bomberos(enGrupo(g, part, glow), RED);
   });
-  const ladder = copies(1, g => { for (let i = 0; i < 10; i++) { const h = (i + .6) / 10 * TOP; P(g, 3.6, h, 1.32, i % 2 ? 0xe85a5a : RED, 0, h / 2, .65 + i * 1.3, true); } for (const s of [-1, 1]) { P(g, .15, .15, 13.6, YEL, s * 1.9, TOP / 2 + .5, 6.5).rotation.x = -Math.atan(TOP / 13); for (const z of [5, 11]) P(g, .3, 1.1, 1.1, INK, s * 1.95, .55, z); } });
+  const ladder = copies(1, g => { for (let i = 0; i < 10; i++) { const h = (i + .6) / 10 * TOP; P(g, 3.6, h, 1.32, i % 2 ? 0xe85a5a : RED, 0, h / 2, .65 + i * 1.3, true); } for (const s of [-1, 1]) { P(g, .15, .15, 13.6, YEL, s * 1.9, TOP / 2 + .5, 6.5).rotation.x = -Math.atan(TOP / 13); for (const z of [5, 11]) rueda(enGrupo(g, part, glow), s * 1.95, z, .55, .3); for (let k = 0; k < 6; k++) P(g, .1, .7, .1, STEEL, s * 1.9, (k + .5) / 6 * TOP + .2, (k + .5) / 6 * 13, false); } });
   const TR = [{ from: 330, to: 50, end: -430, z: ZC - 14, yaw: -HP, go: 11, set: (x, z, y, h) => engine.set(0, x, z, y, h), b: body({ hit: [[0, 0, 3, 8, 3]] }) }, { from: 345, to: 50, end: -430, z: ZC + 14, yaw: -HP, go: 11, set: (x, z, y, h) => engine.set(1, x, z, y, h), b: body({ hit: [[0, 0, 3, 8, 3]] }) },
     { from: -330, to: XS - 26.2, end: 430, z: ZC, yaw: HP, go: 10, set: (x, z, y, h) => ladder.set(0, x, z, y, h), b: body({ decks: [[0, 0, 0, 3.6, 13, TOP, 0, true]] }) }];
   for (const q of TR) { q.x = q.from; q.v = 0; }
