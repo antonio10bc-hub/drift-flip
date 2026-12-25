@@ -1402,3 +1402,32 @@ body.dinc .hud, body.dinc #act, body.dinc #tlines, body.dinc #qk, body.dinc #pop
 @media (max-height: 500px) { #din .vs { padding-block: 6px; } #din .vs i { width: 56px; height: 56px; font-size: 30px; } #din .vs b { font-size: 34px; } #din .vs small, #din .vs em { font-size: 13px; } #din p span { font-size: 14px; padding: 4px 9px; border-width: 3px; } }
 @media (prefers-reduced-motion: reduce) { #din.in .vs, #din.in p span { animation: none; } #din strong.on { animation: dinFade .5s both; } }
 @keyframes dinFade { from, 80% { opacity: 1; } to { opacity: 0; } }
+
+/* ---------- el duelo final (src/rivals/final-film.js, DISENO.md §20.8) ---------- */
+#fin { position: fixed; inset: 0; z-index: 38; pointer-events: none; overflow: hidden; color: #fff; font-family: var(--font); }
+#fin[hidden] { display: none; }
+#fin::before, #fin::after { content: ''; position: absolute; left: 0; right: 0; height: 10vh; background: var(--ink); transition: transform .4s cubic-bezier(.2, .9, .2, 1); z-index: 1; }
+#fin::before { top: 0; transform: translateY(-100%); } #fin::after { bottom: 0; transform: translateY(100%); }
+#fin.in::before, #fin.in::after { transform: none; } #fin.in.cnt::before { transform: translateY(-100%); } #fin.in.cnt::after { transform: translateY(100%); }
+#fin > i { position: absolute; inset: 0; background: #fff; opacity: 0; } #fin > i.on { animation: finFlash .45s linear both; }
+#fin .tt { position: absolute; left: max(5vw, env(safe-area-inset-left, 0px)); bottom: 15vh; display: grid; justify-items: start; gap: 8px; max-width: 90vw; opacity: 0; transform: rotate(-3deg); transform-origin: 0 100%; }
+#fin .tt.on { opacity: 1; }
+#fin small { font-size: clamp(15px, 3.2vh, 30px); background: var(--red); padding: 5px 18px 7px; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+#fin .tt b { font-weight: 400; font-size: min(16vh, 9.5vw); line-height: .95; -webkit-text-stroke: .1em var(--ink); paint-order: stroke fill; text-shadow: .05em .06em 0 var(--red); }
+#fin em { font-style: normal; font-size: clamp(14px, 3vh, 28px); line-height: 1.2; background: #fff; color: var(--ink); padding: 6px 16px 8px; } #fin small:empty, #fin em:empty { display: none; }
+#fin .on small { animation: rivIn .3s .05s cubic-bezier(.2, 1.3, .4, 1) both; } #fin .on b { animation: finSlam .34s cubic-bezier(.2, 1.2, .4, 1) both; } #fin .on em { animation: finFrom .3s .45s cubic-bezier(.2, 1.3, .4, 1) both; }
+#fin.gold .tt b { color: #ffd21f; }
+#fin p { position: absolute; left: 0; right: 0; bottom: 14vh; margin: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 16px; }
+#fin p span, #ctip { display: flex; align-items: center; gap: 10px; background: #fff; color: var(--ink); border: 4px solid var(--ink); padding: 8px 18px; font-size: clamp(15px, 3.4vh, 30px); } #fin p span { animation: finFrom .3s cubic-bezier(.2, 1.4, .4, 1) both; } #fin p span:nth-child(2) { animation-delay: .25s; }
+#fin p span.r, #ctip.r { background: var(--red); color: #fff; } #fin p b, #ctip b { font-weight: 400; }
+#fin kbd, #ctip kbd { font: inherit; min-width: 1.5em; text-align: center; background: var(--red); color: #fff; border: 3px solid var(--ink); border-bottom-width: 6px; padding: 0 .2em; box-sizing: border-box; animation: finKey .7s infinite; } #fin kbd + kbd, #ctip kbd + kbd { animation-delay: .35s; }
+#fin strong { position: absolute; left: 50%; top: 50%; font-weight: 400; font-size: min(34vh, 40vw); line-height: 1; -webkit-text-stroke: .1em var(--ink); paint-order: stroke fill; translate: -50% -50%; opacity: 0; } #fin strong.on { animation: dinNum .55s cubic-bezier(.15, 1.2, .4, 1) both; }
+#fin.ya strong { font-size: min(26vh, 26vw); top: 36%; }
+#fin u { position: absolute; right: max(20px, env(safe-area-inset-right, 0px)); bottom: 0; height: 10vh; display: none; align-items: center; text-decoration: none; font-size: 14px; z-index: 2; } #fin.in:not(.cnt) u { display: flex; }
+#ctip { left: 50%; bottom: 25%; transform: translateX(-50%); font-size: clamp(14px, 2.6vh, 22px); padding: 6px 14px; white-space: nowrap; -webkit-text-stroke: 0; } #ctip[hidden] { display: none; }
+@keyframes finFlash { from { opacity: .95; } }
+@keyframes finSlam { from { transform: scale(2.6); opacity: 0; } 60% { transform: scale(.94); opacity: 1; } }
+@keyframes finFrom { from { transform: translateY(40px) scale(.7); opacity: 0; } }
+@keyframes finKey { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(4px); } }
+@media (max-aspect-ratio: 1 / 1) { #fin .tt b { font-size: 15vw; } #fin p span { font-size: 15px; padding: 6px 10px; border-width: 3px; } #ctip { font-size: 13px; bottom: 34%; } }
+@media (prefers-reduced-motion: reduce) { #fin .on small, #fin .on b, #fin .on em, #fin p span, #fin kbd, #ctip kbd, #fin > i.on { animation: none; } #fin strong.on { animation: dinFade .55s both; } }

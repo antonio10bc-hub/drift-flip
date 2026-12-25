@@ -6,6 +6,7 @@ import { CELL } from '../city/city-grid.js';
 import { createRivals } from './rivals.js';
 import { createReto } from './reto.js';
 import { createDuelFilm } from './duel-film.js';
+import { createFinalFilm } from './final-film.js';
 import { angDiff } from '../core/math.js';
 import { V } from '../core/vec.js';
 import { $ } from '../core/dom.js';
@@ -18,12 +19,19 @@ export function setupRivals({
 }) {
   const guideTo = (k, aim, p) => { if (!k) { if (N.guide?.riv) N.guide = null; } else if (N.guide?.riv === k && N.guide.p === p) N.guide.to.entry = aim; else N.guide = { riv: k, p, to: { ...p, entry: aim }, off: 0, t: 0, dead: false }; };   // flecha por el recorrido de un duelo o del reto; k: de quién es · p: la pieza que toca (el minimapa la marca)
   const COURSEFX = createCourseFx({ portrait: () => camera.aspect < 1, group: cityWorld, cell: CELL, pieces: () => LIVE.PIECES, surfs, rails, boxes, railAt, drawEmblem: (...a) => LIVE.RIV.drawEmblem(...a) });
-  if (!/[?&]autotest/.test(location.search)) LIVE.DFILM = createDuelFilm({ scene, camera, sky, S: () => S, pressed, touch: IS_TOUCH, sfx: (...a) => AU.sfx(...a), duck: (k, d) => AU.duckMusic(k, d), emblem: id => LIVE.RIV.emblemSvg(id), holo: dt => COURSEFX.grow(dt),
-    near: v => { camera.near = RND.post.uniforms.uNear.value = v; },
+  const near = v => { camera.near = RND.post.uniforms.uNear.value = v; }, FILMS = !/[?&]autotest/.test(location.search);
+  const duelFilm = FILMS && createDuelFilm({ scene, camera, sky, S: () => S, pressed, touch: IS_TOUCH, sfx: (...a) => AU.sfx(...a), duck: (k, d) => AU.duckMusic(k, d), emblem: id => LIVE.RIV.emblemSvg(id), holo: dt => COURSEFX.grow(dt),
+    near,
     grid: o => { const g = o.grid?.(); if (g) { placeAt(g); o.h = g.yaw; } const h = o.h; S.yaw = camYaw.v = h; S.vx = S.vz = S.w = S.trauma = S.camOcc = 0; MSLOW.t = 0; camPos.set(S.x - Math.sin(h) * 7, S.y + 3.2, S.z - Math.cos(h) * 7); camLook.set(S.x + Math.sin(h) * 3, S.y + 1.1, S.z + Math.cos(h) * 3); LATE.syncPrevPose(); },   // los dos en la salida, mirando al recorrido, y él un poco por detrás (line, en src/rivals/rivals.js)
     go: h => { S.vx = Math.sin(h) * 15; S.vz = Math.cos(h) * 15; } });
+  // te sube a una barra, ya deslizando
+  const mount = (r, t, dir, spd) => { const q = railAt(r, t), yaw = Math.atan2(q.dx * dir, q.dz * dir); placeAt({ x: q.x, z: q.z, y: q.h + 1, yaw }); Object.assign(S, { y: q.h - .25, camRef: q.h, grounded: false, trauma: 0, vx: Math.sin(yaw) * spd, vz: Math.cos(yaw) * spd, railChain: 0, lastRail: null, railTrick: false, grind: { r, dir, t: ((t % r.len) + r.len) % r.len, spd, slide: false, side: 1, back: false, axle: 0, bal: 0, balV: 0, time: 0 } }); hold(yaw); };
+  const hold = h => { camYaw.v = h; S.trauma = S.camOcc = 0; S.camRef = S.y; camPos.set(S.x - Math.sin(h) * 7, S.y + 3.2, S.z - Math.cos(h) * 7); camLook.set(S.x + Math.sin(h) * 3, S.y + 1.1, S.z + Math.cos(h) * 3); LATE.syncPrevPose(); };
+  const finFilm = FILMS && createFinalFilm({ scene, camera, sky, S: () => S, pressed, touch: IS_TOUCH, sfx: (...a) => AU.sfx(...a), duck: (k, d) => AU.duckMusic(k, d), near, railAt, spawn, V, hold, horn: () => AU.sfx('claxon', LIVE.RIV.cero.cfg.claxon), cast: (o, dt) => LIVE.RIV.cast(o, dt) });
+  if (FILMS) { const A = [duelFilm, finFilm]; LIVE.DFILM = { start: o => duelFilm.start(o), final: o => { duelFilm.stop(); finFilm.start(o); }, step(dt) { for (const f of A) f.step(dt); }, stop() { for (const f of A) f.stop(); }, key(e) { for (const f of A) f.key(e); }, skip() { for (const f of A) f.skip(); }, get on() { return duelFilm.on || finFilm.on; }, get busy() { return duelFilm.busy || finFilm.on; }, get t() { return finFilm.on ? finFilm.t : duelFilm.t; }, fin: finFilm }; }
+  const finale = o => { if (finFilm) return LIVE.DFILM.final(o); o.mount?.(); o.done(); };
   const filmKit = { film: o => { if (LIVE.DFILM) return LIVE.DFILM.start(o); const g = o.grid?.(); if (g) placeAt(g); }, unfilm: () => LIVE.DFILM?.stop(), name: z => ZNAME[z] };
-  LIVE.RIV = createRivals({ ...filmKit, hush: () => LATE.BARRIOS.title || LIVE.EX.word.on, solo: () => LIVE.EX.word.on, fx: COURSEFX, group: cityWorld, makeCar, part, pieces: () => LIVE.PIECES, boxes, rails, groundH, gravity: G, railAt, ring: RING, spawn, V, angDiff, sfx: (...a) => AU.sfx(...a), pop, traffic: TRAFFIC, healRails: () => { railRestoreAll(); casasUp(); }, casa: casaRival, meter: METER, stats: STATS,
+  LIVE.RIV = createRivals({ ...filmKit, hush: () => LATE.BARRIOS.title || LIVE.EX.word.on, solo: () => LIVE.EX.word.on, fx: COURSEFX, group: cityWorld, makeCar, part, pieces: () => LIVE.PIECES, boxes, rails, groundH, gravity: G, railAt, ring: RING, ring2: () => rails.find(r => r.vuelta), mount, finale, tip: k => finFilm && finFilm.tip(k), car: () => S, spawn, V, angDiff, sfx: (...a) => AU.sfx(...a), pop, traffic: TRAFFIC, healRails: () => { railRestoreAll(); casasUp(); }, casa: casaRival, meter: METER, stats: STATS,
     slow: (x, y, z, soft) => { if (soft) MSLOW.t = Math.max(MSLOW.t, .35); else bigHit(x, y, z, 1); }, score: n => { LIVE.score += n; }, color: z => ZCOL[z] || '#fff', inside: (x, z) => pieceAt(x, z)?.zone,
     el: { hud: $('duel'), card: $('riv') }, changed: () => {},
     guide: guideTo });

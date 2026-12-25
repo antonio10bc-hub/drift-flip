@@ -1,5 +1,5 @@
 // Drift Flip · Rivales con territorio (DISENO.md §20). Cada zona tiene el suyo, que patrulla su circuito. Darle de frente es la salida: cámara
-// lenta, su nombre y a correr hasta la bandera, sin menú ni cuenta atrás. Ganas y el territorio es tuyo. Con los 12, CERO espera en la barra infinita.
+// lenta, su nombre y a correr hasta la bandera, sin menú ni cuenta atrás. Ganas y el territorio es tuyo. Con todos, CERO espera en la barra infinita.
 // Van por recorridos grabados con la física real (src/rivals/rival-routes.js), así que no atraviesan paredes; aquí solo se decide a qué ritmo.
 import * as THREE from 'three';
 import { rig } from '../core/rig.js';
@@ -227,25 +227,44 @@ export function createRivals(D) {
   }
 
   // ---------- CERO: el último, en la barra infinita. No se le gana una carrera: se le alcanza ----------
-  let ringRun = null, ringCd = 0;
-  function bossStep(dt, S) {
-    const ready = open(), on = ready && Math.hypot(S.x, S.z) < 420; if (!on && !ringRun) { if (boss.on) show(boss, false); return; }
-    body(boss); if (!boss.on) { boss.prev = null; show(boss, true); }
-    const ring = D.ring, G = S.grind?.r === ring ? S.grind : null; ringCd = Math.max(0, ringCd - dt);
-    if (!ringRun && G && ringCd <= 0 && !duel) {
-      ringRun = { t: 0, off: 0, dir: G.dir, v: Math.max(24, G.spd) }; boss.t = G.t + G.dir * RING_GAP; boss.prev = null; card(boss, CERO.say[beaten('cero') ? 3 : 0], 'in'); hud(true, boss); D.sfx('claxon', CERO.cfg.claxon); D.pop('CADA TRUCO SOBRE LA BARRA TE ACERCA', '#fff');
+  // dos fases: la barra infinita de la ciudad y, cuando le alcanzas, La Gran Vuelta del aeropuerto. top: a cuánto acaba corriendo
+  const PHASE = [{ ring: () => D.ring, z: 0, far: 420, gap: RING_GAP, T: RING_T, top: 76 }, { ring: () => D.ring2(), z: 650, far: 620, gap: 150, T: 90, top: 78 }];
+  let ringRun = null, ringCd = 0, tipT = 0; const seenF = [];
+  const phase = () => won.f2 === 1 ? 1 : 0;   // f2: ya le alcanzaste en la ciudad. Si pierdes en el aeropuerto, se repite desde ahí
+  function chase(i, G) {   // empieza a correr: los dos en la barra y él por delante
+    const p = PHASE[i]; G.spd = Math.max(26, Math.min(G.spd, 34)); ringRun = { i, t: 0, off: 0, dir: G.dir, v: G.spd, g: G, idle: 0, tricks: 0 }; Object.assign(boss, { t: G.t + G.dir * p.gap, prev: null, tr: null, lean: 0, pitch: 0, roll: 0, on: false }); show(boss, true);
+    hud(true, boss); el.hud.querySelector('b').textContent = 'CERO · ' + (i + 1) + '/2'; D.sfx('claxon', CERO.cfg.claxon);
+  }
+  function film(kind, i, o = {}) { const p = PHASE[i]; hud(false); D.tip?.(''); FX.boss(null); el.card.hidden = true; cardT = 0; body(boss); D.finale({ kind, ring: p.ring(), gap: p.gap, T: p.T, ...o }); }
+  function caught(S) {
+    const q = ringRun, p = PHASE[q.i], spd = S.grind?.spd || 30; ringRun = null; D.mount(p.ring(), boss.t - q.dir * 4.600, q.dir, spd);
+    if (!q.i) {
+      won.f2 = 1; save(); D.score(8000); D.meter.track('zero_phase', { fase: 1, segundos: Math.round(q.t) }); const r2 = PHASE[1].ring(), g = r2.segs.reduce((m, e) => { const d = Math.hypot(e.ax - 100, e.az - 300); return d < m[0] ? [d, e] : m; }, [1e9])[1];
+      seenF[1] = true; film('huye', 1, { mount: () => D.mount(r2, g.s0, 1, 30), done: () => chase(1, D.car().grind) }); return;
     }
+    const first = won.cero !== 1; won.cero = 1; won.f2 = 0; save(); ringCd = 40;
+    film('gana', 1, { done: () => { show(boss, false); D.score(first ? 25000 : 8000); D.stats.add('duelos'); D.meter.track('zero_phase', { fase: 2, segundos: Math.round(q.t) }); D.pop(first ? '¡LA CIUDAD ES TUYA!' : '¡CERO, ALCANZADO!', MINE); D.changed('cero'); } });
+  }
+  function bossStep(dt, S) {
+    ringCd = Math.max(0, ringCd - dt); const i = ringRun ? ringRun.i : phase(), p = PHASE[i], ring = p.ring(), on = open() && (won.cero !== 1 || ringCd <= 0) && Math.hypot(S.x, S.z - p.z) < p.far; if (!on && !ringRun) { if (boss.on) show(boss, false); return; }
+    body(boss); if (!boss.on) { boss.prev = null; show(boss, true); }
+    const G = S.grind?.r === ring ? S.grind : null;
+    if (!ringRun && G && ringCd <= 0 && !duel) { const full = !seenF[i]; seenF[i] = true; G.spd = Math.max(26, Math.min(G.spd, 34)); G.bal = G.balV = 0; boss.t = G.t + G.dir * p.gap; ringCd = 1; film('sale', i, { full, done: () => { if (S.grind?.r === ring) chase(i, S.grind); } }); return; }
     let dir = 1; boss.v = 20;
     if (ringRun) {
-      const q = ringRun; dir = q.dir; q.t += dt; q.v = Math.min(76, q.v + 3.900 * dt); boss.v = q.v; q.off = G && G.dir === q.dir ? 0 : q.off + dt;
-      const gap = G ? ((((boss.t - G.t) * dir) % ring.len) + ring.len) % ring.len : q.gap ?? RING_GAP; q.gap = gap;
-      hudSet(1 - Math.min(1, gap / (RING_GAP * 1.500)), 1, -gap, Math.ceil(RING_T - q.t) + ' S · ' + Math.round(gap) + ' M');
+      const q = ringRun; dir = q.dir; q.t += dt; q.v = Math.min(p.top, q.v + 3.900 * dt); boss.v = q.v; q.off = G && G.dir === q.dir ? 0 : q.off + dt;
+      const gap = G ? ((((boss.t - G.t) * dir) % ring.len) + ring.len) % ring.len : q.gap ?? p.gap; q.gap = gap;
+      hudSet(1 - Math.min(1, gap / (p.gap * 1.500)), 1, -gap, Math.ceil(p.T - q.t) + ' S · ' + Math.round(gap) + ' M');
+      if (G && G !== q.g) { q.g = G; q.idle = 0; q.tricks++; } else if (G) q.idle += dt;   // acaba de caer en la barra
+      D.tip?.(q.off > 1.300 ? 'vuelve' : q.idle > (q.tricks < 2 ? 1 : 4.500) && !q.off ? 'salta' : '');
       const touch = Math.hypot(S.x - boss.x, S.z - boss.z_) < 5 && Math.abs(S.y - boss.y) < 4 && q.t > 1;
-      if (touch) { ringRun = null; ringCd = 12; hud(false); const first = won.cero !== 1; won.cero = 1; save(); D.score(first ? 25000 : 8000); D.stats.add('duelos'); D.slow(boss.x, boss.y, boss.z_); D.sfx('bank', 9000, true); card(boss, CERO.say[2], 'win'); D.pop(first ? '¡LA CIUDAD ES TUYA!' : '¡CERO, ALCANZADO!', MINE); D.changed('cero'); }
-      else if (q.off > 3.500 || q.t > RING_T) { ringRun = null; ringCd = 4; hud(false); card(boss, CERO.say[1], 'lose'); D.sfx('lose'); }
+      if (touch) { caught(S); return; }
+      if (q.off > 3.500 || q.t > p.T) { ringRun = null; ringCd = 4; hud(false); D.tip?.(''); card(boss, CERO.say[1], 'lose'); D.sfx('lose'); if (i) D.pop('CERO TE ESPERA EN LA GRAN VUELTA', '#fff'); }
     }
-    boss.t += dir * boss.v * dt; const p = D.railAt(ring, boss.t); boss.x = p.x; boss.y = p.h - .25; boss.z_ = p.z; boss.h = Math.atan2(p.dx * dir, p.dz * dir); lean(boss, dt, boss.h, Math.atan(p.dh * dir)); trail(boss, S, dt);
+    boss.t += dir * boss.v * dt; const at = D.railAt(ring, boss.t); boss.x = at.x; boss.y = at.h - .25; boss.z_ = at.z; boss.h = Math.atan2(at.dx * dir, at.dz * dir); lean(boss, dt, boss.h, Math.atan(at.dh * dir)); trail(boss, S, dt);
   }
+  // en las películas (src/rivals/final-film.js) lo coloca la cámara de cine
+  function cast(o, dt) { clock += dt; body(boss); if (boss.on !== !o.hide) show(boss, !o.hide); Object.assign(boss, { x: o.x, y: o.y, z_: o.z, h: o.h, yaw: o.yaw, pitch: o.pitch, roll: o.roll, v: o.v, t: o.t, lean: 0, slip: 0, sq: 0, st: 2, st0: 2, tr: null, prev: null }); }
 
   // ---------- cada paso de la simulación (60 por segundo) ----------
   function step(dt, S, quiet) {   // quiet: hay un reto del día en marcha (src/rivals/reto.js): nadie te busca ni te corta el paso. Si es una zona, su jefe espera justo tras la salida del reto y se quita
@@ -271,7 +290,7 @@ export function createRivals(D) {
       if (r.z === 'parque' && r.v > 6) D.casa(r);
       if (!quiet) touch(r, S);
     }
-    callStep(dt, S, quiet); seek = quiet ? null : duel ? duel.r : hunt ? hunt.r : ringRun ? null : seekOf(S); FX.boss(D.solo() ? null : seek, S, seek && D.color(seek.z), !!duel, D.hush() ? '' : call && call === seek ? CALL_SAY[(callN - 1 + CALL_SAY.length) % CALL_SAY.length] : seek && !duel && !hunt && seek.cd <= 0 && clock % 9 < 3 && Math.hypot(seek.x - S.x, seek.z_ - S.z) < 90 ? seek.def.call : '', !call);
+    callStep(dt, S, quiet); seek = quiet ? null : duel ? duel.r : hunt ? hunt.r : ringRun ? boss : seekOf(S) || (open() && won.cero !== 1 && boss.on ? boss : null); FX.boss(D.solo() ? null : seek, S, seek && D.color(seek.z), !!duel || !!ringRun, D.hush() ? '' : call && call === seek ? CALL_SAY[(callN - 1 + CALL_SAY.length) % CALL_SAY.length] : seek && !duel && !hunt && seek.cd <= 0 && clock % 9 < 3 && Math.hypot(seek.x - S.x, seek.z_ - S.z) < 90 ? seek.def.call : '', !call);
     if (!quiet) bossStep(dt, S); if (cardT > 0 && !(late && D.solo()) && (cardT -= dt) <= 0) el.card.hidden = true;
   }
   let seek = null, zone = null;   // el jefe del barrio en el que estás, si aún no lo has vencido: se marca aunque haya edificios por medio
@@ -317,10 +336,10 @@ export function createRivals(D) {
   const replay = A => { for (const r of [...list, boss]) { if (!r.C) continue; const q = A?.find(e => e[0] === r.z); r.C.car.visible = r.sh.visible = !!q; r.fx.show(!!q); if (q) put(r, ...q.slice(1)); } };
   return {
     kit: { place, lean, hud, hudSet, card }, step, draw, snap, replay, drawEmblem, emblemSvg, list, boss, mine: MINE,
-    cancel() { D.unfilm?.(); if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); } crumbs.length = 0; el.card.hidden = true; cardT = 0; },
+    cancel() { D.unfilm?.(); if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); } D.tip?.(''); crumbs.length = 0; el.card.hidden = true; cardT = 0; },
     get bad() { return FX.bad; }, get duel() { return duel; }, get hunt() { return hunt; }, get ring() { return ringRun; }, get last() { return last; }, get busy() { return !!(duel || ringRun || hunt); },
     get call() { return call; }, meet, where: z => byZone[z], get seek() { return seek; },
-    beaten, count, total: TOTAL, get open() { return open(); }, def: z => RIVAL[z], cero: CERO, get ceroDone() { return won.cero === 1; }, get won() { return won; },
+    cast, beaten, count, total: TOTAL, get open() { return open(); }, def: z => RIVAL[z], cero: CERO, get ceroDone() { return won.cero === 1; }, get won() { return won; },
     near: L => list.filter(r => r.on && Math.hypot(r.x - L.x, r.z_ - L.z) < 140).map(r => ({ id: 'riv:' + r.z, x: r.x, y: r.y, z: r.z_, v: r.v, tow: false })),
     marks: () => [...list, boss].filter(r => r.on || r === seek).map(r => ({ x: r.x, z: r.z_, id: r.def.id, zone: r.z, edge: r === seek, won: beaten(r.z) || (r === boss && won.cero === 1), hot: r === duel?.r || r === hunt?.r })),
   };

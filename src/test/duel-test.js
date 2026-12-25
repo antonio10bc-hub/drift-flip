@@ -37,8 +37,8 @@ export function createDuelTest({ K, getS, step, clearHitstop, placeAt, RIV, RETO
     for (const q of RIV.list) RIV.won[q.z] = 1; RIV.won.n = 20; o.cero = {};
     for (const modo of ['mantener', 'trucos']) {   // sin trucos no se le alcanza; con acelerones, sí
       for (let f = 0; f < 800; f++) tick(); const p = railAt(ring, 60); placeAt({ x: p.x, z: p.z, y: p.h + 1, yaw: Math.atan2(p.dx, p.dz) }); const s = getS(); Object.assign(s, { y: p.h + .2, grounded: false, vx: p.dx * 22, vz: p.dz * 22, vy: -1, railCd: 0 });
-      let t = 0; RIV.won.cero = 0; for (let f = 0; f < 60 * 100; f++) { tick(c => { K.KeyW = true; if (c.grind) { c.grind.bal = c.grind.balV = 0; if (modo === 'trucos' && f % 300 === 299) c.grind.spd = Math.min(125, c.grind.spd + 15); } }); if (RIV.ring) t = RIV.ring.t; if (t && !RIV.ring) break; if (f % 240 === 0) yield; }
-      o.cero[modo] = { t: +t.toFixed(1), alcanzado: RIV.won.cero === 1 };
+      let t = 0, fase = 0; RIV.won.cero = RIV.won.f2 = 0; for (let f = 0; f < 60 * 190; f++) { tick(c => { K.KeyW = true; if (c.grind) { c.grind.bal = c.grind.balV = 0; if (modo === 'trucos' && f % 300 === 299) c.grind.spd = Math.min(125, c.grind.spd + 15); } }); if (RIV.ring) { t = RIV.ring.t; fase = RIV.ring.i + 1; } if (t && !RIV.ring) break; if (f % 240 === 0) yield; }
+      o.cero[modo] = { fase, t: +t.toFixed(1), alcanzado: RIV.won.cero === 1 };
     }
     return o;
   }
