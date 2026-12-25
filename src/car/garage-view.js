@@ -14,9 +14,16 @@ export function createGarageView({
   camPos, elBal, SPDO, HFX, PORTAL, INTRO, elFlash, elLines, METER,
 }) {
   // ---------- taller: el coche flota quieto en el sitio, cámara orbital con el ratón y los controles siguen animándolo ----------
-  // vista de cada pestaña del taller: [giro respecto al morro, inclinación, distancia] (carrocería, aero, ruedas, pintura, serigrafía, luces, cabina, motor)
   const OPEN = [.85, .4, 9], SWING = .8;   // vista al abrir (tres cuartos, algo desde arriba) y segundos que tarda la cámara en dar la vuelta hasta ella
-  const GR_VIEW = [OPEN, [Math.PI - .6, .35, 9], [Math.PI / 2, .22, 8.5], [2.2, .3, 10], [-Math.PI / 2, .12, 9], [.25, .1, 8.5], [Math.PI - .3, .9, 8], [Math.PI + .7, .08, 8.5]];
+  // desde dónde se ve cada pieza: [giro respecto al morro, inclinación, distancia]. Las que no salen se ven desde OPEN
+  const VIEW = Object.fromEntries([
+    [[Math.PI - .6, .35, 9], 'aleron paraT faldones escape'], [[Math.PI - .3, .9, 8], 'cabina colgante'],
+    [[Math.PI / 2, .22, 8.5], 'ruedas neumatico llantaC pinzaC discos altura caida via'],
+    [[2.2, .3, 10], 'pintura acabado patron patronC techoC acento lunas'], [[-Math.PI / 2, .12, 9], 'vinilo serLado serCapo serTecho serC dorsal banda placa'],
+    [[.25, .1, 8.5], 'faros faroC pilotos extra neon estela neonC neonModo'], [[Math.PI + .7, .08, 8.5], 'motor turbo petardeo claxon humo chispas llama huella tDer tGir tTur'],
+  ].flatMap(([v, ks]) => ks.split(' ').map(k => [k, v])));
+  let seen = OPEN;
+  const garageLook = (k, tab) => { const v = VIEW[k] || OPEN; if (tab || v !== seen) GR.tgt = seen = v; };   // al cambiar de fila solo gira si la pieza se ve desde otro lado
   addEventListener('pointerdown', e => { if (!garageEl.hidden && !e.target.closest?.('#garage,#mycars,#circ,#tc')) { GR.drag = [e.clientX, e.clientY]; GR.tgt = null; } });
   addEventListener('pointermove', e => { if (!GR.drag) return; GR.yaw -= (e.clientX - GR.drag[0]) * .008; GR.pitch = clamp(GR.pitch + (e.clientY - GR.drag[1]) * .006, -.35, 1.3); GR.drag = [e.clientX, e.clientY]; });
   addEventListener('pointerup', () => { GR.drag = null; });
@@ -37,7 +44,7 @@ export function createGarageView({
   function garageStep(dt) {
     const open = !garageEl.hidden;
     if (!GR.on) {   // entrar: parar el coche en el suelo y olvidar estados de movimiento
-      AU.sfx('garageIn'); GR.on = true; GR.was = { ...CAR.cfg }; GR.hu = CAR.cfg.huella; GR.pitch = .12; GR.trick = null; GR.spin = 0; GR.tgt = null;
+      AU.sfx('garageIn'); GR.on = true; GR.was = { ...CAR.cfg }; GR.hu = CAR.cfg.huella; GR.pitch = .12; GR.trick = null; GR.spin = 0; GR.tgt = null; seen = OPEN;
       S.grind = null; S.trick = null; S.vflip = null; S.drifting = false; S.combo = null; S.manual = null; S.wall = null; S.lip = null; S.airYaw = 0; S.wallRoll = 0; elBal.hidden = true; S.vx = S.vz = S.vy = S.w = 0; S.chute = S.apex = null; S.chK = S.chV = 0; chuteVis(0);
       S.y = groundH(S.x, S.z, S.y + .6); S.grounded = true; S.pitch = S.lean = 0;
       // taller limpio: fuera textos temporales (turbo +N, trucos…) y efectos de pantalla que se quedarían congelados
@@ -77,7 +84,7 @@ export function createGarageView({
     if (hb && GR.spin > 4) for (const k of [1, -1]) if (Math.random() < .5) spawn(smokeColor(CAR.cfg, smokeCols), toWorld(k * .88, -GR.lift - bob, -1.4).setY(S.y + GR.lift + bob + .1), V(rnd(-1, 1) - fx * 2, rnd(.5, 1.5), rnd(-1, 1) - fz * 2), rnd(.5, .8), rnd(.3, .55), { drag: 1.5, grow: true });
     if (GR.trick) for (const tp of [tipL, tipR]) spawn(0xf4f4ff, tp.getWorldPosition(V()), V(), .35, .22, { basic: true });
     const sh = groundH(S.x, S.z, S.y + .6); shadow.position.set(S.x, sh + .05, S.z); shadow.rotation.z = car.rotation.y; shadow.scale.setScalar(.9 + bob); shadow.material.opacity = .62;
-    if (GR.tgt) {   // pestaña nueva: la cámara gira suave hasta su vista (arrastrar o la rueda la sueltan)
+    if (GR.tgt) {   // pestaña o pieza de otro lado: la cámara gira suave hasta su vista (arrastrar o la rueda la sueltan)
       const [dy, tp, td] = GR.tgt, k = Math.min(1, dt * 4), da = ((S.yaw + dy - GR.yaw) % TAU + TAU * 1.5) % TAU - Math.PI;
       GR.yaw += da * k; GR.pitch += (tp - GR.pitch) * k; GR.dist += (td - GR.dist) * k;
       if (Math.abs(da) < .005 && Math.abs(tp - GR.pitch) < .005 && Math.abs(td - GR.dist) < .02) GR.tgt = null;
@@ -101,5 +108,5 @@ export function createGarageView({
     return true;
   }
 
-  return { GR_VIEW, garageStep };
+  return { garageLook, garageStep };
 }

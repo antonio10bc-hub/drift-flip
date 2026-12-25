@@ -226,7 +226,7 @@ const { STAND, TAIL_BRK, beam, tailSet, CASAS, poolStep, CCITY, applyLights } = 
 const { FXC, _nc2, carFx, classFx, confetti, carChanged } = createCarFx({ scene, groundH, CAR, car, exL, exR, applyLights, zoneMsg, LATE });
 const { CHUTE_MIN, CHUTE_VY, chuteVis } = createChute({ BOX, mat, part, car });
 const { snapCar, snapObj, spinCar } = createCarShots({ gl, part });
-const garageEl = makeGarage(CAR, snapCar, { sfx: n => n === 'prev' || n === 'next' ? AU.sfx('tick', 'move', n === 'next' ? 1 : -1) : AU.sfx('ui', n), change: carChanged, clase: cl => showClass(cl), tab: i => { GR.tgt = GR_VIEW[i]; }, random: () => INTRO.used() });
+const garageEl = makeGarage(CAR, snapCar, { sfx: n => n === 'prev' || n === 'next' ? AU.sfx('tick', 'move', n === 'next' ? 1 : -1) : AU.sfx('ui', n), change: carChanged, clase: cl => showClass(cl), look: (k, tab) => garageLook(k, tab), random: () => INTRO.used() });
 const { showClass } = createClassBanner({ LATE });
 const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.1), new THREE.MeshBasicMaterial({ color: INK, map: makeShadowTex(), transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 }));   // por delante del asfalto de los circuitos (polygonOffset hasta -5)
 shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
@@ -341,7 +341,7 @@ const { toggleSet, sndLabel, engineStart } = createSettingsMenu({ setEl, start, 
 bindMenuInput({ mapEl, setEl, start, resize, toggleLines, nextFilt, CAR, garageEl, isRP, AU, pop, AUTO, MENU, toggleSet, sndLabel, engineStart, LATE });
 const PORTAL = createPortal({ gl, scene, camera, target: RND.target, car }); RND.setAfter(PORTAL.draw);
 const INTRO = createGarageIntro({ scene, camera, gl, CAR, garageEl, sfx: (...a) => AU.sfx(...a) });
-const { GR_VIEW, garageStep } = createGarageView({
+const { garageLook, garageStep } = createGarageView({
   camera, post, sky, groundH, CAR, car, tilt, body, wheels, tipL, tipR, exL, exR, tailSet, chuteVis, garageEl, shadow, spawn, TRL, trailSeg, AU,
   camPos, elBal, SPDO, HFX, PORTAL, INTRO, elFlash, elLines, METER,
 });

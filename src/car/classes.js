@@ -6,18 +6,19 @@ import { PAINTS } from './paint.js';
 import { clean, WRAP } from './decals.js';
 import { MODULES, TUNE_PTS } from './modules.js';
 
-// pestañas del taller
+// pestañas del taller: solo dicen qué fila sale dónde; se pueden reordenar sin romper nada
 export const TABS = [
-  ['CARROCERÍA', ['cuerpo', 'capo', 'techo', 'accesorio', 'retro', 'ventana']],
-  ['AERO', ['aleron', 'paraD', 'paraT', 'faldones', 'escape']],
-  ['RUEDAS', ['ruedas', 'neumatico', 'llantaC', 'pinzaC', 'discos', 'altura', 'caida', 'via', 'huella']],
-  ['PINTURA', ['pintura', 'acabado', 'patron', 'patronC', 'techoC', 'acento', 'lunas']],
-  ['SERIGRAFÍA', ['vinilo', 'serLado', 'serCapo', 'serTecho', 'serC', 'dorsal', 'banda', 'placa']],
-  ['LUCES', ['faros', 'faroC', 'pilotos', 'extra', 'neon', 'neonC', 'neonModo', 'estela']],
-  ['CABINA', ['cabina', 'colgante', 'humo', 'chispas', 'llama']],
-  ['MOTOR', ['motor', 'turbo', 'petardeo', 'claxon', 'tDer', 'tGir', 'tTur']],
+  ['CARROCERÍA', ['cuerpo', 'capo', 'techo', 'accesorio', 'ventana', 'retro', 'aleron', 'paraD', 'paraT', 'faldones', 'escape', 'cabina', 'colgante']],
+  ['RUEDAS', ['ruedas', 'neumatico', 'llantaC', 'pinzaC', 'discos', 'altura', 'caida', 'via']],
+  ['PINTURA', ['pintura', 'acabado', 'patron', 'patronC', 'techoC', 'acento', 'lunas', 'vinilo', 'serLado', 'serCapo', 'serTecho', 'serC', 'dorsal', 'banda', 'placa']],
+  ['LUCES', ['faros', 'faroC', 'pilotos', 'extra', 'neon', 'estela', 'neonC', 'neonModo']],
+  ['MOTOR Y EFECTOS', ['motor', 'turbo', 'petardeo', 'claxon', 'humo', 'chispas', 'llama', 'huella', 'tDer', 'tGir', 'tTur']],
 ];
-export const ORDER = TABS.flatMap(t => t[1]);
+// orden de las piezas en los códigos DF-… (car-code.js): congelado, aparte de las pestañas. Cambiarlo rompe los códigos ya compartidos; lo nuevo va al final
+export const ORDER = ['cuerpo', 'capo', 'techo', 'accesorio', 'retro', 'ventana', 'aleron', 'paraD', 'paraT', 'faldones', 'escape',
+  'ruedas', 'neumatico', 'llantaC', 'pinzaC', 'discos', 'altura', 'caida', 'via', 'huella', 'pintura', 'acabado', 'patron', 'patronC', 'techoC', 'acento', 'lunas',
+  'vinilo', 'serLado', 'serCapo', 'serTecho', 'serC', 'dorsal', 'banda', 'placa', 'faros', 'faroC', 'pilotos', 'extra', 'neon', 'neonC', 'neonModo', 'estela',
+  'cabina', 'colgante', 'humo', 'chispas', 'llama', 'motor', 'turbo', 'petardeo', 'claxon', 'tDer', 'tGir', 'tTur'];
 export const DEFAULT = Object.fromEntries(ORDER.map(k => [k, MODULES[k].text ? '' : MODULES[k].tune ? '2' : Object.keys(MODULES[k].v)[0]]));
 DEFAULT.placa = 'DRIFT';
 
