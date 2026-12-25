@@ -1,0 +1,109 @@
+// ---------- Drift Flip · banco de sonidos propios ----------
+// Instrumentos, percusión, voces y bichos, tocados muestra a muestra una sola vez y guardados: audio.js los dispara como si fueran grabaciones (más o menos agudos).
+// Aquí no hay Web Audio: KIT[nombre]() devuelve un Float32Array a KSR, con pico 1. Los melódicos suenan en A = 440 Hz (`rate = Hz / 440`).
+// Quién suena en cada sitio lo dice places.js. El azar es propio: no gasta el del mapa.
+export const KSR = 32000;
+const TAU = Math.PI * 2, A = 440;
+let sd = 11; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647, nz = () => rn() * 2 - 1, rr = (a, b) => a + rn() * (b - a);
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ex = (t, k) => Math.exp(-t * k), at = (t, a) => Math.min(1, t / a), sin = Math.sin;
+
+const buf = s => new Float32Array(Math.ceil(s * KSR));
+const make = (s, fn) => { const b = buf(s); for (let i = 0; i < b.length; i++) b[i] = fn(i / KSR, i); return b; };
+const mix = (b, o, t = 0, v = 1) => { const i0 = Math.round(t * KSR); for (let i = 0; i < o.length && i0 + i < b.length; i++) if (i0 + i >= 0) b[i0 + i] += o[i] * v; return b; };
+const each = (b, fn) => { for (let i = 0; i < b.length; i++) b[i] = fn(b[i], i / KSR); return b; };
+const lp = (b, f) => { let a = 0, c = 0; for (let i = 0; i < b.length; i++) { const k = 1 - Math.exp(-TAU * (typeof f === 'function' ? f(i / KSR) : f) / KSR); a += (b[i] - a) * k; c += (a - c) * k; b[i] = c; } return b; };
+const hp = (b, f) => { const k = 1 - Math.exp(-TAU * f / KSR); let a = 0; for (let i = 0; i < b.length; i++) { a += (b[i] - a) * k; b[i] -= a; } return b; };
+const bp = (b, f, Q) => { let l = 0, m = 0; const o = new Float32Array(b.length); for (let i = 0; i < b.length; i++) { const w = 2 * sin(Math.PI * Math.min(KSR / 7, typeof f === 'function' ? f(i / KSR) : f) / KSR); l += w * m; m += w * (b[i] - l - m / Q); o[i] = m / Q; } return o; };
+const sat = (b, k) => each(b, x => Math.tanh(x * k));
+const end = (b, fade = .02) => { let p = 1e-6; const n = b.length, f = fade * KSR; for (const x of b) p = Math.max(p, Math.abs(x)); for (let i = 0; i < n; i++) b[i] = b[i] / p * Math.min(1, (n - i) / f); return b; };
+// oscilador: f y v pueden cambiar con el tiempo; s: seno, w: sierra, q: cuadrada
+const osc = (s, sh, f, v) => { let p = rn(); return make(s, t => { p += (typeof f === 'function' ? f(t) : f) / KSR; p -= Math.floor(p); return (sh === 's' ? sin(TAU * p) : sh === 'w' ? 2 * p - 1 : p < .5 ? 1 : -1) * v(t); }); };
+const noise = (s, v) => make(s, t => nz() * v(t));
+const modes = (s, L, v = 1) => { const b = buf(s); for (const [f, k, a] of L) { const p = rn(); for (let i = 0; i < b.length; i++) { const t = i / KSR; b[i] += sin(TAU * (f * t + p)) * ex(t, k) * a * v * at(t, .0008); } } return b; };
+// cuerda pulsada: br (0 oscura..1 brillante) · hold: cuánto dura · bend: la nota entra desafinada y cae a su sitio · pk: dónde se pulsa
+function string(s, f, { br = .7, hold = .996, bend = 0, pk = .18 } = {}) {
+  const N = Math.ceil(KSR / f) + 4, D = new Float32Array(N * 2), E = new Float32Array(Math.round(KSR / f)); let p = 0;
+  for (let i = 0; i < E.length; i++) { p += (nz() - p) * br; E[i] = p; }
+  const cut = Math.max(1, Math.round(E.length * pk)), X = E.map((x, i) => x - E[(i + cut) % E.length]); let z = 0, w = 0;
+  return make(s, (t, i) => { const d = KSR / (f * (1 + bend * ex(t, 22))) - .5, q = w - d + D.length * 2, a = Math.floor(q), k = q - a, y = D[a % D.length] * (1 - k) + D[(a + 1) % D.length] * k, o = (y + z) * .5; z = y; D[w] = (i < X.length ? X[i] : 0) + o * hold; w = (w + 1) % D.length; return D[(w - 1 + D.length) % D.length]; });
+}
+// garganta: pulso de las cuerdas vocales (con aire y temblor) por las formantes de la vocal. F: [frecuencia, Q, peso], y cada una puede moverse
+function throat(s, f, F, v, { air = .12, rough = 0, jit = .012, pe = .82 } = {}) {
+  let p = rn(), j = 0, g = 1; const src = make(s, t => { j += (nz() - j) * .002; p += (typeof f === 'function' ? f(t) : f) * (1 + j * jit * 20) / KSR; if (p >= 1) { p -= 1; g = 1 - rough * rn(); } return ((p < .6 ? sin(Math.PI * p / .6) ** 2 : 0) * 2 - .6 + (1 - p) * .5) * g; });
+  let last = 0, wind = 0; each(src, x => { const y = x - pe * last; last = x; wind += (nz() - wind) * .35; return y + wind * air * .45; });   // los agudos que da la boca abierta: sin ellos no se entiende la vocal
+  const o = buf(s); for (const [q, Q, a] of F) mix(o, bp(src, q, Q), 0, a); return each(o, (x, t) => x * v(t));
+}
+const drum = (s, f0, f1, k, dec, hit = .3, tone = 900) => { let p = 0; const b = make(s, t => { p += (f1 + (f0 - f1) * ex(t, k)) / KSR; return sin(TAU * p) * ex(t, dec) * at(t, .001); }); return mix(b, lp(noise(.05, t => ex(t, 90)), tone), 0, hit * 3); };
+// disco rayado: la mano mueve la aguja (pos, en segundos) por la muestra
+const scratch = (from, s, pos, gate) => make(s, t => { const q = cl(pos(t) * KSR, 0, from.length - 2), i = Math.floor(q); return (from[i] + (from[i + 1] - from[i]) * (q - i)) * gate(t); });
+
+const memo = {}; const own = n => memo[n] ||= RAW[n]();   // piezas que usan otras
+const crowdVox = (n, s, F, pitch, v) => { const b = buf(s + .06); for (let i = 0; i < n; i++) { const f = pitch(i), d = rr(0, .035), sc = rr(.92, 1.1); mix(b, throat(s, t => f * (1 + .1 * ex(t, 18) - .1 * t / s), F.map(([q, Q, a]) => [q * sc, Q, a]), v, { air: .2, rough: .15 }), d, rr(.6, 1)); } return b; };
+
+const RAW = {
+  // ---- melódicos (A = 440) ----
+  cencerro: () => { const b = osc(.7, 'q', A, t => (.75 * ex(t, 26) + .32 * ex(t, 6.5)) * at(t, .001)); mix(b, osc(.7, 'q', A * 1.483, t => (.6 * ex(t, 30) + .22 * ex(t, 7.5)) * at(t, .001))); const c = bp(b, 1150, 1.1); mix(c, b, 0, .22); return sat(hp(c, 260), 2.2); },   // el cencerro de la 808: la nota del derrape
+  kalimba: () => { const b = modes(1.1, [[A, 4.2, 1], [A * 2.01, 8, .16], [A * 5.42, 24, .3], [A * 8.9, 46, .14]]); mix(b, bp(noise(.03, t => ex(t, 160)), 1900, 2), 0, .7); return each(b, (x, t) => x + .1 * Math.sign(x) * Math.max(0, Math.abs(x) - .35) * ex(t, 5)); },
+  marimba: () => mix(modes(.8, [[A, 7, 1], [A * 3.93, 21, .34], [A * 9.4, 60, .13]]), lp(noise(.02, t => ex(t, 220)), 1400), 0, .9),
+  koto: () => string(1.2, A, { br: .92, hold: .9965, bend: .035, pk: .09 }),
+  guzheng: () => { const b = string(1.4, A, { br: .8, hold: .998, bend: -.05, pk: .13 }); return mix(b, string(1.3, A * 2, { br: .6, hold: .995, pk: .2 }), .012, .3); },
+  laud: () => { const b = string(1, A, { br: .42, hold: .994, bend: .012, pk: .22 }); mix(b, string(1, A * 1.004, { br: .4, hold: .993, pk: .2 }), .009, .8); return mix(b, drum(.12, 210, 120, 40, 34, .5, 1500), 0, .22); },
+  surf: () => { const b = sat(string(1.2, A, { br: .85, hold: .9972, bend: .01, pk: .07 }), 2.4); const o = buf(1.2); mix(o, b); for (const [d, v] of [[.041, .3], [.067, .24], [.093, .2], [.131, .14]]) mix(o, bp(b, 1700, .8), d, v); return each(o, (x, t) => x * (.72 + .28 * sin(TAU * 8.5 * t))); },   // guitarra de surf con muelle y trémolo
+  acordeon: () => { const b = buf(.7); for (const [k, v] of [[1, .5], [1.007, .5], [.994, .45], [2.004, .22]]) mix(b, osc(.7, 'w', A * k, t => at(t, .02) * (t < .3 ? 1 : ex(t - .3, 13)) * v)); return hp(lp(b, 3400), 200); },
+  esquila: () => { const b = modes(1.2, [[A, 5, .8], [A * 1.53, 7, .7], [A * 2.18, 9, .5], [A * 2.94, 13, .4], [A * 4.4, 22, .25], [A * 5.9, 34, .15]]); return mix(b, bp(noise(.03, t => ex(t, 140)), 2600, 1.4), 0, .8); },   // cencerro de vaca de verdad
+  agogo: () => { const b = modes(.7, [[A, 7, 1], [A * 2.03, 9, .5], [A * 2.92, 14, .45], [A * 5.3, 26, .25]]); return sat(mix(b, bp(noise(.02, t => ex(t, 200)), 3200, 1.5), 0, .7), 1.4); },
+  piano: () => { const m = t => 1.7 * ex(t, 4.5); return make(1.3, t => (sin(TAU * A * t + m(t) * sin(TAU * A * t)) + .2 * ex(t, 11) * sin(TAU * A * 7 * t)) * ex(t, 3.4) * at(t, .002) * (.85 + .15 * sin(TAU * 5.5 * t))); },   // piano eléctrico: el aeropuerto
+  consola: () => osc(.32, 'q', t => A * (t < .035 ? .5 : 1), t => (t < .2 ? 1 : ex(t - .2, 26)) * .9 * at(t, .001)),
+  guitarra: () => { const b = string(1, A / 2, { br: .75, hold: .9985, pk: .12 }); mix(b, string(1, A * .75, { br: .7, hold: .9985, pk: .14 }), .004, .9); mix(b, string(1, A, { br: .7, hold: .998, pk: .16 }), .008, .7); return each(hp(lp(sat(b, 9), 3300), 90), (x, t) => x * (t < .5 ? 1 : ex(t - .5, 9))); },   // quinta con distorsión
+  metal: () => { const b = buf(.8); for (const [k, v] of [[1, 1], [1.004, .8], [.5, .5]]) mix(b, osc(.8, 'w', t => A * k * (1 - .06 * ex(t, 40)), t => at(t, .018) * (.7 + .3 * ex(t, 9)) * (t < .4 ? 1 : ex(t - .4, 11)) * v)); return lp(b, t => 700 + 4200 * at(t, .05) * ex(t, 3)); },   // viento metal: fanfarrias
+  yunque: () => modes(.9, [[A, 6, .6], [A * 2.41, 9, 1], [A * 3.9, 12, .7], [A * 6.7, 20, .5], [A * 9.1, 34, .3]]),
+  flauta: () => { let n = 0, p = 0; return make(.75, t => { p += A * (1 - .05 * ex(t, 40)) * (1 + .009 * sin(TAU * 5.6 * t) * cl(t * 5 - .8)) / KSR; n += (nz() - n) * .3; return (sin(TAU * p) + .2 * sin(TAU * 2 * p) + n * (.12 + .7 * ex(t, 45))) * at(t, .025) * (t < .45 ? 1 : ex(t - .45, 12)); }); },
+  // ---- percusión ----
+  b808: () => { let p = 0; const b = make(1.1, t => { p += (46 + 120 * ex(t, 38)) / KSR; return sin(TAU * p) * ex(t, 3.6) * at(t, .001); }); mix(b, lp(noise(.02, t => ex(t, 200)), 2600), 0, 1); return sat(b, 3.2); },   // distorsionado: también se nota en un móvil
+  palmada: () => { const b = buf(.35); for (const d of [0, .011, .021]) mix(b, noise(.012, t => ex(t, 260)), d, .8); mix(b, noise(.3, t => ex(t, 19)), .03, .7); const o = bp(b, 1250, 1.3); return mix(o, hp(b, 2500), 0, .12); },
+  taiko: () => sat(mix(drum(1.1, 150, 62, 24, 4.2, .5, 700), drum(.3, 330, 180, 30, 20, .2), 0, .35), 1.7),
+  surdo: () => mix(drum(.7, 120, 68, 30, 7, .35, 900), modes(.2, [[212, 22, .3]])),
+  djembe: () => mix(drum(.45, 290, 118, 60, 13, .4, 2400), modes(.18, [[415, 26, .4], [730, 40, .25]])),
+  darbuka: () => { const b = modes(.4, [[196, 13, 1], [392, 24, .5], [610, 34, .4]]); return mix(b, bp(noise(.05, t => ex(t, 100)), 2400, 1.2), 0, 1.2); },
+  palos: () => modes(.16, [[1220, 42, 1], [2610, 60, .5], [4300, 90, .25]]),
+  sordo: () => sat(mix(drum(.8, 105, 44, 26, 6, .4, 500), modes(.5, [[131, 9, .3], [311, 14, .16]])), 1.6),   // golpe de contenedor: el aeropuerto
+  gong: () => { const b = buf(3.2); for (let i = 0; i < 16; i++) { const f = 92 * (1 + i * .47 + rr(-.06, .06)), k = .9 + i * .22, a = i < 3 ? 1 : .75 / (1 + i * .16), up = .03 + i * .035, p = rn(), b2 = 1 + rr(-.002, .002); for (let n = 0; n < b.length; n++) { const t = n / KSR; b[n] += (sin(TAU * (f * t * (1 - .012 * ex(t, 2)) + p)) + .5 * sin(TAU * (f * b2 * t))) * ex(t, k) * at(t, up) * a; } } return mix(b, drum(.3, 160, 70, 30, 12, .5, 500), 0, 2); },
+  silbato: () => { let p = 0; const b = make(.42, t => { p += 2350 * (1 + .035 * sin(TAU * 31 * t)) / KSR; return (sin(TAU * p) + .25 * sin(TAU * 2 * p) + nz() * .12) * (.65 + .35 * sin(TAU * 31 * t)) * at(t, .012) * (t < .33 ? 1 : ex(t - .33, 50)); }); return b; },
+  cuica: () => throat(.4, t => 260 + 330 * sin(Math.PI * cl(t / .38)) ** 1.5, [[620, 2, 1], [1300, 3, .6]], t => at(t, .02) * (t < .28 ? 1 : ex(t - .28, 25)), { air: .05, jit: .004 }),
+  didge: () => throat(2.2, 69, [[t => 420 + 260 * sin(TAU * 2.1 * t), 5, 1], [t => 1250 + 420 * sin(TAU * 2.1 * t + 1), 7, .5], [130, 1.5, 1.1]], t => at(t, .12) * (.72 + .28 * sin(TAU * 4.2 * t)) * cl((2.2 - t) * 3), { air: .1, jit: .003 }),
+  // ---- voces de la calle ----
+  eh: () => crowdVox(8, .34, [[540, 5, 1], [1820, 7, 2], [2550, 8, 1.1]], i => [118, 132, 147, 165, 196, 220, 247, 277][i], t => at(t, .018) * (t < .16 ? 1 : ex(t - .16, 17))),   // ¡EH!
+  oh: () => crowdVox(9, 1, [[470, 5, 1], [860, 7, .7], [2450, 9, .18]], i => [110, 131, 147, 165, 175, 196, 220, 262, 294][i], t => at(t, .09) * (t < .5 ? 1 : ex(t - .5, 6))),   // ¡OOOH!
+  uh: () => crowdVox(6, .5, [[340, 5, 1], [980, 7, .4], [2300, 9, .1]], i => [147, 131, 123, 165, 196, 175][i], t => at(t, .03) * (t < .2 ? 1 : ex(t - .2, 9))),   // uuuh, casi
+  // el disco: rayar la voz de arriba. Uno por eje de truco y el frenazo
+  ras1: () => scratch(own('eh'), .26, t => .03 + .2 * sin(Math.PI * cl(t / .24)) ** 1.2, t => at(t, .004) * (t > .115 && t < .13 ? .1 : 1) * cl((.26 - t) * 40)),
+  ras2: () => scratch(own('eh'), .3, t => .02 + .13 * (1 - Math.cos(TAU * t / .1)) / 2 + t * .15, t => (t % .1 < .012 ? .1 : 1) * cl((.3 - t) * 30)),
+  ras3: () => scratch(own('eh'), .2, t => .02 + .24 * cl(t / .17) ** 2, t => cl((.2 - t) * 50)),
+  ras4: () => scratch(own('eh'), .34, t => .25 * Math.abs(sin(TAU * t / .3 + t * 6)), t => (.35 + .65 * (sin(TAU * 26 * t) > -.3 ? 1 : 0)) * cl((.34 - t) * 30)),
+  freno: () => { const o = own('oh'); return scratch(o, .7, t => .1 + .62 * (1 - (1 - cl(t / .68)) ** 2.4), t => cl((.7 - t) * 8)); },   // el plato se para
+  // ---- bichos y sitio ----
+  elefante: () => { const f = t => 330 + 420 * at(t, .16) - 190 * cl((t - .55) * 1.6) + 26 * sin(TAU * 23 * t); const b = throat(1.25, f, [[900, 2, 1], [1750, 3, .9], [2900, 4, .5]], t => at(t, .05) * cl((1.25 - t) * 3.2) * (.8 + .2 * sin(TAU * 23 * t)), { air: .3, rough: .35, jit: .03 }); return sat(b, 2); },
+  leon: () => { const b = buf(2.2); mix(b, throat(1.5, t => 58 + 48 * sin(Math.PI * cl(t / 1.4)), [[t => 330 + 260 * sin(Math.PI * cl(t / 1.4)), 3, 1], [1050, 3, .4]], t => sin(Math.PI * cl(t / 1.5)) ** .7, { pe: .5, air: .45, rough: .7, jit: .04 })); mix(b, throat(.5, 54, [[300, 3, 1], [800, 3, .3]], t => sin(Math.PI * cl(t / .5)), { pe: .5, air: .5, rough: .7 }), 1.6, .45); return sat(b, 2); },
+  dragon: () => { const b = throat(2.2, t => 46 + 60 * at(t, .3) - 38 * cl((t - .8) / 1.4), [[t => 300 + 420 * at(t, .35) - 300 * cl((t - .9) / 1.2), 2.6, 1], [t => 1100 + 500 * at(t, .4), 3, .6], [2700, 3, .25]], t => at(t, .12) * cl((2.2 - t) * 1.1), { pe: .5, air: .5, rough: .8, jit: .05 }); mix(b, lp(noise(2, t => at(t, .4) * cl((2 - t) * .8)), 420), .1, .9); return sat(b, 2.6); },
+  yeti: () => { const b = throat(1.5, t => 92 + 118 * at(t, .3) - 100 * cl((t - .6) / .9), [[t => 350 + 480 * at(t, .4) - 420 * cl((t - .7) / .8), 4, 1], [1500, 5, .5], [2600, 6, .2]], t => at(t, .06) * cl((1.5 - t) * 2), { pe: .5, air: .3, rough: .55, jit: .04 }); return sat(b, 2.8); },
+  tucan: () => { const b = buf(.62); for (let i = 0; i < 3; i++) mix(b, throat(.15, t => 430 - 1100 * t, [[1250, 4, 1], [2300, 5, .8]], t => at(t, .008) * ex(t, 11), { air: .12, rough: .75, jit: .05 }), i * .2 + rr(0, .02), 1 - i * .15); return sat(b, 2.5); },
+  mono: () => { const b = throat(2.4, t => 95 + 60 * sin(Math.PI * cl(t / 2.2)) + 14 * sin(TAU * 7 * t), [[t => 380 + 260 * sin(Math.PI * cl(t / 2)), 4, 1], [900, 5, .5]], t => sin(Math.PI * cl(t / 2.4)) ** .6 * (.7 + .3 * sin(TAU * 7 * t)), { pe: .5, air: .55, rough: .6, jit: .05 }); return sat(b, 2); },   // aullador, a lo lejos en la selva
+  gaviota: () => { const b = buf(1.5); [0, .32, .6, .84, 1.05].forEach((d, i) => mix(b, throat(.3, t => 1150 - 40 * i + 520 * sin(Math.PI * cl(t / .13)) * ex(t, 5) - 500 * t, [[1700, 3, 1], [3300, 4, .7]], t => at(t, .02) * ex(t, i ? 9 : 5), { air: .1, rough: .25, jit: .02 }), d, i ? .8 : 1)); return b; },
+  cucaburra: () => { const b = buf(1.7); let d = 0; for (let i = 0; i < 11; i++) { const k = sin(Math.PI * (i + 1) / 13), f = 430 + 420 * k; mix(b, throat(.13, t => f * (1 + .5 * sin(Math.PI * cl(t / .1))), [[950, 3, 1], [1900, 4, .8]], t => at(t, .01) * ex(t, 13), { air: .15, rough: .3 }), d, .4 + .6 * k); d += .15 - .035 * k; } return sat(b, 1.6); },   // la risa de Australia
+  aguila: () => { const b = buf(1.4); mix(b, osc(.9, 's', t => 2900 - 900 * cl(t / .85) + 60 * sin(TAU * 42 * t), t => at(t, .03) * ex(t, 2.6))); mix(b, bp(noise(.9, t => ex(t, 3)), t => 2900 - 900 * t, 9), 0, .9); return b; },
+  corneja: () => { const b = buf(1); for (let i = 0; i < 2; i++) mix(b, throat(.32, t => 330 - 60 * t, [[1150, 3, 1], [1850, 4, .8]], t => at(t, .02) * cl((.32 - t) * 9), { air: .25, rough: .8, jit: .05 }), i * .48); return sat(b, 2); },
+  vacas: () => { const b = buf(2.6); let t = 0; while (t < 1.9) { const k = [.62, .74, .93, .55][Math.floor(rn() * 4)], o = own('esquila'), n = buf(1); for (let i = 0; i < n.length; i++) { const q = i * k, a = Math.floor(q); n[i] = (o[a] || 0) * (1 - q + a) + (o[a + 1] || 0) * (q - a); } mix(b, n, t, rr(.25, 1)); t += rr(.09, .38); } return b; },   // un rebaño que se mueve
+  batucada: () => { const b = buf(2.6), Q = .134; for (let s = 0; s < 18; s++) { if (s % 8 === 4) mix(b, own('surdo'), s * Q, 1); if (s % 8 === 0) mix(b, own('surdo'), s * Q, .5); mix(b, hp(noise(.05, t => ex(t, 70)), 3000), s * Q, s % 4 === 3 || s % 4 === 0 ? .35 : .14); if ([0, 3, 6, 10, 12].includes(s % 16)) mix(b, own('agogo'), s * Q, .32); } return each(b, (x, t) => x * at(t, .3) * cl((2.6 - t) * 2)); },
+  andenes: () => { const b = buf(1.9), N = [0, 4, 7, 12, 11, 7, 9]; N.forEach((n, i) => { const f = A * 2 ** (n / 12); mix(b, modes(.7, [[f, 5, 1], [f * 2, 8, .3], [f * 4, 16, .1]]), i * .17, .6); }); return b; },   // la melodía del andén
+  chirridos: () => { const b = buf(1.4); for (let i = 0; i < 6; i++) mix(b, osc(.1, 's', t => 1560 - 330 * (t > .05 ? 1 : 0), t => at(t, .004) * cl((.1 - t) * 60)), i * .22, .8); return b; },   // semáforo de peatones de Tokio
+  yate: () => { const b = buf(2); for (const f of [138, 174]) mix(b, osc(1.9, 'w', f, t => at(t, .08) * cl((1.9 - t) * 4) * .5)); return lp(b, 800); },
+  globo: () => { const b = noise(1.8, t => at(t, .06) * (t < 1.1 ? 1 : ex(t - 1.1, 7)) * (.75 + .25 * sin(TAU * 19 * t))); const o = lp(b.slice(), 480); mix(o, bp(b, 210, 2), 0, 1.6); return o; },   // quemador: llama que ruge, no siseo
+  // fondos que dan la vuelta (4 s): bichos con ritmo, no ruido
+  chicharras: () => bed(4, b => { for (let k = 0; k < 5; k++) { const f = Math.round(rr(3400, 5200)), r = [9, 11, 7, 13, 8][k], v = [.5, .35, .4, .25, .3][k], p0 = rn(); loopAdd(b, t => { const g = Math.max(0, sin(TAU * (r * t + p0))) ** 6, slow = .5 + .5 * sin(TAU * (t / 4 + k * .21)); return sin(TAU * f * t) * g * slow * v; }); } }),
+  selva: () => bed(4, b => { for (let k = 0; k < 4; k++) { const f = rr(2600, 4300), r = [6, 10, 5, 14][k]; loopAdd(b, t => sin(TAU * Math.round(f) * t) * Math.max(0, sin(TAU * (r * t + k * .3))) ** 8 * .3 * (.5 + .5 * sin(TAU * (t / 4 + k * .27)))); } for (const [d, f] of [[.3, 520], [.55, 520], [1.7, 430], [2.4, 610], [2.62, 610], [3.3, 460]]) wrapMix(b, osc(.14, 's', t => f * (1 + .7 * t / .14), t => sin(Math.PI * cl(t / .14)) ** 2), d, .5); }),   // insectos y ranas
+};
+const bed = (s, fn) => { const b = buf(s); b.loop = true; fn(b); return b; };
+const loopAdd = (b, fn) => { for (let i = 0; i < b.length; i++) b[i] += fn(i / KSR); };
+const wrapMix = (b, o, t, v) => { const i0 = Math.round(t * KSR); for (let i = 0; i < o.length; i++) b[(i0 + i) % b.length] += o[i] * v; };
+
+export const KIT = Object.fromEntries(Object.keys(RAW).map(n => [n, () => { const b = own(n).slice(); if (memo[n].loop) { let p = 0; for (const x of b) p = Math.max(p, Math.abs(x)); return b.map(x => x / p); } return end(b); }]));

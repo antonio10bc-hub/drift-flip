@@ -79,7 +79,7 @@ export function createRivals(D) {
     if (r.C) return; const C = r.C = D.makeCar(D.part, { persist: false, cfg: r.def.cfg }); C.car.userData.dyn = C.car.userData.noMini = true; C.car.visible = false; D.group.add(C.car); r.meshes = rig([C.car]);
     r.sh = new THREE.Mesh(new THREE.PlaneGeometry(2.300, 4.700), new THREE.MeshBasicMaterial({ color: 0x0f0f1b, transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 })); r.sh.rotation.x = -Math.PI / 2; r.sh.userData.dyn = r.sh.userData.noMini = true; r.sh.visible = false; D.group.add(r.sh); r.fx = createAura(D.group, r.def.id, { makeCar: D.makeCar, part: D.part });
   }
-  const newHolo = d => setTimeout(() => { D.pop('NUEVA PROYECCIÓN: ' + d.name, '#3ae0ff'); D.sfx('sky'); }, 1700);   // la suya, para tu coche (src/car/holo-list.js)
+  const newHolo = d => setTimeout(() => { D.pop('NUEVA PROYECCIÓN: ' + d.name, '#3ae0ff'); D.sfx('holoOn'); }, 2400);   // la suya, para tu coche (src/car/holo-list.js)
   const show = (r, on) => { if (r.C) { r.C.car.visible = r.sh.visible = on; r.fx.show(on); } r.on = on; };
   const wrap = (T, s) => T.closed ? ((s % T.L) + T.L) % T.L : clamp(s, 0, T.L);
   const idx = (T, s) => { let a = 0, b = T.s.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (T.s[m] <= s) a = m; else b = m; } return a; };
@@ -138,7 +138,7 @@ export function createRivals(D) {
     r.mode = 'duelo'; r.v = 14; r.boost = 0; duel = { r, gates, ss, s0: r.s, g: 0, t: 0, far: 0, me: r.s, spin: .75, h: r.h }; hunt = null; lastDuel = clock; r.wait = 0; r.fx?.boom();
     FX.open({ T, gates, ss, s0: r.s, color: D.color(r.z), x: S.x, z: S.z });
     if (!won.n) won.pend = 1; won.n = (won.n || 0) + 1; if (won[r.z] === undefined) won[r.z] = 0; save(); D.meter.once('duelo-empieza'); D.meter.track('duel_started', { rival: r.def.id, barrio: r.z, revancha: beaten(r.z), numero: won.n });
-    D.healRails(); D.slow((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2); D.sfx('crash', .8); D.sfx('claxon', r.def.cfg.claxon);
+    D.healRails(); D.slow((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2); D.sfx('crash', .8); D.sfx('claxon', r.def.cfg.claxon); D.sfx('jefe', r.def.id);
     for (let i = 0; i < 34; i++) D.spawn([0xffffff, 0xffe070, r.def.smoke][i % 3], D.V((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2), D.V(rnd(-10, 10), rnd(2, 11), rnd(-10, 10)), .6, rnd(.12, .24), { g: 25, basic: true });
     const say = from === 'revancha' ? r.def.say[3] : !from && r.def.hit || r.def.say[0], len = duel.ss.at(-1) - r.s; card(r, say, 'in'); hud(true, r);
     D.film?.({ T, ss, s0: r.s, h: r.h, color: D.color(r.z), id: r.def.id, name: r.def.name, say, top: beaten(r.z) ? 'REVANCHA' : 'DUELO', full: !seen[r.z], grid: () => line(r), info: ['CIRCUITO: ' + D.name(r.z), steps + ' PIEZAS', Math.round(len / 10) * 10 + ' M', 'GANA EL PRIMERO EN LLEGAR'] }); seen[r.z] = 1; return true;
@@ -162,10 +162,10 @@ export function createRivals(D) {
     if (won.pend) { won.pend = 0; save(); }   // primer duelo corrido hasta el final, se gane o no: se abre el parque
     const first = how === 'gana' && !beaten(r.z);
     if (how === 'gana') {
-      won[r.z] = 1; save(); if (first) newHolo(r.def); D.score(first ? 5000 : 2000); D.stats.add('duelos'); D.sfx('bank', 5000, true); D.meter.once('duelo-gana'); D.slow(r.x, r.y, r.z_, true); card(r, r.def.say[2], 'win');
+      won[r.z] = 1; save(); if (first) newHolo(r.def); D.score(first ? 5000 : 2000); D.stats.add('duelos'); D.sfx('bank', 5000, true); setTimeout(() => D.sfx('jefe', r.def.id, 'pierde'), 900); D.meter.once('duelo-gana'); D.slow(r.x, r.y, r.z_, true); card(r, r.def.say[2], 'win');
       D.pop(first ? '¡TERRITORIO TUYO! ' + count() + '/' + TOTAL : '¡REVANCHA GANADA!', MINE); D.changed(r.z);
       if (first && count() === TOTAL && won.lib !== 1) { won.lib = 1; save(); setTimeout(() => { D.pop('ALGUIEN TE ESPERA EN LA BARRA INFINITA', '#f2c230'); D.sfx('sky'); D.meter.once('ciudad-completa'); }, 3200); }
-    } else { D.sfx('lose'); D.meter.once('duelo-pierde'); card(r, r.def.say[1], 'lose'); D.sfx('claxon', r.def.cfg.claxon); }
+    } else { D.sfx('lose'); D.meter.once('duelo-pierde'); card(r, r.def.say[1], 'lose'); D.sfx('claxon', r.def.cfg.claxon); setTimeout(() => D.sfx('jefe', r.def.id, 'gana'), 700); }
   }
   // tu avance en metros de su recorrido: el último paso hecho más lo que llevas hacia el siguiente
   function myWay(S) { const d = duel, a = d.g ? d.ss[d.g - 1] : d.s0, b = d.ss[d.g], p = d.gates[d.g]; return clamp(b - Math.hypot(S.x - p.cx, S.z - p.cz), a, b); }
@@ -202,7 +202,7 @@ export function createRivals(D) {
     const T = r.T, near = nearS(T, S); if (near.d > 26 || (!T.closed && T.ps.length - 1 - pieceOf(T, near.s) < (T.ps.length < 8 ? 3 : 4))) return;
     let i = crumbs.length - 1, l = 0; while (i > 0 && l < HUNT_BACK) { l += Math.hypot(crumbs[i][0] - crumbs[i - 1][0], crumbs[i][2] - crumbs[i - 1][2]); i--; }
     if (l < HUNT_BACK) return; body(r); hunt = { r, i, f: 0, t: 0, first }; r.mode = 'caza'; r.v = Math.hypot(S.vx, S.vz) + 6; r.off = 0; r.prev = null;
-    [r.x, r.y, r.z_] = crumbs[i]; const b = crumbs[i + 1]; r.yaw = r.h = Math.atan2(b[0] - r.x, b[2] - r.z_); r.pitch = r.roll = 0; r.tr = null; show(r, true); D.sfx('claxon', r.def.cfg.claxon); D.pop(r.def.name + ' VIENE A POR TI', D.color(z));
+    [r.x, r.y, r.z_] = crumbs[i]; const b = crumbs[i + 1]; r.yaw = r.h = Math.atan2(b[0] - r.x, b[2] - r.z_); r.pitch = r.roll = 0; r.tr = null; show(r, true); D.sfx('claxon', r.def.cfg.claxon); D.sfx('jefe', r.def.id); D.pop(r.def.name + ' VIENE A POR TI', D.color(z));
   }
   const nearS = (T, S) => { let b = 0, bd = 1e9; for (let i = 0; i < T.P.length; i++) { const p = T.P[i], d = Math.hypot(p[0] - S.x, p[2] - S.z) + Math.abs(p[1] - S.y); if (d < bd) { bd = d; b = i; } } return { s: T.s[b], d: bd }; };
   function huntStep(dt, S) {
@@ -237,11 +237,11 @@ export function createRivals(D) {
   const phase = () => won.f2 === 1 ? 1 : 0;   // f2: ya le alcanzaste en la ciudad. Si pierdes en el aeropuerto, se repite desde ahí
   function chase(i, G) { boss.fx?.world(false);   // empieza a correr: los dos en la barra y él por delante
     const p = PHASE[i]; G.spd = Math.max(26, Math.min(G.spd, 34)); ringRun = { i, t: 0, off: 0, dir: G.dir, v: G.spd, g: G, idle: 0, tricks: 0, esc: 0, load: 0, b: 9 }; BF ??= createBoostFx(D); UNI ??= createUniverse({ scene: D.scene, camera: D.camera, railAt: D.railAt, car: D.body, keep: () => [boss.C.car, boss.sh, ...boss.fx.parts, ...BF.parts, FX.mark] }); Object.assign(boss, { t: G.t + G.dir * p.gap, prev: null, tr: null, lean: 0, pitch: 0, roll: 0, on: false }); show(boss, true);
-    hud(true, boss); el.hud.querySelector('b').textContent = 'CERO · ' + (i + 1) + '/2'; D.sfx('claxon', CERO.cfg.claxon);
+    hud(true, boss); el.hud.querySelector('b').textContent = 'CERO · ' + (i + 1) + '/2'; D.sfx('claxon', CERO.cfg.claxon); D.sfx('jefe', 'cero');
   }
   // con él a tiro: carga, estallido y ventaja nueva. Mientras tanto no se le puede tocar
   const load = k => BF.charge(k);
-  const boom = (q, p, t, b) => { BF.fire(p.ring(), q.dir, t, b); D.sfx('smash', 'boom', b.x, b.y, b.z_); D.sfx('draftGo'); D.sfx('turbo', 2); };
+  const boom = (q, p, t, b) => { BF.fire(p.ring(), q.dir, t, b); D.sfx('smash', 'boom', b.x, b.y, b.z_); D.sfx('huye'); D.sfx('draftGo'); D.sfx('turbo', 2); };
   function firstEscape(q, p, S) {   // el primero de la partida se ve en una película corta (final-film.js): al volver, él ya va lejos
     const r = p.ring(); seenB = inFilm = true; UNI?.stop(); if (S.grind?.r !== r || S.grind.dir !== q.dir) D.mount(r, boss.t - q.dir * NEAR, q.dir, Math.max(30, Math.hypot(S.vx, S.vz))); D.tip?.('');
     D.finale({ kind: 'turbo', away: AWAY, t0: boss.t, charge: load, fire: (t, b) => boom(q, p, t, { x: b.x, y: b.y, z_: b.z }), done: () => {
@@ -276,7 +276,7 @@ export function createRivals(D) {
       const q = ringRun; dir = q.dir; q.t += dt; q.v = Math.min(p.top, q.v + 3.900 * dt); boss.v = q.v; q.off = G && G.dir === q.dir ? 0 : q.off + dt;
       const gap = G ? ((((boss.t - G.t) * dir) % ring.len) + ring.len) % ring.len : q.gap ?? p.gap; q.gap = gap;
       hudSet(1 - Math.min(1, gap / (p.gap * 1.500)), 1, -gap, Math.ceil(p.T - q.t) + ' S · ' + Math.round(gap) + ' M');
-      if (G && G !== q.g) { q.g = G; q.idle = 0; q.tricks++; UNI.next(ring, i ? 0x38e8ff : 0xffc81e, S.vx, S.vz); } else if (G) q.idle += dt;   // acaba de caer en la barra: otro universo
+      if (G && G !== q.g) { q.g = G; q.idle = 0; q.tricks++; UNI.next(ring, i ? 0x38e8ff : 0xffc81e, S.vx, S.vz); D.sfx('universo', q.tricks); } else if (G) q.idle += dt;   // acaba de caer en la barra: otro universo
       if (G) q.y = S.y; else if (UNI.on && (S.grounded || S.wall || S.y < q.y - 5)) UNI.stop();   // se ha caído: vuelve la ciudad, para ver dónde
       D.tip?.(q.load || q.b < 1.500 ? '' : q.off > 1.300 ? 'vuelve' : q.idle > (q.tricks < 2 ? 1 : 4.500) && !q.off ? 'salta' : '');
       const open = escape(q, p, G, gap, S, dt), touch = open && Math.hypot(S.x - boss.x, S.z - boss.z_) < 5 && Math.abs(S.y - boss.y) < 4 && q.t > 1;

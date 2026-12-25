@@ -1,7 +1,7 @@
 // ---------- Drift Flip · síntesis del coche (AudioWorklet) ----------
 // Se carga como texto (audio.js: import '…?raw') y corre en el hilo de audio: aquí no hay imports ni acceso al juego.
 //   df-engine · motor: cada cilindro suelta un pulso de presión en su colector (dos bancos con ecos de tubo), silencioso, admisión, mecánica y petardeo
-//   df-tire   · neumáticos: goma que se agarra y se suelta (chirrido), roce, rodadura, tierra, nieve y agua
+//   df-tire   · neumáticos: goma que se agarra y se suelta (chirrido), roce, rodadura, agua, tierra (piedras sueltas contra los bajos y baches) y nieve (crujido)
 //   df-grind  · barra: granos de metal contra metal que hacen sonar los modos del tubo, juntas y chirrido de lado
 const PI2 = Math.PI * 2;
 const res2 = (f, bw) => { const r = Math.exp(-Math.PI * bw / sampleRate); return [2 * r * Math.cos(PI2 * f / sampleRate), -r * r, 1 - r]; };   // resonador de dos polos
@@ -79,13 +79,15 @@ class DFTire extends AudioWorkletProcessor {
     super(); this.s = 0; this.v = 0; this.r = 0; this.wet = 0;
     this.T = [[760, -.5], [905, .5], [1130, -.25], [1010, .3]].map(([f, p], i) => ({ f, l: Math.sqrt((1 - p) / 2), r: Math.sqrt((1 + p) / 2), ph: Math.random(), j: 0, js: 0, a: 0, at: .5, i }));
     this.b1 = 0; this.b2 = 0; this.h = 0; this.g = [0, 0]; this.gC = res2(1900, 1500); this.gE = 0; this.p = [0, 0, 0]; this.tr = 0; this.lpR = 0;
+    this.st = [0, 1, 2, 3].map(i => ({ a: 0, b: 0, c: [0, 0, 0], p: i / 3 })); this.nx = 0; this.bu = 0; this.bv = 0; this.be = 0; this.cr = 0; this.ct = 0; this.sd = 0; this.sd2 = 0; this.ch = 0;
   }
   process(_, outs, Q) {
     const oL = outs[0][0], oR = outs[0][1] || oL; if (!oL) return true;
     const sr = sampleRate, tS = Q.slip[0], tV = Q.v[0], tR = Q.roll[0], wet = Q.wet[0], surf = Math.round(Q.surf[0]);
     if (tS < .003 && tR < .003 && this.s < .002 && this.r < .002) return true;   // callado: no gasta
-    const k = 1 / (.028 * sr), road = surf === 0 ? 1 : 0, sq = road * (1 - .8 * wet), lpB = 1 - Math.exp(-PI2 * (surf === 2 ? 420 : 240 + this.v * 11) / sr), dG = Math.exp(-1 / (.0009 * sr));
-    const grain = (surf === 1 ? 420 : surf === 2 ? 260 : 26) * (this.r * .5 + this.s * 1.4) * Math.min(1.5, this.v / 18) / sr;
+    const k = 1 / (.028 * sr), road = surf === 0 ? 1 : 0, sq = road * (1 - .8 * wet), lpB = 1 - Math.exp(-PI2 * (240 + this.v * 11) / sr), dG = Math.exp(-1 / (.0009 * sr));
+    if (!road) return this.loose(oL, oR, tS, tV, tR, surf, k);
+    const grain = 26 * (this.r * .5 + this.s * 1.4) * Math.min(1.5, this.v / 18) / sr;
     for (let i = 0; i < oL.length; i++) {
       this.s += (tS - this.s) * k; this.v += (tV - this.v) * k; this.r += (tR - this.r) * k;
       const w = Math.random() * 2 - 1, s = this.s, bite = Math.max(0, Math.min(1, (s - .14) * 1.7)); let L = 0, R = 0;
@@ -101,12 +103,37 @@ class DFTire extends AudioWorkletProcessor {
       // roce de goma y rodadura: ruido con cuerpo que crece con la velocidad
       this.b1 += (w - this.b1) * lpB; this.b2 += (this.b1 - this.b2) * lpB; this.h += (w - this.h) * .35; const hi = w - this.h;
       this.tr += this.v * 1.6 / sr; if (this.tr > 1) this.tr -= 1;
-      const mid = (this.b1 - this.b2), rb = this.b2 * (this.r * 1.5 + s * 1.2) * (1 + .18 * Math.sin(PI2 * this.tr * 3)) + mid * (s * (road ? 1.5 : 2.4) + this.r * .3);
+      const mid = (this.b1 - this.b2), rb = this.b2 * (this.r * 1.5 + s * 1.2) * (1 + .18 * Math.sin(PI2 * this.tr * 3)) + mid * (s * 1.5 + this.r * .3);
       const spray = hi * wet * (this.r * .1 + s * .22) * Math.min(1.4, this.v / 25);
       if (Math.random() < grain) this.gE += (Math.random() ** 3) * 2.4;   // gravilla, terrones
       const ge = this.gE * w; this.gE *= dG; const q = this.g, gv = this.gC[2] * ge * 2.2 + this.gC[0] * q[0] + this.gC[1] * q[1]; q[1] = q[0]; q[0] = gv;
-      this.lpR += (gv - this.lpR) * (surf === 2 ? .12 : .8);
-      const c = rb + spray + this.lpR * (road ? .35 : 1.3); oL[i] = L + c; oR[i] = R + c * .9 + spray * .1;
+      this.lpR += (gv - this.lpR) * .8;
+      const c = rb + spray + this.lpR * .35; oL[i] = L + c; oR[i] = R + c * .9 + spray * .1;
+    }
+    return true;
+  }
+  // tierra y nieve: nada de siseo continuo. Golpes sueltos con cuerpo (piedras, baches, costra que se parte) sobre un retumbo grave
+  loose(oL, oR, tS, tV, tR, surf, k) {
+    const sr = sampleRate, snow = surf === 2, dP = Math.exp(-1 / ((snow ? .004 : .0007) * sr)), dB = Math.exp(-1 / (.03 * sr)), fB = snow ? 74 : 62, bC = res2(fB, 26), bG = Math.sin(PI2 * fB / sr) * .0035, kL = 1 - Math.exp(-PI2 * (snow ? 210 : 130) / sr), kS = 1 - Math.exp(-PI2 * (snow ? 620 : 430) / sr);
+    for (let i = 0; i < oL.length; i++) {
+      this.s += (tS - this.s) * k; this.v += (tV - this.v) * k; this.r += (tR - this.r) * k;
+      const w = Math.random() * 2 - 1, s = this.s, go = Math.min(1.3, .3 + this.v / 34), amt = this.r * .7 + s * 1.1;
+      // piedras (o placas de nieve): cada una con su nota y su lado
+      if (Math.random() < (snow ? 34 : 15) * amt * go / sr) {
+        const q = this.st[this.nx = (this.nx + 1) & 3], u = Math.random(); const f = snow ? 260 + u * 520 : 380 + u * u * 1500; q.c = res2(f, snow ? 190 : 70 + u * 160); q.g = Math.sin(PI2 * f / sr) * (snow ? .055 : .11); q.e = (.25 + Math.random() ** 3) * (snow ? .8 : 1.5); q.p = Math.random();
+      }
+      let L = 0, R = 0;
+      for (const q of this.st) { if (!q.e && Math.abs(q.a) < 1e-5) continue; const y = (q.g || 0) * (q.e || 0) * w + q.c[0] * q.a + q.c[1] * q.b; q.b = q.a; q.a = y; q.e = (q.e || 0) * dP; if (q.e < 1e-4) q.e = 0; L += y * (1 - q.p * .7); R += y * (.3 + q.p * .7); }
+      // baches: la suspensión hace tope cada pocos metros, nunca a compás
+      this.bu -= this.v / sr; if (this.bu <= 0) { this.bu = 2.2 + Math.random() * 5; this.be = (.4 + Math.random() * .6) * this.r * go; }
+      const by = bG * this.be * (1 + w) + bC[0] * this.bv + bC[1] * this.cr; this.cr = this.bv; this.bv = by; this.be *= dB;
+      // retumbo grave de rodar y arena que se arrastra al derrapar, a paladas
+      this.b1 += (w - this.b1) * kL; this.b2 += (this.b1 - this.b2) * kL; this.sd += (w - this.sd) * kS; this.sd2 += (this.sd - this.sd2) * kS;
+      this.ct += (9 + this.v * .5) / sr; if (this.ct > 1) { this.ct -= 1; this.ch = .35 + Math.random() * .65; }
+      const rum = this.b2 * this.r * go * (snow ? .9 : 1.2), dig = this.sd2 * Math.min(1, s * 1.3) * this.ch * (1 - this.ct * .75) * (snow ? 2.6 : 3.2);
+      // en nieve, además, el chirrido de la nieve prensada
+      let cq = 0; if (snow && amt > .02) { this.tr += (610 + 90 * this.ch + this.v * 2) / sr; if (this.tr > 1) this.tr -= 1; cq = Math.sin(PI2 * this.tr) * this.ch * (1 - this.ct) ** 3 * Math.min(1, amt) * go * .1; }
+      const c = by + rum + dig + cq; oL[i] = c + L; oR[i] = c * .94 + R;
     }
     return true;
   }

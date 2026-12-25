@@ -29,9 +29,10 @@ export const vehOf = c => c && (c.clase === 'rarezas' || c.clase === 'clasico') 
 export const GEARS = [500, 300, 212, 162, 130, 105, 87];   // rpm por m/s en cada marcha
 // paisaje sonoro de los circuitos (race:id) y del aeropuerto (air:zona): peso de cada capa de ambiente y sucesos al azar (ev)
 export const AMB_MAP = {
-  'race:costa': { sea: .55, city: .05, wind: .1, ev: 'puerto' }, 'race:tokio': { city: .25, ev: 'centro' }, 'race:sabana': { wind: .25, leaves: .12, ev: 'parque' },
-  'race:rio': { city: .15, sea: .25, leaves: .1, ev: 'parque' }, 'race:capadocia': { wind: .3, ev: 'monte' }, 'race:yucatan': { leaves: .3, ev: 'parque' },
-  'race:sidney': { sea: .45, city: .1, ev: 'puerto' }, 'race:alpes': { wind: .5, ev: 'monte' }, 'race:muralla': { wind: .35, leaves: .05, ev: 'monte' },
+  // en los circuitos el viento y las hojas van muy bajos (son ruido filtrado): el sitio lo cuentan sus fondos y sucesos (places.js)
+  'race:costa': { sea: .4, city: .05, wind: .04 }, 'race:tokio': { city: .2 }, 'race:sabana': { wind: .05 },
+  'race:rio': { city: .12, sea: .18 }, 'race:capadocia': { wind: .1 }, 'race:yucatan': { leaves: .06 },
+  'race:sidney': { sea: .35, city: .08 }, 'race:alpes': { wind: .16 }, 'race:muralla': { wind: .1 },
   'air:runway': { jet: .6, wind: .15, ev: 'aero' }, 'air:pistas': { jet: .45, wind: .1, ev: 'aero' }, 'air:terminal': { jet: .18, city: .12, ev: 'aero' },
   'air:hoteles': { city: .24, wind: .05, ev: 'centro' }, 'air:mercado': { city: .22, leaves: .06, ev: 'centro' },
   'air:nudo': { city: .2, jet: .1, wind: .06, ev: 'centro' }, 'air:llegadas': { jet: .2, city: .15, ev: 'aero' }, 'air:hangares': { jet: .2, ind: .1, ev: 'taller' }, 'air:cintas': { jet: .12, ind: .2, ev: 'muelle' }, 'air:nave': { jet: .15, ind: .14, ev: 'taller' }, 'air:carga': { jet: .2, ind: .14, ev: 'muelle' },

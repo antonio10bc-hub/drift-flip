@@ -1,10 +1,12 @@
 // ---------- Drift Flip · diseño de sonido ----------
 // Todo sintetizado en tiempo real con Web Audio, buscando un timbre físico (nada de pitidos chiptune); la música va aparte (src/audio/audio-music.js).
 // El coche (motor, neumáticos y barra) se sintetiza muestra a muestra en src/audio/audio-dsp.js; aquí están la mezcla, los golpes, el ambiente
-// por barrio, el sonido posicional (estéreo + distancia) y la acústica del sitio (calle, túnel…, src/audio/acoustics.js).import { makeMusic } from './audio-music.js';
+// por barrio, los instrumentos de cada sitio (kit.js y places.js, DISENO.md §28), el sonido posicional (estéreo + distancia) y la acústica del sitio (calle, túnel…, src/audio/acoustics.js).
 import { Ring } from '../core/grid.js';
 import { makeMusic } from './audio-music.js';
 import DSP from './audio-dsp.js?raw';
+import { KIT, KSR } from './kit.js';
+import { PLACES, JEFES, placeOf } from './places.js';
 import { TAU, clamp } from '../core/math.js';
 import { ENGINES, CLASS_VOICE, HONK_CLS, CLASS_HORN, VEH_VOICE, VEH_HORN, vehOf, GEARS, AMB_MAP, AMB_DEF } from './voices.js';
 
@@ -109,11 +111,41 @@ export function makeAudio() {
     tone(dst, t, { f: f0, f2: f1, d, v: v * .72, a: .002 }); tone(dst, t, { type: 'triangle', f: f0 * 3.1, f2: f1 * 2.2, d: d * .45, v: v * .3, a: .001 });
     nz(dst, t, { buf: PINK, f: 420 + f0 * 4, Q: .7, d: Math.min(.09, d * .4), v: v * .55, a: .001 });
   }
-  // acorde de sierra con filtro que se cierra, en el tono del tema que suena: la firma de premios y trucos (nada de campanitas)
-  function stab(t, semis, { d = .5, v = .1, cut = 2600, gap = 0, rv = .35 } = {}) {
-    const f = F('lowpass', cut, 1.1), w = sat(2), s = G(rv); f.frequency.setValueAtTime(cut, t); f.frequency.setTargetAtTime(380, t + .03 + gap * semis.length, d * .4); chain(f, w, uiB); chain(w, s, revIn); reap(d * 2 + gap * semis.length + 1, f, w, s);
-    semis.forEach((n, i) => { const fr = MUS.root * Math.pow(2, n / 12); for (const dt of [-7, 7]) tone(f, t + i * gap, { type: 'sawtooth', f: fr, det: dt, d, v, a: .004, h: d * .25 }); });
+  // ---- banco propio (kit.js): cada muestra se calcula una vez, la primera que hace falta o en un hueco libre (cook) ----
+  const KB = {}; let spot = PLACES.ciudad, spotId = '';
+  function kit(name) {
+    if (KB[name]) return KB[name];
+    const d = KIT[name](), b = ac.createBuffer(1, d.length, KSR); b.copyToChannel(d, 0); let e = 0; for (const x of d) e += x * x;
+    return KB[name] = { b, k: clamp(.17 / Math.sqrt(e / d.length), .35, 1.5) };   // k: todas suenan parecido de fuerte
   }
+  function hit(dst, t, name, v = 1, rate = 1, pan = 0) {
+    const q = kit(name), s = ac.createBufferSource(), g = G(v * q.k); s.buffer = q.b; s.playbackRate.value = rate; let p = null; s.connect(g);
+    if (pan) { p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(dst); } else g.connect(dst);
+    s.onended = () => { s.disconnect(); g.disconnect(); p?.disconnect(); }; s.start(t); return s;
+  }
+  // lo que va a hacer falta aquí, de una en una y sin parar el juego
+  let pan = [], cooking = 0;
+  function cook(names) {
+    pan = [...new Set([...names, ...pan])].filter(n => n && !KB[n]); if (cooking || !pan.length) return;
+    cooking = setTimeout(() => { cooking = 0; const n = pan.shift(); if (n) try { kit(n); } catch {} cook([]); }, 60);
+  }
+  const COMMON = ['eh', 'oh', 'ras1', 'ras2', 'ras3', 'ras4', 'freno', 'uh', 'b808', 'palmada'];
+  function goTo(id) { if (id === spotId) return; spotId = id; const P = placeOf(id); if (P !== spot) { spot = P; setBed(P.bed); } cook([P.mel, P.hit, P.acc, P.bed && P.bed[0], ...(P.ev || []).map(e => e[0]), ...COMMON]); }
+  // fondo del sitio (chicharras, selva): da la vuelta y se funde al cambiar de mapa
+  let bed = null;
+  function setBed(o) {
+    if (bed) { const q = bed; bed = null; q.g.gain.setTargetAtTime(0, now(), .2); setTimeout(() => { try { q.s.stop(); q.s.disconnect(); q.g.disconnect(); } catch {} }, 1200); }
+    if (!o) return; const g = G(0), s = src(kit(o[0]).b); chain(s, g, ambB); bed = { g, s, v: o[1] };
+  }
+  // la tónica del tema que suena, en la octava en la que canta el instrumento
+  const tonic = () => { let f = MUS.root; while (f < 260) f *= 2; return f / 440; };
+  const note = (t, n, v = .3, inst = spot.mel, dst = uiB, p = 0) => hit(dst, t, inst, v, tonic() * 2 ** (n / 12), p);
+  // la firma de premios y trucos: el instrumento del sitio, en el tono de la música. gap: arpegio; sin él, rasgueo corto
+  function stab(t, semis, { v = .1, cut = 2600, gap = 0, rv = .35, d = .5 } = {}) {
+    const f = F('lowpass', cut * 2.2, .5), s = G(rv); f.connect(uiB); f.connect(s); s.connect(revIn); reap(2.4 + gap * semis.length, f, s);
+    semis.forEach((n, i) => note(t + i * (gap || .012), n, v * 3.2 * (1 - i * .05), spot.mel, f, clamp((i - (semis.length - 1) / 2) * .22, -.6, .6)));
+  }
+  const drop = (t, v = .5, rate = 1) => hit(uiB, t, spot.hit, v, rate);   // el golpe grave del sitio
   const CURVES = {}, sat = (k = 2) => { const w = ac.createWaveShaper(); w.curve = CURVES[k] || (CURVES[k] = (() => { const n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(x * k) / Math.tanh(k); } return c; })()); return w; };   // curva calculada una vez por dureza
 
   // ---- grafo ----
@@ -150,7 +182,7 @@ export function makeAudio() {
     // wallride: hueco del hormigón (la goma la pone el neumático)
     LOOP.wallF = F('bandpass', 170, 1.1); L2('wall', src(BROWN), LOOP.wallF).connect(carIn);
     // viento (oyente) y remolino al girar en el aire
-    LOOP.windF = F('bandpass', 500, .5); L2('wind', src(PINK), LOOP.windF).connect(sfxB);
+    LOOP.windF = F('bandpass', 500, 1.1); L2('wind', src(PINK), LOOP.windF).connect(sfxB);
     LOOP.whooshF = F('bandpass', 600, 1.6); L2('whoosh', src(PINK), LOOP.whooshF).connect(carIn);
     // ---- ambiente por barrio ----
     LOOP.cityF = F('lowpass', 220, .6); L2('city', src(BROWN), LOOP.cityF).connect(ambB); chain(src(PINK), F('bandpass', 640, .5), G(.16), LOOP.city);   // tráfico lejano: grave + rumor en medios
@@ -197,29 +229,30 @@ export function makeAudio() {
     badLand() { const t = now(); this.crash(1); for (let i = 0; i < 9; i++) tone(carIn, t + .05 + Math.random() * .25, { f: rnd(2800, 6500), d: rnd(.05, .15), v: .12 }); nz(carIn, t + .05, { f: 1600, Q: 1, d: .6, v: .35, h: .3 }); },   // chapa + cristales + arrastre
     slam() { const t = now(); thump(carIn, t, 70, 24, .9, 1.4); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 600, d: .8, v: 1.2 }); modal(carIn, t, [[180, .4, .5], [455, .3, .3], [1020, .2, .2]], .5); const s = G(1); nz(s, t, { buf: PINK, type: 'lowpass', f: 400, d: 1.4, v: .8 }); s.connect(revIn); reap(2.5, s); },   // salida del Taller: caída en picado
     crash(k = .6) { const t = now(); const d = G(1), w = sat(4); chain(d, w, carIn); thump(d, t, 95, 30, .35, .7 * k + .2); nz(d, t, { buf: BROWN, type: 'lowpass', f: 1200, f2: 200, d: .35, v: .9 * k + .2 }); modal(d, t, [[237, .35, .5], [612, .25, .45], [1123, .18, .35], [2310, .12, .2], [3770, .08, .15]], .35 * k + .1); nz(d, t + .01, { f: 3000, Q: .6, d: .2, v: .25 * k }); reap(1.0, d, w); },   // golpe seco: cuerpo + chapa abollada
-    trick(kind) {   // despegue de truco: tirón de suspensión + barrido de aire según el eje
+    trick(kind) {   // despegue de truco: tirón de suspensión, aire y el disco rayado, distinto según el eje
       const t = now(), f = { roll: [700, 1900], pitch: [400, 1200], yaw: [900, 2600], cork: [500, 2200] }[kind] || [600, 1800];
       nz(carIn, t, { buf: PINK, f: f[0], f2: f[1], Q: 1.2, d: .35, v: .35, a: .03 }); thump(carIn, t, 90, 50, .1, .3);
+      hit(carIn, t + .01, { roll: 'ras1', pitch: 'ras3', yaw: 'ras2', cork: 'ras4' }[kind] || 'ras1', .3, rnd(.92, 1.1));
     },
     trickAir() { const t = now(); nz(carIn, t, { buf: PINK, f: 800, f2: 2400, Q: 1.4, d: .3, v: .3, a: .04 }); },
-    trickDone(n) {   // truco completado: chasquido de aire + quinta que sube por la escala con el multiplicador
+    trickDone(n) {   // truco completado: el instrumento del sitio sube por la escala con el multiplicador; desde el ×5, con palmada
       const t = now(), k = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24][clamp(n | 0, 0, 10)];
-      nz(carIn, t, { buf: PINK, f: 3000, f2: 700, Q: .8, d: .18, v: .3 }); stab(t, [k, k + 7], { d: .22, v: .1, cut: 1500 + n * 260, rv: .3 });
+      nz(carIn, t, { buf: PINK, f: 3000, f2: 700, Q: .8, d: .18, v: .16 }); stab(t, n >= 5 ? [k, k + 7, k + 12] : [k, k + 7], { v: .1, cut: 2200 + n * 400, gap: .055, rv: .3 }); if (n >= 5) hit(uiB, t + .11, spot.acc, .22);
     },
     spin(n) { const t = now(); nz(carIn, t, { buf: PINK, f: 2400, f2: 500, Q: 1, d: .35, v: .25 }); this.trickDone(n); },
-    clean() { const t = now(); stab(t, [12, 15, 19], { d: .3, v: .06, cut: 3600, gap: .035 }); nz(uiB, t, { f: 6000, type: 'highpass', d: .16, v: .08 }); },   // limpio: tres notas rápidas
-    bank(total, rec) {   // cobrar: barrido + golpe grave + acorde metálico que crece con los puntos
+    clean() { const t = now(); stab(t, [12, 15, 19], { d: .3, v: .06, cut: 3600, gap: .035 }); hit(uiB, t + .105, spot.acc, .2); },   // limpio: tres notas rápidas
+    bank(total, rec) {   // cobrar: golpe grave y arpegio que crecen con los puntos; con récord, el disco y toda la calle
       const t = now(), k = clamp(Math.log10(Math.max(total, 10)) / 4, .2, 1), s = G(.5); s.connect(revIn); reap(3.6, s);
-      nz(uiB, t, { buf: PINK, f: 400, f2: 5000, Q: .8, d: .22 + k * .2, v: .2, a: .015 }); thump(uiB, t + .02, 130, 45, .35, .45 * k + .2);
-      stab(t + .03, rec ? [-12, 0, 7, 12, 15, 19] : [0, 7, 12].slice(0, 1 + Math.round(k * 2)), { d: .45 + k * .5, v: .09, cut: 1400 + k * 2600 });
-      if (rec) { nz(s, t + .1, { type: 'highpass', f: 5000, d: 1.4, v: .2, a: .15 }); MUS.duck(.5, 1); }   // brillo de récord (la música se aparta)
+      nz(uiB, t, { buf: PINK, f: 400, f2: 5000, Q: .8, d: .22 + k * .2, v: .2, a: .015 }); drop(t + .02, .3 + .4 * k); if (k > .7) hit(uiB, t + .02, spot.acc, .3);
+      stab(t + .03, rec ? [-12, 0, 7, 12, 15, 19] : [0, 7, 12].slice(0, 1 + Math.round(k * 2)), { v: .1, cut: 1800 + k * 2800, gap: rec ? .07 : .045 });
+      if (rec) { hit(uiB, t, 'ras4', .3); for (const [o, v] of [[uiB, .4], [s, .4]]) { hit(o, t + .48, 'eh', v); } drop(t + .48, .5); MUS.duck(.5, 1); }   // la música se aparta
     },
-    cityUp(k) {   // la ciudad sube un escalón con el combo (×3, ×5, ×10): interruptor y acorde cada vez más ancho
-      const t = now(); thump(uiB, t, 90 + k * 20, 40, .3, .25 + k * .12); nz(uiB, t, { buf: PINK, f: 500, f2: 2500 + k * 1500, Q: .8, d: .3 + k * .15, v: .1 + k * .03, a: .02 });
+    cityUp(k) {   // la ciudad sube un escalón con el combo (×3, ×5, ×10): golpe grave, arpegio cada vez más ancho y, al final, el grito
+      const t = now(); drop(t, .28 + k * .12, 1 + k * .06); hit(uiB, t, ['ras3', 'ras2', 'ras4'][k - 1], .16 + k * .05); if (k === 3) { hit(uiB, t + .24, 'eh', .45); hit(uiB, t + .24, spot.acc, .35); }
       stab(t + .04, [[0, 7], [0, 7, 12], [-12, 0, 7, 12, 19]][k - 1], { d: .4 + k * .3, v: .07, cut: 1500 + k * 900, gap: .04 });
     },
     cityOff() { const t = now(); thump(uiB, t, 80, 26, .5, .6); MUS.duck(.25, .8); },   // apagón: golpe sordo y la música se hunde un momento
-    lose() { const t = now(); tone(uiB, t, { type: 'sawtooth', f: MUS.root * 1.5, f2: MUS.root * .45, d: .5, v: .16, lp: 900 }); tone(uiB, t + .04, { type: 'sawtooth', f: MUS.root * 1.78, f2: MUS.root * .53, d: .45, v: .1, lp: 700 }); nz(uiB, t, { buf: PINK, type: 'lowpass', f: 1800, f2: 150, d: .5, v: .25 }); },   // se desinfla
+    lose() { const t = now(); hit(uiB, t, 'freno', .5); hit(uiB, t, 'uh', .28, .9); note(t + .05, 3, .2); note(t + .2, 1, .2); note(t + .38, -4, .24); drop(t + .38, .4, .8); },   // el disco se para y la melodía se cae
     // ---- barra ----
     grindOn(mat, axle) {   // enganche: golpe metálico (o de cable) + chispa
       const t = now();
@@ -236,26 +269,26 @@ export function makeAudio() {
     draftGo() { const t = now(); nz(carIn, t, { buf: PINK, f: 250, f2: 4200, Q: .7, d: .7, v: 1.1, a: .05 }); thump(carIn, t + .05, 60, 30, .5, .8); const s = G(.6); nz(s, t, { buf: PINK, type: 'highpass', f: 1800, d: 1.2, v: .6, a: .1 }); s.connect(revIn); reap(2.4, s); },   // reventón de aire al salir de la estela
     liana() { const t = now(); nz(carIn, t, { buf: PINK, f: 500, f2: 2600, Q: 1.4, d: .45, v: .6, a: .03 }); for (let i = 0; i < 7; i++) nz(carIn, t + .05 + i * rnd(.03, .07), { buf: PINK, type: 'highpass', f: rnd(2000, 4500), d: .06, v: .3 }); modal(carIn, t, [[190, .3, .5], [380, .2, .3]], .3); },   // latigazo de la liana y hojas
     wallKick() { const t = now(); modal(carIn, t, [[520, .2, .5], [1240, .12, .3]], .45); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 1400, d: .3, v: .8 }); nz(carIn, t, { buf: PINK, f: 800, f2: 3500, Q: 1, d: .4, v: .4, a: .02 }); },   // patada contra la pared
-    medal(k) { const t = now(), s = G(.4); s.connect(revIn); reap(2.6, s); MUS.duck(.4, 1.6); stab(t, [[0, 7, 12, 15, 19, 24], [0, 7, 12, 15], [0, 7, 10]][k - 1] || [0], { d: 1, v: .11, cut: 4200 - k * 700, gap: .085, rv: .5 }); thump(uiB, t, 120, 42, .4, .5); nz(s, t + .1, { type: 'highpass', f: 5000, d: 1.2, v: .2, a: .2 }); this.crowd(1.2 - k * .2); },   // fanfarria (más corta cuanto peor la medalla) y el público
-    count(n) {   // semáforo de salida: pitido seco y grave por número, agudo y largo al ¡YA!
-      const t = now(), f = n ? 440 : 880, s = G(.25); s.connect(revIn); reap(1.6, s);
-      for (const [m, v] of [[1, .12], [2, .05], [3, .02]]) tone(uiB, t, { type: m === 1 ? 'square' : 'sine', f: f * m, d: n ? .18 : .5, h: n ? .12 : .3, v, lp: 2600, a: .004 });
-      if (!n) { thump(uiB, t, 110, 38, .5, .7); nz(s, t, { buf: PINK, f: 600, f2: 3500, Q: .7, d: .8, v: .6 }); this.crowd(.8); }
+    medal(k) { const t = now(), s = G(.4); s.connect(revIn); reap(3.6, s); MUS.duck(.35, 2); const N = [[0, 7, 12, 15, 19, 24], [0, 7, 12, 15], [0, 7, 10]][k - 1] || [0], e = t + N.length * .11; stab(t, N, { v: .12, cut: 4200, gap: .11, rv: .5 }); N.forEach((n, i) => { if (!(i & 1)) hit(uiB, t + i * .11, 'metal', .16, tonic() * 2 ** ((n - 12) / 12)); }); drop(t, .5); for (const n of [0, 7, 12]) for (const o of [uiB, s]) hit(o, e, 'metal', .2, tonic() * 2 ** (n / 12)); drop(e, .7); hit(uiB, e, spot.acc, .4); if (k === 1) hit(uiB, e, 'eh', .45); this.crowd(1.2 - k * .2); },   // fanfarria: el instrumento del sitio sube, los metales rematan (más corta cuanto peor la medalla) y el público
+    count(n) {   // semáforo de salida: el golpe del sitio y su instrumento en la tónica; al ¡YA!, una octava arriba, palmada y grito
+      const t = now(); drop(t, n ? .5 : .75);
+      if (n) { note(t, 0, .42); note(t, 7, .2); return; }
+      stab(t, [0, 7, 12, 19], { v: .13, cut: 5200, rv: .5 }); hit(uiB, t, spot.acc, .45); hit(uiB, t, 'eh', .5); hit(uiB, t, 'ras4', .25); this.crowd(.8);
     },
     place(up, first) {   // adelantas: soplido que sube y golpe (con acorde si te pones primero) · te pasan: soplido que baja y golpe sordo
       const t = now(); nz(carIn, t, { buf: PINK, f: up ? 500 : 2600, f2: up ? 3600 : 400, Q: .9, d: .26, v: up ? .6 : .4, a: .02 });
-      if (!up) { thump(uiB, t + .04, 90, 40, .2, .35); return; }
-      thump(uiB, t + .05, first ? 130 : 110, 42, .22, first ? .6 : .35); modal(uiB, t + .05, [[first ? 1320 : 990, .16, .4], [first ? 2640 : 1980, .1, .2]], .3); if (first) { stab(t + .06, [0, 7, 12, 19], { d: .5, v: .08, cut: 3600, gap: .03, rv: .4 }); this.crowd(.5); }
+      if (!up) { hit(uiB, t, 'ras3', .2, .7); note(t + .06, 0, .22); note(t + .15, -5, .22); return; }
+      drop(t + .05, first ? .5 : .3); note(t + .05, 7, .24); note(t + .13, 12, .28); if (first) { stab(t + .21, [15, 19, 24], { v: .1, cut: 4200, gap: .06, rv: .4 }); hit(uiB, t + .21, 'eh', .32); this.crowd(.5); }
     },
-    finalLap() { const t = now(), s = G(.5); s.connect(revIn); reap(3.2, s); MUS.duck(.45, 1); for (let k = 0; k < 3; k++) { modal(s, t + k * .16, [[1046.5, .5, .5], [2637, .3, .25], [4186, .2, .15]], .35); modal(uiB, t + k * .16, [[1046.5, .4, .5], [2637, .25, .25]], .25); } nz(uiB, t, { buf: PINK, f: 300, f2: 4000, Q: .8, d: .7, v: .3, a: .2 }); thump(uiB, t, 110, 40, .4, .45); this.crowd(.7); },   // ¡ÚLTIMA VUELTA!: campana triple + subida
+    finalLap() { const t = now(), s = G(.5); s.connect(revIn); reap(3.2, s); MUS.duck(.45, 1); for (let k = 0; k < 3; k++) { for (const o of [uiB, s]) hit(o, t + k * .16, 'esquila', .4, 1.6); note(t + k * .16, 12 + k * 3, .2); } nz(uiB, t, { buf: PINK, f: 300, f2: 4000, Q: .8, d: .7, v: .2, a: .2 }); drop(t, .5); hit(uiB, t + .48, 'eh', .4); drop(t + .48, .6); this.crowd(.7); },   // ¡ÚLTIMA VUELTA!: campana triple + subida
     finish(place) {   // meta sin medalla: acorde que cae si quedas atrás, que sube si ganas
-      const t = now(), s = G(.5); s.connect(revIn); reap(3, s); MUS.duck(.35, 1.4); thump(uiB, t, 120, 40, .4, .5); this.crowd(place <= 3 ? .9 : .5);
-      stab(t, place === 1 ? [0, 7, 12, 19, 24] : place <= 3 ? [0, 7, 12] : [0, 3, -2], { d: .9, v: .1, cut: 3000, gap: .06, rv: .5 });
+      const t = now(), s = G(.5); s.connect(revIn); reap(3, s); MUS.duck(.35, 1.4); drop(t, .55); if (place === 1) hit(uiB, t + .3, 'eh', .45); else if (place > 3) hit(uiB, t, 'uh', .3); this.crowd(place <= 3 ? .9 : .5);
+      stab(t, place === 1 ? [0, 7, 12, 19, 24] : place <= 3 ? [0, 7, 12] : [0, 3, -2], { v: .11, cut: 3600, gap: .1, rv: .5 });
     },
-    crowd(k = .7) {   // el público: muchas gargantas (formantes que tiemblan) y algún silbido
-      const t = now(), o = G(k * 3), s = G(.7); chain(o, fxV); chain(o, s, revIn); reap(4.5, o, s);
-      for (const [f, Q, v, p] of [[520, 2.2, .3, -.5], [900, 2.5, .3, .45], [1450, 3, .2, -.2], [2500, 3, .09, .3]]) { const pn = ac.createStereoPanner(); pn.pan.value = p; pn.connect(o); reap(4.5, pn); nz(pn, t + rnd(0, .1), { buf: PINK, f, f2: f * rnd(1.1, 1.3), sweep: 1.2, Q, d: 2, v, a: rnd(.25, .45), h: .7 }); }
-      for (let i = 0; i < 3; i++) { const f = rnd(2100, 2900), tt = t + rnd(.3, 1.6); tone(o, tt, { f, f2: f * 1.35, sweep: .15, d: .3, v: .025, a: .03 }); }
+    crowd(k = .7) {   // el público: gargantas de verdad (kit.js), cada grupo a su altura y en su lado, y algún silbido
+      const t = now(), o = G(k), s = G(.6); chain(o, fxV); chain(o, s, revIn); reap(4.5, o, s);
+      for (let i = 0; i < 5; i++) hit(o, t + rnd(0, .16) + (i > 2 ? .35 : 0), i % 4 === 3 ? 'eh' : 'oh', .3, rnd(.78, 1.3), rnd(-.8, .8));
+      for (let i = 0; i < 2; i++) { const f = rnd(1900, 2400), tt = t + rnd(.3, 1.3); tone(o, tt, { f, f2: f * 1.35, sweep: .15, d: .3, v: .025, a: .03 }); }
     },
     rivalGrind(x, y, z) { const o = out([x, y, z, 10], .7, .2, 1.2), t = now(); modal(o, t, [[534, .3, .5], [1382, .2, .4], [2960, .1, .25]], .6); nz(o, t, { type: 'highpass', f: 3500, d: .5, v: .25, h: .2 }); },   // un rival engancha una barra
     rivalLand(x, y, z) { const o = out([x, y, z, 10], .8, .2, 1), t = now(); thump(o, t, 95, 40, .25, .8); nz(o, t, { f: 1000, Q: 6, d: .15, v: .3 }); },   // un rival cae de un salto
@@ -284,8 +317,8 @@ export function makeAudio() {
     manualFall() { this.crash(.8); },
     // ---- derrape y turbo ----
     driftOn() { const t = now(); if (t - (st.dOn ?? -9) < .5) return; st.dOn = t; const d = G(1), w = sat(3); chain(d, w, carIn); nz(d, t, { f: 1150, Q: 10, d: .2, v: 2.4, h: .04 }); nz(d, t, { f: 2200, Q: 12, d: .14, v: 1.1 }); reap(.6, d, w); },
-    pieza(n) { const t = now(), k = 2 ** ([0, 2, 4, 7, 9][n % 5] / 12 + Math.min(2, Math.floor(n / 5))), f = 523 * k; modal(carIn, t, [[f, .3, .5], [f * 2, .16, .25], [f * 3.01, .08, .12]], .6); nz(carIn, t, { type: 'highpass', f: 3500, d: .16, v: .4 }); },   // elemento de un recorrido completado: sube una nota cada vez
-    turboReady(lv) { const t = now(); modal(carIn, t, [[1320 * (lv === 2 ? 1.5 : 1), .18, .5], [2900, .1, .2]], .45); nz(carIn, t, { type: 'highpass', f: 5000, d: .1, v: .3 }); },   // chispa de carga
+    pieza(n) { const t = now(), k = [0, 3, 5, 7, 10][n % 5] + 12 * Math.min(1, Math.floor(n / 5)); note(t, k, .34); note(t + .07, k + 7, .2); hit(uiB, t, spot.acc, .16); },   // elemento de un recorrido completado: sube una nota cada vez
+    turboReady(lv) { const t = now(); note(t, lv === 2 ? 19 : 12, .2); if (lv === 2) note(t + .06, 24, .2); nz(carIn, t, { type: 'highpass', f: 5000, d: .08, v: .2 }); },   // carga lista: una nota; al máximo, dos
     turbo(lv = 1) {   // descarga: bocanada de llama + estallidos + silbido
       const t = now(); thump(carIn, t, 70, 30, .4, .9); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 1500, f2: 300, d: .45, v: 1 });
       nz(carIn, t, { buf: PINK, f: 1500, f2: 5500, Q: 2, d: .6, v: .25, a: .03 }); for (let i = 0; i < (lv === 2 ? 5 : 3); i++) this.pop(t + .06 + i * rnd(.05, .09), 1);
@@ -338,30 +371,25 @@ export function makeAudio() {
       for (let i = 0; i < 9; i++) nz(w, t + rnd(0, 1.3), { f: rnd(400, 1200), Q: 12, d: rnd(.08, .2), v: .4 });   // crujidos de acero
       nz(o, t, { buf: BROWN, type: 'lowpass', f: 160, d: 1.8, v: 1.1, a: .2 }); },
     // ---- saltos de fe (src/race/leap.js): un sonido por circuito ----
-    dragon(x, y, z) { const o = out([x, y, z, 60], 1, .9, 2.8), t = now(), w = G(1), ws = sat(4); chain(w, ws, o); reap(2.8, w, ws); tone(w, t, { type: 'sawtooth', f: 120, f2: 52, d: 1.7, v: .55, a: .08, h: .45 }); tone(w, t + .05, { type: 'square', f: 61, f2: 38, d: 1.6, v: .35, a: .12 }); nz(o, t, { buf: PINK, type: 'bandpass', f: 900, f2: 280, Q: 1.1, d: 1.5, v: .8, a: .1 }); },   // rugido del dragón (Gran Muralla)
-    trumpet(x, y, z) {   // barrito del elefante (Sabana): trompa con vibrato que sube y se quiebra
-      const o = out([x, y, z, 60], 1, .7, 2.6), t = now(), w = G(1), ws = sat(3), f = F('bandpass', 900, 1.6); chain(w, ws, f, o); reap(2.6, w, ws, f);
-      const s = tone(w, t, { type: 'sawtooth', f: 260, f2: 720, d: .9, v: .5, a: .05, h: .5, sweep: .35 }), vib = ac.createOscillator(), vg = G(28); vib.frequency.value = 17; chain(vib, vg, s.frequency); vib.start(t); vib.stop(t + 1.6); reap(1.8, vib, vg);
-      tone(w, t + .02, { type: 'square', f: 520, f2: 1300, d: .7, v: .18, a: .06, h: .35, sweep: .4 }); nz(o, t, { buf: PINK, f: 1200, Q: 1, d: .8, v: .3, a: .05 });
-    },
-    stampede(x, y, z) { const o = out([x, y, z, 50], 1, .4, 2.4), t = now(); for (let i = 0; i < 16; i++) thump(o, t + i * .075 + rnd(0, .03), rnd(60, 95), 35, .12, rnd(.35, .6)); nz(o, t, { buf: BROWN, type: 'lowpass', f: 400, d: 1.4, v: .6, a: .1, h: .5 }); },   // ñus a la carrera
+    dragon(x, y, z) { const o = out([x, y, z, 60], 1, .9, 3.2), t = now(); hit(o, t, 'dragon', 1.1); hit(o, t, 'gong', .5); },   // rugido del dragón (Gran Muralla)
+    trumpet(x, y, z) { hit(out([x, y, z, 60], 1, .7, 2.6), now(), 'elefante', 1, rnd(.94, 1.06)); },   // barrito del elefante (Sabana)
+    stampede(x, y, z) { const o = out([x, y, z, 50], 1, .4, 2.4), t = now(); for (let i = 0; i < 18; i++) hit(o, t + i * .07 + rnd(0, .035), 'djembe', rnd(.3, .7), rnd(.42, .62), rnd(-.6, .6)); nz(o, t, { buf: BROWN, type: 'lowpass', f: 400, d: 1.4, v: .6, a: .1, h: .5 }); },   // ñus a la carrera
     claw(x, y, z) {   // máquina de gancho (Tokio): cancioncilla de recreativa y zumbido del motor
       const o = out([x, y, z, 60], 1, .5, 2.4), t = now();
       [784, 988, 1175, 1568, 1175, 1568].forEach((f, i) => tone(o, t + i * .085, { type: 'square', f, d: .09, v: .16, lp: 4000 }));
       nz(o, t, { type: 'bandpass', f: 300, f2: 520, Q: 4, d: 1.2, v: .35, a: .05, h: .4 }); modal(o, t, [[620, .3, .6], [1480, .2, .3]], .35);
     },
     clawDrop(x, y, z) { const o = out([x, y, z, 50], 1, .4, 1.6), t = now(); modal(o, t, [[880, .25, .5], [2100, .15, .3]], .4); [1568, 1175, 784, 523].forEach((f, i) => tone(o, t + .05 + i * .07, { type: 'square', f, d: .08, v: .12, lp: 3500 })); },   // se abre la garra
-    samba(x, y, z) {   // golpe de surdo y silbato (Río)
+    samba(x, y, z) {   // surdo, agogó y silbato (Río)
       const o = out([x, y, z, 50], 1, .5, 2.2), t = now();
-      thump(o, t, 95, 48, .35, .9); thump(o, t + .18, 120, 60, .15, .45); for (let i = 0; i < 6; i++) nz(o, t + i * .06, { type: 'highpass', f: 6000, d: .04, v: .2 });
-      for (let i = 0; i < 3; i++) tone(o, t + .02 + i * .11, { f: 2900, f2: 2600, d: .07, v: .18, a: .005 });
+      hit(o, t, 'surdo', .9); hit(o, t + .27, 'surdo', .6, 1.25); [0, 1, 3, 4, 6].forEach((k, i) => hit(o, t + k * .09, 'agogo', .4, i % 2 ? 1.5 : 2)); hit(o, t + .02, 'silbato', .35);
     },
-    burner(x, y, z) { const o = out([x, y, z, 50], 1, .5, 2.8), t = now(); nz(o, t, { buf: PINK, type: 'bandpass', f: 380, Q: .7, d: 1.4, v: 1, a: .08, h: .7 }); nz(o, t, { buf: BROWN, type: 'lowpass', f: 180, d: 1.6, v: .8, a: .1, h: .6 }); thump(o, t, 70, 40, .3, .5); },   // quemador del globo (Capadocia)
+    burner(x, y, z) { const o = out([x, y, z, 50], 1, .5, 2.8), t = now(); hit(o, t, 'globo', 1.4); thump(o, t, 70, 40, .3, .5); },   // quemador del globo (Capadocia)
     puff(x, y, z) { const o = out([x, y, z, 40], 1, .3, 1.2), t = now(); thump(o, t, 160, 70, .18, .7); nz(o, t, { buf: PINK, type: 'lowpass', f: 900, f2: 300, d: .3, v: .5 }); tone(o, t + .04, { type: 'triangle', f: 190, f2: 330, d: .25, v: .3 }); },   // bote en la lona de un globo
-    toucan(x, y, z) { const o = out([x, y, z, 40], 1, .4, 1.4), t = now(), f = F('bandpass', 1300, 3); f.connect(o); reap(1.4, f); for (let i = 0; i < 3; i++) tone(f, t + i * .13, { type: 'sawtooth', f: 900, f2: 520, d: .09, v: .45, a: .005 }); },   // graznido de tucán (Yucatán)
+    toucan(x, y, z) { hit(out([x, y, z, 40], 1, .4, 1.4), now(), 'tucan', .9, rnd(.94, 1.1)); },   // graznido de tucán (Yucatán)
     leaf(x, y, z) { const o = out([x, y, z, 40], 1, .3, 1.2), t = now(); thump(o, t, 130, 60, .15, .6); nz(o, t, { buf: PINK, type: 'highpass', f: 1400, d: .5, v: .5, a: .01 }); for (let i = 0; i < 5; i++) nz(o, t + i * rnd(.03, .06), { f: rnd(1800, 3800), Q: 2, d: .03, v: .3 }); tone(o, t, { type: 'triangle', f: 150, f2: 420, d: .25, v: .3 }); },   // hoja gigante que hace de cama elástica
-    hop(x, y, z) { const o = out([x, y, z, 40], 1, .3, 1.2), t = now(); thump(o, t, 80, 40, .25, .9); nz(o, t, { buf: BROWN, type: 'lowpass', f: 600, d: .3, v: .6 }); tone(o, t + .05, { type: 'triangle', f: 120, f2: 380, d: .3, v: .35 }); },   // salto del canguro (Sídney)
-    yeti(x, y, z) { const o = out([x, y, z, 60], 1, .8, 3.0), t = now(), w = G(1), ws = sat(5); chain(w, ws, o); reap(3, w, ws); tone(w, t, { type: 'sawtooth', f: 90, f2: 160, d: .6, v: .5, a: .1, h: .3, sweep: .4 }); tone(w, t + .55, { type: 'sawtooth', f: 160, f2: 60, d: 1, v: .45, h: .2 }); nz(o, t, { buf: PINK, f: 600, f2: 1400, Q: 1.2, d: 1.4, v: .6, a: .1 }); },   // el yeti grita (Everest)
+    hop(x, y, z) { const o = out([x, y, z, 40], 1, .3, 1.4), t = now(); thump(o, t, 80, 40, .25, .9); hit(o, t + .02, 'didge', .5, 1.5); hit(o, t, 'palos', .4); },   // salto del canguro (Sídney)
+    yeti(x, y, z) { hit(out([x, y, z, 60], 1, .8, 3), now(), 'yeti', 1.2); },   // el yeti grita (Everest)
     snow(x, y, z) { const o = out([x, y, z, 50], 1, .5, 2.0), t = now(); thump(o, t, 90, 35, .4, .9); nz(o, t, { buf: PINK, type: 'lowpass', f: 2400, f2: 400, d: .9, v: .9, a: .005 }); nz(o, t, { type: 'highpass', f: 5000, d: .6, v: .3 }); },   // bola de nieve que revienta
     whoosh(x, y, z) { const o = out([x, y, z, 50], 1, .4, 1.8), t = now(); nz(o, t, { buf: PINK, f: 300, f2: 2400, Q: .9, d: .9, v: .8, a: .15 }); },   // lanzamiento
     cork(x, y, z) { const o = out([x, y, z, 50], 1, .5, 2.2), t = now(); thump(o, t, 420, 160, .06, 1); nz(o, t, { type: 'bandpass', f: 1800, Q: 2, d: .05, v: .9 }); nz(o, t + .05, { type: 'highpass', f: 4500, d: 1.2, v: .35, a: .05, h: .3 }); for (let i = 0; i < 12; i++) tone(o, t + .1 + Math.random() * .9, { f: rnd(2500, 6000), d: .03, v: .08 }); },   // ¡pop! del corcho de champán y la espuma (Costa Azul)
@@ -392,13 +420,13 @@ export function makeAudio() {
         nz(o, t + dt, { buf: BROWN, type: 'lowpass', f: rnd(130, 175) - i * 18, f2: rnd(38, 52), sweep: sd, Q: 1.1, d: sd, v: rnd(.5, .85) * (1 - i * .18), a: rnd(.18, .35), h: .12 });
       }
     },
-    letra() { const t = now(), s = G(.5); s.connect(revIn); reap(2.6, s); stab(t, [12, 19, 24], { d: .4, v: .055, cut: 4600, gap: .05 }); nz(uiB, t, { buf: PINK, f: 700, f2: 6000, Q: 1, d: 1, v: .28, a: .02 }); for (let i = 0; i < 9; i++) tone(s, t + .06 + i * .085, { f: 1500 + i * 260 + rnd(-60, 60), d: .12, v: .09, a: .003 }); },   // coger una letra: acorde, aire que sube y chispas
-    letraIn(k = 0, full = false) { const t = now(), f = MUS.root * 4 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 24][Math.min(9, Math.round(k * 9))] / 12); thump(uiB, t, 150, 52, .2, .55); modal(uiB, t, [[f, .5, .5], [f * 2.76, .25, .25], [f * 5.4, .12, .12]], .4); if (!full) tone(uiB, t + .07, { type: 'triangle', f: f * 1.5, d: .35, v: .12, a: .004 }); },   // encaja en la palabra: más aguda cuantas más tienes
+    letra() { const t = now(), s = G(.5); s.connect(revIn); reap(2.6, s); stab(t, [12, 19, 24], { d: .4, v: .055, cut: 4600, gap: .05 }); hit(uiB, t, 'ras2', .3); drop(t, .35); for (let i = 0; i < 6; i++) note(t + .16 + i * .06, [0, 3, 7, 12, 15, 19][i], .13, spot.mel, s, i % 2 ? .5 : -.5); },   // coger una letra: rayado y arpegio que se va
+    letraIn(k = 0, full = false) { const t = now(), n = [0, 3, 5, 7, 10, 12, 15, 17, 19, 24][Math.min(9, Math.round(k * 9))]; drop(t, .35); note(t, n, .36); if (!full) note(t + .07, n + 7, .16); },   // encaja en la palabra: más aguda cuantas más tienes
     letraFull() { this.medal(1); },
     barrio() {   // barrio descubierto: escáner que se aleja, acorde ancho y golpe al salir el nombre
-      const t = now(), s = G(.6); s.connect(revIn); reap(5, s); MUS.duck(.45, 1.8); for (const o of [uiB, s]) nz(o, t, { buf: PINK, f: 300, f2: 4200, Q: 1.6, d: 2.2, sweep: 2.2, v: .3, a: .15 });
-      stab(t + .05, [0, 7, 12, 16, 19], { d: 1.5, v: .06, cut: 3400, gap: .11, rv: .7 }); thump(uiB, t + .1, 110, 34, .6, .75); for (let i = 0; i < 14; i++) tone(s, t + .2 + i * .12, { f: rnd(1800, 4200), d: .07, v: .06, a: .003 }); },
-    sitio(n = 0) { const t = now(), s = G(.5); s.connect(revIn); reap(3, s); const f = MUS.root * 2 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][n % 9] / 12); thump(uiB, t, 130, 44, .3, .55); nz(uiB, t, { buf: PINK, f: 3800, f2: 500, Q: 1.2, d: .4, v: .3 }); for (const o of [uiB, s]) modal(o, t + .02, [[f, .8, .5], [f * 2, .5, .3], [f * 3.01, .3, .15]], .4); stab(t, [[0, 7], [2, 9], [4, 11], [7, 14], [9, 16], [12, 19], [14, 21], [16, 23], [19, 26]][n % 9], { d: .45, v: .05, cut: 3000 }); },   // un circuito más en el globo: la escala sube
+      const t = now(), s = G(.6); s.connect(revIn); reap(5, s); MUS.duck(.45, 1.8); for (const o of [uiB, s]) nz(o, t, { buf: PINK, f: 300, f2: 4200, Q: 1.6, d: 2.2, sweep: 2.2, v: .16, a: .15 });
+      stab(t + .05, [0, 7, 12, 15, 19, 24], { v: .1, cut: 3800, gap: .13, rv: .7 }); drop(t + .1, .6); drop(t + .83, .6); for (const o of [uiB, s]) hit(o, t + .83, 'oh', .22); },
+    sitio(n = 0) { const t = now(), s = G(.5), P = Object.values(PLACES).slice(3)[n % 9], k = [0, 2, 4, 7, 9, 12, 14, 16, 19][n % 9]; s.connect(revIn); reap(3, s); hit(uiB, t, P.hit, .4); for (const o of [uiB, s]) { note(t + .02, k, .26, P.mel, o); note(t + .1, k + 7, .18, P.mel, o); } },   // un circuito más en el globo: cada uno con su instrumento, y la escala sube
     // ---- interfaz / Taller / repetición ----
     ui(kind) {
       const t = now(), o = uiB;
@@ -407,8 +435,8 @@ export function makeAudio() {
       else if (kind === 'save') { nz(o, t, { f: 2500, Q: 2, d: .02, v: .7 }); nz(o, t + .07, { f: 1800, Q: 2, d: .05, v: .55 }); nz(o, t + .03, { type: 'highpass', f: 5000, d: .06, v: .3 }); }   // obturador de foto
       else if (kind === 'del') { nz(o, t, { buf: PINK, f: 1200, f2: 400, d: .15, v: .25 }); }
       else if (kind === 'mute') { nz(o, t, { f: 2800, Q: 3, d: .015, v: 3 }); tone(o, t, { f: 1200, d: .03, v: .2 }); }
-      else if (kind === 'open' || kind === 'close') { const up = kind === 'open'; nz(o, t, { f: 2800, Q: 3, d: .015, v: 3 }); nz(o, t, { buf: PINK, f: up ? 700 : 2200, f2: up ? 2200 : 700, Q: 1.5, d: .12, v: .6 }); }   // panel: clic + barrido (sube al abrir, baja al cerrar)
-      else { nz(o, t, { f: 2800, Q: 3, d: .015, v: 3 }); nz(o, t + .025, { f: 1700, Q: 3, d: .012, v: 1.6 }); modal(o, t, [[260, .035, .6], [1450, .018, .3]], .5); if (kind === 'go') { thump(o, t, 170, 58, .2, .5); modal(o, t + .045, [[620, .09, .5], [1430, .07, .3]], .35); } }   // clic mecánico con cuerpo; 'go': el cerrojo de «a jugar»
+      else if (kind === 'open' || kind === 'close') { const up = kind === 'open'; nz(o, t, { f: 2800, Q: 3, d: .015, v: 3 }); nz(o, t, { buf: PINK, f: up ? 700 : 2200, f2: up ? 2200 : 700, Q: 1.5, d: .12, v: .35 }); hit(o, t, 'ras3', .13, up ? 1.25 : .8); }   // panel: clic + roce de disco (sube al abrir, baja al cerrar)
+      else { nz(o, t, { f: 2800, Q: 3, d: .015, v: 3 }); nz(o, t + .025, { f: 1700, Q: 3, d: .012, v: 1.6 }); modal(o, t, [[260, .035, .6], [1450, .018, .3]], .5); if (kind === 'go') { hit(o, t, 'b808', .4, 1.2); note(t, 0, .24); note(t + .08, 7, .26); } }   // clic mecánico con cuerpo; 'go': bajo y dos notas, «a jugar»
     },
     // moverse por los menús: muescas de una rueda mecánica. p: sentido (move: 1 | -1) o posición 0..1 (slide)
     tick(kind, p = 0) {
@@ -417,6 +445,19 @@ export function makeAudio() {
       if (kind !== 'hover') modal(o, t, [[330 * k, .032, .6]], .6 * L);   // el «toc» de debajo
       if (kind === 'move') nz(o, t + .032, { f: 2100 * k, Q: 3, d: .009, v: 1 * L });   // y la muesca que vuelve
     },
+    jefe(id, how = 'reta') {   // el motivo de un jefe (places.js): al retarte, al ir a por ti y al ganarte. Si le ganas, se le cae al final
+      const J = JEFES[id]; if (!J) return; const t = now() + .05, q = how === 'pierde' ? .12 : .095, s = G(.35); s.connect(revIn); reap(4, s); MUS.duck(.4, 1.2);
+      J.n.forEach(([n, k], i) => { for (const o of [uiB, s]) note(t + k * q, how === 'pierde' && i === J.n.length - 1 ? n - 6 : n, .32, J.i, o); }); hit(uiB, t, J.h, .5); hit(uiB, t + J.n.at(-1)[1] * q, J.h, .55); if (how === 'gana') hit(uiB, t + J.n.at(-1)[1] * q, 'uh', .3);
+    },
+    holoOn(id) {   // una proyección se enciende: tres capas de luz que se apilan; las de los jefes, con su motivo
+      const t = now(), s = G(.6); s.connect(revIn); reap(3, s); [0, 7, 12, 19].forEach((n, i) => { const f = tonic() * 440 * 2 ** (n / 12); for (const o of [uiB, s]) tone(o, t + i * .07, { type: 'triangle', f: f * .5, f2: f, sweep: .09, d: .7, v: .07, a: .02 }); });
+      nz(uiB, t, { f: 900, f2: 5200, Q: 5, d: .3, v: .3, a: .05 }); if (JEFES[id]) this.jefe(id);
+    },
+    universo(n = 0) {   // caes en la barra tras CERO y cambia el cielo: el coro se dobla hacia abajo y una quinta nueva cada vez
+      const t = now(), s = G(.9), k = [0, 3, 5, 7, 10][n % 5]; s.connect(revIn); reap(5, s); hit(uiB, t, 'b808', .7, .8); hit(s, t, 'gong', .3, 1.3);
+      for (const r of [.5, .75, 1]) { hit(uiB, t, 'oh', .2, r); hit(s, t, 'oh', .25, r); } for (const o of [uiB, s]) { note(t + .1, k, .22, 'metal', o); note(t + .1, k + 7, .2, 'metal', o); }
+    },
+    huye() { const t = now(), s = G(.5); s.connect(revIn); reap(4, s); hit(uiB, t, 'ras4', .5, .8); for (const o of [uiB, s]) { hit(o, t + .02, 'b808', .7, .9); hit(o, t + .1, 'metal', .3, tonic() * .944); hit(o, t + .1, 'metal', .3, tonic() * .5); } },   // CERO se te escapa de un acelerón
     garageIn() { const t = now(), o = uiB; tone(o, t, { type: 'sawtooth', f: 70, f2: 120, d: .9, v: .12, lp: 500, a: .1 }); nz(o, t, { type: 'highpass', f: 2500, d: .7, v: .12, a: .1 }); modal(o, t + .8, [[180, .2, .5], [420, .15, .3]], .25); },   // elevador hidráulico
     replayIn() { const t = now(), o = uiB; nz(o, t, { buf: PINK, f: 4000, f2: 300, Q: 2, d: .5, v: .35 }); tone(o, t, { type: 'sawtooth', f: 900, f2: 120, d: .45, v: .06, lp: 2500 }); },   // rebobinado de cinta
     replayOut() { const t = now(), o = uiB; nz(o, t, { buf: PINK, f: 300, f2: 3000, Q: 2, d: .3, v: .7 }); },
@@ -424,8 +465,8 @@ export function makeAudio() {
   // un sonido puntual: suena ya y se apunta para la repetición
   let clock = () => 0;
   // separación mínima entre dos disparos del mismo sonido: evita que se apilen (choques en cadena, rompibles en racimo, claxon mantenido…)
-  const GAP = { place: .5, pass: .16, crowd: 1, rivalGrind: .15, rivalLand: .15, crash: .08, land: .1, badLand: .25, smash: .03, honk: .4, grindOn: .08, grindOff: .08, wallOn: .15, wallJump: .1, sky: .4, turbo: .15, turboReady: .2, bank: .15, lose: .3, clean: .15, holoZap: .15, bumper: .08, magGrab: .3, catapult: .3, roar: .6, fire: .25, boing: .2, dragon: .6, trumpet: .6, stampede: .4, claw: .5, clawDrop: .3, samba: .15, burner: .5, puff: .12, toucan: .3, leaf: .12, hop: .12, yeti: .6, snow: .3, whoosh: .2, cork: .4, squeak: .12, claxon: .15, trick: .08, jump: .08, draftGo: .5, lip: .2, manual: .2, chute: .3, splash: .5, bell: 1, horn: 1, thunder: 1, ui: .03, tick: .028, count: .2 }, lastAt = {};
-  const NOREC = ['letraIn', 'letraFull', 'barrio', 'sitio', 'ui', 'tick', 'dive', 'garageIn', 'replayIn', 'replayOut', 'start', 'travel'];
+  const GAP = { place: .5, pass: .16, crowd: 1, rivalGrind: .15, rivalLand: .15, crash: .08, land: .1, badLand: .25, smash: .03, honk: .4, grindOn: .08, grindOff: .08, wallOn: .15, wallJump: .1, sky: .4, turbo: .15, turboReady: .2, bank: .15, lose: .3, clean: .15, holoZap: .15, bumper: .08, magGrab: .3, catapult: .3, roar: .6, fire: .25, boing: .2, dragon: .6, trumpet: .6, stampede: .4, claw: .5, clawDrop: .3, samba: .15, burner: .5, puff: .12, toucan: .3, leaf: .12, hop: .12, yeti: .6, snow: .3, whoosh: .2, jefe: .8, holoOn: .3, universo: .4, huye: .5, cork: .4, squeak: .12, claxon: .15, trick: .08, jump: .08, draftGo: .5, lip: .2, manual: .2, chute: .3, splash: .5, bell: 1, horn: 1, thunder: 1, ui: .03, tick: .028, count: .2 }, lastAt = {};
+  const NOREC = ['letraIn', 'letraFull', 'barrio', 'sitio', 'holoOn', 'ui', 'tick', 'dive', 'garageIn', 'replayIn', 'replayOut', 'start', 'travel'];
   A.sfx = (name, ...args) => {
     if (!ac || !SFX[name]) return;   // suena aunque esté en mute (master a 0): así la repetición y el vídeo exportado tienen audio
     const pt = performance.now() / 1000; if (GAP[name] && pt - (lastAt[name] ?? -9) < GAP[name]) return; lastAt[name] = pt;
@@ -492,7 +533,7 @@ export function makeAudio() {
     ramp(LOOP.burn.gain, boost ? .2 : 0, boost ? .05 : .2);
     ramp(LOOP.wall.gain, wallSpd ? .8 : 0, .05); ramp(LOOP.wallF.frequency, 120 + wallSpd * 3, .05);
     ramp(LOOP.whoosh.gain, rot * .55, .04); ramp(LOOP.whooshF.frequency, 380 + rot * 1300, .05);
-    const wk = clamp((spd - 14) / 48, 0, 1.3); ramp(LOOP.wind.gain, wk * wk * .55 + air * .12 + boost * .16 + draft * 1.1, .15); ramp(LOOP.windF.frequency, 320 + wk * 700 + air * 250 + draft * 1300, .15);   // en la estela de un rival el viento silba más agudo
+    const wk = clamp((spd - 14) / 48, 0, 1.3); ramp(LOOP.wind.gain, wk * wk * .4 * (.75 + .25 * Math.sin(t * 1.3) * Math.sin(t * .53)) + air * .12 + boost * .16 + draft * 1.1, .15); ramp(LOOP.windF.frequency, 260 + wk * 520 + 60 * Math.sin(t * .9) + air * 250 + draft * 1300, .15);   // en la estela de un rival el viento silba más agudo
     // el sitio: en un túnel el coche retumba; entre paredes, rebota más que en campo abierto
     ramp(tunS.gain, cov * (.22 + .3 * wall), .12); ramp(cityS.gain, .05 + wall * .16 + (surf === 0 && !cov ? .03 : 0), .25);
   }
@@ -523,6 +564,7 @@ export function makeAudio() {
     const paused = !!env.paused || !!env.hold; if (mode !== (paused ? 'pause' : 'play')) mode = paused ? 'pause' : 'play';
     ramp(play.gain, paused ? 0 : 1, paused ? .06 : .12);   // en pausa el juego calla del todo; la música sigue, baja y como detrás de una puerta (audio-music.js)
     // ambiente por barrio (se funde al cruzar) + altura + mar · circuitos y aeropuerto con su propio paisaje sonoro (AMB_MAP)
+    goTo(env.intro ? 'yermo' : env.ambId || 'ciudad'); if (bed) ramp(bed.g.gain, bed.v * clamp(1 - (env.ly - 18) / 40, .2, 1), .8);
     const AM = AMB_MAP[env.ambId] || (env.ambId ? AMB_DEF : null), d = AM ? AM.ev : env.dist, up = clamp((env.ly - 18) / 25, 0, 1), low = 1 - up;
     const w = AM || { city: d === 'centro' ? .25 : .1, leaves: d === 'parque' ? .35 : .03, ind: d === 'poligono' ? .06 : 0 };
     const ngt = 1 - .45 * (env.night || 0); ramp(LOOP.city.gain, (w.city || 0) * low * ngt, .8); ramp(LOOP.leaves.gain, (w.leaves || 0) * low * (.7 + .3 * Math.sin(now() * .4)), .5);
@@ -553,7 +595,7 @@ export function makeAudio() {
     if (env.apex) { const a = env.apex, f0 = 92 + (a.riding ? 68 : a.ready ? 18 : 0); EM.set(EM.apex, a.x, a.y, a.z, a.riding ? .42 : a.ready ? .22 : .06, 18); ramp(EM.apex.o1.frequency, f0, .12); ramp(EM.apex.o2.frequency, f0 * 1.5, .12); ramp(EM.apex.f.frequency, a.riding ? 920 : a.ready ? 520 : 340, .15); }
     else if (EM.apex) ramp(EM.apex.g.gain, 0, .15);
     for (const e of EM.v) if (!e.used) ramp(e.g.gain, 0, .15);
-    MUS.tick(dt, { scene: env.race ? 'race' : env.intro || 'city', hush: !!env.hush, on: !!env.music && live, id: env.ambId || 'ciudad', day: env.day, mult: env.mult || 0, spd: v[12], finalLap: !!env.finalLap, paused, garage: !!env.garage, replay: !!env.replay });
+    MUS.tick(dt, { duel: env.duel || '', air: !!env.ambId && env.ambId.startsWith('air:'), scene: env.race ? 'race' : env.intro || 'city', hush: !!env.hush, on: !!env.music && live, id: env.ambId || 'ciudad', day: env.day, mult: env.mult || 0, spd: v[12], finalLap: !!env.finalLap, paused, garage: !!env.garage, replay: !!env.replay });
   };
   // corta en seco los sonidos del mundo que aún suenan (colas largas: puente, ballena, rugido…) al cambiar de mapa o entrar/salir de la repetición
   function cutScene() {
@@ -567,7 +609,7 @@ export function makeAudio() {
   // cambio de mapa / circuito: además se olvida lo grabado (la repetición no debe traer sonidos del mapa anterior) y se callan emisores y colas
   A.reset = () => {
     A.teleport(); AREC.clear(); AEV.clear(); rpI = rpJ = 0; rpT = -1; AMB.t = 2;
-    if (!ac) return; cutScene(); const t = now();
+    if (!ac) return; setBed(null); spotId = ''; spot = PLACES.ciudad; cutScene(); const t = now();
     for (const e of EM.v) { e.g.gain.cancelScheduledValues(t); e.g.gain.setTargetAtTime(0, t, .02); e.g.gain._v = 0; }
     if (EM.apex) { ramp(EM.apex.o1.frequency, 92, .05); ramp(EM.apex.o2.frequency, 138, .05); ramp(EM.apex.f.frequency, 380, .05); }
     for (const k of ['holo', 'wall', 'whoosh', 'wind', 'whist', 'gear', 'burn']) { const g = LOOP[k].gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, .02); g._v = 0; }
@@ -587,6 +629,9 @@ export function makeAudio() {
   function ambEvents(dt, d, up, night = 0) {
     AMB.t -= dt; if (AMB.t > 0) return; AMB.t = rnd(2.5, 7); if ((d === 'taller' || d === 'muelle') && Math.random() < .35) d = 'aero';
     const t = now(), a = rnd(0, TAU), far = [L.x + Math.cos(a) * rnd(60, 160), L.y + rnd(5, 20), L.z + Math.sin(a) * rnd(60, 160), 25];
+    if (spot.ev) {   // en los circuitos, lo suyo (places.js)
+      let r = Math.random() * spot.ev.reduce((m, e) => m + e[1], 0); const e = spot.ev.find(q => (r -= q[1]) <= 0) || spot.ev[0]; if (KB[e[0]]) { hit(out([...far.slice(0, 3), 40], 1, .7, 7), t, e[0], e[2], rnd(e[3], e[4])); AMB.t += KB[e[0]].b.duration; } return;
+    }
     if (d === 'parque') {
       if (night >= .45) {
         const o = out([L.x + Math.cos(a) * rnd(12, 38), L.y + rnd(1, 6), L.z + Math.sin(a) * rnd(12, 38), 22], .9, .45, 3.0);

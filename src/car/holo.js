@@ -9,12 +9,12 @@ import { makeCar } from './car.js';
 
 const DRIVE = .42, NEAR = 7;   // cuánto se ve conduciendo · a menos de estos metros de la cámara se desvanece
 
-export function createHolo({ scene, groundH, CAR, car, part, LATE }) {
+export function createHolo({ scene, groundH, CAR, car, part, sfx, LATE }) {
   const group = new THREE.Group(), made = {}; group.userData.dyn = group.userData.noMini = group.userData.noRig = group.userData.holo = true; group.visible = false; scene.add(group);
   let cur = null, id = 'ninguna', t = 0, k = 1, trick = null, gone = 0;
   function step(dt) {
     const want = CAR.cfg.holo || 'ninguna', gar = !LATE.garageEl.hidden || GR.on, ph = !!LIVE.PHOTO?.ph;
-    if (want !== id) { cur?.show(false); id = want; cur = id === 'ninguna' ? null : made[id] ||= createAura(group, id, { makeCar, part, def: HOLO[id] }); cur?.boom(); }
+    if (want !== id) { cur?.show(false); id = want; cur = id === 'ninguna' ? null : made[id] ||= createAura(group, id, { makeCar, part, def: HOLO[id] }); cur?.boom(); if (cur && gar) sfx('holoOn', id); }
     const on = !!cur && LIVE.running && !LATE.SEL.on && car.visible && !LIVE.DFILM?.on && !LIVE.RIV?.ring; group.visible = on; if (!cur) return; cur.show(on); if (!on) return;
     if (!ph) t += dt;   // en una foto, congelada
     const p = car.position, rp = LATE.isRP?.(), sp = Math.hypot(S.vx, S.vz), full = gar || ph || rp;

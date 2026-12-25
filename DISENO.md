@@ -687,6 +687,15 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 7. **Cómo va:** `session_summary` (acumulado al esconder la pestaña: vale el último de cada sesión, con fps y calidad) y `js_error`, cinco por visita como mucho.
 8. **Las pruebas no cuentan:** solo se envía desde la web publicada. En localhost los eventos quedan en `window.__medir`.
 
+## 28. Sonido e instrumentos ([src/audio/places.js](src/audio/places.js), [src/audio/kit.js](src/audio/kit.js))
+
+1. **Cada sitio tiene su instrumento**, y con él suenan trucos, cobros, puestos, semáforo y medallas, siempre en el tono del tema que está sonando. Ciudad: cencerro 808, bajo y disco rayado (phonk de derrape). Aeropuerto: piano eléctrico. Costa: acordeón. Tokio: koto. Sabana: kalimba y djembe. Río: agogó y surdo. Capadocia: laúd y darbuka. Yucatán: marimba. Sídney: guitarra de surf. Alpes: esquila. Muralla: guzheng y taiko.
+2. **Nada de ruido blanco continuo.** Un suelo, un viento o un fondo se hace con golpes sueltos, ritmo o notas, no con siseo. Tierra: piedras contra los bajos y baches. Nieve: crujido. Rodando en recto no suenan más que el asfalto.
+3. **Nada de pitidos sueltos:** un premio toca notas del instrumento del sitio (`stab`, `note`), con su golpe grave (`drop`) y, si es gordo, el grito de la calle.
+4. **Cada jefe tiene su motivo** de tres a seis notas (`JEFES`): suena cuando te reta, cuando va a por ti y al acabar; si le ganas, se le cae la última nota.
+5. **Los duelos y el reto del día tienen música propia** (DUELO y REVANCHA, por turnos), CERO la suya y el aeropuerto también (EMBARQUE). Las compone `scripts/compone-duelos.mjs` con los mismos instrumentos del juego.
+6. **Un circuito nuevo** necesita su línea en `PLACES` (instrumento, golpe, remate y lo que se oye a lo lejos) y su peso de ambiente en `AMB_MAP`.
+
 ## Lista de comprobación: pieza nueva
 
 - [ ] ¿Es recta (`S`) o giro (`T`)? ¿Entra por z = −32 y sale por z = +32 / x = +32?
@@ -721,3 +730,4 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 - [ ] ¿Cada salto obligado tiene plataforma delante, flechas y balizas, y se pasa sin hacer nada?
 - [ ] ¿El piloto automático da las 3 vueltas casi sin rescates ni atascos? (`?autotest`, `[AUTO]`)
 - [ ] ¿Tiene su reparto y su decorado de relleno (`auto.pat`, `auto.deco`)?
+- [ ] ¿Tiene su instrumento, su golpe y sus sonidos a lo lejos en `PLACES` (§28)?
