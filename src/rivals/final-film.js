@@ -1,4 +1,4 @@
-// Drift Flip · EL DUELO FINAL (DISENO.md §20.8): las tres películas de CERO. Presentación, huida al aeropuerto y victoria, hechas de planos sueltos.
+// Drift Flip · EL DUELO FINAL (DISENO.md §20.8): las películas de CERO. Presentación, primer acelerón, huida al aeropuerto y victoria, hechas de planos sueltos.
 // Las reglas se enseñan viéndolas: CERO salta, cae en la barra y sale disparado. Mientras dura, la simulación espera y aquí se mueve a los dos coches.
 import * as THREE from 'three';
 import { clamp, TAU } from '../core/math.js';
@@ -24,11 +24,11 @@ export function createFinalFilm(H) {
   const white = () => again(flash, 'on');
 
   // ---------- los dos coches ----------
-  const C = { r: null, t: 0, dir: 1, v: 0, up: 0, roll: 0, spin: 0, free: null, hide: false }, W = { x: 0, y: 0, z: 0, h: 0 };
+  const C = { r: null, t: 0, dir: 1, v: 0, up: 0, tilt: 0, roll: 0, spin: 0, free: null, hide: false }, W = { x: 0, y: 0, z: 0, h: 0 };
   function cero(dt) {   // por la barra, o suelto (free: posición y rumbo)
     C.t += C.dir * C.v * dt; const q = H.railAt(C.r, C.t), F = C.free;
     Object.assign(W, F || { x: q.x, y: q.h - .25 + C.up, z: q.z, h: Math.atan2(q.dx * C.dir, q.dz * C.dir) });
-    H.cast({ ...W, yaw: W.h + C.spin, pitch: F ? F.pitch || 0 : -Math.atan(q.dh * C.dir), roll: C.roll, v: C.v, t: C.t, hide: C.hide }, dt);
+    H.cast({ ...W, yaw: W.h + C.spin, pitch: F ? F.pitch || 0 : C.tilt - Math.atan(q.dh * C.dir), roll: C.roll, v: C.v, t: C.t, hide: C.hide }, dt);
     if (!C.hide && !F && C.up < .1 && C.v > 8) sparks(W, W.h, 2);
   }
   const sparks = (p, h, n) => { const s = Math.sin(h), c = Math.cos(h); while (n--) H.spawn(Math.random() < .5 ? 0xffe070 : 0xffffff, V(p.x, p.y + .35, p.z), V(-s * 9 + rnd(-4, 4), rnd(1, 6), -c * 9 + rnd(-4, 4)), .4, .15, { g: 22, basic: true }); };
@@ -92,6 +92,22 @@ export function createFinalFilm(H) {
       cam(u) { rail(C.r, this.at + C.dir * 17, 5.5 * C.dir, .8, P); look(P, L.set(W.x, W.y + 1.2, W.z), mix(56, 42, ease(u * 1.6))); } },
     ringShot(f.ring, 2.8, [['<b>MÁS LARGA Y MÁS RÁPIDA</b>'], ['<b>ALCÁNZALO ANTES DE ' + f.T + ' S</b>', true]]), count];
 
+  // el primer acelerón, contado: le tienes, se encabrita y traga luz, estalla y se va. Los demás salen en marcha
+  const ahead = m => { const g = H.S().grind, n = g.r.len; C.t += C.dir * (m - ((((C.t - g.t) * C.dir) % n) + n) % n); };
+  const TURBO = () => [
+    { d: 1.9,
+      on() { const g = H.S().grind; C.r = g.r; C.dir = g.dir; C.t = f.t0; C.free = null; C.hide = false; C.up = C.roll = C.spin = C.tilt = 0; ahead(13); C.v = 11; this.v0 = g.spd; f.v0 = g.spd; g.spd = 12; me(0); cero(0); title('CERO', '¿YA ME TIENES?', ''); H.horn(); },
+      go(u, dt) { const k = clamp((u - .4) / .6, 0, 1); if (k > 0 && !this.up) { this.up = true; noTitle(); sfx('trick', 'cork'); } C.tilt = -.5 * ease(k * 1.6); C.v = mix(11, 7, k); shake = Math.max(shake, k * .12); me(dt * mix(1, .5, k)); cero(dt); if (k > 0) f.charge(k, W, C.v); },
+      cam(u) { const z = FLAT ? .5 : u; by(W, W.h, mix(9.5, 7, z), mix(5.5, 4, z), mix(2.4, 1.1, z), P); by(W, W.h, -2.5 * (1 - z), 0, mix(-.7, 1.2, z), L); look(P, L, mix(52, 42, z)); } },
+    { d: 1.9,   // visto desde delante: estalla casi parado, te pasa al lado y se pierde en su túnel de aros
+      on() { C.tilt = -.25; this.at = C.t; f.fire(C.t, W); f.fired = true; white(); shake = 1.1; title('CERO', '¡TURBO!', ''); cero(0); },
+      go(u, dt) { const k = clamp((u - .2) / .16, 0, 1); C.tilt = -.25 * (1 - k); C.v = mix(9, 135, ease(k)); C.roll = ease((u - .2) / .35) * TAU; me(dt * .5); cero(dt); },
+      cam(u) { rail(C.r, this.at + C.dir * 24, 7.5 * C.dir, 2.6, P); look(P, L.set(W.x, W.y + 1.2, W.z), mix(58, 34, ease((u - .35) * 1.8))); } },
+    { d: 1,   // y vuelta a tu coche, con él ya lejos
+      on() { noTitle(); if (!f.fired) f.fire(C.t, W); const g = H.S().grind; g.spd = f.v0; C.tilt = C.roll = 0; ahead(105); C.v = f.v0 + 12; me(0); cero(0); },
+      go(u, dt) { me(dt); cero(dt); },
+      cam(u) { const S = H.S(), k = ease(u); p0.copy(camera.position); camera.getWorldDirection(l0).multiplyScalar(14).add(p0); by(S, S.yaw, -13, 3, 6, P).lerp(p0, k); L.set(S.x, S.y + 1, S.z).lerp(l0, k); look(P, L, mix(50, fov, k)); } }];
+
   const WIN = () => [hit('FASE 2', '¡PILLADO!', ''),
     { d: 3.4,   // pierde el equilibrio, se le rompe el cero y cae
       on() { noTitle(); this.p = { ...W }; this.boom = false; title('CERO', 'UNO.', 'AHORA ERES TÚ EL UNO'); },
@@ -108,14 +124,14 @@ export function createFinalFilm(H) {
 
   // ---------- la película ----------
   let f = null, ya = 0;
-  // o: { kind: 'sale' | 'huye' | 'gana', full, ring, gap, T, mount(), done() }
+  // o: { kind: 'sale' | 'huye' | 'gana' | 'turbo', full, ring, gap, T, mount(), done() }; en 'turbo', también t0 (dónde está él), charge(k, W, v) y fire(t, W)
   function start(o) {
     stop(); f = { ...o, i: 0, t: 0 }; fov = camera.fov; shake = 0; drop = 0;
-    f.shots = o.kind === 'huye' ? ESCAPE() : o.kind === 'gana' ? WIN() : o.full ? INTRO() : [count];
+    f.shots = o.kind === 'huye' ? ESCAPE() : o.kind === 'gana' ? WIN() : o.kind === 'turbo' ? TURBO() : o.full ? INTRO() : [count];
     clearTimeout(ya); el.hidden = false; void el.offsetWidth; el.className = f.shots.length > 1 ? 'in' : ''; num.className = ''; hint.textContent = H.touch ? 'TOCA PARA SALTAR' : 'ESPACIO: SALTAR'; document.body.classList.add('dinc'); tip.hidden = true;
     H.duck(.55, f.shots.reduce((a, s) => a + s.d, 0)); f.shots[0].on();
   }
-  function stop() { if (!f) return; f.shots[f.i]?.off?.(); f = null; drop = 0; C.free = null; C.hide = false; G.visible = false; el.hidden = true; el.className = ''; noTitle(); wipe(); document.body.classList.remove('dinc'); H.near(.3); camera.fov = fov; camera.updateProjectionMatrix(); }
+  function stop() { if (!f) return; f.shots[f.i]?.off?.(); f = null; drop = C.tilt = 0; C.free = null; C.hide = false; G.visible = false; el.hidden = true; el.className = ''; noTitle(); wipe(); document.body.classList.remove('dinc'); H.near(.3); camera.fov = fov; camera.updateProjectionMatrix(); }
   function skip() {   // a la cuenta atrás; en la victoria, al juego. Lo que cambia el mundo (mount) se hace igual
     if (!f || f.shots.length < 2 || f.shots[f.i].count || f.i === f.shots.length - 1 || f.i === 0 && f.t < .3) return;
     f.shots[f.i].off?.(); if (f.kind === 'huye' && f.i < 2) f.mount(); if (f.kind === 'gana') C.hide = true; f.i = f.shots.length - 1; f.t = 0; f.shots[f.i].on();
