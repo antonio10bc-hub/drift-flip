@@ -603,7 +603,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 5. **Cuánto se usa cada sección:** `section_used`, con sus segundos, al salir de ella. Lo decide `usage()` en [src/game.js](src/game.js): una sección o pantalla nueva se añade allí. Un minuto sin tocar nada deja de contar.
 6. **Lo que se hace:** `race_started/ended/left`, `duel_started/ended`, `challenge_started/ended`, `zone_circuit_done`, `district_discovered`, `letter_found`, `map_travel`, `car_changed`, `photo_taken`, `video_recorded`, `link_shared`, `invite_opened/accepted`, `settings_changed`, `destruction_toggled`, `onboarding_skipped`.
 7. **Cómo va:** `session_summary` (acumulado al esconder la pestaña: vale el último de cada sesión, con fps y calidad) y `js_error`, cinco por visita como mucho.
-8. **Las pruebas no cuentan:** solo se envía desde la web publicada. En localhost los eventos quedan en `window.__medir`.
+8. **Las pruebas no cuentan:** solo se envía desde la web publicada (`driftflip.fun` y `drift-flip.vercel.app`; un dominio nuevo se añade a `HOSTS` en `src/medir.js`). En localhost los eventos quedan en `window.__medir`.
 
 ## Lista de comprobación: pieza nueva
 

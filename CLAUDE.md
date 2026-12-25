@@ -1,6 +1,6 @@
 # Drift Flip
 
-Cada push a `main` despliega en producción (Vercel, https://drift-flip.vercel.app). Por eso cada cambio se comprueba antes de subirlo.
+Cada push a `main` despliega en producción (Vercel, https://driftflip.fun y https://drift-flip.vercel.app). Por eso cada cambio se comprueba antes de subirlo.
 
 ## Mapa
 - Antes de crear o cambiar mapas, zonas, piezas o calles, lee [DISENO.md](DISENO.md) y cúmplelo. Si una decisión nueva lo contradice, actualízalo en el mismo commit.

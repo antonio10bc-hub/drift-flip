@@ -2,7 +2,7 @@
 
 Juego de coches voxel que derrapan, grindean y hacen trucos como un skate, en una ciudad que es un skatepark gigante. Estilo visual basado en Imperium (Three.js, toon de 3 tonos, contorno tinta, render pixelado a 360 líneas; post a baja resolución con contorno tinta por profundidad, brillo en colores vivos, gradación sombras frías / luces cálidas; por defecto luz pastel de mañana, con negros levantados y niebla rosada).
 
-Producción: https://drift-flip.vercel.app (cada push a `main` despliega).
+Producción: https://driftflip.fun (también https://drift-flip.vercel.app) (cada push a `main` despliega).
 
 **Mapa del mundo** (`src/selector.js`): al empezar (y con **Z** en cualquier momento) aparece un globo terráqueo voxel estilizado (océanos, playas, bosques, colinas, picos nevados y polos) con un diorama de cada mapa sobre su peana en un punto del globo. Salen la **CIUDAD** y los **9 circuitos del mundo** (el aeropuerto, la feria nocturna, el puerto de montaña, la cantera y la isla volcánica guardan su diorama en `src/selector.js`, pero no salen en el menú). El nombre y la kana del póster se encogen para caber siempre en una línea. La ficha del mapa es un póster rojo cortado en diagonal a la izquierda (abajo en vertical) y el globo ocupa el resto. Al elegir (← → o clic), el globo gira hasta poner delante el diorama; Enter para jugar (la cámara se lanza hacia él con un destello). Alrededor orbitan nubes, un avión y un anillo amarillo con un coche grindando. El último mapa elegido se recuerda.
 
