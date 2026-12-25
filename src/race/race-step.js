@@ -53,7 +53,7 @@ export function createRaceStep({
   }
   function raceStep(dt, real = dt) {
     kickPulse(); if (RACE.go !== null && !RACE.occ) occWarm(1.5);
-    RACE.clk = (RACE.clk || 0) + real;
+    RACE.clk = (RACE.clk || 0) + real; LATE.GHOST.step();
     const R = RACE.R, CL = RACE.T.CL;
     if (RACE.cd > 0) {   // semáforo: 3 (3.6..2.6), 2 (2.6..1.6), 1 (1.6..0.6), ¡YA! · boost si aceleras en la 2ª mitad del segundo 2 (1.6..2.1)
       const before = Math.ceil(RACE.cd - .6); RACE.cd -= dt; const now = Math.ceil(RACE.cd - .6);
@@ -184,7 +184,7 @@ export function createRaceStep({
               RACE.slow = .9; LATE.RHUD.flash('#fff'); LATE.RCAM.reset(); LATE.AUTO.k = -1;   // cruce a cámara lenta: desde aquí conduce AUTO.cruise y filma RCAM
               if (LATE.AUTO.on) LATE.AUTO.finish();
               if (best) rc.total = tot; if (rc.place == null || pl < rc.place) rc.place = pl; saveRec();
-              LATE.RHUD.end(RACE.done); AU.sfx('finish', pl);
+              LATE.GHOST.finish(tot); LATE.RHUD.end(RACE.done); AU.sfx('finish', pl);
             } else {
               LATE.RHUD.lap(t, rec);
               if (RACE.lapN === LAPS - 1 && !RACE.done) { LATE.RHUD.finalLap(); LATE.RHUD.flash('#ff1f3d'); AU.sfx('finalLap'); } else AU.sfx('bank', 1000, rec);   // última vuelta: su propia campana (no se apila con la de vuelta)

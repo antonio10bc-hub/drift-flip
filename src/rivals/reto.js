@@ -2,7 +2,7 @@
 // en la salida; al atravesarlo empieza, sin menú ni cuenta atrás. Si le ganas, check y racha, y a partir de ahí corres contra tu mejor vuelta.
 import * as THREE from 'three';
 import { icon, drawIcon } from '../hud/icons.js';
-import { rig } from '../core/rig.js';
+import { ghostCar } from '../car/ghost-car.js';
 import { TAU } from '../core/math.js';
 import { t as tr } from '../i18n.js';
 import { label } from './course-fx.js';
@@ -24,7 +24,7 @@ export function drawGhost(x, cx, cy, s, n, done) {   // lo mismo en un canvas; s
   x.save(); x.fillStyle = '#111'; x.font = `${s * .4}px 'Dela Gothic One', sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, cx, cy + s * .02); x.restore();
 }
 
-// D: { group, makeCar, part, riv, spawn, V, angDiff, placeAt, sfx, pop, healRails, score(n), meter, stats, guide(p | null), groundH, cfg(), tilt(), name(z), btn, ready(on): hay (o no) una vuelta recién hecha para compartir }
+// D: { group, part, riv, spawn, V, angDiff, placeAt, sfx, pop, healRails, score(n), meter, stats, guide(p | null), groundH, cfg(), tilt(), name(z), btn, ready(on): hay (o no) una vuelta recién hecha para compartir }
 export function createReto(D) {
   const { place, lean, hud, hudSet, card } = D.riv.kit, clamp = THREE.MathUtils.clamp;
   const M = (() => { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && typeof o === 'object' ? o : {}; } catch { return {}; } })();   // { d, best, sp, g, cfg: lo de hoy · last, racha, max, n, hist: la racha · visto }
@@ -60,15 +60,12 @@ export function createReto(D) {
   const mine = () => !!rival(), goal = () => rival()?.t ?? C.t, splits = () => rival()?.sp ?? C.sp;
 
   // ---------- el fantasma: contorno blanco y cuerpo translúcido ----------
-  let G = null;   // { C, meshes, own, pose }
-  const fill = new THREE.MeshBasicMaterial({ color: 0xbfe6ff, vertexColors: true, transparent: true, opacity: .42, depthWrite: false }), flat = new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: .42, depthWrite: false }), line = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, transparent: true, opacity: .8, depthWrite: false });
+  let G = null;   // ghostCar + { of: de quién, p y q: pose anterior y actual }
   function body() {
     const r = rival(), of = r ? (X ? 'x' : '') + r.t : ''; if (G && G.of === of) return; drop();
-    const c = D.makeCar(D.part, { persist: false, cfg: r?.cfg || {} }); c.car.userData.dyn = c.car.userData.noMini = true; D.group.add(c.car); const ms = rig([c.car]);
-    for (const m of ms) { m.material = m.material.side === THREE.BackSide ? line : m.geometry.attributes.color ? fill : flat; m.renderOrder = 4; m.castShadow = false; }
-    c.car.traverse(o => { if (o.isSprite) o.visible = false; }); c.car.visible = false; G = { c, ms, of, p: null, q: null };
+    G = { ...ghostCar(D.group, D.part, r?.cfg), of, p: null, q: null };
   }
-  function drop() { if (!G) return; G.c.car.removeFromParent(); for (const m of G.ms) m.geometry.dispose(); G = null; }
+  function drop() { G?.drop(); G = null; }
   const beamM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .25, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending });
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.200, 2.200, 90, 10, 1, true), beamM); beam.visible = false; beam.userData.dyn = beam.userData.noMini = true; D.group.add(beam);
   // la primera vez que se pasa cerca (y hasta que se corre un reto), el haz es un holograma azul que late, con anillos y un cartel que dice qué hacer. Nunca con otra llamada puesta
@@ -152,10 +149,9 @@ export function createReto(D) {
       if (armed && d < 4.500 && Math.abs(S.y - C.y) < 2.500 && S.grounded && !S.grind && !S.wall && Math.hypot(S.vx, S.vz) > 4 && !D.riv.busy && !facing(S)) { armed = false; begin(S); }
     }
   }
-  const put = q => { const { car, tilt } = G.c; car.position.set(q[0], q[1], q[2]); car.rotation.y = q[3]; tilt.rotation.set(q[4], q[5], q[6]); };
   function draw(a) {
     if (!G) return; G.c.car.visible = !!G.on; if (!G.on || !G.q) return; const p = G.p || G.q, q = G.q;
-    put(q.map((v, i) => i < 3 ? p[i] + (v - p[i]) * a : p[i] + D.angDiff(v, p[i]) * a)); if (run) for (const h of G.c.wheels) h.sp.rotation.x += Math.hypot(q[0] - p[0], q[2] - p[2]) / .36;
+    G.put(q.map((v, i) => i < 3 ? p[i] + (v - p[i]) * a : p[i] + D.angDiff(v, p[i]) * a)); if (run) G.roll(Math.hypot(q[0] - p[0], q[2] - p[2]));
   }
   function hello() { if (M.visto === day || done()) return; M.visto = day; save(); D.pop('RETO DEL DÍA · ' + D.name(C.z), '#fff'); }
   return {
@@ -167,7 +163,7 @@ export function createReto(D) {
     share(amigo) { const r = amigo ? F?.my && F.my.t < F.t && F.my : own(); return r && { ...r, i: amigo ? F.i : DC.i }; }, get last() { return !!X; },   // la vuelta que se puede mandar
     get on() { return !!run; }, get quiet() { return run ? C.pegado ? C.z : true : false; }, get run() { return run; }, get course() { sync(); return C; }, get data() { return M; },
     info() { sync(); return { day, n: dayDate(day), zone: DC.z, len: DC.len, steps: DC.n, goal: DC.t, best: M.best ?? null, done: done(), racha: streak(), max: M.max || 0, tries: M.n || 0, hist: M.hist || [], x: DC.x, z: DC.zz, h: DC.h, path: DC.T.P, ss: DC.ss, s0: DC.s0, T: DC.T, gates: DC.gates }; },
-    snap: () => G?.on && G.q ? G.q : null, replay(q) { if (!G) return; G.c.car.visible = !!q; if (q) put(q); beam.visible = false; call(false); },
+    snap: () => G?.on && G.q ? G.q : null, replay(q) { if (!G) return; G.c.car.visible = !!q; if (q) G.put(q); beam.visible = false; call(false); },
     mark: () => DC && { x: DC.x, z: DC.zz, n: dayDate(day), done: done() },
     test(n) { shift = n - dayNow(); if (run) stop(); if (X) use(null); sync(); },   // solo pruebas: salta a otro día
   };

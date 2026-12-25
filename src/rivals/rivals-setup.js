@@ -35,7 +35,7 @@ export function setupRivals({
     slow: (x, y, z, soft) => { if (soft) MSLOW.t = Math.max(MSLOW.t, .35); else bigHit(x, y, z, 1); }, score: n => { LIVE.score += n; }, color: z => ZCOL[z] || '#fff', inside: (x, z) => pieceAt(x, z)?.zone,
     el: { hud: $('duel'), card: $('riv') }, changed: () => {},
     guide: guideTo });
-  LIVE.RETO = createReto({ ...filmKit, fx: COURSEFX, color: z => ZCOL[z], group: cityWorld, makeCar, part, riv: LIVE.RIV, spawn, V, angDiff, placeAt, sfx: (...a) => AU.sfx(...a), pop, healRails: () => { LIVE.MEGA?.restoreAll(); railRestoreAll(); casasUp(); }, score: n => { LIVE.score += n; }, meter: METER, stats: STATS, guide: guideTo, groundH, cfg: () => CAR.cfg, tilt: () => tilt.rotation, name: z => ZNAME[z], btn: $('rtb'), ready: retoReady });
+  LIVE.RETO = createReto({ ...filmKit, fx: COURSEFX, color: z => ZCOL[z], group: cityWorld, part, riv: LIVE.RIV, spawn, V, angDiff, placeAt, sfx: (...a) => AU.sfx(...a), pop, healRails: () => { LIVE.MEGA?.restoreAll(); railRestoreAll(); casasUp(); }, score: n => { LIVE.score += n; }, meter: METER, stats: STATS, guide: guideTo, groundH, cfg: () => CAR.cfg, tilt: () => tilt.rotation, name: z => ZNAME[z], btn: $('rtb'), ready: retoReady });
   $('rtb').addEventListener('pointerdown', e => { e.preventDefault(); LIVE.RETO.again(S); });
   // quién puede hablar ahora mismo (src/rivals/car-talk.js): solo los jefes de zona, los que ya has vencido y el de tu duelo
   const TALK = createCarTalk({ group: scene, S: () => S, cars: () => {

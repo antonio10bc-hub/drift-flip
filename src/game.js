@@ -34,6 +34,7 @@ import { createHudFx } from './hud/hud-fx.js';
 import { createReplay } from './photo/replay.js';
 import { createAutotest } from './test/autotest.js';
 import { createLeaps } from './race/leap.js';
+import { createRaceGhost } from './race/race-ghost.js';
 import { createRaceHud } from './race/race-hud.js';
 import { createRaceCam } from './race/race-cam.js';
 import { createModes } from './city/modes.js';
@@ -128,7 +129,7 @@ const mapEl = $('map'), setEl = $('set'), start = $('start');
 const LATE = {
   get AU() { return AU; }, get AUTO() { return AUTO; }, get BARRIOS() { return BARRIOS; }, get GCALL() { return GCALL; }, get GLOBO() { return GLOBO; }, get KP() { return KP; },
   get LEAP() { return LEAP; }, get LOC() { return LOC; }, get MENU() { return MENU; }, get METER() { return METER; }, get MODES() { return MODES; },
-  get RCAM() { return RCAM; }, get RHUD() { return RHUD; }, get SEALIFE() { return SEALIFE; }, get SEL() { return SEL; }, get STATS() { return STATS; },
+  get RCAM() { return RCAM; }, get GHOST() { return GHOST; }, get RHUD() { return RHUD; }, get SEALIFE() { return SEALIFE; }, get SEL() { return SEL; }, get STATS() { return STATS; },
   get TRL() { return TRL; }, get ZNAME() { return ZNAME; }, get addCombo() { return addCombo; }, get apexCam() { return apexCam; }, get awardSpin() { return awardSpin; },
   get bigHit() { return bigHit; }, get brkKind() { return brkKind; }, get camNear() { return camNear; }, get dustRing() { return dustRing; },
   get dxAdd() { return dxAdd; }, get elFlash() { return elFlash; }, get endDrift() { return endDrift; }, get extrasStep() { return extrasStep; },
@@ -337,6 +338,7 @@ const LEAP = createLeaps({ RACE, tip: (...a) => LATE.RHUD.tip(...a), getS: () =>
 const { AUTO, ATS } = createAutotest({ RACE, WORLD_CIRCUITS, K, getS: () => S, getSimT: () => LIVE.simT, clearHitstop: () => { LIVE.hitstop = 0; }, medalTimes, MEDAL, raceProg, raceRespawn, raceSlow, step, record: dt => LIVE.REPLAY.record(dt), raceStep, updParts, enterRace, placeAt, cutHere });
 const RCAM = createRaceCam({ RACE, camera, sky, post, car, getS: () => S, groundH, camVis, camClose, camRail, camMovers, segHit });   // cámara de cine tras la meta
 const MSHOW = createMedalShow({ snapObj, part, sfx: (...a) => AU.sfx(...a) });   // la medalla a lo grande: en la meta y al volver al globo
+const GHOST = createRaceGhost({ scene, part, camera, tilt, cfg: () => CAR.cfg, rk, LATE });   // tu mejor carrera, como fantasma
 const { RHUD, drawRaceMini } = createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S, sfx: (...a) => AU.sfx(...a), LATE });
 const { ALBUM, ownOf, MENU } = createMainMenu({ mapEl, setEl, CAR, snapCar, spinCar, garageEl, isRP, AU, STATS, mine, ZCOL, ZNAME, pieceAt, areaOf, ZREC, fmtT, MMA, ZKEY, goReto, SHARE, goZone, MEDAL, LATE });
 // ---------- bucle ----------
@@ -465,6 +467,7 @@ function drive(dt) {
   }
   interpPose(LIVE.physAcc / FIXED_DT); if (!RACE.on && !MODES.over) { const k = clamp(LIVE.physAcc / FIXED_DT, 0, 1); LIVE.RIV.draw(k); LIVE.RETO.draw(k); ARROW.draw(dt, !!N.guide?.riv && !LIVE.EX.word.on, car, S, N.guide?.to.entry, COURSEFX.bad); if (LIVE.DFILM?.on) ARROW.hide(); }
   LIVE.DFILM?.step(dt); LIVE.INI?.draw(dt); { const z = barrioNow(); if (BARRIOS.step(dt, z, S)) METER.track('district_discovered', { barrio: z, lleva: BARRIOS.count }); }
+  if (RACE.on) GHOST.draw(clamp(LIVE.physAcc / FIXED_DT, 0, 1));
   if (RACE.done) RCAM.step(RACE.slow > 0 ? dt * .6 : dt);
 }
 let miniT = 0, shown = 0, last = performance.now();
@@ -476,6 +479,7 @@ function frame(now) {
   const rp = isRP(), ph = LIVE.PHOTO.ph, fly = LIVE.PHOTO.fly, md = MODES.active(); if (LIVE.INI?.over) LIVE.INI = null;
   post.uniforms.uFish.value = SEL.on || !LIVE.running ? 0 : ph ? +!!LIVE.PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on && !RACE.done ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
   RND.quality.tick(raw, LIVE.running && !SEL.on && !rp && !ph && mapEl.hidden && setEl.hidden && garageEl.hidden && !GR.on && !LIVE.CREATOR?.paused && !LIVE.INI?.lock && !LIVE.DFILM?.on);
+  if (SEL.on || !RACE.on) GHOST.hide();
   if (SEL.on) { LIVE.physAcc = 0; prevP.ok = false; selStep(dt); }   // mapa del mundo: islas, cámara propia
   else if (LIVE.running) {
     if (ph) { LIVE.physAcc = 0; LIVE.PHOTO.photoCam(dt); }   // modo foto: todo congelado (también sobre una repetición en pausa)
@@ -485,6 +489,7 @@ function frame(now) {
     else if (!mapEl.hidden || !setEl.hidden || LIVE.CREATOR?.paused) { LIVE.physAcc = 0; /* mapa, ajustes o panel del modo creador abiertos: pausa */ }
     else if ((!garageEl.hidden || GR.on) && garageStep(dt)) { LIVE.physAcc = 0; prevP.ok = false; }
     else drive(dt);
+    if (rp) GHOST.hide();
     if (!rp) COURSEFX.tick(dt); TALK.step(dt, !rp && !LIVE.PHOTO?.ph && !LIVE.DFILM?.on && (!LIVE.INI || LIVE.INI.over) && !BARRIOS.title && !LIVE.EX.word.on, camera); COURSEFX.show(!rp && !LIVE.PHOTO?.ph); if (rp || LIVE.PHOTO?.ph) ARROW.hide();   // en la repetición y en las fotos, sin hologramas
     if (!rp && !IS_TOUCH && (!LIVE.INI || LIVE.INI.over)) { miniT -= dt; if (miniT <= 0) { miniT = .033; md.drawMini(); } }
   }
@@ -517,7 +522,7 @@ await stage(.9);
 startLoop();
 import('./input/touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { MSHOW, openSel, PORTAL, INTRO, GLOBO, garageEl, get DFILM() { return LIVE.DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return LIVE.RIV; }, get RETO() { return LIVE.RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, BARRIOS, get CDET() { return LIVE.CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return LIVE.MEGA; }, DEB, get simT() { return LIVE.simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return LIVE.PIECES; }, get SEL() { return SEL; }, get INI() { return LIVE.INI; }, pick: id => { LIVE.FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX: LIVE.EX, get PH() { return LIVE.PHOTO.ph; }, PHOTO: LIVE.PHOTO, RACE, enterRace, exitRace, PORT, PIECES: LIVE.PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return LIVE.REPLAY.state; }, get REPLAY() { return LIVE.REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return LIVE.CITYFX; }, get DRONES() { return LIVE.DRONES; }, setLook, LOOKS };
+  window.__dbg = { GHOST, MSHOW, openSel, PORTAL, INTRO, GLOBO, garageEl, get DFILM() { return LIVE.DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return LIVE.RIV; }, get RETO() { return LIVE.RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, BARRIOS, get CDET() { return LIVE.CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return LIVE.MEGA; }, DEB, get simT() { return LIVE.simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return LIVE.PIECES; }, get SEL() { return SEL; }, get INI() { return LIVE.INI; }, pick: id => { LIVE.FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX: LIVE.EX, get PH() { return LIVE.PHOTO.ph; }, PHOTO: LIVE.PHOTO, RACE, enterRace, exitRace, PORT, PIECES: LIVE.PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return LIVE.REPLAY.state; }, get REPLAY() { return LIVE.REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return LIVE.CITYFX; }, get DRONES() { return LIVE.DRONES; }, setLook, LOOKS };
 }
 if (import.meta.env.DEV) import('./test/cero-key.js').then(m => m.createCeroKey({ RING, rails, railAt, placeAt }));   // tecla 0: directo a CERO. No entra en lo publicado
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)

@@ -90,7 +90,7 @@ export function createRaceEnter({
     for (const h of RACE.R.hoops) { h.cd = 0; h.hitT = 0; }
     for (const r of RACE.riv.list) r.fin = null;
     RACE.t0 = RACE.t; METER.track('race_started', { ...raceId(), clase: CAR.cfg.clase });
-    LATE.RCAM.reset(); LATE.RHUD.reset(); LATE.RHUD.count(again ? 2 : 3); AU.sfx('count', again ? 2 : 3);
+    LATE.GHOST.reset(); LATE.RCAM.reset(); LATE.RHUD.reset(); LATE.RHUD.count(again ? 2 : 3); AU.sfx('count', again ? 2 : 3);
   }
   function raceRespawn(start) {   // P: vuelve a empezar la carrera · O: a la pista, donde estabas
     if (start) { if (!RACE.done) raceLeft('reinicia'); raceStart(true); return; }
