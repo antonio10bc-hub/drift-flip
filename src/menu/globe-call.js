@@ -15,7 +15,7 @@ export function createGlobeCall({ sfx, track, raced }) {
       if (!ready && st !== 'pide') { if (st !== 'nuevo') put('nuevo'); left = AFTER; return; }
       const free = section === 'ciudad'; if (free && left > 0) left = st === 'pide' ? 0 : left - dt;
       if (free && left <= 0 && st !== 'pide') { put('pide'); sfx('pieza', 4); track('menu_call'); }
-      cls('mcall', free && st === 'pide');
+      cls('mcall', free && st === 'pide' && !document.body.classList.contains('gcall'));   // nunca con la del taller
     },
     open(on, race) {   // se abre o se cierra el menú
       if (!on) return cls('mcta', false); if (race) return;
