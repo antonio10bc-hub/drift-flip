@@ -2,7 +2,7 @@
 // Si el juego cambia y `tiktok.mjs revisar` se queja, se arregla AQUÍ (ALIAS o la función afectada), no en las escenas.
 const M = window.__m;
 M.vivo = M['game/state'].LIVE;   // los valores sueltos de la partida van dentro de un objeto (src/game/state.js)
-export const ALIAS = { simT: ['vivo', 'simT'], running: ['vivo', 'running'], selFirst: ['vivo', 'selFirst'], LIGHT_C: ['vivo', 'LIGHT_C'] };   // nombre que usa el estudio -> [módulo de src/, nombre nuevo]. Ej.: spawn: ['particles', 'emit']
+export const ALIAS = { simT: ['vivo', 'simT'], running: ['vivo', 'running'], selFirst: ['vivo', 'selFirst'], LIGHT_C: ['vivo', 'LIGHT_C'], TRACK: ['race/circuits', 'TRACK'] };   // nombre que usa el estudio -> [módulo de src/, nombre nuevo]. Ej.: spawn: ['particles', 'emit']
 
 export const CONTRATO = {   // nombre: [para qué, imprescindible]
   THREE: ['biblioteca 3D', 1], scene: ['escena', 1], camera: ['cámara', 1], canvas: ['lienzo del juego', 1], present: ['dibuja un fotograma con el acabado del juego', 1],

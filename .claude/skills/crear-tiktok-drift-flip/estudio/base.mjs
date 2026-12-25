@@ -88,7 +88,7 @@ export async function abrir({ dir, video, tmp, url = '/?lang=es' }) {
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => raf(t => { if (!window.__VID) f(t); }); })();` });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
   await send('Page.navigate', { url: `http://127.0.0.1:${port}${url}` });
-  for (let i = 0; i < 300 && !await ev(`!!(window.__m && document.readyState === 'complete' && Object.values(__m).some(m => 'enterRace' in m || 'scene' in m))`).catch(() => 0); i++) await esperar(200);
+  for (let i = 0; i < 300 && !await ev(`!!(window.__m && document.readyState === 'complete' && ['enterRace', 'scene'].every(k => Object.values(__m).some(m => k in m)))`).catch(() => 0); i++) await esperar(200);
   await esperar(500); return { ev, send, cerrar, errores };
 }
 
