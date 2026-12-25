@@ -31,7 +31,7 @@ export function createSmash({ CITY, CASAS, FXL, spawn, dustRing, DEB, megaOn, AU
     }
     const kind = o.lamp ? 'lamp' : LATE.brkKind(o);
     LIVE.score += 25; if (!shock) { S.vx *= .975; S.vz *= .975; S.trauma = Math.min(1, S.trauma + .12); } AU.sfx('smash', o.casa ? 'concrete' : kind, o.x, o.h / 2, o.z, 1 + o.h / 6);
-    if (o.casa && !shock) { LATE.bigHit(o.x, 1.5, o.z, 1); AU.sfx('crash', .75); LATE.showTrick('¡CASA ROTA!', LATE.addCombo('CASA', 500)); if (LATE.mine()) LATE.GCALL.house(); }   // la meta del circuito del parque
+    if (o.casa && !shock) { LATE.bigHit(o.x, 1.5, o.z, 1); AU.sfx('crash', .75); LATE.showTrick('¡CASA ROTA!', LATE.addCombo('CASA', 500)); }   // la meta del circuito del parque
     DEB.frac(BK.parts(o), { x: S.x, z: S.z, vx: S.vx, vz: S.vz, gy: 0 }, { ...(FRAC[kind] || FRAC.def), H: o.h });
     if (o.hydrant && LIVE.CITYFX) LIVE.CITYFX.triggerGeyser(o.x, o.z);                                          // hidrante roto → géiser de agua interactivo
     if (o.vending) {                                                                                  // jihanki rota → lluvia de latas de colores

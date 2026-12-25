@@ -1,6 +1,6 @@
 // Drift Flip · la primera vez en el taller (DISENO.md §17.11): sin mandos durante unos segundos, se enciende en holograma el botón de cada clase y, en la
 // plataforma, pasan sus coches a toda velocidad. Al acabar vuelve tu coche y ALEATORIO se queda llamando (body.gcta) hasta que se use.
-// 'driftflip.tallerIntro': 'intro' = a medias · 'llama' = falta usar ALEATORIO · 'hecho'. ?taller la fuerza. Lo que se ve en pantalla es CSS (#gintro).
+// 'driftflip.tallerIntro': 'nuevo' = aún no ha corrido contra CHISPA (entrar antes no la gasta) · 'intro' = a medias · 'llama' = falta usar ALEATORIO · 'hecho'. ?taller la fuerza. Lo que se ve en pantalla es CSS (#gintro).
 import * as THREE from 'three';
 import { CLASES, CLS_KEYS, CLS_TAG, FACTORY } from './classes.js';
 import { createHoloBeam } from './holo-beam.js';
@@ -11,8 +11,8 @@ const KEY = 'driftflip.tallerIntro', EACH = 1.2, SWAP = .15, WAIT = .75, END = .
 
 export function createGarageIntro({ scene, camera, gl, CAR, garageEl, sfx }) {
   const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, put = v => { st = v; try { localStorage.setItem(KEY, v); } catch {} };
-  let st = get(KEY), run = null;
-  if (/[?&]taller/.test(location.search)) st = ''; else if (!st && (get('driftflip.taller') === 'hecho' || (get('driftflip.presets') || '[]') !== '[]')) st = 'hecho';   // ya conoce el taller
+  let st = get(KEY), run = null, early = false; const force = /[?&]taller/.test(location.search);
+  if (force) st = ''; else if (!st && (get('driftflip.taller') === 'hecho' || (get('driftflip.presets') || '[]') !== '[]')) st = 'hecho';   // ya conoce el taller
   const LIST = CLS_KEYS.map(c => FACTORY.filter(f => f.cfg.clase === c).map(f => f.cfg));
   const el = document.createElement('div'); el.id = 'gintro'; el.hidden = true; el.innerHTML = '<p><b></b><span></span></p>'; document.body.append(el);
   const beam = createHoloBeam(el), box = el.lastChild, name = box.firstChild, tag = box.lastChild;
@@ -49,7 +49,8 @@ export function createGarageIntro({ scene, camera, gl, CAR, garageEl, sfx }) {
     }
   }
   return {
-    open() { if (st === 'llama') call(true); if (st && st !== 'intro') return; put('intro'); run = { t: 0, i: -1, n: -1, was: { ...CAR.cfg } }; beam.clear(); box.className = ''; el.hidden = false; col.visible = true; document.body.classList.add('gintro'); },
+    open() { if (st === 'llama') call(true); if (early || st && st !== 'intro' && st !== 'nuevo') return; put('intro'); run = { t: 0, i: -1, n: -1, was: { ...CAR.cfg } }; beam.clear(); box.className = ''; el.hidden = false; col.visible = true; document.body.classList.add('gintro'); },
+    rookie(v) { early = v && !force; if (early && st !== 'nuevo' && !run) put('nuevo'); },   // sin acabar el primer duelo
     close() { stop(); call(false); }, step,
     used() { if (st === 'llama') { put('hecho'); call(false); } },
     get on() { return !!run; }, get state() { return st; },
