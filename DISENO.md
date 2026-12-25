@@ -522,7 +522,7 @@ Lo que cuesta no es lo grande que es el mapa, sino lo que se dibuja en cada foto
 6. **Un territorio ganado no se pierde.** Cada cierto rato su rival vuelve a por la revancha, y perderla no quita nada.
 7. **Al primero hay que chocarle, y te lo pide él:** hasta tu primer duelo, el jefe del barrio te espera haciendo trompos, con un bocadillo («¡CHOCA CONMIGO!»), el claxon y la flecha apuntándole durante el primer minuto. Al acabar la primera partida, CHISPA está a la vista. Si pasas de él y te alejas, a los 45 s sigue tu rastro y te golpea.
 8. **CERO** solo aparece con los 12 vencidos, en la barra infinita. No se le gana aguantando: se le alcanza con los acelerones de los trucos.
-9. **Medición** ([src/medir.js](src/medir.js)): una visita virtual por hito y navegador, sin datos personales y solo en la web publicada. Un hito nuevo se añade solo si va a servir para decidir algo.
+9. **Medición:** cada duelo se cuenta al empezar y al acabar (§27).
 10. **Un jefe se reconoce de lejos por su firma** ([src/rival-fx.js](src/rival-fx.js)): cajas alrededor del coche, estela y luz en el suelo, distintas en cada uno (NEÓN, marcos de luz; COBRA, una serpiente; TITÁN, ondas en el suelo; CERO, un cero gigante…). El coche sigue siendo normal. Un jefe nuevo trae la suya, que no se parezca a otra. Nada tapa al coche: la columna de color empieza por encima.
 11. **Tienen que parecer conducidos.** En el aire van a la velocidad que pide su parábola con la gravedad del juego, y antes cogen carrerilla: ni flotan ni se arrastran por una barra. El recorrido se suaviza al cargarlo sin separarse más de 45 cm del grabado. Derrapan en las curvas, se inclinan, aplastan la suspensión al caer y solo hacen su truco si cabe entero en el salto. Quien espera, espera haciendo trompos. En un duelo, lo que un salto les hace correr de más lo devuelven en llano.
 12. **Solo hablan los jefes de zona** ([src/car-talk.js](src/car-talk.js)): el tráfico, los aparcados y los rivales de circuito no llevan bocadillo nunca, para que un bocadillo signifique «aquí hay un jefe». El que te reta lleva el grande, con su frase (`call`); vencido, uno pequeño de dos segundos en el que te pide la revancha. En un duelo solo habla tu rival.
@@ -593,6 +593,17 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 5. **No interrumpe:** no se descubre nada en un duelo, un reto, una carrera, una repetición o la primera partida en el yermo, ni mientras sale la palabra de las letras. Hay que estar dentro un momento, así que rozar la esquina no cuenta.
 6. **El minimapa sí se ve entero:** es para conducir, no para elegir destino.
 7. Se guarda en `driftflip.barrios`. Una zona nueva entra sola en la cuenta.
+
+## 27. Medición de uso ([src/medir.js](src/medir.js))
+
+1. **Sirve para decidir**, no para acumular: dónde se deja el juego, qué secciones se usan y cuánto. Un evento nuevo se añade solo si va a responder a una pregunta.
+2. **Va a PostHog** por su API, sin su librería. El proyecto se comparte con otras webs: todo lleva `app: 'driftflip'` y las gráficas filtran por ahí. Los hitos de una vez por navegador siguen yendo también a Vercel Analytics.
+3. **Sin datos personales:** un identificador al azar por navegador. Nunca el nombre del piloto, los textos de la serigrafía ni lo que trae un enlace. Con Global Privacy Control no se manda nada. `?medir=0` deja de contar un navegador.
+4. **El embudo:** `$pageview` → `game_loaded` → `play_started` → `onboarding_step` (empieza, conducir, trucos, barra, rampas, paredes, ciudad) → `milestone` (3-minutos) → `duel_started` → `duel_ended` (gana).
+5. **Cuánto se usa cada sección:** `section_used`, con sus segundos, al salir de ella. Lo decide `usage()` en [src/game.js](src/game.js): una sección o pantalla nueva se añade allí. Un minuto sin tocar nada deja de contar.
+6. **Lo que se hace:** `race_started/ended/left`, `duel_started/ended`, `challenge_started/ended`, `zone_circuit_done`, `district_discovered`, `letter_found`, `map_travel`, `car_changed`, `photo_taken`, `video_recorded`, `link_shared`, `invite_opened/accepted`, `settings_changed`, `destruction_toggled`, `onboarding_skipped`.
+7. **Cómo va:** `session_summary` (acumulado al esconder la pestaña: vale el último de cada sesión, con fps y calidad) y `js_error`, cinco por visita como mucho.
+8. **Las pruebas no cuentan:** solo se envía desde la web publicada. En localhost los eventos quedan en `window.__medir`.
 
 ## Lista de comprobación: pieza nueva
 

@@ -81,15 +81,16 @@ export function createReto(D) {
   // ---------- carrera ----------
   function begin(S, line) {   // line: desde la salida exacta (REPETIR); si no, atravesando al fantasma
     if (line) { D.placeAt({ x: C.x, y: C.y + .1, z: C.zz, yaw: C.h }); S.vx = Math.sin(C.h) * 15; S.vz = Math.cos(C.h) * 15; } D.riv.cancel(); body();
-    run = { t: 0, n: 0, g: 0, far: 0, me: 0, spin: line ? 0 : .75, sp: [], rec: [], dl: '', dlT: 0 }; w.ok = false; again = 0; D.ready(false); M.n = (M.n || 0) + 1; save(); D.healRails(); FX.open({ T: C.T, gates: C.gates, ss: C.ss, s0: C.s0, color: D.color(C.z), x: S.x, z: S.z }); D.meter.once(X ? 'amigo-empieza' : 'reto-empieza');
+    run = { t: 0, n: 0, g: 0, far: 0, me: 0, spin: line ? 0 : .75, sp: [], rec: [], dl: '', dlT: 0 }; w.ok = false; again = 0; D.ready(false); M.n = (M.n || 0) + 1; save(); D.healRails(); FX.open({ T: C.T, gates: C.gates, ss: C.ss, s0: C.s0, color: D.color(C.z), x: S.x, z: S.z }); D.meter.once(X ? 'amigo-empieza' : 'reto-empieza'); D.meter.track('challenge_started', kind());
     D.sfx('turboReady', 1); for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; D.spawn(i % 3 ? 0xffffff : 0xbfe6ff, D.V(C.x, C.y + .8, C.zz), D.V(Math.cos(a) * 9, 3 + Math.random() * 5, Math.sin(a) * 9), .6, .18, { g: 14, basic: true }); }
     card(tag(), X ? 'GANA A ' + who() + ' HASTA LA BANDERA' : mine() ? 'CORRES CONTRA TU MEJOR VUELTA' : 'GANA AL FANTASMA HASTA LA BANDERA', 'in'); hud(true, X ? { z: 'reto', def: { id: 'reto', name: who() } } : SHORT); D.btn.hidden = false;
     if (!line) { D.film?.({ T: C.T, ss: C.ss, s0: C.s0, h: C.h, color: '#ffffff', id: 'reto', name: X ? who() : 'EL FANTASMA', say: 'GÁNALE HASTA LA BANDERA', top: X ? 'RETO DE UN AMIGO' : 'RETO DEL DÍA', full: seen !== C, info: ['CIRCUITO: ' + D.name(C.z), C.gates.length + ' PIEZAS', Math.round(C.len / 10) * 10 + ' M', 'GANA EL PRIMERO EN LLEGAR'] }); seen = C; }
   }
-  function stop(why) { run = null; hud(false); beam.visible = false; FX.close(); D.guide(null); again = 14; if (why) D.pop(why, '#fff'); }
+  const kind = () => ({ de: X ? 'amigo' : 'dia', barrio: C.z });
+  function stop(why) { if (why) D.meter.track('challenge_ended', { ...kind(), resultado: 'anulado', segundos: Math.round(run?.t || 0) }); run = null; hud(false); beam.visible = false; FX.close(); D.guide(null); again = 14; if (why) D.pop(why, '#fff'); }
   const who = () => X.name || 'UN AMIGO', tag = () => X ? { z: 'reto', def: { id: 'reto', name: 'RETO DE ' + who() } } : ID;   // el nombre llega ya limpio de src/share.js
   function finish() {
-    const t = +run.t.toFixed(3), g = goal(), had = !!own(), today = !X || X.i === DC.i, rec = today && (M.best === undefined || t < M.best), win = t < g, first = today && t < DC.t && !done(), r = run; stop();   // el de un amigo, si cae en el recorrido de hoy, vale también para el día
+    const t = +run.t.toFixed(3), g = goal(), had = !!own(), today = !X || X.i === DC.i, rec = today && (M.best === undefined || t < M.best), win = t < g, first = today && t < DC.t && !done(), r = run; stop(); D.meter.track('challenge_ended', { ...kind(), resultado: win ? 'gana' : 'pierde', segundos: Math.round(t), diferencia_s: +(t - g).toFixed(1) });   // el de un amigo, si cae en el recorrido de hoy, vale también para el día
     const lap = { t, sp: r.sp.map(v => +v.toFixed(2)), g: r.rec, cfg: { ...D.cfg() } }; lap.sp[C.n - 1] = t;
     if (rec) { M.best = t; if (t < DC.t) { M.g = lap.g; M.sp = lap.sp; M.cfg = lap.cfg; } }
     if (X) { if (!X.my || t < X.my.t) X.my = lap; if (win && !X.won) { X.won = 1; D.meter.once('amigo-gana'); } saveF(); }

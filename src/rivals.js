@@ -129,14 +129,15 @@ export function createRivals(D) {
     for (let i = 1; i <= steps; i++) { const k = (k0 + i) % n; gates.push(T.gate[k]); let s = T.mid[k]; while (T.closed && s <= (ss.at(-1) ?? r.s)) s += T.L; ss.push(s); }
     r.mode = 'duelo'; r.v = 14; r.boost = 0; duel = { r, gates, ss, s0: r.s, g: 0, t: 0, far: 0, me: r.s, spin: .75, h: r.h }; hunt = null; lastDuel = clock; r.wait = 0;
     FX.open({ T, gates, ss, s0: r.s, color: D.color(r.z), x: S.x, z: S.z });
-    won.n = (won.n || 0) + 1; if (won[r.z] === undefined) won[r.z] = 0; save(); D.meter.once('duelo-empieza');
+    won.n = (won.n || 0) + 1; if (won[r.z] === undefined) won[r.z] = 0; save(); D.meter.once('duelo-empieza'); D.meter.track('duel_started', { rival: r.def.id, barrio: r.z, revancha: beaten(r.z), numero: won.n });
     D.healRails(); D.slow((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2); D.sfx('crash', .8); D.sfx('claxon', r.def.cfg.claxon);
     for (let i = 0; i < 34; i++) D.spawn([0xffffff, 0xffe070, r.def.smoke][i % 3], D.V((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2), D.V(rnd(-10, 10), rnd(2, 11), rnd(-10, 10)), .6, rnd(.12, .24), { g: 25, basic: true });
     const say = from === 'revancha' ? r.def.say[3] : !from && r.def.hit || r.def.say[0], len = duel.ss.at(-1) - r.s; card(r, say, 'in'); hud(true, r);
     D.film?.({ T, ss, s0: r.s, h: r.h, color: D.color(r.z), id: r.def.id, name: r.def.name, say, top: beaten(r.z) ? 'REVANCHA' : 'DUELO', full: !seen[r.z], info: ['CIRCUITO: ' + D.name(r.z), steps + ' PIEZAS', Math.round(len / 10) * 10 + ' M', 'GANA EL PRIMERO EN LLEGAR'] }); seen[r.z] = 1; return true;
   }
   function end(how, out) {   // how: gana, pierde o null (anulado); out: por cruzar el muro
-    const { r } = duel; duel = null; last = how || 'anulado'; hud(false); FX.close(); D.guide(null); r.mode = 'ronda'; r.cd = 5; r.s = wrap(r.T, r.s); lastDuel = clock; r.offV = 0;
+    const { r, t: sec } = duel; duel = null; last = how || 'anulado'; hud(false); FX.close(); D.guide(null); r.mode = 'ronda'; r.cd = 5; r.s = wrap(r.T, r.s); lastDuel = clock; r.offV = 0;
+    D.meter.track('duel_ended', { rival: r.def.id, barrio: r.z, resultado: how || (out ? 'se sale' : 'anulado'), segundos: Math.round(sec), primera_victoria: how === 'gana' && !beaten(r.z), vencidos: count() + (how === 'gana' && !beaten(r.z) ? 1 : 0) });
     if (!how) { D.pop(out ? 'TE HAS SALIDO DEL BARRIO' : 'DUELO ANULADO', '#fff'); if (out) D.sfx('lose'); return; }
     const first = how === 'gana' && !beaten(r.z);
     if (how === 'gana') {
