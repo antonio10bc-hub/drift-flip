@@ -1,19 +1,19 @@
 // Drift Flip · Los jefes de zona hablan (DISENO.md §20.12): bocadillos pequeños para los ya vencidos, que piden la revancha, y para tu rival en un duelo.
 // Nadie más habla: ni el tráfico, ni los aparcados, ni los rivales de circuito. El bocadillo grande es el del jefe que te reta (src/course-fx.js).
 import * as THREE from 'three';
-import { label, bubble } from './course-fx.js';
+import { label, bubble, BUB } from './course-fx.js';
 
 const PASS = ['¡PASO!', '¡TE VEO!', '¿ESO ES TODO?', '¡QUÍTATE!'];   // en el duelo, cuando os cruzáis
 const N = 2, SHOW = 2.300, REST = 12, FAR = 46;
 
 // D: { group, S(), cars(): [{ o: Object3D, h: alto, ref, name, color, line }] } · con `line`, la dice de vez en cuando; sin ella, es tu rival del duelo
 export function createCarTalk(D) {
-  const slots = Array.from({ length: N }, () => { const b = label(D.group, 640, 300, .12); b.s.material.depthTest = true; b.s.renderOrder = 29; return { b, c: null, t: 0, z: .12 }; });
+  const slots = Array.from({ length: N }, () => { const b = label(D.group, ...BUB, .12); b.s.renderOrder = 29; return { b, c: null, t: 0, z: .12 }; });
   const mem = new WeakMap(), last = {}; let tick = 0, idle = 2;
   const pick = L => { let i = Math.floor(Math.random() * L.length); if (L.length > 1 && L[i] === last[L[0]]) i = (i + 1) % L.length; return last[L[0]] = L[i]; };
   function talk(c, line, m) {
     let s = slots.find(q => q.c?.ref === c.ref) || slots.find(q => !q.c); if (!s || !line) return false;
-    s.c = c; s.t = 0; s.z = c.name ? .2 : .165; s.b.s.material.depthTest = !c.name; m.rest = REST; s.b.draw(line + (c.name || ''), (x, w, h) => { x.save(); bubble(x, w, h, line, c.name, c.color, 1); x.restore(); }); return true;
+    s.c = c; s.t = 0; s.z = c.name ? .2 : .165; s.b.s.material.depthFunc = c.name ? THREE.AlwaysDepth : THREE.LessEqualDepth; m.rest = REST; s.b.draw(line + (c.name || ''), (x, w, h) => { x.save(); bubble(x, w, h, line, c.name, c.color, 1); x.restore(); }); return true;
   }
   function look(dt, fwd) {   // seis veces por segundo: quién tiene algo que decir
     const S = D.S(), sp = Math.hypot(S.vx, S.vz); let best = null, bd = FAR; idle -= dt;
@@ -35,7 +35,7 @@ export function createCarTalk(D) {
       const nar = camera.aspect < 1 ? .6 : 1;
       for (const s of slots) {
         if (!s.c) continue; s.t += dt; const p = s.c.o.position, left = SHOW - s.t; if (left <= 0) { s.c = null; s.b.s.visible = false; continue; }
-        const e = Math.min(1, s.t / .2), k = (e < 1 ? e * (1.500 - .5 * e) : 1) * Math.min(1, left / .12) * s.z * nar; s.b.s.visible = true; s.b.s.scale.set(k * 640 / 300, k, 1); s.b.s.position.set(p.x, p.y + s.c.h + .5, p.z);
+        const e = Math.min(1, s.t / .2), k = (e < 1 ? e * (1.500 - .5 * e) : 1) * Math.min(1, left / .12) * s.z * nar; s.b.s.visible = true; s.b.s.scale.set(k * BUB[0] / 300, k * BUB[1] / 300, 1); s.b.s.position.set(p.x, p.y + s.c.h + .5, p.z);
       }
     },
   };
