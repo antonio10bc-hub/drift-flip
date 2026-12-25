@@ -587,6 +587,8 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 9. **Tiene su música:** YERMO, tranquila, mientras se aprende, y GÉNESIS en la animación, con el golpe justo al llegar al coche; suena entera antes de dar paso a la de la ciudad. Las compone `scripts/compone-intro.mjs`: si cambia lo que dura la animación (`UP` y `DOWN`), cambia ahí `DROP` y en `src/audio-music.js` `GENESIS_T`.
 10. **Para probarla:** `?primera` la fuerza y `?primera=0` la salta. AJUSTES → DEBUG · BORRAR PROGRESO empieza de cero de verdad: pide un segundo toque y conserva los ajustes y las fotos. Un guardado nuevo que sea un gusto y no progreso se añade a `KEEP` en [src/backup.js](src/backup.js).
 
+11. **Del parque no se sale hasta correr contra CHISPA:** el muro holográfico del barrio (`fence` en [src/course-fx.js](src/course-fx.js)) está cerrado y es sólido a cualquier altura, también en barras; al chocar, un aviso dice qué hacer. Se abre al acabar el primer duelo, se gane o se pierda; uno anulado no cuenta. Quien ya había corrido un duelo o conoce otro barrio lo tiene abierto. Los circuitos y el reto del menú no se cierran.
+
 ## 26. Barrios por descubrir ([src/barrios.js](src/barrios.js))
 
 1. **El mapa del menú empieza tapado.** Un barrio se descubre al entrar en él conduciendo, y solo entonces se ven su dibujo, su nombre, su rival y sus letras, y se puede viajar allí. Los tapados llevan niebla con un interrogante. El aeropuerto cuenta por sus zonas, como todo lo demás.

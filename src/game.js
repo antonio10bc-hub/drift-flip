@@ -3280,7 +3280,14 @@ const TALK = createCarTalk({ group: scene, S: () => S, cars: () => {
 // barrios por descubrir (src/barrios.js): el MAPA enseña solo los que ya has pisado
 const BARRIOS = createBarrios({ zones: () => ZONES, own: ownOf, cells: z => PIECES.filter(p => p.zone === z).map(p => p.cell), known: z => ZREC[z] != null || RIV.beaten(z), color: z => ZCOL[z] || '#fff', name: z => ZNAME[z], boss: z => RIV.def(z), snap: cfg => snapCar(cfg, { clear: true }), cell: CELL, group: cityWorld, post, el: $('bnew'), sfx: (...a) => AU.sfx(...a) });
 gl.compile(BARRIOS.mesh, camera, scene);   // que no se compile al entrar en el primer barrio, con el coche en marcha
-const barrioNow = () => mine() && !RACE.on && !MODES.over && (!INI || INI.over) && !DFILM?.on && !RIV.duel && !RIV.ring && !RETO.on && !EX.word.on ? pieceAt(S.x, S.z)?.zone || ownOf(Math.round(S.x / CELL), Math.round(S.z / CELL)) : null;
+// el parque está cerrado hasta que corres contra CHISPA. Quien ya conoce otro barrio lo tiene abierto
+const parkShut = () => mine() && (!RIV.won.n || !!RIV.won.pend) && !ZONES.some(z => z !== 'parque' && BARRIOS.has(z)); let shutT = 0;
+function parkFence(dt) {
+  const r = RIV.where('parque'); if (!r) return; const v = COURSEFX.fence(dt, parkShut(), S, { zone: 'parque', P: r.T.P, color: ZCOL.parque }); shutT -= dt; if (v < 4) return;
+  S.trauma = Math.min(1, S.trauma + v / 25); AU.sfx('holoZap', S.x, S.y + 1, S.z); if (S.drifting) endDrift(false); if (shutT <= 0 && !RIV.duel && !BARRIOS.title) { shutT = 2; pop('ANTES, CORRE CONTRA CHISPA', ZCOL.parque); }
+}
+const barrioNow = () => { const z = barrioAt(); return z && z !== 'parque' && parkShut() ? null : z; };   // la calle de alrededor es del parque mientras está cerrado
+const barrioAt = () => mine() && !RACE.on && !MODES.over && (!INI || INI.over) && !DFILM?.on && !RIV.duel && !RIV.ring && !RETO.on && !EX.word.on ? pieceAt(S.x, S.z)?.zone || ownOf(Math.round(S.x / CELL), Math.round(S.z / CELL)) : null;
 const MODES = createModes({ CITY, AIR, RACE, WORLD, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX, smooth, railNear, RING, clamp, drawMini, drawRaceMini, RIV: () => RIV, RETO: () => RETO });
 MEGA = createMega({ scene, BOX, grad, HULL, boxes, GB, D: DEB, getStat: z => MODES.active().stat?.(z),
   onBrk: R => { const md = MODES.active(), BK = md.hasBreakables && md.brk; if (!BK) return; for (const o of bkGrid(BK).range(R[0] - 1, R[2] - 1, R[3] + 1, R[5] + 1, [])) if (!o.broken && o.h > R[1] && o.x + o.r > R[0] && o.x - o.r < R[3] && o.z + o.r > R[2] && o.z - o.r < R[5]) brkSmash(BK, o); } });
@@ -3750,7 +3757,7 @@ function frame(now) {
         const sd = raceSlow(FIXED_DT), endK = RACE.done && takeOver();
         step(sd); REPLAY.record(sd); STATS.score(score, mine()); if (mine()) { const v = Math.hypot(S.vx, S.vz); STATS.drive(v, sd); STATS.max('kmh', Math.round(v * 3.6)); }
         if (endK) giveBack(endK);
-        if (RACE.on) raceStep(sd, FIXED_DT); else if (!INI || INI.over) { RIV.step(sd, S, RETO.quiet); RETO.step(sd, S); nav(sd); } else INI.post(sd);
+        if (RACE.on) raceStep(sd, FIXED_DT); else if (!INI || INI.over) { parkFence(sd); RIV.step(sd, S, RETO.quiet); RETO.step(sd, S); nav(sd); } else INI.post(sd);
         if (teleported) { teleported = false; syncPrevPose(); break; }
         snapCurPose();
         physAcc -= FIXED_DT;

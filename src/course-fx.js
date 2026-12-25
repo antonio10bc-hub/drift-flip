@@ -61,9 +61,8 @@ export function createCourseFx(D) {
         vec3 c = mix(uCol, vec3(1., .12, .2), near * .8); c = mix(c, vec3(1.), grid * .35 + scan * .3);
         gl_FragColor = vec4(c, clamp(a, 0., .88)); }` });
   let wall = null, cells = null, up = 0;
-  const has = (i, j) => cells.has(i + ',' + j);
-  function inside(x, z, o = OUT) {   // ¿dentro del barrio, contando la calle de alrededor?
-    const u = x / C, v = z / C; for (let i = Math.round(u) - 1; i <= Math.round(u) + 1; i++) for (let j = Math.round(v) - 1; j <= Math.round(v) + 1; j++) if (has(i, j) && Math.abs(u - i) <= o && Math.abs(v - j) <= o) return true;
+  function inside(x, z, o = OUT, cs = cells) {   // ¿dentro del barrio, contando la calle de alrededor?
+    const u = x / C, v = z / C; for (let i = Math.round(u) - 1; i <= Math.round(u) + 1; i++) for (let j = Math.round(v) - 1; j <= Math.round(v) + 1; j++) if (cs.has(i + ',' + j) && Math.abs(u - i) <= o && Math.abs(v - j) <= o) return true;
     return false;
   }
   function build() {
@@ -174,6 +173,25 @@ export function createCourseFx(D) {
     return inside(S.x, S.z);
   }
 
+  // ---------- el barrio cerrado: el parque, hasta que corres contra su jefe (DISENO.md §25). El mismo muro, pero de verdad: no se cruza ----------
+  const EDGE = OUT - 1.6 / C, JUMP = 9; let shut = null, sUp = 0, px = 0, pz = 0;   // EDGE: el morro no asoma por el otro lado · JUMP: más metros que eso en un paso es que te han llevado a otro sitio, no que lo cruces
+  // on: sigue cerrado · o: { zone, P: su recorrido, color }. Devuelve con qué fuerza has chocado
+  function fence(dt, on, S, o) {
+    if (on && !shut) {
+      const cs = new Set(D.pieces().filter(p => p.zone === o.zone).map(p => p.cell.join())); for (const p of o.P) if (!inside(p[0], p[2], OUT - .08, cs)) cs.add(Math.round(p[0] / C) + ',' + Math.round(p[2] / C));
+      const m = tag(new THREE.Mesh(wallGeo(cs, C, H, OUT), wallM)); m.renderOrder = 11; G.add(m); shut = { cs, m, col: new THREE.Color(o.color) }; sUp = 0; px = S.x; pz = S.z;
+    }
+    if (!shut) return 0; sUp = Math.max(0, Math.min(1, sUp + dt * (on ? 1.1 : -.9)));
+    if (!on && !sUp) { shut.m.geometry.dispose(); shut.m.removeFromParent(); shut = null; return 0; }
+    shut.m.visible = !cur; if (!cur) { clock += dt; U.uUp.value = 1 - (1 - sUp) ** 3 + .002; U.uT.value = clock; U.uCar.value.set(S.x, S.y, S.z); U.uCol.value.copy(shut.col); }   // con el duelo en marcha ya está el suyo
+    const ok = (x, z) => inside(x, z, EDGE, shut.cs); let hit = 0;
+    if (on && !ok(S.x, S.z) && ok(px, pz) && Math.hypot(S.x - px, S.z - pz) < JUMP) {
+      const kx = ok(S.x, pz), kz = !kx && ok(px, S.z); if (!kx) { hit = Math.abs(S.vx); S.x = px; S.vx *= -.4; } if (!kz) { hit = Math.max(hit, Math.abs(S.vz)); S.z = pz; S.vz *= -.4; }
+      if (S.grind) { S.skipRail = S.grind.r || null; S.railCd = .5; } S.grind = S.wall = S.lip = S.mag = null;
+    }
+    px = S.x; pz = S.z; return hit;
+  }
+
   // ---------- dónde está el jefe ----------
   const mk = label(G, 256, 256, .13), colM = holo(0xffffff, .3), colM2 = holo(0xffffff, .1, false), cols = new THREE.Group(); for (const m of [colM, colM2]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(1.500, 1.500, 110, 12, 1, true), m); c.position.y = 55; c.renderOrder = 12; cols.add(c); } cols.visible = false; G.add(tag(cols));
   const bub = label(G, ...BUB, .2); bub.s.renderOrder = 32; let bubT = 0, bubS = '';
@@ -188,7 +206,7 @@ export function createCourseFx(D) {
     mk.draw(r.def.id + color + m, (x, w, h) => { D.drawEmblem(x, r.def.id, w / 2, 84, 62, color); sign(x, w, h, r.def.name + (m ? ' ' + m + ' M' : ''), '#111', '#fff'); });
   }
   const grow = dt => { if (!cur) return; clock += dt; up = Math.min(1, up + dt * .7); U.uUp.value = 1 - (1 - up) ** 3 + .002; U.uT.value = clock; };   // el muro sube también mientras se presenta el duelo
-  const api = { grow, open, close, step, boss, inside, parts, hit, tick, bad: false, aim: null, get on() { return !!cur; }, get cells() { return cells; }, show(on) { G.visible = on; } };
+  const api = { grow, fence, open, close, step, boss, inside, parts, hit, tick, bad: false, aim: null, get on() { return !!cur; }, get cells() { return cells; }, show(on) { G.visible = on; } };
   return api;
 }
 
