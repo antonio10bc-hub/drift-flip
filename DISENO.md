@@ -534,7 +534,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 ## 21. Reto del día ([src/reto.js](src/reto.js))
 
 1. **Un recorrido al día, el mismo para todos**, sacado de los de los rivales (`COURSES`). El orden de la lista es el calendario: cambiarlo cambia el reto de hoy a todo el mundo, así que lo nuevo va al final. Dos días seguidos no caen en la misma zona.
-2. **Se empieza atravesando al fantasma** en la salida o con CORRER AHORA en el menú. Sin cuenta atrás, y todos salen a la misma velocidad. P repite al momento.
+2. **Se empieza atravesando al fantasma** en la salida o con CORRER AHORA en el menú. Sin cuenta atrás, y todos salen a la misma velocidad. P repite al momento. **Si vas derecho a por un jefe, manda el jefe:** atravesar al fantasma de camino no empieza el reto (`facing`), y tampoco aparecer encima de él al viajar desde el mapa.
 3. **El fantasma es un coche translúcido con el contorno blanco** y no choca. Primero lleva el tiempo del día; cuando lo superas, eres tú en tu mejor vuelta.
 4. **El tiempo se mide, no se inventa:** con `?autotest=duelos&zona=reto` el piloto automático gana casi todos a `v=24` y pierde casi todos a `v=20`. Un recorrido no pasa por rampas que suban a la barra infinita.
 5. **Hecho es hecho:** ganar una vez da el visto y suma a la racha; perder después no quita nada. La racha se rompe al saltarse un día entero, y la mejor se guarda.

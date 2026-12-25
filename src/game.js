@@ -2414,7 +2414,7 @@ function retoReady(on) {   // tras una vuelta que se puede mandar, el botón sal
   SHARE.run(r).then(u => { if ($('rtb').hidden || RETO.on) return; rtsUrl = u; b.lastElementChild.textContent = RETO.last ? 'DEVOLVER EL RETO' : 'RETAR A UN AMIGO'; b.hidden = false; }).catch(() => {});
 }
 $('rts').addEventListener('click', e => { e.stopPropagation(); $('rts').blur(); if (rtsUrl) SHARE.send(rtsUrl).then(r => { if (r === 'copied') pop('¡ENLACE COPIADO!', '#5ad06a'); }); });
-function goZone(z) { if (!BARRIOS.has(z)) return; METER.track('map_travel', { barrio: z }); RIV.cancel(); RETO.cancel(); placeAt(RIV.meet(z, ZFIRST[z].entry, RETO.mark())); S.combo = null; N.cur = N.run = N.guide = null; MENU.toggle(false); zoneMsg(ZNAME[z]); }
+function goZone(z) { if (!BARRIOS.has(z)) return; METER.track('map_travel', { barrio: z }); RIV.cancel(); RETO.cancel(); placeAt(RIV.meet(z, ZFIRST[z].entry, RETO.mark())); RETO.arrive(S); S.combo = null; N.cur = N.run = N.guide = null; MENU.toggle(false); zoneMsg(ZNAME[z]); }
 
 // ---------- CIRCUITOS DEL MUNDO (src/circuits.js + src/race.js): carrera de 3 vueltas contra 9 rivales, cada circuito en su escena ----------
 const LAPS = 3;

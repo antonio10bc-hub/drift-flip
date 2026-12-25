@@ -122,6 +122,8 @@ export function createReto(D) {
     hudSet((r.me - C.s0) / C.len, (gs - C.s0) / C.len, r.dlT > 0 ? (r.up ? 1 : -1) : r.me - gs, r.dlT > 0 ? r.dl : r.t.toFixed(1).replace('.', ',') + ' S');
   }
 
+  // con un rival al lado, o yendo derecho a por él, manda el rival: atravesar al fantasma de camino no empieza el reto. Al que te espera parado se le ve venir de más lejos
+  const facing = S => D.riv.list.some(r => { if (!r.on) return false; const dx = r.x - S.x, dz = r.z_ - S.z, d = Math.hypot(dx, dz); return d < 9 || d < (r.wait ? 45 : 20) && Math.abs(r.y - S.y) < 4 && (dx * S.vx + dz * S.vz > .9 * d * Math.hypot(S.vx, S.vz) || dx * Math.sin(S.yaw) + dz * Math.cos(S.yaw) > .9 * d); });   // el morro también cuenta: puedes venir rebotado
   function step(dt, S) {
     if (!run && (tick -= dt) <= 0) { tick = 1; sync(); } if (!C) return;
     if (again > 0 && (again -= dt) <= 0 && !run) { D.btn.hidden = true; D.ready(false); if (X) use(null); }
@@ -134,7 +136,7 @@ export function createReto(D) {
     if (!run) {
       beam.visible = d < 520 && d > 5; beam.position.set(C.x, C.y + 40, C.zz); beamM.color.setHex(!X && done() ? 0x5ad06a : 0xffffff); beamM.opacity = .22;
       if (d > 14) armed = true;
-      if (armed && d < 4.500 && Math.abs(S.y - C.y) < 2.500 && S.grounded && !S.grind && !S.wall && Math.hypot(S.vx, S.vz) > 4 && !D.riv.busy && !D.riv.list.some(r => r.on && Math.hypot(r.x - S.x, r.z_ - S.z) < 9)) { armed = false; begin(S); }   // con un rival al lado, manda el rival
+      if (armed && d < 4.500 && Math.abs(S.y - C.y) < 2.500 && S.grounded && !S.grind && !S.wall && Math.hypot(S.vx, S.vz) > 4 && !D.riv.busy && !facing(S)) { armed = false; begin(S); }
     }
   }
   const put = q => { const { car, tilt } = G.c; car.position.set(q[0], q[1], q[2]); car.rotation.y = q[3]; tilt.rotation.set(q[4], q[5], q[6]); };
@@ -146,6 +148,7 @@ export function createReto(D) {
   return {
     step, draw, sync, cancel() { D.unfilm?.(); if (run) stop('RETO ANULADO'); again = 0; D.btn.hidden = true; D.ready(false); if (X) use(null); },
     again(S) { if (!run && again <= 0) return false; begin(S, true); return true; },   // P o el botón: otra vez desde la salida
+    arrive(S) { sync(); if (C && Math.hypot(S.x - C.x, S.z - C.zz) < 14) armed = false; },   // te han traído aquí desde el mapa: si caes encima del fantasma, no cuenta hasta que te alejes y vuelvas
     go(S, amigo) { sync(); if (amigo ? F : X) use(amigo ? F : null); begin(S, true); },
     get friend() { return F && { ...F, zone: COURSES[F.i][0] }; }, setFriend(f) { if (X) this.cancel(); F = f; FC = null; saveF(); },
     share(amigo) { const r = amigo ? F?.my && F.my.t < F.t && F.my : own(); return r && { ...r, i: amigo ? F.i : DC.i }; }, get last() { return !!X; },   // la vuelta que se puede mandar
