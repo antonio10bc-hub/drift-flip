@@ -9,6 +9,7 @@ export function createGarageCall({ sfx, track }) {
   if (!st && (get('driftflip.presets') || '[]') !== '[]') put('hecho');   // con coches guardados, ya conoce el taller
   const show = v => { if (on !== v) document.body.classList.toggle('gcall', on = v); };
   return {
+    get done() { return st === 'hecho'; },
     step(dt, section, rookie) {   // rookie: sin acabar el primer duelo · la sección de usage(): solo cuenta y solo se ve yendo libre por la ciudad
       if (rookie) { if (st !== 'nuevo') put('nuevo'); left = AFTER; why = 'chispa'; return show(false); }
       if (st === 'hecho') return;

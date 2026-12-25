@@ -207,7 +207,7 @@ export function createMenu(D) {
   const ALL = [RET, MAP, GAR, TRO, ALB, PIL], list = () => ALL.filter(s => !s.when || s.when()), sec = () => ALL.find(s => s.id === cur);
   function show(id) {
     const L = list(), s = L.find(q => q.id === id) || L[0]; cur = s.id; job++;
-    rail.innerHTML = L.map(q => `<button data-s="${q.id}" class="${q === s ? 'on' : ''}"${q === s ? ' aria-current="page"' : ''}>${icon(q.icon)}${q.dot?.() ? '<i class="dot"></i>' : ''}<span>${q.tab || q.name}</span></button>`).join('') + `<button class="wd2" data-world="1">${icon(IC.mundo)}<span>MUNDO</span></button>`;
+    rail.innerHTML = L.map(q => `<button data-s="${q.id}" class="${q === s ? 'on' : ''}"${q === s ? ' aria-current="page"' : ''}>${icon(q.icon)}${q.dot?.() ? '<i class="dot"></i>' : ''}<span>${q.tab || q.name}</span></button>`).join('') + `<button class="wd2" data-world="1"><span class="ho ci" aria-hidden="true"><i></i><em>ELIGE CIRCUITO</em></span>${icon(IC.mundo)}<span>MUNDO</span></button>`;
     title.textContent = s.name; kana.textContent = s.kana; box.className = 'mnc s-' + s.id; box.scrollTop = 0; s.enter?.(); s.render();
   }
   function toggle(on = el.hidden, id) {

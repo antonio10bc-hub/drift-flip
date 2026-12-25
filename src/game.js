@@ -68,6 +68,7 @@ import { createCityExtras, extrasReset } from './city/city-extras.js';
 import { createSigns } from './city/signs.js';
 import { createSoundFrame } from './audio/sound-frame.js';
 import { createGarageView } from './car/garage-view.js';
+import { createGlobeCall } from './menu/globe-call.js';
 import { createGarageIntro } from './car/garage-intro.js';
 import { createPortal } from './render/portal.js';
 import { bindMenuInput } from './menu/input-menus.js';
@@ -123,7 +124,7 @@ const mapEl = $('map'), setEl = $('set'), start = $('start');
 /*LATE*/
 // lo que se crea más abajo y hace falta en módulos que se montan antes: se lee en el momento de usarlo, nunca al montar
 const LATE = {
-  get AU() { return AU; }, get AUTO() { return AUTO; }, get BARRIOS() { return BARRIOS; }, get GCALL() { return GCALL; }, get KP() { return KP; },
+  get AU() { return AU; }, get AUTO() { return AUTO; }, get BARRIOS() { return BARRIOS; }, get GCALL() { return GCALL; }, get GLOBO() { return GLOBO; }, get KP() { return KP; },
   get LEAP() { return LEAP; }, get LOC() { return LOC; }, get MENU() { return MENU; }, get METER() { return METER; }, get MODES() { return MODES; },
   get RCAM() { return RCAM; }, get RHUD() { return RHUD; }, get SEALIFE() { return SEALIFE; }, get SEL() { return SEL; }, get STATS() { return STATS; },
   get TRL() { return TRL; }, get ZNAME() { return ZNAME; }, get addCombo() { return addCombo; }, get apexCam() { return apexCam; }, get awardSpin() { return awardSpin; },
@@ -439,6 +440,7 @@ const PAD = createPad({   // mando (src/input/pad.js)
   blocked: () => AU.blocked(), pop,
 });
 const { takeOver, giveBack } = createPilotKeys({ AUTO });
+const GLOBO = createGlobeCall({ mapEl, sfx: (...a) => AU.sfx(...a), track: METER.track, raced: () => Object.keys(RACE.rec || {}).length > 0 });   // la llamada al menú y al globo
 const { USE, usage } = createUsage({ mapEl, setEl, RND, garageEl, isRP, mine, METER, MENU, SEL });
 // conducir: simulación a paso fijo, con el dibujo interpolado entre los dos últimos pasos
 function drive(dt) {
@@ -466,7 +468,7 @@ function frame(now) {
   if (shown < 3 && ++shown === 3) { loaded(); METER.loaded(); }   // con dos fotogramas ya pintados, fuera la pantalla de carga
   if (ATS.run) { ATS.frame(); last = now; requestAnimationFrame(frame); return; }   // ?autotest: solo simulación, sin dibujar
   const raw = (now - last) / 1000, dt = Math.max(0, Math.min(.05, raw)); last = now;   // el primer rAF puede llegar con un now anterior a last
-  PAD.step(dt); METER.tick(raw, usage()); { const n = rookie(); GCALL.step(dt, USE.section, n); INTRO.rookie(n); }
+  PAD.step(dt); METER.tick(raw, usage()); { const n = rookie(); GCALL.step(dt, USE.section, n); INTRO.rookie(n); GLOBO.step(dt, USE.section, !n && GCALL.done); }
   const rp = isRP(), ph = LIVE.PHOTO.ph, fly = LIVE.PHOTO.fly, md = MODES.active(); if (LIVE.INI?.over) LIVE.INI = null;
   post.uniforms.uFish.value = SEL.on || !LIVE.running ? 0 : ph ? +!!LIVE.PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on && !RACE.done ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
   RND.quality.tick(raw, LIVE.running && !SEL.on && !rp && !ph && mapEl.hidden && setEl.hidden && garageEl.hidden && !GR.on && !LIVE.CREATOR?.paused && !LIVE.INI?.lock && !LIVE.DFILM?.on);
@@ -511,7 +513,7 @@ await stage(.9);
 startLoop();
 import('./input/touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { PORTAL, INTRO, garageEl, get DFILM() { return LIVE.DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return LIVE.RIV; }, get RETO() { return LIVE.RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, BARRIOS, get CDET() { return LIVE.CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return LIVE.MEGA; }, DEB, get simT() { return LIVE.simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return LIVE.PIECES; }, get SEL() { return SEL; }, get INI() { return LIVE.INI; }, pick: id => { LIVE.FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX: LIVE.EX, get PH() { return LIVE.PHOTO.ph; }, PHOTO: LIVE.PHOTO, RACE, enterRace, exitRace, PORT, PIECES: LIVE.PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return LIVE.REPLAY.state; }, get REPLAY() { return LIVE.REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return LIVE.CITYFX; }, get DRONES() { return LIVE.DRONES; }, setLook, LOOKS };
+  window.__dbg = { PORTAL, INTRO, GLOBO, garageEl, get DFILM() { return LIVE.DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return LIVE.RIV; }, get RETO() { return LIVE.RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, BARRIOS, get CDET() { return LIVE.CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return LIVE.MEGA; }, DEB, get simT() { return LIVE.simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return LIVE.PIECES; }, get SEL() { return SEL; }, get INI() { return LIVE.INI; }, pick: id => { LIVE.FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX: LIVE.EX, get PH() { return LIVE.PHOTO.ph; }, PHOTO: LIVE.PHOTO, RACE, enterRace, exitRace, PORT, PIECES: LIVE.PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return LIVE.REPLAY.state; }, get REPLAY() { return LIVE.REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return LIVE.CITYFX; }, get DRONES() { return LIVE.DRONES; }, setLook, LOOKS };
 }
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 showPiecesGrid({ start, snapCar, closeSel });

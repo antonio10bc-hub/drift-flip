@@ -398,6 +398,9 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/race/circui
 5. **Con el menú abierto el juego está en pausa y las teclas son suyas.** En carrera no salen MAPA ni GARAJE.
 6. **El historial** ([src/stats.js](src/stats.js), `driftflip.piloto`) solo suma cuando conduces tú: ni piloto automático, ni autotest, ni después de la meta.
 
+7. **La llamada al menú y al globo** ([src/menu/globe-call.js](src/menu/globe-call.js)): con el taller ya presentado y tras unos segundos conduciendo libre, el botón TAB proyecta los circuitos en holograma y late. Al abrir el menú, los circuitos salen uno a uno del icono de MUNDO, unos seis segundos sin mandos, y MUNDO se queda llamando hasta que se use. Abrir el menú antes de tiempo no la gasta. Quien ya ha corrido un circuito no la ve. `?globo` la fuerza. Las maquetas de `public/icons/circuitos.webp` son las del globo, en su mismo orden: un circuito nuevo pide rehacer la tira.
+8. **Una sola llamada holográfica a la vez**, cada una hasta que se use, y nunca en un duelo, un reto o una carrera: primero el taller, luego el TAB y el globo. Si todo brilla, nada llama la atención.
+
 ### 17.8 El álbum y la caza de fotos ([src/photo/album.js](src/photo/album.js), [src/photo/caza.js](src/photo/caza.js))
 
 1. **Cada foto del modo foto se guarda sola** en este navegador (IndexedDB `driftflip`), entera y en PNG, y se ve en la sección ÁLBUM del menú. Ya no se descarga al hacerla: el aviso y el visor tienen DESCARGAR. Si no se puede guardar (sin sitio, modo privado), se descarga como antes y se avisa: una foto nunca se pierde en silencio.
@@ -614,7 +617,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 3. **Sin datos personales:** un identificador al azar por navegador. Nunca el nombre del piloto, los textos de la serigrafía ni lo que trae un enlace. Con Global Privacy Control no se manda nada. `?medir=0` deja de contar un navegador.
 4. **El embudo:** `$pageview` → `game_loaded` → `play_started` → `onboarding_step` (empieza, conducir, trucos, barra, rampas, paredes, ciudad) → `milestone` (3-minutos) → `duel_started` → `duel_ended` (gana).
 5. **Cuánto se usa cada sección:** `section_used`, con sus segundos, al salir de ella. Lo decide `usage()` en [src/game/usage.js](src/game/usage.js): una sección o pantalla nueva se añade allí. Un minuto sin tocar nada deja de contar.
-6. **Lo que se hace:** `race_started/ended/left`, `duel_started/ended`, `challenge_started/ended`, `zone_circuit_done`, `district_discovered`, `letter_found`, `map_travel`, `garage_call`, `garage_opened` (la primera vez), `car_changed`, `photo_taken`, `video_recorded`, `link_shared`, `invite_opened/accepted`, `settings_changed`, `onboarding_skipped`.
+6. **Lo que se hace:** `race_started/ended/left`, `duel_started/ended`, `challenge_started/ended`, `zone_circuit_done`, `district_discovered`, `letter_found`, `map_travel`, `garage_call`, `garage_opened` (la primera vez), `menu_call`, `menu_opened` (con la llamada puesta), `globe_opened` (la primera vez), `car_changed`, `photo_taken`, `video_recorded`, `link_shared`, `invite_opened/accepted`, `settings_changed`, `onboarding_skipped`.
 7. **Cómo va:** `session_summary` (acumulado al esconder la pestaña: vale el último de cada sesión, con fps y calidad) y `js_error`, cinco por visita como mucho.
 8. **Las pruebas no cuentan:** solo se envía desde la web publicada. En localhost los eventos quedan en `window.__medir`.
 

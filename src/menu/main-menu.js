@@ -21,7 +21,7 @@ export function createMainMenu({ mapEl, setEl, CAR, snapCar, garageEl, isRP, AU,
         rows: [['MEJOR COMBO', fmt(BEST.combo)], ['DISTANCIA', fmt(STATS.get('m') / 1000) + ' KM'], ['VELOCIDAD MÁXIMA', STATS.get('kmh') + ' KM/H'], ['DAÑOS CAUSADOS', fmt(STATS.get('eur')) + ' €'], ['RIVALES VENCIDOS', LIVE.RIV.count() + '/12'], ['MEJOR RACHA', String(I.max)]] }); },
     el: mapEl, sfx: n => AU.sfx('ui', n), fmt, fmtT, t, inRace: () => RACE.on, stats: STATS, best: BEST, classes: CLASES, medals: MEDAL,
     canOpen: () => LIVE.running && !LATE.SEL.on && !LIVE.PHOTO?.ph && garageEl.hidden && !GR.on && setEl.hidden && !isRP() && !LIVE.CREATOR?.paused,
-    onOpen: () => { STATS.score(LIVE.score, mine()); for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; },
+    onOpen: on => { LATE.GLOBO.open(on, RACE.on); STATS.score(LIVE.score, mine()); for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; },
     nav: { cell: CELL, keys: ZKEY, zones: () => LIVE.ZONES, pieces: () => LIVE.PIECES, color: z => ZCOL[z], name: z => ZNAME[z], rec: z => ZREC[z], at: (x, z) => pieceAt(x, z)?.zone || areaOf(x, z), go: goZone, own: ownOf, seen: z => LATE.BARRIOS.has(z), count: () => LATE.BARRIOS.count },
     photo: () => MMA.photo(), car: () => S, snap: () => snapCar(CAR.cfg, { clear: true }),
     words: () => [{ title: 'LETRAS DE LA CIUDAD', ...LIVE.EX.W }, { title: 'LETRAS DEL AEROPUERTO', ...LIVE.EX.WA }], missing: () => LIVE.EX.letters.filter(L => !L.W.got.has(L.i) && !L.off).map(L => ({ x: L.x, z: L.z, css: L.W.css })),
@@ -29,7 +29,7 @@ export function createMainMenu({ mapEl, setEl, CAR, snapCar, garageEl, isRP, AU,
       list: WORLD_CIRCUITS, rec: k => RACE.rec[k] || {},
     },
     garage: { ...garageEl.cars, open: () => { MENU.toggle(false); garageEl.cars.open(); } },
-    world: () => { MENU.toggle(false); LATE.openSel(true); }, settings: () => { MENU.toggle(false); LATE.toggleSet(true); },
+    world: () => { LATE.GLOBO.used(); MENU.toggle(false); LATE.openSel(true); }, settings: () => { MENU.toggle(false); LATE.toggleSet(true); },
   });
 
   return { ALBUM, ownOf, MENU };
