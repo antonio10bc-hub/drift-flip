@@ -87,6 +87,7 @@ export function createAura(group, id, kit) {
   const bar = (a, b, w, c) => { if (n >= N || w < .004) return; _a.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const l = _a.length() || .01; im.setMatrixAt(n, _m.compose(_p.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), _q.setFromUnitVectors(_z, _a.divideScalar(l)), _s.set(w, w, l + w * .5))); im.setColorAt(n++, _c.setHex(c)); };
   const zig = (k, A, Bp, amp, seed, w, c) => { let a = A; for (let i = 1; i <= k; i++) { const u = i / k, b = i === k ? Bp : [0, 1, 2].map(j => A[j] + (Bp[j] - A[j]) * u + (hash(seed, i * 3 + j) - .5) * amp); bar(a, b, w, c); a = b; } };
   return {
+    parts: all,
     show(v) { if (v === on) return; on = v; for (const o of all) o.visible = v; pts.length = 0; last = 0; if (!v) w0 = -99; },
     boom() { b0 = t; },   // momento cumbre ya
     world(v) { if (!v) w0 = -99; else if (MV && !FLAT) { w0 = b0 = t; uni = (uni + 1) % NU; } },   // CERO, en sus películas: tres segundos en otro universo

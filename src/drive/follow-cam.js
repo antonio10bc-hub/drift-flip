@@ -37,7 +37,7 @@ export function createFollowCam({ camera, post, sky, railAt, groundH, CAR, camPo
         if (LATE.segHit(look, camAt(a)) >= 1) { occT = a; break; }
     }
     S.camOcc += (occT - S.camOcc) * Math.min(1, dt * 4); if (Math.abs(S.camOcc) < .005) S.camOcc = 0;
-    if (S.grind && S.camLast) camPos.add(V(S.x, S.y, S.z).sub(S.camLast));   // en barra suaviza el desfase respecto al coche (si no, en la espiral corta por dentro de la torre)
+    if (S.grind && S.camLast) { const d = V(S.x, S.y, S.z).sub(S.camLast); camPos.add(d); camLook.add(d); }   // en barra suaviza el desfase respecto al coche (si no, en la espiral corta por dentro de la torre). El punto al que mira va igual: si se queda atrás, la cámara se inclina hacia el suelo cuanto más corres
     S.camLast = V(S.x, S.y, S.z);
     camPos.lerp(camAt(S.camOcc), Math.min(1, dt * 7)); camPos.y = Math.max(camPos.y, groundH(camPos.x, camPos.z, camPos.y) + 1.2);
     LATE.pullIn(look, camPos);

@@ -1,28 +1,29 @@
-// Drift Flip · EL ACELERÓN DE CERO (DISENO.md §20.8): cuando le vas a tocar, se encoge, traga luz y sale disparado.
-// Tres piezas: un estallido de cómic donde arranca, un túnel de aros por los que pasas detrás y una llama larga pegada a la barra. Más las líneas de velocidad en pantalla.
+// Drift Flip · EL ACELERÓN DE CERO (DISENO.md §20.8): cuando le vas a tocar, traga luz como un agujero negro y sale disparado.
+// Tres piezas: un agujero negro que se abre donde arranca, un túnel de anillos de luz por los que pasas detrás y un chorro largo pegado a la barra. Más las líneas de velocidad en pantalla.
 // Se mueve con el reloj del juego: en pausa y en el modo foto se queda quieto.
 import * as THREE from 'three';
-import { clamp, TAU } from '../core/math.js';
+import { clamp } from '../core/math.js';
 
-const RINGS = 11, GAP = 15, SEG = 30, LONG = 84, rnd = (a, b) => a + Math.random() * (b - a);
+const RINGS = 11, GAP = 15, SEG = 30, LONG = 84;
 const FLAT = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const HEAD = 'varying vec2 vU; uniform float uK, uT; float h(float n){ return fract(sin(n * 91.7) * 43758.5); }';
 const FLAT_V = 'varying vec2 vU; void main(){ vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
 const FACE_V = 'uniform float uS; varying vec2 vU; void main(){ vU = uv * 2. - 1.; vec4 p = modelViewMatrix * vec4(0., 0., 0., 1.); p.xy += position.xy * uS; gl_Position = projectionMatrix * p; }';
-// aro dentado que se abre y adelgaza, con su borde de tinta
-const RING_F = HEAD + `void main(){ float a = atan(vU.y, vU.x), d = length(vU), e = 1. - pow(1. - uK, 3.), r = .2 + .7 * e, w = .17 * (1. - uK) + .012, j = (h(floor((a + uT) * 7.)) - .5) * .09 * (1. - uK), q = abs(d - r - j);
-  if (q > w || uK >= 1.) discard; vec3 c = q > w * .74 ? vec3(.066) : d > r + j ? mix(vec3(1., .12, .24), vec3(1., .83, .12), step(.55, uK)) : vec3(1.); gl_FragColor = vec4(c, min(1., (1. - uK) * 2.5)); }`;
-// estallido de cómic: tres estrellas, una dentro de otra
-const STAR_F = HEAD + `float star(float a, float n, float s){ float k = a / 6.28318 * n, i = floor(k), f = abs(fract(k) - .5) * 2.; return mix(.42, .72 + h(i + s) * .28, f * f); }
-  void main(){ float a = atan(vU.y, vU.x) + 3.14159, d = length(vU), e = 1. - pow(1. - min(1., uK * 2.6), 3.), hole = smoothstep(.45, 1., uK) * 1.05, s = star(a + uT * .15, 17., 3.) * e; if (d > s || d < hole) discard;
-  float u = d / s; vec3 c = u > .93 ? vec3(.066) : u > .7 ? vec3(1., .12, .24) : u > .5 ? vec3(1., .83, .12) : vec3(1.); gl_FragColor = vec4(c, 1.); }`;
-// bola de luz de la carga
-const BALL_F = HEAD + `void main(){ float a = atan(vU.y, vU.x), d = length(vU), s = .34 + .12 * sin(a * 9. + uT * 22.) * uK + uK * .3; if (d > s) discard; gl_FragColor = vec4(d > s * .84 ? vec3(.066) : d > s * .62 ? vec3(1., .12, .24) : vec3(1.), 1.); }`;
-// llama: lenguas que corren hacia atrás, blancas dentro y rojas fuera
-const JET_F = HEAD + `void main(){ float x = vU.x, y = abs(vU.y), n = h(floor(x * 26. - uT * 30.) + floor(vU.y * 4.) * 7.), w = (1. - x * .6) * (.55 + .45 * n) * (1. - uK); if (y > w || w < .03) discard;
-  float u = y / w; vec3 c = u > .88 ? vec3(.066) : u > .62 ? vec3(1., .12, .24) : u > .36 ? vec3(1., .83, .12) : vec3(1.); gl_FragColor = vec4(c, min(1., (1. - x) * 5.)); }`;
+const HOT = 'vec3 hot(float k){ return k < .4 ? mix(vec3(1.), vec3(.45, .9, 1.), k / .4) : mix(vec3(.45, .9, 1.), vec3(.42, .12, 1.), (k - .4) / .6); }';   // del blanco al violeta, como el disco del agujero
+// anillo de fotones: una línea blanca fina, su disco girando por fuera y el borde negro
+const RING_F = HEAD + HOT + `void main(){ float a = atan(vU.y, vU.x), d = length(vU), e = 1. - pow(1. - uK, 3.), r = .2 + .62 * e, w = .2 * (1. - uK) + .02, x = (d - r) / w; if (uK >= 1. || x < -.35 || x > 1.) discard;
+  float s = .5 + .5 * sin(a * 3. + x * 7. - uK * 16. + uT * 5.); if (x > .3 && s < x * .75) discard; vec3 c = x < -.12 ? vec3(.0, .0, .03) : x < .16 ? vec3(1.) : hot(x) * (.7 + .5 * s); gl_FragColor = vec4(c, min(1., (1. - uK) * 2.5)); }`;
+// estallido: se abre un agujero negro con sus brazos en espiral y se traga a sí mismo
+const STAR_F = HEAD + HOT + `void main(){ float a = atan(vU.y, vU.x), d = length(vU), e = 1. - pow(1. - min(1., uK * 2.6), 3.), out_ = 1. - smoothstep(.5, 1., uK), R = .98 * e * out_, H = .34 * e * out_ + .001; if (d > R) discard;
+  float u = (d - H) / max(R - H, .001), s = .5 + .5 * sin(a * 5. + log(d + .02) * 9. + uK * 26. + uT); if (u > .12 && s < .25 + u * .7) discard; vec3 c = u < 0. ? vec3(.0) : u < .12 ? vec3(1.) : hot(u) * (.75 + .5 * s); gl_FragColor = vec4(c, 1.); }`;
+// la carga: un punto negro que crece y se traga la luz de alrededor en espiral
+const BALL_F = HEAD + HOT + `void main(){ float a = atan(vU.y, vU.x), d = length(vU), H = .1 + .22 * uK, R = .98 - .25 * uK; if (d > R) discard; float u = (d - H) / (R - H), s = .5 + .5 * sin(a * 4. + log(d + .02) * 8. + uT * 20.); if (u > .1 && s < .5 + u * .45) discard;
+  gl_FragColor = vec4(u < 0. ? vec3(0.) : u < .1 ? vec3(1.) : hot(u), 1.); }`;
+// el chorro: un haz recto como el de un agujero negro, con nudos de luz que corren hacia atrás
+const JET_F = HEAD + HOT + `void main(){ float x = vU.x, y = abs(vU.y), kn = .5 + .5 * sin(x * 46. - uT * 38.), w = (.34 + .5 * x + .12 * kn) * (1. - uK); if (y > w || w < .03) discard; float u = y / w, s = h(floor(vU.y * 9.) + floor(x * 14. - uT * 22.) * 3.); if (u > .45 && s < .35 + x * .4) discard;
+  vec3 c = u < .2 ? vec3(1.) : hot(u) * (.75 + .45 * kn); gl_FragColor = vec4(c, min(1., (1. - x) * 5.)); }`;
 
-// D: { group, railAt, spawn, V }
+// D: { group, railAt }
 export function createBoostFx(D) {
   const tag = o => { o.userData.dyn = o.userData.noMini = o.userData.noRig = true; o.frustumCulled = false; o.visible = false; o.renderOrder = 6; D.group.add(o); return o; };
   const mat = (vs, fs) => new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 }, uT: { value: 0 }, uS: { value: 1 } }, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }), Q = new THREE.PlaneGeometry(2, 2);
@@ -37,12 +38,12 @@ export function createBoostFx(D) {
 
   function ringAt(s, size) { const r = rings[f.n++ % RINGS], p = D.railAt(f.ring, s), m = r.m; m.position.set(p.x, p.h + 1, p.z); m.rotation.y = Math.atan2(p.dx, p.dz); m.scale.setScalar(size); r.t0 = t; r.on = m.visible = true; }
   return {
-    charge(k, p) {   // k: 0–1. Traga luz de alrededor
-      load = k; if (k > .85) return; for (let i = 0; i < 3; i++) { const a = rnd(0, TAU), b = rnd(-.4, 1.2), R = rnd(5, 8), x = Math.cos(a) * Math.cos(b), y = Math.sin(b), z = Math.sin(a) * Math.cos(b), v = -R / .3; D.spawn([0xffffff, 0xff1f3d, 0xffd21f][i], D.V(p.x + x * R, p.y + 1 + y * R, p.z_ + z * R), D.V(x * v + p.mx, y * v, z * v + p.mz), .28, .26, { basic: true }); }
+    parts: [star, ball, jet, ...rings.map(r => r.m)],
+    charge(k) {   // k: 0–1. Traga luz de alrededor
+      load = k;
     },
     fire(ring, dir, s, p) {
       load = 0; f = { ring, dir, s0: s, s, t0: t, n: 0, next: GAP }; star.position.set(p.x, p.y + 1, p.z_); star.visible = jet.visible = true; ringAt(s, 15); ringAt(s, 8);
-      for (let i = 0; i < 70; i++) { const a = rnd(0, TAU), b = rnd(-.5, 1.3), v = rnd(14, 38); D.spawn([0xffffff, 0xff1f3d, 0xffd21f, 0x15151c][i % 4], D.V(p.x, p.y + 1, p.z_), D.V(Math.cos(a) * Math.cos(b) * v, Math.sin(b) * v, Math.sin(a) * Math.cos(b) * v), rnd(.5, 1.1), rnd(.25, .65), { g: 14, basic: true }); }
       el.hidden = false; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); elT = t + 1.1;
     },
     move(now, s, x, y, z) {   // s: por dónde va él en la barra · x, y, z: su coche ya dibujado

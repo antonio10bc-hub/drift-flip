@@ -206,7 +206,7 @@ export function createCourseFx(D) {
     mk.draw(r.def.id + color + m, (x, w, h) => { D.drawEmblem(x, r.def.id, w / 2, 84, 62, color); sign(x, w, h, r.def.name + (m ? ' ' + m + ' M' : ''), '#111', '#fff'); });
   }
   const grow = dt => { if (!cur) return; clock += dt; up = Math.min(1, up + dt * .7); U.uUp.value = 1 - (1 - up) ** 3 + .002; U.uT.value = clock; };   // el muro sube también mientras se presenta el duelo
-  const api = { grow, fence, open, close, step, boss, inside, parts, hit, tick, bad: false, aim: null, get on() { return !!cur; }, get cells() { return cells; }, show(on) { G.visible = on; } };
+  const api = { mark: mk.s, grow, fence, open, close, step, boss, inside, parts, hit, tick, bad: false, aim: null, get on() { return !!cur; }, get cells() { return cells; }, show(on) { G.visible = on; } };
   return api;
 }
 

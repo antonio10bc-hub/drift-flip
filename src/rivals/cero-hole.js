@@ -1,9 +1,9 @@
 // Drift Flip · EL AGUJERO NEGRO DE CERO (DISENO.md §20.8): va dentro del cero, dobla la luz de verdad y se traga a los jefes vencidos.
-// En las películas abre otro universo: cambian la calle y el cielo unos segundos. En marcha, nunca: taparía la barra.
+// En las películas abre otro universo: cambian la calle y el cielo unos segundos. En marcha lo hace src/rivals/universe.js, que deja ver la barra.
 import * as THREE from 'three';
 export const HOLE = [0, 4.75, -1.4], RS = .5, NU = 5, LOW = matchMedia('(pointer: coarse)').matches;   // sitio en el coche · radio del horizonte (m) · universos · móvil: la mitad de pasos
 // un cielo por universo: 0 negativo · 1 carmesí · 2 violeta · 3 verde · 4 oro
-const SKY = `float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+export const SKY = `float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
   vec3 pA(float i){ return i < .5 ? vec3(.9, .91, .95) : i < 1.5 ? vec3(.2, .0, .05) : i < 2.5 ? vec3(.1, .02, .28) : i < 3.5 ? vec3(.0, .13, .1) : vec3(.2, .1, .0); }
   vec3 pB(float i){ return i < .5 ? vec3(.05, .05, .09) : i < 1.5 ? vec3(1., .16, .28) : i < 2.5 ? vec3(.3, .85, 1.) : i < 3.5 ? vec3(.3, 1., .62) : vec3(1., .74, .2); }
   vec3 sky(vec3 d, float i, float t){ float n = .5 + .5 * sin(d.x * 5. + 2. * sin(d.y * 6. + t * .4) + d.z * 4.), b = smoothstep(.55, 1., n); vec3 q = floor(d * 26.), f = fract(d * 26.) - .5; float s = step(.93, h3(q)) * step(length(f), .16 + .12 * h3(q + 3.));
