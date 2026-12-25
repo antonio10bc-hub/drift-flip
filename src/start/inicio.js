@@ -78,12 +78,12 @@ const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 18, 1, true).translate(0, .5
 export function createInicio(H) {
   const { scene, camera, part, ground, K, pressed, sfx } = H;
   const root = new THREE.Group(); scene.add(root);
-  let phase = 'hola', wait = .9, clock = 0, drop = true, fit = false, lock = false, film = null, over = false;   // over: ya está en la ciudad y con el mando de vuelta
+  let phase = 'hola', wait = .9, clock = 0, drop = true, fit = false, lock = false, film = null, over = false;   // over: ya está en la ciudad; el mando vuelve (lock) al irse el cartel de despedida
   const S = () => H.S(), held = new Set();
 
   // ---- entrada: solo pasan las teclas de conducir; bloqueado, ninguna (se apunta cuáles se mantienen para devolverlas) ----
   const onKey = e => {
-    if (over) return;
+    if (over && !lock) return;
     const dn = e.type === 'keydown';
     if (dn && e.code === 'Escape') { skip(); e.stopImmediatePropagation(); return; }
     if (dn) held.add(e.code); else held.delete(e.code);
@@ -250,11 +250,13 @@ export function createInicio(H) {
   }
   const _m0 = new THREE.Vector3();
   function finish() {
-    film = null; H.near(.3); camera.updateProjectionMatrix(); lock = false; over = true; phase = 'fin'; CU.uGon.value = 0;
-    removeEventListener('blur', onBlur);
-    for (const c of held) if (PASS.test(c)) K[c] = true;   // lo que ya llevas pulsado vale
+    film = null; H.near(.3); camera.updateProjectionMatrix(); over = true; phase = 'fin'; CU.uGon.value = 0;
     document.body.classList.remove('ini', 'inic'); sfx('bank', 2500, true); sign('¡BUENA SUERTE!', 'go', 1.9); H.end();
     scene.remove(root); for (const k of keys) { k.tex.dispose(); k.m.dispose(); k.cm.dispose(); }
+  }
+  function release() {   // el cartel ya se ha ido: el coche es tuyo
+    lock = false; removeEventListener('blur', onBlur);
+    for (const c of held) if (PASS.test(c)) K[c] = true;   // lo que ya llevas pulsado vale
   }
   function skip() { if (film) { film.t = Math.max(film.t, UP); drop = false; fit = true; } else if (!lock) begin(); }   // ESC: a la ciudad; durante la animación, a su final
 
@@ -265,7 +267,7 @@ export function createInicio(H) {
   }
 
   return {
-    get film() { return !!film; }, get lock() { return lock; }, get over() { return over && el.hidden; }, get phase() { return phase; }, props, keys, skip, key: onKey,
+    get film() { return !!film; }, get lock() { return lock; }, get over() { return over && !lock; }, get phase() { return phase; }, props, keys, skip, key: onKey,
     whole: on => { CU.uGon.value = !on && film ? 1 : 0; },   // la ciudad entera un momento, para la foto del mapa
     origin: { x: O.x, z: O.z, yaw: 0 },
     pre() {   // antes de cada paso de física
@@ -306,7 +308,7 @@ export function createInicio(H) {
     },
     draw(dt) {   // cada fotograma, con el coche y la cámara ya puestos
       clock += dt; if (elT > 0 && (elT -= dt) <= 0) signOff();
-      if (over) return;
+      if (over) { if (lock && el.hidden) release(); return; }
       if (film) { cine(dt); return; }
       if (phase !== 'hola') H.prep(dt);
       drawKeys(dt); drawProps(dt);

@@ -591,7 +591,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 6. **Vale cualquier forma de usarlas:** a una pared se la salta, se sube, se corre por ella o se rompe.
 7. **La ciudad se genera desde el coche hacia fuera** ([src/render/gen-fx.js](src/render/gen-fx.js)): el borde de la onda va siempre dentro del plano mientras la cámara sube, y no hay tirones (todo se prepara con el cartel puesto). Con la altura, el plano cercano de la cámara se aleja (de 0,3 a 12 m): si no, desde arriba los suelos parpadean.
    La foto aérea del mapa se hace una sola vez, así que nunca con la ciudad a medio generar: la usan el minimapa, el MAPA y el RETO.
-8. **En el yermo solo valen las teclas de conducir**, el sonido y el claxon. ESC salta a la ciudad.
+8. **En el yermo solo valen las teclas de conducir**, el sonido y el claxon. ESC salta a la ciudad. Al llegar, el coche no responde hasta que se va el cartel de «¡BUENA SUERTE!»; lo que se mantenga pulsado entonces ya vale.
 9. **Tiene su música:** YERMO, tranquila, mientras se aprende, y GÉNESIS en la animación, con el golpe justo al llegar al coche; suena entera antes de dar paso a la de la ciudad. Las compone `scripts/compone-intro.mjs`: si cambia lo que dura la animación (`UP` y `DOWN`), cambia ahí `DROP` y en `src/audio/audio-music.js` `GENESIS_T`.
 10. **Para probarla:** `?primera` la fuerza y `?primera=0` la salta. AJUSTES → DEBUG · BORRAR PROGRESO empieza de cero de verdad: pide un segundo toque y conserva los ajustes y las fotos. Un guardado nuevo que sea un gusto y no progreso se añade a `KEEP` en [src/share/backup.js](src/share/backup.js).
 
