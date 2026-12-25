@@ -184,7 +184,7 @@ export function createPark(ctx) {
       ramp(0, -14, 0, 6, 7, 1.5);
       rail([[-7, -20, 1], [-5, 0, 1], [-8, 22, 1]]);
       rail([[7, -20, 1.3], [8, 22, 1.3]]);
-      for (let i = 0; i < 6; i++) cone(i % 2 ? 2.5 : -2.5, 4 + i * 4);
+      for (let i = 0; i < 6; i++) cone(i % 2 ? 4.6 : -4.6, 4 + i * 4);   // un pasillo, no un eslalon: tras la primera partida se aparece justo aquí y el coche tiene que caber de sobra
       // hubbas coloridos exteriores + franjas de pista + bancos y jardineras fuera de la línea
       skateHubba(-14.8, 0, 2.6, .85, 14, COL.teal, true);
       skateHubba(14.8, 0, 2.6, .85, 14, COL.coral, true);

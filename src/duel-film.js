@@ -70,7 +70,7 @@ export function createDuelFilm(H) {
   const b = new THREE.Vector3(), l = new THREE.Vector3(), o = new THREE.Vector3(), c = new THREE.Vector3();
   function step(dt) {   // cada fotograma, con la cámara del juego ya puesta detrás del coche: se parte de ella y se vuelve a ella
     if (!f) return; const t0 = f.t; f.t += dt; if (f.t < 0) return;
-    if (!f.put) { f.put = true; f.from = { p: camera.position.clone(), l: camera.getWorldDirection(new THREE.Vector3()) }; H.grid(f.h); el.hidden = false; void el.offsetWidth; el.className = f.full ? 'in full' : 'in'; document.body.classList.add('dinc'); if (f.full) { G.visible = true; sfx('sky'); } H.duck(.45, f.end); return; }
+    if (!f.put) { f.put = true; f.from = { p: camera.position.clone(), l: camera.getWorldDirection(new THREE.Vector3()) }; H.grid(f); el.hidden = false; void el.offsetWidth; el.className = f.full ? 'in full' : 'in'; document.body.classList.add('dinc'); if (f.full) { G.visible = true; sfx('sky'); } H.duck(.45, f.end); return; }
     for (const k in H.pressed) H.pressed[k] = false; H.holo(dt);
     const S = H.S(), t = f.t, asp = camera.aspect; b.copy(camera.position); camera.getWorldDirection(l);
     if (t < .5) { const k = ease(t / .5); b.lerpVectors(f.from.p, b.clone(), k); l.lerpVectors(f.from.l, l.clone(), k).normalize(); }

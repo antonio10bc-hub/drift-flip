@@ -133,7 +133,19 @@ export function createRivals(D) {
     D.healRails(); D.slow((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2); D.sfx('crash', .8); D.sfx('claxon', r.def.cfg.claxon);
     for (let i = 0; i < 34; i++) D.spawn([0xffffff, 0xffe070, r.def.smoke][i % 3], D.V((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2), D.V(rnd(-10, 10), rnd(2, 11), rnd(-10, 10)), .6, rnd(.12, .24), { g: 25, basic: true });
     const say = from === 'revancha' ? r.def.say[3] : !from && r.def.hit || r.def.say[0], len = duel.ss.at(-1) - r.s; card(r, say, 'in'); hud(true, r);
-    D.film?.({ T, ss, s0: r.s, h: r.h, color: D.color(r.z), id: r.def.id, name: r.def.name, say, top: beaten(r.z) ? 'REVANCHA' : 'DUELO', full: !seen[r.z], info: ['CIRCUITO: ' + D.name(r.z), steps + ' PIEZAS', Math.round(len / 10) * 10 + ' M', 'GANA EL PRIMERO EN LLEGAR'] }); seen[r.z] = 1; return true;
+    D.film?.({ T, ss, s0: r.s, h: r.h, color: D.color(r.z), id: r.def.id, name: r.def.name, say, top: beaten(r.z) ? 'REVANCHA' : 'DUELO', full: !seen[r.z], grid: () => line(r), info: ['CIRCUITO: ' + D.name(r.z), steps + ' PIEZAS', Math.round(len / 10) * 10 + ' M', 'GANA EL PRIMERO EN LLEGAR'] }); seen[r.z] = 1; return true;
+  }
+  // la salida: tú en el recorrido y él BACK metros por detrás y a un lado, por mucho que el choque os haya dejado al revés. Devuelve dónde vas tú, o null si por ahí no hay suelo llano
+  const BACK = 4.5, SIDE = 2.2;
+  function line(r) {
+    const d = duel, T = r.T; if (d?.r !== r) return null; let s0 = null;
+    for (const k of [0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12, 14, -14]) { const s = d.s0 + k, w = wrap(T, s); if ((T.closed || s >= BACK && s < T.L) && s < d.ss[0] - 8 && T.flat(idx(T, w))) { s0 = s; break; } }
+    if (s0 === null) return null;
+    const free = () => Math.abs(D.groundH(r.x, r.z_, r.y + .5) - r.y) < .3 && !D.boxes.some(b => !b.off && !b.floor && Math.abs(r.x - b.x) < b.hw + 1.300 && Math.abs(r.z_ - b.z) < b.hd + 1.300 && r.y + .5 < b.h && r.y + 1.200 > (b.y0 || 0));
+    Object.assign(r, { s: s0, off: 0, offV: 0, tr: null, pitch: 0, roll: 0 }); place(r); const me = { x: r.x, y: r.y + .3, z: r.z_, yaw: r.h }, dx = r.dx, dz = r.dz;
+    r.s = s0 - BACK; for (const o of [SIDE, -SIDE, 0]) { r.off = o; place(r); if (o && free()) break; }
+    const m = r.off ? -Math.sign(r.off) : 0; me.x += dz * m; me.z -= dx * m;   // tú, un metro hacia el otro lado: caben los dos
+    r.yaw = r.h; r.prev = null; d.s0 = d.me = s0; d.h = me.yaw; d.side = Math.sign(r.off); return me;
   }
   function end(how, out) {   // how: gana, pierde o null (anulado); out: por cruzar el muro
     const { r, t: sec } = duel; duel = null; last = how || 'anulado'; hud(false); FX.close(); D.guide(null); r.mode = 'ronda'; r.cd = 5; r.s = wrap(r.T, r.s); lastDuel = clock; r.offV = 0;
@@ -163,6 +175,7 @@ export function createRivals(D) {
     const lim = place(r), burst = r.def.burst && d.t % 7 < 1.600 && d.t > 3; r.boost = burst ? .2 : Math.max(0, r.boost - dt);
     const want = Math.min(lim, (r.def.v + (burst ? 6 : 0)) * (1 + clamp(-gap / 160, -.32, .28))) * (d.t < 1.200 ? .6 : 1);
     r.ex = clamp((r.ex || 0) + (r.v - want) * dt, 0, 40); pace(r, want - Math.min(8, r.ex * .8), dt, r.T.run); r.s += r.v * dt;   // lo que un salto le hace correr de más lo devuelve en llano: el duelo cuesta lo mismo
+    if (d.side && d.t < 4 && !r.st) r.offV += d.side * 20 * dt;   // al arrancar sigue por su lado: si te pasa, no es por encima
     if (r.def.push && !r.st && Math.hypot(S.x - r.x, S.z - r.z_) < 9) { const la = (S.x - r.x) * r.dz - (S.z - r.z_) * r.dx; r.offV += Math.sign(la) * 9 * dt; }   // se te echa encima
     const tot = d.ss.at(-1) - d.s0; D.guide(d, FX.aim, d.gates[d.g]); hudSet((d.me - d.s0) / tot, (r.s - d.s0) / tot, d.me - r.s);
   }

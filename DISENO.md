@@ -63,6 +63,7 @@ La idea de fondo: **el coche es un skate y la ciudad es un skatepark.** Cada cos
    - **entre zona y zona la calle queda libre** (`clear` en `CIRCUITS`), salvo la barra que une las dos primeras. En su pasillo (`ROUTE`, 7,5 m a cada lado) no hay árboles, bancos ni farolas: el templete está fuera;
    - **el salto perdona:** el hueco es de 7 m. Por el centro lo salva la barra a cualquier velocidad; por el borde, desde unos 60 km/h. Si se cambia, sigue pasándose despacio;
    - **la casa se rompe entera a cualquier velocidad**, también cuando la cruza el rival (¡CASA ROTA!, +500), y está en pie al empezar cada duelo o reto;
+   - **la T de DRIFT FLIP está en la segunda zona**, sobre la barra que gira al bajar de las terrazas: es la primera letra que se encuentra jugando;
    - el tubo, el arco del estegosaurio y las barras clásicas son zonas sueltas (`loose`): se usan, pero no son del recorrido. Estas seis piezas van a medida (`exact`: ni se escalan ni se desplazan al azar).
 
 ## 4. Flujo: todo alineado
@@ -519,7 +520,7 @@ Lo que cuesta no es lo grande que es el mapa, sino lo que se dibuja en cada foto
    **Encontrarle es fácil:** en su zona, su emblema y los metros que faltan se ven a través de los edificios, y en el minimapa se queda en el borde. Ir a una zona desde el mapa te deja en su pórtico, o a unos pasos si no cabe, con él parado a la vista.
 3. **Corren por recorridos grabados** con la física real ([src/rival-routes.js](src/rival-routes.js)). Si cambias piezas o calles de una zona, vuelve a grabar con `npm run build && node scripts/graba-rutas.mjs parque` (el nombre de la zona; sin él, todas). Un rival nunca atraviesa una pared ni espera subido a una barra.
 4. **Siempre hay carrera:** aprietan si van por detrás y aflojan si se escapan. Conduciendo despacio se pierde; con una línea limpia se gana.
-5. **En un duelo las barras no se rompen.**
+5. **En un duelo las barras no se rompen**, y el rival **sale siempre un poco por detrás y a un lado** (`line`), nunca delante tapándote el camino.
 6. **Un territorio ganado no se pierde.** Cada cierto rato su rival vuelve a por la revancha, y perderla no quita nada.
 7. **Al primero hay que chocarle, y te lo pide él:** hasta tu primer duelo, el jefe del barrio te espera haciendo trompos, con un bocadillo («¡CHOCA CONMIGO!») y el claxon, sin flecha: esa solo sale con el duelo en marcha (§24.3). Al acabar la primera partida apareces a unos 30 m de CHISPA (`FIRST_BACK` en `game.js`), con él de frente y sitio para coger carrerilla. Si pasas de él y te alejas, a los 45 s sigue tu rastro y te golpea.
 8. **CERO** solo aparece con los 12 vencidos, en la barra infinita. No se le gana aguantando: se le alcanza con los acelerones de los trucos.
