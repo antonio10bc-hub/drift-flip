@@ -339,7 +339,7 @@ const { AUTO, ATS } = createAutotest({ RACE, WORLD_CIRCUITS, K, getS: () => S, g
 const RCAM = createRaceCam({ RACE, camera, sky, post, car, getS: () => S, groundH, camVis, camClose, camRail, camMovers, segHit });   // cámara de cine tras la meta
 const MSHOW = createMedalShow({ snapObj, part, sfx: (...a) => AU.sfx(...a) });   // la medalla a lo grande: en la meta y al volver al globo
 const GHOST = createRaceGhost({ scene, part, camera, tilt, cfg: () => CAR.cfg, rk, LATE });   // tu mejor carrera, como fantasma
-const { RHUD, drawRaceMini } = createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S, sfx: (...a) => AU.sfx(...a), LATE });
+const { RHUD, drawRaceMini } = createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S, sfx: (...a) => AU.sfx(...a), shot: () => snapCar(CAR.cfg, { clear: true }), LATE });
 const { ALBUM, ownOf, MENU } = createMainMenu({ mapEl, setEl, CAR, snapCar, spinCar, garageEl, isRP, AU, STATS, mine, ZCOL, ZNAME, pieceAt, areaOf, ZREC, fmtT, MMA, ZKEY, goReto, SHARE, goZone, MEDAL, LATE });
 // ---------- bucle ----------
 $('qk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: b.dataset.key, key: b.dataset.key.slice(3).toLowerCase() })); });   // accesos rápidos: hacen lo mismo que su tecla

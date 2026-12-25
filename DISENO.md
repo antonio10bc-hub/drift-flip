@@ -625,10 +625,11 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 3. **Los enlaces viejos siguen valiendo:** en `COURSES` (§21) y en las piezas del taller solo se añade al final. Si cambia el formato, sube `VER` y se siguen leyendo los anteriores.
 4. **De enlace a carrera en un toque:** la invitación sale sobre el menú de inicio y ACEPTAR ya te pone corriendo. LUEGO no la pierde: queda en la sección RETO.
 5. **Solo se manda lo que has ganado:** tu vuelta si supera al fantasma del día, o la de tu amigo si le has batido. Si el reto de un amigo cae en el recorrido de hoy, también cuenta para la racha.
-6. **En el móvil, la hoja de compartir; en el ordenador, al portapapeles.** El enlace se prepara antes del toque, porque el navegador solo deja copiar en ese momento.
-7. **Un coche recibido nunca hace perder el tuyo:** si el que llevabas no estaba guardado, se guarda antes.
-8. **La copia lo lleva todo, fotos incluidas.** Cargarla sustituye la partida (lo avisa y pide confirmar) y solo añade fotos, no borra. Todo dato nuevo se guarda con una clave `driftflip.…` y así entra solo en la copia.
-9. **La tarjeta de los enlaces** (`public/icons/compartir-mortal.jpg`, 1200 × 630) lleva el logo cromado, el rojo de la pantalla de carga y el coche del icono. Lo importante va en el cuadrado central, porque muchas apps recortan ahí. Si cambian el logo o el icono, se rehace **con otro nombre**: las apps guardan la imagen por su dirección.
+6. **El resultado de un circuito se comparte como imagen** ([src/share/race-card.js](src/share/race-card.js)): el botón pequeño de la meta manda una tarjeta con tu coche, el puesto, el circuito, el tiempo y la medalla. Se prepara sola cuando la tarjeta de resultado ya está puesta. Si no se puede copiar, se descarga.
+7. **En el móvil, la hoja de compartir; en el ordenador, al portapapeles.** El enlace se prepara antes del toque, porque el navegador solo deja copiar en ese momento.
+8. **Un coche recibido nunca hace perder el tuyo:** si el que llevabas no estaba guardado, se guarda antes.
+9. **La copia lo lleva todo, fotos incluidas.** Cargarla sustituye la partida (lo avisa y pide confirmar) y solo añade fotos, no borra. Todo dato nuevo se guarda con una clave `driftflip.…` y así entra solo en la copia.
+10. **La tarjeta de los enlaces** (`public/icons/compartir-mortal.jpg`, 1200 × 630) lleva el logo cromado, el rojo de la pantalla de carga y el coche del icono. Lo importante va en el cuadrado central, porque muchas apps recortan ahí. Si cambian el logo o el icono, se rehace **con otro nombre**: las apps guardan la imagen por su dirección.
 
 ## 23. El mando ([src/input/pad.js](src/input/pad.js))
 

@@ -716,13 +716,19 @@ body.fin .hud:not(#rend, #garage, #mycars), body.fin :is(#tc, #joy, #tlines, #tf
 #rend .nx span { font-size: 13px; } #rend .nx small { color: var(--grey); }
 #rend .nx:empty { display: none; }
 /* dónde se fue el tiempo: una barra por sector, hacia arriba lo ganado y hacia abajo lo perdido */
-#rend .sc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; height: 40px; margin-top: 10px; background: linear-gradient(var(--ink), var(--ink)) 0 50% / 100% 2px no-repeat; }
+#rend .sr { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+#rend .sc { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; height: 40px; background: linear-gradient(var(--ink), var(--ink)) 0 50% / 100% 2px no-repeat; }
 #rend .sc i { height: calc(var(--k) * 19px); border: 2px solid var(--ink); box-sizing: border-box; min-height: 5px; align-self: end; transform-origin: 50% 100%; margin-bottom: 20px; background: #3fb950; animation: finSec .4s calc(3.1s + var(--w, 0s)) cubic-bezier(.2, 1.4, .4, 1) both; }
 #rend .sc .lo { align-self: start; transform-origin: 50% 0; margin: 20px 0 0; background: var(--red); }
 #rend.hold .sc i { animation-play-state: paused; }
 @keyframes finSec { from { transform: scaleY(0); } }
 #rend .bl { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--grey); padding: 9px 0 13px; }
 #rend .bl b { font-weight: 400; font-size: 15px; color: var(--ink); margin-right: auto; }
+#rend .sh { display: flex; align-items: center; gap: 5px; font: 400 10px/1 var(--font); padding: 3px; background: #fff; color: var(--ink); border: 3px solid var(--ink); box-shadow: 2px 2px 0 var(--red); cursor: pointer; pointer-events: auto; }
+#rend .sh .ic { width: 26px; height: 26px; margin: 0; animation: none; }
+#rend .sh span { padding-right: 4px; }
+#rend .sh:is(:hover, :focus-visible) { outline: 3px solid var(--rail); }
+html.mob #rend .sh .ic { width: 32px; height: 32px; }
 #rend .bt { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 #rend .bt button { font: 400 11px/1 var(--font); background: var(--ink); color: #fff; border: 0; padding: 11px 4px; cursor: pointer; pointer-events: auto; white-space: nowrap; }
 #rend .bt button:first-child { grid-column: 1 / -1; background: var(--red); font-size: 15px; padding: 13px 6px; }

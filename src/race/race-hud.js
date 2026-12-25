@@ -6,7 +6,9 @@ import { TAU, clamp } from '../core/math.js';
 import { N_RIVALS, medalTimes } from './racers.js';
 import { medalPace } from './medal-pace.js';
 import { sectorGaps } from './sectors.js';
-export function createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, racePlace, raceProg, MMS, mmX, RHW, rails, getS, sfx, LATE }) {
+import { makeRaceCard, sendImage } from '../share/race-card.js';
+import { CLASES } from '../car/classes.js';
+export function createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, racePlace, raceProg, MMS, mmX, RHW, rails, getS, sfx, shot, LATE }) {
   const box = $('race'), cd = $('rcd'), lb = $('rlb'), end = $('rend'), fl = $('rfl');
   box.innerHTML = '<div class="rp"><b id="rPos">1</b><span><i id="rSuf">º</i><small>DE ' + (N_RIVALS + 1) + '</small><small class="ga" id="rGap" hidden></small></span></div><div class="rm"><div class="rl">VUELTA <b id="rLap">1</b><small>/' + LAPS + '</small></div><div class="rt" id="rTime">0:00.0</div><div class="rx" id="rLast"></div></div><div class="rg" id="rGoal"><i></i><b></b></div>';
   cd.innerHTML = '<div class="lights"><i></i><i></i><i></i></div><b id="rcdN"></b><div class="lb"><s></s><u></u></div><small id="rcdH"></small>';
@@ -18,6 +20,13 @@ export function createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, racePla
   let place = 0, tLb = 0, cdT = 0, spT = 0, fnT = 0, lastWr = '', board = [], eTot = null, endT0 = 0, med = 0, MT = null, pace = 0, paceT = 0, goalK = '', hdT = 0, tpT = 0, cd0 = 3.6, plT = 0, said = 0;   // cd0: con cuánto empieza el semáforo · said: el puesto que ya ha sonado · med: medalla que falta por enseñar · pace: a la que vas
   const kick = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
+  // compartir el resultado: la imagen se prepara cuando la tarjeta ya está puesta, porque el navegador solo deja compartir justo al tocar
+  let card = null;
+  const mkCard = () => card ||= (d => makeRaceCard({ name: RACE.def.name, mode: RACE.cls ? 'COPA ' + CLASES[RACE.cls].label : 'GRAN PREMIO', place: d.place, time: fmtT(d.total), medal: d.medal, medalName: MEDAL[d.medal], color: MEDAL_C[d.medal], car: shot() }))(RACE.done).catch(() => card = null);
+  end.addEventListener('click', async e => {
+    const b = e.target.closest('.sh'); if (!b || !RACE.done) return; b.blur(); const f = await mkCard(); if (!f) return;
+    const r = await sendImage(f); if (r === 'no' || !b.isConnected) return; sfx('ui', 'save'); b.classList.add('ok'); b.innerHTML = icon('check') + (r === 'copied' ? '<span>COPIADA</span>' : ''); setTimeout(() => { b.classList.remove('ok'); b.innerHTML = icon('share'); }, 2200);
+  });
   end.addEventListener('click', e => { const b = e.target.closest('[data-key]'); if (!b) return; b.blur(); for (const n of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(n, { code: b.dataset.key, key: b.dataset.key })); });   // los botones de la meta hacen lo mismo que su tecla
 
   const RHUD = {
@@ -77,7 +86,7 @@ export function createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, racePla
     // meta: rótulo a toda pantalla y, después, la clasificación a la izquierda y tu resultado a la derecha; en medio sigue la carrera
     end(d) {
       const win = d.place === 1, pod = d.place <= 3, next = d.medal === 1 ? null : d.medal ? d.medal - 1 : 3, miss = next ? sec(Math.max(.1, d.total - d.mt[next - 1])) : '', nxt = next ? null : LATE.nextCircuit();
-      const gaps = sectorGaps(RACE.secs, next || 1, RACE), big = Math.max(.6, ...gaps.map(Math.abs));   // dónde está ese tiempo: arriba y verde, ganado; abajo y rojo, perdido
+      card = null; const gaps = sectorGaps(RACE.secs, next || 1, RACE), big = Math.max(.6, ...gaps.map(Math.abs));   // dónde está ese tiempo: arriba y verde, ganado; abajo y rojo, perdido
       board = [{ me: true, name: 'TÚ', col: '#ff1f3d', fin: () => d.total, p: () => 0 }, ...RACE.riv.list.map(r => ({ name: r.name, col: r.def.col, fin: () => r.fin, p: () => RACE.riv.prog(r) }))];
       end.innerHTML = '<i class="bar t"></i><i class="bar b"></i>'
         + `<div class="ttl"><i></i><small>${win ? '優勝' : pod ? '表彰台' : 'ゴール'}</small><b>${win ? '¡VICTORIA!' : pod ? '¡PODIO!' : 'META'}</b></div>`
@@ -85,7 +94,7 @@ export function createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, racePla
         + `<div class="res${win ? ' w' : ''}"><div class="pos"><b>${d.place}<i>º</i></b><span><small>${RACE.def.name}</small><em>${fmtT(0)}</em>${d.rec ? '<u>¡RÉCORD!</u>' : ''}</span></div>`
         + `<div class="mds">${[3, 2, 1].map(m => `<div class="${d.medal && d.medal <= m ? 'on' : ''}${m === d.medal ? ' top' : ''}" style="--mc:${MEDAL_C[m]}">${d.medal && d.medal <= m ? icon('medal-' + m) : '<i></i>'}<b>${MEDAL[m]}</b><small>${fmtT(d.mt[m - 1])}</small></div>`).join('')}</div>`
         + `<p class="nx">${d.newMedal ? '<u>¡MEDALLA NUEVA!</u>' : ''}${!d.medal ? `<span>${pod ? d.place + 'º, PERO A ' + miss + ' S DEL BRONCE' : miss + ' S PARA EL BRONCE'}</span>` : ''}</p>`
-        + `<p class="sc" aria-hidden="true">${gaps.map(g => `<i class="${g > 0 ? 'lo' : 'up'}" style="--k:${Math.max(.12, Math.abs(g) / big).toFixed(2)}"></i>`).join('')}</p>`
+        + `<div class="sr"><p class="sc" aria-hidden="true">${gaps.map(g => `<i class="${g > 0 ? 'lo' : 'up'}" style="--k:${Math.max(.12, Math.abs(g) / big).toFixed(2)}"></i>`).join('')}</p><button class="sh" aria-label="COMPARTIR">${icon('share')}</button></div>`
         + `<p class="bl"><span>MEJOR VUELTA</span><b>${fmtT(RACE.best)}</b>${d.lapRec ? '<u>¡RÉCORD!</u>' : ''}</p>`
         + '<div class="bt">' + (next ? `<button data-key="KeyP"><b>P</b>A POR ${['', 'EL ORO', 'LA PLATA', 'EL BRONCE'][next]}<small>${'TE FALTAN ' + miss + ' S'}</small></button>` : `<button data-key="Enter"><b>↵</b>SIGUIENTE CIRCUITO<small>${nxt.name}</small></button><button data-key="KeyP"><b>P</b>REPETIR</button>`)
         + '<button data-key="KeyL"><b>L</b>REPETICIÓN</button><button data-key="KeyZ"><b>Z</b>MUNDO</button></div></div>';
@@ -113,6 +122,7 @@ export function createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, racePla
           MSHOW.show({ medal: m, quick: !RACE.done.newMedal, sub: RACE.done.newMedal ? '¡MEDALLA NUEVA!' : RACE.def.name, host: end, to: seat, onFly: cards, onLand: land, onEnd: () => { cards(); end.classList.remove('wait'); } });
         }
         if (eTot && !end.classList.contains('hold')) { const k = Math.min(1, Math.max(0, (performance.now() - endT0) / 1000 - 2.3) / .9); setTxt(eTot, fmtT(RACE.done.total * (1 - (1 - k) ** 3))); if (k === 1) eTot = null; }   // el tiempo sube hasta el tuyo
+        if (!card && !LATE.AUTO.on && performance.now() - endT0 > 4500 && !end.classList.contains('wait')) mkCard();
         tLb -= dt; if (tLb <= 0) { tLb = .25; this.standings(); }
         return;
       }
