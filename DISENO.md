@@ -689,7 +689,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 5. **Cuánto se usa cada sección:** `section_used`, con sus segundos, al salir de ella. Lo decide `usage()` en [src/game/usage.js](src/game/usage.js): una sección o pantalla nueva se añade allí. Un minuto sin tocar nada deja de contar.
 6. **Lo que se hace:** `race_started/ended/left`, `duel_started/ended`, `challenge_started/ended`, `zone_circuit_done`, `district_discovered`, `letter_found`, `map_travel`, `garage_call`, `garage_opened` (la primera vez), `menu_call`, `menu_opened` (con la llamada puesta), `globe_opened` (la primera vez), `car_changed`, `photo_taken`, `video_recorded`, `link_shared`, `invite_opened/accepted`, `settings_changed`, `onboarding_skipped`.
 7. **Cómo va:** `session_summary` (acumulado al esconder la pestaña: vale el último de cada sesión, con fps y calidad) y `js_error`, cinco por visita como mucho.
-8. **Las pruebas no cuentan:** solo se envía desde la web publicada. En localhost los eventos quedan en `window.__medir`.
+8. **Las pruebas no cuentan:** solo se envía desde la web publicada, en sus dos dominios (`driftflip.fun` y `drift-flip.vercel.app`): uno nuevo se añade a `HOSTS`. En localhost los eventos quedan en `window.__medir`.
 
 ## 28. Sonido e instrumentos ([src/audio/places.js](src/audio/places.js), [src/audio/kit.js](src/audio/kit.js))
 

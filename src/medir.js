@@ -3,12 +3,12 @@
 // un identificador al azar por navegador; ni nombre del piloto, ni lo que trae un enlace. Solo en la web publicada, y nunca con Global Privacy Control.
 // ?medir=0 deja de contar este navegador (para el dueño del juego); ?medir=1 lo vuelve a contar. En localhost no se envía nada: queda en window.__medir.
 // Los hitos (once) son una sola vez por navegador y van además a Vercel Analytics → Pages como /juego/<hito>, como siempre.
-const HOST = 'drift-flip.vercel.app', KEY = 'driftflip.hitos', API = 'https://eu.i.posthog.com/batch/', TOKEN = 'phc_xnbbVrZbqhjzk6GfeLxopJHkhtxFFXAxM96symjc2snN';   // clave pública de escritura: no da acceso a leer nada
+const HOSTS = ['driftflip.fun', 'drift-flip.vercel.app'], KEY = 'driftflip.hitos', API = 'https://eu.i.posthog.com/batch/', TOKEN = 'phc_xnbbVrZbqhjzk6GfeLxopJHkhtxFFXAxM96symjc2snN';   // clave pública de escritura: no da acceso a leer nada
 const q = new URLSearchParams(location.search), local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, M = read();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(M)); return true; } catch { return false; } };
 if (q.get('medir') === '0') { M.no = 1; save(); } else if (q.get('medir') === '1') { delete M.no; save(); }
-const test = ['autotest', 'debug', 'piezas'].some(k => q.has(k)), on = location.hostname === HOST && !navigator.globalPrivacyControl && !M.no && !test;
+const test = ['autotest', 'debug', 'piezas'].some(k => q.has(k)), on = HOSTS.includes(location.hostname) && !navigator.globalPrivacyControl && !M.no && !test;
 if (local) window.__medir = [];
 
 function uuid7() {   // PostHog solo agrupa en sesiones los identificadores que empiezan por la hora
