@@ -145,6 +145,8 @@ export function makeAudio() {
     const f = F('lowpass', cut * 2.2, .5), s = G(rv); f.connect(uiB); f.connect(s); s.connect(revIn); reap(2.4 + gap * semis.length, f, s);
     semis.forEach((n, i) => note(t + i * (gap || .012), n, v * 3.2 * (1 - i * .05), spot.mel, f, clamp((i - (semis.length - 1) / 2) * .22, -.6, .6)));
   }
+  // lo que se repite sin parar (trucos): una nota del sitio apagada con la mano, sin eco
+  function tic(t, n, v = .13, d = .07) { const g = G(1); g.connect(uiB); g.gain.setValueAtTime(1, t + d * .4); g.gain.setTargetAtTime(0, t + d * .4, d * .4); reap(1.5, g); note(t, n, v, spot.mel, g); }
   const drop = (t, v = .5, rate = 1) => hit(uiB, t, spot.hit, v, rate);   // el golpe grave del sitio
   const CURVES = {}, sat = (k = 2) => { const w = ac.createWaveShaper(); w.curve = CURVES[k] || (CURVES[k] = (() => { const n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(x * k) / Math.tanh(k); } return c; })()); return w; };   // curva calculada una vez por dureza
 
@@ -229,18 +231,19 @@ export function makeAudio() {
     badLand() { const t = now(); this.crash(1); for (let i = 0; i < 9; i++) tone(carIn, t + .05 + Math.random() * .25, { f: rnd(2800, 6500), d: rnd(.05, .15), v: .12 }); nz(carIn, t + .05, { f: 1600, Q: 1, d: .6, v: .35, h: .3 }); },   // chapa + cristales + arrastre
     slam() { const t = now(); thump(carIn, t, 70, 24, .9, 1.4); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 600, d: .8, v: 1.2 }); modal(carIn, t, [[180, .4, .5], [455, .3, .3], [1020, .2, .2]], .5); const s = G(1); nz(s, t, { buf: PINK, type: 'lowpass', f: 400, d: 1.4, v: .8 }); s.connect(revIn); reap(2.5, s); },   // salida del Taller: caída en picado
     crash(k = .6) { const t = now(); const d = G(1), w = sat(4); chain(d, w, carIn); thump(d, t, 95, 30, .35, .7 * k + .2); nz(d, t, { buf: BROWN, type: 'lowpass', f: 1200, f2: 200, d: .35, v: .9 * k + .2 }); modal(d, t, [[237, .35, .5], [612, .25, .45], [1123, .18, .35], [2310, .12, .2], [3770, .08, .15]], .35 * k + .1); nz(d, t + .01, { f: 3000, Q: .6, d: .2, v: .25 * k }); reap(1.0, d, w); },   // golpe seco: cuerpo + chapa abollada
-    trick(kind) {   // despegue de truco: tirón de suspensión, aire y el disco rayado, distinto según el eje
-      const t = now(), f = { roll: [700, 1900], pitch: [400, 1200], yaw: [900, 2600], cork: [500, 2200] }[kind] || [600, 1800];
-      nz(carIn, t, { buf: PINK, f: f[0], f2: f[1], Q: 1.2, d: .35, v: .35, a: .03 }); thump(carIn, t, 90, 50, .1, .3);
-      hit(carIn, t + .01, { roll: 'ras1', pitch: 'ras3', yaw: 'ras2', cork: 'ras4' }[kind] || 'ras1', .3, rnd(.92, 1.1));
+    trick(kind, big) {   // Q y E suenan cientos de veces: un soplo corto y flojo, algo más agudo o grave según el eje. big: el tirón de CERO, con el disco rayado
+      const t = now();
+      if (!big) return nz(carIn, t, { buf: PINK, f: ({ roll: 900, pitch: 650, yaw: 1200, cork: 750 }[kind] || 900) * rnd(.94, 1.06), Q: 1.2, d: .1, v: .6, a: .012 });
+      nz(carIn, t, { buf: PINK, f: 500, f2: 2200, Q: 1.2, d: .35, v: .35, a: .03 }); thump(carIn, t, 90, 50, .1, .3); hit(carIn, t + .01, 'ras4', .3, rnd(.92, 1.1));
     },
     trickAir() { const t = now(); nz(carIn, t, { buf: PINK, f: 800, f2: 2400, Q: 1.4, d: .3, v: .3, a: .04 }); },
-    trickDone(n) {   // truco completado: el instrumento del sitio sube por la escala con el multiplicador; desde el ×5, con palmada
+    trickDone(n) {   // truco completado: una sola nota del sitio, corta y floja, que sube con el multiplicador. Solo al llegar al ×5 y al ×10 suena el acorde
       const t = now(), k = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24][clamp(n | 0, 0, 10)];
-      nz(carIn, t, { buf: PINK, f: 3000, f2: 700, Q: .8, d: .18, v: .16 }); stab(t, n >= 5 ? [k, k + 7, k + 12] : [k, k + 7], { v: .1, cut: 2200 + n * 400, gap: .055, rv: .3 }); if (n >= 5) hit(uiB, t + .11, spot.acc, .22);
+      if (n === 5 || n === 10) { stab(t, [k, k + 7], { v: .06, cut: 3000, gap: .055, rv: .2 }); return; }
+      tic(t, k);
     },
-    spin(n) { const t = now(); nz(carIn, t, { buf: PINK, f: 2400, f2: 500, Q: 1, d: .35, v: .25 }); this.trickDone(n); },
-    clean() { const t = now(); stab(t, [12, 15, 19], { d: .3, v: .06, cut: 3600, gap: .035 }); hit(uiB, t + .105, spot.acc, .2); },   // limpio: tres notas rápidas
+    spin(n) { nz(carIn, now(), { buf: PINK, f: 1600, f2: 700, Q: 1, d: .14, v: .12 }); this.trickDone(n); },
+    clean() { tic(now(), 12); },   // caída limpia: la octava, igual de corta
     bank(total, rec) {   // cobrar: golpe grave y arpegio que crecen con los puntos; con récord, el disco y toda la calle
       const t = now(), k = clamp(Math.log10(Math.max(total, 10)) / 4, .2, 1), s = G(.5); s.connect(revIn); reap(3.6, s);
       nz(uiB, t, { buf: PINK, f: 400, f2: 5000, Q: .8, d: .22 + k * .2, v: .2, a: .015 }); drop(t + .02, .3 + .4 * k); if (k > .7) hit(uiB, t + .02, spot.acc, .3);

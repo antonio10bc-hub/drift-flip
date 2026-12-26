@@ -692,9 +692,10 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 1. **Cada sitio tiene su instrumento**, y con él suenan trucos, cobros, puestos, semáforo y medallas, siempre en el tono del tema que está sonando. Ciudad: cencerro 808, bajo y disco rayado (phonk de derrape). Aeropuerto: piano eléctrico. Costa: acordeón. Tokio: koto. Sabana: kalimba y djembe. Río: agogó y surdo. Capadocia: laúd y darbuka. Yucatán: marimba. Sídney: guitarra de surf. Alpes: esquila. Muralla: guzheng y taiko.
 2. **Nada de ruido blanco continuo.** Un suelo, un viento o un fondo se hace con golpes sueltos, ritmo o notas, no con siseo. Tierra: piedras contra los bajos y baches. Nieve: crujido. Rodando en recto no suenan más que el asfalto.
 3. **Nada de pitidos sueltos:** un premio toca notas del instrumento del sitio (`stab`, `note`), con su golpe grave (`drop`) y, si es gordo, el grito de la calle.
-4. **Cada jefe tiene su motivo** de tres a seis notas (`JEFES`): suena cuando te reta, cuando va a por ti y al acabar; si le ganas, se le cae la última nota.
-5. **Los duelos y el reto del día tienen música propia** (DUELO y REVANCHA, por turnos), CERO la suya y el aeropuerto también (EMBARQUE). Las compone `scripts/compone-duelos.mjs` con los mismos instrumentos del juego.
-6. **Un circuito nuevo** necesita su línea en `PLACES` (instrumento, golpe, remate y lo que se oye a lo lejos) y su peso de ambiente en `AMB_MAP`.
+4. **Lo que se repite mucho casi no se oye.** Q y E son un soplo de menos de una décima; completar un truco y caer limpio, una sola nota corta y floja, sin eco. El acorde queda para llegar al ×5 y al ×10, y lo gordo para cobrar.
+5. **Cada jefe tiene su motivo** de tres a seis notas (`JEFES`): suena cuando te reta, cuando va a por ti y al acabar; si le ganas, se le cae la última nota.
+6. **Los duelos y el reto del día tienen música propia** (DUELO y REVANCHA, por turnos), CERO la suya y el aeropuerto también (EMBARQUE). Las compone `scripts/compone-duelos.mjs` con los mismos instrumentos del juego.
+7. **Un circuito nuevo** necesita su línea en `PLACES` (instrumento, golpe, remate y lo que se oye a lo lejos) y su peso de ambiente en `AMB_MAP`.
 
 ## Lista de comprobación: pieza nueva
 

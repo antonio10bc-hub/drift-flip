@@ -97,7 +97,7 @@ export function createFinalFilm(H) {
   const TURBO = () => [
     { d: 1.9,
       on() { const g = H.S().grind; C.r = g.r; C.dir = g.dir; C.t = f.t0; C.free = null; C.hide = false; C.up = C.roll = C.spin = C.tilt = 0; ahead(13); C.v = 11; this.v0 = g.spd; f.v0 = g.spd; g.spd = 12; me(0); cero(0); title('CERO', '¿YA ME TIENES?', ''); H.horn(); },
-      go(u, dt) { const k = clamp((u - .4) / .6, 0, 1); if (k > 0 && !this.up) { this.up = true; noTitle(); sfx('trick', 'cork'); } C.tilt = -.5 * ease(k * 1.6); C.v = mix(11, 7, k); shake = Math.max(shake, k * .12); me(dt * mix(1, .5, k)); cero(dt); if (k > 0) f.charge(k, W, C.v); },
+      go(u, dt) { const k = clamp((u - .4) / .6, 0, 1); if (k > 0 && !this.up) { this.up = true; noTitle(); sfx('trick', 'cork', true); } C.tilt = -.5 * ease(k * 1.6); C.v = mix(11, 7, k); shake = Math.max(shake, k * .12); me(dt * mix(1, .5, k)); cero(dt); if (k > 0) f.charge(k, W, C.v); },
       cam(u) { const z = FLAT ? .5 : u; by(W, W.h, mix(9.5, 7, z), mix(5.5, 4, z), mix(2.4, 1.1, z), P); by(W, W.h, -2.5 * (1 - z), 0, mix(-.7, 1.2, z), L); look(P, L, mix(52, 42, z)); } },
     { d: 1.9,   // visto desde delante: estalla casi parado, te pasa al lado y se pierde en su túnel de aros
       on() { C.tilt = -.25; this.at = C.t; f.fire(C.t, W); f.fired = true; white(); shake = 1.1; title('CERO', '¡TURBO!', ''); cero(0); },

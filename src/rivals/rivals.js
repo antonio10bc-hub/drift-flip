@@ -248,7 +248,7 @@ export function createRivals(D) {
       inFilm = false; const g = D.car().grind, n = r.len; if (!g) return; const gap = ((((boss.t - g.t) * q.dir) % n) + n) % n; if (gap < 60 || gap > 300) boss.t = g.t + q.dir * AWAY; Object.assign(q, { load: 0, b: 1.250, over: 0, off: 0, idle: 0, g, gap: AWAY }); q.esc++; boss.prev = null; } });
   }
   function escape(q, p, G, gap, S, dt) {
-    q.b += dt; if (!q.load && q.esc < p.esc && q.b > 3 && q.t > 1 && (G && gap < NEAR || Math.hypot(S.x - boss.x, S.y - boss.y, S.z - boss.z_) < 13)) { if (!seenB) { firstEscape(q, p, S); return false; } q.load = .001; D.sfx('trick', 'cork'); D.sfx('claxon', CERO.cfg.claxon); }
+    q.b += dt; if (!q.load && q.esc < p.esc && q.b > 3 && q.t > 1 && (G && gap < NEAR || Math.hypot(S.x - boss.x, S.y - boss.y, S.z - boss.z_) < 13)) { if (!seenB) { firstEscape(q, p, S); return false; } q.load = .001; D.sfx('trick', 'cork', true); D.sfx('claxon', CERO.cfg.claxon); }
     if (q.load) {
       q.load += dt; const mine = Math.hypot(S.vx, S.vz); boss.v = Math.max(q.v, mine + 3); load(Math.min(1, q.load / LOAD));
       if (q.load >= LOAD) { q.load = 0; q.b = 0; q.esc++; q.over = Math.max(0, mine - q.v); boom(q, p, boss.t, boss); boss.tr = { t: 0, d: q.esc % 2 ? 1 : -1, k: 'roll', dur: .7 }; S.trauma = Math.min(1, S.trauma + .75); D.slow(0, 0, 0, true); D.pop(q.esc > 1 ? '¡OTRA VEZ!' : '¡SE ESCAPA!', '#ff1f3d'); }
