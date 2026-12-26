@@ -40,7 +40,7 @@ export function createNav({ FONTS, scene, part, GB, groundH, CITY, isRP, skLast,
     const { cv, tex } = PORT[z], x = cv.getContext('2d');
     x.fillStyle = '#0f0f1b'; x.fillRect(0, 0, 256, 96); x.strokeStyle = ZCOL[z]; x.lineWidth = 6; x.strokeRect(3, 3, 250, 90);
     x.textAlign = 'center'; x.fillStyle = ZCOL[z]; x.font = "30px 'Dela Gothic One', sans-serif"; x.fillText(ZNAME[z], 128, 40, 236);
-    x.fillStyle = '#e8c870'; x.font = "18px 'Dela Gothic One', sans-serif"; x.fillText('RÉCORD ' + fmtT(ZREC[z]), 128, 74); tex.needsUpdate = true;
+    x.fillStyle = '#e8c870'; x.font = "18px 'Dela Gothic One', sans-serif"; x.fillText(ZREC[z] == null ? 'MARCA TU RÉCORD' : 'RÉCORD ' + fmtT(ZREC[z]), 128, 74); tex.needsUpdate = true;
   }
   function buildPorticos(zones, first, grp) { for (const z of zones) {
     const e = first[z].entry, g = new THREE.Group(), c = parseInt(ZCOL[z].slice(1), 16);

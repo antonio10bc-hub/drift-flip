@@ -44,7 +44,7 @@ export function createMinimapView({ RND, gl, scene, LOOKS, setLook, boxes, rails
     const RT = LIVE.RETO && !LIVE.RETO.on && LIVE.RETO.mark(); if (RT) { const [a, b] = P(RT.x, RT.z); if (inV(a, b)) drawGhost(x, a, b, 20, RT.n, RT.done); }   // la salida del reto del día
     drawIcon(x, 'player', o, o, 24);
     const z = cur ? cur.zone : areaOf(S.x, S.z);
-    const txt = t(AIR.X.hud() || (RN ? ZNAME[RN.zone] + ' ' + (RN.k + 1) + '/' + LIVE.ZFIRST[RN.zone].n + ' · ' + fmtT(LIVE.simT - RN.t0) : ZNAME[z] + ' · RÉCORD ' + fmtT(ZREC[z])));
+    const txt = t(AIR.X.hud() || (RN ? ZNAME[RN.zone] + ' ' + (RN.k + 1) + '/' + LIVE.ZFIRST[RN.zone].n + ' · ' + fmtT(LIVE.simT - RN.t0) : ZNAME[z] + (ZREC[z] != null ? ' · RÉCORD ' + fmtT(ZREC[z]) : '')));
     if (mmT.textContent !== txt) mmT.textContent = txt;
     setSty(mmT, 'color', ZCOL[z] || '#fff');
   }

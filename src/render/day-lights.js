@@ -58,7 +58,10 @@ export function createDayLights({ mapEl, setEl, RND, scene, camera, post, setLoo
     if (typeof LATE.updateSkyClock === 'function') LATE.updateSkyClock();
     const wu = CITY.water?.userData?.u;
     if (wu) wu.uTime.value = now;
-    if (CLOUDS && cityWorld.visible) for (const cl of CLOUDS.list) { cl.cg.position.x += cl.v * dt; if (cl.cg.position.x > 470) cl.cg.position.x = -470; }
+    if (CLOUDS && cityWorld.visible) {
+      const k = CLOUDS.k = Math.max(0, Math.min(1, (CLOUDS.k ?? 1) + (LIVE.DFILM?.on ? -dt : dt) * 2.5)); CLOUDS.g.visible = k > 0;   // el vuelo que enseña el recorrido va por encima: las nubes lo taparían
+      for (const cl of CLOUDS.list) { cl.cg.scale.setScalar(k || .001); cl.cg.position.x += cl.v * dt; if (cl.cg.position.x > 470) cl.cg.position.x = -470; }
+    }
     if (cityWorld.visible && !RACE.on) {
       HORIZON_CITY.update(dt, now);
       VISTAS.update(dt, now); LATE.SEALIFE.update(dt, now, camera.position, wu.uFoam.value); AIR.cull?.(); if (LIVE.EX?.holo) LATE.lettersFx(dt);

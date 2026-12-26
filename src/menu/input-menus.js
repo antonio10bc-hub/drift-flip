@@ -34,13 +34,13 @@ export function bindMenuInput({ mapEl, setEl, start, resize, toggleLines, nextFi
   AU.setCar(CAR.cfg); AU.setClock(() => LIVE.simT);
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (!AU.muted) AU.init(); }, { once: true, passive: true });   // con el sonido encendido de otras veces, la música del menú entra con el primer gesto
   // ---- clics de los menús: muesca al pasar por encima de un botón (o al llegar con el tabulador), al arrastrar un deslizador, y clic en todo botón que no traiga ya su sonido.
-  // Los botones .hud (salvo los paneles del taller, circuitos y meta) y los táctiles son mandos de juego, no menús: se quedan fuera
+  // Los botones .hud (salvo los paneles del taller, circuitos y meta) y los táctiles son mandos de juego, no menús: se quedan fuera, salvo la muesca del ratón en los de la esquina
   {
     const btnOf = e => { const b = e.target.closest?.('button, input[type=range], [role=button]'); return b && !b.disabled && !b.closest('.hud:not(#garage, #mycars, #rend), #tc') ? b : null; };
     const keyOf = b => b.id + JSON.stringify(b.dataset) + (b.getAttribute('aria-label') || '') + b.textContent;   // el taller repinta sus botones a cada cambio: el mismo botón repintado bajo el ratón no vuelve a sonar (ni el que llega solo, con el ratón quieto)
     let over = null, px = -1, py = -1;
     addEventListener('pointermove', e => { px = e.clientX; py = e.clientY; }, { capture: true, passive: true });
-    addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const b = btnOf(e), k = b && keyOf(b); if (k && k !== over && !e.buttons && (e.clientX !== px || e.clientY !== py)) AU.sfx('tick', 'hover'); over = k; }, { capture: true, passive: true });
+    addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const b = btnOf(e) || e.target.closest?.('#qk button, #skyc'), k = b && keyOf(b); if (k && k !== over && !e.buttons && (e.clientX !== px || e.clientY !== py)) AU.sfx('tick', 'hover'); over = k; }, { capture: true, passive: true });
     addEventListener('focusin', e => { const b = btnOf(e); if (b && b.matches(':focus-visible')) AU.sfx('tick', 'move', 1); });
     addEventListener('input', e => { const i = e.target; if (i.type === 'range') AU.sfx('tick', 'slide', (i.value - i.min) / (i.max - i.min || 1)); }, true);
     addEventListener('click', e => { if (!btnOf(e) || e.target.type === 'range') return; const t = performance.now() / 1000; setTimeout(() => { if (!((AU.uiAt || 0) >= t)) AU.sfx('ui', 'click'); }); }, true);

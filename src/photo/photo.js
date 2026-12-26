@@ -67,7 +67,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
       if (!canOpen() || FLY) return;
       const dx = camera.position.x - car.position.x, dz = camera.position.z - car.position.z;
       PH = { yaw: Math.atan2(dx, dz), pitch: .22, dist: clamp(Math.hypot(dx, dz), 4, 30), ptr: new Map(), pd: 0, snap: false, to: null, px: 0, py: 0, roll: 0 }; FX.foc = null; bare(false);
-      if (document.body.classList.contains('touch')) phEl.querySelector('.ht').textContent = 'MODO FOTO · UN DEDO: GIRA · DOS DEDOS: ZOOM, ENCUADRE E INCLINACIÓN · TOCA: ENFOCA';
+      if (document.body.classList.contains('touch')) phEl.querySelector('.ht').textContent = 'UN DEDO: GIRA · DOS DEDOS: ZOOM Y ENCUADRE · TOCA: ENFOCA';
       FX.fov0 = camera.fov; FX.ang = -1;
       FX.steer = wheels.filter(w => w.front).map(w => [w, w.piv.rotation.y]);   // ruedas delanteras giradas: pose de catálogo
       for (const [w, r] of FX.steer) if (Math.abs(r) < .05) w.piv.rotation.y = .3;

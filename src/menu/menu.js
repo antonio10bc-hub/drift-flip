@@ -1,24 +1,27 @@
-// Menú del TAB: el sitio con toda la información del juego (reto, mapa, garaje, trofeos, álbum y piloto); a las carreras se va desde MUNDO.
+// Menú del TAB: el sitio con toda la información del juego (reto, mapa, garaje, trofeos, álbum y piloto; en carrera, su pausa); a las carreras se va desde MUNDO.
 // Cada sección es un objeto { id, name, kana, icon, when?, render(el), key?(e), click?(d, el), hover?(d), back?() }: para añadir una, basta otra entrada en la lista.
 // En apaisado, los iconos van a la izquierda; en vertical (móvil), abajo, al alcance del pulgar.
 import { albumSection } from './menu-album.js';
 import { retoSection } from './menu-reto.js';
 import { garageSection } from './menu-garage.js';
+import { raceSection } from './menu-race.js';
+import { createHelp } from './menu-help.js';
 import { drawGhost } from '../rivals/reto.js';
 import { createShadows, createZoneCard, drawLetter } from './map-card.js';
 import { premiere, shake } from './map-reveal.js';
 import { icon, drawIcon } from '../hud/icons.js';
 import { RIVAL, CERO, emblemSvg, drawEmblem } from '../rivals/rivals-data.js';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const IC = { mapa: 'map', reto: 'challenge', album: 'album', garaje: 'car', trofeos: 'trophies', piloto: 'driver', mundo: 'world', cerrar: 'close' };   // sección → icono
+const IC = { mapa: 'map', reto: 'challenge', album: 'album', garaje: 'car', trofeos: 'trophies', piloto: 'driver', mundo: 'world', carrera: 'circuits', cerrar: 'close' };   // sección → icono
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function createMenu(D) {
   // D: { el, sfx, fmt, fmtT, inRace, canOpen, onOpen, nav: { zones, first, color, name, rec, keys, at(x, z), go(z), pieces(), own(i, j), seen(z), count() }, photo(), car(), words(), missing(),
   //      circuits: { list, rec }, classes, medals, garage, album, snap(cfg), stats, best, world(), settings() }
   const el = D.el, { sfx, fmt, fmtT } = D;
-  el.innerHTML = `<div class="mn"><nav class="mnr"></nav><section class="mnb"><header><h2></h2><i lang="ja"></i><button class="mnx" data-set="1" aria-label="AJUSTES">${icon('settings')}</button><button class="mnx" data-x="1" aria-label="CERRAR">${icon(IC.cerrar)}</button></header><div class="mnc"></div></section></div>`;
+  el.innerHTML = `<div class="mn"><nav class="mnr"></nav><section class="mnb"><header><h2></h2><i lang="ja"></i><span class="kb"><kbd>W</kbd><kbd>S</kbd><em>SECCIÓN</em><kbd>ESC</kbd><em>CERRAR</em></span><button class="mnx" data-set="1" aria-label="AJUSTES">${icon('settings')}</button><button class="mnx" data-x="1" aria-label="CERRAR">${icon(IC.cerrar)}</button></header><div class="mnc"></div></section></div>`;
   const rail = el.querySelector('.mnr'), box = el.querySelector('.mnc'), title = el.querySelector('h2'), kana = el.querySelector('header i');
+  const help = createHelp();
   let cur = 'mapa', job = 0, raced = false;   // raced: la última vez se abrió en carrera (al volver a la ciudad, se abre por el mapa)
 
   const mineZ = z => D.riv().beaten(z), zCol = z => mineZ(z) ? D.riv().mine : D.nav.color(z);   // territorio ganado: en tu color
@@ -109,9 +112,9 @@ export function createMenu(D) {
       const p = a - (VW - (wide ? ROWS : COLS)) / 2, q = b - (VH - (wide ? COLS : ROWS)) / 2, u = wide ? q : p, v = wide ? ROWS - p : q, i = Math.round(3.5 - u), j = Math.round(TOP - v);
       return D.nav.pieces().find(p => p.cell[0] === i && p.cell[1] === j)?.zone;
     };
-    let nope = 0; const locked = () => { const h = box.querySelector('.mh'); sfx('del'); if (!h) return; h.classList.remove('no'); void h.offsetWidth; h.classList.add('no'); clearTimeout(nope); nope = setTimeout(() => h.classList.remove('no'), 800); };   // sin descubrir: no se viaja
+    let nope = 0; const locked = () => { const h = box.querySelector('.mh'); sfx('no'); if (!h) return; h.classList.remove('no'); void h.offsetWidth; h.classList.add('no'); clearTimeout(nope); nope = setTimeout(() => h.classList.remove('no'), 800); };   // sin descubrir: no se viaja
     const hover = z => { if (z && !D.nav.seen(z)) z = null; if (z === hot) return; hot = z; if (cv) { draw(); cv.style.cursor = z ? 'pointer' : ''; CARD.hover(z, z && side(z)); } };
-    const shut = () => { if (!CARD.close()) return false; sfx('click'); draw(); return true; };
+    const shut = () => { if (!CARD.close()) return false; sfx('back'); draw(); return true; };
     const travel = z => { CARD.close(); D.nav.go(z); };
     const go = z => { if (!D.nav.seen(z)) { shut(); locked(); if (shk) return; shk = z; draw(); return shake({ cv, SH, z, at: mid(z), w: shW(), end: () => { shk = null; draw(); } }); } if (CARD.pick(z, side(z))) return travel(z); if (CARD.pin === z) { sfx('click'); draw(); } };   // viajar se confirma: el primer toque abre la ficha; el segundo, o VIAJAR, viaja
     return {
@@ -143,10 +146,13 @@ export function createMenu(D) {
   const RET = { id: 'reto', name: 'RETO DEL DÍA', tab: 'RETO', kana: '挑戦', icon: IC.reto, when: () => !D.inRace(), dot: () => !D.reto.mark()?.done, ...retoSection({ box, reto: D.reto, nav: D.nav, photo: D.photo, fmt, share: D.share, calm }) };
 
   // ---------- ÁLBUM: la caza y tus fotos (src/menu/menu-album.js) ----------
-  const ALB = { id: 'album', name: 'ÁLBUM', kana: '写真', icon: IC.album, ...albumSection({ box, album: D.album, alive: () => cur === 'album' && !el.hidden, sfx, place: z => { if (D.inRace() || !D.nav.zones().includes(z)) return null; return () => { show('mapa'); MAP.focus(z); }; } }) };
+  const ALB = { id: 'album', name: 'ÁLBUM', kana: '写真', icon: IC.album, ...albumSection({ box, album: D.album, alive: () => cur === 'album' && !el.hidden, sfx, place: z => { if (D.inRace() || !D.nav.zones().includes(z)) return null; return () => { go('mapa'); MAP.focus(z); }; } }) };
 
   // ---------- GARAJE: el que llevas y tus coches guardados (src/menu/menu-garage.js) ----------
   const GAR = { id: 'garaje', name: 'GARAJE', kana: '車庫', icon: IC.garaje, when: () => !D.inRace(), ...garageSection({ box, garage: D.garage, classes: D.classes, share: D.share, alive: () => cur === 'garaje' && !el.hidden, calm, sfx }) };
+
+  // ---------- CARRERA: la pausa, solo corriendo (src/menu/menu-race.js) ----------
+  const CAR = { id: 'carrera', name: 'CARRERA', kana: '一時停止', icon: IC.carrera, when: () => D.inRace(), ...raceSection({ box, race: { ...D.race, resume: () => toggle(false), again: () => { toggle(false); D.race.again(); }, world: () => D.world(), city: () => { toggle(false); D.race.city(); } }, fmtT, medals: D.medals, medalC: D.medalC }) };
 
   // ---------- TROFEOS: medallas, palabras y récords ----------
   const TRO = {
@@ -196,21 +202,24 @@ export function createMenu(D) {
     },
   };
 
-  const ALL = [RET, MAP, GAR, TRO, ALB, PIL], list = () => ALL.filter(s => !s.when || s.when()), sec = () => ALL.find(s => s.id === cur);
-  function show(id) {
+  const ALL = [CAR, RET, MAP, GAR, TRO, ALB, PIL], list = () => ALL.filter(s => !s.when || s.when()), sec = () => ALL.find(s => s.id === cur);
+  // dir: hacia qué lado está la sección nueva (1 más abajo, -1 más arriba, 0 al abrir): entra desde ahí
+  function show(id, dir = 0) {
     const L = list(), s = L.find(q => q.id === id) || L[0]; cur = s.id; job++; MAP.hush();
     rail.innerHTML = L.map(q => `<button data-s="${q.id}" class="${q === s ? 'on' : ''}"${q === s ? ' aria-current="page"' : ''}>${icon(q.icon)}${q.dot?.() ? '<i class="dot"></i>' : ''}<span>${q.tab || q.name}</span></button>`).join('') + `<button class="wd2" data-world="1"><span class="ho ci" aria-hidden="true"><i></i><em>ELIGE CIRCUITO</em></span>${icon(IC.mundo)}<span>MUNDO</span></button>`;
-    title.textContent = s.name; kana.textContent = s.kana; box.className = 'mnc s-' + s.id; box.scrollTop = 0; s.enter?.(); s.render();
+    title.textContent = s.name; kana.textContent = s.kana; box.className = 'mnc s-' + s.id; box.scrollTop = 0; help(s.id, box); s.enter?.(); s.render();
+    for (const e of [box, title.parentNode]) { e.classList.remove('va', 'vb'); if (dir) { void e.offsetWidth; e.classList.add(dir > 0 ? 'va' : 'vb'); } }
   }
+  const go = id => { const L = list(), at = q => L.findIndex(s => s.id === q), d = Math.sign(at(id) - at(cur)); if (!d) return; show(id, d); D.tick('tab', d); };
   function toggle(on = el.hidden, id) {
     if (on === !el.hidden && !id) return;
-    el.hidden = !on; D.onOpen(on); if (on) { D.stats.save(); const r = D.inRace(); show(id || (r ? 'trofeos' : raced ? 'mapa' : cur)); raced = r; } else { job++; document.activeElement?.blur?.(); }
+    el.hidden = !on; D.onOpen(on); if (on) { D.stats.save(); const r = D.inRace(); show(id || (r ? 'carrera' : raced ? 'mapa' : cur)); raced = r; } else { job++; document.activeElement?.blur?.(); }
     sfx(on ? 'open' : 'close');
   }
   el.addEventListener('click', e => {
     if (e.target === el) { toggle(false); return; }   // clic fuera del panel
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.x) toggle(false); else if (d.set) D.settings(); else if (d.world) D.world(); else if (d.s) { if (d.s !== cur) { show(d.s); sfx('click'); } } else sec().click?.(d, b);
+    if (d.x) toggle(false); else if (d.set) D.settings(); else if (d.world) D.world(); else if (d.s) go(d.s); else sec().click?.(d, b);
   });
   el.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && e.target !== el.querySelector('canvas')) sec().hover?.(e.target.closest('button')?.dataset || {}); });
   // con el menú abierto las teclas son suyas (salvo escribir en un campo): nada llega al coche ni a los otros paneles
@@ -222,11 +231,11 @@ export function createMenu(D) {
     if (inp) { if (e.key === 'Enter') e.target.blur(); return; }
     if (e.repeat && !/^Arrow/.test(e.code)) return;
     if (sec().key?.(e)) return;
-    if (e.code === 'KeyZ') { if (D.inRace()) D.world(); else if (cur === 'mapa') toggle(false); else { show('mapa'); sfx('click'); } return; }   // la misma tecla lo abre y lo cierra; en carrera, al globo
+    if (e.code === 'KeyZ') { if (D.inRace()) D.world(); else if (cur === 'mapa') toggle(false); else go('mapa'); return; }   // la misma tecla lo abre y lo cierra; en carrera, al globo
     if (e.code === 'KeyC') { D.settings(); return; }
     if (e.code === 'KeyG' && !D.inRace()) { D.garage.open(); return; }
     const k = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[e.code];
-    if (k) { e.preventDefault(); const L = list(), n = L.length; show(L[(L.findIndex(q => q.id === cur) + k + n) % n].id); sfx('click'); }
+    if (k) { e.preventDefault(); const L = list(), n = L.length; show(L[(L.findIndex(q => q.id === cur) + k + n) % n].id, k); D.tick('tab', k); }
   }, true);
   let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!el.hidden && cur === 'mapa') MAP.render(); }, 150); });
   return { toggle, show, get teach() { return MAP.teach; }, territories: MAP.cells, get section() { return cur; } };

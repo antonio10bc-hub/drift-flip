@@ -12,7 +12,7 @@ export function createSettingsMenu({ setEl, start, RND, gl, lookCtl, AU, applySe
   const CALS = ['AUTO', 'ALTA', 'MEDIA', 'BAJA'];
   RND.quality.choose(SET.cal);
   // borrar el progreso: el primer toque avisa de lo que se pierde y el segundo borra
-  function armReset(on) { $('setZ').classList.toggle('sure', on); $('setZ').textContent = on ? 'SÍ, BORRAR TODO' : 'DEBUG · BORRAR PROGRESO'; $('setWn').hidden = !on; }
+  function armReset(on) { $('setZ').classList.toggle('sure', on); $('setZ').textContent = on ? 'SÍ, BORRAR TODO' : 'BORRAR PROGRESO'; $('setWn').hidden = !on; }
   function syncSet() { armReset(false); $('setLook').textContent = setLookLabel(); $('setCal').textContent = 'CALIDAD · ' + CALS[SET.cal]; sndLabel(); setPv(); for (const i of setEl.querySelectorAll('input')) { i.value = SET[i.dataset.k]; i.nextElementSibling.textContent = fmtSet(i.dataset.k, SET[i.dataset.k]); } }
   let setWas = null; const setNow = () => ({ ...SET, sonido: !AU.muted, estilo: lookCtl.name });   // qué se ha tocado, para medirlo al cerrar
   function toggleSet(on = setEl.hidden) { setEl.hidden = !on; if (on) syncSet(); if (on) setWas = setNow(); else if (setWas) { const a = setWas, b = setNow(), cambios = Object.keys(b).filter(k => a[k] !== b[k]); setWas = null; if (cambios.length) METER.track('settings_changed', { cambios, ...Object.fromEntries(cambios.map(k => ['a_' + k, b[k]])) }); } for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; AU.sfx('ui', on ? 'open' : 'close'); }

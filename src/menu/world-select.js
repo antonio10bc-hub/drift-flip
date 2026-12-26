@@ -53,19 +53,19 @@ export async function createWorldSelect({
     {   // cartel del récord en el cielo del globo
       const r = RACE.rec[I.id] || {}, cups = Object.keys(CLASES).map(cl => RACE.rec[I.id + '|' + cl]?.medal).filter(Boolean);
       const cupTxt = cups.length ? ' · COPAS ' + cups.length + '/' + Object.keys(CLASES).length : '';   // medallas de las copas de clase
-      const sg = !CIRCUIT_BY_ID[I.id] ? { top: 'PASEO LIBRE', big: '98 PIEZAS', sub: 'SIN CRONO · 10 ZONAS', col: '#f2c230' }
+      const sg = !CIRCUIT_BY_ID[I.id] ? { top: 'PASEO LIBRE', big: 'BARRIOS ' + LATE.BARRIOS.count + '/' + LIVE.ZONES.length, sub: 'JEFES VENCIDOS ' + (LIVE.RIV?.count() ?? 0) + '/' + (LIVE.RIV?.total ?? 16), col: '#f2c230' }
         : r.medal ? { top: 'MEDALLA DE ' + MEDAL[r.medal], big: fmtT(r.total), sub: (r.place ? ordinal(r.place) + ' PUESTO' : '') + (r.lap != null ? ' · VUELTA ' + fmtT(r.lap) : ''), col: MEDAL_C[r.medal] }
         : r.total != null ? { top: 'SIN MEDALLA', big: fmtT(r.total), sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#8a8aa0' }
         : { top: 'SIN CORRER', big: 'A ESTRENAR', sub: 'ORO EN ' + fmtT(medalTimes(TRACK[I.id])[0]), col: '#0f0f1b' };
       if (CIRCUIT_BY_ID[I.id]) sg.sub += cupTxt; SEL.setSign(LIVE.FIRST ? null : sg);
     }
     optEl.hidden = true; selEl.classList.remove('opt', 'p4');   // cambiar de sitio cierra sus modos
-    optHint.textContent = CIRCUIT_BY_ID[I.id] ? 'ENTRAR' : 'JUGAR';
+    optHint.textContent = CIRCUIT_BY_ID[I.id] ? 'ENTRAR' : 'JUGAR'; keyHint.textContent = 'GIRAR';
     c.querySelector('[data-s=go]').textContent = !I.play ? 'PRÓXIMAMENTE' : CIRCUIT_BY_ID[I.id] ? 'ENTRAR' : !LIVE.selFirst && I.id === LIVE.MAP_ID ? 'SEGUIR AQUÍ' : 'JUGAR';
     fitSel();
     fillWorld();
     selEl.querySelector('.dots').className = 'dots'; selEl.querySelector('.dots').innerHTML = SELI.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('');
-    if (nope) { c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); AU.sfx('lose'); } else { const n = SELI.length, d = (i - selPrev + n) % n; AU.sfx('tick', 'move', d && d <= n / 2 ? 1 : -1); }
+    if (nope) { c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); AU.sfx('ui', 'no'); } else { const n = SELI.length, d = (i - selPrev + n) % n; AU.sfx('tick', 'move', d && d <= n / 2 ? 1 : -1); }
     selPrev = i;
   };
   let selPrev = 0;   // sitio anterior del globo: la muesca suena más aguda hacia delante y más grave hacia atrás
@@ -94,7 +94,7 @@ export async function createWorldSelect({
   addEventListener('resize', fitSel);
   // ---- ENTRAR en un circuito: un poco de zoom y de la isla salen 6 líneas, cada una a una tarjeta de modo:
   // el gran premio (tu coche) y la copa de cada clase. Tarjeta = coche renderizado que se sale de su casilla (idle; acelera al señalarla), nombre, récord e icono de medalla
-  const optEl = $('selopt'), optBox = optEl.querySelector('.oc'), optHint = selEl.querySelector('.hint .ek');
+  const optEl = $('selopt'), optBox = optEl.querySelector('.oc'), optHint = selEl.querySelector('.hint .ek'), keyHint = selEl.querySelector('.hint .tk2');
   let optSel = 0;
   const CLS_ACC = { deportivo: 0xff8a30, truck: 0xe0483a, clasico: 0xf2d27a, rarezas: 0xff4ac0 };   // color del holograma de cada islita
   function optCard(cls, name, sub, rec, img, tro) { const m = rec.medal; return `<button data-opt="${cls}"><s class="sp"></s><s class="fx"></s><u class="car${tro ? ' tro' : ''}"><img alt="" src="${img}"></u><span><b>${name}</b><small>${sub}</small></span>${m ? icon('medal-' + m, 'md') : '<i class="md no"></i>'}</button>`; }
@@ -106,10 +106,10 @@ export async function createWorldSelect({
     SEL.opt = true; SEL.setSign(null);
     SEL.setIslets(Object.keys(CLASES).map(cl => ({ obj: makeCar(part, { cfg: CAR.cfg.clase === cl ? CAR.cfg : CLSCAR[cl] || { clase: cl, ...CLASES[cl].base }, persist: false }).car, acc: CLS_ACC[cl] || 0xffffff })));
     optEl.classList.remove('in', 'out'); optEl.hidden = false; selEl.classList.add('opt', 'p4');
-    selEl.querySelector('[data-s=go]').textContent = 'JUGAR'; optHint.textContent = 'JUGAR'; optSel = 0; optHl(0); layoutOpt(); void optEl.offsetWidth; optEl.classList.add('in'); AU.sfx('ui', 'open');
+    selEl.querySelector('[data-s=go]').textContent = 'JUGAR'; optHint.textContent = 'JUGAR'; keyHint.textContent = 'ELEGIR'; optSel = 0; optHl(0); layoutOpt(); void optEl.offsetWidth; optEl.classList.add('in'); AU.sfx('ui', 'open');
     return true;
   }
-  function closeOpt() { selEl.classList.remove('p4'); SEL.select(SEL.index); AU.sfx('ui', 'close'); }   // vuelve al póster del sitio (y su cartel); quita las islitas
+  function closeOpt() { selEl.classList.remove('p4'); SEL.select(SEL.index); AU.sfx('ui', 'back'); }   // vuelve al póster del sitio (y su cartel); quita las islitas
   function optDots() {   // abajo, un icono por modo con su medalla: se ve de un vistazo qué copas faltan, y se pueden tocar
     const d = selEl.querySelector('.dots'); d.className = 'dots md5';
     d.innerHTML = [...optBox.children].map((b, k) => { const m = b.querySelector('.md'); return `<button data-o="${k}" class="${k === optSel ? 'on' : ''}" aria-label="${b.querySelector('b').textContent}">${m.classList.contains('no') ? '<i></i>' : m.outerHTML.replace(/class="[^"]*"/, 'class="ic"')}</button>`; }).join('');

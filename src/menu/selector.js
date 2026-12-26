@@ -18,7 +18,7 @@ const ease = t => t * t * (3 - 2 * t);
 const east = I => ((I.lon + 40) % 360 + 360) % 360;
 export const ISLANDS = [
   { id: 'ciudad', lat: 30, lon: -40, name: 'CIUDAD', kana: 'シティ', play: true, pos: [-40, 0, 0], w: 50, d: 44,
-    desc: 'LA CIUDAD-SKATEPARK: PARQUE, RASCACIELOS, BARRIO HONGYADONG, JARDÍN, POLÍGONO Y PUERTO. BARRA INFINITA, MONORRAÍL, GRÚA IMÁN, BALLENA, GRAN BICHO Y DRONES. AL NORTE, POR EL NUDO DE AUTOPISTA, EL AEROPUERTO.', stats: '110 PIEZAS · 10 ZONAS' },
+    desc: 'UNA CIUDAD ENTERA PARA DERRAPAR, SALTAR Y ROMPER. ENTRA EN SUS BARRIOS, RETA A SUS JEFES Y CAZA CON LA CÁMARA.', stats: 'PASEO LIBRE · SIN CRONO' },
   ...CIRCUITS.map(c => ({ id: c.id, lat: c.lat, lon: c.lon, name: c.name, kana: c.kana, play: true, w: 34, d: 34, circuit: true,
     desc: c.desc, stats: (TRACK[c.id].L / 1000).toFixed(1).replace('.', ',') + ' KM · 3 VUELTAS · ' + N_RIVALS + ' RIVALES' })).sort((a, b) => east(a) - east(b) || b.lat - a.lat),
 ];

@@ -69,6 +69,7 @@ import { mountNorth } from './city/north.js';
 import { createCityExtras, extrasReset } from './city/city-extras.js';
 import { createSigns } from './city/signs.js';
 import { createSoundFrame } from './audio/sound-frame.js';
+import { createSong } from './hud/song.js';
 import { createGarageView } from './car/garage-view.js';
 import { createGlobeCall } from './menu/globe-call.js';
 import { createGarageIntro } from './car/garage-intro.js';
@@ -135,7 +136,7 @@ const LATE = {
   get dxAdd() { return dxAdd; }, get elFlash() { return elFlash; }, get endDrift() { return endDrift; }, get extrasStep() { return extrasStep; },
   get garageEl() { return garageEl; }, get groundH() { return groundH; }, get inWater() { return inWater; }, get isRP() { return isRP; }, get land() { return land; },
   get lettersFx() { return lettersFx; }, get lipStart() { return lipStart; }, get lipStep() { return lipStep; }, get mine() { return mine; },
-  get openChute() { return openChute; }, get openCreator() { return openCreator; }, get goNext() { return goNext; }, get nextCircuit() { return nextCircuit; }, get openSel() { return openSel; }, get placeAt() { return placeAt; },
+  get openChute() { return openChute; }, get openCreator() { return openCreator; }, get goNext() { return goNext; }, get nextCircuit() { return nextCircuit; }, get openSel() { return openSel; }, get selPick() { return selPick; }, get placeAt() { return placeAt; },
   get pullIn() { return pullIn; }, get raceGroup() { return raceGroup; }, get raceRescue() { return raceRescue; }, get raceRespawn() { return raceRespawn; },
   get railBroken() { return railBroken; }, get railKick() { return railKick; }, get rememberCar() { return rememberCar; }, get restartPiece() { return restartPiece; },
   get segHit() { return segHit; }, get showTrick() { return showTrick; }, get spawn() { return spawn; }, get startFirst() { return startFirst; },
@@ -340,7 +341,7 @@ const RCAM = createRaceCam({ RACE, camera, sky, post, car, getS: () => S, ground
 const MSHOW = createMedalShow({ snapObj, part, sfx: (...a) => AU.sfx(...a) });   // la medalla a lo grande: en la meta y al volver al globo
 const GHOST = createRaceGhost({ scene, part, camera, tilt, cfg: () => CAR.cfg, rk, LATE });   // tu mejor carrera, como fantasma
 const { RHUD, drawRaceMini } = createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S, sfx: (...a) => AU.sfx(...a), shot: () => snapCar(CAR.cfg, { clear: true }), LATE });
-const { ALBUM, ownOf, MENU } = createMainMenu({ mapEl, setEl, CAR, snapCar, spinCar, garageEl, isRP, AU, STATS, mine, ZCOL, ZNAME, pieceAt, areaOf, ZREC, fmtT, MMA, ZKEY, goReto, SHARE, goZone, MEDAL, LATE });
+const { ALBUM, ownOf, MENU } = createMainMenu({ mapEl, setEl, CAR, snapCar, spinCar, garageEl, isRP, AU, STATS, mine, ZCOL, ZNAME, pieceAt, areaOf, ZREC, fmtT, MMA, ZKEY, goReto, SHARE, goZone, MEDAL, MEDAL_C, rk, LAPS, racePlace, LATE });
 // ---------- bucle ----------
 $('qk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: b.dataset.key, key: b.dataset.key.slice(3).toLowerCase() })); });   // accesos rápidos: hacen lo mismo que su tecla
 const { toggleSet, sndLabel, engineStart } = createSettingsMenu({ setEl, start, RND, gl, lookCtl, AU, applySet, METER, ALBUM });
@@ -446,6 +447,7 @@ const PAD = createPad({   // mando (src/input/pad.js)
   blocked: () => AU.blocked(), pop,
 });
 const { takeOver, giveBack } = createPilotKeys({ AUTO });
+const SONG = createSong({ AU });   // el título del tema que entra
 const GLOBO = createGlobeCall({ sfx: (...a) => AU.sfx(...a), track: METER.track, raced: () => Object.keys(RACE.rec || {}).length > 0 });   // la llamada al menú y al globo
 const { USE, usage } = createUsage({ mapEl, setEl, RND, garageEl, isRP, mine, METER, MENU, SEL });
 // conducir: simulación a paso fijo, con el dibujo interpolado entre los dos últimos pasos
@@ -475,7 +477,7 @@ function frame(now) {
   if (shown < 3 && ++shown === 3) { loaded(); METER.loaded(); AU.auto(); }   // con dos fotogramas ya pintados, fuera la pantalla de carga
   if (ATS.run) { ATS.frame(); last = now; requestAnimationFrame(frame); return; }   // ?autotest: solo simulación, sin dibujar
   const raw = (now - last) / 1000, dt = Math.max(0, Math.min(.05, raw)); last = now;   // el primer rAF puede llegar con un now anterior a last
-  PAD.step(dt); METER.tick(raw, usage()); { const n = rookie(); GCALL.step(dt, USE.section, n); INTRO.rookie(n); GLOBO.step(dt, USE.section, !n && GCALL.done); }
+  PAD.step(dt); METER.tick(raw, usage()); { const n = rookie(); GCALL.step(dt, USE.section, n); INTRO.rookie(n); GLOBO.step(dt, USE.section, !n && GCALL.done); SONG.step(dt, USE.section === 'ciudad' && !isRP()); }
   const rp = isRP(), ph = LIVE.PHOTO.ph, fly = LIVE.PHOTO.fly, md = MODES.active(); if (LIVE.INI?.over) LIVE.INI = null;
   post.uniforms.uFish.value = SEL.on || !LIVE.running ? 0 : ph ? +!!LIVE.PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on && !RACE.done ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
   RND.quality.tick(raw, LIVE.running && !SEL.on && !rp && !ph && mapEl.hidden && setEl.hidden && garageEl.hidden && !GR.on && !LIVE.CREATOR?.paused && !LIVE.INI?.lock && !LIVE.DFILM?.on);
