@@ -37,10 +37,10 @@ export function createUniverse(D) {
   const see = o => o.traverse(e => e.layers.enable(LAYER));
   return {
     get on() { return on; },
-    next(r, color, vx, vz) {   // al caer en la barra r: el universo siguiente
+    next(r, color, vx, vz) {   // al caer en la barra r: el universo siguiente. Devuelve cuál es, para su sonido
       if (FLAT) return; for (const o of D.scene.children) if (o.isLight || o.isInstancedMesh) o.layers.enable(LAYER); see(D.car()); for (const o of D.keep()) see(o);
       if (!bars.has(r)) bars.set(r, strip(r, color)); if (bar) bar.visible = false; bar = bars.get(r); bar.visible = dome.visible = true;
-      U.uP.value = on ? U.uU.value : -1; at = (at + 1) % ORDER.length; U.uU.value = ORDER[at]; U.uF.value.set(vx, 0, vz).normalize(); k = 0; on = true; D.camera.layers.set(LAYER);
+      U.uP.value = on ? U.uU.value : -1; at = (at + 1) % ORDER.length; U.uU.value = ORDER[at]; U.uF.value.set(vx, 0, vz).normalize(); k = 0; on = true; D.camera.layers.set(LAYER); return at;
     },
     draw(now) { if (!on) return; const dt = last ? Math.max(0, Math.min(.05, now - last)) : 0; last = now; k = Math.min(1, k + dt / WAVE); U.uK.value = k; U.uT.value = now % 600; },
     stop() { if (!on) return; on = false; last = 0; dome.visible = false; if (bar) bar.visible = false; D.camera.layers.set(0); },

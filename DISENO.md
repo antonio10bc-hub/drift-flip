@@ -696,6 +696,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 5. **Cada jefe tiene su motivo** de tres a seis notas (`JEFES`): suena cuando te reta, cuando va a por ti y al acabar; si le ganas, se le cae la última nota.
 6. **Los duelos y el reto del día tienen música propia** (DUELO y REVANCHA, por turnos), CERO la suya y el aeropuerto también (EMBARQUE). Las compone `scripts/compone-duelos.mjs` con los mismos instrumentos del juego.
 7. **Un circuito nuevo** necesita su línea en `PLACES` (instrumento, golpe, remate y lo que se oye a lo lejos) y su peso de ambiente en `AMB_MAP`.
+8. **El duelo con CERO es el jefe final y suena como tal** ([src/audio/cero-sfx.js](src/audio/cero-sfx.js)). El tema es metal industrial con coro y bocinazos de metales, y por detrás siempre se oye el espacio (arpegio de cristal, señales de radio, un vacío que respira). La entrada dura lo mismo que la película y rompe en el ¡YA!; en La Gran Vuelta salta a la parte más bestia (`CERO_T`). **Cada cosa que se ve tiene su sonido:** cada plano de las películas, cada cambio de universo (cinco colores distintos), la caída, la carga, el estallido, el paso de un circuito al otro, el corazón cuando le tienes cerca y los últimos diez segundos. Un momento nuevo del duelo trae el suyo. Aquí sí se pega fuerte; Q y E siguen siendo un soplo (punto 4).
 
 ## Lista de comprobación: pieza nueva
 

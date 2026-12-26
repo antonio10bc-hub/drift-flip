@@ -241,19 +241,19 @@ export function createRivals(D) {
   }
   // con él a tiro: carga, estallido y ventaja nueva. Mientras tanto no se le puede tocar
   const load = k => BF.charge(k);
-  const boom = (q, p, t, b) => { BF.fire(p.ring(), q.dir, t, b); D.sfx('smash', 'boom', b.x, b.y, b.z_); D.sfx('huye'); D.sfx('draftGo'); D.sfx('turbo', 2); };
+  const boom = (q, p, t, b) => { BF.fire(p.ring(), q.dir, t, b); D.sfx('smash', 'boom', b.x, b.y, b.z_); D.sfx('huye'); };
   function firstEscape(q, p, S) {   // el primero de la partida se ve en una película corta (final-film.js): al volver, él ya va lejos
     const r = p.ring(); seenB = inFilm = true; UNI?.stop(); if (S.grind?.r !== r || S.grind.dir !== q.dir) D.mount(r, boss.t - q.dir * NEAR, q.dir, Math.max(30, Math.hypot(S.vx, S.vz))); D.tip?.('');
     D.finale({ kind: 'turbo', away: AWAY, t0: boss.t, charge: load, fire: (t, b) => boom(q, p, t, { x: b.x, y: b.y, z_: b.z }), done: () => {
       inFilm = false; const g = D.car().grind, n = r.len; if (!g) return; const gap = ((((boss.t - g.t) * q.dir) % n) + n) % n; if (gap < 60 || gap > 300) boss.t = g.t + q.dir * AWAY; Object.assign(q, { load: 0, b: 1.250, over: 0, off: 0, idle: 0, g, gap: AWAY }); q.esc++; boss.prev = null; } });
   }
   function escape(q, p, G, gap, S, dt) {
-    q.b += dt; if (!q.load && q.esc < p.esc && q.b > 3 && q.t > 1 && (G && gap < NEAR || Math.hypot(S.x - boss.x, S.y - boss.y, S.z - boss.z_) < 13)) { if (!seenB) { firstEscape(q, p, S); return false; } q.load = .001; D.sfx('trick', 'cork', true); D.sfx('claxon', CERO.cfg.claxon); }
+    q.b += dt; if (!q.load && q.esc < p.esc && q.b > 3 && q.t > 1 && (G && gap < NEAR || Math.hypot(S.x - boss.x, S.y - boss.y, S.z - boss.z_) < 13)) { if (!seenB) { firstEscape(q, p, S); return false; } q.load = .001; D.sfx('ceroCarga', LOAD); }
     if (q.load) {
       q.load += dt; const mine = Math.hypot(S.vx, S.vz); boss.v = Math.max(q.v, mine + 3); load(Math.min(1, q.load / LOAD));
       if (q.load >= LOAD) { q.load = 0; q.b = 0; q.esc++; q.over = Math.max(0, mine - q.v); boom(q, p, boss.t, boss); boss.tr = { t: 0, d: q.esc % 2 ? 1 : -1, k: 'roll', dur: .7 }; S.trauma = Math.min(1, S.trauma + .75); D.slow(0, 0, 0, true); D.pop(q.esc > 1 ? '¡OTRA VEZ!' : '¡SE ESCAPA!', '#ff1f3d'); }
     }
-    if (q.b < 9) { boss.v = Math.max(boss.v, q.v + (q.over || 0) * Math.exp(-q.b / 1.600) + KICK * Math.exp(-q.b / FADE)); if (q.b > 2.200 && q.b - dt <= 2.200 && q.esc === p.esc) D.pop('YA NO LE QUEDA TURBO: ¡A POR ÉL!', '#ffd21f'); }
+    if (q.b < 9) { boss.v = Math.max(boss.v, q.v + (q.over || 0) * Math.exp(-q.b / 1.600) + KICK * Math.exp(-q.b / FADE)); if (q.b > 2.200 && q.b - dt <= 2.200 && q.esc === p.esc) { D.pop('YA NO LE QUEDA TURBO: ¡A POR ÉL!', '#ffd21f'); D.sfx('ceroVacio'); } }
     return !q.load && q.b > 1.200 && q.esc >= p.esc;   // ¿se le puede tocar?
   }
   function film(kind, i, o = {}) { BF?.stop(); UNI?.stop(); const p = PHASE[i]; hud(false); D.tip?.(''); FX.boss(null); el.card.hidden = true; cardT = 0; body(boss); if (o.full || kind === 'huye' || kind === 'gana') boss.fx.world(true); D.finale({ kind, ring: p.ring(), gap: p.gap, T: p.T, ...o }); }
@@ -268,7 +268,7 @@ export function createRivals(D) {
   }
   function bossStep(dt, S) {
     ringCd = Math.max(0, ringCd - dt); const i = ringRun ? ringRun.i : phase(), p = PHASE[i], ring = p.ring(), on = open() && (won.cero !== 1 || ringCd <= 0) && Math.hypot(S.x, S.z - p.z) < p.far; if (!on && !ringRun) { if (boss.on) show(boss, false); return; }
-    body(boss); if (!boss.on) { boss.prev = null; show(boss, true); }
+    body(boss); if (!boss.on) { boss.prev = null; show(boss, true); D.sfx('ceroListo'); }
     const G = S.grind?.r === ring ? S.grind : null;
     if (!ringRun && G && ringCd <= 0 && !duel) { const full = !seenF[i]; seenF[i] = true; G.spd = Math.max(26, Math.min(G.spd, 34)); G.bal = G.balV = 0; boss.t = G.t + G.dir * p.gap; ringCd = 1; film('sale', i, { full, done: () => { if (S.grind?.r === ring) chase(i, S.grind); } }); return; }
     let dir = 1; boss.v = 20;
@@ -276,12 +276,14 @@ export function createRivals(D) {
       const q = ringRun; dir = q.dir; q.t += dt; q.v = Math.min(p.top, q.v + 3.900 * dt); boss.v = q.v; q.off = G && G.dir === q.dir ? 0 : q.off + dt;
       const gap = G ? ((((boss.t - G.t) * dir) % ring.len) + ring.len) % ring.len : q.gap ?? p.gap; q.gap = gap;
       hudSet(1 - Math.min(1, gap / (p.gap * 1.500)), 1, -gap, Math.ceil(p.T - q.t) + ' S · ' + Math.round(gap) + ' M');
-      if (G && G !== q.g) { q.g = G; q.idle = 0; q.tricks++; UNI.next(ring, i ? 0x38e8ff : 0xffc81e, S.vx, S.vz); D.sfx('universo', q.tricks); } else if (G) q.idle += dt;   // acaba de caer en la barra: otro universo
-      if (G) q.y = S.y; else if (UNI.on && (S.grounded || S.wall || S.y < q.y - 5)) UNI.stop();   // se ha caído: vuelve la ciudad, para ver dónde
+      if (G && G !== q.g) { q.g = G; q.idle = 0; q.tricks++; D.sfx('universo', UNI.next(ring, i ? 0x38e8ff : 0xffc81e, S.vx, S.vz) ?? q.tricks); } else if (G) q.idle += dt;   // acaba de caer en la barra: otro universo
+      if (G) q.y = S.y; else if (UNI.on && (S.grounded || S.wall || S.y < q.y - 5)) { UNI.stop(); D.sfx('ceroRompe'); }   // se ha caído: vuelve la ciudad, para ver dónde
       D.tip?.(q.load || q.b < 1.500 ? '' : q.off > 1.300 ? 'vuelve' : q.idle > (q.tricks < 2 ? 1 : 4.500) && !q.off ? 'salta' : '');
+      const near = 1 - gap / 70, sec = Math.ceil(p.T - q.t); if (G && near > 0 && !q.load && (q.hb = (q.hb || 0) - dt) <= 0) { q.hb = .95 - .5 * near; D.sfx('ceroLatido', near); }   // el corazón se acelera según le alcanzas
+      if (sec !== q.sec) { q.sec = sec; if (sec > 0 && sec <= 10) D.sfx('ceroReloj', sec); }
       const open = escape(q, p, G, gap, S, dt), touch = open && Math.hypot(S.x - boss.x, S.z - boss.z_) < 5 && Math.abs(S.y - boss.y) < 4 && q.t > 1;
       if (touch) { caught(S); return; }
-      if (q.off > 3.500 || q.t > p.T) { ringRun = null; ringCd = 4; BF.stop(); UNI.stop(); hud(false); D.tip?.(''); card(boss, CERO.say[1], 'lose'); D.sfx('lose'); if (i) D.pop('CERO TE ESPERA EN LA GRAN VUELTA', '#fff'); }
+      if (q.off > 3.500 || q.t > p.T) { ringRun = null; ringCd = 4; BF.stop(); UNI.stop(); hud(false); D.tip?.(''); card(boss, CERO.say[1], 'lose'); D.sfx('ceroGana'); if (i) D.pop('CERO TE ESPERA EN LA GRAN VUELTA', '#fff'); }
     }
     boss.t += dir * boss.v * dt; const at = D.railAt(ring, boss.t); boss.x = at.x; boss.y = at.h - .25; boss.z_ = at.z; boss.h = Math.atan2(at.dx * dir, at.dz * dir); lean(boss, dt, boss.h, Math.atan(at.dh * dir)); if (ringRun?.load) boss.pitch -= dt * 6 * (1 - boss.pitch / -.5); trail(boss, S, dt);
   }

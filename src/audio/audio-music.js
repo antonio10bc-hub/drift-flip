@@ -46,6 +46,7 @@ const TRACKS = {
 const CITY = ['asfalto', 'neon', 'meta', 'medianoche', 'peralte', 'hormigon', 'ronda'];
 const RACES = { costa: 'costa', tokio: 'tokio', sabana: 'sabana', rio: 'rio', capadocia: 'capadocia', yucatan: 'yucatan', sidney: 'sidney', alpes: 'everest', muralla: 'muralla' };   // cada circuito, su tema
 const FADE = 2.2, GENESIS_T = 11.6;
+const CERO_T = [0, 8 * 240 / 172, 32 * 240 / 172];   // CERO (compases de scripts/compone-duelos.mjs): dónde rompe el tema al salir en cada fase
 
 export function makeMusic() {
   const M = { root: 164.81, out: null, now: null }, dk = []; let H = null, cur = null, scene = null, open = 0, asleep = true, tryT = 0;
@@ -63,7 +64,7 @@ export function makeMusic() {
   // Una vez por amanecer y por atardecer; con un combo grande en marcha espera a que acabe
   let calm = null;
   const sunAt = t => t == null ? null : t > .07 && t < .17 ? 'alba' : t > .49 && t < .68 ? 'ocaso' : null;
-  let air = 0, flown = false, vs = Math.random() < .5;   // air: segundos seguidos en el aeropuerto · vs: qué tema de duelo toca
+  let heavy = 0, air = 0, flown = false, vs = Math.random() < .5;   // air: segundos seguidos en el aeropuerto · vs: qué tema de duelo toca
   const pick = key => { if (key === 'duelo') return (vs = !vs) ? 'duelo' : 'revancha'; if (key === 'cero') return 'cero'; if (key === 'air' && last !== 'embarque') return last = 'embarque'; if (key === 'air') key = 'city'; if (key === 'menu') return 'garaje'; if (key === 'yermo' || key === 'genesis') return key; if (key !== 'city') return RACES[key.slice(5)] || 'meta'; last = peek(); bag.shift(); return last; };
   const fade = (d, v, tc) => { const p = d.g.gain, t = H.now(); p.cancelScheduledValues(t); p.setTargetAtTime(v, t, tc); };
   const play = d => { const p = d.el.play(); if (p) p.catch(() => {}); };   // sin permiso todavía: se reintenta en el siguiente gesto o segundo
@@ -80,7 +81,7 @@ export function makeMusic() {
   M.drop = left => { if (M.now !== 'genesis') return false; const el = cur.el, go = () => { const to = Math.max(0, GENESIS_T - left); if (Math.abs(el.currentTime - to) > .06) el.currentTime = to; }, t0 = performance.now(); if (el.readyState) go(); else el.addEventListener('loadedmetadata', () => { left -= (performance.now() - t0) / 1000; go(); }, { once: true }); return true; };
   Object.defineProperty(M, 'at', { get: () => cur ? cur.el.currentTime : -1 });
   function stop(tc) { if (cur) { fade(cur, 0, tc); cur.off = H.now() + tc * 5; cur = null; M.now = null; } }
-  // s: { scene: 'menu' | 'city' | 'race' | 'yermo' | 'genesis', hush: con el filtro cerrado, id: 'race:<circuito>' en carrera, on, duel: '' | 'duelo' | 'cero', air: en el aeropuerto, day: hora del ciclo 0..1, mult, spd, finalLap, paused, garage, replay }
+  // s: { scene: 'menu' | 'city' | 'race' | 'yermo' | 'genesis', hush: con el filtro cerrado, id: 'race:<circuito>' en carrera, on, duel: '' | 'duelo' | 'cero', fase: persiguiendo a CERO, 1 o 2, air: en el aeropuerto, day: hora del ciclo 0..1, mult, spd, finalLap, paused, garage, replay }
   M.tick = (dt, s) => {
     if (!H) return; const t = H.now();
     for (const d of dk) if (d.off && t > d.off) { d.off = 0; d.el.pause(); }
@@ -102,6 +103,8 @@ export function makeMusic() {
       else if (el.paused && (tryT -= dt) <= 0) { tryT = 1; play(cur); }
       const rate = s.finalLap ? 1.05 : key === 'city' && s.mult >= 10 ? 1.04 : 1; if (el.playbackRate !== rate) el.playbackRate = rate;   // última vuelta: aprieta el paso
     }
+    if (M.now !== 'cero' || !s.fase) heavy = 0;   // CERO: la entrada suena durante la película y el tema rompe justo en el ¡YA!; en la segunda fase, por la parte más bestia
+    else if (cur.el.readyState && (heavy !== s.fase || cur.el.currentTime < CERO_T[1])) { const to = CERO_T[heavy === s.fase ? 1 : s.fase]; heavy = s.fase; if (Math.abs(cur.el.currentTime - to) > .06) cur.el.currentTime = to; }
     if (!air) flown = false; else if (key === 'city' && key === scene && air > 8 && !flown && (s.mult || 0) < 3 && !s.paused && !s.garage && !s.replay) { flown = true; if (last !== 'embarque') start(last = 'embarque', 1.2); }   // recién llegado al aeropuerto: su tema entra despacio, una vez por visita
     if (sun !== calm) { if (!sun) calm = null; else if ((s.mult || 0) < 3 && !s.paused && !s.garage && !s.replay) { calm = sun; start(sun, 1.6); } }
     const chill = M.now === 'alba' || M.now === 'ocaso' || M.now === 'yermo', far = s.paused || s.garage || s.hush, k = key === 'genesis' ? 1 : chill ? .8 : s.scene === 'menu' ? .75 : s.scene === 'race' || s.duel ? 1 : Math.min(1, .35 + (s.spd || 0) / 55 + Math.min(s.mult || 0, 5) * .13);

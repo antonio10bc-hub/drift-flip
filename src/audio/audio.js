@@ -7,6 +7,7 @@ import { makeMusic } from './audio-music.js';
 import DSP from './audio-dsp.js?raw';
 import { KIT, KSR } from './kit.js';
 import { PLACES, JEFES, placeOf } from './places.js';
+import { createCeroSfx } from './cero-sfx.js';
 import { TAU, clamp } from '../core/math.js';
 import { ENGINES, CLASS_VOICE, HONK_CLS, CLASS_HORN, VEH_VOICE, VEH_HORN, vehOf, GEARS, AMB_MAP, AMB_DEF } from './voices.js';
 
@@ -231,11 +232,7 @@ export function makeAudio() {
     badLand() { const t = now(); this.crash(1); for (let i = 0; i < 9; i++) tone(carIn, t + .05 + Math.random() * .25, { f: rnd(2800, 6500), d: rnd(.05, .15), v: .12 }); nz(carIn, t + .05, { f: 1600, Q: 1, d: .6, v: .35, h: .3 }); },   // chapa + cristales + arrastre
     slam() { const t = now(); thump(carIn, t, 70, 24, .9, 1.4); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 600, d: .8, v: 1.2 }); modal(carIn, t, [[180, .4, .5], [455, .3, .3], [1020, .2, .2]], .5); const s = G(1); nz(s, t, { buf: PINK, type: 'lowpass', f: 400, d: 1.4, v: .8 }); s.connect(revIn); reap(2.5, s); },   // salida del Taller: caída en picado
     crash(k = .6) { const t = now(); const d = G(1), w = sat(4); chain(d, w, carIn); thump(d, t, 95, 30, .35, .7 * k + .2); nz(d, t, { buf: BROWN, type: 'lowpass', f: 1200, f2: 200, d: .35, v: .9 * k + .2 }); modal(d, t, [[237, .35, .5], [612, .25, .45], [1123, .18, .35], [2310, .12, .2], [3770, .08, .15]], .35 * k + .1); nz(d, t + .01, { f: 3000, Q: .6, d: .2, v: .25 * k }); reap(1.0, d, w); },   // golpe seco: cuerpo + chapa abollada
-    trick(kind, big) {   // Q y E suenan cientos de veces: un soplo corto y flojo, algo más agudo o grave según el eje. big: el tirón de CERO, con el disco rayado
-      const t = now();
-      if (!big) return nz(carIn, t, { buf: PINK, f: ({ roll: 900, pitch: 650, yaw: 1200, cork: 750 }[kind] || 900) * rnd(.94, 1.06), Q: 1.2, d: .1, v: .6, a: .012 });
-      nz(carIn, t, { buf: PINK, f: 500, f2: 2200, Q: 1.2, d: .35, v: .35, a: .03 }); thump(carIn, t, 90, 50, .1, .3); hit(carIn, t + .01, 'ras4', .3, rnd(.92, 1.1));
-    },
+    trick(kind) { nz(carIn, now(), { buf: PINK, f: ({ roll: 900, pitch: 650, yaw: 1200, cork: 750 }[kind] || 900) * rnd(.94, 1.06), Q: 1.2, d: .1, v: .6, a: .012 }); },   // Q y E suenan cientos de veces: un soplo corto y flojo, algo más agudo o grave según el eje
     trickAir() { const t = now(); nz(carIn, t, { buf: PINK, f: 800, f2: 2400, Q: 1.4, d: .3, v: .3, a: .04 }); },
     trickDone(n) {   // truco completado: una sola nota del sitio, corta y floja, que sube con el multiplicador. Solo al llegar al ×5 y al ×10 suena el acorde
       const t = now(), k = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24][clamp(n | 0, 0, 10)];
@@ -456,11 +453,7 @@ export function makeAudio() {
       const t = now(), s = G(.6); s.connect(revIn); reap(3, s); [0, 7, 12, 19].forEach((n, i) => { const f = tonic() * 440 * 2 ** (n / 12); for (const o of [uiB, s]) tone(o, t + i * .07, { type: 'triangle', f: f * .5, f2: f, sweep: .09, d: .7, v: .07, a: .02 }); });
       nz(uiB, t, { f: 900, f2: 5200, Q: 5, d: .3, v: .3, a: .05 }); if (JEFES[id]) this.jefe(id);
     },
-    universo(n = 0) {   // caes en la barra tras CERO y cambia el cielo: el coro se dobla hacia abajo y una quinta nueva cada vez
-      const t = now(), s = G(.9), k = [0, 3, 5, 7, 10][n % 5]; s.connect(revIn); reap(5, s); hit(uiB, t, 'b808', .7, .8); hit(s, t, 'gong', .3, 1.3);
-      for (const r of [.5, .75, 1]) { hit(uiB, t, 'oh', .2, r); hit(s, t, 'oh', .25, r); } for (const o of [uiB, s]) { note(t + .1, k, .22, 'metal', o); note(t + .1, k + 7, .2, 'metal', o); }
-    },
-    huye() { const t = now(), s = G(.5); s.connect(revIn); reap(4, s); hit(uiB, t, 'ras4', .5, .8); for (const o of [uiB, s]) { hit(o, t + .02, 'b808', .7, .9); hit(o, t + .1, 'metal', .3, tonic() * .944); hit(o, t + .1, 'metal', .3, tonic() * .5); } },   // CERO se te escapa de un acelerón
+    ...createCeroSfx(() => ({ now, G, nz, tone, thump, hit, reap, tonic, uiB, revIn, PINK, MUS, cook })),   // el duelo final
     garageIn() { const t = now(), o = uiB; tone(o, t, { type: 'sawtooth', f: 70, f2: 120, d: .9, v: .12, lp: 500, a: .1 }); nz(o, t, { type: 'highpass', f: 2500, d: .7, v: .12, a: .1 }); modal(o, t + .8, [[180, .2, .5], [420, .15, .3]], .25); },   // elevador hidráulico
     replayIn() { const t = now(), o = uiB; nz(o, t, { buf: PINK, f: 4000, f2: 300, Q: 2, d: .5, v: .35 }); tone(o, t, { type: 'sawtooth', f: 900, f2: 120, d: .45, v: .06, lp: 2500 }); },   // rebobinado de cinta
     replayOut() { const t = now(), o = uiB; nz(o, t, { buf: PINK, f: 300, f2: 3000, Q: 2, d: .3, v: .7 }); },
@@ -468,8 +461,8 @@ export function makeAudio() {
   // un sonido puntual: suena ya y se apunta para la repetición
   let clock = () => 0;
   // separación mínima entre dos disparos del mismo sonido: evita que se apilen (choques en cadena, rompibles en racimo, claxon mantenido…)
-  const GAP = { place: .5, pass: .16, crowd: 1, rivalGrind: .15, rivalLand: .15, crash: .08, land: .1, badLand: .25, smash: .03, honk: .4, grindOn: .08, grindOff: .08, wallOn: .15, wallJump: .1, sky: .4, turbo: .15, turboReady: .2, bank: .15, lose: .3, clean: .15, holoZap: .15, bumper: .08, magGrab: .3, catapult: .3, roar: .6, fire: .25, boing: .2, dragon: .6, trumpet: .6, stampede: .4, claw: .5, clawDrop: .3, samba: .15, burner: .5, puff: .12, toucan: .3, leaf: .12, hop: .12, yeti: .6, snow: .3, whoosh: .2, jefe: .8, holoOn: .3, universo: .4, huye: .5, cork: .4, squeak: .12, claxon: .15, trick: .08, jump: .08, draftGo: .5, lip: .2, manual: .2, chute: .3, splash: .5, bell: 1, horn: 1, thunder: 1, ui: .03, tick: .028, count: .2 }, lastAt = {};
-  const NOREC = ['letraIn', 'letraFull', 'barrio', 'sitio', 'holoOn', 'ui', 'tick', 'dive', 'garageIn', 'replayIn', 'replayOut', 'start', 'travel'];
+  const GAP = { place: .5, pass: .16, crowd: 1, rivalGrind: .15, rivalLand: .15, crash: .08, land: .1, badLand: .25, smash: .03, honk: .4, grindOn: .08, grindOff: .08, wallOn: .15, wallJump: .1, sky: .4, turbo: .15, turboReady: .2, bank: .15, lose: .3, clean: .15, holoZap: .15, bumper: .08, magGrab: .3, catapult: .3, roar: .6, fire: .25, boing: .2, dragon: .6, trumpet: .6, stampede: .4, claw: .5, clawDrop: .3, samba: .15, burner: .5, puff: .12, toucan: .3, leaf: .12, hop: .12, yeti: .6, snow: .3, whoosh: .2, jefe: .8, holoOn: .3, universo: .4, huye: .5, ceroListo: 5, ceroLatido: .25, ceroReloj: .5, ceroRompe: .5, cork: .4, squeak: .12, claxon: .15, trick: .08, jump: .08, draftGo: .5, lip: .2, manual: .2, chute: .3, splash: .5, bell: 1, horn: 1, thunder: 1, ui: .03, tick: .028, count: .2 }, lastAt = {};
+  const NOREC = ['ceroListo', 'letraIn', 'letraFull', 'barrio', 'sitio', 'holoOn', 'ui', 'tick', 'dive', 'garageIn', 'replayIn', 'replayOut', 'start', 'travel'];
   A.sfx = (name, ...args) => {
     if (!ac || !SFX[name]) return;   // suena aunque esté en mute (master a 0): así la repetición y el vídeo exportado tienen audio
     const pt = performance.now() / 1000; if (GAP[name] && pt - (lastAt[name] ?? -9) < GAP[name]) return; lastAt[name] = pt;
@@ -598,7 +591,7 @@ export function makeAudio() {
     if (env.apex) { const a = env.apex, f0 = 92 + (a.riding ? 68 : a.ready ? 18 : 0); EM.set(EM.apex, a.x, a.y, a.z, a.riding ? .42 : a.ready ? .22 : .06, 18); ramp(EM.apex.o1.frequency, f0, .12); ramp(EM.apex.o2.frequency, f0 * 1.5, .12); ramp(EM.apex.f.frequency, a.riding ? 920 : a.ready ? 520 : 340, .15); }
     else if (EM.apex) ramp(EM.apex.g.gain, 0, .15);
     for (const e of EM.v) if (!e.used) ramp(e.g.gain, 0, .15);
-    MUS.tick(dt, { duel: env.duel || '', air: !!env.ambId && env.ambId.startsWith('air:'), scene: env.race ? 'race' : env.intro || 'city', hush: !!env.hush, on: !!env.music && live, id: env.ambId || 'ciudad', day: env.day, mult: env.mult || 0, spd: v[12], finalLap: !!env.finalLap, paused, garage: !!env.garage, replay: !!env.replay });
+    MUS.tick(dt, { duel: env.duel || '', fase: env.fase || 0, air: !!env.ambId && env.ambId.startsWith('air:'), scene: env.race ? 'race' : env.intro || 'city', hush: !!env.hush, on: !!env.music && live, id: env.ambId || 'ciudad', day: env.day, mult: env.mult || 0, spd: v[12], finalLap: !!env.finalLap, paused, garage: !!env.garage, replay: !!env.replay });
   };
   // corta en seco los sonidos del mundo que aún suenan (colas largas: puente, ballena, rugido…) al cambiar de mapa o entrar/salir de la repetición
   function cutScene() {

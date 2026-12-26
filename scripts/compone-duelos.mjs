@@ -1,7 +1,7 @@
 // Compone y graba los temas de duelo y del aeropuerto (DISENO.md §28): node scripts/compone-duelos.mjs [carpeta de salida] [tema]
 //   duelo     142 ppm, fa menor: phonk de derrape. Cencerro, bajo 808 que resbala, disco rayado y el grito
 //   revancha  152 ppm, re menor: guitarra de surf y quintas con distorsión sobre batería rota
-//   cero      164 ppm, mi bemol frigio: coro, gong y un bajo que respira. El duelo final
+//   cero      172 ppm, mi bemol frigio: metal industrial con coro y bocinazos de metales, y por detrás el espacio. El duelo final. Sus cortes (compases 8 y 32) los usa audio-music.js: CERO_T
 //   embarque  112 ppm, sol: piano eléctrico, bajo que rebota y la llamada de megafonía hecha melodía. El aeropuerto
 // Los instrumentos son los mismos con los que suena el juego (src/audio/kit.js) y los de sinte.mjs. Todos acaban en compás entero: el juego los encadena. Necesita ffmpeg.
 import { execFileSync } from 'node:child_process';
@@ -88,28 +88,54 @@ function revancha() {
 }
 
 function cero() {
-  const { Q, B, at } = reloj(164), N = 56, len = B * N, [co, bs, dr, br, ld, tk, vx, fx] = buses(8, len), kicks = [];
-  // mi bemol frigio: el semitono de arriba (fa bemol) es el que asusta
-  const CHD = [[27, [63, 66, 70]], [27, [63, 66, 70]], [28, [64, 68, 71]], [28, [64, 68, 71]], [23, [59, 63, 66]], [23, [59, 63, 66]], [25, [61, 65, 68]], [26, [62, 65, 68]]], sec = b => b < 8 ? 'in' : b < 24 ? 'a' : b < 32 ? 'br' : b < 48 ? 'c' : 'out';
-  const M = [[0, 75, 6], [6, 76, 2], [8, 75, 8], [16, 70, 6], [22, 71, 2], [24, 70, 8], [32, 71, 6], [38, 73, 2], [40, 75, 8], [48, 76, 6], [54, 75, 4], [58, 73, 6]];
+  const { Q, B, at } = reloj(172), N = 72, len = B * N, [co, bs, sb, dr, gt, br, ld, ar, sp, tk, vx, fx] = buses(12, len), kicks = [], golpes = [];
+  // in: el espacio, antes de salir · a: rompe · h: a medio tiempo, coro y bocinazos · c: segunda fase, doble bombo · v: el vacío · z: final con todo
+  const sec = b => b < 8 ? 'in' : b < 24 ? 'a' : b < 32 ? 'h' : b < 48 ? 'c' : b < 56 ? 'v' : 'z';
+  // mi bemol frigio: el semitono de arriba (fa bemol) es el que asusta. [bajo, coro]
+  const CHD = [[27, [63, 66, 70]], [27, [63, 66, 70]], [28, [64, 68, 71]], [27, [63, 66, 70]], [23, [59, 63, 66]], [25, [61, 65, 68]], [28, [64, 68, 71]], [26, [62, 65, 69]]];
+  // riff: [semicorchea, semitonos, larga] en dos compases. Púa apagada y golpes que se quedan
+  const RIFF = [[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 12, 1], [6, 0, 0], [7, 0, 0], [8, 1, 1], [11, 0, 0], [12, 0, 0], [13, 0, 0], [14, 6, 1], [16, 0, 0], [17, 0, 0], [18, 0, 0], [19, 12, 1], [22, 0, 0], [23, 0, 0], [24, 13, 1], [26, 12, 1], [28, 8, 1], [30, 6, 1]];
+  const M = [[0, 87, 6], [6, 88, 2], [8, 87, 4], [12, 82, 4], [16, 83, 6], [22, 85, 2], [24, 82, 8], [32, 87, 4], [36, 90, 4], [40, 88, 6], [46, 87, 2], [48, 85, 4], [52, 83, 4], [56, 86, 8]];
+  // bocinazo de metales: siete sierras que se abren de golpe
+  const braam = (b, t, m, d, v) => [[0, -.7], [.09, .7], [-.09, 0], [12, .4], [11.93, -.4], [7, 0]].forEach(([k, p]) => { let q = rnd(), l = 0, l2 = 0; const f = hz(m + k); b.add(t, d, p, v, s => { q += f * (1 - .05 * Math.exp(-s * 9)) / SR; q -= Math.floor(q); const c = 1 - Math.exp(-TAU * (220 + 2900 * Math.min(1, s / .12) * Math.exp(-s * 1.5)) / SR); l += (2 * q - 1 - l) * c; l2 += (l - l2) * c; return Math.tanh(l2 * 2.2) * Math.min(1, s / .02, (d - s) / .12); }); });
+  // cuerda de luz: arpegio de cristal que da vueltas por detrás
+  const luz = (b, t, m, v, pan) => { const w = TAU * hz(m); b.add(t, .5, pan, v, s => Math.sin(w * s + 2.4 * Math.exp(-s * 14) * Math.sin(w * 3.01 * s)) * Math.exp(-s * 9) * Math.min(1, s / .002)); };
+  // golpe de caja de estadio
+  const cajon = (t, v) => { caja(dr, t, v, 188, 9); toca(dr, t, 'palmada', v * .5); toca(dr, t, 'taiko', v * .35, 1.9); golpes.push(t); };
   for (let bar = 0; bar < N; bar++) {
-    const s = sec(bar), [r, n] = CHD[bar % 8], on = s === 'a' || s === 'c' || s === 'out';
-    if (bar % 2 === 0) for (const m of n) for (const [k, p] of [[0, -.5], [12, .5]]) toca(co, at(bar), 'oh', s === 'br' || s === 'in' ? .2 : .15, hz(m - k) / 196, p, B * 2);   // el coro es el mismo público, cantando
-    for (const m of [r + 24, ...n]) colchon(co, at(bar), m, B, .05, .08, .15, 5, .014);
-    if (on) {
-      for (const st of bar % 2 ? [0, 10] : [0, 6, 10]) { bombo(dr, at(bar, st), .95, 180, 50, .25); kicks.push(at(bar, st)); } for (const st of [4, 12]) { caja(dr, at(bar, st), .72, 196, 11); toca(dr, at(bar, st), 'palmada', .24); } for (const st of [7, 9, 14, 15]) caja(dr, at(bar, st), .14, 225, 26);
-      for (let st = 0; st < 16; st += 1) plato(dr, at(bar, st), st % 4 === 2 ? .2 : st % 2 ? .06 : .12, 50, st % 2 ? .4 : -.2);
-      reese(bs, at(bar), r + 12, B * (bar % 4 === 3 ? .75 : 1), .62, bar % 2 ? Q : Q * 2); for (const st of [0, 6, 10]) b808(bs, at(bar, st), r + 12, Q * .9, .3);
-      for (const st of [0, 3, 6, 10, 12]) for (const p of [-.7, .7]) nota(br, at(bar, st) + (p > 0 ? .009 : 0), 'metal', n[st % 3] - 12, st ? .2 : .32, p, Q * .8);
-    } else { reese(bs, at(bar), r + 12, B, .36 + (bar % 8) * .02, B / 2); for (const [st, v] of [[0, .7], [6, .35], [10, .45], ...(bar % 4 === 3 ? [[12, .5], [13, .55], [14, .6], [15, .65]] : [])]) toca(tk, at(bar, st), 'taiko', v, st % 4 ? 1.25 : 1, st % 4 ? .4 : -.2); }
-    if (bar % 4 === 0 && bar % 16 >= (s === 'a' ? 8 : 0) && s !== 'in') for (const [st, m, d] of M) { nota(ld, at(bar, st), 'metal', m, .42, 0, d * Q / 4 + .1); guia(ld, at(bar, st), m + (s === 'c' ? 12 : 0), d * Q / 4, .07, m - 1); }
-    if (s === 'c') for (let st = 0; st < 16; st += 2) nota(ld, at(bar, st), 'cencerro', n[(st / 2 * 2) % 3] + 12, .14, Math.sin(st * 2) * .8, .3);
-    if (bar % 8 === 0) toca(fx, at(bar), 'gong', .6, 1.05); if (on && bar % 4 === 3) { toca(vx, at(bar, 12), 'ras4', .5, .85, .3); toca(vx, at(bar, 8), 'eh', .5, .85); }
+    const s = sec(bar), [r, n] = CHD[bar % 8], full = s === 'a' || s === 'c' || s === 'z', fat = s === 'c' || s === 'z';
+    // ---- el espacio: siempre está, y se queda solo en la entrada y en el vacío ----
+    const hueco = s === 'in' || s === 'v'; for (const m of [r + 12, r + 24, ...n]) colchon(sp, at(bar), m, B, hueco ? .1 : .045, .15, .5, 5, .016);
+    if (bar % 2 === 0) for (const [st, m] of [[2, n[2] + 24], [10, n[0] + 25]]) luz(sp, at(bar, st), m, hueco ? .3 : .1, st > 4 ? .8 : -.8);   // señales de radio, lejos
+    const A = [n[0], n[1], n[2], n[0] + 12, n[2], n[1] + 12, n[2] + 12, n[1]]; for (let st = 0; st < 16; st++) luz(ar, at(bar, st), A[(st * 3 + bar) % 8] + 12, (hueco ? .1 + (s === 'in' ? bar * .012 : (bar - 48) * .02) : s === 'h' ? .15 : .12) * (st % 4 ? .75 : 1.15), Math.sin(st * 1.1 + bar) * .85);
+    if (bar % 8 === 0) toca(fx, at(bar), 'gong', hueco ? .7 : .5, .9);
+    if (hueco) { if (bar % 2 === 0) braam(br, at(bar), r + (bar % 8 === 6 ? 1 : 0), B * 1.7, .2 + (bar % 8) * .022); reese(bs, at(bar), r + 12, B, .2 + (bar % 8) * .035, B / (bar % 8 > 5 ? 4 : 1)); if (bar % 8 > 1) guia(sp, at(bar), n[2] + 12, B * .9, .05, n[2] + (bar % 2 ? 13 : 11)); }
+    if (hueco) for (const [st, v] of [[0, .85], [6, .4], [10, .5], ...(bar % 8 > 3 ? [[3, .35], [12, .5], [14, .55]] : [])]) toca(tk, at(bar, st), 'taiko', v, st % 4 ? 1.2 : .85, st % 4 ? .45 : -.2);
+    // ---- coro ----
+    if (s === 'h' || fat || s === 'a' && bar % 8 > 3 || s === 'in' && bar > 3) for (const st of s === 'h' ? [0, 6, 12] : fat ? [0, 8] : [0]) for (const m of n) for (const [k, p] of [[0, -.6], [12, .6], [-12, 0]]) toca(co, at(bar, st), 'oh', s === 'h' ? .26 : .17, hz(m - k) / 196, p, s === 'h' ? Q * 1.4 : B);
+    // ---- la banda ----
+    if (full) {
+      const K = fat ? (bar % 4 === 3 ? [0, 1, 2, 3, 6, 7, 8, 9, 10, 11] : [0, 1, 3, 6, 7, 8, 10, 11, 14, 15]) : bar % 2 ? [0, 3, 6, 8, 10, 11] : [0, 3, 6, 7, 10, 14];
+      for (const st of K) { bombo(dr, at(bar, st), st % 4 ? .74 : 1, 210, 50, .2); if (st % 2 === 0) kicks.push(at(bar, st)); } for (const st of [4, 12]) cajon(at(bar, st), .85);
+      for (const st of [7, 9, 15]) caja(dr, at(bar, st), .13, 225, 26); for (let st = 0; st < 16; st += fat ? 2 : 1) plato(dr, at(bar, st), fat ? (st % 4 ? .2 : .3) : st % 4 === 2 ? .22 : .08, fat ? 11 : 48, st % 4 ? .45 : -.3);
+      if (bar % 2 === 0) for (const [st, k, big] of RIFF) { const m = CHD[(bar + (st > 15 ? 1 : 0)) % 8][0] + 12 + k, t = at(bar, st); for (const p of [-.85, .85]) nota(gt, t + (p > 0 ? .008 : 0), 'guitarra', m, big ? .5 : .34, p, big ? Q * .55 : Q * .17); b808(sb, t, m - (k > 5 ? 12 : 0), big ? Q * .5 : Q * .22, big ? .5 : .36); }
+      reese(bs, at(bar), r + 12, B, fat ? .42 : .34, bar % 4 === 3 ? Q / 2 : Q);
+      if (bar % 4 === 0) braam(br, at(bar), r, B * .9, .22); if (fat && bar % 4 === 2) braam(br, at(bar), r + 1, B * .8, .2);
+      if (bar % 8 === 7) [8, 9, 10, 11, 12, 13, 14, 15].forEach((st, i) => toca(tk, at(bar, st), 'taiko', .45 + i * .05, 1.7 - i * .1, .6 - i * .17, .3));
+    } else if (s === 'h') {   // medio tiempo: cada golpe pesa una tonelada
+      for (const st of [0, 3, 10]) { bombo(dr, at(bar, st), 1, 190, 44, .34); kicks.push(at(bar, st)); } cajon(at(bar, 8), 1); for (let st = 0; st < 16; st += 4) plato(dr, at(bar, st), .3, 7, st % 8 ? .5 : -.4);
+      b808(sb, at(bar), r + 12, B * .6, .75, r + (bar % 4 === 3 ? 13 : 12)); b808(sb, at(bar, 10), r + 12, Q * 1.4, .6, r); reese(bs, at(bar), r + 12, B, .5, bar % 2 ? Q / 2 : Q * 2 / 3);
+      braam(br, at(bar), r, Q * 2.4, .34); braam(br, at(bar, 10), r + (bar % 2 ? 1 : 12), Q * 1.4, .28); for (const p of [-.85, .85]) nota(gt, at(bar), 'guitarra', r + 12, .5, p, Q * 2);
+    }
+    // ---- melodía: sintetizador que canta como un theremín sobre los metales; al final, a dos voces ----
+    if (bar % 4 === 0 && (s === 'a' && bar >= 16 || fat)) for (const [st, m, d] of M) { const t = at(bar, st), D = d * Q / 4; guia(ld, t, m, D, .17, m - 1); nota(ld, t, 'metal', m - 12, .36, -.2, D + .1); if (s === 'z' && bar >= 64) { guia(ld, t, m - 5, D, .1); nota(ld, t, 'metal', m - 17, .26, .4, D + .1); } }
+    if (full && bar % 4 === 3) { toca(vx, at(bar, 12), 'eh', .55, .8); toca(vx, at(bar, 8), 'ras4', .4, .8, .4); } if (full && bar % 4 === 1) toca(vx, at(bar, 14), 'laser', .3, .8, -.5);
   }
-  for (const b of [8, 32]) { golpe(fx, at(b), .7); plato(fx, at(b), .5, 2.4); toca(fx, at(b), 'dragon', .35, .7); } for (const b of [6, 29]) soplo(fx, at(b), at(b < 8 ? 8 : 32) - at(b), .34, 220, 7000); for (const b of [7, 31]) for (let k = 0; k < 16; k++) caja(dr, at(b, k), .06 + k * .024, 200 + k * 5, 20);
-  co.lp(4200).duck(kicks, .5, .1); bs.duck(kicks, .5, .06); filtro(dr, 1.7); br.lp(4500);
-  const send = new Bus(len).mix(co, .8).mix(ld, .7).mix(tk, .6).mix(br, .4).mix(vx, .6).mix(dr, .06).hp(220), dl = echo(new Bus(len).mix(ld, .6).mix(vx, .5), Q * .75, .42, .35);
-  master('cero', new Bus(len).mix(co, 1.1).mix(br, .8).mix(ld, .95).mix(vx).ancho(1.4).mix(tk, .9).mix(bs, .75).mix(dr, 1).mix(fx, .7).mix(dl).mix(hall(send, 2.8, .3)).brillo(2800, .3), [-3, 4.5, 8]);
+  for (const b of [8, 24, 32, 56]) { toca(fx, at(b), 'impacto', 1, .9); golpe(fx, at(b), .7); plato(fx, at(b), .55, 2.2); toca(fx, at(b), 'dragon', .35, .6); toca(fx, at(b) - 1 / .7, 'absorbe', .8, .7); soplo(fx, at(b - 3), B * 3, .24, 220, 5200); for (let k = 0; k < 16; k++) if (b !== 24) caja(dr, at(b - 1, k), .08 + k * .03, 195 + k * 6, 20); }
+  for (const b of [48, 64]) { toca(fx, at(b), 'impacto', .8, .75); plato(fx, at(b), .5, 2); toca(fx, at(b), 'portal', .5, .8); }
+  co.lp(4600).duck(kicks, .45, .08); bs.duck(kicks, .55, .06); sb.duck(kicks, .4, .04); sp.duck(kicks, .5, .12); filtro(dr, 1.9); gt.duck(golpes, .3, .06); filtro(gt, 1.5); br.lp(5200); ar.lp(t => 2600 + 1800 * Math.sin(t * .45));
+  const send = new Bus(len).mix(co, .8).mix(ld, .6).mix(tk, .6).mix(br, .5).mix(vx, .7).mix(ar, .9).mix(sp, .8).mix(dr, .05).hp(230), dl = echo(new Bus(len).mix(ld, .5).mix(vx, .5).mix(ar, 1).mix(sp, .4), Q * .75, .5, .45);
+  master('cero', new Bus(len).mix(co, 1.05).mix(gt, .95).mix(br, .9).mix(ld, 1.05).mix(ar, 1.1).mix(sp, 1.1).mix(vx).ancho(1.45).mix(tk, .9).mix(bs, .62).mix(sb, .7).mix(dr, 1.1).mix(fx, .75).mix(dl).mix(hall(send, 3.6, .3)).brillo(2800, .3), [-3, 3.5, 6], -8.6);
 }
 
 function embarque() {
