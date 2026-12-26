@@ -110,6 +110,32 @@ const RAW = {
   risa: () => { const b = buf(1.7); [0, .2, .39, .57, .76, .98].forEach((d, i) => { for (const k of [1, .5, 1.02]) mix(b, throat(.24, t => (112 - i * 7) * k * (1.12 - .9 * t), [[600, 4, 1.3], [1080, 6, 1], [2400, 7, .6]], t => at(t, .012) * ex(t, 9), { air: .3, rough: .4 }), d, 1 - i * .07); }); return sat(b, 1.6); },
   laser: () => { let p = 0, q = 0; return sat(make(.6, t => { p += 90 + 2600 * ex(t, 12); q += 1; return sin(TAU * p / KSR + 3 * ex(t, 6) * sin(TAU * 173 * t)) * ex(t, 6.5) * at(t, .001); }), 2.4); },
   cristal: () => { const b = buf(1.6); for (let k = 0; k < 34; k++) { const f = rr(1500, 6800); mix(b, modes(.5, [[f, rr(9, 24), 1], [f * 1.53, 26, .4]]), rr(0, 1) ** 2 * .9, rr(.15, .6)); } return mix(b, hp(noise(.2, t => ex(t, 24)), 1800), 0, 1); },
+  // ---- materiales: lo que se rompe suena a lo que es (materials.js). El hormigón no lleva agudos: serían cristales ----
+  escombro: () => {   // crujido seco, cuerpo grave y cascotes que ruedan
+    const b = buf(1.6); mix(b, drum(.6, 125, 46, 30, 9, .8, 600), 0, .55); mix(b, hp(lp(noise(.7, t => at(t, .002) * ex(t, 6.5)), t => 420 + 2300 * ex(t, 8)), 160), 0, 2.3);
+    for (let i = 0; i < 38; i++) { const t = .03 + rn() ** 1.7 * 1.25; mix(b, bp(noise(.07, u => at(u, .001) * ex(u, rr(45, 85))), rr(320, 1350), 2.2), t, rr(.9, 2.6) * (1 - t / 1.7)); } return lp(sat(b, 1.5), 3600);
+  },
+  ladrillo: () => {   // tabique: más seco y más claro, con el yeso que se deshace
+    const b = buf(1.1); mix(b, drum(.35, 190, 70, 34, 13, .7, 700)); mix(b, bp(noise(.5, t => at(t, .002) * ex(t, 11)), t => 420 + 900 * ex(t, 9), .8), 0, 1.5);
+    for (let i = 0; i < 26; i++) { const t = .02 + rn() ** 1.6 * .8, f = rr(420, 1250); mix(b, modes(.06, [[f, 75, 1], [f * 1.9, 120, .3]]), t, rr(.12, .4) * (1 - t)); } return sat(b, 1.4);
+  },
+  chapa: () => {   // plancha que se arruga: modos que no casan entre sí y tiemblan
+    const b = modes(1.2, [[142, 5, .8], [233, 6.5, .9], [391, 8, .75], [618, 10, .6], [947, 14, .5], [1480, 19, .34], [2310, 28, .2]]); each(b, (x, t) => x * (1 + .55 * sin(TAU * (23 - 9 * t) * t) * ex(t, 3.5)));
+    mix(b, bp(noise(.4, t => at(t, .003) * ex(t, 9) * (.6 + .4 * sin(TAU * 41 * t))), t => 1900 - 900 * cl(t / .3), 1.6), 0, 1.3); return sat(mix(b, drum(.2, 150, 60, 40, 20, .3)), 1.7);
+  },
+  tabla: () => {   // tablones: el chasquido, la fibra que cede y las astillas
+    const b = modes(.55, [[208, 21, .9], [476, 30, .7], [905, 46, .5], [1720, 74, .26]]); for (const [t, v] of [[0, 1.5], [.022, .9], [.05, .7], [.085, .55], [.14, .4], [.2, .3], [.29, .22]]) mix(b, bp(noise(.03, u => ex(u, 150)), rr(900, 2300), 1.8), t, v * 1.6); return sat(b, 1.6);
+  },
+  hojas: () => { const b = each(hp(noise(.9, t => at(t, .012) * ex(t, 4.6)), 1500), (x, t) => x * (.45 + .55 * Math.abs(sin(TAU * 17 * t + 5 * sin(TAU * 6 * t))))); for (let i = 0; i < 7; i++) mix(b, modes(.05, [[rr(700, 1700), 95, 1]]), rr(0, .32), rr(.15, .4)); return lp(b, 6500); },
+  // un trozo que cae al suelo, de cada material
+  cascote: () => mix(modes(.14, [[262, 52, .9], [505, 74, .5]]), bp(noise(.1, t => ex(t, 62)), 560, 1.6), 0, 1.7),
+  astilla: () => mix(modes(.12, [[540, 56, 1], [1210, 85, .45], [2050, 120, .2]]), bp(noise(.03, t => ex(t, 170)), 1700, 1.5), 0, .8),
+  esquirla: () => modes(.4, [[3140, 15, 1], [4760, 22, .6], [6900, 31, .3], [8800, 44, .15]]),
+  lata: () => mix(modes(.34, [[418, 13, .8], [1035, 19, .7], [1690, 25, .4], [2720, 36, .25]]), bp(noise(.03, t => ex(t, 150)), 2300, 1.4), 0, .7),
+  // ---- menús: piezas de teclado bueno. El chasquido dura menos de lo que se tarda en pensarlo y el cuerpo va afinado (su nota, la5, sigue el tono del tema) ----
+  muesca: () => mix(mix(modes(.05, [[1760, 135, .9], [3520, 170, .6], [5280, 230, .4], [440, 95, .4]]), hp(noise(.006, t => ex(t, 620)), 2800), 0, 1.3), mix(modes(.03, [[2640, 230, .4]]), hp(noise(.004, t => ex(t, 900)), 3200), 0, .5), .019, .5),
+  toque: () => { const b = modes(.12, [[880, 100, .9], [1760, 135, .8], [3520, 200, .5], [220, 60, .5]]); mix(b, hp(noise(.007, t => ex(t, 560)), 2400), 0, 1.4); return mix(b, mix(modes(.035, [[2640, 190, .5], [1320, 160, .35]]), hp(noise(.004, t => ex(t, 900)), 3000), 0, .7), .046, .7); },   // baja, hace tope y vuelve
+  tope: () => { const o = modes(.1, [[165, 42, 1], [410, 78, .4]]); mix(o, lp(noise(.02, t => ex(t, 190)), 900), 0, .8); const b = buf(.24); mix(b, o); return mix(b, o, .085, .75); },   // no se puede: dos golpes sordos
   latido: () => { const b = drum(.5, 95, 40, 26, 11, .15, 400); return sat(mix(b, drum(.3, 80, 38, 26, 14, .1, 300), .17, .7), 2.2); },
 };
 const bed = (s, fn) => { const b = buf(s); b.loop = true; fn(b); return b; };

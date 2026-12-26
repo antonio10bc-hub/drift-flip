@@ -23,7 +23,7 @@ export function createFirstRun({
       burst: (x, y, z, c, n) => { for (let i = 0; i < n; i++) spawn(i % 3 ? c : 0xffffff, V(x + rnd(-.8, .8), y, z + rnd(-.8, .8)), V(S.vx * .6 + rnd(-4, 4), rnd(1, 6), S.vz * .6 + rnd(-4, 4)), rnd(.3, .6), rnd(.1, .22), { basic: true, g: 12 }); },
       ring: (x, z) => { for (let i = 0; i < 22; i++) { const a = i / 22 * TAU; spawn(i % 3 ? 0x35d8ff : 0xffffff, V(x + Math.cos(a) * 1.5, .2, z + Math.sin(a) * 1.5), V(Math.cos(a) * 9, rnd(1, 5), Math.sin(a) * 9), rnd(.4, .8), rnd(.12, .26), { basic: true, g: 6 }); } },
       smash: (p, bricks) => {
-        S.vx *= .86; S.vz *= .86; S.trauma = Math.min(1, S.trauma + .55); AU.sfx('smash', 'concrete', S.x, S.y + 1, S.z, 2); AU.sfx('crash', .75); dustRing(S.x, S.y, S.z, 14, 7, .8); bigHit(S.x, S.y + 1, S.z, 1);
+        S.vx *= .86; S.vz *= .86; S.trauma = Math.min(1, S.trauma + .55); AU.sfx('smash', 'ladrillo', S.x, S.y + 1, S.z, 2); AU.sfx('crash', .75); dustRing(S.x, S.y, S.z, 14, 7, .8); bigHit(S.x, S.y + 1, S.z, 1);
         DEB.frac(bricks, { x: S.x, z: S.z, vx: S.vx, vz: S.vz, gy: 0 }, { size: 1.5, H: p.box.h, max: 60, life: 5 }); showTrick('¡PARED ROTA!', addCombo('PARED', 500));
       },
       photo: () => { if (!IS_TOUCH) MMA.photo(); },

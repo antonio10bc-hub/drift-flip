@@ -12,7 +12,7 @@ export function createSmash({ CITY, CASAS, FXL, spawn, dustRing, DEB, megaOn, AU
   // el rival también la atraviesa: se rompe a su paso, sin puntos para nadie
   function casaRival(r) {
     const BK = CITY.brk; for (const o of CASAS) if (!o.broken && r.y < o.h && inCasa(o, r.x, r.z_)) {
-      BK.smash(o); o.t = LIVE.simT; o.asmT = 0; FXL.push([LIVE.simT, 'b', o]); if (megaOn()) MBRK.add(o); AU.sfx('smash', 'concrete', o.x, 1.5, o.z, 2); dustRing(o.x, 0, o.z, 12, 5, .7);
+      BK.smash(o); o.t = LIVE.simT; o.asmT = 0; FXL.push([LIVE.simT, 'b', o]); if (megaOn()) MBRK.add(o); AU.sfx('smash', 'casa', o.x, 1.5, o.z, 2); dustRing(o.x, 0, o.z, 12, 5, .7);
       DEB.frac(BK.parts(o), { x: r.x, z: r.z_, vx: r.vx, vz: r.vz, gy: 0 }, { ...FRAC.casa, H: o.h });
     }
   }
@@ -30,7 +30,7 @@ export function createSmash({ CITY, CASAS, FXL, spawn, dustRing, DEB, megaOn, AU
       return;
     }
     const kind = o.lamp ? 'lamp' : LATE.brkKind(o);
-    LIVE.score += 25; if (!shock) { S.vx *= .975; S.vz *= .975; S.trauma = Math.min(1, S.trauma + .12); } AU.sfx('smash', o.casa ? 'concrete' : kind, o.x, o.h / 2, o.z, 1 + o.h / 6);
+    LIVE.score += 25; if (!shock) { S.vx *= .975; S.vz *= .975; S.trauma = Math.min(1, S.trauma + .12); } AU.sfx('smash', kind, o.x, o.h / 2, o.z, 1 + o.h / 6);
     if (o.casa && !shock) { LATE.bigHit(o.x, 1.5, o.z, 1); AU.sfx('crash', .75); LATE.showTrick('¡CASA ROTA!', LATE.addCombo('CASA', 500)); }   // la meta del circuito del parque
     DEB.frac(BK.parts(o), { x: S.x, z: S.z, vx: S.vx, vz: S.vz, gy: 0 }, { ...(FRAC[kind] || FRAC.def), H: o.h });
     if (o.hydrant && LIVE.CITYFX) LIVE.CITYFX.triggerGeyser(o.x, o.z);                                          // hidrante roto → géiser de agua interactivo

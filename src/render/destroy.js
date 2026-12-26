@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { createRng } from '../city/map-kit.js';
 import { clamp } from '../core/math.js';
+import { matOf, matsOf } from '../audio/materials.js';
 
 const DMAX = 360;
 const BASE = new THREE.BoxGeometry(1, 1, 1).attributes.position.array;
@@ -24,13 +25,13 @@ export function partsOfGroup(g, HULL) {
 // entrada de un lote (Batch: [w, h, d, c, x, y, z, ry]) → trozo
 export const partOfEntry = e => ({ w: e[0], h: e[1], d: e[2], c: e[3], x: e[4], y: e[5], z: e[6], ry: e[7] || 0 });
 
-export function createDebris({ scene, BOX, grad, HULL, groundH, onFx, isReplay, getSimT }) {
+export function createDebris({ scene, BOX, grad, HULL, groundH, onFx, isReplay, getSimT, onBote }) {
   const mk = m => { const o = new THREE.InstancedMesh(BOX, m, DMAX); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.count = 0; o.frustumCulled = false; scene.add(o); return o; };
   const body = mk(new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: grad }));
   body.setColorAt(0, _c.set(0xffffff)); body.instanceColor.setUsage(THREE.DynamicDrawUsage);
   const hull = mk(HULL);
   const list = [], pool = [];
-  let seedN = 1;
+  let seedN = 1, botes = 0;   // botes: cuántos trozos han sonado hace nada (solo se oyen los primeros y los gordos)
 
   // parts: trozos de partida · imp: { x, z, vx, vz } (choque) · o: { size (m por trozo), planks (tablas), H (altura del objeto), k (fuerza), max, life, seed }
   function frac(parts, imp, o = {}) {
@@ -57,7 +58,7 @@ export function createDebris({ scene, BOX, grad, HULL, groundH, onFx, isReplay, 
         const c = list.length >= DMAX ? list.shift() : (pool.pop() || { p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), s: new THREE.Vector3() });
         c.s.set(Math.max(.06, (x1 - x0) * .97), Math.max(.06, (y1 - y0) * .97), Math.max(.06, (z1 - z0) * .97));
         c.p.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).applyQuaternion(pq).add(_v.set(p.x, p.y, p.z));
-        c.q.copy(pq); c.c = p.c;
+        c.q.copy(pq); c.c = p.c; c.mat = o.mat || (p.mat ??= matOf(p));
         const hf = clamp((c.p.y - gy) / Math.max(1, H), 0, 1), rx = c.p.x - imp.x, rz = c.p.z - imp.z, rl = Math.hypot(rx, rz) || 1, push = Math.min(1, sp / 14 + .25);
         const f = sp * (.18 + .62 * hf) * r(.75, 1.1) * kk;
         c.v.set(dx * f + rx / rl * r(.8, 3) * push, r(1.2, 4.2) * (.35 + .65 * hf) * push * Math.min(1.5, kk), dz * f + rz / rl * r(.8, 3) * push);
@@ -76,7 +77,7 @@ export function createDebris({ scene, BOX, grad, HULL, groundH, onFx, isReplay, 
       const a = Math.random() * Math.PI * 2, rr = 3 + Math.random() * 5;
       A.p0.set(p.x + Math.cos(a) * rr, gy + Math.min(p.h, 1.5) / 2, p.z + Math.sin(a) * rr);
       A.q0.setFromEuler(new THREE.Euler(Math.random() * 3, Math.random() * 3, Math.random() * 3));
-      c.s.set(p.w, p.h, p.d); c.c = p.c; c.life = c.t = dur * (.85 + Math.random() * .3); c.asm = A; c.rest = false;
+      c.s.set(p.w, p.h, p.d); c.c = p.c; c.mat = null; c.life = c.t = dur * (.85 + Math.random() * .3); c.asm = A; c.rest = false;
       c.p.copy(A.p0); c.q.copy(A.q0); list.push(c);
     }
   }
@@ -94,7 +95,7 @@ export function createDebris({ scene, BOX, grad, HULL, groundH, onFx, isReplay, 
   function sinkIn(A) { for (const c of list) if (!c.asm && c.t > .7 && c.p.x > A[0] - 3 && c.p.x < A[3] + 3 && c.p.z > A[2] - 3 && c.p.z < A[5] + 3) { c.t = .7; c.rest = true; } }
   function clear() { for (const c of list) pool.push(c); list.length = 0; body.count = hull.count = 0; }
   function update(dt) {
-    let n = 0;
+    let n = 0; botes = Math.max(0, botes - dt * 9);
     for (let i = list.length - 1; i >= 0; i--) {
       const c = list[i]; c.t -= dt;
       if (c.t <= 0) { pool.push(c); list.splice(i, 1); continue; }
@@ -113,7 +114,7 @@ export function createDebris({ scene, BOX, grad, HULL, groundH, onFx, isReplay, 
           const hy = .5 * (Math.abs(e[1]) * c.s.x + Math.abs(e[5]) * c.s.y + Math.abs(e[9]) * c.s.z), gh = groundH(c.p.x, c.p.z, c.p.y);
           if (c.p.y - hy < gh) {
             c.p.y = gh + hy;
-            if (c.v.y < -2.5) { c.v.y *= -.28; c.v.x *= .7; c.v.z *= .7; c.w.multiplyScalar(.65); }
+            if (c.v.y < -2.5) { if (c.mat && c.v.y < -4 && botes < 5 && dt > 0 && !isReplay()) { botes++; onBote?.(c.mat, c.p.x, c.p.y, c.p.z, Math.max(c.s.x, c.s.y, c.s.z), -c.v.y); } c.v.y *= -.28; c.v.x *= .7; c.v.z *= .7; c.w.multiplyScalar(.65); }
             else {   // en el suelo: se frena y se asienta sobre su cara más plana
               c.v.y = 0; const k = Math.exp(-4 * dt); c.v.x *= k; c.v.z *= k; c.w.multiplyScalar(k);
               let a = 0, best = -1; for (let ax = 0; ax < 3; ax++) { const y = Math.abs(e[ax * 4 + 1]); if (y > best) { best = y; a = ax; } }
@@ -199,7 +200,7 @@ export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBr
   const delBox = b => { let i = boxes.indexOf(b); if (i >= 0) boxes.splice(i, 1); i = GB.dyn.indexOf(b); if (i >= 0) GB.dyn.splice(i, 1); };
   const qb = [];
   const rr = (a, b) => a + Math.random() * (b - a);
-  const chunkOf = (iv, c) => ({ w: iv[3] - iv[0], h: iv[4] - iv[1], d: iv[5] - iv[2], c, x: (iv[0] + iv[3]) / 2, y: (iv[1] + iv[4]) / 2, z: (iv[2] + iv[5]) / 2, ry: 0 });
+  const chunkOf = (iv, c, vid) => ({ vid, w: iv[3] - iv[0], h: iv[4] - iv[1], d: iv[5] - iv[2], c, x: (iv[0] + iv[3]) / 2, y: (iv[1] + iv[4]) / 2, z: (iv[2] + iv[5]) / 2, ry: 0 });
 
   // quita del mapa todo lo que cae dentro de R (colisión, cajas visibles y parches). Devuelve la cicatriz, los trozos y las cajas originales tocadas
   function carve(R, t) {
@@ -239,8 +240,8 @@ export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBr
         setEntry(B, L, k, false); sc.hid.push([L, k, B]);
         const iv = inter(a, R), va = vol(a);
         if (va > colV) { colV = va; col = e[3]; }
-        if (!ax[k] || vol(iv) > va * .6) chunks.push(partOfEntry(e));
-        else { for (const p of sub(a, R)) patches.push({ a: p, c: e[3], hull: e[8] >= 0, glow: L === 'g', sc }); chunks.push(chunkOf(iv, e[3])); }
+        const vid = L === 'g' || !!e.pane; if (!ax[k] || vol(iv) > va * .6) chunks.push({ ...partOfEntry(e), vid });
+        else { for (const p of sub(a, R)) patches.push({ a: p, c: e[3], hull: e[8] >= 0, glow: L === 'g', vid, sc }); chunks.push(chunkOf(iv, e[3], vid)); }
         dirty = true;
       }
     }
@@ -248,7 +249,7 @@ export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBr
     for (const p of patches) {
       if (p.mark || !hit3(p.a, R)) { keep.push(p); continue; }
       if (p.sc !== sc) merge(sc, p.sc);
-      chunks.push(chunkOf(inter(p.a, R), p.c));
+      chunks.push(chunkOf(inter(p.a, R), p.c, p.vid));
       for (const q of sub(p.a, R)) keep.push({ ...p, a: q, sc });
       dirty = true;
     }
@@ -330,7 +331,7 @@ export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBr
     }
     dirty = true; rebuild();
     const value = collapse ? 2400000 : small ? Math.round((15000 + V * 900) / 1000) * 1000 : fresh ? 180000 : 35000;
-    return { slow: !fresh ? .015 : small ? clamp(.03 + V / 260, .03, .14) : clamp(.12 + sp * .003, .12, .20), small, R, fresh, collapse, value };
+    return { slow: !fresh ? .015 : small ? clamp(.03 + V / 260, .03, .14) : clamp(.12 + sp * .003, .12, .20), small, R, fresh, collapse, value, ...matsOf(chunks) };
   }
   function merge(a, b) {
     if (a === b) return; const i = scars.indexOf(b); if (i >= 0) scars.splice(i, 1);

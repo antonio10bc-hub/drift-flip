@@ -130,7 +130,7 @@ export function makeAudio() {
     pan = [...new Set([...names, ...pan])].filter(n => n && !KB[n]); if (cooking || !pan.length) return;
     cooking = setTimeout(() => { cooking = 0; const n = pan.shift(); if (n) try { kit(n); } catch {} cook([]); }, 60);
   }
-  const COMMON = ['eh', 'oh', 'ras1', 'ras2', 'ras3', 'ras4', 'freno', 'uh', 'b808', 'palmada'];
+  const COMMON = ['eh', 'oh', 'ras1', 'ras2', 'ras3', 'ras4', 'freno', 'uh', 'b808', 'palmada', 'escombro', 'cascote', 'chapa', 'tabla', 'hojas', 'cristal', 'ladrillo', 'lata', 'astilla', 'esquirla'];
   function goTo(id) { if (id === spotId) return; spotId = id; const P = placeOf(id); if (P !== spot) { spot = P; setBed(P.bed); } cook([P.mel, P.hit, P.acc, P.bed && P.bed[0], ...(P.ev || []).map(e => e[0]), ...COMMON]); }
   // fondo del sitio (chicharras, selva): da la vuelta y se funde al cambiar de mapa
   let bed = null;
@@ -139,6 +139,8 @@ export function makeAudio() {
     if (!o) return; const g = G(0), s = src(kit(o[0]).b); chain(s, g, ambB); bed = { g, s, v: o[1] };
   }
   // la tónica del tema que suena, en la octava en la que canta el instrumento
+  // un clic del menú, afinado: n en semitonos sobre la tónica del tema
+  const paso = { n: 0, t: -9 }, clac = (t, name, v, n = 0, k = 1) => hit(uiB, t, name, v, clamp(tonic() * .92 * 2 ** (n / 12), .5, 2.2) * k);
   const tonic = () => { let f = MUS.root; while (f < 260) f *= 2; return f / 440; };
   const note = (t, n, v = .3, inst = spot.mel, dst = uiB, p = 0) => hit(dst, t, inst, v, tonic() * 2 ** (n / 12), p);
   // la firma de premios y trucos: el instrumento del sitio, en el tono de la música. gap: arpegio; sin él, rasgueo corto
@@ -199,7 +201,7 @@ export function makeAudio() {
     { const g = G(0), o1 = ac.createOscillator(), o2 = ac.createOscillator(), bp = F('bandpass', 900, 3), lp = F('lowpass', 2600); o1.type = 'sawtooth'; o2.type = 'sawtooth'; o1.frequency.value = 100; o2.frequency.value = 100.7; o1.connect(bp); o2.connect(bp); const sub = ac.createOscillator(); sub.frequency.value = 50; const sg = G(.5); chain(sub, sg, g); o1.start(); o2.start(); sub.start(); chain(bp, lp, g); LOOP.holoP = ac.createStereoPanner(); chain(g, LOOP.holoP, sfxB); LOOP.holo = g; }
     // emisores del mundo con voz propia (tráfico, grúa, jefe)
     EM.init();
-    MUS.init({ ac, out: musB, G, F, chain, ramp, now });
+    MUS.init({ ac, out: musB, G, F, chain, ramp, now }); MUS.onMotif = (id, at, q) => SFX.jefe(id, 'tema', at, q);
   }
 
   // ---- emisores posicionales continuos ----
@@ -229,7 +231,7 @@ export function makeAudio() {
     start(at) { const t = now(); for (let k = 0; k < 5; k++) nz(carIn, t + k * .11, { buf: BROWN, type: 'bandpass', f: 220, Q: 2, d: .09, v: .85 }); thump(carIn, t + .58, 90, 45, .3, .4); st.rpm = 2600; st.load = 1; },   // motor de arranque y arranca
     jump() { const t = now(); thump(carIn, t, 110, 55, .12, .45); nz(carIn, t, { buf: PINK, f: 500, f2: 1600, Q: .9, d: .25, v: .25, a: .02 }); modal(carIn, t + .02, [[420, .08, .3], [910, .06, .2]], .25); },   // suspensión que se descarga + aire
     land(k = .4) { const t = now(); thump(carIn, t, 85 + k * 30, 32, .3 + k * .25, .5 + k * .7); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 900, d: .25, v: .4 + k }); modal(carIn, t + .01, [[310, .12, .4], [760, .09, .3], [1540, .05, .2]], .2 + k * .3); nz(carIn, t + .02, { type: 'bandpass', f: 2600, Q: .5, d: .12, v: .12 * k }); if (k > .35) nz(carIn, t + .04, { f: 1100, Q: 7, d: .12, v: .25 * k, h: .04 }); },   // golpe de chasis + muelles + gravilla + chirrido de goma
-    badLand() { const t = now(); this.crash(1); for (let i = 0; i < 9; i++) tone(carIn, t + .05 + Math.random() * .25, { f: rnd(2800, 6500), d: rnd(.05, .15), v: .12 }); nz(carIn, t + .05, { f: 1600, Q: 1, d: .6, v: .35, h: .3 }); },   // chapa + cristales + arrastre
+    badLand() { const t = now(); this.crash(1); hit(carIn, t, 'chapa', .5, .9); for (let i = 0; i < 3; i++) hit(carIn, t + .12 + i * rnd(.07, .13), 'lata', .2, rnd(.8, 1.3), rnd(-.4, .4)); nz(carIn, t + .05, { f: 1600, Q: 1, d: .6, v: .35, h: .3 }); },   // chapa que se arruga, piezas que saltan y arrastre
     slam() { const t = now(); thump(carIn, t, 70, 24, .9, 1.4); nz(carIn, t, { buf: BROWN, type: 'lowpass', f: 600, d: .8, v: 1.2 }); modal(carIn, t, [[180, .4, .5], [455, .3, .3], [1020, .2, .2]], .5); const s = G(1); nz(s, t, { buf: PINK, type: 'lowpass', f: 400, d: 1.4, v: .8 }); s.connect(revIn); reap(2.5, s); },   // salida del Taller: caída en picado
     crash(k = .6) { const t = now(); const d = G(1), w = sat(4); chain(d, w, carIn); thump(d, t, 95, 30, .35, .7 * k + .2); nz(d, t, { buf: BROWN, type: 'lowpass', f: 1200, f2: 200, d: .35, v: .9 * k + .2 }); modal(d, t, [[237, .35, .5], [612, .25, .45], [1123, .18, .35], [2310, .12, .2], [3770, .08, .15]], .35 * k + .1); nz(d, t + .01, { f: 3000, Q: .6, d: .2, v: .25 * k }); reap(1.0, d, w); },   // golpe seco: cuerpo + chapa abollada
     trick(kind) { nz(carIn, now(), { buf: PINK, f: ({ roll: 900, pitch: 650, yaw: 1200, cork: 750 }[kind] || 900) * rnd(.94, 1.06), Q: 1.2, d: .1, v: .6, a: .012 }); },   // Q y E suenan cientos de veces: un soplo corto y flojo, algo más agudo o grave según el eje
@@ -343,22 +345,25 @@ export function makeAudio() {
     shift(up) { const t = now(); modal(carIn, t, [[210, .06, .5], [530, .05, .3]], .22); if (up) nz(carIn, t, { type: 'bandpass', f: 3000, f2: 1600, Q: 1.5, d: .12, v: .08 }); },   // clonc de la caja
     hand() { const t = now(); for (let i = 0; i < 3; i++) nz(carIn, t + i * .022, { f: 2600, Q: 3, d: .025, v: .9 }); modal(carIn, t + .07, [[480, .06, .5], [1210, .04, .3]], .25); },   // trinquete del freno de mano
     // ---- mundo ----
-    smash(kind, x, y, z, k = 1) {
-      const at = [x, y, z], o = out(at, 1, .3), t = now();
-      if (kind === 'tree') { nz(o, t, { f: 1400, Q: 1.2, d: .12, v: .9 }); nz(o, t + .03, { f: 900, Q: 2, d: .2, v: .7 }); thump(o, t, 120, 50, .25, .6); nz(o, t + .02, { buf: PINK, type: 'highpass', f: 1500, d: .9, v: .45, a: .02 }); for (let i = 0; i < 4; i++) nz(o, t + .08 + i * rnd(.03, .07), { f: rnd(1000, 2400), Q: 3, d: .04, v: .4 }); }   // tronco que cruje + hojas
-      else if (kind === 'bush') { nz(o, t, { buf: PINK, type: 'highpass', f: 1200, d: .5, v: .7, a: .01 }); for (let i = 0; i < 5; i++) nz(o, t + i * .04, { f: rnd(1800, 3500), Q: 2, d: .03, v: .35 }); }   // ramas finas
-      else if (kind === 'lamp') { modal(o, t, [[311, 1.2, .6], [847, .9, .45], [1623, .6, .3], [2690, .4, .2]], .7); for (let i = 0; i < 14; i++) tone(o, t + .02 + Math.random() * .3, { f: rnd(3000, 8000), d: rnd(.04, .12), v: .18 }); nz(o, t, { type: 'highpass', f: 4000, d: .35, v: .5 }); }   // poste que resuena + bombilla
-      else if (kind === 'crate') { thump(o, t, 160, 70, .12, .7); for (let i = 0; i < 5; i++) nz(o, t + i * rnd(.015, .04), { f: rnd(600, 1600), Q: 2.5, d: .06, v: .7 }); nz(o, t, { buf: BROWN, type: 'lowpass', f: 700, d: .2, v: .5 }); }   // tablones que se astillan
-      else if (kind === 'drum') { modal(o, t, [[146, .7, .8], [239, .5, .5], [417, .35, .35], [693, .2, .25]], .8); thump(o, t, 110, 50, .2, .6); nz(o, t + .25, { f: 900, Q: 3, d: .2, v: .2 }); }   // bidón hueco
-      else if (kind === 'glass') { nz(o, t, { type: 'highpass', f: 3500, d: .3, v: .8 }); modal(o, t, [[1870, .5, .45], [3130, .4, .3], [4720, .3, .2]], .45); for (let i = 0; i < 10; i++) tone(o, t + .01 + Math.random() * .35, { f: rnd(2600, 9000), d: rnd(.03, .1), v: .15 }); }   // cristal que estalla + esquirlas
-      else if (kind === 'concrete') { thump(o, t, 95, 38, .45, .95); nz(o, t, { buf: BROWN, type: 'lowpass', f: 500, d: .9, v: .8, a: .005 }); nz(o, t + .02, { buf: PINK, type: 'bandpass', f: 900, Q: .8, d: .6, v: .55 }); for (let i = 0; i < 8; i++) nz(o, t + .05 + i * rnd(.03, .08), { f: rnd(500, 1600), Q: 3, d: .05, v: rnd(.3, .55) }); for (let i = 0; i < 6; i++) tone(o, t + .04 + Math.random() * .4, { f: rnd(2600, 7000), d: rnd(.03, .09), v: .12 }); }   // hormigón que revienta + cascotes + cristales
-      else if (kind === 'metal') { modal(o, t, [[188, .9, .7], [433, .6, .5], [921, .45, .35], [1544, .3, .25]], .75, 1.4); thump(o, t, 130, 55, .18, .7); nz(o, t, { type: 'bandpass', f: 2400, Q: 1.5, d: .35, v: .5 }); for (let i = 0; i < 5; i++) nz(o, t + .05 + i * rnd(.04, .09), { f: rnd(1800, 4200), Q: 5, d: .06, v: .3 }); }   // chapa que se arruga
-      else if (kind === 'boom') { thump(o, t, 70, 24, .9, 1); nz(o, t, { buf: BROWN, type: 'lowpass', f: 260, d: 1.6, v: .9, a: .01 }); nz(o, t + .05, { buf: PINK, type: 'lowpass', f: 1200, d: 1.2, v: .45, a: .05 }); }   // golpe grave de fondo (derrumbes, impactos gordos)
+    // lo que se rompe suena a lo que es (materials.js). k: tamaño · vid: qué parte era cristal (0..1): un edificio solo suena a cristales si se lleva ventanas por delante
+    smash(kind, x, y, z, k = 1, vid = 0) {
+      const o = out([x, y, z], 1, .3, 2.6), t = now(), big = clamp(k, .6, 3), R = rnd(.94, 1.06) * (1.12 - .11 * big), V = .62 + .16 * big;
+      if (kind === 'stone' || kind === 'concrete') { hit(o, t, 'escombro', V * .95, R); if (k > 1.5) thump(o, t, 82, 30, .5, .7); }   // hormigón: revienta y rueda
+      else if (kind === 'casa' || kind === 'ladrillo') { hit(o, t, 'ladrillo', V * 1.05, R); hit(o, t + .05, 'tabla', V * .5, R * .85); thump(o, t, 110, 44, .3, .6); }   // tabique y vigas
+      else if (kind === 'tree') { hit(o, t, 'tabla', V * .75, R * .72); hit(o, t + .02, 'hojas', V * .5, .9); thump(o, t, 120, 50, .25, .6); }   // el tronco cruje y caen las hojas
+      else if (kind === 'bush' || kind === 'leaf') { hit(o, t, 'hojas', V * .55, rnd(1, 1.2)); hit(o, t, 'astilla', .2, rnd(.8, 1.1)); }
+      else if (kind === 'lamp') { modal(o, t, [[311, 1.2, .6], [847, .9, .45], [1623, .6, .3], [2690, .4, .2]], .62); hit(o, t, 'chapa', .3, 1.5); for (let i = 0; i < 3; i++) hit(o, t + .05 + i * rnd(.05, .09), 'esquirla', .16, rnd(.9, 1.3)); }   // el poste resuena y estalla la bombilla
+      else if (kind === 'crate' || kind === 'wood') { hit(o, t, 'tabla', V * .9, R); thump(o, t, 160, 70, .12, .55); }
+      else if (kind === 'drum') { modal(o, t, [[146, .7, .8], [239, .5, .5], [417, .35, .35], [693, .2, .25]], .8); thump(o, t, 110, 50, .2, .6); hit(o, t + .02, 'lata', .3, .7); }   // bidón hueco
+      else if (kind === 'glass') { hit(o, t, 'cristal', V * .72, rnd(.95, 1.12)); nz(o, t, { type: 'highpass', f: 3500, d: .18, v: .5 }); }
+      else if (kind === 'metal') { hit(o, t, 'chapa', V, R); thump(o, t, 130, 55, .18, .6); }
+      else if (kind === 'boom') { thump(o, t, 70, 24, .9, 1); nz(o, t, { buf: BROWN, type: 'lowpass', f: 260, d: 1.6, v: .9, a: .01 }); nz(o, t + .05, { buf: PINK, type: 'lowpass', f: 900, d: 1.2, v: .45, a: .05 }); }   // golpe grave de fondo (derrumbes, impactos gordos)
       else if (kind === 'spark') { for (let i = 0; i < 10; i++) tone(o, t + Math.random() * .25, { type: 'square', f: rnd(3000, 9000), d: rnd(.01, .04), v: .1 }); nz(o, t, { type: 'highpass', f: 5000, d: .2, v: .35 }); }   // chispas de metal
       else if (kind === 'cone') { thump(o, t, 260, 120, .07, .6); nz(o, t, { f: 1100, Q: 2.5, d: .08, v: .6 }); tone(o, t, { type: 'triangle', f: 410, f2: 300, d: .12, v: .2 }); }   // plástico
-      // lluvia de vóxeles: piezas que repiquetean al caer
-      for (let i = 0; i < 6 * k; i++) { const dt = rnd(.35, .9); nz(o, t + dt, { f: rnd(1500, 4000), Q: 4, d: .025, v: rnd(.1, .25) }); }
+      if (vid > .04 && kind !== 'glass') hit(o, t + .03, 'cristal', clamp(.25 + vid * 1.3, 0, .85), rnd(.95, 1.1));   // las ventanas que iban en el trozo
     },
+    // un trozo que llega al suelo (render/destroy.js avisa en cada bote): lo grande suena más grave
+    trozo(mat, x, y, z, m = 1, v = 5) { hit(out([x, y, z, 5], 1, .15, 1), now(), { glass: 'esquirla', metal: 'lata', wood: 'astilla', leaf: 'hojas' }[mat] || 'cascote', clamp(v / 22, .1, .6) * ({ leaf: .3, glass: .45, metal: .7 }[mat] || 2), clamp(1.5 - m * .3, .55, 1.4) * rnd(.9, 1.12)); },
     boom(x, y, z) { SFX.smash('boom', x, y, z, .6); },   // golpe grave aparte (no se lo come la separación mínima de 'smash')
     honk(x, y, z, cls) { const H = HONK_CLS[cls] || HONK_CLS.x, o = out([x, y, z], 1, .25, 1.2), t = now(), f = F('bandpass', H.bp, 1.2); f.connect(o); reap(1.2, f); for (const fr of H.f) tone(f, t, { type: H.w, f: fr, d: H.d, v: .35, a: .01, h: .3 }); },   // claxon de dos tonos (el de cada clase en los coches de calle)
     bumper(x, y, z) { const o = out([x, y, z], 1, .3, 1.0), t = now(); for (const [f, v] of [[1320, .3], [1980, .16], [2640, .08]]) tone(o, t, { type: 'square', f, d: .2, v, lp: 5000 }); thump(o, t, 170, 80, .08, .4); },   // campana de pinball
@@ -434,20 +439,22 @@ export function makeAudio() {
       else if (kind === 'rnd') { for (let i = 0; i < 8; i++) nz(o, t + i * .035, { f: rnd(1500, 3500), Q: 4, d: .02, v: .18 }); modal(o, t + .3, [[520, .15, .5], [1250, .1, .3]], .2); }
       else if (kind === 'save') { nz(o, t, { f: 2500, Q: 2, d: .02, v: .7 }); nz(o, t + .07, { f: 1800, Q: 2, d: .05, v: .55 }); nz(o, t + .03, { type: 'highpass', f: 5000, d: .06, v: .3 }); }   // obturador de foto
       else if (kind === 'del') { nz(o, t, { buf: PINK, f: 1200, f2: 400, d: .15, v: .25 }); }
-      else if (kind === 'mute') { nz(o, t, { f: 2800, Q: 3, d: .015, v: 3 }); tone(o, t, { f: 1200, d: .03, v: .2 }); }
-      else if (kind === 'open' || kind === 'close') { const up = kind === 'open'; nz(o, t, { f: 2800, Q: 3, d: .015, v: 3 }); nz(o, t, { buf: PINK, f: up ? 700 : 2200, f2: up ? 2200 : 700, Q: 1.5, d: .12, v: .35 }); hit(o, t, 'ras3', .13, up ? 1.25 : .8); }   // panel: clic + roce de disco (sube al abrir, baja al cerrar)
-      else { nz(o, t, { f: 2800, Q: 3, d: .015, v: 3 }); nz(o, t + .025, { f: 1700, Q: 3, d: .012, v: 1.6 }); modal(o, t, [[260, .035, .6], [1450, .018, .3]], .5); if (kind === 'go') { hit(o, t, 'b808', .4, 1.2); note(t, 0, .24); note(t + .08, 7, .26); } }   // clic mecánico con cuerpo; 'go': bajo y dos notas, «a jugar»
+      else if (kind === 'no') hit(o, t, 'tope', .3);   // aquí no se puede
+      else if (kind === 'back') { clac(t, 'toque', .75, -5); nz(o, t, { buf: PINK, f: 1500, f2: 500, Q: 1.5, d: .1, v: .2 }); }   // volver: el mismo botón, más abajo
+      else if (kind === 'open' || kind === 'close') { const up = kind === 'open'; clac(t, 'toque', .75, up ? 0 : -5); nz(o, t, { buf: PINK, f: up ? 600 : 2400, f2: up ? 2400 : 600, Q: 1.4, d: .16, v: .34 }); hit(o, t, 'ras3', .1, up ? 1.25 : .8); clac(t + .09, 'muesca', .22, up ? 7 : 0); }   // panel: botón y roce que sube al abrir y baja al cerrar
+      else { clac(t, 'toque', kind === 'go' ? .9 : .85); if (kind === 'go') { hit(o, t, 'b808', .4, 1.2); note(t, 0, .24); note(t + .08, 7, .26); } }   // 'go': bajo y dos notas, «a jugar»
     },
-    // moverse por los menús: muescas de una rueda mecánica. p: sentido (move: 1 | -1) o posición 0..1 (slide)
+    // moverse por los menús: muescas de una rueda buena, cortas y afinadas con el tema. Cada paso seguido en el mismo sentido sube (o baja) un peldaño de la escala; al parar, vuelve a empezar.
+    // hover: pasar por encima · move: cambiar de opción (p: sentido) · tab: cambiar de sección (p: sentido) · slide: deslizador (p: posición 0..1)
     tick(kind, p = 0) {
-      const t = now(), o = uiB, L = { hover: .3, move: .85, slide: .5 }[kind] || .85, k = (kind === 'hover' ? 1.3 : kind === 'slide' ? .8 + p * .55 : p < 0 ? .9 : 1.04) * rnd(.975, 1.025);
-      nz(o, t, { f: 3400 * k, Q: 2, d: .008, v: 2.6 * L }); modal(o, t, [[1750 * k, .024, .5], [2900 * k, .015, .3], [4600 * k, .009, .15]], .6 * L);
-      if (kind !== 'hover') modal(o, t, [[330 * k, .032, .6]], .6 * L);   // el «toc» de debajo
-      if (kind === 'move') nz(o, t + .032, { f: 2100 * k, Q: 3, d: .009, v: 1 * L });   // y la muesca que vuelve
+      const t = now(); if (t - paso.t > .9) paso.n = 0; paso.t = t; if (kind === 'slide') return void clac(t, 'muesca', .55, Math.round(p * 12));
+      const dir = p < 0 ? -1 : 1; if (kind === 'hover') { paso.n = (paso.n + 1) % 4; return void clac(t, 'muesca', .5, [0, 3, 5, 3][paso.n], rnd(.99, 1.01)); }
+      paso.n = clamp(paso.n + dir, -4, 6); const N = [0, 3, 5, 7, 10], q = ((paso.n % 5) + 5) % 5; clac(t, 'muesca', 1, N[q] + 12 * Math.floor(paso.n / 5));
+      if (kind === 'tab') { nz(uiB, t, { buf: PINK, f: dir > 0 ? 700 : 2000, f2: dir > 0 ? 2000 : 700, Q: 1.3, d: .13, v: .13 }); clac(t + .055, 'toque', .45); }
     },
-    jefe(id, how = 'reta') {   // el motivo de un jefe (places.js): al retarte, al ir a por ti y al ganarte. Si le ganas, se le cae al final
-      const J = JEFES[id]; if (!J) return; const t = now() + .05, q = how === 'pierde' ? .12 : .095, s = G(.35); s.connect(revIn); reap(4, s); MUS.duck(.4, 1.2);
-      J.n.forEach(([n, k], i) => { for (const o of [uiB, s]) note(t + k * q, how === 'pierde' && i === J.n.length - 1 ? n - 6 : n, .32, J.i, o); }); hit(uiB, t, J.h, .5); hit(uiB, t + J.n.at(-1)[1] * q, J.h, .55); if (how === 'gana') hit(uiB, t + J.n.at(-1)[1] * q, 'uh', .3);
+    jefe(id, how = 'reta', at = 0, q = how === 'pierde' ? .12 : .095) {   // la melodía de un jefe (places.js): al empezar el duelo ('reto': ya en el tono de su tema), al ir a por ti y al ganarte. Si le ganas, se le cae al final. 'tema': en los huecos de su canción, a compás (at, q)
+      const J = JEFES[id]; if (!J) return; const mot = how === 'tema', t = now() + (mot ? at : .05), s = G(mot ? .5 : .35), was = MUS.root; s.connect(revIn); reap(4 + at, s); if (!mot) MUS.duck(.4, 1.2); if (how === 'reto') MUS.root = MUS.bossRoot(id) || was;
+      J.n.forEach(([n, k], i) => { for (const o of [uiB, s]) note(t + k * q, how === 'pierde' && i === J.n.length - 1 ? n - 6 : n, mot ? .22 : .32, J.i, o); }); MUS.root = was; if (mot) return; hit(uiB, t, J.h, .5); hit(uiB, t + J.n.at(-1)[1] * q, J.h, .55); if (how === 'gana') hit(uiB, t + J.n.at(-1)[1] * q, 'uh', .3);
     },
     holoOn(id) {   // una proyección se enciende: tres capas de luz que se apilan; las de los jefes, con su motivo
       const t = now(), s = G(.6); s.connect(revIn); reap(3, s); [0, 7, 12, 19].forEach((n, i) => { const f = tonic() * 440 * 2 ** (n / 12); for (const o of [uiB, s]) tone(o, t + i * .07, { type: 'triangle', f: f * .5, f2: f, sweep: .09, d: .7, v: .07, a: .02 }); });
@@ -461,8 +468,8 @@ export function makeAudio() {
   // un sonido puntual: suena ya y se apunta para la repetición
   let clock = () => 0;
   // separación mínima entre dos disparos del mismo sonido: evita que se apilen (choques en cadena, rompibles en racimo, claxon mantenido…)
-  const GAP = { place: .5, pass: .16, crowd: 1, rivalGrind: .15, rivalLand: .15, crash: .08, land: .1, badLand: .25, smash: .03, honk: .4, grindOn: .08, grindOff: .08, wallOn: .15, wallJump: .1, sky: .4, turbo: .15, turboReady: .2, bank: .15, lose: .3, clean: .15, holoZap: .15, bumper: .08, magGrab: .3, catapult: .3, roar: .6, fire: .25, boing: .2, dragon: .6, trumpet: .6, stampede: .4, claw: .5, clawDrop: .3, samba: .15, burner: .5, puff: .12, toucan: .3, leaf: .12, hop: .12, yeti: .6, snow: .3, whoosh: .2, jefe: .8, holoOn: .3, universo: .4, huye: .5, ceroListo: 5, ceroLatido: .25, ceroReloj: .5, ceroRompe: .5, cork: .4, squeak: .12, claxon: .15, trick: .08, jump: .08, draftGo: .5, lip: .2, manual: .2, chute: .3, splash: .5, bell: 1, horn: 1, thunder: 1, ui: .03, tick: .028, count: .2 }, lastAt = {};
-  const NOREC = ['ceroListo', 'letraIn', 'letraFull', 'barrio', 'sitio', 'holoOn', 'ui', 'tick', 'dive', 'garageIn', 'replayIn', 'replayOut', 'start', 'travel'];
+  const GAP = { place: .5, pass: .16, crowd: 1, rivalGrind: .15, rivalLand: .15, crash: .08, land: .1, badLand: .25, smash: .03, trozo: .045, honk: .4, grindOn: .08, grindOff: .08, wallOn: .15, wallJump: .1, sky: .4, turbo: .15, turboReady: .2, bank: .15, lose: .3, clean: .15, holoZap: .15, bumper: .08, magGrab: .3, catapult: .3, roar: .6, fire: .25, boing: .2, dragon: .6, trumpet: .6, stampede: .4, claw: .5, clawDrop: .3, samba: .15, burner: .5, puff: .12, toucan: .3, leaf: .12, hop: .12, yeti: .6, snow: .3, whoosh: .2, jefe: .8, holoOn: .3, universo: .4, huye: .5, ceroListo: 5, ceroLatido: .25, ceroReloj: .5, ceroRompe: .5, cork: .4, squeak: .12, claxon: .15, trick: .08, jump: .08, draftGo: .5, lip: .2, manual: .2, chute: .3, splash: .5, bell: 1, horn: 1, thunder: 1, ui: .03, tick: .028, count: .2 }, lastAt = {};
+  const NOREC = ['ceroListo', 'letraIn', 'letraFull', 'barrio', 'sitio', 'holoOn', 'ui', 'tick', 'dive', 'garageIn', 'replayIn', 'replayOut', 'start', 'travel', 'trozo'];
   A.sfx = (name, ...args) => {
     if (!ac || !SFX[name]) return;   // suena aunque esté en mute (master a 0): así la repetición y el vídeo exportado tienen audio
     const pt = performance.now() / 1000; if (GAP[name] && pt - (lastAt[name] ?? -9) < GAP[name]) return; lastAt[name] = pt;
@@ -682,6 +689,6 @@ export function makeAudio() {
   A.setVol = v => { Object.assign(VOL, v); applyVol(); };
   // grabación: toma la mezcla antes del volumen/silencio (se graba con sonido aunque esté en mute)
   A.recStream = () => { if (!ac) return null; ac.resume().catch(() => {}); if (!recDst) { const g = G(.9 * VOL.gen), d = ac.createMediaStreamDestination(); lim.connect(g); g.connect(d); recDst = { g, d }; } return recDst.d.stream; };
-  A._ready = () => ready; A.duckMusic = (k, d) => MUS.duck(k, d); A.musicReady = () => MUS.ready(); A.musicDrop = left => MUS.drop(left); A.SFX = SFX; A.ENGINES = ENGINES; A._st = st; A._tap = () => master; A._dbg = () => ({ LOOP, EM, MUS, engLP, revG, carPan, world, play, ambB, sfxB, musB, uiB });
+  A._ready = () => ready; A.duckMusic = (k, d) => MUS.duck(k, d); A.musicReady = () => MUS.ready(); A.musicNear = id => MUS.near(id); Object.defineProperty(A, 'song', { get: () => MUS.now }); A.musicDrop = left => MUS.drop(left); A.SFX = SFX; A.ENGINES = ENGINES; A._st = st; A._tap = () => master; A._dbg = () => ({ LOOP, EM, MUS, engLP, revG, carPan, world, play, ambB, sfxB, musB, uiB });
   return A;
 }

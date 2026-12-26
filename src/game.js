@@ -254,7 +254,7 @@ function trailSeg(k, p, rec) {   // tramo de huella especial de la rueda k, con 
 }
 
 // trozos rígidos de lo que se rompe y modo DESTRUCCIÓN MASIVA (src/render/destroy.js)
-const DEB = createDebris({ scene, BOX, grad, HULL, groundH: (x, z, y) => groundH(x, z, y), onFx: e => FXL.push(e), isReplay: isRP, getSimT: () => LIVE.simT });
+const DEB = createDebris({ scene, BOX, grad, HULL, groundH: (x, z, y) => groundH(x, z, y), onFx: e => FXL.push(e), isReplay: isRP, getSimT: () => LIVE.simT, onBote: (...a) => AU.sfx('trozo', ...a) });
 const clearParts = () => { clearP0(); DEB.clear(); };
 const MEGA_ON = !/[?&]autotest/.test(location.search);   // siempre encendida, sin tecla que la apague (la prueba de recorridos mide el mapa con las paredes enteras)
 const megaOn = () => MEGA_ON && !RACE.on;

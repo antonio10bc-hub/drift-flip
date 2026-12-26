@@ -28,7 +28,8 @@ export function createSoundFrame({ mapEl, setEl, camera, GB, magPos, car, garage
       cov: sp.cov, wall: sp.wall, pass: sp.pass, surf, wet: LIVE.LIGHT_C ? Math.max(LIVE.LIGHT_C.wet || 0, LIVE.LIGHT_C.rain || 0) : 0, hold: isRP() && !!LIVE.REPLAY.state.pause, slow: RACE.slow > 0 || MSLOW.t > 0,
       rain: LIVE.LIGHT_C ? (LIVE.LIGHT_C.rain || 0) : 0, night: LIVE.LIGHT_C ? (LIVE.LIGHT_C.night ?? (LIVE.LIGHT_C.win ? 1 : 0)) : 0,
       holo: md.isRace ? null : { x: holo[1], y: P.y + 2, z: holo[2], d: holo[0] },
-      ...md.audioEnv(L, S, magPos), duel: md.isRace || !LIVE.RIV ? '' : LIVE.RIV.ring || LIVE.DFILM?.on && !LIVE.RIV.duel && LIVE.RIV.boss.on ? 'cero' : LIVE.RIV.duel || LIVE.RETO?.run ? 'duelo' : '', fase: LIVE.RIV?.ring ? LIVE.RIV.ring.i + 1 : 0, day: dayNow(), intro: LIVE.INI && LIVE.INI.phase !== 'fin' ? (LIVE.INI.film ? 'genesis' : 'yermo') : '', hush: LIVE.INI?.phase === 'listo', music: !(RACE.on && RACE.cd > 0), mult: S.combo ? S.combo.mult : 0, finalLap: RACE.on && RACE.lapN === LAPS - 1 && !RACE.done };
+      ...md.audioEnv(L, S, magPos), duel: md.isRace || !LIVE.RIV ? '' : LIVE.RIV.ring || LIVE.DFILM?.on && !LIVE.RIV.duel && LIVE.RIV.boss.on ? 'cero' : LIVE.RIV.duel ? 'duelo:' + LIVE.RIV.duel.r.def.id : LIVE.RETO?.run ? 'duelo' : '', fase: LIVE.RIV?.ring ? LIVE.RIV.ring.i + 1 : 0, day: dayNow(), intro: LIVE.INI && LIVE.INI.phase !== 'fin' ? (LIVE.INI.film ? 'genesis' : 'yermo') : '', hush: LIVE.INI?.phase === 'listo', music: !(RACE.on && RACE.cd > 0), mult: S.combo ? S.combo.mult : 0, finalLap: RACE.on && RACE.lapN === LAPS - 1 && !RACE.done };
+    if (!md.isRace && LIVE.RIV) AU.musicNear(LIVE.RIV.rival);
     AU.update(dt, c, env, LIVE.REPLAY.state ? LIVE.REPLAY.state.t : LIVE.simT);
   }
 
