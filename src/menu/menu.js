@@ -178,12 +178,25 @@ export function createMenu(D) {
       const row = [['MEJOR COMBO', fmt(D.best.combo)], ['MEJOR PARTIDA', fmt(D.best.score)], ['MULTIPLICADOR MÁXIMO', '×' + (S.get('mult') || 0)], ['COMBOS COBRADOS', fmt(S.get('combos'))], ['DAÑOS CAUSADOS', fmt(S.get('eur')) + ' €'], ['DISTANCIA', fmt(S.get('m') / 1000) + ' KM'],
         ['VELOCIDAD MÁXIMA', S.get('kmh') + ' KM/H'], ['TIEMPO AL VOLANTE', (h ? h + ' H ' : '') + mi + ' MIN'], ['CARRERAS', fmt(S.get('carreras'))], ['VICTORIAS', fmt(S.get('victorias'))], ['DUELOS GANADOS', fmt(S.get('duelos'))], ['RETOS GANADOS', fmt(S.get('retos'))]];
       box.innerHTML = `<div class="pl2"><div class="id"><div class="ph"><img alt=""></div><label>NOMBRE<input maxlength="12" placeholder="TU NOMBRE" autocomplete="off" spellcheck="false" value="${esc(S.name)}"></label><button class="mnk red" data-card="1">COMPARTIR MI CARNÉ</button><h3>TU PARTIDA</h3><div class="cop"></div></div>`
-        + `<div class="tp"><small>PUNTOS HISTÓRICOS</small><b style="--n:${Math.max(6, fmt(pts).length)}">${fmt(pts)}</b></div><dl>${row.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div>`;
+        + `<div class="tp"><small>PUNTOS HISTÓRICOS</small><em></em><b style="--n:${Math.max(6, fmt(pts).length)}">${fmt(pts)}</b></div><dl>${row.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl><div class="rkg"></div></div>`;
+      PIL.rank(D.rank.load());
       box.querySelector('.ph img').src = D.snap(); bk = null; PIL.copy();
-      box.querySelector('input').addEventListener('change', e => { e.target.value = S.name = e.target.value.trim().toUpperCase(); sfx('save'); });
+      box.querySelector('input').addEventListener('change', e => { e.target.value = S.name = e.target.value.trim().toUpperCase(); sfx('save'); if (D.rank.on && S.name) PIL.rank(D.rank.load()); });
       const b = box.querySelector('.tp b'), t0 = performance.now(); if (calm() || !pts) return;
       const roll = now => { if (my !== job || el.hidden) return; const k = Math.min(1, Math.max(0, (now - t0) / 700)); b.textContent = fmt(pts * (1 - (1 - k) ** 4)); if (k < 1) requestAnimationFrame(roll); };   // el número sube rodando
       requestAnimationFrame(roll);
+    },
+    async rank(ask, msg = '') {   // ranking mundial de puntos históricos (src/share/ranking.js)
+      const my = job, q = PIL.ask = {}, b = box.querySelector('.rkg'), head = '<h3>RANKING MUNDIAL</h3>'; if (!b.innerHTML) b.innerHTML = head + '<p class="mnh">CARGANDO…</p>';
+      let R; try { R = await ask; } catch (e) {
+        if (my !== job || PIL.ask !== q) return; if (e.name === 'nombre') return PIL.rank(D.rank.peek(), 'ESE NOMBRE NO VALE. PRUEBA CON OTRO.');
+        b.innerHTML = head + '<p class="mnh">AHORA NO SE PUEDE VER EL RANKING. TUS PUNTOS SIGUEN GUARDADOS.</p>'; return;
+      }
+      if (my !== job || PIL.ask !== q) return;   // ya se está en otra sección, o hay una petición más nueva
+      const li = r => `<li class="${r.yo ? 'yo' : ''}"><i>${r.n}</i><span translate="no">${esc(r.nombre)}</span><b>${fmt(r.pts)}</b></li>`, out = R.yo && !R.top.some(r => r.yo);
+      b.innerHTML = `<h3>RANKING MUNDIAL <small>${fmt(R.total)}</small></h3>` + (R.top.length ? `<ol>${R.top.map(li).join('')}${out ? li({ ...R.yo, yo: true, nombre: D.stats.name }) : ''}</ol>` : '<p class="mnh">TODAVÍA NO HAY NADIE. EL PRIMER PUESTO ESTÁ LIBRE.</p>')
+        + (msg ? `<p class="mnh al">${msg}</p>` : '') + (D.rank.on ? '<button class="mnk" data-rk="out">SALIR DEL RANKING</button>' : '<button class="mnk red" data-rk="in">ENTRAR EN EL RANKING</button><p class="mnh">TU NOMBRE Y TUS PUNTOS LOS VERÁ TODO EL MUNDO. PUEDES SALIR CUANDO QUIERAS.</p>');
+      const p = box.querySelector('.tp em'); if (p) p.textContent = R.yo ? 'Nº ' + fmt(R.yo.n) + ' DEL MUNDO' : '';
     },
     copy(msg) {   // guardar y cargar la partida (src/share/backup.js)
       const b = box.querySelector('.cop'); if (!b) return;
@@ -193,7 +206,9 @@ export function createMenu(D) {
     async click(d) {
       if (busy) return; busy = true;
       try {
-        if (d.card) await D.album.send(await D.carne());
+        if (d.rk === 'in' && !D.stats.name) { PIL.rank(D.rank.load(), 'PONTE UN NOMBRE PRIMERO.'); box.querySelector('input').focus(); }
+        else if (d.rk) { D.stats.save(); await PIL.rank(d.rk === 'in' ? D.rank.join() : D.rank.leave()); }
+        else if (d.card) await D.album.send(await D.carne());
         else if (d.bk === 'save') { D.stats.save(); await D.album.send(await D.backup.make()); PIL.copy('COPIA GUARDADA. TENLA FUERA DE ESTE DISPOSITIVO.'); }
         else if (d.bk === 'load') { const i = document.createElement('input'); i.type = 'file'; i.onchange = async () => { try { bk = await D.backup.read(i.files[0]); PIL.copy(); } catch { PIL.copy('ESE ARCHIVO NO ES UNA COPIA DE DRIFT FLIP, O ESTÁ DAÑADO.'); } }; i.click(); }
         else if (d.bk === 'yes' && bk) await D.backup.apply(bk);

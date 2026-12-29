@@ -687,7 +687,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 3. **Sin datos personales:** un identificador al azar por navegador. Nunca el nombre del piloto, los textos de la serigrafía ni lo que trae un enlace. Con Global Privacy Control no se manda nada. `?medir=0` deja de contar un navegador.
 4. **El embudo:** `$pageview` → `game_loaded` → `play_started` → `onboarding_step` (empieza, conducir, trucos, barra, rampas, paredes, ciudad) → `milestone` (3-minutos) → `duel_started` → `duel_ended` (gana).
 5. **Cuánto se usa cada sección:** `section_used`, con sus segundos, al salir de ella. Lo decide `usage()` en [src/game/usage.js](src/game/usage.js): una sección o pantalla nueva se añade allí. Un minuto sin tocar nada deja de contar.
-6. **Lo que se hace:** `race_started/ended/left`, `duel_started/ended`, `challenge_started/ended`, `zone_circuit_done`, `district_discovered`, `letter_found`, `map_travel`, `garage_call`, `garage_opened` (la primera vez), `menu_call`, `menu_opened` (con la llamada puesta), `globe_opened` (la primera vez), `car_changed`, `photo_taken`, `video_recorded`, `link_shared`, `invite_opened/accepted`, `settings_changed`, `onboarding_skipped`.
+6. **Lo que se hace:** `race_started/ended/left`, `duel_started/ended`, `challenge_started/ended`, `zone_circuit_done`, `district_discovered`, `letter_found`, `map_travel`, `garage_call`, `garage_opened` (la primera vez), `menu_call`, `menu_opened` (con la llamada puesta), `globe_opened` (la primera vez), `car_changed`, `photo_taken`, `video_recorded`, `link_shared`, `ranking_joined`, `invite_opened/accepted`, `settings_changed`, `onboarding_skipped`.
 7. **Cómo va:** `session_summary` (acumulado al esconder la pestaña: vale el último de cada sesión, con fps y calidad) y `js_error`, cinco por visita como mucho.
 8. **Las pruebas no cuentan:** solo se envía desde la web publicada, en sus dos dominios (`driftflip.fun` y `drift-flip.vercel.app`): uno nuevo se añade a `HOSTS`. En localhost los eventos quedan en `window.__medir`.
 
@@ -707,6 +707,15 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 10. **Todos los temas se oyen igual de fuertes**, a unos −9 LUFS, con su ajuste fino en `TRACKS` (`g`). Se componen por código: los jefes en `scripts/compone-jefes.mjs`, la ciudad en `scripts/compone-ciudad.mjs`, CERO y EMBARQUE en `scripts/compone-duelos.mjs`, y los instrumentos y la mezcla que comparten, en `scripts/banda.mjs`.
 11. **Cada cosa se rompe con el sonido de lo que es** ([src/audio/materials.js](src/audio/materials.js)). El material (piedra, metal, madera, cristal u hojas) sale del color y la forma de lo que rompes, sin apuntarlo a mano. El hormigón es un golpe grave y cascotes, sin agudos; **solo suena a cristal lo que tiene ventanas**, y tanto como cristal lleve. Los trozos también suenan al botar en el suelo, muy flojo y pocos a la vez.
 12. **Moverse por los menús es un clic corto y seco**, siempre el mismo sonido con distinta fuerza: muesca al pasar por encima, clic al pulsar, paso con giro al cambiar de sección (hacia arriba sube, hacia abajo baja), uno para abrir, otro para volver y un golpe sordo si no se puede. Todo botón suena solo ([src/menu/input-menus.js](src/menu/input-menus.js)): uno nuevo no necesita nada, y si trae su propio sonido no suenan los dos.
+
+## 29. Ranking mundial ([src/share/ranking.js](src/share/ranking.js))
+
+1. **Ordena los puntos históricos** del carné (sección PILOTO del menú): 50 primeros y tu puesto, aunque estés más abajo.
+2. **Se entra queriendo:** hasta pulsar ENTRAR EN EL RANKING no sale ningún dato tuyo; después, solo nombre, puntos y tiempo al volante, al abrir PILOTO y al esconder la pestaña. SALIR DEL RANKING borra la fila. Los enlaces (§22) siguen sin servidor.
+3. **Es lo único del juego con servidor** (Supabase, proyecto `drift-flip`, tabla en el esquema `privado`, sin acceso directo). Si no contesta, se dice en una línea y todo lo demás funciona igual.
+4. **Los puntos los cuenta el navegador,** así que se puede hacer trampa. El servidor solo frena lo imposible: nunca bajan, 5.000 por segundo al volante como mucho, y ese tiempo no corre más que el reloj. Un puesto falso se borra a mano en la tabla.
+5. **El id va en la copia de seguridad** y no se pierde al borrar el progreso: es lo único que permite actualizar o quitar tu fila.
+6. **En localhost no hay red:** para probarlo, `window.__ranking = (fn, datos) => respuesta`.
 
 ## Lista de comprobación: pieza nueva
 

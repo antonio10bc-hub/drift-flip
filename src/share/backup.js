@@ -25,11 +25,12 @@ export async function applyBackup(B, album) {
   if (B.fotos.length || B.caza.length) await album.restore(B);
   const old = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (OK.test(k) && k !== SKIP) old[k] = localStorage.getItem(k); }
   const swap = o => { for (const k of Object.keys(localStorage)) if (OK.test(k) && k !== SKIP) localStorage.removeItem(k); for (const [k, v] of o) localStorage.setItem(k, v); };
-  try { swap(B.ls); } catch (e) { swap(Object.entries(old)); throw e; }   // no cabe: se queda como estaba
+  const RK = 'driftflip.ranking', ls = old[RK] && !B.ls.some(([k]) => k === RK) ? [...B.ls, [RK, old[RK]]] : B.ls;   // la copia es de antes de entrar en el ranking: tu puesto sigue siendo tuyo
+  try { swap(ls); } catch (e) { swap(Object.entries(old)); throw e; }   // no cabe: se queda como estaba
   Storage.prototype.setItem = () => {}; location.reload();
 }
 // Borrar el progreso (AJUSTES): todo menos los gustos de quien juega y sus fotos. Al recargar empieza por la primera partida (src/start/primera.js)
-const KEEP = new Set([SKIP, ...['ajustes', 'sonido', 'look', 'lookName', 'creador'].map(k => 'driftflip.' + k)]);
+const KEEP = new Set([SKIP, ...['ajustes', 'sonido', 'look', 'lookName', 'creador', 'ranking'].map(k => 'driftflip.' + k)]);
 export async function resetProgress(album) {
   await album.forget().catch(() => {});   // sin álbum en este navegador no hay caza que borrar
   for (const k of Object.keys(localStorage)) if (OK.test(k) && !KEEP.has(k)) localStorage.removeItem(k);
