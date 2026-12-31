@@ -1,0 +1,2 @@
+// Drift Flip · la onda de voz de quien habla (DISENO.md §25.12): el diálogo de CHISPA y la ficha de un barrio. Se mueve con CSS (.wv en src/styles.css).
+export const voice = (n = 26) => `<div class="wv" aria-hidden="true">${Array.from({ length: n }, (_, i) => { const a = Math.abs(Math.sin(i * 2.3) * .6 + Math.sin(i * .9) * .4); return `<s style="--h:${(.3 + a * .7).toFixed(2)};--v:${(.2 + (i * 7 % 5) * .035).toFixed(3)}s;--o:${(-(i * 13 % 11) * .05).toFixed(2)}s"></s>`; }).join('')}</div>`;

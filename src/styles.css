@@ -1183,18 +1183,23 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 @keyframes shNo { 15% { translate: -9px 0; } 35% { translate: 8px 0; } 55% { translate: -6px 0; } 75% { translate: 4px 0; } }
 #map .zs .rt { width: 44px; height: 44px; }
 /* ficha de un barrio (src/menu/map-card.js): al pasar por encima, y con sus botones al elegirlo */
-#map .zc { position: absolute; z-index: 4; width: 316px; max-width: calc(100% - 28px); background: var(--paper); border: 4px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); pointer-events: none; }
+/* la ficha de un barrio, de la familia del diálogo de CHISPA: el color del barrio cortado en diagonal, su nombre detrás del coche y la onda de voz del jefe */
+#map .zc { position: absolute; z-index: 4; top: 14px; width: 344px; max-width: calc(100% - 28px); box-sizing: border-box; background: var(--paper); border: 6px solid var(--ink); pointer-events: none; }
 #map .zc.ask { pointer-events: auto; animation: mnIn .16s cubic-bezier(.2, .9, .3, 1.1); }
-#map .zc.izq { left: 14px; } #map .zc.der { right: 18px; } #map .zc { top: 14px; }
-#map .zc h3 { margin: 0; padding: 9px 14px; font: 400 21px/1.1 var(--font); background: var(--c); color: var(--ink); border-bottom: 4px solid var(--ink); }
-#map .zc .b { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
-#map .zc img { width: 104px; flex: none; }
-#map .zc dl { margin: 0; display: grid; gap: 7px; min-width: 0; }
-#map .zc dt { font-size: 9px; color: var(--grey); } #map .zc dd { margin: 1px 0 0; font-size: 15px; line-height: 1.2; }
+#map .zc.izq { left: 14px; } #map .zc.der { right: 18px; }
+#map .zc .hd { position: relative; height: 158px; } #map .zc .hd.no { height: 92px; }
+#map .zc .hd::before, #map .zc .hd::after { content: ''; position: absolute; inset: 0; background: var(--ink); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 52px), 0 100%); }
+#map .zc .hd::after { bottom: 7px; background: radial-gradient(circle, rgba(0, 0, 0, .16) 1.5px, transparent 2px) 0 0 / 9px 9px, var(--c); }
+#map .zc h3 { position: absolute; z-index: 1; left: 16px; top: 10px; margin: 0; font: 400 min(52px, calc(318px / var(--n)))/1 var(--font); white-space: nowrap; color: var(--ink); transform: skewX(-10deg); }
+#map .zc img { position: absolute; z-index: 2; left: 50%; bottom: 14px; width: 256px; translate: -50% 0; filter: drop-shadow(3px 0 0 var(--ink)) drop-shadow(-3px 0 0 var(--ink)) drop-shadow(0 3px 0 var(--ink)) drop-shadow(0 -3px 0 var(--ink)) drop-shadow(4px 4px 0 #fff); }
+#map .zc .j { display: flex; align-items: center; gap: 9px; padding: 4px 16px 0; } #map .zc .j b { font-weight: 400; font-size: 22px; line-height: 1.15; } #map .zc .j b { white-space: nowrap; } #map .zc .wv { flex: 0 1 auto; min-width: 0; overflow: hidden; height: 24px; margin-left: auto; } #map .zc .wv s { animation-iteration-count: 9; }
+#map .zc dl { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; padding: 7px 16px 12px; }
+#map .zc dt { font-size: 9px; color: var(--grey); } #map .zc dd { margin: 1px 0 0; font-size: 16px; line-height: 1.3; }
 #map .zc em { font-style: normal; font-size: 10px; color: var(--grey); white-space: nowrap; } #map .zc em.ok { color: var(--red); }
 #map .zc .l { display: flex; flex-wrap: wrap; gap: 4px; }
-#map .zc .l i { font-style: normal; width: 24px; height: 24px; display: grid; place-items: center; font-size: 14px; border: 2px dashed var(--grey); color: var(--grey); } #map .zc .l .ok { border: 2px solid var(--ink); background: var(--l); color: #fff; }
-#map .zc .q { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; padding: 2px 14px 16px; } #map .zc .q.du { grid-template-columns: 1fr; }
+#map .zc .l i { font-style: normal; width: 24px; height: 24px; box-sizing: border-box; display: grid; place-items: center; font-size: 13px; border: 2px dashed var(--grey); color: var(--grey); } #map .zc .l .ok { border: 2px solid var(--ink); background: var(--l); color: #fff; }
+#map .zc .q { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; padding: 0 14px 16px; } #map .zc .q.du { grid-template-columns: 1fr; }
+@media (max-height: 500px) { #map .zc { top: 6px; } #map .zc .hd { height: 88px; } #map .zc .hd::before, #map .zc .hd::after { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 26px), 0 100%); } #map .zc h3 { font-size: min(30px, calc(185px / var(--n))); top: 8px; } #map .zc img { width: 150px; left: auto; right: 6px; translate: none; } #map .zc dl { padding: 2px 16px 7px; } #map .zc .q, #map .zc .q.du { grid-template-columns: 3fr 2fr; padding-bottom: 9px; } #map .zc .q .mnk { padding: 8px 6px; font-size: 11px; } }
 #map .me { position: absolute; z-index: 2; translate: -50% -50%; pointer-events: none; }
 /* tu flecha: retícula fina que gira despacio, una onda corta y brillo de holograma */
 #map .s-mapa .me canvas { animation: meGlow 2.4s ease-in-out infinite; }
@@ -1605,8 +1610,8 @@ body:has(#res:not([hidden])) :is(#rts, #pop, #bnew) { visibility: hidden; }
 #dlg { position: fixed; inset: 0; z-index: 45; pointer-events: none; font-family: var(--font); }
 #dlg[hidden] { display: none; }
 #dlg.mapa { pointer-events: auto; cursor: pointer; }
-#dlg.viaja .bx { left: auto; right: 4vw; translate: none; width: min(620px, 94vw); pointer-events: none; } #dlg.viaja .sk { pointer-events: auto; }   /* el mapa de debajo se sigue pulsando */
-@media (orientation: portrait) { #dlg.viaja .bx { right: 3vw; bottom: auto; top: calc(92px + env(safe-area-inset-top, 0px)); } }   /* de pie, los primeros barrios están abajo */
+#dlg.viaja .bx { --w: 220px; left: auto; right: 4vw; translate: none; width: min(700px, 94vw); pointer-events: none; } #dlg.viaja .sk { pointer-events: auto; }   /* el mapa de debajo se sigue pulsando */
+@media (max-width: 760px), (orientation: portrait) { #dlg.viaja .bx { --w: 124px; right: 2vw; width: 96vw; } }
 #dlg.viaja.sube .bx { bottom: auto; top: calc(92px + env(safe-area-inset-top, 0px)); }
 @media (orientation: portrait) { #dlg.viaja:not(.sube) .bx { top: auto; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } }
 #map .glow { pointer-events: none; }
@@ -1619,28 +1624,37 @@ body:has(#res:not([hidden])) :is(#rts, #pop, #bnew) { visibility: hidden; }
 @keyframes manoR { 0%, 42% { opacity: 0; scale: .2; } 50% { opacity: 1; } 100% { opacity: 0; scale: 1.25; } }
 @media (prefers-reduced-motion: reduce) { #map .mano, #map .mano i { animation: none; } }
 body:has(#map .zc) #dlg.viaja { visibility: hidden; }   /* la ficha de un barrio manda */
-#dlg .bx { --c: #5ad06a; position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom, 0px)); translate: -50% 0; width: min(800px, 94vw); box-sizing: border-box; display: grid; grid-template-columns: 168px minmax(0, 1fr); background: var(--paper); color: var(--ink); border: 5px solid var(--ink); box-shadow: 8px 8px 0 var(--ink), 0 0 0 3px #fff; pointer-events: auto; cursor: pointer; animation: dlgIn .3s cubic-bezier(.2, 1.25, .4, 1) both; }
-#dlg figure { position: relative; margin: 0; background: radial-gradient(circle, rgba(0, 0, 0, .22) 1.6px, transparent 2px) 0 0 / 9px 9px, var(--c); border-right: 5px solid var(--ink); display: grid; place-items: center; }
-#dlg img { width: 124%; margin-left: -18px; margin-top: -34px; filter: drop-shadow(2px 0 0 var(--ink)) drop-shadow(-2px 0 0 var(--ink)) drop-shadow(0 2px 0 var(--ink)) drop-shadow(0 -2px 0 var(--ink)) drop-shadow(4px 4px 0 #fff); animation: dlgB 1.1s ease-in-out infinite; } #dlg img:not([src]) { display: none; }
-#dlg figure i { position: absolute; left: 8px; bottom: 8px; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 3px solid var(--ink); font-size: 26px; } #dlg figure .ic { width: 1.1em; height: 1.1em; margin: 0; }
-#dlg .bx > div { padding: 0 22px 46px; min-width: 0; min-height: 132px; }
-#dlg b { position: relative; z-index: 1; display: inline-block; margin: -16px 0 10px -6px; padding: 7px 18px 8px; font-weight: 400; font-size: 20px; line-height: 1; color: #fff; background: var(--red); border: 4px solid var(--ink); transform: skewX(-10deg); }
-#dlg p { margin: 0; font-size: 21px; line-height: 1.38; }
+#dlg .bx { --c: #5ad06a; --s: 30px; --w: clamp(200px, 24vw, 310px); position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom, 0px)); translate: -50% 0; width: min(960px, 94vw); min-height: calc(var(--w) * .66); box-sizing: border-box; display: grid; grid-template-columns: var(--w) minmax(0, 1fr); color: var(--ink); pointer-events: auto; cursor: pointer; animation: dlgIn .3s cubic-bezier(.2, 1.25, .4, 1) both; }   /* corte de duelo: --s, lo que se inclina · --w, la parte del coche */
+#dlg .bx::before, #dlg .bx::after, #dlg figure::before, #dlg figure::after { content: ''; position: absolute; inset: 0; background: var(--ink); clip-path: polygon(var(--s) 0, 100% 0, calc(100% - var(--s)) 100%, 0 100%); }
+#dlg .bx { isolation: isolate; } #dlg .bx::before { z-index: -2; } #dlg .bx::after { z-index: -1; inset: 6px 8px; background: var(--paper); }
+#dlg figure { position: relative; margin: 0; }
+#dlg figure::before { inset: 6px calc(var(--s) * -1 - 7px) 6px 8px; }
+#dlg figure::after { inset: 6px calc(var(--s) * -1) 6px 8px; background: radial-gradient(circle, rgba(0, 0, 0, .16) 1.6px, transparent 2px) 0 0 / 9px 9px, var(--c); }
+#dlg img { position: absolute; z-index: 2; left: calc(var(--w) * -.06); bottom: 2px; width: calc(var(--w) * 1.08); filter: drop-shadow(3px 0 0 var(--ink)) drop-shadow(-3px 0 0 var(--ink)) drop-shadow(0 3px 0 var(--ink)) drop-shadow(0 -3px 0 var(--ink)) drop-shadow(5px 5px 0 #fff); animation: dlgB 1.1s ease-in-out infinite; } #dlg img:not([src]) { display: none; }
+#dlg b { position: absolute; z-index: 1; left: calc(var(--s) + 12px); top: 12px; font-weight: 400; font-size: calc(var(--w) * .172); line-height: 1; transform: skewX(-10deg); }   /* el nombre, detrás del coche */
+#dlg .bx > div { position: relative; z-index: 2; }
+#dlg .bx > div { padding: 20px calc(var(--s) + 14px) 54px calc(var(--s) + 22px); min-width: 0; }
+.wv { display: flex; align-items: center; gap: 4px; height: 26px; } #dlg .wv { margin-bottom: 9px; }
+.wv s { flex: none; width: 5px; height: 100%; background: color-mix(in srgb, var(--c) 80%, var(--ink)); transform: scaleY(.14); animation: voz var(--v) var(--o) ease-in-out infinite alternate; }
+#dlg.all .wv s { animation: none; }   /* ya ha terminado la frase */
+@keyframes voz { from { transform: scaleY(.14); } to { transform: scaleY(var(--h)); } }
+@media (prefers-reduced-motion: reduce) { .wv s, #dlg.all .wv s { animation: none; transform: scaleY(var(--h)); } }
+#dlg p { margin: 0; font-size: 20px; line-height: 1.38; }
 #dlg p span { display: inline-block; clip-path: inset(-10% 100% -10% 0); animation: dlgT var(--t) var(--d) steps(var(--n)) forwards; } #dlg p .hi { color: var(--red); }
 #dlg.all p span { animation: none; clip-path: none; }
 #dlg button { font: 400 13px/1 var(--font); cursor: pointer; border: 0; }
-#dlg .nx { position: absolute; right: 14px; bottom: 12px; display: flex; align-items: center; gap: 9px; padding: 8px 12px; background: var(--ink); color: #fff; } #dlg .nx::after { content: ''; border: 6px solid transparent; border-left: 9px solid var(--rail); border-right: 0; }
+#dlg .nx { position: absolute; z-index: 2; right: calc(var(--s) + 16px); bottom: 18px; display: flex; align-items: center; gap: 9px; padding: 9px 14px; background: var(--red); color: #fff; transform: skewX(-10deg); } #dlg .nx::after { content: ''; border: 6px solid transparent; border-left: 9px solid var(--rail); border-right: 0; }
 #dlg .nx:empty { display: none; }
-#dlg.all .nx { animation: dlgN .8s ease-in-out infinite; } #dlg .nx.no { animation: nope .35s !important; background: var(--red) !important; }
-#dlg .sk { position: absolute; left: 190px; bottom: 14px; padding: 6px 2px; background: none; color: var(--grey); font-size: 11px; } #dlg .sk:hover { color: var(--red); } #dlg.fin .sk { display: none; }
-body.mcta #dlg .bx { left: auto; right: 4vw; translate: none; width: min(740px, 100vw - 420px); }
+#dlg.all .nx { animation: dlgN .8s ease-in-out infinite; } #dlg .nx.no { animation: nope .35s !important; background: var(--ink) !important; }
+#dlg .sk { position: absolute; z-index: 2; left: calc(var(--w) + var(--s) + 6px); bottom: 18px; padding: 6px 2px; background: none; color: var(--grey); font-size: 11px; } #dlg .sk:hover { color: var(--red); } #dlg.fin .sk { display: none; }
+body.mcta #dlg .bx { --w: 230px; left: auto; right: 4vw; translate: none; width: min(740px, 100vw - 420px); }
 #dlg:is(.azar, .fin) .bx { width: min(800px, 100vw - 700px); }
 body.dlg #padh { display: none !important; } body.dlg :is(#map .mh, #spd) { visibility: hidden; }
 @keyframes dlgIn { from { transform: translateY(60px); opacity: 0; } }
 @keyframes dlgT { to { clip-path: inset(-10% -4% -10% 0); } }
 @keyframes dlgB { 50% { transform: translateY(-4px) rotate(-1.5deg); } }
-@keyframes dlgN { 50% { transform: translateX(4px); background: var(--red); } }
-@media (max-width: 1250px) { #dlg:is(.azar, .fin) .bx { grid-template-columns: minmax(0, 1fr); } #dlg:is(.azar, .fin) figure { display: none; } #dlg:is(.azar, .fin) .sk { left: 20px; } #dlg:is(.azar, .fin) p { font-size: 17px; } }
-@media (max-width: 760px), (orientation: portrait) { #dlg .bx, body.mcta #dlg .bx, #dlg:is(.azar, .fin) .bx { left: 50%; right: auto; translate: -50% 0; width: min(640px, 94vw); grid-template-columns: 96px minmax(0, 1fr); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } #dlg.mapa .bx, body.mcta #dlg.mapa .bx { bottom: auto; top: calc(96px + env(safe-area-inset-top, 0px)); } #dlg.taller .bx { bottom: calc(230px + env(safe-area-inset-bottom, 0px)); } #dlg:is(.azar, .fin) .bx { bottom: auto; top: calc(150px + env(safe-area-inset-top, 0px)); } #dlg.fin .bx { top: auto; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } #dlg:is(.azar, .fin) figure { display: grid; } #dlg p, #dlg:is(.azar, .fin) p { font-size: 16px; } #dlg .bx > div { padding: 0 14px 44px; } #dlg b { font-size: 16px; } #dlg .sk, #dlg:is(.azar, .fin) .sk { left: 114px; } #dlg figure i { width: 32px; height: 32px; font-size: 19px; } }
-@media (max-height: 500px) { #dlg .bx { bottom: 8px; } #dlg .bx > div { min-height: 0; } #dlg p { font-size: 15px; } }
+@keyframes dlgN { 50% { translate: 5px 0; } }
+@media (max-width: 1400px) { #dlg:is(.azar, .fin) .bx { --s: 16px; --w: 0px; min-height: 150px; } #dlg:is(.azar, .fin) figure { display: none; } #dlg:is(.azar, .fin) .bx > div { grid-column: 1 / -1; padding-top: 28px; } #dlg:is(.azar, .fin) b { z-index: 3; top: -16px; padding: 7px 14px 8px; font-size: 20px; background: var(--c); border: 4px solid var(--ink); } #dlg:is(.azar, .fin) p { font-size: 17px; } }   /* al lado del taller no cabe el coche */
+@media (max-width: 760px), (orientation: portrait) { #dlg .bx, body.mcta #dlg .bx, #dlg:is(.azar, .fin) .bx { --s: 14px; --w: 124px; left: 50%; right: auto; translate: -50% 0; width: min(640px, 96vw); min-height: 0; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } #dlg.mapa .bx, body.mcta #dlg.mapa .bx { bottom: auto; top: calc(96px + env(safe-area-inset-top, 0px)); } #dlg.taller .bx { bottom: calc(230px + env(safe-area-inset-bottom, 0px)); } #dlg:is(.azar, .fin) .bx { bottom: auto; top: calc(150px + env(safe-area-inset-top, 0px)); } #dlg.fin .bx { top: auto; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } #dlg:is(.azar, .fin) figure { display: block; } #dlg:is(.azar, .fin) b { z-index: 1; top: 14px; padding: 0; background: none; border: 0; } #dlg b, #dlg:is(.azar, .fin) b { font-size: 21px; } #dlg p, #dlg:is(.azar, .fin) p { font-size: 15px; } #dlg .bx > div, #dlg:is(.azar, .fin) .bx > div { grid-column: auto; padding: 16px 20px 50px 28px; } #dlg img { bottom: 22%; } .wv s { width: 4px; } #dlg .wv { height: 20px; gap: 3px; } #dlg .nx { right: 24px; bottom: 13px; padding: 8px 10px; gap: 6px; font-size: 12px; } #dlg .sk { bottom: 15px; } }
+@media (max-height: 500px) { #dlg .bx { --w: 180px; bottom: 8px; min-height: 0; } #dlg .bx > div { padding-top: 12px; padding-bottom: 46px; } #dlg .wv { height: 16px; margin-bottom: 4px; } #dlg .nx, #dlg .sk { bottom: 12px; } #dlg p { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { #dlg *, #dlg .nx { animation: none !important; } #dlg p span { clip-path: none; } }

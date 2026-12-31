@@ -4,7 +4,8 @@
 import { LOCK } from '../input/keys.js';
 import { JOY } from '../input/mobile.js';
 import { K, pressed, S, LIVE, GR } from '../game/state.js';
-import { emblemSvg, RIVAL } from '../rivals/rivals-data.js';
+import { RIVAL } from '../rivals/rivals-data.js';
+import { voice } from '../hud/voice.js';
 import { t } from '../i18n.js';
 
 const SHOW = 3.5, MAX = 7, CPS = 24;   // s de cartel · como mucho, si aún vas por el aire o en una barra · ms por letra
@@ -20,9 +21,9 @@ const SAY = {
 };
 const VIEW = 8, A = 0;   // botones del mando (src/input/pad.js)
 
-export function createTour({ AU, mapEl, garageEl, snapCar, INTRO, GCALL, RESULT, rookie, LATE }) {
+export function createTour({ AU, mapEl, garageEl, front, INTRO, GCALL, RESULT, rookie, LATE }) {
   const el = document.createElement('div'); el.id = 'dlg'; el.hidden = true;
-  el.innerHTML = `<div class="bx" role="dialog" aria-live="polite"><figure><img alt=""><i>${emblemSvg(ME.id)}</i></figure><div><b>${ME.name}</b><p></p></div><button class="nx"></button><button class="sk" data-sk="1">SALTAR</button></div>`; document.body.append(el);
+  el.innerHTML = `<div class="bx" role="dialog" aria-live="polite"><figure><img alt=""></figure><b>${ME.name}</b><div>${voice()}<p></p></div><button class="nx"></button><button class="sk" data-sk="1">SALTAR</button></div>`; document.body.append(el);
   const img = el.querySelector('img'), txt = el.querySelector('p'), nx = el.querySelector('.nx');
   const OFF = /[?&]autotest/.test(location.search), cl = document.body.classList;
   let phase = '', time = 0, line = 0, typed = 0, len = 0, was = false, blip = 0;   // typed: ms que lleva escribiendo · was: hace un momento aún estaba encerrado en el parque
@@ -37,7 +38,7 @@ export function createTour({ AU, mapEl, garageEl, snapCar, INTRO, GCALL, RESULT,
   const busy = () => !el.hidden && typed < len * CPS;
   const all = () => { typed = 1e9; el.classList.add('all'); };
   const KEY = { key: 'ESPACIO', touch: 'SIGUIENTE' }, go = () => KEY[mode()] || LATE.PAD.name(A), pad = i => LATE.PAD.name(i);
-  const face = () => { if (img.src) return; try { img.src = snapCar(ME.cfg, { clear: true, right: true }); } catch { img.remove(); } };
+  const face = () => { if (img.src) return; try { img.src = front(ME.cfg); } catch { img.remove(); } };
   let skip = null;   // viaja: qué hacer si se pulsa SALTAR
   const free = () => phase === 'fin' || phase === 'viaja';   // habla sin quitar los mandos
   function to(p) { phase = p; time = 0; line = 0; el.className = p; }
