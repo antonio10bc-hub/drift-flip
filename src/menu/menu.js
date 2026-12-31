@@ -33,7 +33,7 @@ export function createMenu(D) {
     let veil = null, late = null, shk = null;   // veil: barrios que se pintan aún tapados (para su estreno) · late: los que se están estrenando, que aún no enseñan nombre ni jefe · shk: el oculto que está dando la sacudida
     const vis = z => D.nav.seen(z) && !veil?.has(z), shW = () => Math.max(130, 60 * px), dash = () => [Math.max(14, 7 * px), Math.max(11, 5.5 * px)], mid = z => { const m = cells()[z].mid; return P(m[0] * D.nav.cell, m[1] * D.nav.cell); };
     const SH = createShadows({ pic: z => D.nav.pic(z), ready: () => { if (cur === 'mapa' && !el.hidden && cv?.isConnected) draw(); } });
-    const CARD = createZoneCard({ box, head: el.querySelector('header'), nav: D.nav, riv: D.riv, fmtT, touch: () => matchMedia('(pointer: coarse)').matches || document.body.classList.contains('touch'), letters: z => D.letters().filter(L => D.nav.own(Math.round(L.x / D.nav.cell), Math.round(L.z / D.nav.cell)) === z) });
+    const CARD = createZoneCard({ box, guide: D.guide, nav: D.nav, riv: D.riv, fmtT, letters: z => D.letters().filter(L => D.nav.own(Math.round(L.x / D.nav.cell), Math.round(L.z / D.nav.cell)) === z) });
     const side = z => { const [a, b] = P(cells()[z].mid[0] * D.nav.cell, cells()[z].mid[1] * D.nav.cell); return (a < cv.width / 2 ? 'der' : 'izq') + (b < cv.height / 2 ? ' aba' : ' arr'); };   // la ficha, en el rincón contrario al barrio
     const P = (X, Z) => { const u = 3.5 - X / D.nav.cell, v = TOP - Z / D.nav.cell, a = wide ? ROWS - v : u, b = wide ? u : v; return [(a + (VW - (wide ? ROWS : COLS)) / 2) * CS, (b + (VH - (wide ? COLS : ROWS)) / 2) * CS]; };   // apaisado: el norte, a la derecha
     // el lienzo llena el hueco entero: VW × VH celdas, y px píxeles del lienzo por cada uno de pantalla
@@ -148,7 +148,7 @@ export function createMenu(D) {
   const coin = (m, big) => m ? icon('medal-' + m, `coin${big ? ' big' : ''} m${m}`) : `<i class="coin${big ? ' big' : ''} m0"></i>`;
 
   // ---------- RETO DEL DÍA (src/menu/menu-reto.js) ----------
-  const RET = { id: 'reto', name: 'RETO DEL DÍA', tab: 'RETO', kana: '挑戦', icon: IC.reto, when: () => !D.inRace(), dot: () => !D.reto.mark()?.done, ...retoSection({ box, reto: D.reto, nav: D.nav, photo: D.photo, fmt, share: D.share, calm }) };
+  const RET = { id: 'reto', name: 'RETO DEL DÍA', tab: 'RETO', kana: '挑戦', icon: IC.reto, when: () => !D.inRace(), dot: () => { const m = D.reto.mark(); return !!m && !m.done; }, ...retoSection({ box, reto: D.reto, nav: D.nav, photo: D.photo, fmt, share: D.share, calm }) };
 
   // ---------- ÁLBUM: la caza y tus fotos (src/menu/menu-album.js) ----------
   const ALB = { id: 'album', name: 'ÁLBUM', kana: '写真', icon: IC.album, ...albumSection({ box, album: D.album, alive: () => cur === 'album' && !el.hidden, sfx, place: z => { if (D.inRace() || !D.nav.zones().includes(z)) return null; return () => { go('mapa'); MAP.focus(z); }; } }) };

@@ -15,6 +15,7 @@ const SAY = {
   cierra: { key: 'PULSA *TAB* PARA CERRAR EL MENÚ. ME QUEDA UNA COSA POR ENSEÑARTE.', pad: 'PULSA *{b}* PARA CERRAR EL MENÚ. ME QUEDA UNA COSA POR ENSEÑARTE.', touch: 'TOCA PARA CERRAR EL MENÚ. ME QUEDA UNA COSA POR ENSEÑARTE.' },
   taller: { key: 'ESE COCHE PIDE UN CAMBIO. PULSA *G* Y ABRE EL *TALLER*.', pad: 'ESE COCHE PIDE UN CAMBIO. PULSA *{b}* Y ABRE EL *TALLER*.', touch: 'ESE COCHE PIDE UN CAMBIO. TOCA EL BOTÓN DEL *TALLER*.' },
   azar: ['NO TE COMPLIQUES: DALE A *ALEATORIO* Y A VER QUÉ SALE.'],
+  viaja: { key: 'YA CONOCES OTRO BARRIO. HAZ CLIC EN UNO DEL MAPA Y *VIAJAS* HASTA ALLÍ.', pad: 'YA CONOCES OTRO BARRIO. ELIGE UNO DEL MAPA CON *{b}* Y *VIAJAS* HASTA ALLÍ.', touch: 'YA CONOCES OTRO BARRIO. TOCA UNO DEL MAPA Y *VIAJAS* HASTA ALLÍ.' },
   fin: ['¡ESO SÍ TIENE CHISPA! REPITE LO QUE QUIERAS. ¡NOS VEMOS EN LA CALLE!'],
 };
 const VIEW = 8, A = 0;   // botones del mando (src/input/pad.js)
@@ -36,6 +37,9 @@ export function createTour({ AU, mapEl, garageEl, snapCar, INTRO, GCALL, RESULT,
   const busy = () => !el.hidden && typed < len * CPS;
   const all = () => { typed = 1e9; el.classList.add('all'); };
   const KEY = { key: 'ESPACIO', touch: 'SIGUIENTE' }, go = () => KEY[mode()] || LATE.PAD.name(A), pad = i => LATE.PAD.name(i);
+  const face = () => { if (img.src) return; try { img.src = snapCar(ME.cfg, { clear: true, right: true }); } catch { img.remove(); } };
+  let skip = null;   // viaja: qué hacer si se pulsa SALTAR
+  const free = () => phase === 'fin' || phase === 'viaja';   // habla sin quitar los mandos
   function to(p) { phase = p; time = 0; line = 0; el.className = p; }
   function end(skip) {
     const p = phase; to(''); shut(); cl.remove('mcta'); if (p === 'cartel') RESULT.hide(); if (skip) { AU.sfx('ui', 'back'); if (!mapEl.hidden) LATE.MENU.toggle(false); }
@@ -46,10 +50,14 @@ export function createTour({ AU, mapEl, garageEl, snapCar, INTRO, GCALL, RESULT,
     if (line < L.length) say(L[line], go()); else say(SAY.cierra, { key: 'TAB', touch: 'CERRAR' }[mode()] || pad(VIEW), pad(VIEW));
   }
   const last = () => phase === 'mapa' && line === SAY.mapa.length;
-  // seguir: lo que hace el botón de cada momento. key: viene del teclado o del mando
-  function act(key) {
+  // cuando pide algo concreto, solo vale eso: con teclado, TAB y G (ni clics ni ESPACIO ni ESC); ALEATORIO, en su propio botón
+  const asks = () => last() || phase === 'taller' || phase === 'azar';
+  const nope = () => { if (el.hidden) return; nx.classList.remove('no'); void nx.offsetWidth; nx.classList.add('no'); AU.sfx('ui', 'no'); };
+  // seguir: lo que hace el botón de cada momento
+  function act() {
     if (el.hidden) return; if (busy()) return all();
-    if (last()) { if (key) { nx.classList.remove('no'); void nx.offsetWidth; nx.classList.add('no'); AU.sfx('ui', 'no'); } else LATE.MENU.toggle(false); return; }
+    if (last()) return mode() === 'touch' ? LATE.MENU.toggle(false) : nope();
+    if (phase === 'taller' && mode() === 'key' || phase === 'azar' && mode() !== 'pad') return nope();
     AU.sfx('ui', 'click');
     if (phase === 'mapa') { line++; talk(); }
     else if (phase === 'taller') dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyG', key: 'g' }));
@@ -59,25 +67,29 @@ export function createTour({ AU, mapEl, garageEl, snapCar, INTRO, GCALL, RESULT,
 
   // ---------- mandos: solo vale lo que está pidiendo ----------
   LOCK.push(e => {
-    if (!phase || phase === 'fin' || e.code === 'KeyM' || e.metaKey || e.ctrlKey) return false;
+    if (!phase || free() || e.code === 'KeyM' || e.metaKey || e.ctrlKey) return false;
     if (e.code === 'Tab' && last() || e.code === 'KeyG' && phase === 'taller') return false;
     if (INTRO.on || e.repeat) return true;
-    if (e.code === 'Escape') { if (phase !== 'cartel') end(true); return true; }
-    if (/^(Space|Enter|NumpadEnter)$/.test(e.code)) act(true);
+    if (e.code === 'Escape') { if (asks()) nope(); else if (phase !== 'cartel') end(true); return true; }
+    if (/^(Space|Enter|NumpadEnter)$/.test(e.code)) act();
     return true;
   });
   addEventListener('click', e => {
     if (!phase || INTRO.on) return; const q = s => e.target.closest?.(s);
+    if (phase === 'viaja') { if (q('#dlg')) { e.stopImmediatePropagation(); if (q('.sk')) { AU.sfx('ui', 'back'); skip(); } } return; }
     if (q('#dlg')) { e.stopImmediatePropagation(); if (q('.sk')) end(true); else act(); return; }
-    if (phase === 'fin' || phase === 'taller' && q('#qk .gar') || phase === 'azar' && q('#garage [data-r]')) return;
-    e.stopImmediatePropagation(); e.preventDefault(); if (phase === 'mapa') act();   // el mando pulsa con click() lo que tenga enfocado
+    if (phase === 'fin' || phase === 'taller' && mode() !== 'key' && q('#qk .gar') || phase === 'azar' && q('#garage [data-r]')) return;
+    e.stopImmediatePropagation(); e.preventDefault(); if (phase === 'mapa') act(); else if (asks()) nope();   // el mando pulsa con click() lo que tenga enfocado
   }, true);
 
   return {
     won(z) {   // acabas de ganar un duelo (src/rivals/rivals.js)
       if (OFF || z !== 'parque' || !was || LIVE.RIV.count() !== 1) return; to('cartel');
-      setTimeout(() => { try { img.src = snapCar(ME.cfg, { clear: true, right: true }); } catch { img.remove(); } }, 900);
+      setTimeout(face, 900);
     },
+    // en el MAPA, con dos barrios descubiertos: enseña a viajar (src/menu/map-card.js). El mapa sigue siendo tuyo; se calla al tocar un barrio o salir de ahí
+    viaja(done) { if (phase && phase !== 'viaja') return; skip = done; face(); if (el.hidden) { to('viaja'); say(SAY.viaja, '', pad(A)); } },
+    calla() { if (phase === 'viaja') { to(''); shut(); } },
     used() { if (phase === 'azar') { to('fin'); say(SAY.fin[0], go()); } },   // ha pulsado ALEATORIO
     pre() {   // antes de cada paso de física: sin mandos, y el coche se para solo
       if (phase !== 'cartel' && phase !== 'taller') return;
@@ -87,12 +99,13 @@ export function createTour({ AU, mapEl, garageEl, snapCar, INTRO, GCALL, RESULT,
     step(dt) {   // cada fotograma
       if (!phase) { was = rookie(); return; } time += dt;
       if (busy()) { typed += dt * 1000; if ((blip -= dt) <= 0) { blip = .07; AU.sfx('tick', 'move', 1); } if (!busy()) all(); }
+      if (phase === 'viaja') { if (mapEl.hidden) this.calla(); return; }
       if (phase === 'cartel') { if (time > SHOW && (time > MAX || S.grounded && !S.grind && Math.hypot(S.vx, S.vz) < 3) && !cl.contains('letra')) { to('mapa'); RESULT.hide(); LATE.MENU.conquer('parque', () => { if (phase === 'mapa') talk(); }); } }
       else if (phase === 'mapa') { if (mapEl.hidden) { to('taller'); shut(); el.className = 'taller'; GCALL.now(); } }
       else if (phase === 'taller') {
         if (!garageEl.hidden) { to('entra'); shut(); }
         else if (time > .5 && el.hidden) say(SAY.taller, { key: 'G', touch: 'ABRIR' }[mode()] || pad(A), pad(A));
-      } else if (phase === 'entra') { if (GR.on && !INTRO.on && time > .3) { to('azar'); say(SAY.azar[0], go()); } }
+      } else if (phase === 'entra') { if (GR.on && !INTRO.on && time > .3) { to('azar'); say(SAY.azar[0], mode() === 'pad' ? pad(A) : ''); } }
       else if (garageEl.hidden) end();   // ha salido del taller
     },
     get phase() { return phase; },

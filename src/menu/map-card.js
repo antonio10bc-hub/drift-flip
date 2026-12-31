@@ -27,9 +27,9 @@ export function drawLetter(x, ch, css, a, b, s) {   // la letra por coger, con s
   x.save(); x.font = s + 'px ' + F; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.strokeStyle = '#111'; x.lineWidth = s * .42; x.strokeText(ch, a, b); x.strokeStyle = '#fff'; x.lineWidth = s * .2; x.strokeText(ch, a, b); x.fillStyle = css; x.fillText(ch, a, b); x.restore();
 }
 
-// D: { box, head, nav, riv(), fmtT, letters(z): [{ ch, css, got }], touch }
-export function createZoneCard(D) {   // head: la cabecera del menú, donde va el aviso
-  let el = null, pin = null, at = 0, tip = null; const get = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+// D: { box, nav, riv(), fmtT, letters(z): [{ ch, css, got }], guide(): CHISPA }
+export function createZoneCard(D) {
+  let el = null, pin = null, at = 0; const get = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
   let used = get() === 'hecho' && !/[?&]viajar/.test(location.search);
   const off = () => { el?.remove(); el = null; };
   function show(z, side, ask) {   // side: clases del rincón, para no tapar el barrio
@@ -47,10 +47,8 @@ export function createZoneCard(D) {   // head: la cabecera del menú, donde va e
       if (pin === z) return performance.now() - at > TWICE; pin = z; at = performance.now(); show(z, side, true); if (!used) this.done(); return false;
     },
     close() { const v = !!pin; pin = null; off(); return v; },
-    done() { used = true; try { localStorage.setItem(KEY, 'hecho'); } catch {} tip?.remove(); },
-    tip() {
-      tip?.remove(); tip = document.createElement('p'); tip.className = 'vt'; const b = document.createElement('span'); b.textContent = D.touch() ? 'TOCA UN BARRIO PARA VIAJAR' : 'HAZ CLIC EN UN BARRIO PARA VIAJAR'; tip.append(b); D.head.insertBefore(tip, D.head.querySelector('.mnx'));
-    },
-    hush() { tip?.remove(); tip = null; },
+    done() { used = true; try { localStorage.setItem(KEY, 'hecho'); } catch {} D.guide().calla(); },
+    tip() { D.guide().viaja(() => this.done()); },   // lo cuenta CHISPA (src/start/chispa-tour.js)
+    hush() { D.guide().calla(); },
   };
 }

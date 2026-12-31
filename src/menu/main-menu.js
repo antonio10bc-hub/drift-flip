@@ -17,6 +17,7 @@ export function createMainMenu({ mapEl, setEl, CAR, snapCar, spinCar, garageEl, 
   // lo que enseña la pausa de una carrera (src/menu/menu-race.js)
   const raceInfo = () => { const r = RACE.rec[rk()] || {}, C = RACE.T.CL; return { name: RACE.def.name, mode: RACE.cls ? 'COPA ' + CLASES[RACE.cls].label : 'GRAN PREMIO', lap: Math.min(LAPS, RACE.lapN + 1), laps: LAPS, place: RACE.done?.place || racePlace(), medal: r.medal || 0, best: r.total, mt: medalTimes(RACE.T), line: C, start: C[RACE.R.startS], me: S, rivals: RACE.riv.list.map(q => ({ x: q.x, z: q.z, col: q.def.col })) }; };
   const MENU = createMenu({
+    guide: () => LATE.TOUR,
     album: ALBUM, rank: RANK, riv: () => LIVE.RIV, reto: { info: () => LIVE.RETO.info(), mark: () => LIVE.RETO.mark(), go: goReto, get friend() { return LIVE.RETO.friend; }, share: a => LIVE.RETO.share(a), forget: () => LIVE.RETO.setFriend(null) },
     share: { run: r => SHARE.run(r), car: (n, c) => SHARE.car(n, c), send: u => SHARE.send(u) },
     backup: { make: async () => (await import('../share/backup.js')).makeBackup(ALBUM), read: async f => (await import('../share/backup.js')).readBackup(f), apply: async b => (await import('../share/backup.js')).applyBackup(b, ALBUM) },

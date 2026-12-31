@@ -1229,15 +1229,8 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 @keyframes meTurn { to { rotate: 360deg; } }
 @keyframes meWave { 0% { scale: .8; opacity: .7; } 70%, 100% { scale: 1.4; opacity: 0; } }
 /* «haz clic en un barrio para viajar»: chapa de holograma bien grande, a caballo entre la cabecera blanca y lo negro, con una barrida de luz. Mide según el ancho de la cabecera para no pisar el título ni los botones */
-.mnb > header:has(.vt) { position: relative; z-index: 3; container-type: inline-size; }
-#map .vt { position: absolute; left: 50%; top: calc(100% + 2px); translate: -50% -50%; width: max-content; box-sizing: border-box; pointer-events: none; overflow: hidden; margin: 0; padding: .3em .45em; font-size: min(42px, 3.8cqi); line-height: 1.12; text-align: center; background: repeating-linear-gradient(0deg, rgba(53, 216, 255, .13) 0 2px, transparent 2px 5px), var(--ink); color: #fff; border: 4px solid #35d8ff; transform: skewX(-10deg); animation: vtIn .45s cubic-bezier(.2, 1.2, .4, 1) both, vtGlow 1.2s .45s ease-in-out infinite alternate; }
-#map .vt span { display: block; max-width: 15.4em; text-wrap: balance; transform: skewX(10deg); }
-#map .vt::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; background: linear-gradient(90deg, transparent, rgba(53, 216, 255, .55), transparent); animation: vtScan 2.2s ease-in-out infinite; }
-@keyframes vtIn { 0% { opacity: 0; scale: .4 1; } 40% { opacity: 1; } 55% { opacity: .3; } }
 @keyframes vtGlow { from { box-shadow: 0 0 4px #35d8ff; } to { box-shadow: 0 0 30px 4px #35d8ff; } }
-@keyframes vtScan { 0% { translate: -110% 0; } 60%, 100% { translate: 320% 0; } }
-@media (prefers-reduced-motion: reduce) { #map .vt, #map .vt::after, #map .s-mapa .me canvas, #map .me i, .gcar .gpz i::after, #map .s-mapa .mshk, #map .mh.no span { animation: none; } #map .me i + i, #map .vt::after { display: none; } }
-@media (max-aspect-ratio: 1 / 1) { #map .vt { top: calc(100% - 4px); translate: -50% 0; font-size: min(33px, 6cqi); } }   /* en vertical cuelga de la cabecera: centrado taparía cerrar */
+@media (prefers-reduced-motion: reduce) { #map .s-mapa .me canvas, #map .me i, .gcar .gpz i::after, #map .s-mapa .mshk, #map .mh.no span { animation: none; } #map .me i + i { display: none; } }
 @media (max-aspect-ratio: 1 / 1) { #map .zc.izq, #map .zc.der { left: 14px; right: 18px; width: auto; } #map .zc.aba { top: auto; bottom: 18px; } }
 /* medallas */
 .coin { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-sizing: border-box; font: 400 12px/1 var(--font); color: var(--ink); border: 2px dashed #b8b8b8; }
@@ -1374,7 +1367,7 @@ body.creator .hud:not(#garage):not(#mycars), body.creator #tflash, body.creator 
 .mnb .kb { display: flex; align-items: center; gap: 4px; margin-right: 6px; }
 .mnb .kb kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; font: 400 10px/1 var(--font); color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 4px; box-shadow: 0 2px 0 var(--ink); }
 .mnb .kb em { font: 400 9px/1 var(--font); letter-spacing: .08em; color: var(--grey); margin: 0 9px 0 3px; }
-body.pad .mnb .kb, body.touch .mnb .kb, html.mob .mnb .kb, .mnb > header:has(.vt) .kb { display: none; }
+body.pad .mnb .kb, body.touch .mnb .kb, html.mob .mnb .kb { display: none; }
 @media (max-width: 1100px), (orientation: portrait) { .mnb .kb { display: none; } }
 /* ayuda de la primera vez en cada sección (src/menu/menu-help.js) */
 .mnb:has(> .ay) { grid-template-rows: auto auto minmax(0, 1fr); }
@@ -1637,6 +1630,9 @@ body:has(#res:not([hidden])) :is(#rts, #pop, #bnew) { visibility: hidden; }
 #dlg { position: fixed; inset: 0; z-index: 45; pointer-events: none; font-family: var(--font); }
 #dlg[hidden] { display: none; }
 #dlg.mapa { pointer-events: auto; cursor: pointer; }
+#dlg.viaja .bx { left: auto; right: 4vw; translate: none; width: min(620px, 94vw); pointer-events: none; } #dlg.viaja .sk { pointer-events: auto; }   /* el mapa de debajo se sigue pulsando */
+@media (orientation: portrait) { #dlg.viaja .bx { right: 3vw; bottom: auto; top: calc(92px + env(safe-area-inset-top, 0px)); } }   /* de pie, los primeros barrios están abajo */
+body:has(#map .zc) #dlg.viaja { visibility: hidden; }   /* la ficha de un barrio manda */
 #dlg .bx { --c: #5ad06a; position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom, 0px)); translate: -50% 0; width: min(800px, 94vw); box-sizing: border-box; display: grid; grid-template-columns: 168px minmax(0, 1fr); background: var(--paper); color: var(--ink); border: 5px solid var(--ink); box-shadow: 8px 8px 0 var(--ink), 0 0 0 3px #fff; pointer-events: auto; cursor: pointer; animation: dlgIn .3s cubic-bezier(.2, 1.25, .4, 1) both; }
 #dlg figure { position: relative; margin: 0; background: radial-gradient(circle, rgba(0, 0, 0, .22) 1.6px, transparent 2px) 0 0 / 9px 9px, var(--c); border-right: 5px solid var(--ink); display: grid; place-items: center; }
 #dlg img { width: 124%; margin-left: -18px; margin-top: -34px; filter: drop-shadow(2px 0 0 var(--ink)) drop-shadow(-2px 0 0 var(--ink)) drop-shadow(0 2px 0 var(--ink)) drop-shadow(0 -2px 0 var(--ink)) drop-shadow(4px 4px 0 #fff); animation: dlgB 1.1s ease-in-out infinite; } #dlg img:not([src]) { display: none; }
@@ -1648,6 +1644,7 @@ body:has(#res:not([hidden])) :is(#rts, #pop, #bnew) { visibility: hidden; }
 #dlg.all p span { animation: none; clip-path: none; }
 #dlg button { font: 400 13px/1 var(--font); cursor: pointer; border: 0; }
 #dlg .nx { position: absolute; right: 14px; bottom: 12px; display: flex; align-items: center; gap: 9px; padding: 8px 12px; background: var(--ink); color: #fff; } #dlg .nx::after { content: ''; border: 6px solid transparent; border-left: 9px solid var(--rail); border-right: 0; }
+#dlg .nx:empty { display: none; }
 #dlg.all .nx { animation: dlgN .8s ease-in-out infinite; } #dlg .nx.no { animation: nope .35s !important; background: var(--red) !important; }
 #dlg .sk { position: absolute; left: 190px; bottom: 14px; padding: 6px 2px; background: none; color: var(--grey); font-size: 11px; } #dlg .sk:hover { color: var(--red); } #dlg.fin .sk { display: none; }
 body.mcta #dlg .bx { left: auto; right: 4vw; translate: none; width: min(740px, 100vw - 420px); }
