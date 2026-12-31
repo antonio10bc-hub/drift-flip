@@ -46,7 +46,7 @@ export function createZoneCard(D) {
     if (pic) { const i = el.querySelector('img'); i.src = pic; if (ask) { car ??= D.nav.cars.slot(() => performance.now() - t0 < 2200); t0 = performance.now(); i.after(car.cv); car.set(r.cfg); } } if (ask && !used) { const m = document.createElement('div'); m.className = 'mano'; m.innerHTML = HAND; el.querySelector('[data-viaja]').append(m); } D.box.append(el);
   }
   return {
-    get pin() { return pin; }, get teach() { return !used && D.nav.count() > 1; },   // teach: con dos barrios descubiertos y sin haber viajado nunca
+    get pin() { return pin; }, get teach() { return !used && D.nav.count() > 1 && !D.guide().busy; },   // teach: con dos barrios descubiertos y sin haber viajado nunca, y no en plena guía de CHISPA
     hover(z, side) { if (pin) return; if (z) show(z, side, false); else off(); },
     pick(z, side) {   // primer toque: pregunta. true: el segundo sobre el mismo barrio, o sea, que sí
       if (pin === z) return performance.now() - at > TWICE; pin = z; at = performance.now(); show(z, side, true); return false;

@@ -113,5 +113,6 @@ export function createTour({ AU, mapEl, garageEl, front, INTRO, GCALL, RESULT, r
       else if (garageEl.hidden) end();   // ha salido del taller
     },
     get phase() { return phase; },
+    get busy() { return !!phase && !free(); }, get wall() { return phase === 'cartel'; },   // busy: manda la guía, ni barrios nuevos ni otras lecciones · wall: acabas de ganar y el coche aún rueda, así que el parque sigue cerrado
   };
 }

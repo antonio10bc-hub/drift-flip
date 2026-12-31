@@ -78,7 +78,8 @@ export function createReto(D) {
     lab.draw('c', (x, w, h) => { const s = tr('ATRAVIÉSAME'); x.font = "56px 'Dela Gothic One', sans-serif"; const tw = Math.min(w - 40, x.measureText(s).width + 56), a = (w - tw) / 2, c = w / 2; x.lineJoin = 'round'; x.beginPath(); x.moveTo(a + 12, 10); x.lineTo(a + tw, 10); x.lineTo(a + tw - 12, 104); x.lineTo(c + 24, 104); x.lineTo(c, 138); x.lineTo(c - 24, 104); x.lineTo(a, 104); x.closePath(); x.lineWidth = 12; x.strokeStyle = '#35d8ff'; x.stroke(); x.fillStyle = '#111'; x.fill(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, c, 60, tw - 30); });
   }
   const free = () => { const c = document.body.classList; return !M.n && !X && D.riv.won.n && !D.rookie() && !D.riv.busy && !c.contains('gcall') && !c.contains('mcall'); };
-  const hid = () => !run && !X && D.rookie();   // sin ganar a CHISPA, en la calle no hay fantasma: ni coche, ni haz, ni marca en los mapas, ni empieza al pasar por ahí
+  let calm = false; const SAFE = 60;   // calm: acabas de entrar en la ciudad junto a su salida; el fantasma no está hasta que te alejas SAFE metros
+  const hid = () => !run && (calm || !X && D.rookie());   // sin ganar a CHISPA, en la calle no hay fantasma: ni coche, ni haz, ni marca en los mapas, ni empieza al pasar por ahí
   const w = { T: null, s: 0, off: 0, v: 0, yaw: 0, pitch: 0, roll: 0, st: 0 };   // el fantasma del día, sobre su recorrido
   function ghostAt(t) {   // [x, y, z, giro, inclinaciones…] en el segundo t
     const r = rival(); if (r) {
@@ -138,6 +139,7 @@ export function createReto(D) {
     if (!run && (tick -= dt) <= 0) { tick = 1; sync(); } if (!C) return;
     if (again > 0 && (again -= dt) <= 0 && !run) { D.btn.hidden = true; D.ready(false); if (X) use(null); }
     if (run) runStep(dt, S);
+    if (calm && (run || Math.hypot(S.x - C.x, S.z - C.zz) > SAFE)) calm = false;
     if (hid()) { if (G) { G.on = false; G.p = G.q = null; } beam.visible = false; call(false); armed = false; return; }   // armed: si sale contigo encima, no cuenta hasta que te alejes
     const d = Math.hypot(S.x - C.x, S.z - C.zz);
     if (!run && !told && !D.rookie() && Math.hypot(S.vx, S.vz) > 5 && (drove += dt) > 20 && !D.riv.busy) { told = true; if (D.riv.won.n) hello(); }   // un aviso al día, y no en la primera partida
@@ -159,6 +161,7 @@ export function createReto(D) {
     step, draw, sync, cancel() { D.unfilm?.(); if (run) stop('HAS DEJADO EL RETO A MEDIAS'); again = 0; D.btn.hidden = true; D.ready(false); if (X) use(null); },
     again(S) { if (!run && again <= 0) return false; begin(S, true); return true; },   // P o el botón: otra vez desde la salida
     arrive(S) { sync(); if (C && Math.hypot(S.x - C.x, S.z - C.zz) < 14) armed = false; },   // te han traído aquí desde el mapa: si caes encima del fantasma, no cuenta hasta que te alejes y vuelvas
+    clear(e) { sync(); calm = !!C && Math.hypot(e.x - C.x, e.z - C.zz) < SAFE; },   // entras en la ciudad en e: nada con lo que empezar una carrera sin querer
     go(S, amigo) { sync(); if (amigo ? F : X) use(amigo ? F : null); begin(S, true); },
     get friend() { return F && { ...F, zone: COURSES[F.i][0] }; }, setFriend(f) { if (X) this.cancel(); F = f; FC = null; saveF(); },
     share(amigo) { const r = amigo ? F?.my && F.my.t < F.t && F.my : own(); return r && { ...r, i: amigo ? F.i : DC.i }; }, get last() { return !!X; },   // la vuelta que se puede mandar

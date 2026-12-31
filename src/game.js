@@ -403,8 +403,8 @@ const { COURSEFX, TALK } = setupRivals({
 const snapFront = cfg => snapCar(cfg, { clear: true, trim: true, px: [480, 300], dir: new THREE.Vector3(-5, .9, 8).normalize() });   // el coche de los carteles: casi de frente, mirando a la derecha
 const BARRIOS = createBarrios({ zones: () => LIVE.ZONES, own: ownOf, cells: z => LIVE.PIECES.filter(p => p.zone === z).map(p => p.cell), known: z => ZREC[z] != null || LIVE.RIV.beaten(z), color: z => ZCOL[z] || '#fff', name: z => ZNAME[z], boss: z => LIVE.RIV.def(z), snap: cfg => snapCar(cfg, { clear: true }), front: snapFront, cell: CELL, group: cityWorld, post, el: $('bnew'), sfx: (...a) => AU.sfx(...a) });
 gl.compile(BARRIOS.mesh, camera, scene);   // que no se compile al entrar en el primer barrio, con el coche en marcha
-const { rookie, parkShut, parkFence } = createParkFence({ mine, ZCOL, BARRIOS, COURSEFX, AU, pop, endDrift, placeAt });
-const barrioNow = () => { const z = barrioAt(); return z && z !== 'parque' && parkShut() ? null : z; };   // la calle de alrededor es del parque mientras está cerrado
+const { rookie, parkShut, parkFence } = createParkFence({ mine, ZCOL, BARRIOS, COURSEFX, AU, pop, endDrift, placeAt, tour: () => LATE.TOUR });
+const barrioNow = () => { const z = barrioAt(); return z && z !== 'parque' && (parkShut() || LATE.TOUR.busy) ? null : z; };   // la calle de alrededor es del parque mientras está cerrado o CHISPA te está enseñando el juego
 const barrioAt = () => mine() && !RACE.on && !MODES.over && (!LIVE.INI || LIVE.INI.over) && !LIVE.DFILM?.on && !LIVE.RIV.duel && !LIVE.RIV.ring && !LIVE.RETO.on && !LIVE.EX.word.on ? pieceAt(S.x, S.z)?.zone || ownOf(Math.round(S.x / CELL), Math.round(S.z / CELL)) : null;
 const MODES = createModes({ CITY, AIR, RACE, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX: LIVE.EX, railNear, RING, drawMini, drawRaceMini, RIV: () => LIVE.RIV, RETO: () => LIVE.RETO });
 LIVE.MEGA = createMega({ scene, BOX, grad, HULL, boxes, GB, D: DEB, getStat: z => MODES.active().stat?.(z),
@@ -423,7 +423,7 @@ function enterCity() {   // desde el selector: a la ciudad (sale del circuito si
   LIVE.MEGA?.restoreAll(); railRestoreAll();
   const left = RACE.on && !RACE.done && RACE.go !== null ? RACE.def.name : ''; if (RACE.on) exitRace();
   clearSkids(); clearParts(); REC.clear(); FXL.clear(); AU.reset(); ARROW.hide(); N.cur = N.run = N.guide = N.last = null;
-  placeAt(CITY.spawn); LIVE.RIV.aside('parque', CITY.spawn, LIVE.RETO.mark()); S.combo = null; elCombo.hidden = true; S.dist = null;
+  placeAt(CITY.spawn); LIVE.RIV.aside('parque', CITY.spawn, LIVE.RETO.mark()); LIVE.RETO.clear(CITY.spawn); S.combo = null; elCombo.hidden = true; S.dist = null;
   LIVE.MAP_ID = 'ciudad'; try { localStorage.setItem('driftflip.mundo', LIVE.MAP_ID); } catch (e) {}
   if (left) RESULT.show({ kind: 'off', title: 'CARRERA ANULADA', top: 'CIRCUITO', ic: 'circuits', name: left, color: '#fff', cfg: CAR.cfg, say: 'HAS DEJADO LA CARRERA A MEDIAS' });
 }

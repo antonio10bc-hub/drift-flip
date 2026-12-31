@@ -200,7 +200,7 @@ export function createRivals(D) {
   }
   const giveUp = () => { const r = hunt.r; hunt = null; r.turn = 0; r.mode = 'ronda'; r.cd = 4; if (novato()) lastDuel = clock - REVENGE + 20; };
   function maybeHunt(S, z) {
-    const r = byZone[z]; if (!r || r.cd > 0 || !S.grounded || S.grind || S.wall || Math.hypot(S.vx, S.vz) < 8) return;
+    const r = byZone[z]; if (safe || !r || r.cd > 0 || !S.grounded || S.grind || S.wall || Math.hypot(S.vx, S.vz) < 8) return;
     const first = novato(); if (first ? drove < (called ? 45 : 12) || (z !== 'parque' && drove < 60) : !beaten(z) || clock - lastDuel < REVENGE) return;
     if (call === r && Math.hypot(r.x - S.x, r.z_ - S.z) < 60) return;   // te está esperando a la vista: no desaparece para salir por detrás
     const T = r.T, near = nearS(T, S); if (near.d > 26 || (!T.closed && T.ps.length - 1 - pieceOf(T, near.s) < (T.ps.length < 8 ? 3 : 4))) return;
@@ -297,7 +297,7 @@ export function createRivals(D) {
 
   // ---------- cada paso de la simulación (60 por segundo) ----------
   function step(dt, S, quiet) {   // quiet: hay un reto del día en marcha (src/rivals/reto.js): nadie te busca ni te corta el paso. Si es una zona, su jefe espera justo tras la salida del reto y se quita
-    clock += dt; crumb(S); const sp = Math.hypot(S.vx, S.vz); if (sp > 5) { drove += dt; D.meter.drive(dt); }
+    clock += dt; if (safe && Math.hypot(S.x - safe.x, S.z - safe.z) > SAFE) safe = null; crumb(S); const sp = Math.hypot(S.vx, S.vz); if (sp > 5) { drove += dt; D.meter.drive(dt); }
     for (const r of list) { r.prev = r.on || r === duel?.r ? pose(r) : null; r.cd = Math.max(0, r.cd - dt); } boss.prev = boss.on ? pose(boss) : null;
     if (!quiet && !duel && !hunt && !ringRun) maybeHunt(S, D.inside(S.x, S.z));
     if (hunt) huntStep(dt, S);
@@ -343,11 +343,13 @@ export function createRivals(D) {
     stand(b0); return { ...e, yaw: Math.atan2(r.x - e.x, r.z_ - e.z) };
   }
   // entras en la ciudad en e, la puerta de su barrio, que es también de donde sale su duelo: te espera en un claro a un lado (park), a la vista si aún no le has ganado. Al chocar, la salida os pone a los dos en la línea
+  let safe = null; const SAFE = 40;   // hasta que te alejas esto de donde has entrado, ningún jefe puede empezar una carrera
   function aside(z, e, avoid) {
+    safe = { x: e.x, z: e.z };
     const r = byZone[z], done = beaten(z), far = done ? 75 : 48, ang = done ? 1.1 : .6, y0 = D.groundH(e.x, e.z, 3); if (duel?.r === r) return; if (hunt?.r === r) giveUp(); let best = null, bc = 1e9;
     const bars = []; for (const q of D.rails) for (let k = 0; k <= q.len; k += 2) { const p = D.railAt(q, k); if (Math.hypot(p.x - e.x, p.z - e.z) < 130) bars.push(p); }
     const free = (x, zz, R) => { for (let a = -R; a <= R; a += 2) for (let b = -R; b <= R; b += 2) if (D.inside(x + a, zz + b) !== z || Math.abs(D.groundH(x + a, zz + b, y0 + 40) - y0) > .3) return false; return !D.boxes.some(b => !b.floor && !b.moving && b.h > y0 + .3 && (b.y0 || 0) < y0 + 3 && Math.abs(b.x - x) < b.hw + R && Math.abs(b.z - zz) < b.hd + R) && !bars.some(p => Math.hypot(p.x - x, p.z - zz) < R + 1); };
-    for (let d = 34; d <= 110; d += 4) for (let k = 3; k <= 20; k++) for (const m of [1, -1]) {
+    for (let d = 46; d <= 110; d += 4) for (let k = 3; k <= 20; k++) for (const m of [1, -1]) {
       const a = k * .1; let c = Math.abs(d - far) + 45 * Math.abs(a - ang); if (c >= bc) continue; const x = e.x + Math.sin(e.yaw + a * m) * d, zz = e.z + Math.cos(e.yaw + a * m) * d;
       if (avoid && Math.hypot(avoid.x - x, avoid.z - zz) < 20 || !free(x, zz, 5)) continue; for (const b of [8, 13, 18, 23]) if (!free(x - Math.sin(e.yaw + a * m) * b, zz - Math.cos(e.yaw + a * m) * b, 2.5)) { c += 60; break; } if (c >= bc) continue; bc = c;   // y con el camino despejado para darle
       best = { x, y: y0, z: zz, h: e.yaw + a * m + Math.PI };
@@ -358,7 +360,7 @@ export function createRivals(D) {
   function touch(r, S) {
     const dx = r.x - S.x, dz = r.z_ - S.z, d = Math.hypot(dx, dz); if (d > HIT || Math.abs(r.y - S.y) > 1.700 || S.grind || S.wall || S.mag || r === hunt?.r) return;
     const sp = Math.hypot(S.vx, S.vz), nx = d > .01 ? dx / d : 1, nz = d > .01 ? dz / d : 0, ahead = sp > 7 && (S.vx * nx + S.vz * nz) / sp > .6;
-    if (!duel && !hunt && !ringRun && ahead && r.cd <= 0 && begin(r, S)) return;   // de frente: ese es el reto
+    if (!safe && !duel && !hunt && !ringRun && ahead && r.cd <= 0 && begin(r, S)) return;   // de frente: ese es el reto
     const vn = (S.vx - r.vx) * nx + (S.vz - r.vz) * nz; S.x -= nx * (HIT - d) * .8; S.z -= nz * (HIT - d) * .8; if (vn < 1) return;
     const J = Math.min(vn, 14) * (r.def.shove || 1); S.vx -= nx * J * .7; S.vz -= nz * J * .7; if (!r.st) r.offV += (nx * r.dz - nz * r.dx) * vn * .8 / (r.def.shove || 1);
     if (vn > 4 && !(r.hitT > clock)) { r.hitT = clock + .4; D.sfx('crash', clamp(vn / 16, .3, .9)); S.trauma = Math.min(1, S.trauma + vn / 30); }
