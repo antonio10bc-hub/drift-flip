@@ -71,10 +71,11 @@ export function createParticles({ scene, BOX, grad, isReplay, getSimT, onFx }) {
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
   _m.makeScale(0, 0, 0);
   for (let i = 0; i < SKN; i++) skid.setMatrixAt(i, _m);
+  skid.count = 0;   // solo se dibuja hasta la última marca puesta: enteras eran 36.000 triángulos por fotograma aunque no hubiera ninguna
   let skI = 0, skLo = Infinity, skHi = -1;
   const skLast = [null, null];
 
-  const skSet = (i, m) => { skid.setMatrixAt(i, m); if (i < skLo) skLo = i; if (i > skHi) skHi = i; };
+  const skSet = (i, m) => { skid.setMatrixAt(i, m); if (i >= skid.count && m !== ZERO) skid.count = i + 1; if (i < skLo) skLo = i; if (i > skHi) skHi = i; };
   function skFlush() {
     if (skHi < 0) return;
     const a = skid.instanceMatrix;
@@ -95,7 +96,7 @@ export function createParticles({ scene, BOX, grad, isReplay, getSimT, onFx }) {
   }
   function clearSkids() {
     for (let i = 0; i < SKN; i++) skSet(i, ZERO);
-    skLast[0] = skLast[1] = null;
+    skid.count = skI = 0; skLast[0] = skLast[1] = null;
   }
 
   return { spawn, clearParts, updParts, dustRing, skid, skSet, skFlush, skidSeg, clearSkids, skLast, ZERO };
