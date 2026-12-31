@@ -3,11 +3,14 @@
 // una cortina de luz sube por su frontera y sale su nombre en grande. Ni la cámara ni el coche se enteran.
 import * as THREE from 'three';
 import { wallGeo } from '../rivals/course-fx.js';
+import { emblemSvg } from '../rivals/rivals-data.js';
+import { icon } from '../hud/icons.js';
+import { t } from '../i18n.js';
 
 const FRESH = 'driftflip.estreno', KEY = 'driftflip.barrios', T = 4.4, LEAD = 1.7, TAIL = 1.9, H = 70, BAND = 50, STAY = .4, CALM = 1.3;   // T: lo que dura · LEAD: lo que tarda el frente en cubrir el barrio · TAIL: cuándo empieza a volver a su sitio, también desde el coche · STAY: hay que estar dentro, no rozarlo · CALM: respiro al empezar a conducir
 const flat = matchMedia('(prefers-reduced-motion: reduce)');
 
-// D: { zones(), own(i, j): zona de una casilla, cells(z): casillas con pieza, known(z): ya se jugó antes ahí, color, name, boss(z): { name, cfg } de su jefe, snap(cfg): su coche en una imagen, cell, group, post, el, sfx }
+// D: { zones(), own(i, j): zona de una casilla, cells(z): casillas con pieza, known(z): ya se jugó antes ahí, color, name, boss(z): { id, name, cfg } de su jefe, snap(cfg): su coche en una imagen, front(cfg): el del cartel, cell, group, post, el, sfx }
 export function createBarrios(D) {
   let L = null; try { L = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
   const first = !Array.isArray(L), got = new Set(first ? D.zones().filter(D.known) : L);   // quien ya jugaba conserva los barrios donde tiene récord o rival vencido
@@ -30,14 +33,14 @@ export function createBarrios(D) {
   const wall = new THREE.Mesh(new THREE.BufferGeometry(), mat); wall.visible = wall.frustumCulled = false; wall.renderOrder = 11; wall.userData.dyn = wall.userData.noMini = true; D.group.add(wall);
 
   const pics = new Map(), pic = z => { const r = D.boss(z); if (r && !pics.has(z)) pics.set(z, D.snap(r.cfg)); return pics.get(z); }; let warmT = 0;   // el coche del jefe: se dibuja antes de salir a conducir
+  const fronts = new Map(), front = z => { if (!fronts.has(z)) fronts.set(z, D.front(D.boss(z).cfg)); return fronts.get(z); };   // y el de su cartel, casi de frente
   let fx = null, calm = 0, stay = 0, cand = null, tm = 0;
   function banner(z) {
-    const n = D.name(z), el = D.el; clearTimeout(tm); el.hidden = false; el.className = 'hud'; void el.offsetWidth; el.style.setProperty('--c', D.color(z)); el.style.setProperty('--n', Math.max(6, n.length));
-    const r = D.boss(z);
-    el.innerHTML = (r ? '<img alt="">' : '') + '<div><small></small><b></b>' + (r ? '<p class="j"><span>EL JEFE DEL BARRIO ES</span><span></span></p>' : '') + '<p class="m"><span></span><span></span></p></div>'; if (r) { el.firstElementChild.src = pic(z); el.querySelector('.j').lastElementChild.textContent = r.name; } el.querySelector('small').textContent = 'BARRIO DESCUBIERTO'; const b = el.querySelector('b'); b.textContent = n; b.dataset.t = b.textContent;
-    const [c, d] = el.querySelectorAll('.m span'); c.textContent = got.size + '/' + D.zones().length; d.textContent = got.size === D.zones().length ? 'MAPA COMPLETO' : 'VIAJA AQUÍ DESDE EL MAPA';
-    requestAnimationFrame(() => { b.dataset.t = b.textContent; el.style.setProperty('--n', Math.max(6, b.textContent.length)); });   // la copia del destello y el tamaño, con el nombre ya traducido
-    el.classList.add('on'); tm = setTimeout(() => { el.classList.add('out'); tm = setTimeout(() => { el.hidden = true; }, 420); }, 5600);
+    const n = t(D.name(z)), r = D.boss(z), el = D.el, all = got.size === D.zones().length; clearTimeout(tm); el.hidden = true; el.className = 'hud win ok';   // el mismo cartel que al acabar una carrera (src/hud/result.js), en el color del barrio
+    el.style.setProperty('--c', D.color(z)); el.style.setProperty('--k', D.color(z)); el.style.setProperty('--n', Math.max(6, n.length)); el.style.setProperty('--w', Math.max(5, ...n.split(' ').map(w => w.length)));
+    el.innerHTML = `<b>${n}</b><figure>${r ? `<img alt="" src="${front(z)}">` : ''}</figure><div><small><i>${r ? emblemSvg(r.id) : icon('map', 'em')}</i><span>BARRIO DESCUBIERTO</span></small>${r ? `<p><u>${r.name}</u><span>ES EL JEFE DEL BARRIO</span></p>` : ''}</div><ul><li>${got.size}/${D.zones().length}</li><li>${all ? 'MAPA COMPLETO' : 'VIAJA AQUÍ DESDE EL MAPA'}</li></ul>`;
+    void el.offsetWidth; el.hidden = false;
+    tm = setTimeout(() => { el.classList.add('out'); tm = setTimeout(() => { el.hidden = true; }, 420); }, 5600);
   }
   function reveal(z, x, y, zz) {
     got.add(z); save(); if (!fr.includes(z)) { fr.push(z); saveFr(); } const cells = new Set(D.cells(z).map(c => c.join())); mask.fill(0); let far = 0; for (const [a, b] of D.cells(z)) far = Math.max(far, Math.hypot(a * D.cell - x, b * D.cell - zz));
@@ -65,7 +68,7 @@ export function createBarrios(D) {
       u.uZr.value = r; u.uZk.value.copy(car); u.uZb.value = Math.max(1, r - back + 24); u.uZa.value = Math.min(1, (1 - k) * 5);
       cu.uT.value = fx.t; cu.uUp.value = 1 - (1 - Math.min(1, k * 1.7)) ** 3; cu.uA.value = Math.min(1, (1 - k) * 2.6);
     },
-    warm(dt) { if ((warmT += dt) < .25) return; warmT = 0; const z = D.zones().find(z => !got.has(z) && !pics.has(z) && D.boss(z)); if (z) pic(z); },   // en los menús, uno cada cuarto de segundo
+    warm(dt) { if ((warmT += dt) < .25) return; warmT = 0; const z = D.zones().find(z => !got.has(z) && D.boss(z) && !(pics.has(z) && fronts.has(z))); if (z) if (pics.has(z)) front(z); else pic(z); },   // en los menús, uno cada cuarto de segundo
     off, hide() { clearTimeout(tm); D.el.hidden = true; }, mesh: wall,
   };
 }

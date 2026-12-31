@@ -27,6 +27,9 @@ export function drawLetter(x, ch, css, a, b, s) {   // la letra por coger, con s
   x.save(); x.font = s + 'px ' + F; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.strokeStyle = '#111'; x.lineWidth = s * .42; x.strokeText(ch, a, b); x.strokeStyle = '#fff'; x.lineWidth = s * .2; x.strokeText(ch, a, b); x.fillStyle = css; x.fillText(ch, a, b); x.restore();
 }
 
+// la manita que dice dónde pulsar: la punta del dedo queda en la esquina de arriba a la izquierda
+export const HAND = '<i></i><svg viewBox="0 0 64 72" aria-hidden="true"><path d="M9 5c4-3 9-2 12 3l9 17c2-3 7-3 9 1 3-2 7-1 8 3 4-1 7 1 8 5l3 12c2 8-1 15-8 19l-9 5c-6 3-12 2-17-2L8 52c-3-3-3-7 0-9 3-2 6-1 9 1l4 3L6 16C4 12 5 8 9 5z" fill="#fff" stroke="#111" stroke-width="5" stroke-linejoin="round"/><path d="M31 26l5 10M40 27l5 9M48 30l4 8" stroke="#111" stroke-width="4" stroke-linecap="round"/></svg>';
+
 // D: { box, nav, riv(), fmtT, letters(z): [{ ch, css, got }], guide(): CHISPA }
 export function createZoneCard(D) {
   let el = null, pin = null, at = 0; const get = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
@@ -38,17 +41,17 @@ export function createZoneCard(D) {
     el.innerHTML = `<h3>${D.nav.name(z)}</h3><div class="b">${pic ? '<img alt="">' : ''}<dl>` + (r ? `<div><dt>JEFE</dt><dd><span>${r.name}</span> <em class="${won ? 'ok' : ''}">${won ? 'VENCIDO' : 'SIN VENCER'}</em></dd></div>` : '')
       + `<div><dt>RÉCORD</dt><dd>${D.fmtT(D.nav.rec(z))}</dd></div>` + (L.length ? `<div><dt>LETRAS</dt><dd class="l">${L.map(l => `<i class="${l.got ? 'ok' : ''}" style="--l:${l.css}">${l.ch}</i>`).join('')}</dd></div>` : '') + '</dl></div>'
       + (ask ? `<div class="q${duel ? ' du' : ''}"><button class="mnk red" data-viaja="1">${duel ? 'VIAJAR Y RETAR A ' + r.name : 'VIAJAR'}</button><button class="mnk" data-queda="1">CANCELAR</button></div>` : '');
-    if (pic) el.querySelector('img').src = pic; D.box.append(el);
+    if (pic) el.querySelector('img').src = pic; if (ask && !used) { const m = document.createElement('div'); m.className = 'mano'; m.innerHTML = HAND; el.querySelector('[data-viaja]').append(m); } D.box.append(el);
   }
   return {
-    get pin() { return pin; }, get teach() { return !used && D.nav.count() > 1; },   // teach: con dos barrios descubiertos y sin haber tocado ninguno
+    get pin() { return pin; }, get teach() { return !used && D.nav.count() > 1; },   // teach: con dos barrios descubiertos y sin haber viajado nunca
     hover(z, side) { if (pin) return; if (z) show(z, side, false); else off(); },
     pick(z, side) {   // primer toque: pregunta. true: el segundo sobre el mismo barrio, o sea, que sí
-      if (pin === z) return performance.now() - at > TWICE; pin = z; at = performance.now(); show(z, side, true); if (!used) this.done(); return false;
+      if (pin === z) return performance.now() - at > TWICE; pin = z; at = performance.now(); show(z, side, true); return false;
     },
     close() { const v = !!pin; pin = null; off(); return v; },
-    done() { used = true; try { localStorage.setItem(KEY, 'hecho'); } catch {} D.guide().calla(); },
-    tip() { D.guide().viaja(() => this.done()); },   // lo cuenta CHISPA (src/start/chispa-tour.js)
+    done() { if (used) return; used = true; D.box.querySelectorAll('.mano').forEach(m => m.remove()); try { localStorage.setItem(KEY, 'hecho'); } catch {} D.guide().calla(); },
+    tip(low) { D.guide().viaja(() => this.done(), low); },   // lo cuenta CHISPA (src/start/chispa-tour.js)
     hush() { D.guide().calla(); },
   };
 }

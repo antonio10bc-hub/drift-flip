@@ -42,11 +42,12 @@ export function createTour({ AU, mapEl, garageEl, snapCar, INTRO, GCALL, RESULT,
   const free = () => phase === 'fin' || phase === 'viaja';   // habla sin quitar los mandos
   function to(p) { phase = p; time = 0; line = 0; el.className = p; }
   function end(skip) {
-    const p = phase; to(''); shut(); cl.remove('mcta'); if (p === 'cartel') RESULT.hide(); if (skip) { AU.sfx('ui', 'back'); if (!mapEl.hidden) LATE.MENU.toggle(false); }
+    const p = phase; to(''); shut(); cl.remove('mcta'); LATE.MENU.light(null); if (p === 'cartel') RESULT.hide(); if (skip) { AU.sfx('ui', 'back'); if (!mapEl.hidden) LATE.MENU.toggle(false); }
   }
   // ---------- mapa ----------
   function talk() {   // la frase que toca
     const L = SAY.mapa; cl.toggle('mcta', line === L.length - 1 || line === L.length);   // MUNDO se enciende cuando lo señala
+    LATE.MENU.light(['parque', 'todos', 'jefes'][line]);   // se enciende en el mapa lo que nombra
     if (line < L.length) say(L[line], go()); else say(SAY.cierra, { key: 'TAB', touch: 'CERRAR' }[mode()] || pad(VIEW), pad(VIEW));
   }
   const last = () => phase === 'mapa' && line === SAY.mapa.length;
@@ -88,7 +89,8 @@ export function createTour({ AU, mapEl, garageEl, snapCar, INTRO, GCALL, RESULT,
       setTimeout(face, 900);
     },
     // en el MAPA, con dos barrios descubiertos: enseña a viajar (src/menu/map-card.js). El mapa sigue siendo tuyo; se calla al tocar un barrio o salir de ahí
-    viaja(done) { if (phase && phase !== 'viaja') return; skip = done; face(); if (el.hidden) { to('viaja'); say(SAY.viaja, '', pad(A)); } },
+    viaja(done, low) {   // low: el barrio de la manita cae abajo, así que la caja va arriba
+      if (phase && phase !== 'viaja') return; skip = done; face(); if (el.hidden) { to('viaja'); say(SAY.viaja, '', pad(A)); } el.classList.toggle('sube', !!low); },
     calla() { if (phase === 'viaja') { to(''); shut(); } },
     used() { if (phase === 'azar') { to('fin'); say(SAY.fin[0], go()); } },   // ha pulsado ALEATORIO
     pre() {   // antes de cada paso de física: sin mandos, y el coche se para solo

@@ -399,7 +399,8 @@ const { COURSEFX, TALK } = setupRivals({
   MSLOW, railRestoreAll, bigHit, camPos, camLook, camYaw, pop, STATS, ZCOL, ZNAME, pieceAt, METER, placeAt, retoReady, LATE,
 });
 // barrios por descubrir (src/city/barrios.js): el MAPA enseña solo los que ya has pisado
-const BARRIOS = createBarrios({ zones: () => LIVE.ZONES, own: ownOf, cells: z => LIVE.PIECES.filter(p => p.zone === z).map(p => p.cell), known: z => ZREC[z] != null || LIVE.RIV.beaten(z), color: z => ZCOL[z] || '#fff', name: z => ZNAME[z], boss: z => LIVE.RIV.def(z), snap: cfg => snapCar(cfg, { clear: true }), cell: CELL, group: cityWorld, post, el: $('bnew'), sfx: (...a) => AU.sfx(...a) });
+const snapFront = cfg => snapCar(cfg, { clear: true, trim: true, px: [480, 300], dir: new THREE.Vector3(-5, .9, 8).normalize() });   // el coche de los carteles: casi de frente, mirando a la derecha
+const BARRIOS = createBarrios({ zones: () => LIVE.ZONES, own: ownOf, cells: z => LIVE.PIECES.filter(p => p.zone === z).map(p => p.cell), known: z => ZREC[z] != null || LIVE.RIV.beaten(z), color: z => ZCOL[z] || '#fff', name: z => ZNAME[z], boss: z => LIVE.RIV.def(z), snap: cfg => snapCar(cfg, { clear: true }), front: snapFront, cell: CELL, group: cityWorld, post, el: $('bnew'), sfx: (...a) => AU.sfx(...a) });
 gl.compile(BARRIOS.mesh, camera, scene);   // que no se compile al entrar en el primer barrio, con el coche en marcha
 const { rookie, parkShut, parkFence } = createParkFence({ mine, ZCOL, BARRIOS, COURSEFX, AU, pop, endDrift, placeAt });
 const barrioNow = () => { const z = barrioAt(); return z && z !== 'parque' && parkShut() ? null : z; };   // la calle de alrededor es del parque mientras está cerrado
@@ -454,7 +455,7 @@ const { takeOver, giveBack } = createPilotKeys({ AUTO });
 const SONG = createSong({ AU });   // el título del tema que entra
 const GLOBO = createGlobeCall({ sfx: (...a) => AU.sfx(...a), track: METER.track, raced: () => Object.keys(RACE.rec || {}).length > 0 });   // la llamada al menú y al globo
 const { USE, usage } = createUsage({ mapEl, setEl, RND, garageEl, isRP, mine, METER, MENU, SEL, LATE });
-const RESULT = createResult({ snap: cfg => snapCar(cfg, { clear: true, trim: true, px: [480, 300], dir: new THREE.Vector3(-5, .9, 8).normalize() }) });   // el cartel de fin de carrera
+const RESULT = createResult({ snap: snapFront });   // el cartel de fin de carrera
 const TOUR = createTour({ AU, mapEl, garageEl, snapCar, INTRO, GCALL, RESULT, rookie, LATE });   // CHISPA te enseña el juego al ganarle
 // conducir: simulación a paso fijo, con el dibujo interpolado entre los dos últimos pasos
 function drive(dt) {

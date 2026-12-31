@@ -7,7 +7,8 @@ import { garageSection } from './menu-garage.js';
 import { raceSection } from './menu-race.js';
 import { createHelp } from './menu-help.js';
 import { drawGhost } from '../rivals/reto.js';
-import { createShadows, createZoneCard, drawLetter } from './map-card.js';
+import { createShadows, createZoneCard, drawLetter, HAND } from './map-card.js';
+import { createGlow } from './map-glow.js';
 import { premiere, shake, conquer } from './map-reveal.js';
 import { icon, drawIcon } from '../hud/icons.js';
 import { RIVAL, CERO, emblemSvg, drawEmblem } from '../rivals/rivals-data.js';
@@ -117,12 +118,21 @@ export function createMenu(D) {
       const p = a - (VW - (wide ? ROWS : COLS)) / 2, q = b - (VH - (wide ? COLS : ROWS)) / 2, u = wide ? q : p, v = wide ? ROWS - p : q, i = Math.round(3.5 - u), j = Math.round(TOP - v);
       return D.nav.pieces().find(p => p.cell[0] === i && p.cell[1] === j)?.zone;
     };
+    const GLOW = createGlow({ box, cv: () => cv, zones: () => D.nav.zones(), mid, area, edge, busca: () => D.nav.zones().filter(z => !D.riv().beaten(z)), boss: (x, z, a, b, k, col) => {
+      const w = shW() * k; if (!D.nav.seen(z)) { SH.draw(x, z, a, b, w); x.fillStyle = '#ffd21f'; x.strokeStyle = '#111'; x.lineWidth = w * .06; x.lineJoin = 'round'; x.font = w * .3 + "px 'Dela Gothic One', sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.strokeText('?', a, b); x.fillText('?', a, b); return; }
+      const q = D.riv().where(z), er = Math.max(27, 12 * px), [c, d] = P(q.x, q.z_); drawEmblem(x, RIVAL[z].id, c, d - er * 1.5, er * k, zCol(z)); x.strokeStyle = col; x.lineWidth = 6; x.beginPath(); x.arc(c, d - er * 1.5, er * k * 1.35, 0, 7); x.stroke();
+    } });
+    function hand() {   // la manita que enseña a viajar: sobre un barrio en el que no estés, mejor uno con jefe por vencer. Devuelve si cae en la mitad de abajo
+      const me = D.car(), here = D.nav.at(me.x, me.z), L = D.nav.zones().filter(z => D.nav.seen(z) && z !== here), z = L.find(q => !D.riv().beaten(q)) || L[0]; if (!z) return false;
+      const [a, b] = mid(z), m = document.createElement('div'); m.className = 'mano'; m.innerHTML = HAND; m.style.cssText = `left:${a / cv.width * 100}%;top:${b / cv.height * 100}%`; box.append(m); return b > cv.height / 2;
+    }
     let nope = 0; const locked = () => { const h = box.querySelector('.mh'); sfx('no'); if (!h) return; h.classList.remove('no'); void h.offsetWidth; h.classList.add('no'); clearTimeout(nope); nope = setTimeout(() => h.classList.remove('no'), 800); };   // sin descubrir: no se viaja
     const hover = z => { if (z && !D.nav.seen(z)) z = null; if (z === hot) return; hot = z; if (cv) { draw(); cv.style.cursor = z ? 'pointer' : ''; CARD.hover(z, z && side(z)); } };
     const shut = () => { if (!CARD.close()) return false; sfx('back'); draw(); return true; };
-    const travel = z => { CARD.close(); D.nav.go(z); };
+    const travel = z => { CARD.done(); CARD.close(); D.nav.go(z); };
     const go = z => { if (!D.nav.seen(z)) { shut(); locked(); if (shk) return; shk = z; draw(); return shake({ cv, SH, z, at: mid(z), w: shW(), end: () => { shk = null; draw(); } }); } if (CARD.pick(z, side(z))) return travel(z); if (CARD.pin === z) { sfx('click'); draw(); } };   // viajar se confirma: el primer toque abre la ficha; el segundo, o VIAJAR, viaja
     return {
+      light: k => GLOW.set(k),
       focus(z) { const c = cv; SH.load([z]); setTimeout(() => { if (cur === 'mapa' && !el.hidden && c === cv && c.isConnected && !CARD.pin) go(z); }, 380); },   // desde el ÁLBUM: primero se ve el mapa y luego responde ese barrio
       cells, id: 'mapa', name: 'MAPA', kana: '縄張り', icon: IC.mapa, when: () => !D.inRace(),
       render() {
@@ -132,8 +142,8 @@ export function createMenu(D) {
         const C = D.nav.cell, at = (X, Z) => { const [a, b] = P(X, Z); return `left:${(a / cv.width * 100).toFixed(1)}%;top:${(b / cv.height * 100).toFixed(1)}%`; }, T = cells(), rt = D.reto.mark();
         box.querySelector('.zs').innerHTML = D.nav.zones().map(z => `<button data-z="${z}" aria-label="${D.nav.seen(z) ? D.nav.name(z) : 'BARRIO SIN DESCUBRIR'}" style="${at(T[z].mid[0] * C, T[z].mid[1] * C)}"></button>`).join('') + (rt ? `<button class="rt" data-s="reto" aria-label="RETO DEL DÍA" style="${at(rt.x, rt.z)}"></button>` : '');
         const nz = D.nav.zones().length; if (D.nav.count() < nz) box.insertAdjacentHTML('beforeend', `<p class="mh"><b>${D.nav.count()}/${nz}</b><span>ENTRA CONDUCIENDO EN UN BARRIO PARA DESBLOQUEARLO</span></p>`);
-        SH.load([...fresh, ...D.nav.zones().filter(z => !D.nav.seen(z))]);
-        if (CARD.teach && !document.body.classList.contains('mcta')) CARD.tip();   // nunca a la vez que la llamada de MUNDO
+        SH.load([...fresh, ...D.nav.zones().filter(z => !D.nav.seen(z))]); GLOW.again();
+        if (CARD.teach && !document.body.classList.contains('mcta')) CARD.tip(hand());   // nunca a la vez que la llamada de MUNDO
         document.fonts?.load("25px 'Dela Gothic One'").then(() => { if (cv.isConnected) draw(); }).catch(() => {});
         cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hover(zoneOf(e) || null); }); cv.addEventListener('pointerleave', () => hover(null));
         cv.addEventListener('click', e => {
@@ -233,7 +243,7 @@ export function createMenu(D) {
   const go = id => { const L = list(), at = q => L.findIndex(s => s.id === q), d = Math.sign(at(id) - at(cur)); if (!d) return; show(id, d); D.tick('tab', d); };
   function toggle(on = el.hidden, id) {
     if (on === !el.hidden && !id) return;
-    el.hidden = !on; D.onOpen(on); if (on) { D.stats.save(); const r = D.inRace(); show(id || (r ? 'carrera' : raced ? 'mapa' : cur)); raced = r; } else { job++; document.activeElement?.blur?.(); }
+    el.hidden = !on; D.onOpen(on); if (on) { D.stats.save(); const r = D.inRace(); show(id || (r ? 'carrera' : raced ? 'mapa' : cur)); raced = r; } else { job++; MAP.light(null); document.activeElement?.blur?.(); }
     sfx(on ? 'open' : 'close');
   }
   el.addEventListener('click', e => {
@@ -258,5 +268,5 @@ export function createMenu(D) {
     if (k) { e.preventDefault(); const L = list(), n = L.length; show(L[(L.findIndex(q => q.id === cur) + k + n) % n].id, k); D.tick('tab', k); }
   }, true);
   let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!el.hidden && cur === 'mapa') MAP.render(); }, 150); });
-  return { toggle, show, conquer(z, done) { held = { z, done, run: false }; toggle(true, 'mapa'); }, get teach() { return MAP.teach; }, territories: MAP.cells, get section() { return cur; } };
+  return { toggle, show, light: MAP.light, conquer(z, done) { held = { z, done, run: false }; toggle(true, 'mapa'); }, get teach() { return MAP.teach; }, territories: MAP.cells, get section() { return cur; } };
 }
