@@ -70,6 +70,8 @@ import { createCityExtras, extrasReset } from './city/city-extras.js';
 import { createSigns } from './city/signs.js';
 import { createSoundFrame } from './audio/sound-frame.js';
 import { createSong } from './hud/song.js';
+import { createResult } from './hud/result.js';
+import { createTour } from './start/chispa-tour.js';
 import { createGarageView } from './car/garage-view.js';
 import { createGlobeCall } from './menu/globe-call.js';
 import { createGarageIntro } from './car/garage-intro.js';
@@ -142,6 +144,7 @@ const LATE = {
   get segHit() { return segHit; }, get showTrick() { return showTrick; }, get spawn() { return spawn; }, get startFirst() { return startFirst; },
   get syncPrevPose() { return syncPrevPose; }, get toggleSet() { return toggleSet; }, get trailOn() { return trailOn; }, get tryWall() { return tryWall; },
   get turboHud() { return turboHud; }, get turboKick() { return turboKick; }, get updateSkyClock() { return updateSkyClock; },
+  get RESULT() { return RESULT; }, get TOUR() { return TOUR; }, get PAD() { return PAD; }, get rookie() { return rookie; },
 };
 /*FIN*/
 for (const n of ['keydown', 'keyup']) addEventListener(n, e => { LIVE.INI?.key(e); LIVE.DFILM?.key(e); }, true);   // el primero de todos: el mando y los botones táctiles mandan sus teclas a window, y ahí cuenta el orden
@@ -230,7 +233,7 @@ const { STAND, TAIL_BRK, beam, tailSet, CASAS, poolStep, CCITY, applyLights } = 
 const { FXC, _nc2, carFx, classFx, confetti, carChanged } = createCarFx({ scene, groundH, CAR, car, exL, exR, applyLights, zoneMsg, LATE });
 const { CHUTE_MIN, CHUTE_VY, chuteVis } = createChute({ BOX, mat, part, car });
 const { snapCar, snapObj, spinCar } = createCarShots({ gl, part });
-const garageEl = makeGarage(CAR, snapCar, { sfx: n => n === 'prev' || n === 'next' ? AU.sfx('tick', 'move', n === 'next' ? 1 : -1) : AU.sfx('ui', n), change: carChanged, clase: cl => showClass(cl), look: (k, tab) => garageLook(k, tab), random: () => INTRO.used() });
+const garageEl = makeGarage(CAR, snapCar, { sfx: n => n === 'prev' || n === 'next' ? AU.sfx('tick', 'move', n === 'next' ? 1 : -1) : AU.sfx('ui', n), change: carChanged, clase: cl => showClass(cl), look: (k, tab) => garageLook(k, tab), random: () => { INTRO.used(); TOUR.used(); } });
 const HOLOG = createHolo({ scene, groundH, CAR, car, part, sfx: (...a) => AU.sfx(...a), LATE });   // tu proyección holográfica
 const { showClass } = createClassBanner({ LATE });
 const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.1), new THREE.MeshBasicMaterial({ color: INK, map: makeShadowTex(), transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 }));   // por delante del asfalto de los circuitos (polygonOffset hasta -5)
@@ -416,10 +419,11 @@ const { openCreator } = createCreatorOpener({ canvas, RND, setLook, homeLook, ne
 
 function enterCity() {   // desde el selector: a la ciudad (sale del circuito si hace falta), en la salida
   LIVE.MEGA?.restoreAll(); railRestoreAll();
-  if (RACE.on) exitRace();
+  const left = RACE.on && !RACE.done && RACE.go !== null ? RACE.def.name : ''; if (RACE.on) exitRace();
   clearSkids(); clearParts(); REC.clear(); FXL.clear(); AU.reset(); ARROW.hide(); N.cur = N.run = N.guide = N.last = null;
   placeAt(CITY.spawn); S.combo = null; elCombo.hidden = true; S.dist = null;
   LIVE.MAP_ID = 'ciudad'; try { localStorage.setItem('driftflip.mundo', LIVE.MAP_ID); } catch (e) {}
+  if (left) RESULT.show({ kind: 'off', title: 'CARRERA ANULADA', top: 'CIRCUITO', ic: 'circuits', name: left, color: '#fff', cfg: CAR.cfg, say: 'HAS DEJADO LA CARRERA A MEDIAS' });
 }
 const { selFl, SEL, optEl, layoutOpt, openSel, closeSel, selPick, nextCircuit, goNext } = await createWorldSelect({
   mapEl, start, RAND, GLOBE_P, RND, scene, camera, grad, BOX, glow, part, sky, setLook, CAR, snapCar, snapObj, AU, zoneMsg, fmtT, MMA, CLSCAR, enterRace,
@@ -449,7 +453,9 @@ const PAD = createPad({   // mando (src/input/pad.js)
 const { takeOver, giveBack } = createPilotKeys({ AUTO });
 const SONG = createSong({ AU });   // el título del tema que entra
 const GLOBO = createGlobeCall({ sfx: (...a) => AU.sfx(...a), track: METER.track, raced: () => Object.keys(RACE.rec || {}).length > 0 });   // la llamada al menú y al globo
-const { USE, usage } = createUsage({ mapEl, setEl, RND, garageEl, isRP, mine, METER, MENU, SEL });
+const { USE, usage } = createUsage({ mapEl, setEl, RND, garageEl, isRP, mine, METER, MENU, SEL, LATE });
+const RESULT = createResult({ snap: cfg => snapCar(cfg, { clear: true }) });   // el cartel de fin de carrera
+const TOUR = createTour({ AU, mapEl, garageEl, snapCar, INTRO, GCALL, RESULT, rookie, LATE });   // CHISPA te enseña el juego al ganarle
 // conducir: simulación a paso fijo, con el dibujo interpolado entre los dos últimos pasos
 function drive(dt) {
   if (LIVE.teleported) { LIVE.teleported = false; syncPrevPose(); }
@@ -457,7 +463,7 @@ function drive(dt) {
   while (LIVE.physAcc >= FIXED_DT) {
     savePrevPose();
     if (AUTO.on) AUTO.drive(FIXED_DT);
-    LIVE.INI?.pre();
+    LIVE.INI?.pre(); TOUR.pre();
     const sd = raceSlow(FIXED_DT), endK = RACE.done && takeOver();
     step(sd); LIVE.REPLAY.record(sd); STATS.score(LIVE.score, mine()); if (mine()) { const v = Math.hypot(S.vx, S.vz); STATS.drive(v, sd); STATS.max('kmh', Math.round(v * 3.6)); }
     if (endK) giveBack(endK);
@@ -468,7 +474,7 @@ function drive(dt) {
     if (LIVE.hitstop > 0) { LIVE.physAcc = 0; break; }
   }
   interpPose(LIVE.physAcc / FIXED_DT); if (!RACE.on && !MODES.over) { const k = clamp(LIVE.physAcc / FIXED_DT, 0, 1); LIVE.RIV.draw(k); LIVE.RETO.draw(k); ARROW.draw(dt, !!N.guide?.riv && !LIVE.EX.word.on, car, S, N.guide?.to.entry, COURSEFX.bad); if (LIVE.DFILM?.on) ARROW.hide(); }
-  LIVE.DFILM?.step(dt); LIVE.INI?.draw(dt); { const z = barrioNow(); if (BARRIOS.step(dt, z, S)) METER.track('district_discovered', { barrio: z, lleva: BARRIOS.count }); }
+  RESULT.step(dt); LIVE.DFILM?.step(dt); LIVE.INI?.draw(dt); { const z = barrioNow(); if (BARRIOS.step(dt, z, S)) METER.track('district_discovered', { barrio: z, lleva: BARRIOS.count }); }
   if (RACE.on) GHOST.draw(clamp(LIVE.physAcc / FIXED_DT, 0, 1));
   if (RACE.done) RCAM.step(RACE.slow > 0 ? dt * .6 : dt);
 }
@@ -477,7 +483,7 @@ function frame(now) {
   if (shown < 3 && ++shown === 3) { loaded(); METER.loaded(); AU.auto(); }   // con dos fotogramas ya pintados, fuera la pantalla de carga
   if (ATS.run) { ATS.frame(); last = now; requestAnimationFrame(frame); return; }   // ?autotest: solo simulación, sin dibujar
   const raw = (now - last) / 1000, dt = Math.max(0, Math.min(.05, raw)); last = now;   // el primer rAF puede llegar con un now anterior a last
-  PAD.step(dt); METER.tick(raw, usage()); { const n = rookie(); GCALL.step(dt, USE.section, n); INTRO.rookie(n); GLOBO.step(dt, USE.section, !n && GCALL.done); SONG.step(dt, USE.section === 'ciudad' && !isRP()); }
+  PAD.step(dt); TOUR.step(dt); METER.tick(raw, usage()); { const n = rookie(); GCALL.step(dt, USE.section, n); INTRO.rookie(n); GLOBO.step(dt, USE.section, !n && GCALL.done); SONG.step(dt, USE.section === 'ciudad' && !isRP()); }
   const rp = isRP(), ph = LIVE.PHOTO.ph, fly = LIVE.PHOTO.fly, md = MODES.active(); if (LIVE.INI?.over) LIVE.INI = null;
   post.uniforms.uFish.value = SEL.on || !LIVE.running ? 0 : ph ? +!!LIVE.PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on && !RACE.done ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
   RND.quality.tick(raw, LIVE.running && !SEL.on && !rp && !ph && mapEl.hidden && setEl.hidden && garageEl.hidden && !GR.on && !LIVE.CREATOR?.paused && !LIVE.INI?.lock && !LIVE.DFILM?.on);
@@ -524,7 +530,7 @@ await stage(.9);
 startLoop();
 import('./input/touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { GHOST, MSHOW, openSel, PORTAL, INTRO, GLOBO, garageEl, get DFILM() { return LIVE.DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return LIVE.RIV; }, get RETO() { return LIVE.RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, BARRIOS, get CDET() { return LIVE.CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return LIVE.MEGA; }, DEB, get simT() { return LIVE.simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return LIVE.PIECES; }, get SEL() { return SEL; }, get INI() { return LIVE.INI; }, pick: id => { LIVE.FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX: LIVE.EX, get PH() { return LIVE.PHOTO.ph; }, PHOTO: LIVE.PHOTO, RACE, enterRace, exitRace, PORT, PIECES: LIVE.PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return LIVE.REPLAY.state; }, get REPLAY() { return LIVE.REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return LIVE.CITYFX; }, get DRONES() { return LIVE.DRONES; }, setLook, LOOKS };
+  window.__dbg = { GHOST, MSHOW, RESULT, TOUR, MENU, openSel, PORTAL, INTRO, GLOBO, garageEl, get DFILM() { return LIVE.DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return LIVE.RIV; }, get RETO() { return LIVE.RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, BARRIOS, get CDET() { return LIVE.CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return LIVE.MEGA; }, DEB, get simT() { return LIVE.simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return LIVE.PIECES; }, get SEL() { return SEL; }, get INI() { return LIVE.INI; }, pick: id => { LIVE.FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX: LIVE.EX, get PH() { return LIVE.PHOTO.ph; }, PHOTO: LIVE.PHOTO, RACE, enterRace, exitRace, PORT, PIECES: LIVE.PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return LIVE.REPLAY.state; }, get REPLAY() { return LIVE.REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return LIVE.CITYFX; }, get DRONES() { return LIVE.DRONES; }, setLook, LOOKS };
 }
 if (import.meta.env.DEV || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) import('./test/cero-key.js').then(m => m.createCeroKey({ RING, rails, railAt, placeAt }));   // tecla 0: directo a CERO, solo en localhost (dev o preview). En la web publicada ni se descarga
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)

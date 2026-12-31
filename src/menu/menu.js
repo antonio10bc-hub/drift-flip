@@ -8,7 +8,7 @@ import { raceSection } from './menu-race.js';
 import { createHelp } from './menu-help.js';
 import { drawGhost } from '../rivals/reto.js';
 import { createShadows, createZoneCard, drawLetter } from './map-card.js';
-import { premiere, shake } from './map-reveal.js';
+import { premiere, shake, conquer } from './map-reveal.js';
 import { icon, drawIcon } from '../hud/icons.js';
 import { RIVAL, CERO, emblemSvg, drawEmblem } from '../rivals/rivals-data.js';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -24,7 +24,8 @@ export function createMenu(D) {
   const help = createHelp();
   let cur = 'mapa', job = 0, raced = false;   // raced: la última vez se abrió en carrera (al volver a la ciudad, se abre por el mapa)
 
-  const mineZ = z => D.riv().beaten(z), zCol = z => mineZ(z) ? D.riv().mine : D.nav.color(z);   // territorio ganado: en tu color
+  let held = null;   // { z, done }: barrio recién ganado que se pinta aún sin ganar, hasta que el mapa lo enseñe caer (src/start/chispa-tour.js)
+  const mineZ = z => D.riv().beaten(z) && held?.z !== z, zCol = z => mineZ(z) ? D.riv().mine : D.nav.color(z);   // territorio ganado: en tu color
   // ---------- MAPA: la foto aérea con cada territorio en su color ----------
   const MAP = (() => {
     const COLS = 7, ROWS = 19.6, TOP = 15.1, CS = 100, IN = .46;   // celdas del mapa jugable (alrededor se ve lo que quepa), píxeles por celda y frontera un poco hacia dentro (así dos zonas vecinas no se tapan la suya)
@@ -92,16 +93,20 @@ export function createMenu(D) {
         let y = b; for (let k = 0; k < 8 && put.some(q => Math.abs(q[0] - lx) < (q[2] + w) / 2 && Math.abs(q[1] - y) < h + 4); k++) y += h * .5; put.push([lx, y, w]);
         x.fillStyle = z === (CARD.pin || hot) || z === here ? '#ff1f3d' : 'rgba(17,17,17,.86)'; x.fillRect(lx - w / 2, y - h / 2, w, h); x.fillStyle = '#fff'; x.fillText(D.nav.name(z), lx, y + 1);
       }
-      for (const z of zs) if (!late?.has(z)) {   // su rival, donde está ahora mismo (en tu rojo si lo has vencido)
-        const w = W.where(z); if (!seen({ x: w.x, z: w.z_ })) continue; const [a, b] = P(w.x, w.z_), y = b - er * 1.5; x.fillStyle = '#111'; x.beginPath(); x.moveTo(a, b + 4); x.lineTo(a - er * .62, y + er * .6); x.lineTo(a + er * .62, y + er * .6); x.closePath(); x.fill(); drawEmblem(x, RIVAL[z].id, a, y, er, zCol(z));
+      for (const z of zs) if (!late?.has(z) && !(held?.z === z && held.run)) {   // su rival, donde está ahora mismo (en tu rojo y tachado si lo has vencido)
+        const w = W.where(z); if (!seen({ x: w.x, z: w.z_ })) continue; const [a, b] = P(w.x, w.z_), y = b - er * 1.5; x.fillStyle = '#111'; x.beginPath(); x.moveTo(a, b + 4); x.lineTo(a - er * .62, y + er * .6); x.lineTo(a + er * .62, y + er * .6); x.closePath(); x.fill(); drawEmblem(x, RIVAL[z].id, a, y, er, zCol(z), +mineZ(z));
       }
       const rt = D.reto.mark(); if (rt) { const [a, b] = P(rt.x, rt.z), q = Math.max(62, 26 * px); drawGhost(x, inn(a, cv.width, q * .6), inn(b, cv.height, q * .6), q, rt.n, rt.done); }   // salida del reto del día
     }
     function open(snap, zs) {   // recién descubiertos: se destapan delante de ti, una sola vez
-      const C = D.nav.cell; D.bell();
-      premiere({ cv, snap, zs, SH, mid, color: zCol, w: shW(), dash: dash(), line: Math.max(5, 2.2 * px), end: () => { late = null; draw(); },
-        area: (x, z) => { for (const [i, j] of cells()[z].own) { const [a, b] = P((i - .5) * C, (j - .5) * C), [d, e] = P((i + .5) * C, (j + .5) * C); x.rect(Math.min(a, d) - 1, Math.min(b, e) - 1, Math.abs(d - a) + 2, Math.abs(e - b) + 2); } },
-        edge: (x, z) => { for (const [a, b, d, e] of cells()[z].e) { x.moveTo(...P(a * C, b * C)); x.lineTo(...P(d * C, e * C)); } } });
+      D.bell(); premiere({ cv, snap, zs, SH, mid, color: zCol, w: shW(), dash: dash(), line: Math.max(5, 2.2 * px), end: () => { late = null; draw(); fall(); }, area, edge });
+    }
+    const area = (x, z) => { const C = D.nav.cell; for (const [i, j] of cells()[z].own) { const [a, b] = P((i - .5) * C, (j - .5) * C), [d, e] = P((i + .5) * C, (j + .5) * C); x.rect(Math.min(a, d) - 1, Math.min(b, e) - 1, Math.abs(d - a) + 2, Math.abs(e - b) + 2); } };
+    const edge = (x, z) => { const C = D.nav.cell; for (const [a, b, d, e] of cells()[z].e) { x.moveTo(...P(a * C, b * C)); x.lineTo(...P(d * C, e * C)); } };
+    function fall() {   // el barrio que acabas de ganar pasa a ser tuyo delante de ti
+      if (!held || held.run) return; const h = held, z = h.z, w = D.riv().where(z), er = Math.max(27, 12 * px), [a, b] = P(w.x, w.z_), C = D.nav.cell; h.run = true; draw();
+      const at = [a, b - er * 1.5], reach = Math.max(...cells()[z].own.map(([i, j]) => { const [p, q] = P(i * C, j * C); return Math.hypot(p - at[0], q - at[1]); })) + CS;
+      conquer({ cv, z, area, edge, at, r: er, reach, from: D.nav.color(z), to: D.riv().mine, line: Math.max(5, 2.2 * px), coin: (x, p, q, r, col, k) => drawEmblem(x, RIVAL[z].id, p, q, r, col, k), hit: n => D.fall(n), end: () => { held = null; draw(); h.done(); } });
     }
     function arrow() {   // tu coche: late con una onda alrededor, para verlo de un vistazo. Va encima del lienzo: así se mueve sin volver a pintar el mapa
       const me = D.car(), [a, b] = P(me.x, me.z), s = 84 * Math.max(1, .42 * px) / px, m = document.createElement('div'), v = document.createElement('canvas'); v.width = v.height = 168;
@@ -123,7 +128,7 @@ export function createMenu(D) {
       render() {
         hot = shk = late = null; wide = innerWidth > innerHeight; CARD.close();
         box.innerHTML = '<canvas></canvas><div class="zs"></div>';   // encima, un botón invisible por territorio: para el mando, el teclado y los lectores de pantalla
-        cv = box.querySelector('canvas'); const fresh = D.nav.fresh(); if (fresh.length) { veil = new Set(fresh); draw(); const v = document.createElement('canvas'); v.width = cv.width; v.height = cv.height; v.getContext('2d').drawImage(cv, 0, 0); late = veil; veil = null; draw(); open(v, fresh); } else draw(); arrow();
+        cv = box.querySelector('canvas'); const fresh = [...D.nav.fresh()]; if (held) { held.run = false; if (!fresh.includes(held.z)) fresh.push(held.z); } if (fresh.length) { veil = new Set(fresh); draw(); const v = document.createElement('canvas'); v.width = cv.width; v.height = cv.height; v.getContext('2d').drawImage(cv, 0, 0); late = veil; veil = null; draw(); open(v, fresh); } else draw(); arrow();
         const C = D.nav.cell, at = (X, Z) => { const [a, b] = P(X, Z); return `left:${(a / cv.width * 100).toFixed(1)}%;top:${(b / cv.height * 100).toFixed(1)}%`; }, T = cells(), rt = D.reto.mark();
         box.querySelector('.zs').innerHTML = D.nav.zones().map(z => `<button data-z="${z}" aria-label="${D.nav.seen(z) ? D.nav.name(z) : 'BARRIO SIN DESCUBRIR'}" style="${at(T[z].mid[0] * C, T[z].mid[1] * C)}"></button>`).join('') + (rt ? `<button class="rt" data-s="reto" aria-label="RETO DEL DÍA" style="${at(rt.x, rt.z)}"></button>` : '');
         const nz = D.nav.zones().length; if (D.nav.count() < nz) box.insertAdjacentHTML('beforeend', `<p class="mh"><b>${D.nav.count()}/${nz}</b><span>ENTRA CONDUCIENDO EN UN BARRIO PARA DESBLOQUEARLO</span></p>`);
@@ -253,5 +258,5 @@ export function createMenu(D) {
     if (k) { e.preventDefault(); const L = list(), n = L.length; show(L[(L.findIndex(q => q.id === cur) + k + n) % n].id, k); D.tick('tab', k); }
   }, true);
   let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!el.hidden && cur === 'mapa') MAP.render(); }, 150); });
-  return { toggle, show, get teach() { return MAP.teach; }, territories: MAP.cells, get section() { return cur; } };
+  return { toggle, show, conquer(z, done) { held = { z, done, run: false }; toggle(true, 'mapa'); }, get teach() { return MAP.teach; }, territories: MAP.cells, get section() { return cur; } };
 }

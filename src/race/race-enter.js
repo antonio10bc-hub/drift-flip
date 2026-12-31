@@ -58,7 +58,7 @@ export function createRaceEnter({
     }).catch(e => console.error('decorado ' + def.id, e));
   }
   function enterRace(id, cls = null) {
-    LIVE.MEGA?.restoreAll(); railRestoreAll(); LIVE.RIV?.cancel(); LIVE.RETO?.cancel();
+    LIVE.MEGA?.restoreAll(); railRestoreAll(); LIVE.RIV?.cancel(); LIVE.RETO?.cancel(); LATE.RESULT.hide();
     if (RACE.on && RACE.id !== id) exitRace(true);
     buildRaceOnce(id);
     if (cls && CAR.cfg.clase !== cls) { rememberCar(); CAR.load(CLSCAR[cls] || { clase: cls, ...CLASES[cls].base }); carChanged(); }   // copa: con tu coche de esa clase

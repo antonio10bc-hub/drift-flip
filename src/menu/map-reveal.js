@@ -22,6 +22,26 @@ export function premiere({ cv, snap, zs, SH, area, edge, mid, color, w, dash, li
   frame(t0);
 }
 
+// barrio ganado (la primera vez, con CHISPA contándolo): tu rojo lo inunda desde el jefe y su emblema cae de golpe y queda tachado
+// at: dónde está el emblema · r: su radio · reach: hasta dónde llega el rojo · coin(x, a, b, r, rojo, k): el emblema, con k (0..1) de tachadura · hit(n): 0 inunda, 1 golpe, 2 tachado
+export function conquer({ cv, z, area, edge, at: [a, b], r, reach, from, to, line, coin, hit, end }) {
+  const v = layer(cv, 'es'), x = v.getContext('2d'), t0 = performance.now(), W = .35, F = .9, C = W + F, X = C + .4, END = X + .75; let n = 0;
+  const frame = now => {
+    if (!v.isConnected) return; const t = (now - t0) / 1000; if (t >= END) { v.remove(); return end(); }
+    if (n < 3 && t >= [W, C + .16, X][n]) hit(n++);
+    const k = ease(clamp((t - W) / F)); x.clearRect(0, 0, v.width, v.height);
+    if (k > 0) {
+      x.save(); x.beginPath(); area(x, z); x.clip(); x.beginPath(); x.arc(a, b, reach * k, 0, 7); x.fillStyle = to; x.globalAlpha = .55 - .27 * clamp((t - C) / .6); x.fill(); x.globalAlpha = 1 - clamp((t - C) / .2); x.lineWidth = line * 1.6; x.strokeStyle = '#fff'; x.stroke(); x.restore();
+      x.save(); x.beginPath(); x.arc(a, b, reach * k, 0, 7); x.clip(); x.beginPath(); edge(x, z); x.lineCap = 'square'; x.lineWidth = line * 2.2; x.strokeStyle = '#111'; x.stroke(); x.lineWidth = line; x.strokeStyle = to; x.stroke(); x.restore();
+    }
+    const s = clamp((t - C) / .16), big = r * 1.7, q = clamp((t - C - .16) / .45);
+    if (q > 0 && q < 1) { x.save(); x.globalAlpha = 1 - q; x.lineWidth = line * 1.5; x.strokeStyle = '#fff'; x.beginPath(); x.arc(a, b, big * (1.2 + 1.6 * ease(q)), 0, 7); x.stroke(); x.restore(); }
+    if (t < C) coin(x, a, b, r * (1 + .1 * Math.sin(t * 12)), from, 0); else { const j = q > 0 && q < .5 ? Math.sin(t * 90) * r * .12 * (1 - q * 2) : 0; coin(x, a + j, b, big * (2.2 - 1.2 * s) * (1 - .41 * ease(clamp((t - END + .3) / .3))), to, ease(clamp((t - X) / .18))); }
+    requestAnimationFrame(frame);
+  };
+  frame(t0);
+}
+
 export function shake({ cv, SH, z, at, w, end }) {   // la silueta de un barrio oculto dice que no
   const v = layer(cv, 'mshk'); SH.draw(v.getContext('2d'), z, ...at, w); setTimeout(() => { if (v.isConnected) { v.remove(); end(); } }, 450);
 }

@@ -41,8 +41,9 @@ export const CERO = { id: 'cero', name: 'CERO', smoke: 0xffffff, cfg: dep({ pint
 // el emblema de cada rival (y el fantasma del reto) es un icono de src/hud/icons.js; en el mapa y el minimapa se pinta con drawEmblem
 const em = id => id === 'reto' ? 'ghost' : 'rival-' + id;
 export const emblemSvg = id => icon(em(id), 'em');
-export function drawEmblem(x, id, cx, cy, r, bg) {   // moneda con el dibujo; vencido: fondo en tu rojo (lo pone quien llama)
+export function drawEmblem(x, id, cx, cy, r, bg, out = 0) {   // out: 0..1 de tachadura · moneda con el dibujo; vencido: fondo en tu rojo (lo pone quien llama)
   x.save(); x.translate(cx, cy); x.fillStyle = '#111'; x.beginPath(); x.arc(0, 0, r * 1.22, 0, 7); x.fill(); x.fillStyle = bg; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill();
   drawIcon(x, em(id), 0, 0, r * 1.7);
+  if (out > 0) { const q = r * .95, e = -q + 2 * q * out; x.lineCap = 'round'; for (const [w, c] of [[.46, '#111'], [.22, '#fff']]) { x.lineWidth = r * w; x.strokeStyle = c; x.beginPath(); x.moveTo(-q, -q); x.lineTo(e, e); x.stroke(); } }
   x.restore();
 }

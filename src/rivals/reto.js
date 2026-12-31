@@ -77,7 +77,7 @@ export function createReto(D) {
     lab.s.position.set(C.x, C.y + 3 + d * .02, C.zz);
     lab.draw('c', (x, w, h) => { const s = tr('ATRAVIÉSAME'); x.font = "56px 'Dela Gothic One', sans-serif"; const tw = Math.min(w - 40, x.measureText(s).width + 56), a = (w - tw) / 2, c = w / 2; x.lineJoin = 'round'; x.beginPath(); x.moveTo(a + 12, 10); x.lineTo(a + tw, 10); x.lineTo(a + tw - 12, 104); x.lineTo(c + 24, 104); x.lineTo(c, 138); x.lineTo(c - 24, 104); x.lineTo(a, 104); x.closePath(); x.lineWidth = 12; x.strokeStyle = '#35d8ff'; x.stroke(); x.fillStyle = '#111'; x.fill(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, c, 60, tw - 30); });
   }
-  const free = () => { const c = document.body.classList; return !M.n && !X && D.riv.won.n && !D.riv.busy && !c.contains('gcall') && !c.contains('mcall'); };
+  const free = () => { const c = document.body.classList; return !M.n && !X && D.riv.won.n && !D.rookie() && !D.riv.busy && !c.contains('gcall') && !c.contains('mcall'); };
   const w = { T: null, s: 0, off: 0, v: 0, yaw: 0, pitch: 0, roll: 0, st: 0 };   // el fantasma del día, sobre su recorrido
   function ghostAt(t) {   // [x, y, z, giro, inclinaciones…] en el segundo t
     const r = rival(); if (r) {
@@ -91,13 +91,14 @@ export function createReto(D) {
   // ---------- carrera ----------
   function begin(S, line) {   // line: desde la salida exacta (REPETIR); si no, atravesando al fantasma
     if (line) { D.placeAt({ x: C.x, y: C.y + .1, z: C.zz, yaw: C.h }); S.vx = Math.sin(C.h) * 15; S.vz = Math.cos(C.h) * 15; } D.riv.cancel(); body();
-    run = { t: 0, n: 0, g: 0, far: 0, me: 0, spin: line ? 0 : .75, sp: [], rec: [], dl: '', dlT: 0 }; w.ok = false; again = 0; D.ready(false); M.n = (M.n || 0) + 1; save(); D.healRails(); FX.open({ T: C.T, gates: C.gates, ss: C.ss, s0: C.s0, color: D.color(C.z), x: S.x, z: S.z }); D.meter.once(X ? 'amigo-empieza' : 'reto-empieza'); D.meter.track('challenge_started', kind());
+    run = { t: 0, n: 0, g: 0, far: 0, me: 0, spin: line ? 0 : .75, sp: [], rec: [], dl: '', dlT: 0 }; w.ok = false; again = 0; D.ready(false); M.n = (M.n || 0) + 1; save(); D.result.ready('reto', base().cfg); D.healRails(); FX.open({ T: C.T, gates: C.gates, ss: C.ss, s0: C.s0, color: D.color(C.z), x: S.x, z: S.z }); D.meter.once(X ? 'amigo-empieza' : 'reto-empieza'); D.meter.track('challenge_started', kind());
     D.sfx('turboReady', 1); for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; D.spawn(i % 3 ? 0xffffff : 0xbfe6ff, D.V(C.x, C.y + .8, C.zz), D.V(Math.cos(a) * 9, 3 + Math.random() * 5, Math.sin(a) * 9), .6, .18, { g: 14, basic: true }); }
     card(tag(), X ? 'GANA A ' + who() + ' HASTA LA BANDERA' : mine() ? 'CORRES CONTRA TU MEJOR VUELTA' : 'GANA AL FANTASMA HASTA LA BANDERA', 'in'); hud(true, X ? { z: 'reto', def: { id: 'reto', name: who() } } : SHORT); D.btn.hidden = false;
     if (!line) { D.film?.({ T: C.T, ss: C.ss, s0: C.s0, h: C.h, color: '#ffffff', id: 'reto', name: X ? who() : 'EL FANTASMA', say: 'GÁNALE HASTA LA BANDERA', top: X ? 'RETO DE UN AMIGO' : 'RETO DEL DÍA', full: seen !== C, info: ['CIRCUITO: ' + D.name(C.z), C.gates.length + ' PIEZAS', Math.round(C.len / 10) * 10 + ' M', 'GANA EL PRIMERO EN LLEGAR'] }); seen = C; }
   }
   const kind = () => ({ de: X ? 'amigo' : 'dia', barrio: C.z });
-  function stop(why) { if (why) D.meter.track('challenge_ended', { ...kind(), resultado: 'anulado', segundos: Math.round(run?.t || 0) }); run = null; hud(false); beam.visible = false; FX.close(); D.guide(null); again = 14; if (why) D.pop(why, '#fff'); }
+  function stop(why) { if (why) D.meter.track('challenge_ended', { ...kind(), resultado: 'anulado', segundos: Math.round(run?.t || 0) }); run = null; hud(false); beam.visible = false; FX.close(); D.guide(null); again = 14; if (why) { D.sfx('lose'); D.result.show({ ...base(), kind: 'off', title: 'CARRERA ANULADA', say: why }); } }
+  const base = () => ({ id: 'reto', cfg: rival()?.cfg || D.cfg(), name: X ? who() : 'EL FANTASMA', color: '#fff', top: X ? 'RETO DE UN AMIGO' : 'RETO DEL DÍA' });
   const who = () => X.name || 'UN AMIGO', tag = () => X ? { z: 'reto', def: { id: 'reto', name: 'RETO DE ' + who() } } : ID;   // el nombre llega ya limpio de src/share/share.js
   function finish() {
     const t = +run.t.toFixed(3), g = goal(), had = !!own(), today = !X || X.i === DC.i, rec = today && (M.best === undefined || t < M.best), win = t < g, first = today && t < DC.t && !done(), r = run; stop(); D.meter.track('challenge_ended', { ...kind(), resultado: win ? 'gana' : 'pierde', segundos: Math.round(t), diferencia_s: +(t - g).toFixed(1) });   // el de un amigo, si cae en el recorrido de hoy, vale también para el día
@@ -107,11 +108,9 @@ export function createReto(D) {
     if (first) { M.racha = M.last === day - 1 ? (M.racha || 0) + 1 : 1; M.last = day; M.max = Math.max(M.max || 0, M.racha); M.hist = [...(M.hist || []), day].slice(-14); D.score(4000); D.stats.add('retos'); D.meter.once('reto-gana'); }
     else if (win) D.score(1000); save();
     const df = (Math.abs(t - g)).toFixed(1).replace('.', ',') + ' S';
-    if (X) {
-      D.sfx(...(win ? ['bank', 6000, true] : ['lose'])); card(tag(), (win ? 'LE HAS SACADO ' : 'TE HAN FALTADO ') + df, win ? 'win ok' : 'lose');
-      D.pop(first ? '¡RETO HECHO! RACHA DE ' + M.racha : win ? '¡HAS GANADO A ' + who() + '!' : 'HA GANADO ' + who(), win || first ? '#5ad06a' : '#fff');
-    } else if (win) { D.sfx('bank', 6000, true); card(tag(), first ? 'LE HAS SACADO ' + df : 'MEJORAS TU MARCA EN ' + df, 'win ok'); D.pop(first ? '¡RETO HECHO! RACHA DE ' + M.racha : '¡RÉCORD DEL DÍA!', '#5ad06a'); }
-    else { D.sfx('lose'); card(tag(), 'TE HAN FALTADO ' + df, 'lose'); D.pop(had ? 'TU MEJOR VUELTA AGUANTA' : 'HA GANADO EL FANTASMA', '#fff'); }
+    D.sfx(...(win ? ['bank', 6000, true] : ['lose']));
+    const say = X ? (win ? '¡HAS GANADO A ' : 'HA GANADO ') + who() + (win ? '!' : '') : win ? (first ? '¡RETO HECHO!' : '¡RÉCORD DEL DÍA!') : had ? 'TU MEJOR VUELTA AGUANTA' : 'HA GANADO EL FANTASMA';
+    D.result.show({ ...base(), kind: win ? 'win' : 'lose', ok: true, title: win ? '¡VICTORIA!' : 'DERROTA', say, info: [t.toFixed(1).replace('.', ',') + ' S', (win ? 'LE HAS SACADO ' : 'TE HAN FALTADO ') + df, ...(first ? ['RACHA DE ' + M.racha] : [])] });
     if (G) G.q = null; if (X || rec && own()) D.ready(true);
   }
   const pack = S => { const q = D.tilt(); return [S.x * 100, (S.y + S.manK * .42) * 100, S.z * 100, S.yaw * 1000, q.x * 1000, q.y * 1000, q.z * 1000].map(Math.round); };
@@ -124,8 +123,8 @@ export function createReto(D) {
       FX.hit(S); D.sfx('pieza', r.g); const d = r.t - G0[r.g]; r.sp.push(r.t); r.g++; r.dl = (d < 0 ? '−' : '+') + Math.abs(d).toFixed(1).replace('.', ','); r.up = d < 0; r.dlT = 1.600;
       if (r.g === C.n) { r.rec.push(...pack(S)); return finish(); }
     }
-    if (!FX.step(dt, S, r.g)) { D.sfx('lose'); return stop('TE HAS SALIDO DEL BARRIO'); }
-    r.far = dist > FAR ? r.far + dt : 0; if (r.far > FAR_T || r.t > C.t * 3 + 20) return stop('RETO ANULADO');
+    if (!FX.step(dt, S, r.g)) { return stop('TE HAS SALIDO DEL BARRIO'); }
+    r.far = dist > FAR ? r.far + dt : 0; if (r.far > FAR_T || r.t > C.t * 3 + 20) return stop(r.far > FAR_T ? 'TE HAS ALEJADO DEMASIADO' : 'SE ACABÓ EL TIEMPO');
     const a = r.g ? C.ss[r.g - 1] : C.s0, b = C.ss[r.g], ng = C.gates[r.g]; r.me = clamp(b - Math.hypot(S.x - ng.cx, S.z - ng.cz), a, b);
     let k = 0; while (k < C.n - 1 && G0[k] < r.t) k++; const ta = k ? G0[k - 1] : 0, sa = k ? C.ss[k - 1] : C.s0, gs = sa + (C.ss[k] - sa) * clamp((r.t - ta) / (G0[k] - ta || 1), 0, 1);
     beam.visible = false; D.guide(r, FX.aim, ng); r.dlT -= dt;
@@ -139,7 +138,7 @@ export function createReto(D) {
     if (again > 0 && (again -= dt) <= 0 && !run) { D.btn.hidden = true; D.ready(false); if (X) use(null); }
     if (run) runStep(dt, S);
     const d = Math.hypot(S.x - C.x, S.z - C.zz);
-    if (!run && !told && Math.hypot(S.vx, S.vz) > 5 && (drove += dt) > 20 && !D.riv.busy) { told = true; if (D.riv.won.n) hello(); }   // un aviso al día, y no en la primera partida
+    if (!run && !told && !D.rookie() && Math.hypot(S.vx, S.vz) > 5 && (drove += dt) > 20 && !D.riv.busy) { told = true; if (D.riv.won.n) hello(); }   // un aviso al día, y no en la primera partida
     if (run || d < NEAR) body(); if (G) G.p = G.q;
     if (run) { G.q = ghostAt(run.t); G.on = true; call(false); }
     else if (G) { G.on = d < NEAR; G.q = [C.x, C.y + .15 + Math.sin(performance.now() / 500) * .12, C.zz, C.h, 0, 0, 0]; G.p = G.q; }
@@ -155,7 +154,7 @@ export function createReto(D) {
   }
   function hello() { if (M.visto === day || done()) return; M.visto = day; save(); D.pop('RETO DEL DÍA · ' + D.name(C.z), '#fff'); }
   return {
-    step, draw, sync, cancel() { D.unfilm?.(); if (run) stop('RETO ANULADO'); again = 0; D.btn.hidden = true; D.ready(false); if (X) use(null); },
+    step, draw, sync, cancel() { D.unfilm?.(); if (run) stop('HAS DEJADO EL RETO A MEDIAS'); again = 0; D.btn.hidden = true; D.ready(false); if (X) use(null); },
     again(S) { if (!run && again <= 0) return false; begin(S, true); return true; },   // P o el botón: otra vez desde la salida
     arrive(S) { sync(); if (C && Math.hypot(S.x - C.x, S.z - C.zz) < 14) armed = false; },   // te han traído aquí desde el mapa: si caes encima del fantasma, no cuenta hasta que te alejes y vuelvas
     go(S, amigo) { sync(); if (amigo ? F : X) use(amigo ? F : null); begin(S, true); },

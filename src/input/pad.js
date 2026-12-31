@@ -159,7 +159,7 @@ export function createPad(D) {
   };
 
   return {
-    get on() { return live; }, get ctx() { return ctx; },
+    get on() { return live; }, get ctx() { return ctx; }, name: i => N[i],
     step(dt) {
       const g = document.hasFocus() ? pick() : null;
       if (!g) {

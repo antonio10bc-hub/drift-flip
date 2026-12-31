@@ -50,7 +50,7 @@ export function createGarageIntro({ scene, camera, gl, CAR, garageEl, sfx }) {
   }
   return {
     open() { if (st === 'llama') call(true); if (early || st && st !== 'intro' && st !== 'nuevo') return; put('intro'); run = { t: 0, i: -1, n: -1, was: { ...CAR.cfg } }; beam.clear(); box.className = ''; el.hidden = false; col.visible = true; document.body.classList.add('gintro'); },
-    rookie(v) { early = v && !force; if (early && st !== 'nuevo' && !run) put('nuevo'); },   // sin acabar el primer duelo
+    rookie(v) { early = v && !force; if (early && st !== 'nuevo' && !run) put('nuevo'); },   // sin haber ganado aún a CHISPA
     close() { stop(); call(false); }, step,
     used() { if (st === 'llama') { put('hecho'); call(false); } },
     get on() { return !!run; }, get state() { return st; },

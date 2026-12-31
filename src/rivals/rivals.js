@@ -13,15 +13,16 @@ import { createBoostFx } from './boost-fx.js';
 const KEY = 'driftflip.rivales', MINE = '#ff1f3d';
 const SEE = 260, HIT = 3.5, GATE = 24;   // metros: a qué distancia existe el coche, a cuál os tocáis y cuánto te puedes separar del centro de cada paso
 const FAR = 135, FAR_T = 2.5;            // si te alejas tanto del siguiente paso, el duelo se anula
+const OUT = 'TE HAS SALIDO DEL BARRIO';
 const HUNT_BACK = 55, REVENGE = 240;     // el que viene a por ti sale a esta distancia por detrás; segundos entre revanchas
-const CALL = 150, CALL_SAY = ['¡EH, TÚ! ¡CHOCA CONMIGO!', '¡VEN DE FRENTE, SIN MIEDO!', '¿A QUE NO ME DAS?', '¡CHÓCAME Y ECHAMOS UNA CARRERA!'];   // mientras no hayas corrido ningún duelo, el jefe del barrio te llama desde esta distancia
+const CALL = 150, CALL_SAY = ['¡EH, TÚ! ¡CHOCA CONMIGO!', '¡VEN DE FRENTE, SIN MIEDO!', '¿A QUE NO ME DAS?', '¡CHÓCAME Y ECHAMOS UNA CARRERA!'];   // mientras no hayas ganado ningún duelo, el jefe del barrio te llama desde esta distancia
 const RING_GAP = 160, RING_T = 65;       // CERO: ventaja al salir y tiempo para alcanzarlo
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), dec = c => c === 126 ? 92 : c;
 
 // D: { group, makeCar, part, pieces(), groundH, gravity, railAt, ring, spawn, V, angDiff, sfx, pop, slow(x, y, z), traffic, healRails(), score(n), meter, stats, el: { hud, card }, guide(p | null), inside(x, z) → zona }
 const OLD = ['parque', 'centro', 'poligono', 'puerto', 'nudo', 'terminal', 'llegadas', 'hangares', 'pistas', 'carga', 'hoteles', 'mercado'];   // los 12 primeros
 export function createRivals(D) {
-  const won = (() => { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && typeof o === 'object' ? o : {}; } catch { return {}; } })();   // { zona: 1 (vencido) | 0 (visto), cero, n: duelos, pend: 1 mientras el primero no se acabe }
+  const won = (() => { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && typeof o === 'object' ? o : {}; } catch { return {}; } })();   // { zona: 1 (vencido) | 0 (visto), cero, n: duelos }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(won)); } catch {} };
   const beaten = z => won[z] === 1, count = () => Object.keys(RIVAL).filter(beaten).length, TOTAL = Object.keys(RIVAL).length;
   // CERO, una vez ganado el derecho, no se pierde aunque la ciudad crezca. v < 2: partidas de cuando los jefes eran 12
@@ -79,7 +80,7 @@ export function createRivals(D) {
     if (r.C) return; const C = r.C = D.makeCar(D.part, { persist: false, cfg: r.def.cfg }); C.car.userData.dyn = C.car.userData.noMini = true; C.car.visible = false; D.group.add(C.car); r.meshes = rig([C.car]);
     r.sh = new THREE.Mesh(new THREE.PlaneGeometry(2.300, 4.700), new THREE.MeshBasicMaterial({ color: 0x0f0f1b, transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 })); r.sh.rotation.x = -Math.PI / 2; r.sh.userData.dyn = r.sh.userData.noMini = true; r.sh.visible = false; D.group.add(r.sh); r.fx = createAura(D.group, r.def.id, { makeCar: D.makeCar, part: D.part });
   }
-  const newHolo = d => setTimeout(() => { D.pop('NUEVA PROYECCIÓN: ' + d.name, '#3ae0ff'); D.sfx('holoOn'); }, 2400);   // la suya, para tu coche (src/car/holo-list.js)
+  const newHolo = d => { setTimeout(() => D.sfx('holoOn'), 1500); return 'NUEVA PROYECCIÓN: ' + d.name; };   // la suya, para tu coche (src/car/holo-list.js)
   const show = (r, on) => { if (r.C) { r.C.car.visible = r.sh.visible = on; r.fx.show(on); } r.on = on; };
   const wrap = (T, s) => T.closed ? ((s % T.L) + T.L) % T.L : clamp(s, 0, T.L);
   const idx = (T, s) => { let a = 0, b = T.s.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (T.s[m] <= s) a = m; else b = m; } return a; };
@@ -137,10 +138,10 @@ export function createRivals(D) {
     for (let i = 1; i <= steps; i++) { const k = (k0 + i) % n; gates.push(T.gate[k]); let s = T.mid[k]; while (T.closed && s <= (ss.at(-1) ?? r.s)) s += T.L; ss.push(s); }
     r.mode = 'duelo'; r.v = 14; r.boost = 0; duel = { r, gates, ss, s0: r.s, g: 0, t: 0, far: 0, me: r.s, spin: .75, h: r.h }; hunt = null; lastDuel = clock; r.wait = 0; r.fx?.boom();
     FX.open({ T, gates, ss, s0: r.s, color: D.color(r.z), x: S.x, z: S.z });
-    if (!won.n) won.pend = 1; won.n = (won.n || 0) + 1; if (won[r.z] === undefined) won[r.z] = 0; save(); D.meter.once('duelo-empieza'); D.meter.track('duel_started', { rival: r.def.id, barrio: r.z, revancha: beaten(r.z), numero: won.n });
+    won.n = (won.n || 0) + 1; if (won[r.z] === undefined) won[r.z] = 0; save(); D.meter.once('duelo-empieza'); D.meter.track('duel_started', { rival: r.def.id, barrio: r.z, revancha: beaten(r.z), numero: won.n });
     D.healRails(); D.slow((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2); D.sfx('crash', .8); D.sfx('claxon', r.def.cfg.claxon); D.sfx('jefe', r.def.id, 'reto');
     for (let i = 0; i < 34; i++) D.spawn([0xffffff, 0xffe070, r.def.smoke][i % 3], D.V((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2), D.V(rnd(-10, 10), rnd(2, 11), rnd(-10, 10)), .6, rnd(.12, .24), { g: 25, basic: true });
-    const say = from === 'revancha' ? r.def.say[3] : !from && r.def.hit || r.def.say[0], len = duel.ss.at(-1) - r.s; card(r, say, 'in'); hud(true, r);
+    const say = from === 'revancha' ? r.def.say[3] : !from && r.def.hit || r.def.say[0], len = duel.ss.at(-1) - r.s; D.result.ready(r.def.id, r.def.cfg); card(r, say, 'in'); hud(true, r);
     D.film?.({ T, ss, s0: r.s, h: r.h, color: D.color(r.z), id: r.def.id, name: r.def.name, say, top: beaten(r.z) ? 'REVANCHA' : 'DUELO', full: !seen[r.z], grid: () => line(r), info: ['CIRCUITO: ' + D.name(r.z), steps + ' PIEZAS', Math.round(len / 10) * 10 + ' M', 'GANA EL PRIMERO EN LLEGAR'] }); seen[r.z] = 1; return true;
   }
   // la salida: tú en el recorrido y él BACK metros por detrás y a un lado, por mucho que el choque os haya dejado al revés. Devuelve dónde vas tú, o null si por ahí no hay suelo llano
@@ -155,17 +156,19 @@ export function createRivals(D) {
     const m = r.off ? -Math.sign(r.off) : 0; me.x += dz * m; me.z -= dx * m;   // tú, un metro hacia el otro lado: caben los dos
     r.yaw = r.h; r.prev = null; d.s0 = d.me = s0; d.h = me.yaw; d.side = Math.sign(r.off); return me;
   }
-  function end(how, out) {   // how: gana, pierde o null (anulado); out: por cruzar el muro
-    const { r, t: sec } = duel; duel = null; last = how || 'anulado'; hud(false); FX.close(); D.guide(null); r.mode = 'ronda'; r.cd = 5; r.s = wrap(r.T, r.s); lastDuel = clock; r.offV = 0;
+  const novato = () => !won.n || D.rookie();   // aún no ha salido del parque: CHISPA insiste hasta que le ganes
+  const secs = t => t.toFixed(1).replace('.', ',') + ' S';
+  function end(how, why) {   // how: gana, pierde o null (anulado) · why: el motivo, si se anula (OUT: por cruzar el muro)
+    const { r, t: sec, me, ss } = duel, rs = r.s, out = why === OUT, rm = beaten(r.z) ? 'REVANCHA' : 'DUELO', fin = ss.at(-1), base = { id: r.def.id, cfg: r.def.cfg, name: r.def.name, color: D.color(r.z), top: rm }; duel = null; drove = 0; el.card.hidden = true; cardT = 0; last = how || 'anulado'; hud(false); FX.close(); D.guide(null); r.mode = 'ronda'; r.cd = 5; r.s = wrap(r.T, r.s); lastDuel = clock; r.offV = 0;
     D.meter.track('duel_ended', { rival: r.def.id, barrio: r.z, resultado: how || (out ? 'se sale' : 'anulado'), segundos: Math.round(sec), primera_victoria: how === 'gana' && !beaten(r.z), vencidos: count() + (how === 'gana' && !beaten(r.z) ? 1 : 0) });
-    if (!how) { D.pop(out ? 'TE HAS SALIDO DEL BARRIO' : 'DUELO ANULADO', '#fff'); if (out) D.sfx('lose'); return; }
-    if (won.pend) { won.pend = 0; save(); }   // primer duelo corrido hasta el final, se gane o no: se abre el parque
+    const again = beaten(r.z) ? [] : [D.rookie() ? 'GÁNALE PARA SALIR DEL PARQUE' : 'CHOCA OTRA VEZ PARA REPETIR'];
+    if (!how) { D.result.show({ ...base, kind: 'off', title: 'CARRERA ANULADA', say: why || 'HAS DEJADO EL DUELO A MEDIAS', info: again }); D.sfx('lose'); return; }
     const first = how === 'gana' && !beaten(r.z);
     if (how === 'gana') {
-      won[r.z] = 1; save(); if (first) newHolo(r.def); D.score(first ? 5000 : 2000); D.stats.add('duelos'); D.sfx('bank', 5000, true); setTimeout(() => D.sfx('jefe', r.def.id, 'pierde'), 900); D.meter.once('duelo-gana'); D.slow(r.x, r.y, r.z_, true); card(r, r.def.say[2], 'win');
-      D.pop(first ? '¡TERRITORIO TUYO! ' + count() + '/' + TOTAL : '¡REVANCHA GANADA!', MINE); D.changed(r.z);
+      won[r.z] = 1; save(); D.score(first ? 5000 : 2000); D.stats.add('duelos'); D.sfx('bank', 5000, true); setTimeout(() => D.sfx('jefe', r.def.id, 'pierde'), 900); D.meter.once('duelo-gana'); D.slow(r.x, r.y, r.z_, true);
+      D.result.show({ ...base, kind: 'win', title: '¡VICTORIA!', say: r.def.say[2], info: [secs(sec), 'LE SACAS ' + Math.max(1, Math.round(fin - rs)) + ' M', ...(first ? ['¡TERRITORIO TUYO! ' + count() + '/' + TOTAL, newHolo(r.def)] : ['¡REVANCHA GANADA!'])] }); D.changed(r.z);
       if (first && count() === TOTAL && won.lib !== 1) { won.lib = 1; save(); setTimeout(() => { D.pop('ALGUIEN TE ESPERA EN LA BARRA INFINITA', '#f2c230'); D.sfx('sky'); D.meter.once('ciudad-completa'); }, 3200); }
-    } else { D.sfx('lose'); D.meter.once('duelo-pierde'); card(r, r.def.say[1], 'lose'); D.sfx('claxon', r.def.cfg.claxon); setTimeout(() => D.sfx('jefe', r.def.id, 'gana'), 700); }
+    } else { D.sfx('lose'); D.meter.once('duelo-pierde'); D.result.show({ ...base, kind: 'lose', title: 'DERROTA', say: r.def.say[1], info: [secs(sec), 'TE HAN FALTADO ' + Math.max(1, Math.round(fin - me)) + ' M', ...again] }); D.sfx('claxon', r.def.cfg.claxon); setTimeout(() => D.sfx('jefe', r.def.id, 'gana'), 700); }
   }
   // tu avance en metros de su recorrido: el último paso hecho más lo que llevas hacia el siguiente
   function myWay(S) { const d = duel, a = d.g ? d.ss[d.g - 1] : d.s0, b = d.ss[d.g], p = d.gates[d.g]; return clamp(b - Math.hypot(S.x - p.cx, S.z - p.cz), a, b); }
@@ -177,8 +180,8 @@ export function createRivals(D) {
     }
     const dist = Math.hypot(S.x - p.cx, S.z - p.cz);
     if (dist < GATE) { FX.hit(S); D.sfx('pieza', d.g); d.g++; if (d.g === d.gates.length) return end('gana'); }
-    if (!FX.step(dt, S, d.g)) return end(null, true);
-    d.me = myWay(S); const gap = r.s - d.me; d.far = dist > (p.bare ? Math.max(FAR, d.ss[d.g] - (d.ss[d.g - 1] ?? d.s0) + 40) : FAR) ? d.far + dt : 0; if (d.far > FAR_T) return end(null);
+    if (!FX.step(dt, S, d.g)) return end(null, OUT);
+    d.me = myWay(S); const gap = r.s - d.me; d.far = dist > (p.bare ? Math.max(FAR, d.ss[d.g] - (d.ss[d.g - 1] ?? d.s0) + 40) : FAR) ? d.far + dt : 0; if (d.far > FAR_T) return end(null, 'TE HAS ALEJADO DEMASIADO');
     if (r.s >= d.ss.at(-1)) return end('pierde');
     // ritmo: el suyo, algo más si va detrás y algo menos si se escapa, para que siempre haya carrera
     const lim = place(r), burst = r.def.burst && d.t % 7 < 1.600 && d.t > 3; r.boost = burst ? .2 : Math.max(0, r.boost - dt);
@@ -194,10 +197,10 @@ export function createRivals(D) {
     const a = crumbs.at(-1), d = a ? Math.hypot(S.x - a[0], S.y - a[1], S.z - a[2]) : 9; if (d > 12) { crumbs.length = 0; if (hunt) giveUp(); }
     if (d > 1.500) { crumbs.push([S.x, S.y, S.z]); if (crumbs.length > 160) { crumbs.shift(); if (hunt) hunt.i--; } }
   }
-  const giveUp = () => { const r = hunt.r; hunt = null; r.turn = 0; r.mode = 'ronda'; r.cd = 4; if (!won.n) lastDuel = clock - REVENGE + 20; };
+  const giveUp = () => { const r = hunt.r; hunt = null; r.turn = 0; r.mode = 'ronda'; r.cd = 4; if (novato()) lastDuel = clock - REVENGE + 20; };
   function maybeHunt(S, z) {
     const r = byZone[z]; if (!r || r.cd > 0 || !S.grounded || S.grind || S.wall || Math.hypot(S.vx, S.vz) < 8) return;
-    const first = !won.n; if (first ? drove < (called ? 45 : 12) || (z !== 'parque' && drove < 60) : !beaten(z) || clock - lastDuel < REVENGE) return;
+    const first = novato(); if (first ? drove < (called ? 45 : 12) || (z !== 'parque' && drove < 60) : !beaten(z) || clock - lastDuel < REVENGE) return;
     if (call === r && Math.hypot(r.x - S.x, r.z_ - S.z) < 60) return;   // te está esperando a la vista: no desaparece para salir por detrás
     const T = r.T, near = nearS(T, S); if (near.d > 26 || (!T.closed && T.ps.length - 1 - pieceOf(T, near.s) < (T.ps.length < 8 ? 3 : 4))) return;
     let i = crumbs.length - 1, l = 0; while (i > 0 && l < HUNT_BACK) { l += Math.hypot(crumbs[i][0] - crumbs[i - 1][0], crumbs[i][2] - crumbs[i - 1][2]); i--; }
@@ -218,10 +221,10 @@ export function createRivals(D) {
     }
   }
 
-  // ---------- la llamada: si aún no has corrido ningún duelo, el jefe del barrio te espera haciendo trompos y te pide que choques con él ----------
+  // ---------- la llamada: hasta que ganas el primer duelo, el jefe del barrio te espera haciendo trompos y te pide que choques con él ----------
   let call = null, called = false, callT = 0, callN = 0;
   function callStep(dt, S, quiet) {
-    const r = !quiet && !won.n && !duel && !hunt && !ringRun && seek && seek.on && seek.cd <= 0 ? seek : null, d = r ? Math.hypot(r.x - S.x, r.z_ - S.z) : 1e9;
+    const r = !quiet && novato() && !duel && !hunt && !ringRun && seek && seek.on && seek.cd <= 0 ? seek : null, d = r ? Math.hypot(r.x - S.x, r.z_ - S.z) : 1e9;
     if (r && d < (call === r ? CALL + 30 : CALL)) {
       if (call !== r) { call = r; callT = 0; callN = 0; called = true; }
       const flat = !r.st && Math.abs(r.slope || 0) < .05; if (flat && d < 90) r.wait = 1;
@@ -257,6 +260,7 @@ export function createRivals(D) {
     return !q.load && q.b > 1.200 && q.esc >= p.esc;   // ¿se le puede tocar?
   }
   function film(kind, i, o = {}) { BF?.stop(); UNI?.stop(); const p = PHASE[i]; hud(false); D.tip?.(''); FX.boss(null); el.card.hidden = true; cardT = 0; body(boss); if (o.full || kind === 'huye' || kind === 'gana') boss.fx.world(true); D.finale({ kind, ring: p.ring(), gap: p.gap, T: p.T, ...o }); }
+  const ZERO = () => ({ id: 'cero', cfg: CERO.cfg, name: CERO.name, color: '#fff', top: 'DUELO FINAL' });
   function caught(S) {
     const q = ringRun, p = PHASE[q.i], spd = S.grind?.spd || 30; ringRun = null; D.mount(p.ring(), boss.t - q.dir * 4.600, q.dir, spd);
     if (!q.i) {
@@ -264,7 +268,7 @@ export function createRivals(D) {
       seenF[1] = true; film('huye', 1, { mount: () => D.mount(r2, g.s0, 1, 30), done: () => chase(1, D.car().grind) }); return;
     }
     const first = won.cero !== 1; won.cero = 1; won.f2 = 0; save(); ringCd = 40;
-    film('gana', 1, { done: () => { show(boss, false); D.score(first ? 25000 : 8000); D.stats.add('duelos'); D.meter.track('zero_phase', { fase: 2, segundos: Math.round(q.t) }); if (first) newHolo(CERO); D.pop(first ? '¡LA CIUDAD ES TUYA!' : '¡CERO, ALCANZADO!', MINE); D.changed('cero'); } });
+    film('gana', 1, { done: () => { show(boss, false); D.score(first ? 25000 : 8000); D.stats.add('duelos'); D.meter.track('zero_phase', { fase: 2, segundos: Math.round(q.t) }); D.result.show({ ...ZERO(), kind: 'win', title: first ? '¡LA CIUDAD ES TUYA!' : '¡VICTORIA!', say: CERO.say[2], info: ['¡CERO, ALCANZADO!', secs(q.t), ...(first ? [newHolo(CERO)] : [])] }); D.changed('cero'); } });
   }
   function bossStep(dt, S) {
     ringCd = Math.max(0, ringCd - dt); const i = ringRun ? ringRun.i : phase(), p = PHASE[i], ring = p.ring(), on = open() && (won.cero !== 1 || ringCd <= 0) && Math.hypot(S.x, S.z - p.z) < p.far; if (!on && !ringRun) { if (boss.on) show(boss, false); return; }
@@ -283,7 +287,7 @@ export function createRivals(D) {
       if (sec !== q.sec) { q.sec = sec; if (sec > 0 && sec <= 10) D.sfx('ceroReloj', sec); }
       const open = escape(q, p, G, gap, S, dt), touch = open && Math.hypot(S.x - boss.x, S.z - boss.z_) < 5 && Math.abs(S.y - boss.y) < 4 && q.t > 1;
       if (touch) { caught(S); return; }
-      if (q.off > 3.500 || q.t > p.T) { ringRun = null; ringCd = 4; BF.stop(); UNI.stop(); hud(false); D.tip?.(''); card(boss, CERO.say[1], 'lose'); D.sfx('ceroGana'); if (i) D.pop('CERO TE ESPERA EN LA GRAN VUELTA', '#fff'); }
+      if (q.off > 3.500 || q.t > p.T) { ringRun = null; ringCd = 4; BF.stop(); UNI.stop(); hud(false); D.tip?.(''); D.result.show({ ...ZERO(), kind: 'lose', title: 'DERROTA', say: CERO.say[1], info: [q.t > p.T ? 'SE ACABÓ EL TIEMPO' : 'TE HAS CAÍDO DE LA BARRA', 'TE HAN FALTADO ' + Math.max(1, Math.round(gap)) + ' M', ...(i ? ['CERO TE ESPERA EN LA GRAN VUELTA'] : [])] }); D.sfx('ceroGana'); }
     }
     boss.t += dir * boss.v * dt; const at = D.railAt(ring, boss.t); boss.x = at.x; boss.y = at.h - .25; boss.z_ = at.z; boss.h = Math.atan2(at.dx * dir, at.dz * dir); lean(boss, dt, boss.h, Math.atan(at.dh * dir)); if (ringRun?.load) boss.pitch -= dt * 6 * (1 - boss.pitch / -.5); trail(boss, S, dt);
   }
@@ -360,7 +364,7 @@ export function createRivals(D) {
   const replay = A => { UNI?.stop(); for (const r of [...list, boss]) { if (!r.C) continue; const q = A?.find(e => e[0] === r.z); r.C.car.visible = r.sh.visible = !!q; r.fx.show(!!q); if (q) put(r, ...q.slice(1)); } };
   return {
     kit: { place, lean, hud, hudSet, card }, step, draw, snap, replay, drawEmblem, emblemSvg, list, boss, mine: MINE,
-    cancel() { D.unfilm?.(); if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); } BF?.stop(); UNI?.stop(); inFilm = false; D.tip?.(''); crumbs.length = 0; el.card.hidden = true; cardT = 0; },
+    cancel() { D.unfilm?.(); if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); D.result.show({ ...ZERO(), kind: 'off', title: 'CARRERA ANULADA', say: 'HAS DEJADO EL DUELO A MEDIAS' }); } BF?.stop(); UNI?.stop(); inFilm = false; D.tip?.(''); crumbs.length = 0; el.card.hidden = true; cardT = 0; },
     get bad() { return FX.bad; }, get duel() { return duel; }, get hunt() { return hunt; }, get ring() { return ringRun; }, get last() { return last; }, get rival() { return nearId; }, get busy() { return !!(duel || ringRun || hunt); },
     get call() { return call; }, meet, where: z => byZone[z], get seek() { return seek; },
     cast, beaten, count, total: TOTAL, get open() { return open(); }, def: z => RIVAL[z], cero: CERO, get ceroDone() { return won.cero === 1; }, get won() { return won; },
