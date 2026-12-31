@@ -10,7 +10,7 @@ export function createCarShots({ gl, part }) {
   const thumbCv = document.createElement('canvas'); thumbCv.width = TW; thumbCv.height = TH;
   const _tb = new THREE.Box3(), _tc = new THREE.Vector3(), _ts = new THREE.Vector3(), TDIR = new THREE.Vector3(6.2, 2.9, 7.2).normalize(), RDIR = new THREE.Vector3(-6.2, 2.9, 7.2).normalize();
   function snapCar(cfg, o = {}) { const c = makeCar(part, { cfg, persist: false }); const url = snapObj(c.car, o, c); c.dispose(); return url; }
-  function snapObj(obj, o = {}, c = obj) {   // o.clear: sin fondo (PNG transparente) · o.dir: desde dónde se mira · o.right: con el morro a la derecha, hacia el texto que lleva al lado · o.k: encuadre (más bajo = más cerca) · o.px: [ancho, alto] si no vale el de siempre · o.raw: el lienzo, sin pasarlo a imagen · c: lo que recibe o.pose
+  function snapObj(obj, o = {}, c = obj) {   // o.clear: sin fondo (PNG transparente) · o.dir: desde dónde se mira · o.right: con el morro a la derecha, hacia el texto que lleva al lado · o.k: encuadre (más bajo = más cerca) · o.px: [ancho, alto] si no vale el de siempre · o.trim: recortado al coche, sin aire alrededor · o.raw: el lienzo, sin pasarlo a imagen · c: lo que recibe o.pose
     const [TW, TH] = o.px || TW_TH; if (o.px) { thumbRT.setSize(TW, TH); thumbCam.aspect = TW / TH; thumbCam.updateProjectionMatrix(); }
     thumbScene.add(obj);
     obj.updateMatrixWorld(true); _tb.setFromObject(obj); _tb.getCenter(_tc); _tb.getSize(_ts);   // encuadre a la medida: el truck es más alto, el clásico más largo
@@ -27,6 +27,10 @@ export function createCarShots({ gl, part }) {
     gl.setRenderTarget(prev);
     if (o.clear) { thumbScene.background = bg; gl.setClearColor(cc, ca); }
     thumbScene.remove(obj); if (o.px) { thumbRT.setSize(...TW_TH); thumbCam.aspect = TW_TH[0] / TW_TH[1]; thumbCam.updateProjectionMatrix(); }
+    if (o.trim) {
+      let a = TW, b = 0, c = TH, d = 0; for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) if (px[(y * TW + x) * 4 + 3]) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, TH - 1 - y); d = Math.max(d, TH - 1 - y); }
+      if (b > a && d > c) { const v = Object.assign(document.createElement('canvas'), { width: b - a + 1, height: d - c + 1 }); v.getContext('2d').drawImage(cv, -a, -c); return v.toDataURL(); }
+    }
     return o.raw ? cv : cv.toDataURL();
   }
 

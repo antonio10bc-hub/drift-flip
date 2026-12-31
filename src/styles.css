@@ -1607,29 +1607,29 @@ body.dinc .hud, body.dinc #act, body.dinc #tlines, body.dinc #qk, body.dinc #pop
 @media (prefers-reduced-motion: reduce) { #fin .on small, #fin .on b, #fin .on em, #fin p span, #fin kbd, #ctip kbd, #fin > i.on { animation: none; } #fin strong.on { animation: dinFade .55s both; } }
 
 /* ---------- cartel de fin de carrera (src/hud/result.js, DISENO.md §20.13) ---------- */
-#res { left: 47%; top: max(17%, 122px); z-index: 4; width: max-content; max-width: 94vw; transform: translateX(-50%); display: grid; grid-template-columns: auto auto; align-items: center; -webkit-text-stroke: 0; }
-#res figure { position: relative; z-index: 1; margin: 0 -40px 0 0; width: clamp(180px, 22vw, 330px); }
-#res img { display: block; width: 100%; filter: drop-shadow(3px 0 0 var(--ink)) drop-shadow(-3px 0 0 var(--ink)) drop-shadow(0 3px 0 var(--ink)) drop-shadow(0 -3px 0 var(--ink)) drop-shadow(6px 6px 0 var(--c)); animation: bnC .5s .1s cubic-bezier(.2, 1.25, .4, 1) both; }   /* el coche, como una pegatina: igual que en #bnew */
-#res > div { min-width: 0; padding: 12px 42px 14px 56px; background: var(--ink); clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%); border-bottom: 7px solid var(--k); box-sizing: border-box; animation: resIn .34s cubic-bezier(.2, 1.1, .4, 1) both; }
+#res { --u: min(1vw, 1.78vh); --f: min(9.4 * var(--u), 66vw / (var(--n) * .8)); left: 0; right: 0; top: max(9.5%, 58px); z-index: 4; display: flex; flex-direction: column; align-items: center; -webkit-text-stroke: 0; }   /* --u: todo crece a la vez y cabe tanto a lo ancho como a lo alto · --f: la letra del título; 66vw, para no llegar al minimapa */
+#res b { font-weight: 400; font-size: var(--f); line-height: 1.12; white-space: nowrap; text-align: center; color: var(--k); -webkit-text-stroke: .13em var(--ink); paint-order: stroke fill; text-shadow: .05em .06em 0 var(--ink); transform: skewX(-8deg); animation: finSlam .4s cubic-bezier(.2, 1.4, .4, 1) both; }
+#res figure { position: relative; z-index: 2; margin: calc(-.17 * var(--f)) 0 0; }   /* pisa solo el pie de las letras: se lee entero */
+#res img { display: block; width: auto; height: auto; max-width: calc(27 * var(--u)); max-height: calc(15 * var(--u)); filter: drop-shadow(3px 0 0 var(--ink)) drop-shadow(-3px 0 0 var(--ink)) drop-shadow(0 3px 0 var(--ink)) drop-shadow(0 -3px 0 var(--ink)) drop-shadow(6px 6px 0 var(--c)); animation: bnC .5s .22s cubic-bezier(.2, 1.25, .4, 1) both; }   /* aparcado delante de las letras */
+#res > div { display: flex; align-items: center; gap: 8px 18px; margin-top: -8px; padding: 13px 34px 9px 26px; background: var(--ink); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); border-bottom: 6px solid var(--k); box-sizing: border-box; animation: resIn .34s .1s cubic-bezier(.2, 1.1, .4, 1) both; }
 #res small { display: flex; width: max-content; align-items: center; height: 26px; margin-left: 12px; font-size: 14px; line-height: 1; }
 #res small span { padding: 6px 11px 6px 27px; background: #fff; color: var(--ink); transform: skewX(-10deg); }
 #res i { position: relative; z-index: 1; flex: none; width: 40px; height: 40px; margin: -7px -20px -7px -12px; border-radius: 50%; box-sizing: border-box; display: grid; place-items: center; font-size: 25px; background: var(--c); color: var(--ink); border: 3px solid var(--ink); box-shadow: 0 0 0 2px #fff; }   /* el emblema va dentro de la etiqueta: ni tapa el coche ni el texto */
 #res i .ic { width: 1.12em; height: 1.12em; margin: 0; }
-#res b { display: block; margin: 6px 0 5px; font-weight: 400; font-size: clamp(38px, 6.4vw, 92px); line-height: 1; white-space: nowrap; color: var(--k); transform: skewX(-8deg); text-shadow: .05em .05em 0 rgba(255, 255, 255, .22); }
 #res p { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: clamp(13px, 1.5vw, 19px); line-height: 1.25; }
 #res u { text-decoration: none; color: var(--c); }
-#res ul { grid-column: 1 / -1; justify-self: center; list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+#res ul { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
 #res li { padding: 7px 12px; font-size: clamp(12px, 1.25vw, 16px); line-height: 1.1; background: #fff; color: var(--ink); border: 3px solid var(--ink); animation: dinChip .3s .45s cubic-bezier(.2, 1.4, .4, 1) both; }
 #res li:nth-child(2) { animation-delay: .57s; } #res li:nth-child(3) { animation-delay: .69s; background: var(--k); } #res li:nth-child(4) { animation-delay: .81s; }
 #res.win { --k: #ffd21f; } #res.lose { --k: #ff4a60; } #res.off { --k: #c9c9d2; }
 #res.win:not(.ok) i { background: var(--red); } #res.win:not(.ok) i::after { content: ''; position: absolute; left: 4%; right: 4%; top: 50%; height: 4px; margin-top: -4px; background: #fff; border: 2px solid var(--ink); rotate: 45deg; animation: resX .22s .75s ease-out both; }   /* tachado */
-#res.off :is(figure, i) { filter: grayscale(1); } #res.off b { font-size: clamp(32px, 4.4vw, 64px); }
+#res.off :is(figure, i) { filter: grayscale(1); }
 #res.out { opacity: 0; transition: opacity .28s; }
-body:has(#res:not([hidden])) #rts { visibility: hidden; }
+body:has(#res:not([hidden])) :is(#rts, #pop, #bnew) { visibility: hidden; }
 @keyframes resIn { from { transform: translateX(-60vw); opacity: 0; } }
 @keyframes resX { from { scale: 0 1; } }
-@media (max-aspect-ratio: 1 / 1) { #res { left: 50%; grid-template-columns: auto; justify-items: center; top: 15%; } #res small { margin: 0 auto; } #res figure { margin: 0 0 -26px; width: 56vw; } #res > div { padding: 30px 30px 12px; text-align: center; clip-path: none; max-width: 94vw; } #res b { font-size: min(11.4vw, 76px); white-space: normal; } #res p { justify-content: center; } }
-@media (max-height: 500px) { #res { top: 64px; } #res figure { width: 170px; } #res b { font-size: 40px; margin: 3px 0; } #res ul { margin-top: 6px; } #res li { padding: 4px 9px; } }
+@media (max-aspect-ratio: 1 / 1) { #res { --u: 1.9vw; --f: min(13vw, 86vw / (var(--w) * .8)); top: 11%; } #res b { line-height: 1.05; white-space: normal; max-width: 96vw; } #res > div { flex-direction: column; max-width: 94vw; } #res p { justify-content: center; text-align: center; } #res ul { max-width: 94vw; } }
+@media (max-height: 500px) { #res { top: 30px; } #res > div { padding: 9px 26px 5px 22px; } #res ul { margin-top: 6px; } #res li { padding: 4px 8px; font-size: 11px; } }
 @media (prefers-reduced-motion: reduce) { #res *, #res i::after { animation: none !important; } }
 
 /* ---------- CHISPA te habla (src/start/chispa-tour.js, DISENO.md §25.12) ---------- */
