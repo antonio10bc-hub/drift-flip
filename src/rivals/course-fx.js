@@ -181,7 +181,7 @@ export function createCourseFx(D) {
       const cs = new Set(D.pieces().filter(p => p.zone === o.zone).map(p => p.cell.join())); for (const p of o.P) if (!inside(p[0], p[2], OUT - .08, cs)) cs.add(Math.round(p[0] / C) + ',' + Math.round(p[2] / C));
       const m = tag(new THREE.Mesh(wallGeo(cs, C, H, OUT), wallM)); m.renderOrder = 11; G.add(m); shut = { cs, m, col: new THREE.Color(o.color) }; sUp = 0; px = S.x; pz = S.z;
     }
-    if (!shut) return 0; sUp = Math.max(0, Math.min(1, sUp + dt * (on ? 1.1 : -.9)));
+    if (!shut) { api.out = false; return 0; } sUp = Math.max(0, Math.min(1, sUp + dt * (on ? 1.1 : -.9)));
     if (!on && !sUp) { shut.m.geometry.dispose(); shut.m.removeFromParent(); shut = null; return 0; }
     shut.m.visible = !cur; if (!cur) { clock += dt; U.uUp.value = 1 - (1 - sUp) ** 3 + .002; U.uT.value = clock; U.uCar.value.set(S.x, S.y, S.z); U.uCol.value.copy(shut.col); }   // con el duelo en marcha ya está el suyo
     const ok = (x, z) => inside(x, z, EDGE, shut.cs); let hit = 0;
@@ -189,7 +189,7 @@ export function createCourseFx(D) {
       const kx = ok(S.x, pz), kz = !kx && ok(px, S.z); if (!kx) { hit = Math.abs(S.vx); S.x = px; S.vx *= -.4; } if (!kz) { hit = Math.max(hit, Math.abs(S.vz)); S.z = pz; S.vz *= -.4; }
       if (S.grind) { S.skipRail = S.grind.r || null; S.railCd = .5; } S.grind = S.wall = S.lip = S.mag = null;
     }
-    px = S.x; pz = S.z; return hit;
+    px = S.x; pz = S.z; api.out = on && !ok(px, pz); return hit;
   }
 
   // ---------- dónde está el jefe ----------
@@ -206,7 +206,7 @@ export function createCourseFx(D) {
     mk.draw(r.def.id + color + m, (x, w, h) => { D.drawEmblem(x, r.def.id, w / 2, 84, 62, color); sign(x, w, h, r.def.name + (m ? ' ' + m + ' M' : ''), '#111', '#fff'); });
   }
   const grow = dt => { if (!cur) return; clock += dt; up = Math.min(1, up + dt * .7); U.uUp.value = 1 - (1 - up) ** 3 + .002; U.uT.value = clock; };   // el muro sube también mientras se presenta el duelo
-  const api = { mark: mk.s, grow, fence, open, close, step, boss, inside, parts, hit, tick, bad: false, aim: null, get on() { return !!cur; }, get cells() { return cells; }, show(on) { G.visible = on; } };
+  const api = { mark: mk.s, grow, fence, open, close, step, boss, inside, parts, hit, tick, bad: false, out: false, aim: null, get on() { return !!cur; }, get cells() { return cells; }, show(on) { G.visible = on; } };
   return api;
 }
 

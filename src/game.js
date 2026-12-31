@@ -401,7 +401,7 @@ const { COURSEFX, TALK } = setupRivals({
 // barrios por descubrir (src/city/barrios.js): el MAPA enseña solo los que ya has pisado
 const BARRIOS = createBarrios({ zones: () => LIVE.ZONES, own: ownOf, cells: z => LIVE.PIECES.filter(p => p.zone === z).map(p => p.cell), known: z => ZREC[z] != null || LIVE.RIV.beaten(z), color: z => ZCOL[z] || '#fff', name: z => ZNAME[z], boss: z => LIVE.RIV.def(z), snap: cfg => snapCar(cfg, { clear: true }), cell: CELL, group: cityWorld, post, el: $('bnew'), sfx: (...a) => AU.sfx(...a) });
 gl.compile(BARRIOS.mesh, camera, scene);   // que no se compile al entrar en el primer barrio, con el coche en marcha
-const { rookie, parkShut, parkFence } = createParkFence({ mine, ZCOL, BARRIOS, COURSEFX, AU, pop, endDrift });
+const { rookie, parkShut, parkFence } = createParkFence({ mine, ZCOL, BARRIOS, COURSEFX, AU, pop, endDrift, placeAt });
 const barrioNow = () => { const z = barrioAt(); return z && z !== 'parque' && parkShut() ? null : z; };   // la calle de alrededor es del parque mientras está cerrado
 const barrioAt = () => mine() && !RACE.on && !MODES.over && (!LIVE.INI || LIVE.INI.over) && !LIVE.DFILM?.on && !LIVE.RIV.duel && !LIVE.RIV.ring && !LIVE.RETO.on && !LIVE.EX.word.on ? pieceAt(S.x, S.z)?.zone || ownOf(Math.round(S.x / CELL), Math.round(S.z / CELL)) : null;
 const MODES = createModes({ CITY, AIR, RACE, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX: LIVE.EX, railNear, RING, drawMini, drawRaceMini, RIV: () => LIVE.RIV, RETO: () => LIVE.RETO });
