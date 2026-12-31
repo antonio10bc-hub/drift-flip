@@ -94,6 +94,7 @@ import { createDayClock } from './render/day-clock.js';
 import { createMegaMode } from './city/mega-mode.js';
 import { createSmash } from './city/smash.js';
 import { createCarShots } from './car/car-shots.js';
+import { createLiveCars } from './car/live-car.js';
 import { createChute } from './car/chute.js';
 import { createCarFx } from './car/car-fx.js';
 import { createHolo } from './car/holo.js';
@@ -232,7 +233,7 @@ const CAR = makeCar(part), { car, tilt, body, wheels, tailM, headM, tipL, tipR, 
 const { STAND, TAIL_BRK, beam, tailSet, CASAS, poolStep, CCITY, applyLights } = createDayLights({ mapEl, setEl, RND, scene, camera, post, setLook, cityWorld, CITY, HORIZON_CITY, VISTAS, CLOUDS, beamTex, TRAFFIC, CAR, car, body, tailM, headM, LATE });
 const { FXC, _nc2, carFx, classFx, confetti, carChanged } = createCarFx({ scene, groundH, CAR, car, exL, exR, applyLights, zoneMsg, LATE });
 const { CHUTE_MIN, CHUTE_VY, chuteVis } = createChute({ BOX, mat, part, car });
-const { snapCar, snapObj, spinCar } = createCarShots({ gl, part });
+const { snapCar, snapObj, spinCar } = createCarShots({ gl, part }), LCARS = createLiveCars({ gl, part, touch: IS_TOUCH });   // LCARS: coches en 3D dentro de un panel
 const garageEl = makeGarage(CAR, snapCar, { sfx: n => n === 'prev' || n === 'next' ? AU.sfx('tick', 'move', n === 'next' ? 1 : -1) : AU.sfx('ui', n), change: carChanged, clase: cl => showClass(cl), look: (k, tab) => garageLook(k, tab), random: () => { INTRO.used(); TOUR.used(); } });
 const HOLOG = createHolo({ scene, groundH, CAR, car, part, sfx: (...a) => AU.sfx(...a), LATE });   // tu proyección holográfica
 const { showClass } = createClassBanner({ LATE });
@@ -344,7 +345,7 @@ const RCAM = createRaceCam({ RACE, camera, sky, post, car, getS: () => S, ground
 const MSHOW = createMedalShow({ snapObj, part, sfx: (...a) => AU.sfx(...a) });   // la medalla a lo grande: en la meta y al volver al globo
 const GHOST = createRaceGhost({ scene, part, camera, tilt, cfg: () => CAR.cfg, rk, LATE });   // tu mejor carrera, como fantasma
 const { RHUD, drawRaceMini } = createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S, sfx: (...a) => AU.sfx(...a), shot: () => snapCar(CAR.cfg, { clear: true }), LATE });
-const { ALBUM, ownOf, MENU } = createMainMenu({ mapEl, setEl, CAR, snapCar, spinCar, garageEl, isRP, AU, STATS, mine, ZCOL, ZNAME, pieceAt, areaOf, ZREC, fmtT, MMA, ZKEY, goReto, SHARE, goZone, MEDAL, MEDAL_C, rk, LAPS, racePlace, LATE });
+const { ALBUM, ownOf, MENU } = createMainMenu({ LCARS, mapEl, setEl, CAR, snapCar, spinCar, garageEl, isRP, AU, STATS, mine, ZCOL, ZNAME, pieceAt, areaOf, ZREC, fmtT, MMA, ZKEY, goReto, SHARE, goZone, MEDAL, MEDAL_C, rk, LAPS, racePlace, LATE });
 // ---------- bucle ----------
 $('qk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: b.dataset.key, key: b.dataset.key.slice(3).toLowerCase() })); });   // accesos rápidos: hacen lo mismo que su tecla
 const { toggleSet, sndLabel, engineStart } = createSettingsMenu({ setEl, start, RND, gl, lookCtl, AU, applySet, METER, ALBUM });
@@ -422,7 +423,7 @@ function enterCity() {   // desde el selector: a la ciudad (sale del circuito si
   LIVE.MEGA?.restoreAll(); railRestoreAll();
   const left = RACE.on && !RACE.done && RACE.go !== null ? RACE.def.name : ''; if (RACE.on) exitRace();
   clearSkids(); clearParts(); REC.clear(); FXL.clear(); AU.reset(); ARROW.hide(); N.cur = N.run = N.guide = N.last = null;
-  placeAt(CITY.spawn); S.combo = null; elCombo.hidden = true; S.dist = null;
+  placeAt(CITY.spawn); LIVE.RIV.aside('parque', CITY.spawn, LIVE.RETO.mark()); S.combo = null; elCombo.hidden = true; S.dist = null;
   LIVE.MAP_ID = 'ciudad'; try { localStorage.setItem('driftflip.mundo', LIVE.MAP_ID); } catch (e) {}
   if (left) RESULT.show({ kind: 'off', title: 'CARRERA ANULADA', top: 'CIRCUITO', ic: 'circuits', name: left, color: '#fff', cfg: CAR.cfg, say: 'HAS DEJADO LA CARRERA A MEDIAS' });
 }
@@ -456,7 +457,7 @@ const SONG = createSong({ AU });   // el título del tema que entra
 const GLOBO = createGlobeCall({ sfx: (...a) => AU.sfx(...a), track: METER.track, raced: () => Object.keys(RACE.rec || {}).length > 0 });   // la llamada al menú y al globo
 const { USE, usage } = createUsage({ mapEl, setEl, RND, garageEl, isRP, mine, METER, MENU, SEL, LATE });
 const RESULT = createResult({ snap: snapFront });   // el cartel de fin de carrera
-const TOUR = createTour({ AU, mapEl, garageEl, front: snapFront, INTRO, GCALL, RESULT, rookie, LATE });   // CHISPA te enseña el juego al ganarle
+const TOUR = createTour({ AU, mapEl, garageEl, front: snapFront, INTRO, GCALL, RESULT, rookie, LCARS, LATE });   // CHISPA te enseña el juego al ganarle
 // conducir: simulación a paso fijo, con el dibujo interpolado entre los dos últimos pasos
 function drive(dt) {
   if (LIVE.teleported) { LIVE.teleported = false; syncPrevPose(); }
@@ -520,7 +521,7 @@ function frame(now) {
   if (BARRIOS.on && mapEl.hidden && setEl.hidden && garageEl.hidden && !GR.on && !ph) BARRIOS.draw(dt, car.position, LIVE.running && !SEL.on && !rp && !RACE.on);
   BWALL.uCar.value.set(S.x, S.y + .6, S.z); BWALL.uT.value = now / 1000; BWALL.uHit.value = Math.max(0, BWALL.uHit.value - dt * 1.5);
   { const pA = .5 + .5 * Math.sin(now * .009), pB = 1 - pA; BOOST_M_A.color.copy(_bc1).lerp(_bc2, pA); BOOST_M_B.color.copy(_bc1).lerp(_bc2, pB); }
-  present();
+  LCARS.step(dt); present();
   LIVE.CREATOR?.compose(dt);   // modo creador: el fotograma con su formato, la marca y el HUD de vídeo (lo que se graba)
   if (ph && ph.snap) { ph.snap = false; LIVE.PHOTO.savePhoto(); METER.track('photo_taken', { en: isRP() ? 'repeticion' : RACE.on ? 'carrera' : 'ciudad' }); }
   requestAnimationFrame(frame);

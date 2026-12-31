@@ -133,14 +133,15 @@ export function createRivals(D) {
   let duel = null, hunt = null, last = null, clock = 0, lastDuel = 0, drove = 0, nearId = ''; const crumbs = [];   // nearId: el jefe que tienes cerca · crumbs: por dónde has pasado (el que viene a por ti sigue tu rastro: así tampoco atraviesa nada)
   const pieceOf = (T, s) => { let k = 0; const w = wrap(T, s); for (let i = 0; i < T.mid.length; i++) if (T.mid[i] <= w + 4) k = i; else break; return w < T.mid[0] - 4 && T.closed ? T.ps.length - 1 : k; };
   function begin(r, S, from) {
+    const hx = (r.x + S.x) / 2, hz = (r.z_ + S.z) / 2; if (r.park) { r.park = null; r.s = Math.min(r.T.mid[0] * .5, r.T.closed ? 1e9 : r.T.hold); r.prev = null; place(r); r.yaw = r.h; }   // hx, hz: donde os habéis dado
     const T = r.T, n = T.ps.length, k0 = pieceOf(T, r.s), steps = T.closed ? r.n : Math.min(r.n, n - 1 - k0), gates = [], ss = [];
     if (steps < 3) return false;
     for (let i = 1; i <= steps; i++) { const k = (k0 + i) % n; gates.push(T.gate[k]); let s = T.mid[k]; while (T.closed && s <= (ss.at(-1) ?? r.s)) s += T.L; ss.push(s); }
     r.mode = 'duelo'; r.v = 14; r.boost = 0; duel = { r, gates, ss, s0: r.s, g: 0, t: 0, far: 0, me: r.s, spin: .75, h: r.h }; hunt = null; lastDuel = clock; r.wait = 0; r.fx?.boom();
     FX.open({ T, gates, ss, s0: r.s, color: D.color(r.z), x: S.x, z: S.z });
     won.n = (won.n || 0) + 1; if (won[r.z] === undefined) won[r.z] = 0; save(); D.meter.once('duelo-empieza'); D.meter.track('duel_started', { rival: r.def.id, barrio: r.z, revancha: beaten(r.z), numero: won.n });
-    D.healRails(); D.slow((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2); D.sfx('crash', .8); D.sfx('claxon', r.def.cfg.claxon); D.sfx('jefe', r.def.id, 'reto');
-    for (let i = 0; i < 34; i++) D.spawn([0xffffff, 0xffe070, r.def.smoke][i % 3], D.V((r.x + S.x) / 2, S.y + .7, (r.z_ + S.z) / 2), D.V(rnd(-10, 10), rnd(2, 11), rnd(-10, 10)), .6, rnd(.12, .24), { g: 25, basic: true });
+    D.healRails(); D.slow(hx, S.y + .7, hz); D.sfx('crash', .8); D.sfx('claxon', r.def.cfg.claxon); D.sfx('jefe', r.def.id, 'reto');
+    for (let i = 0; i < 34; i++) D.spawn([0xffffff, 0xffe070, r.def.smoke][i % 3], D.V(hx, S.y + .7, hz), D.V(rnd(-10, 10), rnd(2, 11), rnd(-10, 10)), .6, rnd(.12, .24), { g: 25, basic: true });
     const say = from === 'revancha' ? r.def.say[3] : !from && r.def.hit || r.def.say[0], len = duel.ss.at(-1) - r.s; D.result.ready(r.def.id, r.def.cfg); card(r, say, 'in'); hud(true, r);
     D.film?.({ T, ss, s0: r.s, h: r.h, color: D.color(r.z), id: r.def.id, name: r.def.name, say, top: beaten(r.z) ? 'REVANCHA' : 'DUELO', full: !seen[r.z], grid: () => line(r), info: ['CIRCUITO: ' + D.name(r.z), steps + ' PIEZAS', Math.round(len / 10) * 10 + ' M', 'GANA EL PRIMERO EN LLEGAR'] }); seen[r.z] = 1; return true;
   }
@@ -303,6 +304,7 @@ export function createRivals(D) {
     for (const r of list) {
       if (r === hunt?.r) { r.moved = 1; }
       else if (r === duel?.r) duelStep(dt, S);
+      else if (r.park) parked(r);
       else {   // de ronda por su circuito, tranquilo. En los abiertos vuelve al principio cuando no lo ves
         const lim = place(r), dS = Math.hypot(S.x - r.x, S.z - r.z_), left = r.T.closed ? 1e9 : r.T.hold - 1 - r.s, stop = r.wait || left < 1.500; if (dS > 220) r.wait = 0;
         if (r.wait) r.v = Math.max(0, r.v - 14 * dt); else pace(r, Math.min(lim, dS < 70 && !beaten(r.z) ? 9 : 15, Math.sqrt(16 * Math.max(0, left))), dt, r.T.cruise, 9, 16);
@@ -331,7 +333,7 @@ export function createRivals(D) {
       const c = Math.abs(d - 35) + 45 * Math.abs(D.angDiff(Math.atan2(dx, dz), e.yaw)) + (avoid && Math.hypot(T.P[i][0] - avoid.x, T.P[i][2] - avoid.z) < 12 ? 80 : 0); cs.push([c, i]);
     }
     if (!cs.length) cs.push([1e9, 0]); cs.sort((p, q) => p[0] - q[0]);
-    const stand = b => { Object.assign(r, { s: T.s[b], v: 0, off: 0, offV: 0, wait: 1, cd: 0, prev: null, tr: null, show: false, pitch: 0, roll: 0, mode: 'ronda' }); place(r); r.yaw = r.h; };
+    const stand = b => { Object.assign(r, { park: null, s: T.s[b], v: 0, off: 0, offV: 0, wait: 1, cd: 0, prev: null, tr: null, show: false, pitch: 0, roll: 0, mode: 'ronda' }); place(r); r.yaw = r.h; };
     if (hunt?.r === r) giveUp(); zone = z; const [c0, b0] = cs[0]; stand(b0);
     const near = Math.hypot(r.x - e.x, r.z_ - e.z) < 60; if (c0 < 75 && near) return e;   // si no cabe delante del pórtico, o queda tan lejos que no se le ve: el primer sitio del recorrido que valga, tú a 24 m de él, en terreno despejado (y con sitio detrás para la cámara), mirándole y sin pegarte al límite de la ciudad (272)
     const open = (x, z1) => { for (let k = 0; k <= 1.45; k += .05) { const X = r.x + (x - r.x) * k, Z = r.z_ + (z1 - r.z_) * k; if (Math.abs(D.groundH(X, Z, r.y + 40) - r.y) > .4 || k <= 1 && D.inside(X, Z) !== z) return false; } return true; };
@@ -340,6 +342,19 @@ export function createRivals(D) {
     for (const [c, i] of cs) { if (near && c0 < 1e3 && c >= 1e3) break; stand(i); for (const R of [24, 18, 13]) for (let k = 0; k < 24; k++) { const a = r.h + Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12, x = r.x + Math.sin(a) * R, zz = r.z_ + Math.cos(a) * R; if (Math.abs(x) < 262 && open(x, zz) && !hooks(x, zz)) return { x, y: r.y + .3, z: zz, yaw: a + Math.PI }; } }
     stand(b0); return { ...e, yaw: Math.atan2(r.x - e.x, r.z_ - e.z) };
   }
+  // entras en la ciudad en e, la puerta de su barrio, que es también de donde sale su duelo: te espera en un claro a un lado (park), a la vista si aún no le has ganado. Al chocar, la salida os pone a los dos en la línea
+  function aside(z, e, avoid) {
+    const r = byZone[z], done = beaten(z), far = done ? 75 : 48, ang = done ? 1.1 : .6, y0 = D.groundH(e.x, e.z, 3); if (duel?.r === r) return; if (hunt?.r === r) giveUp(); let best = null, bc = 1e9;
+    const bars = []; for (const q of D.rails) for (let k = 0; k <= q.len; k += 2) { const p = D.railAt(q, k); if (Math.hypot(p.x - e.x, p.z - e.z) < 130) bars.push(p); }
+    const free = (x, zz, R) => { for (let a = -R; a <= R; a += 2) for (let b = -R; b <= R; b += 2) if (D.inside(x + a, zz + b) !== z || Math.abs(D.groundH(x + a, zz + b, y0 + 40) - y0) > .3) return false; return !D.boxes.some(b => !b.floor && !b.moving && b.h > y0 + .3 && (b.y0 || 0) < y0 + 3 && Math.abs(b.x - x) < b.hw + R && Math.abs(b.z - zz) < b.hd + R) && !bars.some(p => Math.hypot(p.x - x, p.z - zz) < R + 1); };
+    for (let d = 34; d <= 110; d += 4) for (let k = 3; k <= 20; k++) for (const m of [1, -1]) {
+      const a = k * .1; let c = Math.abs(d - far) + 45 * Math.abs(a - ang); if (c >= bc) continue; const x = e.x + Math.sin(e.yaw + a * m) * d, zz = e.z + Math.cos(e.yaw + a * m) * d;
+      if (avoid && Math.hypot(avoid.x - x, avoid.z - zz) < 20 || !free(x, zz, 5)) continue; for (const b of [8, 13, 18, 23]) if (!free(x - Math.sin(e.yaw + a * m) * b, zz - Math.cos(e.yaw + a * m) * b, 2.5)) { c += 60; break; } if (c >= bc) continue; bc = c;   // y con el camino despejado para darle
+      best = { x, y: y0, z: zz, h: e.yaw + a * m + Math.PI };
+    }
+    if (best) { r.park = best; Object.assign(r, { v: 0, off: 0, offV: 0, wait: 0, cd: 0, prev: null, tr: null, pitch: 0, roll: 0, mode: 'ronda', yaw: best.h }); parked(r); }
+  }
+  function parked(r) { const p = r.park; r.x = p.x; r.y = p.y; r.z_ = p.z; r.h = p.h; r.dx = Math.sin(p.h); r.dz = Math.cos(p.h); r.v = r.vx = r.vz = r.st = r.slope = r.turn = r.moved = 0; r.show = true; }
   function touch(r, S) {
     const dx = r.x - S.x, dz = r.z_ - S.z, d = Math.hypot(dx, dz); if (d > HIT || Math.abs(r.y - S.y) > 1.700 || S.grind || S.wall || S.mag || r === hunt?.r) return;
     const sp = Math.hypot(S.vx, S.vz), nx = d > .01 ? dx / d : 1, nz = d > .01 ? dz / d : 0, ahead = sp > 7 && (S.vx * nx + S.vz * nz) / sp > .6;
@@ -366,7 +381,7 @@ export function createRivals(D) {
     kit: { place, lean, hud, hudSet, card }, step, draw, snap, replay, drawEmblem, emblemSvg, list, boss, mine: MINE,
     cancel() { D.unfilm?.(); if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); D.result.show({ ...ZERO(), kind: 'off', title: 'CARRERA ANULADA', say: 'HAS DEJADO EL DUELO A MEDIAS' }); } BF?.stop(); UNI?.stop(); inFilm = false; D.tip?.(''); crumbs.length = 0; el.card.hidden = true; cardT = 0; },
     get bad() { return FX.bad; }, get duel() { return duel; }, get hunt() { return hunt; }, get ring() { return ringRun; }, get last() { return last; }, get rival() { return nearId; }, get busy() { return !!(duel || ringRun || hunt); },
-    get call() { return call; }, meet, where: z => byZone[z], get seek() { return seek; },
+    get call() { return call; }, meet, aside, where: z => byZone[z], get seek() { return seek; },
     cast, beaten, count, total: TOTAL, get open() { return open(); }, def: z => RIVAL[z], cero: CERO, get ceroDone() { return won.cero === 1; }, get won() { return won; },
     near: L => list.filter(r => r.on && Math.hypot(r.x - L.x, r.z_ - L.z) < 140).map(r => ({ id: 'riv:' + r.z, x: r.x, y: r.y, z: r.z_, v: r.v, tow: false })),
     marks: () => [...list, boss].filter(r => r.on || r === seek).map(r => ({ x: r.x, z: r.z_, id: r.def.id, zone: r.z, edge: r === seek, won: beaten(r.z) || (r === boss && won.cero === 1), hot: r === duel?.r || r === hunt?.r })),

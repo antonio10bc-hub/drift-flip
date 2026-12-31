@@ -21,7 +21,7 @@ const SAY = {
 };
 const VIEW = 8, A = 0;   // botones del mando (src/input/pad.js)
 
-export function createTour({ AU, mapEl, garageEl, front, INTRO, GCALL, RESULT, rookie, LATE }) {
+export function createTour({ AU, mapEl, garageEl, front, INTRO, GCALL, RESULT, rookie, LCARS, LATE }) {
   const el = document.createElement('div'); el.id = 'dlg'; el.hidden = true;
   el.innerHTML = `<div class="bx" role="dialog" aria-live="polite"><figure><img alt=""></figure><b>${ME.name}</b><div>${voice()}<p></p></div><button class="nx"></button><button class="sk" data-sk="1">SALTAR</button></div>`; document.body.append(el);
   const img = el.querySelector('img'), txt = el.querySelector('p'), nx = el.querySelector('.nx');
@@ -34,11 +34,12 @@ export function createTour({ AU, mapEl, garageEl, front, INTRO, GCALL, RESULT, r
     txt.innerHTML = s.split(' ').map(w => { const h = w.includes('*'), c = w.replace(/\*/g, ''), d = n * CPS; n += c.length + 1; return `<span class="${h ? 'hi' : ''}" style="--d:${d}ms;--n:${c.length};--t:${c.length * CPS}ms">${c}</span>`; }).join(' ');
     nx.innerHTML = key; el.classList.remove('all'); el.hidden = false; cl.add('dlg'); if (!line) AU.sfx('jefe', ME.id);
   }
-  const shut = () => { el.hidden = true; el.className = ''; cl.remove('dlg'); };
+  const shut = () => { if (!phase && live) { live = false; car.set(null); } el.hidden = true; el.className = ''; cl.remove('dlg'); };
   const busy = () => !el.hidden && typed < len * CPS;
   const all = () => { typed = 1e9; el.classList.add('all'); };
   const KEY = { key: 'ESPACIO', touch: 'SIGUIENTE' }, go = () => KEY[mode()] || LATE.PAD.name(A), pad = i => LATE.PAD.name(i);
-  const face = () => { if (img.src) return; try { img.src = front(ME.cfg); } catch { img.remove(); } };
+  const car = LCARS.slot(() => busy()); img.after(car.cv); let live = false;
+  const face = () => { if (!live) { live = true; car.set(ME.cfg); } if (img.src) return; try { img.src = front(ME.cfg); } catch { img.remove(); } };
   let skip = null;   // viaja: qué hacer si se pulsa SALTAR
   const free = () => phase === 'fin' || phase === 'viaja';   // habla sin quitar los mandos
   function to(p) { phase = p; time = 0; line = 0; el.className = p; }
@@ -108,7 +109,7 @@ export function createTour({ AU, mapEl, garageEl, front, INTRO, GCALL, RESULT, r
       else if (phase === 'taller') {
         if (!garageEl.hidden) { to('entra'); shut(); }
         else if (time > .5 && el.hidden) say(SAY.taller, { key: 'G', touch: 'ABRIR' }[mode()] || pad(A), pad(A));
-      } else if (phase === 'entra') { if (GR.on && !INTRO.on && time > .3) { to('azar'); say(SAY.azar[0], mode() === 'pad' ? pad(A) : ''); } }
+      } else if (phase === 'entra') { if (GR.on && !INTRO.on && time > .3) { to('azar'); face(); say(SAY.azar[0], mode() === 'pad' ? pad(A) : ''); } }
       else if (garageEl.hidden) end();   // ha salido del taller
     },
     get phase() { return phase; },

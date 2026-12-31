@@ -36,14 +36,14 @@ export const HAND = '<i></i><svg viewBox="0 0 64 72" aria-hidden="true"><path d=
 export function createZoneCard(D) {
   let el = null, pin = null, at = 0; const get = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
   let used = get() === 'hecho' && !/[?&]viajar/.test(location.search);
-  const off = () => { el?.remove(); el = null; };
+  const off = () => { el?.remove(); el = null; if (car) { car.set(null); } }; let car = null, t0 = 0;   // car: el del jefe, en 3D, con la ficha abierta (al pasar por encima basta la imagen)
   function show(z, side, ask) {   // side: clases del rincón, para no tapar el barrio
     off(); const r = RIVAL[z], won = D.riv().beaten(z), duel = r && !won, L = D.letters(z), pic = r && D.nav.front(z), n = t(D.nav.name(z));
     el = document.createElement('div'); el.className = 'zc ' + side + (ask ? ' ask' : ''); el.style.setProperty('--c', D.nav.color(z)); el.style.setProperty('--n', Math.max(6, n.length));
     el.innerHTML = `<div class="hd${pic ? '' : ' no'}"><h3>${n}</h3>${pic ? '<img alt="">' : ''}</div>` + (r ? `<div class="j"><b>${r.name}</b><em class="${won ? 'ok' : ''}">${won ? 'VENCIDO' : 'SIN VENCER'}</em>${voice(14)}</div>` : '')
       + `<dl><div><dt>RÉCORD</dt><dd>${D.fmtT(D.nav.rec(z))}</dd></div>` + (L.length ? `<div><dt>LETRAS</dt><dd class="l">${L.map(l => `<i class="${l.got ? 'ok' : ''}" style="--l:${l.css}">${l.ch}</i>`).join('')}</dd></div>` : '') + '</dl>'
       + (ask ? `<div class="q${duel ? ' du' : ''}"><button class="mnk red" data-viaja="1">${duel ? 'VIAJAR Y RETAR A ' + r.name : 'VIAJAR'}</button><button class="mnk" data-queda="1">CANCELAR</button></div>` : '');
-    if (pic) el.querySelector('img').src = pic; if (ask && !used) { const m = document.createElement('div'); m.className = 'mano'; m.innerHTML = HAND; el.querySelector('[data-viaja]').append(m); } D.box.append(el);
+    if (pic) { const i = el.querySelector('img'); i.src = pic; if (ask) { car ??= D.nav.cars.slot(() => performance.now() - t0 < 2200); t0 = performance.now(); i.after(car.cv); car.set(r.cfg); } } if (ask && !used) { const m = document.createElement('div'); m.className = 'mano'; m.innerHTML = HAND; el.querySelector('[data-viaja]').append(m); } D.box.append(el);
   }
   return {
     get pin() { return pin; }, get teach() { return !used && D.nav.count() > 1; },   // teach: con dos barrios descubiertos y sin haber viajado nunca
