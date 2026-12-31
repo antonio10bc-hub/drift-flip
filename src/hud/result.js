@@ -13,7 +13,7 @@ export function createResult({ snap }) {
     // kind: win, lose u off (anulada) · title · top: qué era · id: su emblema (o ic: otro icono) · name, color · say: su frase o el motivo · info: datos, cada uno en su ficha · cfg: el coche · ok: no hay a quién tachar
     show({ kind, title, top, id, ic, name, color, say, info = [], cfg, ok }) {
       el.className = `hud ${kind}${ok ? ' ok' : ''}`; el.style.setProperty('--c', color); left = T;
-      el.innerHTML = `<figure>${cfg ? `<img alt="" src="${id ? pic(id, cfg) : snap(cfg)}">` : ''}<i>${id ? emblemSvg(id) : icon(ic, 'em')}</i></figure><div><small>${top}</small><b>${title}</b><p><u>${name}</u><span>${say}</span></p></div><ul>${info.map(t => `<li>${t}</li>`).join('')}</ul>`;
+      el.innerHTML = `<figure>${cfg ? `<img alt="" src="${id ? pic(id, cfg) : snap(cfg)}">` : ''}</figure><div><small><i>${id ? emblemSvg(id) : icon(ic, 'em')}</i><span>${top}</span></small><b>${title}</b><p><u>${name}</u><span>${say}</span></p></div><ul>${info.map(t => `<li>${t}</li>`).join('')}</ul>`;
       el.hidden = true; void el.offsetWidth; el.hidden = false;
     },
     hide() { left = 0; el.hidden = true; },

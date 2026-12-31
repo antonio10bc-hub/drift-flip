@@ -8,13 +8,13 @@ export function createCarShots({ gl, part }) {
   thumbScene.background = new THREE.Color(0x2a2a40); { const l = new THREE.DirectionalLight(0xfff6e8, 2.2); l.position.set(-60, 120, 80); thumbScene.add(l, new THREE.HemisphereLight(0xe6eeff, 0x5a4aa8, 1.25)); }
   thumbCam.position.set(6.2, 3.3, 7.2); thumbCam.lookAt(0, .65, 0);
   const thumbCv = document.createElement('canvas'); thumbCv.width = TW; thumbCv.height = TH;
-  const _tb = new THREE.Box3(), _tc = new THREE.Vector3(), _ts = new THREE.Vector3(), TDIR = new THREE.Vector3(6.2, 2.9, 7.2).normalize();
+  const _tb = new THREE.Box3(), _tc = new THREE.Vector3(), _ts = new THREE.Vector3(), TDIR = new THREE.Vector3(6.2, 2.9, 7.2).normalize(), RDIR = new THREE.Vector3(-6.2, 2.9, 7.2).normalize();
   function snapCar(cfg, o = {}) { const c = makeCar(part, { cfg, persist: false }); const url = snapObj(c.car, o, c); c.dispose(); return url; }
-  function snapObj(obj, o = {}, c = obj) {   // o.clear: sin fondo (PNG transparente) · o.dir: desde dónde se mira · o.k: encuadre (más bajo = más cerca) · o.px: [ancho, alto] si no vale el de siempre · o.raw: el lienzo, sin pasarlo a imagen · c: lo que recibe o.pose
+  function snapObj(obj, o = {}, c = obj) {   // o.clear: sin fondo (PNG transparente) · o.dir: desde dónde se mira · o.right: con el morro a la derecha, hacia el texto que lleva al lado · o.k: encuadre (más bajo = más cerca) · o.px: [ancho, alto] si no vale el de siempre · o.raw: el lienzo, sin pasarlo a imagen · c: lo que recibe o.pose
     const [TW, TH] = o.px || TW_TH; if (o.px) { thumbRT.setSize(TW, TH); thumbCam.aspect = TW / TH; thumbCam.updateProjectionMatrix(); }
     thumbScene.add(obj);
     obj.updateMatrixWorld(true); _tb.setFromObject(obj); _tb.getCenter(_tc); _tb.getSize(_ts);   // encuadre a la medida: el truck es más alto, el clásico más largo
-    const r = Math.max(_ts.length() * .5, 2.4); thumbCam.position.copy(_tc).addScaledVector(o.dir || TDIR, r / Math.sin(THREE.MathUtils.degToRad(thumbCam.fov * .5)) * (o.k || .62)); thumbCam.lookAt(_tc);
+    const r = Math.max(_ts.length() * .5, 2.4); thumbCam.position.copy(_tc).addScaledVector(o.dir || (o.right ? RDIR : TDIR), r / Math.sin(THREE.MathUtils.degToRad(thumbCam.fov * .5)) * (o.k || .62)); thumbCam.lookAt(_tc);
     const px = new Uint8Array(TW * TH * 4), prev = gl.getRenderTarget(), bg = thumbScene.background, cc = gl.getClearColor(new THREE.Color()), ca = gl.getClearAlpha();
     if (o.clear) { thumbScene.background = null; gl.setClearColor(0, 0); }
     const N = o.frames || 1, cv = N > 1 || o.px ? Object.assign(document.createElement('canvas'), { width: TW * N, height: TH }) : thumbCv, cx = cv.getContext('2d'), img = cx.createImageData(TW, TH);

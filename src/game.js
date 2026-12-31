@@ -454,7 +454,7 @@ const { takeOver, giveBack } = createPilotKeys({ AUTO });
 const SONG = createSong({ AU });   // el título del tema que entra
 const GLOBO = createGlobeCall({ sfx: (...a) => AU.sfx(...a), track: METER.track, raced: () => Object.keys(RACE.rec || {}).length > 0 });   // la llamada al menú y al globo
 const { USE, usage } = createUsage({ mapEl, setEl, RND, garageEl, isRP, mine, METER, MENU, SEL, LATE });
-const RESULT = createResult({ snap: cfg => snapCar(cfg, { clear: true }) });   // el cartel de fin de carrera
+const RESULT = createResult({ snap: cfg => snapCar(cfg, { clear: true, right: true }) });   // el cartel de fin de carrera
 const TOUR = createTour({ AU, mapEl, garageEl, snapCar, INTRO, GCALL, RESULT, rookie, LATE });   // CHISPA te enseña el juego al ganarle
 // conducir: simulación a paso fijo, con el dibujo interpolado entre los dos últimos pasos
 function drive(dt) {

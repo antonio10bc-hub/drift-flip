@@ -76,7 +76,7 @@ export function createTour({ AU, mapEl, garageEl, snapCar, INTRO, GCALL, RESULT,
   return {
     won(z) {   // acabas de ganar un duelo (src/rivals/rivals.js)
       if (OFF || z !== 'parque' || !was || LIVE.RIV.count() !== 1) return; to('cartel');
-      setTimeout(() => { try { img.src = snapCar(ME.cfg, { clear: true }); } catch { img.remove(); } }, 900);
+      setTimeout(() => { try { img.src = snapCar(ME.cfg, { clear: true, right: true }); } catch { img.remove(); } }, 900);
     },
     used() { if (phase === 'azar') { to('fin'); say(SAY.fin[0], go()); } },   // ha pulsado ALEATORIO
     pre() {   // antes de cada paso de física: sin mandos, y el coche se para solo
