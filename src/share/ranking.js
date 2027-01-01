@@ -1,6 +1,6 @@
-// Drift Flip · Ranking mundial (DISENO.md §29): los puntos históricos de quien ha querido entrar. Vive en Supabase (proyecto «drift-flip»), tras dos funciones:
+// Drift Flip · Ranking mundial (DISENO.md §29): los puntos históricos de todos. Se entra solo, como «PILOTO n» con un número que reparte el servidor, y se sale cuando se quiera. Vive en Supabase (proyecto «drift-flip»), tras dos funciones:
 // ranking() mira, entra o actualiza y devuelve los 50 primeros y tu puesto; ranking_salir() te borra. La tabla no se puede leer ni escribir de otra forma.
-// Sin entrar no se envía nada tuyo. El id es al azar, hace de contraseña y no sale en ninguna respuesta. En localhost no hay red: contesta window.__ranking si existe.
+// Solo se envían nombre, puntos y tiempo al volante; si has salido, nada. El id es al azar, hace de contraseña y no sale en ninguna respuesta. En localhost no hay red: contesta window.__ranking si existe.
 const KEY = 'driftflip.ranking', API = 'https://nvqzbrandgvjbkvtxxtn.supabase.co/rest/v1/rpc/', PUB = 'sb_publishable_jsm5Bl5aC3HCk4AaoEbZuw_EaPTQquW';   // clave pública: solo deja llamar a esas dos funciones
 const HOSTS = ['driftflip.fun', 'drift-flip.vercel.app'], local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), test = /[?&](autotest|debug|piezas)\b/.test(location.search);
 const read = () => { try { const o = JSON.parse(localStorage.getItem(KEY)); return /^[0-9a-f-]{36}$/.test(o?.id) ? o.id : ''; } catch { return ''; } };
@@ -13,16 +13,23 @@ async function call(fn, body, bye) {
   if (!r.ok) { const e = new Error('ranking ' + r.status); e.name = (await r.json().catch(() => ({}))).message === 'nombre' ? 'nombre' : 'red'; throw e; }
   return r.status === 204 ? null : r.json();
 }
+// Lo guardado: { id, anon } si estás dentro, { fuera: 1 } si has salido. anon: entraste solo y ya tenías un nombre puesto; no se publica hasta que tú lo digas (named)
 export function createRanking({ STATS, track }) {
-  let sent = '';
-  const mine = id => ({ p_id: id, p_nombre: STATS.name, p_pts: Math.round(STATS.get('pts')), p_seg: Math.round(STATS.get('seg')) });
-  const push = async (id, bye) => { const b = mine(id), r = await call('ranking', b, bye); sent = b.p_nombre + b.p_pts; return r; };
-  document.addEventListener('visibilitychange', () => { const id = document.hidden && read(); if (id && STATS.name && STATS.name + Math.round(STATS.get('pts')) !== sent) push(id, true).catch(() => {}); });   // al salir, tu puesto queda al día
+  const box = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, put = o => localStorage.setItem(KEY, JSON.stringify(o));
+  let sent = ''; const now = () => STATS.name + Math.round(STATS.get('pts'));
+  const mine = id => ({ p_id: id, p_nombre: box().anon ? '' : STATS.name, p_pts: Math.round(STATS.get('pts')), p_seg: Math.round(STATS.get('seg')) });   // sin nombre, el servidor pone «PILOTO n» o deja el que tengas
+  const push = async (id, bye) => { const b = mine(id), k = now(), r = await call('ranking', b, bye); sent = k; if (!STATS.name && r.yo?.nombre) { STATS.name = r.yo.nombre; sent = now(); } return r; };
+  const enter = async auto => { const id = read() || uuid(); put({ id, ...(auto && STATS.name ? { anon: 1 } : {}) }); const r = await push(id); track('ranking_joined', { puesto: r.yo?.n, total: r.total, solo: !!auto }); return r; };   // el id se guarda antes: si falla la red, se entra en el siguiente envío
+  document.addEventListener('visibilitychange', () => { const id = document.hidden && read(); if (id && now() !== sent) push(id, true).catch(() => {}); });   // al salir, tu puesto queda al día
+  const able = (HOSTS.includes(location.hostname) && !test) || (local && window.__ranking), fresh = () => able && !read() && !box().fuera;
+  // entras solo, tras un rato de conducir de verdad: quien abre y cierra la página no cuenta
+  if (fresh()) { const iv = setInterval(() => { if (!fresh()) return clearInterval(iv); if (document.hidden || STATS.get('seg') < 20 || STATS.get('pts') < 1) return; clearInterval(iv); enter(true).catch(() => {}); }, 4000); }
   return {
-    get on() { return !!read(); },
-    load() { const id = read(); return id && STATS.name ? push(id) : call('ranking', id ? { p_id: id } : {}); },
-    peek: () => call('ranking', read() ? { p_id: read() } : {}),
-    async join() { const id = read() || uuid(), r = await push(id); localStorage.setItem(KEY, JSON.stringify({ id })); track('ranking_joined', { puesto: r.yo?.n, total: r.total }); return r; },
-    async leave() { await call('ranking_salir', { p_id: read() }); localStorage.removeItem(KEY); return call('ranking', {}); },
+    get on() { return !!read(); }, get anon() { return !!box().anon; },
+    named() { const id = read(); if (id) put({ id }); },   // tu nombre, a la vista de todos
+    load() { const id = read(); return id ? push(id) : fresh() && STATS.get('pts') >= 1 ? enter(true) : call('ranking', {}); },
+    async peek() { const r = await call('ranking', read() ? { p_id: read() } : {}); if (r.yo?.nombre && !box().anon) STATS.name = r.yo.nombre; return r; },   // tras un nombre rechazado: vuelve el que tenías
+    join: () => enter(false),
+    async leave() { await call('ranking_salir', { p_id: read() }); put({ fuera: 1 }); return call('ranking', {}); },
   };
 }

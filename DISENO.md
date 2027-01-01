@@ -717,7 +717,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 ## 29. Ranking mundial ([src/share/ranking.js](src/share/ranking.js))
 
 1. **Ordena los puntos históricos** del carné (sección PILOTO del menú): 50 primeros y tu puesto, aunque estés más abajo.
-2. **Se entra queriendo:** hasta pulsar ENTRAR EN EL RANKING no sale ningún dato tuyo; después, solo nombre, puntos y tiempo al volante, al abrir PILOTO y al esconder la pestaña. SALIR DEL RANKING borra la fila. Los enlaces (§22) siguen sin servidor.
+2. **Se entra solo:** tras 20 s al volante y con algún punto, sin pedir nada, como «PILOTO n». El número lo reparte el servidor y no lo usa nadie más (ni escribiéndolo a mano). Solo se envían nombre, puntos y tiempo al volante, al entrar, al abrir PILOTO y al esconder la pestaña. Quien ya tenía un nombre en su carné entra también como «PILOTO n»: el suyo no se publica hasta que pulsa USAR MI NOMBRE o lo cambia. SALIR DEL RANKING borra la fila y no se vuelve a entrar sin pulsar el botón. Los enlaces (§22) siguen sin servidor.
 3. **Es lo único del juego con servidor** (Supabase, proyecto `drift-flip`, tabla en el esquema `privado`, sin acceso directo). Si no contesta, se dice en una línea y todo lo demás funciona igual.
 4. **Los puntos los cuenta el navegador,** así que se puede hacer trampa. El servidor solo frena lo imposible: nunca bajan, 5.000 por segundo al volante como mucho, y ese tiempo no corre más que el reloj. Un puesto falso se borra a mano en la tabla.
 5. **El id va en la copia de seguridad** y no se pierde al borrar el progreso: es lo único que permite actualizar o quitar tu fila.

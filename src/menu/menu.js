@@ -196,7 +196,7 @@ export function createMenu(D) {
         + `<div class="tp"><small>PUNTOS HISTÓRICOS</small><em></em><b style="--n:${Math.max(6, fmt(pts).length)}">${fmt(pts)}</b></div><dl>${row.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl><div class="rkg"></div></div>`;
       PIL.rank(D.rank.load());
       box.querySelector('.ph img').src = D.snap(); bk = null; PIL.copy();
-      box.querySelector('input').addEventListener('change', e => { e.target.value = S.name = e.target.value.trim().toUpperCase(); sfx('save'); if (D.rank.on && S.name) PIL.rank(D.rank.load()); });
+      box.querySelector('input').addEventListener('change', e => { e.target.value = S.name = e.target.value.trim().toUpperCase(); sfx('save'); if (D.rank.on) { D.rank.named(); PIL.rank(D.rank.load()); } });
       const b = box.querySelector('.tp b'), t0 = performance.now(); if (calm() || !pts) return;
       const roll = now => { if (my !== job || el.hidden) return; const k = Math.min(1, Math.max(0, (now - t0) / 700)); b.textContent = fmt(pts * (1 - (1 - k) ** 4)); if (k < 1) requestAnimationFrame(roll); };   // el número sube rodando
       requestAnimationFrame(roll);
@@ -209,8 +209,9 @@ export function createMenu(D) {
       }
       if (my !== job || PIL.ask !== q) return;   // ya se está en otra sección, o hay una petición más nueva
       const li = r => `<li class="${r.yo ? 'yo' : ''}"><i>${r.n}</i><span translate="no">${esc(r.nombre)}</span><b>${fmt(r.pts)}</b></li>`, out = R.yo && !R.top.some(r => r.yo);
-      b.innerHTML = `<h3>RANKING MUNDIAL <small>${fmt(R.total)}</small></h3>` + (R.top.length ? `<ol>${R.top.map(li).join('')}${out ? li({ ...R.yo, yo: true, nombre: D.stats.name }) : ''}</ol>` : '<p class="mnh">TODAVÍA NO HAY NADIE. EL PRIMER PUESTO ESTÁ LIBRE.</p>')
-        + (msg ? `<p class="mnh al">${msg}</p>` : '') + (D.rank.on ? '<button class="mnk" data-rk="out">SALIR DEL RANKING</button>' : '<button class="mnk red" data-rk="in">ENTRAR EN EL RANKING</button><p class="mnh">TU NOMBRE Y TUS PUNTOS LOS VERÁ TODO EL MUNDO. PUEDES SALIR CUANDO QUIERAS.</p>');
+      b.innerHTML = `<h3>RANKING MUNDIAL <small>${fmt(R.total)}</small></h3>` + (R.top.length ? `<ol>${R.top.map(li).join('')}${out ? li({ ...R.yo, yo: true, nombre: R.yo.nombre || D.stats.name }) : ''}</ol>` : '<p class="mnh">TODAVÍA NO HAY NADIE. EL PRIMER PUESTO ESTÁ LIBRE.</p>')
+        + (msg ? `<p class="mnh al">${msg}</p>` : '') + (D.rank.on ? (D.rank.anon ? '<button class="mnk red" data-rk="yo">USAR MI NOMBRE</button>' : '') + '<button class="mnk" data-rk="out">SALIR DEL RANKING</button>' : '<button class="mnk red" data-rk="in">ENTRAR EN EL RANKING</button>') + '<p class="mnh">TU NOMBRE Y TUS PUNTOS LOS VE TODO EL MUNDO. PUEDES SALIR CUANDO QUIERAS.</p>';
+      const inp = box.querySelector('input'); if (inp && inp !== document.activeElement) inp.value = D.stats.name;   // el que le acaba de poner el servidor, o el de antes si el nuevo no vale
       const p = box.querySelector('.tp em'); if (p) p.textContent = R.yo ? 'Nº ' + fmt(R.yo.n) + ' DEL MUNDO' : '';
     },
     copy(msg) {   // guardar y cargar la partida (src/share/backup.js)
@@ -221,7 +222,7 @@ export function createMenu(D) {
     async click(d) {
       if (busy) return; busy = true;
       try {
-        if (d.rk === 'in' && !D.stats.name) { PIL.rank(D.rank.load(), 'PONTE UN NOMBRE PRIMERO.'); box.querySelector('input').focus(); }
+        if (d.rk === 'yo') { D.rank.named(); await PIL.rank(D.rank.load()); }
         else if (d.rk) { D.stats.save(); await PIL.rank(d.rk === 'in' ? D.rank.join() : D.rank.leave()); }
         else if (d.card) await D.album.send(await D.carne());
         else if (d.bk === 'save') { D.stats.save(); await D.album.send(await D.backup.make()); PIL.copy('COPIA GUARDADA. TENLA FUERA DE ESTE DISPOSITIVO.'); }
