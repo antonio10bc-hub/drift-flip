@@ -11,31 +11,33 @@ import { dronNow, dronFly } from './drone-list.js';
 import { createMissiles } from './missiles.js';
 import { createFoes } from './foes.js';
 import { createGraze } from './graze.js';
-import { createDroneHud } from './drone-hud.js';
+import { createDroneHud, FACE } from './drone-hud.js';
+import { createRun } from './run.js';
 import { createFlyGuide } from './fly-guide.js';
 
 const ON = 1.5, OFF = .55, REV = 18, R3 = 2.9, HIGH = 1.7, HOVER = 1.5, PUSH = .14, SLIDE = 2.7, ARC = 1.7, WIND = .24, OUT = 5.6, HOLD = .35, HULLS = 3;   // s de montar y de soltar · m/s marcha atrás · m de radio con los rotores puestos · alto del coche con rotores · m sobre el suelo, como poco · s que tarda el tonel en dar su empujón, lo que se frena y m que sube en arco · rad que coge de carrerilla hacia el otro lado y rad/s con los que sale, que el muelle frena pasándose un poco · s con la R pulsada hasta que empieza a cargarse el misil enorme · misiles que aguanta. Lo que cambia de un dron a otro, en drone-list.js
 
 export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, groundH, edges, ROOF, spawn, dustRing, AU, pop, bankCombo, addCombo, showTrick, DX, wreck, megaShock, megaOn, garageEl, isRP, LATE }) {
-  const shell = createShell({ tilt, body, wheels: CAR.wheels, grad, HULL }), FOES = createFoes({ scene, camera, grad, HULL, SOLID: shell.SOLID, GB, groundH, TOP, spawn, dustRing, AU, pop, score, hurt, DX, rolling: () => rollT < 1 }), GRAZE = createGraze({ scene, GB, spawn, AU, pay }), MIS = createMissiles({ foes: FOES, tilt, scene, camera, grad, HULL, GB, groundH, spawn, dustRing, AU, wreck, megaShock, megaOn }), HUD = createDroneHud({ pad: i => LATE.PAD.name(i) });
+  const RUN = createRun({ AU, DX, face: FACE });
+  const shell = createShell({ tilt, body, wheels: CAR.wheels, grad, HULL }), FOES = createFoes({ scene, camera, grad, HULL, SOLID: shell.SOLID, GB, groundH, TOP, spawn, dustRing, AU, pop, score, hurt, DX, rolling: () => rollT < 1, log: RUN.add, say: RUN.say }), GRAZE = createGraze({ scene, GB, spawn, AU, pay }), MIS = createMissiles({ foes: FOES, tilt, scene, camera, grad, HULL, GB, groundH, spawn, dustRing, AU, wreck, megaShock, megaOn }), HUD = createDroneHud({ pad: i => LATE.PAD.name(i) });
   let on = false, k = 0, hide = false, rise = 0, cd = 0, side = 0, mouse = false, tick = 0, topT = 0, cPts = 0, cT = 0, had = null;
-  let roll = 0, rollT = 1, next = 0, ac = 0, sway = 0, lag = 0, arc = 0, tT = 0, tCd = 0, dash = false, tapW = -1e4, rT = 0, tic = 0, revT = 0, hp = HULLS, F = dronFly();   // tonel en marcha: lado, por dónde va (0..1) y el que espera · aceleración hacia delante, que no cambia de golpe · m/s de lado que lleva del tonel, que la cámara no sigue de golpe · m que se queda atrás la cámara · altura del arco · turbo que queda, lo que falta para el siguiente, si se ha pedido y cuándo se pulsó la W · s con la R pulsada y avisos de carga que han sonado
+  let roll = 0, rollT = 1, next = 0, ac = 0, sway = 0, lag = 0, arc = 0, tT = 0, tCd = 0, dash = false, tapW = -1e4, rT = 0, tic = 0, revT = 0, hp = HULLS, inv = 0, F = dronFly();   // inv: s que no te pueden volver a dar · tonel en marcha: lado, por dónde va (0..1) y el que espera · aceleración hacia delante, que no cambia de golpe · m/s de lado que lleva del tonel, que la cámara no sigue de golpe · m que se queda atrás la cámara · altura del arco · turbo que queda, lo que falta para el siguiente, si se ha pedido y cuándo se pulsó la W · s con la R pulsada y avisos de carga que han sonado
   const GUIDE = createFlyGuide({ scene, camera, sfx: (...a) => AU.sfx(...a), burst: (x, y, z, c, n) => { for (let i = 0; i < n; i++) spawn(c, V(x, y, z), V(rnd(-5, 5) + S.vx, rnd(-2, 5) + S.vy, rnd(-5, 5) + S.vz), rnd(.25, .5), rnd(.1, .2), { basic: true }); }, end: () => HUD.tip(),
     pad: () => ({ u: LATE.PAD.name(0), n: LATE.PAD.name(5), q: LATE.PAD.name(2), e: LATE.PAD.name(1), m: LATE.PAD.name(4), w: `${LATE.PAD.name(7)} ${LATE.PAD.name(7)}` }) });
-  function score(name, pts) { showTrick(name, addCombo(name, pts)); refill(1.5); }
+  function score(name, pts) { RUN.add('', pts); showTrick(name, addCombo(name, pts)); refill(1.5); }
   function refill(s) { if (tCd > 0) tCd = Math.max(.001, tCd - s); }
   function pay(q, r) { score(r ? 'RASANTE CON TONEL' : 'RASANTE', Math.round((60 + 140 * q) * (r ? 2 : 1))); if (r) refill(1); nitro(r ? .8 : .35 + .2 * q, r ? 2 : 1); if (r) LIVE.hitstop = Math.max(LIVE.hitstop || 0, .05); }
   function nitro(s, lv) { tT = Math.max(tT, s); S.boost = tT; S.boostL = Math.max(S.boostL, lv); LATE.turboKick(lv); AU.sfx('turbo', lv); S.pitchV += lv; S.trauma = Math.min(1, S.trauma + .12 * lv); }   // un golpe de turbo que no gasta el tuyo
   function hurt(v) {   // un misil de CERO: empujón y una raya menos; a la tercera, el dron se rompe y el coche cae. null: se han ido, como nuevo
-    if (!v) { hp = HULLS; return; } hp--; HUD.hit(); S.trauma = 1; LIVE.hitstop = Math.max(LIVE.hitstop || 0, .05); S.vx += v.x * .25; S.vz += v.z * .25; S.pitchV -= 3; S.leanV += rnd(-4, 4); AU.sfx('crash', 1);
-    if (hp <= 0) { burst(V(S.x, S.y + .8, S.z), 40, 14); FOES.calm(); toggle(false); pop('¡TE HAN DERRIBADO!', '#ff4257'); }
+    if (!v) { hp = HULLS; return; } if (inv > 0) return; inv = 1.4; hp--; HUD.hit(); S.trauma = 1; LIVE.hitstop = Math.max(LIVE.hitstop || 0, .05); S.vx += v.x * .25; S.vz += v.z * .25; S.pitchV -= 3; S.leanV += rnd(-4, 4); AU.sfx('crash', 1);
+    if (hp <= 0) { burst(V(S.x, S.y + .8, S.z), 40, 14); FOES.calm(); toggle(false); pop('¡TE HAN DERRIBADO!', '#ff4257'); RUN.say('derribo'); }
   }
   const near = [], at = V(), own = () => !!LIVE.RIV?.ceroDone;
   const free = () => own() && LIVE.running && !RACE.on && !LATE.MODES.over && !LIVE.INI && !LIVE.RIV.busy && !LIVE.RETO?.on && !LATE.TOUR.phase && !isRP() && garageEl.hidden && !GR.on && !S.leap;
   function burst(p, n, s) { for (let i = 0; i < n; i++) spawn(i % 2 ? 0xffe070 : 0xffffff, p, V(rnd(-s, s) + S.vx * .6, rnd(0, s), rnd(-s, s) + S.vz * .6), rnd(.2, .45), rnd(.1, .22), { basic: true, g: 18 }); }
   function toggle(v = !on) {
     if (v === on) return; if (v && !free()) { if (own()) { AU.sfx('ui', 'no'); pop('AQUÍ NO PUEDES VOLAR', '#fff'); } return; }
-    on = v; F = dronFly(); hp = HULLS; GRAZE.clear(); if (on) FOES.wait(4); else FOES.stop(); ac = sway = lag = arc = rT = tT = tCd = 0; dash = false; S.boost = S.boostL = 0; HUD.set(on); mouse = false; if (on) { GUIDE.start(); if (!GUIDE.on) HUD.tip(); } else GUIDE.stop();
+    on = v; F = dronFly(); hp = HULLS; GRAZE.clear(); if (on) { FOES.wait(4); RUN.start(); } else { FOES.stop(); RUN.end(true); } ac = sway = lag = arc = rT = tT = tCd = 0; dash = false; S.boost = S.boostL = 0; HUD.set(on); mouse = false; if (on) { GUIDE.start(); if (!GUIDE.on) HUD.tip(); } else GUIDE.stop();
     if (on) { shell.make(); rise = S.grounded ? 3.5 : 0; if (S.combo) bankCombo(); AU.sfx('dronOn'); }
     else { S.grounded = false; S.airT = 0; S.apex = S.y; S.chute = null; S.chuteCut = false; S.camRef = S.y; MIS.show(false); AU.sfx('dronOff'); burst(V(S.x, S.y + .8, S.z), 16, 7); }
   }
@@ -99,10 +101,11 @@ export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, gr
     return imp;
   }
   function step(dt) {   // en cada paso de física, antes de conducir o volar
+    if (inv > 0) inv -= dt;
     if (own() !== had) HUD.own(had = own());
-    if (on && !free()) toggle(false); const k0 = k; k = clamp(k + (on ? dt / ON : -dt / OFF), 0, 1); shell.pose(k, LIVE.simT, hide); HUD.step(dt); MIS.step(dt); if (k >= 1) GUIDE.step(dt); if (rollT < 1 && (rollT = Math.min(1, rollT + dt / F.roll)) === 1) S.leanV += roll * OUT; MIS.show(on && k > .9);
+    if (on && !free()) toggle(false); const k0 = k; k = clamp(k + (on ? dt / ON : -dt / OFF), 0, 1); shell.pose(k, LIVE.simT, hide); HUD.step(dt); RUN.step(dt); MIS.step(dt); if (k >= 1) GUIDE.step(dt); if (rollT < 1 && (rollT = Math.min(1, rollT + dt / F.roll)) === 1) S.leanV += roll * OUT; MIS.show(on && k > .9);
     if (on) { shell.clacs.forEach((c, i) => { if (k0 < c && k >= c) { AU.sfx('dronClac', i); burst(shell.arm(i), 12, 6); S.trauma = Math.min(1, S.trauma + .16); S.compV += .6; } }); if (k0 < 1 && k >= 1) dustRing(S.x, groundH(S.x, S.z, S.y + .6), S.z, 22, 12, .9); }
-    if (on) FOES.step(dt, k < 1 || GUIDE.on || !LIVE.running); HUD.war(on && FOES.n, hp, HULLS, FOES.close, on ? FOES.level : 0, FOES.boss);
+    if (on) FOES.step(dt, k < 1 || GUIDE.on || !LIVE.running); HUD.war(on && FOES.n, hp, HULLS, FOES.threat, on ? FOES.level : 0, FOES.boss);
     ROOF.show(k > 0 && S.y > TOP - 45);
   }
   addEventListener('keydown', e => {   // doble W
@@ -126,7 +129,7 @@ export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, gr
     pk = Math.min(1, pk + dt / ON); shell.pose(pk, pt += dt); if (pk < 1 || p0 < 1) shell.clacs.forEach((c, i) => { if (p0 < c && pk >= c) AU.sfx('dronClac', i); });
   }
   return {
-    preview, toggle, drop, fly, step, TOP, shell, MIS, FOES, get hp() { return hp; },
+    preview, toggle, drop, fly, step, TOP, shell, MIS, FOES, RUN, get hp() { return hp; },
     get on() { return on; }, get k() { return k; }, get own() { return own(); },
     get roll() {   // giro del tonel, para dibujarlo (drive-view.js): se recuesta hacia el otro lado, da la vuelta y llega con velocidad, que remata el muelle
       if (rollT >= 1) return 0; if (rollT < .16) return -roll * WIND * smooth(rollT / .16);
@@ -137,6 +140,6 @@ export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, gr
     draw(dt) { MIS.draw(); FOES.draw(dt); GRAZE.show(true); GUIDE.draw(dt, tilt.getWorldPosition(at)); }, clean() { FOES.hide(); GRAZE.show(false); HUD.war(0); MIS.show(false); ROOF.show(false); GUIDE.clean(); },   // fotos y repetición: sin mira ni rejilla
     pose(v, t) { shell.pose(v, t, hide); }, get shown() { return shell.group.visible || hide; },   // repetición y fotos
     get hide() { return hide; }, set hide(v) { if (v === hide || v && !shell.group.visible) return; hide = v; shell.hide(v); },   // solo se esconde lo que se veía
-    park() { if (!on && !k) return; if (on) HUD.set(on = false); GUIDE.stop(); GUIDE.clean(); FOES.stop(); GRAZE.clear(); HUD.war(0); k = 0; rollT = 1; next = ac = sway = lag = arc = tT = tCd = rT = tic = 0; S.boost = S.boostL = 0; shell.pose(0, 0); MIS.clear(); ROOF.show(false); },   // de golpe: taller, circuitos y menú de mundos
+    park() { if (!on && !k) return; if (on) HUD.set(on = false); RUN.end(false); RUN.clean(); GUIDE.stop(); GUIDE.clean(); FOES.stop(); GRAZE.clear(); HUD.war(0); k = 0; rollT = 1; next = ac = sway = lag = arc = tT = tCd = rT = tic = 0; S.boost = S.boostL = 0; shell.pose(0, 0); MIS.clear(); ROOF.show(false); },   // de golpe: taller, circuitos y menú de mundos
   };
 }
