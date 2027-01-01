@@ -10,13 +10,16 @@ const SAYS = {
   derribo: ['BAJA. RESPIRA. Y *VUELVE A SUBIR*.', 'DESDE ARRIBA SE TE VEÍA *VENIR*.'],
 };
 
-export function createRun({ AU, DX, face }) {
+// cero(): su ficha · LCARS, front: el coche en 3D y su foto fija, como en el diálogo (src/hud/talk-box.js)
+export function createRun({ AU, DX, LCARS, front, cero }) {
   const mk = id => { const e = document.createElement('div'); e.id = id; e.className = 'hud'; e.hidden = true; document.body.append(e); return e; };
   const card = mk('drr'), box = mk('drv'); let R = null, ct = 0, bt = 0, turn = 0, best = { pts: 0, olas: 0, gig: 0 };
+  box.innerHTML = '<figure><img alt=""></figure><div><b>CERO</b><p></p></div>'; const img = box.querySelector('img'), txt = box.querySelector('p'), car = LCARS.slot(() => bt > .6); img.after(car.cv); let ready = false;
+  function load() { if (ready) return; const c = cero(); if (!c) return; ready = true; car.set(c.cfg); try { img.src = front(c.cfg); } catch { img.removeAttribute('src'); } }   // al montar el dron, para no dar un tirón en plena pelea
   try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.pts >= 0) best = { ...best, ...o }; } catch {}
   return {
     get now() { return R; }, get best() { return best; },
-    start() { R = { pts: 0, foes: 0, olas: 0, gig: 0, all: DX.all, dmg: DX.dmg }; card.hidden = true; ct = 0; },
+    start() { load(); R = { pts: 0, foes: 0, olas: 0, gig: 0, all: DX.all, dmg: DX.dmg }; card.hidden = true; ct = 0; },
     add(what, pts = 0) { if (!R) return; R.pts += pts; if (what) R[what]++; },
     end(show) {
       if (!R) return; const r = R, pts = Math.round(r.pts + DX.all - r.all), rec = pts > best.pts, old = best.pts; R = null; if (pts < MIN) return;
@@ -26,9 +29,9 @@ export function createRun({ AU, DX, face }) {
       AU.sfx('bank', pts, rec);
     },
     say(k) {   // CERO, por radio: no para el juego
-      const L = SAYS[k]; if (!L) return; box.innerHTML = `<figure>${face}</figure><div><b>CERO</b><p>${t(L[turn++ % L.length]).replace(/\*([^*]+)\*/g, '<em>$1</em>')}</p></div>`; box.hidden = true; void box.offsetWidth; box.hidden = false; bt = TALK; AU.sfx('jefe', 'cero');
+      const L = SAYS[k]; if (!L) return; load(); txt.innerHTML = t(L[turn++ % L.length]).replace(/\*([^*]+)\*/g, '<em>$1</em>'); box.hidden = true; void box.offsetWidth; box.hidden = false; bt = TALK; AU.sfx('jefe', 'cero');
     },
     step(dt) { if (ct > 0 && (ct -= dt) <= 0) card.hidden = true; if (bt > 0 && (bt -= dt) <= 0) box.hidden = true; },
-    clean() { card.hidden = box.hidden = true; ct = bt = 0; },
+    clean() { card.hidden = box.hidden = true; ct = bt = 0; if (ready) { car.set(null); ready = false; } },
   };
 }

@@ -172,7 +172,7 @@ body.letra:not(.garage) :is(.hud, #act, #zn, #clsban, #padh):not(#wfx, #spd, #mm
 #drift.l2 { color: var(--red); }
 
 /* avisos: cinta pequeña arriba, con el color del aviso en el canto */
-#pop { left: 50%; top: max(12%, 84px); margin: 0; transform: translateX(-50%) skewX(-12deg); padding: 7px 16px 7px 14px; font-size: clamp(12px, 1.5vw, 17px); line-height: 1.1; -webkit-text-stroke: 0; white-space: nowrap; background: var(--ink); color: #fff; border-left: 8px solid var(--c, #fff); box-shadow: 4px 4px 0 var(--c, #fff); opacity: 0; }
+#pop { left: 50%; top: max(12%, 84px); margin: 0; transform: translateX(-50%) skewX(-12deg); padding: 7px 18px; font-size: clamp(12px, 1.5vw, 17px); line-height: 1.1; -webkit-text-stroke: 0; white-space: nowrap; background: var(--ink); color: #fff; box-shadow: 4px 4px 0 var(--c, #fff); opacity: 0; }
 #race:not([hidden]) ~ #act { top: max(50%, 330px); }   /* debajo de la escalera de rivales */
 #race:not([hidden]) ~ #pop { top: var(--l2); }
 
@@ -186,7 +186,7 @@ body.letra:not(.garage) :is(.hud, #act, #zn, #clsban, #padh):not(#wfx, #spd, #mm
 #mmt { font-size: 11px; margin-top: 5px; color: #fff; -webkit-text-stroke: 3px var(--ink); }
 body.touch #mmc, body.touch #mmt { display: none; }
 /* qué suena (src/hud/song.js): sobre el velocímetro, lejos del coche */
-#song { left: max(18px, env(safe-area-inset-left, 0px)); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 142px); display: flex; align-items: center; gap: 9px; padding: 6px 16px 6px 10px; background: var(--ink); color: #fff; -webkit-text-stroke: 0; transform: skewX(-10deg); border-left: 5px solid var(--red); animation: soIn .35s cubic-bezier(.2, 1.1, .4, 1); transition: opacity .35s, translate .35s; }
+#song { left: max(18px, env(safe-area-inset-left, 0px)); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 142px); display: flex; align-items: center; gap: 9px; padding: 6px 16px 6px 14px; background: var(--ink); color: #fff; -webkit-text-stroke: 0; transform: skewX(-10deg); animation: soIn .35s cubic-bezier(.2, 1.1, .4, 1); transition: opacity .35s, translate .35s; }
 #song[hidden] { display: none; } #song.out { opacity: 0; translate: -30px 0; } #song b { font-weight: 400; font-size: 13px; line-height: 1; white-space: nowrap; }
 #song i { display: flex; align-items: flex-end; gap: 2px; height: 14px; } #song s { width: 3px; height: 100%; background: var(--red); transform-origin: bottom; animation: soEq .5s ease-in-out infinite alternate; } #song s:nth-child(2) { animation-duration: .37s; } #song s:nth-child(3) { animation-duration: .61s; }
 @keyframes soIn { from { opacity: 0; translate: -60px 0; } } @keyframes soEq { from { scale: 1 .25; } }
@@ -989,9 +989,12 @@ body:has(#drw:not([hidden])) #pop { top: max(14%, 130px); } html.mob body:has(#d
 #drr[hidden], #drv[hidden], body:is(.garage, .photo, .replay, .dlg) :is(#drr, #drv) { display: none; } #drr :is(h4, p, ul, li) { margin: 0; padding: 0; font-weight: 400; list-style: none; } #drr :is(i, s) { font-style: normal; } #drr b { font-weight: 400; } #drr h4 { font-size: 14px; letter-spacing: .12em; color: #ff8a98; }
 #drr .p { text-align: center; } #drr .p b { display: block; font-size: 46px; margin-bottom: 4px; } #drr ul { display: flex; gap: 24px; } #drr li { text-align: center; } #drr li b { display: block; font-size: 21px; margin-bottom: 5px; } #drr li i { font-size: 11px; color: #c8c8d4; }
 #drr p { padding: 6px 14px; background: #2c2c38; } #drr.rec p { background: #ffe070; color: var(--ink); } #drr.rec .p b { color: #ffe070; } #drr p s { opacity: .6; }
-#drv { left: 50%; bottom: 128px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; max-width: min(560px, 88vw); padding: 11px 30px 11px 26px; background: var(--ink); clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); color: #fff; font: 400 15px/1.25 var(--font); -webkit-text-stroke: 0; animation: rivIn .25s ease-out; }
-#drv figure { flex: none; margin: 0; } #drv svg { display: block; width: 58px; stroke: #000; stroke-width: 2.4; stroke-linejoin: round; fill: #ff1f3d; } #drv :is(.w, .o) { fill: #ffe070; } #drv :is(.p, .c) { fill: #111; } #drv b { font-weight: 400; font-size: 12px; color: #ff8a98; letter-spacing: .1em; } #drv p { margin: 3px 0 0; } #drv em { font-style: normal; color: #ffe070; }
-@media (max-width: 1180px) { #drv { bottom: 212px; } #drr { transform: translateX(-50%) scale(.78); transform-origin: top; } }   /* que no pise el velocímetro */
+#drv { --w: 176px; left: 50%; bottom: 128px; transform: translateX(-50%); display: flex; align-items: stretch; width: max-content; max-width: min(640px, 92vw); min-height: 92px; color: #fff; font: 400 16px/1.3 var(--font); -webkit-text-stroke: 0; filter: drop-shadow(4px 4px 0 rgb(0 0 0 / .5)); animation: rivIn .25s ease-out; }
+#drv > div { background: var(--ink); padding: 15px 34px 15px 30px; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); } #drv figure { position: relative; flex: none; width: var(--w); margin: 0 -8px 0 0; }
+#drv figure::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, rgb(0 0 0 / .18) 1.6px, transparent 2px) 0 0 / 9px 9px, var(--red); clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+#drv :is(img, .c3d) { position: absolute; left: 50%; bottom: 2px; width: calc(var(--w) * 1.12); translate: -50% 0; } #drv img:not([src]), #drv img:has(+ .c3d.on) { display: none; }
+#drv b { font-weight: 400; font-size: 13px; color: #ff8a98; letter-spacing: .1em; } #drv p { margin: 4px 0 0; } #drv em { font-style: normal; color: #ffe070; }
+@media (max-width: 1180px) { #drv { bottom: 206px; } #drr { transform: translateX(-50%) scale(.78); transform-origin: top; } }   /* que no pise el velocímetro */
 html.mob #drr { top: 84px; transform: translateX(-50%) scale(.72); transform-origin: top; } html.mob #drv { bottom: 74px; transform: translateX(-50%) scale(.72); transform-origin: bottom; }
 #drh { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgb(255 20 50 / .75)); }
 @media (prefers-reduced-motion: reduce) { #drw, #drw * { animation: none !important; } }

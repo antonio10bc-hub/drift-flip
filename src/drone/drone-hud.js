@@ -5,7 +5,7 @@ import { icon } from '../hud/icons.js';
 const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
 
 // la cara de un dron de CERO, con el ceño fruncido
-export const FACE = '<svg viewBox="0 0 48 34"><g class="w"><ellipse cx="9" cy="8" rx="8" ry="4"/><ellipse cx="39" cy="8" rx="8" ry="4"/><path d="M9 8L17 15M39 8L31 15" /></g><path class="h" d="M13 13L24 6L35 13L33 25L24 32L15 25Z"/><circle class="o" cx="24" cy="19" r="6.5"/><circle class="p" cx="24" cy="20" r="2.6"/><path class="c" d="M14 11.5L24 17L34 11.5L32.5 9.5L24 13.5L15.5 9.5Z"/></svg>';
+const FACE = '<svg viewBox="0 0 48 34"><g class="w"><ellipse cx="9" cy="8" rx="8" ry="4"/><ellipse cx="39" cy="8" rx="8" ry="4"/><path d="M9 8L17 15M39 8L31 15" /></g><path class="h" d="M13 13L24 6L35 13L33 25L24 32L15 25Z"/><circle class="o" cx="24" cy="19" r="6.5"/><circle class="p" cx="24" cy="20" r="2.6"/><path class="c" d="M14 11.5L24 17L34 11.5L32.5 9.5L24 13.5L15.5 9.5Z"/></svg>';
 
 export function createDroneHud({ pad }) {
   const cl = document.body.classList, tip = document.createElement('div'); tip.id = 'drt'; tip.className = 'hud'; tip.hidden = true; document.body.append(tip);

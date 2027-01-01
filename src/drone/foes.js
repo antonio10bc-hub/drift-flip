@@ -129,11 +129,12 @@ export function createFoes({ scene, camera, grad, HULL, SOLID, GB, groundH, TOP,
     if (s.odd) { hold = s.sw = RAGE.warn + RAGE.sweep; s.sd = Math.random() < .5 ? -1 : 1; s.aim = s.vol = 0; AU.sfx('alerta', 1); sweep(s, 0); return; }
     let k = live().filter(o => o.kind === 'kami').length; for (const o of ships) { if (k >= 2) break; if (o.on || o.boss || o.fall > 0) continue; join(o.i, 'kami'); o.back = 0; o.p.copy(mid(s)); o.p.x += Math.cos(S.yaw) * (k ? 12 : -12); o.p.z -= Math.sin(S.yaw) * (k ? 12 : -12); o.g.position.copy(o.p); o.v.y = 12; o.wt = 1.2 + k * 1.3; ring(o.p, 0xffc400, 10); k++; }
   }
+  const sees = p => { for (let i = 1; i < 24; i++) { const u = i / 24; if (box(p.x + (S.x - p.x) * u, p.y + 2 + (S.y - p.y - 1) * u, p.z + (S.z - p.z) * u)) return false; } return true; };   // desde ahí te ve
   // una azotea delante, a una altura parecida a la tuya, para el francotirador
   function roost(s) {
     const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), L = [];
-    for (const f of [55, 72, 90]) for (const l of [0, 24, -24, 46, -46]) { const x = S.x + fx * f - fz * l, z = S.z + fz * f + fx * l; for (const b of GB.near(x, z, near)) { if (!(b.st || b.scar) || b.hw < 4 || b.hd < 4 || b.h > S.y + 14 || b.h < S.y - 38 || Math.abs(x - b.x) > b.hw || Math.abs(z - b.z) > b.hd) continue; L.push(V(clamp(S.x, b.x - b.hw + 2.6, b.x + b.hw - 2.6), b.h, clamp(S.z, b.z - b.hd + 2.6, b.z + b.hd - 2.6))); } }
-    const ok = L.filter(p => !box(p.x, p.y + 2, p.z, 1.2) && !ships.some(o => o !== s && o.on && o.perch && o.perch.distanceTo(p) < 12)); return ok[Math.random() * ok.length | 0] || null;
+    for (const f of [45, 60, 75, 90, 105, 118]) for (const l of [0, 15, -15, 30, -30, 46, -46]) { const x = S.x + fx * f - fz * l, z = S.z + fz * f + fx * l; for (const b of GB.near(x, z, near)) { if (b.hw < 3.4 || b.hd < 3.4 || b.h < 7 || b.h > S.y + 16 || b.h < S.y - 55 || Math.abs(x - b.x) > b.hw || Math.abs(z - b.z) > b.hd) continue; L.push(V(clamp(S.x, b.x - b.hw + 2.6, b.x + b.hw - 2.6), b.h, clamp(S.z, b.z - b.hd + 2.6, b.z + b.hd - 2.6))); } }
+    const ok = L.filter(p => !box(p.x, p.y + 2, p.z) && sees(p) && !ships.some(o => o !== s && o.on && o.perch && o.perch.distanceTo(p) < 12)); return ok[Math.random() * ok.length | 0] || null;
   }
   function end() {
     if (n === 0 && size) { const pts = 300 * size * (heat ? 1 : 5); LIVE.score += pts; log('olas', pts); pop('¡OLEADA SUPERADA! +' + pts, '#ffe070'); AU.sfx('clean'); for (const m of shots) m.on = m.g.visible = false; heat *= .85; wait = GAP[level()]; size = 0; due = false; hurt(null); }

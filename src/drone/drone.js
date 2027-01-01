@@ -11,14 +11,14 @@ import { dronNow, dronFly } from './drone-list.js';
 import { createMissiles } from './missiles.js';
 import { createFoes } from './foes.js';
 import { createGraze } from './graze.js';
-import { createDroneHud, FACE } from './drone-hud.js';
+import { createDroneHud } from './drone-hud.js';
 import { createRun } from './run.js';
 import { createFlyGuide } from './fly-guide.js';
 
 const ON = 1.5, OFF = .55, REV = 18, R3 = 2.9, HIGH = 1.7, HOVER = 1.5, PUSH = .14, SLIDE = 2.7, ARC = 1.7, WIND = .24, OUT = 5.6, HOLD = .35, HULLS = 3;   // s de montar y de soltar · m/s marcha atrás · m de radio con los rotores puestos · alto del coche con rotores · m sobre el suelo, como poco · s que tarda el tonel en dar su empujón, lo que se frena y m que sube en arco · rad que coge de carrerilla hacia el otro lado y rad/s con los que sale, que el muelle frena pasándose un poco · s con la R pulsada hasta que empieza a cargarse el misil enorme · misiles que aguanta. Lo que cambia de un dron a otro, en drone-list.js
 
-export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, groundH, edges, ROOF, spawn, dustRing, AU, pop, bankCombo, addCombo, showTrick, DX, wreck, megaShock, megaOn, garageEl, isRP, LATE }) {
-  const RUN = createRun({ AU, DX, face: FACE });
+export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, groundH, edges, ROOF, spawn, dustRing, AU, pop, bankCombo, addCombo, showTrick, DX, wreck, megaShock, megaOn, garageEl, isRP, LCARS, front, LATE }) {
+  const RUN = createRun({ AU, DX, LCARS, front, cero: () => LIVE.RIV?.cero });
   const shell = createShell({ tilt, body, wheels: CAR.wheels, grad, HULL }), FOES = createFoes({ scene, camera, grad, HULL, SOLID: shell.SOLID, GB, groundH, TOP, spawn, dustRing, AU, pop, score, hurt, DX, rolling: () => rollT < 1, log: RUN.add, say: RUN.say }), GRAZE = createGraze({ scene, GB, spawn, AU, pay }), MIS = createMissiles({ foes: FOES, tilt, scene, camera, grad, HULL, GB, groundH, spawn, dustRing, AU, wreck, megaShock, megaOn }), HUD = createDroneHud({ pad: i => LATE.PAD.name(i) });
   let on = false, k = 0, hide = false, rise = 0, cd = 0, side = 0, mouse = false, tick = 0, topT = 0, cPts = 0, cT = 0, had = null;
   let roll = 0, rollT = 1, next = 0, ac = 0, sway = 0, lag = 0, arc = 0, tT = 0, tCd = 0, dash = false, tapW = -1e4, rT = 0, tic = 0, revT = 0, hp = HULLS, inv = 0, F = dronFly();   // inv: s que no te pueden volver a dar · tonel en marcha: lado, por dónde va (0..1) y el que espera · aceleración hacia delante, que no cambia de golpe · m/s de lado que lleva del tonel, que la cámara no sigue de golpe · m que se queda atrás la cámara · altura del arco · turbo que queda, lo que falta para el siguiente, si se ha pedido y cuándo se pulsó la W · s con la R pulsada y avisos de carga que han sonado
