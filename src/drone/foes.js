@@ -5,6 +5,7 @@ import { clamp, rnd, TAU } from '../core/math.js';
 import { S, LIVE } from '../game/state.js';
 import { buildDrone } from './builder.js';
 
+const HIGH = [4, -3, 7, 11, 13, -6, 2, 9];   // m sobre ti a los que se pone cada uno
 const HEAT = [0, 100, 600, 1700, 3200, 5200, 8000], GAP = [20, 20, 18, 15, 12, 10, 10], TOPL = HEAT.length - 1, MANY = [0, 2, 3, 5, 6, 8, 4], MAX = 8, COOL = 40, SLOT = [0, 1, -1, .5, -.5, 1.6, -1.6, 0, 0], HP = 2, DODGE = { small: [34, .7, 1.7], big: [64, .4, 3.5], t: .36, v: 40 }, BOSS = { size: 9.5, hp: 40, r: 15, cy: 6, far: 82, slow: 14 }, VMAX = 62, SLOW = 28, DAZE = 3.5, LOST = 75, AIM = .75, SHOT = 50, TURN = 1.5, LIFE = 6, NEAR = 9, HIT = 2.8, SIZE = 1.5, INK = 0x23232f, RED = 0xff1f3d, FIRE = [0xffffff, 0xffe070, 0xff9a2a, 0xff4a20];
 // puntos de destrozos de cada nivel de enfado (6, el gigante), s entre oleadas y cuántos drones pequeños vienen · s que tarda en pasársele si dejas de romper · a qué lado se pone cada uno · impactos que aguanta uno pequeño · esquivar: m a los que ve tu misil, con qué frecuencia y s hasta el siguiente; s que dura y m/s · el gigante: tamaño, vida, m a los que le das, altura de su centro, a cuánto se pone y m/s cuando metes el turbo · m/s, como mucho; m/s y s cuando metes el turbo, que los descoloca: en línea recta te escapas · m a los que los has despistado · s que avisa antes de disparar · su misil: m/s, rad/s que gira y s que dura · m a los que lo devuelve un tonel y a los que te da
 
@@ -34,7 +35,7 @@ export function createFoes({ scene, camera, grad, HULL, SOLID, GB, groundH, TOP,
     while (ships.length <= MAX) {   // el último, el gigante
       const big = ships.length === MAX, M = buildDrone(cero, { X: 1.386, hl: 2.395, h: 1.3 }, SOLID, HULL), g = new THREE.Group(), eye = new THREE.Mesh(new THREE.SphereGeometry(.5, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, depthWrite: false, fog: false }));
       for (const a of M.arms) a.position.copy(a.userData.at); eye.position.set(0, .55, 1.9); eye.visible = false; g.add(M.frame, ...M.arms, eye); g.scale.setScalar(big ? BOSS.size : SIZE); g.visible = false; all.add(g);
-      ships.push({ g, eye, spins: M.arms.flatMap(a => a.userData.spins), p: V(), v: V(), on: false, aim: 0, ph: ships.length * 1.9, i: ships.length, boss: big, hp: 0, flash: 0, vol: 0, vt: 0, dg: 0, dc: 0, dd: 1, fall: 0, spin: 0, cy: big ? BOSS.cy : .8 });
+      ships.push({ g, eye, spins: M.arms.flatMap(a => a.userData.spins), p: V(), v: V(), on: false, aim: 0, ph: ships.length * 1.9, i: ships.length, boss: big, hp: 0, flash: 0, vol: 0, vt: 0, back: 0, back0: 0, dg: 0, dc: 0, dd: 1, fall: 0, spin: 0, cy: big ? BOSS.cy : .8 });
     }
   }
   function boom(p, k = 1) {
@@ -42,9 +43,24 @@ export function createFoes({ scene, camera, grad, HULL, SOLID, GB, groundH, TOP,
     for (let i = 0; i < 8 * k; i++) spawn(i % 2 ? 0xb8b4ac : 0x6a6872, p, V(rnd(-4, 4), rnd(1, 6), rnd(-4, 4)), rnd(1, 2), rnd(1, 2.2) * k, { drag: 1.6, grow: true });
   }
   const level = () => { let l = 0; while (l < TOPL && heat >= HEAT[l + 1]) l++; return l; };
-  function join(i) {   // uno más, que llega de frente desde lejos
-    const s = ships[i], fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), l = SLOT[i] * 24; s.on = s.g.visible = true; s.aim = s.vol = s.flash = 0; s.dg = s.dc = s.fall = s.spin = 0; s.hp = s.boss ? BOSS.hp : HP; n++; if (!s.boss) size++;
-    s.p.set(S.x + fx * 130 - fz * l, Math.min(TOP, S.y + 50), S.z + fz * 130 + fx * l); s.v.set(0, 0, 0); s.g.position.copy(s.p); s.g.rotation.set(0, 0, 0);
+  // por dónde entran: cada uno por un sitio distinto, y solo si no hay un edificio en medio; si no, por el siguiente. Por arriba siempre se puede
+  const DOORS = ['side', 'low', 'back', 'top', 'side', 'back', 'low']; let door = Math.random() * 7 | 0, hand = 1;
+  function enter(s) {
+    const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), g = groundH(S.x, S.z, S.y), m = s.boss ? 12 : 3, k = s.boss ? 1.5 : 1, far = s.boss ? BOSS.far : 42;
+    const at = (f, l, y) => V(S.x + fx * f - fz * l, y, S.z + fz * f + fx * l), alone = a => ships.every(o => o === s || !o.on || o.p.distanceTo(a) > 9); hand = Math.random() < .5 ? -1 : 1; s.back = 0;
+    for (let j = 0; j < DOORS.length; j++) {
+      const d = DOORS[door++ % DOORS.length]; if (d === 'top') break; if ((d === 'back' && s.boss) || (d === 'low' && S.y - g < 22 * k)) continue;
+      for (let h = 0; h < 4; h++) {   // por un lado o por el otro
+        hand = -hand; const w = rnd(8, 34), a = d === 'side' ? at(far + rnd(-8, 14), hand * 95 * k, S.y + rnd(-8, 8)) : d === 'back' ? at(rnd(-62, -46), hand * 16, S.y + 3) : at(far + rnd(8, 30), hand * w, 0), b = d === 'side' ? at(far, hand * 14, S.y) : d === 'back' ? at(20, hand * 16, S.y + 3) : a;
+        a.y = Math.max(d === 'low' ? 0 : a.y, groundH(a.x, a.z, S.y) + 4 * k); let ok = alone(a); for (let u = 0; u < 1.01 && ok; u += .125) ok = !box(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u, m); if (!ok) continue;
+        s.p.copy(a); if (d === 'back') s.back = hand; if (d === 'low') s.v.y = 26; return d;
+      }
+    }
+    s.p.copy(at(130, SLOT[s.i] * 24, Math.min(TOP, S.y + 50))); return 'top';
+  }
+  function join(i) {   // uno más
+    const s = ships[i]; s.on = s.g.visible = true; s.aim = s.vol = s.flash = 0; s.dg = s.dc = s.fall = s.spin = 0; s.hp = s.boss ? BOSS.hp : HP; n++; if (!s.boss) size++;
+    s.v.set(0, 0, 0); s.door = enter(s); s.g.position.copy(s.p); s.g.rotation.set(0, 0, 0);
     ring(s.p, RED, s.boss ? 46 : 12, s.boss ? 1 : .6); for (let k = 0; k < (s.boss ? 50 : 12); k++) spawn(k % 3 ? RED : 0xffffff, s.p, V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(s.boss ? 40 : 14), rnd(.3, .8), rnd(.3, s.boss ? 1.6 : .6), { basic: true, drag: 2 });
   }
   const giant = () => { join(MAX); AU.sfx('alerta', 0); AU.sfx('roar', ships[MAX].p.x, ships[MAX].p.y, ships[MAX].p.z); S.trauma = Math.min(1, S.trauma + .5); pop('¡EL DRON GIGANTE DE CERO!', '#ff4257'); };
@@ -90,8 +106,9 @@ export function createFoes({ scene, camera, grad, HULL, SOLID, GB, groundH, TOP,
   }
   const clear = s => { q.set(S.x, S.y + .8, S.z).sub(s.p); const d = q.length(), k = Math.ceil(d / 4); for (let i = 1; i < k; i++) if (box(s.p.x + q.x * i / k, s.p.y + q.y * i / k, s.p.z + q.z * i / k)) return false; return true; };
   function fly(s, dt) {
-    const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), t = LIVE.simT + s.ph, back = s.i > 2, M = s.boss ? 12 : 2.5, l = SLOT[s.i] * 13 + Math.sin(t * .9) * (s.boss ? 14 : 4), d = (s.boss ? BOSS.far : back ? 54 : 38) + (s.i % 2) * 7 + Math.sin(t * .6) * 5; let y = S.y + (s.boss ? -14 : back ? 11 : 4) + Math.sin(t * 1.4) * 2.5;
-    to.set(S.x + fx * d - fz * l, y, S.z + fz * d + fx * l); if (!s.boss && box(to.x, y, to.z, 3)) to.set(S.x + fx * d, y, S.z + fz * d);   // en una calle estrecha se ponen por el medio
+    const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), t = LIVE.simT + s.ph, back = s.i > 2, M = s.boss ? 12 : 2.5; let l = SLOT[s.i] * 17 + Math.sin(t * .9) * (s.boss ? 14 : 4); const d = (s.boss ? BOSS.far : back ? 54 : 38) + (s.i % 2) * 7 + Math.sin(t * .6) * 5; let y = S.y + (s.boss ? -14 : HIGH[s.i]) + Math.sin(t * 1.4) * 2.5;
+    if (s.back) { const f = (s.p.x - S.x) * fx + (s.p.z - S.z) * fz; l = s.back * 16; y = S.y + 3; if (f > 0 && s.back0 < 0) AU.sfx('whoosh', s.p.x, s.p.y, s.p.z); s.back0 = f; if (f > 18) s.back = 0; }   // viene de atrás: te adelanta por un lado
+    to.set(S.x + fx * d - fz * l, y, S.z + fz * d + fx * l); if (!s.boss && !s.back && box(to.x, y, to.z, 3)) to.set(S.x + fx * d, y, S.z + fz * d);   // en una calle estrecha se ponen por el medio
     const b = box(s.p.x, s.p.y, s.p.z, M) || box(s.p.x + s.v.x * .4, s.p.y, s.p.z + s.v.z * .4, M) || box(to.x, y, to.z, M); if (b) y = b.h + M + 3.5;   // y los edificios los salta por encima
     y = clamp(y, groundH(s.p.x, s.p.z, s.p.y) + (s.boss ? 10 : 4), TOP - 2);
     to.set((to.x - s.p.x) * 1.5 + S.vx, 0, (to.z - s.p.z) * 1.5 + S.vz); const v = Math.hypot(to.x, to.z); const top = daze > 0 ? s.boss ? BOSS.slow : SLOW : VMAX; if (v > top) to.multiplyScalar(top / v); to.y = clamp((y - s.p.y) * 2.5, -26, b ? 48 : 26);
