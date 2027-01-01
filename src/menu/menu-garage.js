@@ -11,7 +11,8 @@ export function garageSection({ box, garage, classes, share, alive, calm, sfx })
     + (del === k ? `<span class="as"><button class="ok" data-delok="${k}">¿BORRAR?</button><button data-delno="1">NO</button></span></div>` : `<button class="cp" data-code="${k}">${copied === k ? '¡ENLACE COPIADO!' : 'COMPARTIR'}</button></div>`);
   function show(cv, my) {   // un fotograma de la vuelta por cada uno de pantalla hasta tenerla entera; luego solo se copian, a 10 por segundo
     const cfg = garage.cfg(), k = JSON.stringify(cfg); if (k !== key) { turn?.stop(); turn = garage.spin(cfg, calm() ? 1 : 60); key = k; }
-    const T = turn, x = cv.getContext('2d'), t0 = performance.now(); let last = -1; cv.width = T.w; cv.height = T.h;
+    const T = turn, x = cv.getContext('2d'), t0 = performance.now(); let last = -1; cv.width = T.w; cv.height = T.h; cv.parentNode.style.setProperty('--g', T.g); cv.parentNode.style.setProperty('--r', T.r);   // la plataforma, bajo sus ruedas y a su medida
+   
     const tick = now => {
       if (my !== job || !cv.isConnected || !alive()) return; T.more(); const f = Math.max(0, Math.floor((now - t0) / 1000 * FPS)) % T.n;
       if (f !== last && T.at[f]) { last = f; x.clearRect(0, 0, T.w, T.h); x.drawImage(T.at[f], 0, 0); } if (T.n > 1 || last < 0) requestAnimationFrame(tick);
