@@ -38,7 +38,7 @@ export function createBarrios(D) {
   function banner(z) {
     const n = t(D.name(z)), r = D.boss(z), el = D.el, all = got.size === D.zones().length; clearTimeout(tm); el.hidden = true; el.className = 'hud win ok';   // el mismo cartel que al acabar una carrera (src/hud/result.js), en el color del barrio
     el.style.setProperty('--c', D.color(z)); el.style.setProperty('--k', D.color(z)); el.style.setProperty('--n', Math.max(6, n.length)); el.style.setProperty('--w', Math.max(5, ...n.split(' ').map(w => w.length)));
-    el.innerHTML = `<b>${n}</b><figure></figure><div><small><i>${r ? emblemSvg(r.id) : icon('map', 'em')}</i><span>BARRIO DESCUBIERTO</span></small>${r ? `<p><u>${r.name}</u><span>ES EL JEFE DEL BARRIO</span></p>` : ''}</div><ul><li>${got.size}/${D.zones().length}</li><li>${all ? 'MAPA COMPLETO' : 'VIAJA AQUÍ DESDE EL MAPA'}</li></ul>`;
+    el.innerHTML = `<b>${n}</b><figure></figure><div><small><i>${r ? emblemSvg(r.id) : icon('map', 'em')}</i><span>BARRIO DESCUBIERTO</span></small>${r ? `<p><u>${r.name}</u><span>ES EL JEFE DEL BARRIO</span></p>` : ''}</div>${all ? '<ul><li>MAPA COMPLETO</li></ul>' : ''}`;
     if (r) D.sign(el.querySelector('figure'), r.id, r.cfg); void el.offsetWidth; el.hidden = false;
     tm = setTimeout(() => { el.classList.add('out'); tm = setTimeout(() => { el.hidden = true; }, 420); }, 5600);
   }
