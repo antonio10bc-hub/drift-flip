@@ -13,11 +13,11 @@ export function createMegaMode({ camera, railShow, cones, PARKED, TRAFFIC, spawn
   const MRAIL = [];   // tramos de barra rotos { r, a, b, t, x, z, parts, asmT }
   function railHeal(k) { railShow(k.r, k.a, k.b, true); const i = k.r.brk.findIndex(e => e.a === k.a && e.b === k.b); if (i >= 0) k.r.brk.splice(i, 1); }
   function railRestoreAll() { while (MRAIL.length) railHeal(MRAIL.pop()); }   // cámara lenta de los golpes gordos (s reales)
-  const DX = { n: 0, t: -9, pts: 0, dmg: 0, best: (() => { try { return +localStorage.getItem('driftflip.danos') || 0; } catch (e) { return 0; } })() };   // combo de destrucción y daños en € de la partida
+  const DX = { n: 0, t: -9, pts: 0, all: 0, dmg: 0, best: (() => { try { return +localStorage.getItem('driftflip.danos') || 0; } catch (e) { return 0; } })() };   // combo de destrucción y daños en € de la partida · all: todo lo roto, en puntos (de ahí sale cuántos drones manda CERO)
   const eur = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' €';
   function dxAdd(value, pts, big) {   // suma al combo DESTRUCCIÓN ×N, a los daños y al turbo
     if (LIVE.simT - DX.t > 2.5) { DX.n = 0; DX.pts = 0; }
-    DX.n++; DX.t = LIVE.simT; DX.pts += pts; DX.dmg += value; if (LATE.mine()) LATE.STATS.add('eur', value);
+    DX.n++; DX.t = LIVE.simT; DX.pts += pts; DX.all += Math.min(pts, 700); DX.dmg += value; if (LATE.mine()) LATE.STATS.add('eur', value);
     S.tbBank = Math.min(TB_HI + .2, (S.tbBank || 0) + (big ? .6 : .25)); if (S.turboCd > 0) S.turboCd = Math.max(0, S.turboCd - (big ? 1 : .3));   // romper recarga el turbo
   }
   function dxStep() {   // se cobra al pasar 2,5 s sin romper nada

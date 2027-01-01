@@ -467,7 +467,7 @@ const RESULT = createResult({ CARTEL });   // el cartel de fin de carrera
 const TOUR = createTour({ AU, mapEl, garageEl, front: snapFront, INTRO, GCALL, RESULT, rookie, LCARS, LATE });   // CHISPA te enseña el juego al ganarle
 const HITO = createMilestone({ pts: () => STATS.get('pts'), rank: () => RANK.load(), up: () => RESULT.on, sfx: () => AU.sfx('letraFull'), track: (puntos, puesto) => METER.track('points_milestone', { puntos, puesto }),   // 100.000, 1 millón…: el cartel grande con tu coche y tu puesto
   show: o => RESULT.show({ ...o, cfg: CAR.cfg }) });
-LIVE.DRONE = createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, groundH, edges, ROOF, spawn, dustRing, AU, pop, bankCombo, addCombo, showTrick, wreck, megaShock, megaOn, garageEl, isRP, LATE });   // el modo dron (X), al vencer a CERO
+LIVE.DRONE = createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, groundH, edges, ROOF, spawn, dustRing, AU, pop, bankCombo, addCombo, showTrick, DX, wreck, megaShock, megaOn, garageEl, isRP, LATE });   // el modo dron (X), al vencer a CERO
 const GIFT = createCeroGift({ METER, color: '#ff4257', busy: { up: () => RESULT.on, any: () => !!TOUR.phase || BARRIOS.on || HITO.on || LIVE.EX.word.on || isRP() || SEL.on } });   // CERO te da sus regalos
 // conducir: simulación a paso fijo, con el dibujo interpolado entre los dos últimos pasos
 function drive(dt) {
