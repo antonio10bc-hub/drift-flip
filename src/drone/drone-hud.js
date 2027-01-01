@@ -20,7 +20,7 @@ export function createDroneHud({ pad }) {
     },
     tip() {   // la chuleta; en el primer vuelo, después de las teclas holográficas (fly-guide.js)
       t = 9; tip.hidden = cl.contains('touch'); if (tip.hidden) return;
-      const P = cl.contains('pad') ? [[pad(0), 'SUBIR'], [pad(5), 'BAJAR'], [`${pad(2)} ${pad(1)}`, 'TONEL'], [pad(4), 'MISILES'], [pad(11), 'SOLTAR EL DRON']] : [['ESPACIO', 'SUBIR'], ['MAYÚS', 'BAJAR'], ['Q E', 'TONEL'], ['R', 'MISILES'], ['X', 'SOLTAR EL DRON']];
+      const P = cl.contains('pad') ? [[pad(0), 'SUBIR'], [pad(5), 'BAJAR'], [`${pad(2)} ${pad(1)}`, 'TONEL'], [pad(4), 'MISIL · MANTENER: ENORME'], [pad(11), 'SOLTAR EL DRON']] : [['ESPACIO', 'SUBIR'], ['MAYÚS', 'BAJAR'], ['Q E', 'TONEL'], ['R', 'MISIL · MANTENER: ENORME'], ['X', 'SOLTAR EL DRON']];
       tip.innerHTML = P.map(([k, s]) => `<span><b>${k}</b> <i>${s}</i></span>`).join('');
     },
     step(dt) { if (t > 0 && (t -= dt) <= 0) tip.hidden = true; }, mob: MOB,

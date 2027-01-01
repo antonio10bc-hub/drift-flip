@@ -24,7 +24,7 @@ export function createPose({ camera, sky, car, shadow, camPos, camLook }) {
     curP.x = S.x; curP.y = S.y + S.manK * .42; curP.z = S.z; curP.yaw = S.yaw;
     curP.cx = camPos.x; curP.cy = camPos.y; curP.cz = camPos.z;
     curP.lx = camLook.x; curP.ly = camLook.y; curP.lz = camLook.z;
-    curP.rollZ = S.trick && S.trick.T.roll && !S.trick.done ? -S.trick.T.roll * Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) * .08 : LIVE.DRONE?.bank || 0;
+    curP.rollZ = S.trick && S.trick.T.roll && !S.trick.done ? -S.trick.T.roll * Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) * .08 : 0;
   }
   function interpPose(a) {
     if (!prevP.ok) return;

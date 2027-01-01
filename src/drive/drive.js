@@ -83,7 +83,7 @@ export function createDrive({
     const tT = S.turboT || 0, lvl = !S.drifting ? 0 : tT > TB_HI ? 2 : tT > TB_LO ? 1 : 0;
     return { fx, fz, vf, vl, spd, slip, lvl, getGradH };
   }
-  const FLY = { k: 95, c: 11 };   // volando, todas igual: con peso, se pasa un poco y vuelve
+  const FLY = { k: 80, c: 8.5 };   // volando, todas igual: con peso, se pasa un poco y vuelve
   // suspensión, inclinación con la superficie y squash
   function springStep(dt, thr, { fx, fz, vf, vl, spd, getGradH }) {
     const aF = (vf - S.prevVf) / Math.max(dt, 1e-3); S.prevVf = vf;

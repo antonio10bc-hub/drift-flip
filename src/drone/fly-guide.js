@@ -2,6 +2,7 @@
 // Sale hasta completarla una vez ('driftflip.vuelo': 'hecho'); si se suelta el dron a medias, empieza otra vez en el vuelo siguiente.
 import * as THREE from 'three';
 import { createHoloKeys } from '../render/holo-keys.js';
+import { S } from '../game/state.js';
 import { MOB } from '../input/mobile.js';
 
 const KEY = 'driftflip.vuelo', STEPS = ['un', 'qem'], SIZE = 1.35;
@@ -31,7 +32,7 @@ export function createFlyGuide({ scene, camera, pad, sfx, burst, end }) {
     stop() { i = -1; H?.hide(); },
     use(id, on) { if (i < 0) return; const k = H.keys.find(e => e.id === id); k.dn = on; if (on) H.hit(k); },   // en cada paso de vuelo: qué se está usando
     step(dt) {
-      if (i < 0) return; if (wait > 0) { if ((wait -= dt) <= 0) { if (i < STEPS.length) { H.show(STEPS[i]); sfx('holoZap'); } else { i = -1; end(); } } return; }
+      if (i < 0) return; if (wait > 0) { if ((wait -= dt) <= 0) { if (i < STEPS.length) { H.show(STEPS[i]); sfx('holoZap', S.x, S.y, S.z); } else { i = -1; end(); } } return; }
       if (!H.done(STEPS[i])) return;
       H.hide(); wait = 1.1; if (++i === STEPS.length) { try { localStorage.setItem(KEY, 'hecho'); } catch {} }
     },

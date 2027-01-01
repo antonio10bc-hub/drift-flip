@@ -7,8 +7,9 @@ import { S, LIVE } from '../game/state.js';
 export function createFollowCam({ camera, post, sky, railAt, groundH, CAR, camPos, camLook, camYaw, LATE }) {
   // cámara que persigue al coche: detrás de hacia donde va, abierta en las curvas de las barras y sin nada que lo tape
   function followCam(dt, apexRide, { fx, fz, vf, spd }) {
-    const velYaw = spd > 3 ? Math.atan2(S.vx, S.vz) : S.yaw;
+    const D = LIVE.DRONE, sw = D?.on ? D.sway : 0, velYaw = spd > 3 ? Math.atan2(S.vx + fz * sw, S.vz - fx * sw) : S.yaw;
     let dyaw = angDiff(velYaw, S.yaw); if (vf < -1 || S.grind) dyaw = 0;
+    if (D?.on) dyaw *= clamp(vf / 14, 0, 1);   // volando, ni el tonel ni ir de lado casi parado giran la cámara
     if (!S.vflip) camYaw.v += angDiff(S.yaw + dyaw * .55 + (S.grind && S.grind.slide ? -S.grind.side * Math.PI / 2 : 0), camYaw.v) * Math.min(1, dt * 5);
     // altura de referencia: la del último apoyo (suelo, barra, pared). En el aire no sube del todo para que el salto se note, pero nunca se queda más de 6 m por debajo
     const sup = S.grounded || S.grind || S.wall || apexRide, refT = sup ? S.y : clamp(S.camRef, S.y - 6, S.y);
@@ -42,12 +43,12 @@ export function createFollowCam({ camera, post, sky, railAt, groundH, CAR, camPo
     S.camLast = V(S.x, S.y, S.z);
     camPos.lerp(camAt(S.camOcc), Math.min(1, dt * 7)); camPos.y = Math.max(camPos.y, groundH(camPos.x, camPos.z, camPos.y) + 1.2);
     LATE.pullIn(look, camPos);
-    camLook.lerp(V(S.x + fx * 3, S.y + 1.1, S.z + fz * 3), Math.min(1, dt * 10));
+    camLook.lerp(V(S.x + fx * 3, S.y + 1.1, S.z + fz * 3), Math.min(1, dt * (10 - 3 * dk)));   // volando, a la par que la cámara: así un empujón de lado la traslada, no la gira
     if (apexRide && LATE.LOC.apexRide()) LATE.apexCam(LATE.LOC.apexRide(), dt, por);
     if (S.leap) LATE.LEAP.cam(camPos, camLook, dt);   // salto de fe: cámara de cine mientras te lleva
     const tr = S.trauma * S.trauma * SET.shake / 100;
     camera.position.copy(camPos).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(tr * .6));
-    camera.lookAt(camLook); camera.rotateZ(rnd(-1, 1) * tr * .05 + (S.trick && S.trick.T.roll && !S.trick.done ? -S.trick.T.roll * Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) * .08 : LIVE.DRONE?.bank || 0));
+    camera.lookAt(camLook); camera.rotateZ(rnd(-1, 1) * tr * .05 + (S.trick && S.trick.T.roll && !S.trick.done ? -S.trick.T.roll * Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) * .08 : 0));
     const fov = clamp(60 + 20 * por + SET.fov + SET.fish * .35 + Math.min(spd, 60) * .26 + clamp(spd - 60, 0, 60) * .1 + (S.boost > 0 ? (S.boostL === 2 ? 15 : S.boostL === 1 ? 11 : 7) : 0), 45, 92 + 20 * por + SET.fov + SET.fish * .35); camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
     post.uniforms.uVig.value = .28 + (S.boost > 0 ? (S.boostL ? .4 : .25) : 0) + clamp((spd - 30) / 40, 0, .15);
     sky.position.copy(camera.position);
