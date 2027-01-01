@@ -334,7 +334,7 @@ export function createRivals(D) {
     }
     if (!cs.length) cs.push([1e9, 0]); cs.sort((p, q) => p[0] - q[0]);
     const stand = b => { Object.assign(r, { park: null, s: T.s[b], v: 0, off: 0, offV: 0, wait: 1, cd: 0, prev: null, tr: null, show: false, pitch: 0, roll: 0, mode: 'ronda' }); place(r); r.yaw = r.h; };
-    if (hunt?.r === r) giveUp(); zone = z; const [c0, b0] = cs[0]; stand(b0);
+    if (hunt?.r === r) giveUp(); zone = z; safe = null; const [c0, b0] = cs[0]; stand(b0);   // safe: vienes a retarle, así que el choque vale desde ya
     const near = Math.hypot(r.x - e.x, r.z_ - e.z) < 60; if (c0 < 75 && near) return e;   // si no cabe delante del pórtico, o queda tan lejos que no se le ve: el primer sitio del recorrido que valga, tú a 24 m de él, en terreno despejado (y con sitio detrás para la cámara), mirándole y sin pegarte al límite de la ciudad (272)
     const open = (x, z1) => { for (let k = 0; k <= 1.45; k += .05) { const X = r.x + (x - r.x) * k, Z = r.z_ + (z1 - r.z_) * k; if (Math.abs(D.groundH(X, Z, r.y + 40) - r.y) > .4 || k <= 1 && D.inside(X, Z) !== z) return false; } return true; };
     const bars = []; if (!near) for (const q of D.rails) for (let k = 0; k <= q.len; k += 2) { const p = D.railAt(q, k); if (Math.hypot(p.x - e.x, p.z - e.z) < 160) bars.push(p); }
