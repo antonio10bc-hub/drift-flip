@@ -7,7 +7,7 @@ import { S, LIVE } from '../game/state.js';
 const SPEED = 105, RANGE = 260, MAX = 10, BLAST = 8, BIG = { speed: 78, blast: 24, hold: 3.8, fly: 5.6, at: [0, -1.3, .5] }, FIRE = [0xffffff, 0xffe070, 0xff9a2a, 0xff4a20], SMOKE = [0xe8e6e0, 0xb8b4ac, 0x6a6872];
 
 // BIG: el enorme, que se carga manteniendo la R · m/s · m que alcanza · tamaño bajo el dron y volando · dónde cuelga
-export function createMissiles({ tilt, scene, camera, grad, HULL, GB, groundH, spawn, dustRing, AU, wreck, megaShock, megaOn }) {
+export function createMissiles({ foes, tilt, scene, camera, grad, HULL, GB, groundH, spawn, dustRing, AU, wreck, megaShock, megaOn }) {
   const red = new THREE.MeshToonMaterial({ color: 0xff1f3d, gradientMap: grad }), pale = new THREE.MeshToonMaterial({ color: 0xf4f4ec, gradientMap: grad });
   const mk = (g, m, z = 0) => { const o = new THREE.Mesh(g, m); o.position.z = z; return o; };
   const tube = new THREE.BoxGeometry(.26, .26, 1.1), nose = new THREE.ConeGeometry(.2, .42, 4).rotateY(Math.PI / 4).rotateX(Math.PI / 2), fin = new THREE.BoxGeometry(.8, .07, .26), ink = new THREE.BoxGeometry(.38, .38, 1.24);
@@ -22,13 +22,14 @@ export function createMissiles({ tilt, scene, camera, grad, HULL, GB, groundH, s
     add(new THREE.RingGeometry(.78 - k, 1 + k, 28)); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) add(new THREE.PlaneGeometry(x ? .5 + k * 2 : .18 + k * 2, x ? .18 + k * 2 : .5 + k * 2), x * 1.05, y * 1.05); add(new THREE.CircleGeometry(.14 + k, 10));
   }
   const arc = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.85, 40, 1, Math.PI / 2, -TAU), new THREE.MeshBasicMaterial({ color: 0x35d8ff, transparent: true, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide })); arc.renderOrder = 23; arc.visible = false; aim.add(arc);   // lo cargado que va el enorme
-  const near = [], dir = V(), at = V(), q = V(); let locked = false;
+  const near = [], dir = V(), at = V(), q = V(); let locked = false, foe = null;
   const inBox = (x, y, z) => { for (const b of GB.near(x, z, near)) if (y < b.h && y > (b.y0 || 0) - .1 && Math.abs(x - b.x) <= b.hw && Math.abs(z - b.z) <= b.hd) return b; return null; };
   const under = (x, y, z) => y <= Math.max(0, groundH(x, z, y + .5));
   // hacia dónde se dispara: de frente y algo hacia abajo; cuanto más alto vuelas, más abajo apunta, para que siempre haya algo en la mira
   function look(from, yaw) {
     const alt = S.y - groundH(S.x, S.z, S.y), p = -.1 - clamp((alt - 6) / 130, 0, 1) * .42 + clamp(S.vy * .006, -.1, .1);
     dir.set(Math.sin(yaw) * Math.cos(p), Math.sin(p), Math.cos(yaw) * Math.cos(p)); locked = false; at.copy(from).addScaledVector(dir, RANGE);
+    foe = foes.target(from, yaw); if (foe) { at.copy(foe.p); at.y += .8; locked = true; return; }   // un dron de CERO delante: la mira se le pega
     for (let d = 5; d < RANGE; d += d < 60 ? 2 : 3.5) { q.copy(from).addScaledVector(dir, d); const b = inBox(q.x, q.y, q.z); if (b || under(q.x, q.y, q.z)) { locked = !!b; at.copy(q); break; } }
   }
   function boom(p, b) {
@@ -65,13 +66,13 @@ export function createMissiles({ tilt, scene, camera, grad, HULL, GB, groundH, s
   return {
     get aim() { return at; }, get n() { return pool.filter(m => m.on).length; }, get busy() { return BM.on || hits.length > 0; },
     fire(from) {   // from: la boca del lanzador · false: no queda ninguno libre
-      const m = pool.find(o => !o.on && !o.big); if (!m) return false; launch(m, from, at, SPEED); AU.sfx('misil', from.x, from.y, from.z);
+      const m = pool.find(o => !o.on && !o.big); if (!m) return false; launch(m, from, at, SPEED); m.foe = foe; AU.sfx('misil', from.x, from.y, from.z);
       for (let i = 0; i < 7; i++) spawn(i % 2 ? 0xffe070 : 0xffffff, from, V(S.vx - m.v.x * .1 + rnd(-3, 3), S.vy + rnd(-2, 2), S.vz - m.v.z * .1 + rnd(-3, 3)), .22, rnd(.25, .5), { basic: true });
       return true;
     },
     charge(k) { load = k; full = k >= 1; },   // 0: nada · 1: listo
     fireBig() {
-      const p = held.getWorldPosition(V()); load = 0; full = false; launch(BM, p, at, BIG.speed); BM.g.scale.setScalar(BIG.hold); AU.sfx('misilG', p.x, p.y, p.z);
+      const p = held.getWorldPosition(V()); load = 0; full = false; launch(BM, p, at, BIG.speed); BM.foe = foe; BM.g.scale.setScalar(BIG.hold); AU.sfx('misilG', p.x, p.y, p.z);
       for (let i = 0; i < 26; i++) spawn(i % 3 ? FIRE[i % 4] : SMOKE[0], p, V(S.vx - BM.v.x * .25 + rnd(-8, 8), S.vy + rnd(-5, 5), S.vz - BM.v.z * .25 + rnd(-8, 8)), rnd(.3, .7), rnd(.6, 1.5), { basic: true, drag: 2 });
       return true;
     },
@@ -86,8 +87,9 @@ export function createMissiles({ tilt, scene, camera, grad, HULL, GB, groundH, s
       if (flT > 0) { flT -= dt; flash.visible = flT > 0; flash.scale.setScalar(flK * (3.5 + (1 - Math.min(1, flT / .22)) * 5)); flash.material.opacity = clamp(flT / .22, 0, 1) * .8; }
       for (const m of pool) {
         if (!m.on) continue; const p = m.g.position, l = m.v.length() * dt, n = Math.ceil(l / 1.2); m.d += l; m.g.rotateZ(dt * (m.big ? 4 : 9)); if (m.big) m.g.scale.setScalar(Math.min(BIG.fly, m.g.scale.x + dt * 9)); let hit = m.d > RANGE * 1.3, b = null;
-        for (let i = 0; i < n && !hit; i++) { p.addScaledVector(m.v, dt / n); b = inBox(p.x, p.y, p.z); hit = !!b || under(p.x, p.y, p.z); }
-        if (hit) { m.on = false; m.g.visible = false; dir2.copy(m.v).normalize(); if (Math.hypot(dir2.x, dir2.z) < .2) dir2.x = .2; (m.big ? bigBoom : boom)(p, b); continue; }
+        if (m.foe?.on) { dir2.copy(m.foe.p).sub(p); dir2.y += .8; const v = m.v.length(); if (dir2.dot(m.v) > 0) { m.v.lerp(dir2.setLength(v), Math.min(1, dt * 9)).setLength(v); m.g.lookAt(dir2.copy(p).add(m.v)); } }
+        for (let i = 0; i < n && !hit; i++) { p.addScaledVector(m.v, dt / n); b = inBox(p.x, p.y, p.z); hit = !!b || under(p.x, p.y, p.z) || (m.big ? foes.ships.some(s => s.p.distanceTo(p) < 7) : foes.hit(p, 3.6)); }
+        if (hit) { m.on = false; m.g.visible = false; dir2.copy(m.v).normalize(); if (Math.hypot(dir2.x, dir2.z) < .2) dir2.x = .2; if (m.big) foes.blast(p, BIG.blast); (m.big ? bigBoom : boom)(p, b); continue; }
         if (m.big) { for (let i = 0; i < 3; i++) spawn(FIRE[i + 1], p, V(rnd(-3, 3) - m.v.x * .15, rnd(-3, 3), rnd(-3, 3) - m.v.z * .15), rnd(.2, .4), rnd(1, 1.9), { basic: true }); spawn(SMOKE[m.d % 2 | 0], p, V(rnd(-1.5, 1.5), rnd(0, 2), rnd(-1.5, 1.5)), rnd(1.1, 1.9), 1.3, { drag: 1, grow: true }); continue; }
         spawn(0xffb040, p, V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)), .12, .34, { basic: true }); spawn(SMOKE[0], p, V(rnd(-.5, .5), rnd(0, .8), rnd(-.5, .5)), rnd(.5, .9), .3, { drag: 1, grow: true });
       }

@@ -42,6 +42,7 @@ export function createMinimapView({ RND, gl, scene, LOOKS, setLook, boxes, rails
       LIVE.RIV.drawEmblem(x, m.id, a, b, m.hot || m.edge ? 11 : 8, m.zone === 'cero' ? '#fff' : m.won && !m.hot ? '#ff1f3d' : ZCOL[m.zone]);
     }
     const RT = LIVE.RETO && !LIVE.RETO.on && LIVE.RETO.mark(); if (RT) { const [a, b] = P(RT.x, RT.z); if (inV(a, b)) drawGhost(x, a, b, 20, RT.n, RT.done); }   // la salida del reto del día
+    for (const f of LIVE.DRONE?.FOES.ships || []) { const [a, b] = P(f.p.x, f.p.z); x.beginPath(); x.arc(clamp(a, 9, MMS - 9), clamp(b, 9, MMS - 9), 6, 0, TAU); x.fillStyle = RED; x.fill(); x.strokeStyle = INK; x.lineWidth = 2.5; x.stroke(); }   // drones de CERO
     drawIcon(x, 'player', o, o, 24);
     const z = cur ? cur.zone : areaOf(S.x, S.z);
     const txt = t(AIR.X.hud() || (RN ? ZNAME[RN.zone] + ' ' + (RN.k + 1) + '/' + LIVE.ZFIRST[RN.zone].n + ' · ' + fmtT(LIVE.simT - RN.t0) : ZNAME[z] + (ZREC[z] != null ? ' · RÉCORD ' + fmtT(ZREC[z]) : '')));

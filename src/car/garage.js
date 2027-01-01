@@ -9,7 +9,7 @@ import { TABS, ORDER, DEFAULT, CLASES, CLS_KEYS, FACTORY, okIn, nameOf, norm, lo
 import { BOSS, FREE, HOLO_N } from './holo-list.js';
 import { HOLO } from './holo-signs.js';
 import { SIGN } from '../rivals/rival-signs.js';
-import { DRON, DRON_IDS, dronNow, setDron } from '../drone/drone-list.js';
+import { DRON, DRON_IDS, dronNow, dronBars, setDron } from '../drone/drone-list.js';
 import { TRY_TOTAL, markTried, triedN, carCode, codeCar } from './car-code.js';
 
 // ---------- taller: pestañas por categoría, ◀ ▶ por pieza, muestras de color (tecla G lo abre/cierra) ----------
@@ -57,7 +57,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const css = c => hex((SIGN[c] || HOLO[c] || { c: 0xffffff }).c);
   const extraBox = () => `<button class="xb" data-xt="${xt}">${icon('dron')}<strong>EXTRAS</strong><small>HOLOGRAMAS · DRONES</small>${icon('arrow-right')}</button>`;
   const extraTabs = k => `<div class="xt"><button data-xt="" aria-label="VOLVER">${icon('arrow-left')}</button>${[['holo', 'HOLOGRAMAS'], ['dron', 'DRONES']].map(([x, t]) => `<button data-xt="${x}" class="${x === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-  const dronGrid = () => `<div class="hg dg">${LIVE.DRONE?.on ? '<button data-dr="no" class="w">SOLTAR EL DRON</button>' : ''}${DRON_IDS.map(d => `<button data-dr="${d}" class="${d === dronNow() ? 'on' : ''}" style="--h:${hex(DRON[d].c)}"><i></i><span>${DRON[d].name}</span></button>`).join('')}</div>`;
+  const dronGrid = () => `<div class="hg dg">${LIVE.DRONE?.on ? '<button data-dr="no" class="w">SOLTAR EL DRON</button>' : ''}${DRON_IDS.map(d => `<button data-dr="${d}" class="${d === dronNow() ? 'on' : ''}" style="--h:${hex(DRON[d].c)}"><i></i><span>${DRON[d].name}</span></button>`).join('')}</div><div class="db" style="--h:${hex(DRON[dronNow()].c)}">${dronBars().map(([n, v]) => `<span>${n}</span><u>${[1, 2, 3, 4, 5].map(i => `<s class="${i <= v ? 'on' : ''}"></s>`).join('')}</u>`).join('')}</div>`;
   const extraGrid = k => k === 'dron' ? dronGrid() : holoGrid();
   const putDron = d => { sfx(setDron(d) ? 'part' : 'click'); };
   const holoGrid = () => { const pr = progress(), chip = (h, boss) => { const l = lockOf('holo', h, pr);

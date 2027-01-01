@@ -7,31 +7,40 @@ import { clamp, rnd, smooth, TAU } from '../core/math.js';
 import { S, K, pressed, RACE, GR, LIVE } from '../game/state.js';
 import { JOY } from '../input/mobile.js';
 import { createShell } from './shell.js';
-import { dronNow } from './drone-list.js';
+import { dronNow, dronFly } from './drone-list.js';
 import { createMissiles } from './missiles.js';
+import { createFoes } from './foes.js';
+import { createGraze } from './graze.js';
 import { createDroneHud } from './drone-hud.js';
 import { createFlyGuide } from './fly-guide.js';
 
-const ON = 1.5, OFF = .55, GO = 40, REV = 18, LIFT = 20, HIGH = 1.7, CD = .28, HOVER = 1.5, ROLL = .66, DODGE = 30, PUSH = .14, SLIDE = 2.7, ARC = 1.7, WIND = .24, OUT = 5.6, HOLD = .35, LOAD = 1.5, FAST = 80, TURBO = 1.2, WAIT = 4.5;   // s de montar y de soltar · m/s · alto del coche con rotores · s entre misiles · m sobre el suelo, como poco · s que dura un tonel, m/s que aparta, s que tarda en darlos, lo que se frenan y m que sube en arco · rad que coge de carrerilla hacia el otro lado y rad/s con los que sale, que el muelle frena pasándose un poco · s con la R pulsada hasta que empieza a cargarse el misil enorme y hasta que está listo · m/s del turbo, s que dura y s hasta el siguiente
+const ON = 1.5, OFF = .55, REV = 18, R3 = 2.9, HIGH = 1.7, HOVER = 1.5, PUSH = .14, SLIDE = 2.7, ARC = 1.7, WIND = .24, OUT = 5.6, HOLD = .35, HULLS = 3;   // s de montar y de soltar · m/s marcha atrás · m de radio con los rotores puestos · alto del coche con rotores · m sobre el suelo, como poco · s que tarda el tonel en dar su empujón, lo que se frena y m que sube en arco · rad que coge de carrerilla hacia el otro lado y rad/s con los que sale, que el muelle frena pasándose un poco · s con la R pulsada hasta que empieza a cargarse el misil enorme · misiles que aguanta. Lo que cambia de un dron a otro, en drone-list.js
 
-export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, groundH, edges, ROOF, spawn, dustRing, AU, pop, bankCombo, wreck, megaShock, megaOn, garageEl, isRP, LATE }) {
-  const shell = createShell({ tilt, body, wheels: CAR.wheels, grad, HULL }), MIS = createMissiles({ tilt, scene, camera, grad, HULL, GB, groundH, spawn, dustRing, AU, wreck, megaShock, megaOn }), HUD = createDroneHud({ pad: i => LATE.PAD.name(i) });
+export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, groundH, edges, ROOF, spawn, dustRing, AU, pop, bankCombo, addCombo, showTrick, wreck, megaShock, megaOn, garageEl, isRP, LATE }) {
+  const shell = createShell({ tilt, body, wheels: CAR.wheels, grad, HULL }), FOES = createFoes({ scene, grad, HULL, SOLID: shell.SOLID, GB, groundH, TOP, spawn, dustRing, AU, pop, score, hurt, rolling: () => rollT < 1 }), GRAZE = createGraze({ GB, spawn, AU, pay }), MIS = createMissiles({ foes: FOES, tilt, scene, camera, grad, HULL, GB, groundH, spawn, dustRing, AU, wreck, megaShock, megaOn }), HUD = createDroneHud({ pad: i => LATE.PAD.name(i) });
   let on = false, k = 0, hide = false, rise = 0, cd = 0, side = 0, mouse = false, tick = 0, topT = 0, cPts = 0, cT = 0, had = null;
-  let roll = 0, rollT = 1, next = 0, ac = 0, sway = 0, lag = 0, arc = 0, tT = 0, tCd = 0, dash = false, tapW = -1e4, rT = 0, tic = 0, revT = 0;   // tonel en marcha: lado, por dónde va (0..1) y el que espera · aceleración hacia delante, que no cambia de golpe · m/s de lado que lleva del tonel, que la cámara no sigue de golpe · m que se queda atrás la cámara · altura del arco · turbo que queda, lo que falta para el siguiente, si se ha pedido y cuándo se pulsó la W · s con la R pulsada y avisos de carga que han sonado
+  let roll = 0, rollT = 1, next = 0, ac = 0, sway = 0, lag = 0, arc = 0, tT = 0, tCd = 0, dash = false, tapW = -1e4, rT = 0, tic = 0, revT = 0, hp = HULLS, F = dronFly();   // tonel en marcha: lado, por dónde va (0..1) y el que espera · aceleración hacia delante, que no cambia de golpe · m/s de lado que lleva del tonel, que la cámara no sigue de golpe · m que se queda atrás la cámara · altura del arco · turbo que queda, lo que falta para el siguiente, si se ha pedido y cuándo se pulsó la W · s con la R pulsada y avisos de carga que han sonado
   const GUIDE = createFlyGuide({ scene, camera, sfx: (...a) => AU.sfx(...a), burst: (x, y, z, c, n) => { for (let i = 0; i < n; i++) spawn(c, V(x, y, z), V(rnd(-5, 5) + S.vx, rnd(-2, 5) + S.vy, rnd(-5, 5) + S.vz), rnd(.25, .5), rnd(.1, .2), { basic: true }); }, end: () => HUD.tip(),
     pad: () => ({ u: LATE.PAD.name(0), n: LATE.PAD.name(5), q: LATE.PAD.name(2), e: LATE.PAD.name(1), m: LATE.PAD.name(4), w: `${LATE.PAD.name(7)} ${LATE.PAD.name(7)}` }) });
+  function score(name, pts) { showTrick(name, addCombo(name, pts)); refill(1.5); }
+  function refill(s) { if (tCd > 0) tCd = Math.max(.001, tCd - s); }
+  function pay(q, r) { score(r ? 'RASANTE CON TONEL' : 'RASANTE', Math.round((60 + 140 * q) * (r ? 2 : 1))); if (r) refill(1); S.trauma = Math.min(1, S.trauma + .12); }
+  function hurt(v) {   // un misil de CERO: empujón y una raya menos; a la tercera, el dron se rompe y el coche cae. null: se han ido, como nuevo
+    if (!v) { hp = HULLS; return; } hp--; S.trauma = 1; S.vx += v.x * .25; S.vz += v.z * .25; S.pitchV -= 3; S.leanV += rnd(-4, 4); AU.sfx('crash', 1);
+    if (hp <= 0) { burst(V(S.x, S.y + .8, S.z), 40, 14); toggle(false); pop('¡TE HAN DERRIBADO!', '#ff4257'); }
+  }
   const near = [], at = V(), own = () => !!LIVE.RIV?.ceroDone;
   const free = () => own() && LIVE.running && !RACE.on && !LATE.MODES.over && !LIVE.INI && !LIVE.RIV.busy && !LIVE.RETO?.on && !LATE.TOUR.phase && !isRP() && garageEl.hidden && !GR.on && !S.leap;
   function burst(p, n, s) { for (let i = 0; i < n; i++) spawn(i % 2 ? 0xffe070 : 0xffffff, p, V(rnd(-s, s) + S.vx * .6, rnd(0, s), rnd(-s, s) + S.vz * .6), rnd(.2, .45), rnd(.1, .22), { basic: true, g: 18 }); }
   function toggle(v = !on) {
     if (v === on) return; if (v && !free()) { if (own()) { AU.sfx('ui', 'no'); pop('AQUÍ NO PUEDES VOLAR', '#fff'); } return; }
-    on = v; ac = sway = lag = arc = rT = tT = tCd = 0; dash = false; S.boost = S.boostL = 0; HUD.set(on); mouse = false; if (on) { GUIDE.start(); if (!GUIDE.on) HUD.tip(); } else GUIDE.stop();
+    on = v; F = dronFly(); hp = HULLS; GRAZE.clear(); if (on) FOES.wait(12); else FOES.stop(); ac = sway = lag = arc = rT = tT = tCd = 0; dash = false; S.boost = S.boostL = 0; HUD.set(on); mouse = false; if (on) { GUIDE.start(); if (!GUIDE.on) HUD.tip(); } else GUIDE.stop();
     if (on) { shell.make(); rise = S.grounded ? 3.5 : 0; if (S.combo) bankCombo(); AU.sfx('dronOn'); }
     else { S.grounded = false; S.airT = 0; S.apex = S.y; S.chute = null; S.chuteCut = false; S.camRef = S.y; MIS.show(false); AU.sfx('dronOff'); burst(V(S.x, S.y + .8, S.z), 16, 7); }
   }
   // edificios: el dron es un cilindro que resbala por las paredes. Devuelve con cuánta fuerza ha dado
   function solid(dt) {
-    let imp = 0; const R = .9 + 2 * k;
+    let imp = 0; const R = .9 + (R3 - .9) * k;
     for (const b of GB.near(S.x, S.z, near)) {
       const y0 = b.y0 || 0; if (b.h < S.y + .7 || y0 > S.y + HIGH) continue;
       const cx = clamp(S.x, b.x - b.hw, b.x + b.hw), cz = clamp(S.z, b.z - b.hd, b.z + b.hd); let dx = S.x - cx, dz = S.z - cz, d = Math.hypot(dx, dz); if (d >= R) continue;
@@ -47,41 +56,41 @@ export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, gr
     S.prevY = S.y; S.sinceDone += dt; if (S.grounded) { rise = 3.5; S.grounded = false; }
     S.grind = S.wall = S.lip = S.mag = S.hop = S.manual = S.vflip = S.chute = S.trick = S.trickBuf = S.cat = null; S.apex = null; S.airT = 0; S.chuteCut = true; S.boost = tT; S.boostL = tT > 0 ? 2 : 0; S.camRef = S.y;
     const a = clamp((k - .55) / .4, 0, 1), up = (K.Space ? 1 : 0) - (K.ShiftLeft || K.ShiftRight ? 1 : 0); if (up) rise = 0;
-    S.w += (S.sSm * 2 * (SET.sens / 100) * a - S.w) * Math.min(1, dt * 5.5); S.yaw += S.w * dt;
-    const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), vf = S.vx * fx + S.vz * fz; revT = brk && !thr && vf < 1 ? revT + dt : brk && vf < 1 ? revT : 0; const want = tT > 0 ? FAST : thr ? GO : brk && (vf >= 1 || revT > .3) ? -REV : 0,   // frenar para del todo; marcha atrás, si se sigue pisando
+    F = dronFly(); S.w += (S.sSm * 2 * F.turn * (SET.sens / 100) * a - S.w) * Math.min(1, dt * 5.5); S.yaw += S.w * dt;
+    const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), vf = S.vx * fx + S.vz * fz; revT = brk && !thr && vf < 1 ? revT + dt : brk && vf < 1 ? revT : 0; const want = tT > 0 ? F.fast : thr ? F.go : brk && (vf >= 1 || revT > .3) ? -REV : 0,   // frenar para del todo; marcha atrás, si se sigue pisando
       vl = S.vx * -fz + S.vz * fx;
-    ac += ((want - vf) * (tT > 0 ? 2.6 : want === GO && vf > GO ? .8 : want ? 1.7 : 1) * (a || .5) - ac) * Math.min(1, dt * (!want && ac * vf > 0 ? 18 : 4.5));   // los motores tardan un poco en empujar y en frenar: eso es el peso
+    ac += ((want - vf) * (tT > 0 ? 2.6 : want === F.go && vf > F.go ? .8 : want ? 1.7 : 1) * (a || .5) - ac) * Math.min(1, dt * F.resp * (!want && ac * vf > 0 ? 18 : 4.5));   // los motores tardan un poco en empujar y en frenar: eso es el peso
     const f = vf + ac * dt, sg = Math.sign(sway); sway = sg * clamp(vl * sg, 0, Math.abs(sway));   // contra una pared, el empujón del tonel se acaba ahí
     const sw = sway * Math.exp(-SLIDE * dt), l = (vl - sway) * Math.exp(-1.6 * dt) + sw; sway = sw; lag += (sway * .62 - lag * 2.6) * dt; S.vx = fx * f - fz * l; S.vz = fz * f + fx * l;
-    let vT = up * LIFT * a; if (rise > 0 && a > 0) { vT = 5.5; rise -= Math.max(0, S.vy) * dt; }
+    let vT = up * F.lift * a; if (rise > 0 && a > 0) { vT = 5.5; rise -= Math.max(0, S.vy) * dt; }
     S.vy += (vT - S.vy) * Math.min(1, dt * 3); S.x += S.vx * dt; S.z += S.vz * dt; S.y += S.vy * dt;
-    let imp = Math.max(solid(dt), edges());
+    let imp = Math.max(solid(dt), edges()); if (k >= 1) GRAZE.step(dt, R3, HIGH, rollT < 1, imp > 1);
     const wet = LATE.inWater(S.x, S.z), h = groundH(S.x, S.z, S.y + .6), lo = (k > .55 ? HOVER * a : 0) + (wet ? Math.max(h, 1.2) : h);
     if (S.y < lo) { S.y = S.y < h ? h : Math.min(lo, S.y + 9 * dt); S.vy = Math.max(0, S.vy); }
     if (S.y > TOP) { S.y = TOP; if (S.vy > 2) { ROOF.hit(); AU.sfx('holoZap', S.x, S.y + 2, S.z); if (topT <= 0) { topT = 4; pop('TECHO DE VUELO', '#8ad8f0'); } } S.vy = -3; }
     topT -= dt; S.pT = clamp(ac * .0064, -.5, .28) + clamp(vf * .003, -.08, .1); S.lT = -S.sSm * .3 * clamp(.35 + Math.abs(vf) / 30, 0, 1);
-    // turbo: doble W (o su botón). Un golpe y 1,2 s a toda velocidad; la barra de abajo enseña cuánto falta para el siguiente
+    // turbo: doble W (o su botón). Un golpe y un segundo largo a toda velocidad; la barra de abajo enseña cuánto falta para el siguiente
     tT = Math.max(0, tT - dt); if (tCd > 0 && (tCd = Math.max(0, tCd - dt)) === 0) AU.sfx('turboReady', 1);
-    const go = dash && k > .9 && tCd <= 0; if (dash && !go) AU.sfx('ui', 'no'); dash = false; if (go) { tT = TURBO; tCd = WAIT; S.boost = tT; S.boostL = 2; LATE.turboKick(2); AU.sfx('turbo', 2); S.pitchV += 2.4; S.trauma = Math.min(1, S.trauma + .4); }
+    const go = dash && k > .9 && tCd <= 0; if (dash && !go) AU.sfx('ui', 'no'); dash = false; if (go) { tT = F.tb; tCd = F.wait; S.boost = tT; S.boostL = 2; LATE.turboKick(2); AU.sfx('turbo', 2); S.pitchV += 2.4; S.trauma = Math.min(1, S.trauma + .4); }
     // tonel: Q a la izquierda, E a la derecha, o deslizar hacia ese lado. Da la vuelta entera y aparta unos metros; otro pulsado a medias sale al acabar
     const tk = JOY.trick, q = pressed.KeyQ || tk && (tk === 'front' || tk.endsWith('L')), e = pressed.KeyE || tk && (tk === 'back' || tk.endsWith('R')), shot = pressed.KeyR; pressed.KeyQ = pressed.KeyE = pressed.KeyR = pressed.Digit1 = false; JOY.trick = null;
     if (k > .9) {
       if (q || e) next = q ? -1 : 1;
       if (next && rollT >= 1) { roll = next; next = rollT = 0; if (S.y - h < 4 && up >= 0) { rise = Math.max(rise, 2.5); S.vy = Math.max(S.vy, 7); } AU.sfx('tonel'); }   // cerca del suelo se levanta, para que los rotores no lo toquen
-      if (rollT * ROLL < PUSH) { const v = roll * DODGE * dt / PUSH; sway += v; S.vx -= fz * v; S.vz += fx * v; }
+      if (rollT * F.roll < PUSH) { const v = roll * F.dodge * dt / PUSH; sway += v; S.vx -= fz * v; S.vz += fx * v; }
       const y = rollT < 1 ? Math.sin(Math.PI * rollT) ** 2 * ARC : 0; S.y += y - arc; arc = y;   // un tonel de verdad da la vuelta alrededor de una línea: sube y vuelve a su altura
       if (rollT < .9 && tick % 2 === 0) for (const i of [0, 1, 2, 3]) spawn(i % 2 ? 0xffffff : 0x8fe8ff, shell.arm(i), V(S.vx * .25, S.vy * .25, S.vz * .25), rnd(.28, .42), .3, { basic: true });   // las puntas dejan la espiral dibujada
       GUIDE.use('w', tT > 0); GUIDE.use('u', up > 0); GUIDE.use('n', up < 0); GUIDE.use('q', !!q || !!K.KeyQ); GUIDE.use('e', !!e || !!K.KeyE); GUIDE.use('m', !!(shot || K.KeyR || mouse));
     }
     // misiles: la R o el clic. Mantener el clic repite; mantener la R carga el enorme, que sale al soltarla si ya estaba listo
     cd -= dt;
-    if (k > .9) { if (tick++ % 2 === 0) MIS.look(V(S.x, S.y + .8, S.z), S.yaw); if ((shot || mouse) && cd <= 0 && MIS.fire(shell.pod(side))) { side ^= 1; cd = CD; S.pitchV -= .5; } }
+    if (k > .9) { if (tick++ % 2 === 0) MIS.look(V(S.x, S.y + .8, S.z), S.yaw); if ((shot || mouse) && cd <= 0 && MIS.fire(shell.pod(side))) { side ^= 1; cd = F.cd; S.pitchV -= .5; } }
     if (k > .9 && K.KeyR && !MIS.busy) {
-      rT += dt; const c = clamp((rT - HOLD) / LOAD, 0, 1); MIS.charge(c);
+      rT += dt; const c = clamp((rT - HOLD) / F.load, 0, 1); MIS.charge(c);
       if (c > tic / 8) { tic++; if (tic > 8) { AU.sfx('misilListo'); S.trauma = Math.min(1, S.trauma + .25); burst(V(S.x, S.y - .4, S.z), 14, 7); } else AU.sfx('misilCarga', tic); }
       if (c >= 1) { tic = 9; S.trauma = Math.max(S.trauma, .2); }
     } else if (rT) {
-      if (k > .9 && rT >= HOLD + LOAD && !MIS.busy) { MIS.fireBig(); ac = 0; S.vx -= fx * 11; S.vz -= fz * 11; S.pitchV -= 3.2; S.compV += 1.2; S.trauma = Math.min(1, S.trauma + .35); } else MIS.charge(0);
+      if (k > .9 && rT >= HOLD + F.load && !MIS.busy) { MIS.fireBig(); ac = 0; S.vx -= fx * 11; S.vz -= fz * 11; S.pitchV -= 3.2; S.compV += 1.2; S.trauma = Math.min(1, S.trauma + .35); } else MIS.charge(0);
       rT = tic = 0;
     }
     if (S.combo) { if (S.combo.pts !== cPts) { cPts = S.combo.pts; cT = 0; } else if ((cT += dt) > 2.5) bankCombo(); }   // en el aire no hay suelo que lo cobre: se cobra al dejar de romper
@@ -90,8 +99,9 @@ export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, gr
   }
   function step(dt) {   // en cada paso de física, antes de conducir o volar
     if (own() !== had) HUD.own(had = own());
-    if (on && !free()) toggle(false); const k0 = k; k = clamp(k + (on ? dt / ON : -dt / OFF), 0, 1); shell.pose(k, LIVE.simT, hide); HUD.step(dt); MIS.step(dt); if (k >= 1) GUIDE.step(dt); if (rollT < 1 && (rollT = Math.min(1, rollT + dt / ROLL)) === 1) S.leanV += roll * OUT; MIS.show(on && k > .9);
+    if (on && !free()) toggle(false); const k0 = k; k = clamp(k + (on ? dt / ON : -dt / OFF), 0, 1); shell.pose(k, LIVE.simT, hide); HUD.step(dt); MIS.step(dt); if (k >= 1) GUIDE.step(dt); if (rollT < 1 && (rollT = Math.min(1, rollT + dt / F.roll)) === 1) S.leanV += roll * OUT; MIS.show(on && k > .9);
     if (on) { shell.clacs.forEach((c, i) => { if (k0 < c && k >= c) { AU.sfx('dronClac', i); burst(shell.arm(i), 12, 6); S.trauma = Math.min(1, S.trauma + .16); S.compV += .6; } }); if (k0 < 1 && k >= 1) dustRing(S.x, groundH(S.x, S.z, S.y + .6), S.z, 22, 12, .9); }
+    if (on) FOES.step(dt, k < 1 || GUIDE.on || !LIVE.running); HUD.war(on && FOES.n, hp, HULLS, FOES.close);
     ROOF.show(k > 0 && S.y > TOP - 45);
   }
   addEventListener('keydown', e => {   // doble W
@@ -110,22 +120,22 @@ export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, gr
   function preview(dt, show) {
     if (!show) { if (pk) { if (on) { k = pk; shell.make(); } pk = 0; pid = ''; shell.pose(on ? k : 0, LIVE.simT); } return; }
     const id = dronNow() + Object.values(CAR.cfg).join();
-    if (on && !pk) { pk = Math.max(k, .01); pid = id; rollT = 1; next = ac = sway = lag = arc = tT = rT = tic = 0; GUIDE.clean(); MIS.show(false); ROOF.show(false); }   // abierto volando: sigue puesto, no se vuelve a montar
+    if (on && !pk) { pk = Math.max(k, .01); pid = id; rollT = 1; next = ac = sway = lag = arc = tT = rT = tic = 0; GUIDE.clean(); FOES.hide(); MIS.show(false); ROOF.show(false); }   // abierto volando: sigue puesto, no se vuelve a montar
     const p0 = pk; if (id !== pid) { if (!pid.startsWith(dronNow())) { pk = 0; AU.sfx('dronOn'); } pid = id; shell.make(); }
     pk = Math.min(1, pk + dt / ON); shell.pose(pk, pt += dt); if (pk < 1 || p0 < 1) shell.clacs.forEach((c, i) => { if (p0 < c && pk >= c) AU.sfx('dronClac', i); });
   }
   return {
-    preview, toggle, drop, fly, step, TOP, shell, MIS,
+    preview, toggle, drop, fly, step, TOP, shell, MIS, FOES, get hp() { return hp; },
     get on() { return on; }, get k() { return k; }, get own() { return own(); },
     get roll() {   // giro del tonel, para dibujarlo (drive-view.js): se recuesta hacia el otro lado, da la vuelta y llega con velocidad, que remata el muelle
       if (rollT >= 1) return 0; if (rollT < .16) return -roll * WIND * smooth(rollT / .16);
-      const u = (rollT - .16) / .84, u2 = u * u, u3 = u2 * u; return roll * (-WIND * (2 * u3 - 3 * u2 + 1) + 3 * (u3 - 2 * u2 + u) + TAU * (3 * u2 - 2 * u3) + OUT * ROLL * .84 * (u3 - u2));
+      const u = (rollT - .16) / .84, u2 = u * u, u3 = u2 * u; return roll * (-WIND * (2 * u3 - 3 * u2 + 1) + 3 * (u3 - 2 * u2 + u) + TAU * (3 * u2 - 2 * u3) + OUT * F.roll * .84 * (u3 - u2));
     },
-    get turbo() { return on ? { k: 1 - tCd / WAIT, wait: tCd > 0, run: tT > 0 } : null; },   // para la barra (src/drive/boost.js)
+    get turbo() { return on ? { k: 1 - tCd / F.wait, wait: tCd > 0, run: tT > 0 } : null; },   // para la barra (src/drive/boost.js)
     get sway() { return sway; }, get lag() { return on ? lag : 0; },
-    draw(dt) { MIS.draw(); GUIDE.draw(dt, tilt.getWorldPosition(at)); }, clean() { MIS.show(false); ROOF.show(false); GUIDE.clean(); },   // fotos y repetición: sin mira ni rejilla
+    draw(dt) { MIS.draw(); FOES.draw(dt); GUIDE.draw(dt, tilt.getWorldPosition(at)); }, clean() { FOES.hide(); HUD.war(0); MIS.show(false); ROOF.show(false); GUIDE.clean(); },   // fotos y repetición: sin mira ni rejilla
     pose(v, t) { shell.pose(v, t, hide); }, get shown() { return shell.group.visible || hide; },   // repetición y fotos
     get hide() { return hide; }, set hide(v) { if (v === hide || v && !shell.group.visible) return; hide = v; shell.hide(v); },   // solo se esconde lo que se veía
-    park() { if (!on && !k) return; if (on) HUD.set(on = false); GUIDE.stop(); GUIDE.clean(); k = 0; rollT = 1; next = ac = sway = lag = arc = tT = tCd = rT = tic = 0; S.boost = S.boostL = 0; shell.pose(0, 0); MIS.clear(); ROOF.show(false); },   // de golpe: taller, circuitos y menú de mundos
+    park() { if (!on && !k) return; if (on) HUD.set(on = false); GUIDE.stop(); GUIDE.clean(); FOES.stop(); HUD.war(0); k = 0; rollT = 1; next = ac = sway = lag = arc = tT = tCd = rT = tic = 0; S.boost = S.boostL = 0; shell.pose(0, 0); MIS.clear(); ROOF.show(false); },   // de golpe: taller, circuitos y menú de mundos
   };
 }

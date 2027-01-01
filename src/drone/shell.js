@@ -28,7 +28,7 @@ export function createShell({ tilt, body, wheels, grad, HULL }) {
     from = M.arms.map(g => { const w = fly && own(g.userData); if (!w) return null; const p = new THREE.Vector3(); for (let o = w.piv; o && o !== tilt; o = o.parent) p.applyMatrix4(o.matrix); p.y -= Y; return { w, p }; });
   }
   return {
-    get group() { return all; }, make, bare,
+    get group() { return all; }, make, bare, SOLID,
     get clacs() { return fly ? WAT.map(a => a + WCLAC) : AT.map(a => a + CLAC); },   // k en que encaja cada brazo
     arm: i => M.arms[i].getWorldPosition(new THREE.Vector3()), pod: i => M.guns[i].getWorldPosition(new THREE.Vector3()),
     hide(v) { this.pose(...last, v); },   // el coche solo, con sus ruedas

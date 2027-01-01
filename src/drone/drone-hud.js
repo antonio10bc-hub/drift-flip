@@ -12,7 +12,8 @@ export function createDroneHud({ pad }) {
     b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); if (!on) { on = true; b.classList.add('on'); key('keydown', b.dataset.key); } });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, off);
   }
-  let t = 0;
+  const war = document.createElement('div'); war.id = 'drw'; war.className = 'hud'; war.hidden = true; document.body.append(war);
+  let t = 0, was = '';
   return {
     own(on) { cl.toggle('hasdron', on); },   // ya es tuyo: aparece su botón
     set(on) {
@@ -22,6 +23,11 @@ export function createDroneHud({ pad }) {
       t = 9; tip.hidden = cl.contains('touch'); if (tip.hidden) return;
       const P = cl.contains('pad') ? [[pad(0), 'SUBIR'], [pad(5), 'BAJAR'], [`${pad(7)} ${pad(7)}`, 'TURBO'], [`${pad(2)} ${pad(1)}`, 'TONEL'], [pad(4), 'MISIL · MANTENER: ENORME'], [pad(11), 'SOLTAR EL DRON']] : [['ESPACIO', 'SUBIR'], ['MAYÚS', 'BAJAR'], ['W W', 'TURBO'], ['Q E', 'TONEL'], ['R', 'MISIL · MANTENER: ENORME'], ['X', 'SOLTAR EL DRON']];
       tip.innerHTML = P.map(([k, s]) => `<span><b>${k}</b> <i>${s}</i></span>`).join('');
+    },
+    war(n, hp, of, close) {   // los drones de CERO que quedan, lo que aguantas y el aviso de misil
+      const s = n ? [n, hp, !!close, cl.contains('pad'), cl.contains('touch')].join() : ''; if (s === was) return; was = s; war.hidden = !n; if (!n) return; if (t > 0) { t = 0; tip.hidden = true; }
+      war.classList.toggle('al', !!close); const K = cl.contains('touch') ? '' : cl.contains('pad') ? `<b>${pad(2)}</b><b>${pad(1)}</b>` : '<b>Q</b><b>E</b>';
+      war.innerHTML = close ? `<i>¡MISIL!</i>${K}<i>TONEL</i>` : `<i>DRONES</i><em>${n}</em><i>ESCUDO</i><u>${Array.from({ length: of }, (_, i) => `<s class="${i < hp ? 'on' : ''}"></s>`).join('')}</u>`;
     },
     step(dt) { if (t > 0 && (t -= dt) <= 0) tip.hidden = true; }, mob: MOB,
   };
