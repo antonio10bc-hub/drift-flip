@@ -7,6 +7,7 @@ import { V } from '../core/vec.js';
 import { setSty } from '../core/dom.js';
 import { S, K, pressed, GR, LIVE } from '../game/state.js';
 import { trickAxis, TR, pickTrick } from '../drive/trick-list.js';
+import { MOB } from '../input/mobile.js';
 import { toWorld } from './car-space.js';
 
 export function createGarageView({
@@ -20,7 +21,7 @@ export function createGarageView({
     [[Math.PI - .6, .35, 9], 'aleron paraT faldones escape'], [[Math.PI - .3, .9, 8], 'cabina colgante'],
     [[Math.PI / 2, .22, 8.5], 'ruedas neumatico llantaC pinzaC discos altura caida via'],
     [[2.2, .3, 10], 'pintura acabado patron patronC techoC acento lunas'], [[-Math.PI / 2, .12, 9], 'vinilo serLado serCapo serTecho serC dorsal banda placa'],
-    [[.25, .1, 8.5], 'faros faroC pilotos extra neon estela neonC neonModo'], [[Math.PI + .7, .08, 8.5], 'motor turbo petardeo claxon humo chispas llama huella tDer tGir tTur'], [[.6, .16, 15], 'holo'],
+    [[.25, .1, 8.5], 'faros faroC pilotos extra neon estela neonC neonModo'], [[Math.PI + .7, .08, 8.5], 'motor turbo petardeo claxon humo chispas llama huella tDer tGir tTur'], [[.6, .16, 15], 'holo'], [[.6, .42, 15], 'dron'],
   ].flatMap(([v, ks]) => ks.split(' ').map(k => [k, v])));
   let seen = OPEN;
   const garageLook = (k, tab) => { const v = VIEW[k] || OPEN; if (tab || v !== seen) GR.tgt = seen = v; };   // al cambiar de fila solo gira si la pieza se ve desde otro lado
@@ -38,12 +39,12 @@ export function createGarageView({
     return size = _b.isEmpty() ? 2.5 : Math.hypot(_b.max.x - _b.min.x, _b.max.z - _b.min.z) / 2;
   }
   function fit() {
-    const a = garageEl.offsetLeft + garageEl.offsetWidth, b = cars && cars.offsetWidth ? cars.offsetLeft : innerWidth, m = innerWidth / 2, half = Math.min(m - a, b - m); if (half < 60) return 1;   // en el móvil los paneles no van a los lados
+    const a = garageEl.offsetLeft + garageEl.offsetWidth, b = cars && cars.offsetWidth ? cars.offsetLeft : innerWidth, m = innerWidth / 2, half = Math.min(m - a, b - m); if (half < 60) return garageEl.extra ? 1.5 : 1;   // en el móvil los paneles no van a los lados: EXTRAS sale por abajo
     return Math.max(1, (carSize() * innerHeight / 2 / (half * .94 * Math.tan(55 * Math.PI / 360)) + 1) / OPEN[2]);
   }
   const holoOn = () => CAR.cfg.holo !== 'ninguna' && !!LIVE.RIV?.ceroDone;   // la proyección, cuando ya es tuya
   function garageStep(dt) {
-    const open = !garageEl.hidden;
+    const open = !garageEl.hidden; LIVE.DRONE?.preview(dt, open && garageEl.extra === 'dron');
     if (!GR.on) {   // entrar: parar el coche en el suelo y olvidar estados de movimiento
       AU.sfx('garageIn'); GR.on = true; GR.was = { ...CAR.cfg }; GR.hu = CAR.cfg.huella; GR.pitch = .12; GR.trick = null; GR.spin = 0; GR.tgt = null; seen = OPEN;
       S.grind = null; S.trick = null; S.vflip = null; S.drifting = false; S.combo = null; S.manual = null; S.wall = null; S.lip = null; S.airYaw = 0; S.wallRoll = 0; elBal.hidden = true; S.vx = S.vz = S.vy = S.w = 0; S.chute = S.apex = null; S.chK = S.chV = 0; chuteVis(0);
@@ -93,11 +94,11 @@ export function createGarageView({
     if (GR.drag || !open) GR.op = null;
     if (GR.op) { const o = GR.op, td = OPEN[2] * (camera.aspect < 1 ? 1.35 : 1); o.t += dt; const k = smooth(Math.min(1, o.t / SWING)); GR.yaw = o.y0 + o.dy * k; GR.pitch = o.p0 + (OPEN[1] - o.p0) * k; GR.dist = o.d0 + (td - o.d0) * k; }
     const F = fit(); far += ((INTRO.on ? Math.max(far, F) : F) - far) * Math.min(1, dt * 6);   // mientras pasan coches a toda velocidad, solo se aleja
-    const c = V(S.x, S.y + GR.lift * .55 + .6 + (!holoOn() ? 0 : clamp((GR.dist - 10) / 5, 0, 1) * 1.3), S.z), D = GR.dist * far, d = D * Math.cos(GR.pitch);
+    const c = V(S.x, S.y + GR.lift * .55 + .6 + (!holoOn() ? 0 : clamp((GR.dist - 10) / 5, 0, 1) * 1.3), S.z), D = GR.dist * far, up = MOB ? (far - 1) * D * .28 : 0, d = D * Math.cos(GR.pitch);
     const cp = c.clone().add(V(Math.sin(GR.yaw) * d, Math.sin(GR.pitch) * D, Math.cos(GR.yaw) * d));
     const g = groundH(cp.x, cp.z, S.y + 1); cp.y = Math.max(cp.y, (g < S.y + 3 ? g : S.y) + .5);   // una azotea no es suelo: la cámara se queda a su altura, dentro del edificio si hace falta
     if (GR.op) { camera.position.copy(cp); if (GR.op.t >= SWING) GR.op = null; } else camera.position.lerp(cp, Math.min(1, dt * (open ? 8 : 3)));   // lo que tape no la mueve: se abre un portal (src/render/portal.js)
-    camera.lookAt(c);
+    c.y -= up; camera.lookAt(c);
     camera.fov += (55 - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); sky.position.copy(camera.position);
     post.uniforms.uVig.value = .28; SPDO.speed(0);
     LIVE.demoT += dt;

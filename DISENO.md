@@ -479,10 +479,10 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/race/circui
 ### 17.13 Proyecciones holográficas ([src/car/holo.js](src/car/holo.js))
 
 1. **Son las firmas de los jefes, para tu coche** (§20.10), con el mismo motor ([src/rivals/rival-fx.js](src/rivals/rival-fx.js)): bordes encendidos, dibujo en el suelo y estela. Valen para las cuatro clases y se guardan con cada coche.
-   - **Son el primer regalo de CERO** (§30): hasta vencerle, el recuadro no sale en el taller y no se puede llevar ninguna. Después vale lo de abajo.
+   - **Son el primer regalo de CERO** (§30): hasta vencerle, EXTRAS no sale en el taller y no se puede llevar ninguna. Después vale lo de abajo.
 2. **Las 16 de los jefes se ganan venciéndoles,** Son las únicas piezas con candado del taller. Se pueden ver al pasar el ratón, pero no llevar. Un código compartido no las regala.
 3. **Las 20 libres** están en [src/car/holo-signs.js](src/car/holo-signs.js) y los nombres en [src/car/holo-list.js](src/car/holo-list.js). Ninguna repite la idea de un jefe. Una nueva va al final de la lista, porque el orden va en los códigos DF-….
-4. **Su recuadro no es una fila más:** oscuro, con el color de la proyección, y a la vista en las cinco pestañas. Al elegirlo, la lista deja sitio a la colección entera.
+4. **Van en EXTRAS, con los drones** (§30): un recuadro oscuro y neutro, a la vista en las cinco pestañas desde que se vence a CERO. Al abrirlo, la lista deja sitio a dos apartados, HOLOGRAMAS y DRONES. Con las flechas se llega bajando de la última fila. En el móvil es un botón junto a ALEATORIO.
 5. **Conduciendo no te tapa:** se ve a medias y se desvanece cerca de la cámara. En cada truco tiene su momento cumbre. Luce entera en el taller, parado, en las fotos y en las repeticiones. Persiguiendo a CERO y en las películas no sale.
 6. **ALEATORIO no la cambia,** y los coches de la ciudad no la llevan.
 
@@ -733,7 +733,10 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 ## 30. Los regalos de CERO y el modo dron ([src/start/cero-gift.js](src/start/cero-gift.js), [src/drone/drone.js](src/drone/drone.js))
 
 1. **Ganar a CERO abre dos cosas:** las proyecciones del taller (§17.13) y el modo dron. Tras el cartel de «¡LA CIUDAD ES TUYA!» las da él hablando, señalando cada botón, y acaba pidiéndote la X. Sale una vez (`won.regalo`); quien ya le había ganado lo ve al volver a la ciudad.
-2. **Es tu coche en una carcasa, no otro vehículo** ([src/drone/shell.js](src/drone/shell.js)): bastidor, cuatro brazos y cuatro rotores gigantes que se montan alrededor pieza a pieza en 1,5 s. Vale para las cuatro clases. Al soltarla, el coche cae con su física de siempre.
+2. **Es tu coche en una carcasa, no otro vehículo** ([src/drone/shell.js](src/drone/shell.js)): bastidor y cuatro rotores gigantes que se montan alrededor pieza a pieza en 1,5 s. Vale para las cuatro clases. Al soltarla, el coche cae con su física de siempre.
+   - **Hay diez** ([src/drone/drone-list.js](src/drone/drone-list.js), formas en [src/drone/models.js](src/drone/models.js)) y todos vuelan y disparan igual: solo cambia el aspecto. Se eligen en EXTRAS (§17.13), donde se montan en tu coche al momento. La elección es tuya, no de cada coche, y no va en los códigos DF-….
+   - **El de serie son las RUEDAS VOLADORAS:** tus propias ruedas salen, se tumban, crecen y encienden. Las de verdad se esconden mientras tanto.
+   - **Uno nuevo** se dibuja sobre el deportivo y se adapta solo a los demás coches: lo que abraza la carrocería se estira y los rotores se apartan. Necesita cuatro brazos con su rotor, algo que se encienda al arrancar y lanzamisiles.
 3. **Se vuela con lo que ya sabes:** acelerar, frenar y girar igual; ESPACIO sube, MAYÚS baja y Q o E disparan. La chuleta sale arriba al despegar; en táctil hay botones de subir, bajar y misil.
 4. **El borde del mapa es el mismo que conduciendo** ([src/drive/edges.js](src/drive/edges.js)) y **hay techo** (`TOP`, 150 m, por encima de todo lo construido): una rejilla holográfica como la del borde, que solo se ve al acercarse. Los edificios paran al dron y sobre el agua flota.
 5. **Los misiles** ([src/drone/missiles.js](src/drone/missiles.js)) van a la mira y usan la destrucción de siempre, con sus materiales, su reparación y **sus puntos**.

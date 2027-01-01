@@ -9,6 +9,7 @@ import { TABS, ORDER, DEFAULT, CLASES, CLS_KEYS, FACTORY, okIn, nameOf, norm, lo
 import { BOSS, FREE, HOLO_N } from './holo-list.js';
 import { HOLO } from './holo-signs.js';
 import { SIGN } from '../rivals/rival-signs.js';
+import { DRON, DRON_IDS, dronNow, setDron } from '../drone/drone-list.js';
 import { TRY_TOTAL, markTried, triedN, carCode, codeCar } from './car-code.js';
 
 // ---------- taller: pestañas por categoría, ◀ ▶ por pieza, muestras de color (tecla G lo abre/cierra) ----------
@@ -33,8 +34,9 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const lit = c => c.neon !== 'ninguno' || c.acabado === 'ledpulso' || Object.values(c).includes('neon');
   const idle = k => k === 'patronC' ? C.cfg.patron === 'ninguno' : (k === 'neonC' || k === 'neonModo') && !lit(C.cfg);
   const rowKeys = () => { const cl = C.cfg.clase; return TABS[tab][1].filter(k => !idle(k) && !(MODULES[k].text ? cl === 'rarezas' : (CLASES[cl].p[k]?.length ?? 2) < 2)); };
-  const nav = () => holoOpen() ? [...rowKeys(), 'holo'] : rowKeys();   // debajo de las filas de cualquier pestaña, el recuadro de la proyección (cuando CERO lo regala)
-  const setRow = (i, isTab) => { row = i; ask = ''; const k = nav()[i]; if (k && hooks.look) hooks.look(k, isTab); };   // la cámara enfoca la zona de la pieza
+  const XT = ['holo', 'dron'], nav = () => holoOpen() ? [...rowKeys(), ...XT] : rowKeys();   // debajo de las filas de cualquier pestaña, EXTRAS: los dos regalos de CERO
+  let open = '', xt = 'holo';   // el apartado de EXTRAS abierto, si lo está · el último que se miró
+  const setRow = (i, isTab) => { row = i; ask = ''; const k = nav()[i]; open = XT.includes(k) ? k : ''; if (k && hooks.look) hooks.look(k, isTab); };   // la cámara enfoca la zona de la pieza
   const setTab = i => { tab = i; sfx('click'); setRow(0, true); };
   const saved = () => presets.some(p => same(p.cfg, C.cfg));
   // vista previa al pasar el ratón por ◀ ▶ o por una muestra de color: se monta sin guardar y vuelve al salir
@@ -51,10 +53,13 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const cyc = (k, d) => { const before = JSON.stringify(C.cfg); C.cycle(k, d); if (JSON.stringify(C.cfg) !== before) { hist.push(before); if (hist.length > 40) hist.shift(); sfx('part'); changed(); } };
   const selCls = cl => { const before = JSON.stringify(C.cfg); if (C.setClase(cl)) { hist.push(before); if (hist.length > 40) hist.shift(); sfx('part'); changed(); hooks.clase && hooks.clase(cl); } else sfx('click'); };
   const undo = () => { if (!hist.length) return; C.load(JSON.parse(hist.pop())); sfx('del'); changed(); };
-  // PROYECCIONES HOLOGRÁFICAS: recuadro propio, siempre a la vista bajo las filas. Al elegirlo, la lista deja sitio a la colección entera
+  // EXTRAS (los regalos de CERO): recuadro propio, siempre a la vista bajo las filas. Al abrirlo, la lista deja sitio a sus dos apartados: hologramas y drones
   const css = c => hex((SIGN[c] || HOLO[c] || { c: 0xffffff }).c);
-  const holoBox = on => { const v = C.cfg.holo, pr = progress(), all = Object.keys(HOLO_N).slice(1), n = all.filter(h => !lockOf('holo', h, pr)).length;
-    return `<div class="hb${on ? ' s' : ''}" data-row="holo" style="--h:${v === 'ninguna' ? '#3ae0ff' : css(v)}"><small><span>PROYECCIÓN HOLOGRÁFICA</span><b>${n}/${all.length}</b></small><button data-k="holo" data-d="-1" aria-label="Anterior">${icon('arrow-left')}</button><strong>${nameOf('holo', v)}</strong><button data-k="holo" data-d="1" aria-label="Siguiente">${icon('arrow-right')}</button></div>`; };
+  const extraBox = () => `<button class="xb" data-xt="${xt}">${icon('dron')}<strong>EXTRAS</strong><small>HOLOGRAMAS · DRONES</small>${icon('arrow-right')}</button>`;
+  const extraTabs = k => `<div class="xt"><button data-xt="" aria-label="VOLVER">${icon('arrow-left')}</button>${[['holo', 'HOLOGRAMAS'], ['dron', 'DRONES']].map(([x, t]) => `<button data-xt="${x}" class="${x === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  const dronGrid = () => `<div class="hg dg">${DRON_IDS.map(d => `<button data-dr="${d}" class="${d === dronNow() ? 'on' : ''}" style="--h:${hex(DRON[d].c)}"><i></i><span>${DRON[d].name}</span></button>`).join('')}</div>`;
+  const extraGrid = k => k === 'dron' ? dronGrid() : holoGrid();
+  const putDron = d => { sfx(setDron(d) ? 'part' : 'click'); };
   const holoGrid = () => { const pr = progress(), chip = (h, boss) => { const l = lockOf('holo', h, pr);
       return `<button data-k="holo" data-v="${h}" class="${C.cfg.holo === h ? 'on' : ''}${l ? ' no' : ''}" style="--h:${css(h)}"${l ? ` title="${l}"` : ''}>${boss ? icon('rival-' + h) : '<i></i>'}<span>${HOLO_N[h]}</span></button>`; };
     const w = Object.keys(BOSS).filter(h => !lockOf('holo', h, pr)).length;
@@ -62,18 +67,20 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   let bdAt = '', bdRow = 0;   // pestaña+clase y fila del último pintado: si no cambian, el panel conserva su scroll
   const render = () => {
     if (!pv) markTried(C.cfg);
-    const keys = rowKeys(), used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0); row = Math.max(0, Math.min(row, nav().length - 1)); const holo = row === keys.length;
+    const keys = rowKeys(), used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0); if (open) { xt = open; row = nav().indexOf(open); } row = Math.max(0, Math.min(row, (open ? nav() : keys).length - 1)); const holo = open;
     const cl = C.cfg.clase, RND = `<button data-r="1">${CALL}<span>ALEATORIO</span></button>`;
-    if (MOB) {   // móvil: solo las clases arriba y ALEATORIO abajo (sin pestañas, MIS COCHES ni vista previa)
+    if (MOB) {   // móvil: solo las clases arriba y ALEATORIO abajo, con EXTRAS si ya es tuyo (sin pestañas, MIS COCHES ni vista previa)
+      const mTop = el.querySelector('.bd')?.scrollTop || 0;
       el.innerHTML = '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '<button data-x="1" aria-label="CERRAR">' + icon('close') + '</button></div>'
-        + `<div class="ft">${RND}</div>`;
+        + (holo ? `<div class="mx">${extraTabs(holo)}<div class="bd hp">${extraGrid(holo)}</div></div>` : '') + `<div class="ft${holoOpen() ? ' two' : ''}">${RND}${holoOpen() ? `<button data-xt="${holo ? '' : xt}">EXTRAS</button>` : ''}</div>`;
+      bdRow = row; if (holo) { const bd = el.querySelector('.bd'); bd.scrollTop = holo + cl === bdAt ? mTop : 0; bdAt = holo + cl; }
       return;
     }
-    const at = (holo ? 'h' : tab) + cl, top = at === bdAt ? el.querySelector('.bd')?.scrollTop || 0 : 0;
+    const at = (holo || tab) + cl, top = at === bdAt ? el.querySelector('.bd')?.scrollTop || 0 : 0;
     el.innerHTML = `<div class="hd"><h2>TALLER</h2><button data-help="1" aria-label="TECLAS" aria-expanded="${helpOn}">?</button><button data-x="1" aria-label="CERRAR">${icon('close')}</button></div>`
       + '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '</div>'
-      + '<div class="tb">' + TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab && !holo ? 'on' : ''}" aria-label="${t[0]}">${icon(TAB_IC[i])}<small>${i + 1}</small></button>`).join('') + `</div><h3 class="tn">${holo ? 'PROYECCIONES HOLOGRÁFICAS' : TABS[tab][0]}</h3><div class="bd${holo ? ' hp' : ''}">`
-      + (holo ? holoGrid() : keys.map((k, i) => {
+      + '<div class="tb">' + TABS.map((t, i) => `<button data-tab="${i}" class="${i === tab && !holo ? 'on' : ''}" aria-label="${t[0]}">${icon(TAB_IC[i])}<small>${i + 1}</small></button>`).join('') + `</div>${holo ? extraTabs(holo) : `<h3 class="tn">${TABS[tab][0]}</h3>`}<div class="bd${holo ? ' hp' : ''}">`
+      + (holo ? extraGrid(holo) : keys.map((k, i) => {
         const M = MODULES[k], at = `<div class="r${i === row ? ' s' : ''}" data-row="${k}"><span class="nm">${M.label}</span>`;
         if (M.text) return at + `<input data-t="${k}" maxlength="${M.text}" value="${esc(C.cfg[k])}" placeholder="SIN TEXTO" autocomplete="off"></div>`;
         const step = v => at + `<button data-k="${k}" data-d="-1" aria-label="Anterior">${icon('arrow-left')}</button>${v}<button data-k="${k}" data-d="1" aria-label="Siguiente">${icon('arrow-right')}</button>`;
@@ -87,7 +94,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
       }).join(''))
       + (!holo && keys.includes('tDer') ? `<p>PUESTA A PUNTO: ${TUNE_PTS - used} PUNTOS LIBRES · SUBIR UNO OBLIGA A BAJAR OTRO</p>` : '')
       + (!holo && keys.includes('cabina') && C.cfg.lunas !== 'claras' && C.cfg.techo !== 'descapotable' && !['serie'].includes(C.cfg.cabina) ? '<p>EL INTERIOR SE VE CON LUNAS CLARAS O DESCAPOTABLE</p>' : '')
-      + '</div>' + (holoOpen() ? holoBox(holo) : '')
+      + '</div>' + (holoOpen() && !holo ? extraBox() : '')
       + (helpOn ? '<div class="hl">' + HELP.map(([k, t]) => `<span><b>${k}</b> ${t}</span>`).join('') + '</div>' : '')
       + `<div class="pz"><span>PIEZAS PROBADAS</span><b>${triedN(cl)}/${TRY_TOTAL[cl]}</b><i style="width:${Math.round(triedN(cl) / TRY_TOTAL[cl] * 100)}%"></i></div>`
       + `<div class="ft">${RND}<button data-u="1" aria-label="DESHACER (Z)" title="DESHACER (Z)"${hist.length ? '' : ' disabled'}>${icon('restart')}</button></div>`;
@@ -179,7 +186,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   let outT = 0;
   const toggle = on => {   // MIS COCHES siempre abierto a la derecha; los dos paneles entran y salen deslizando por los lados
     clearTimeout(outT); el.classList.remove('out'); sub.classList.remove('out');
-    if (on) { if (row >= rowKeys().length) row = 0; el.hidden = false; sub.hidden = MOB; document.body.classList.add('garage'); render(); renderSub(); return; }
+    if (on) { if (row >= rowKeys().length) setRow(0, true); el.hidden = false; sub.hidden = MOB; document.body.classList.add('garage'); render(); renderSub(); return; }
     unpv(); ren = men = -1; codeOn = false; document.body.classList.remove('garage');
     if (el.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.hidden = sub.hidden = true; return; }
     el.classList.add('out'); sub.classList.add('out');   // animación de salida; luego se ocultan de verdad
@@ -191,6 +198,8 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     const d = b.dataset; unpv();
     if (d.x) { toggle(false); return; }
     if (d.tab) setTab(+d.tab);
+    else if (d.xt !== undefined) { if (d.xt) setRow(nav().indexOf(d.xt)); else setRow(0, true); sfx('click'); }
+    else if (d.dr) putDron(d.dr);
     else if (d.help) { helpOn = !helpOn; try { localStorage.setItem('driftflip.ayudaTaller', helpOn ? '1' : '0'); } catch {} sfx('click'); }
     else if (d.cl) selCls(d.cl);
     else if (d.r) { push(); C.random(); hooks.random?.(); sfx('rnd'); changed(); }
@@ -214,6 +223,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { e.preventDefault(); if (keys.length) setRow((row + (e.code === 'ArrowUp' ? -1 : 1) + keys.length) % keys.length); sfx(e.code === 'ArrowUp' ? 'prev' : 'next'); }
     else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
       e.preventDefault(); const dir = e.code === 'ArrowLeft' ? -1 : 1;
+      if (k === 'dron') { const n = DRON_IDS.length; putDron(DRON_IDS[(DRON_IDS.indexOf(dronNow()) + dir + n) % n]); render(); return; }
       if (!M) return;
       if (M.text) { el.querySelector(`input[data-t="${k}"]`)?.focus(); return; }
       if (M.tune) apply(k, String(+C.cfg[k] + dir)); else cyc(k, dir);
@@ -222,6 +232,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     else return;
     render(); if (!sub.hidden) renderSub();
   });
+  Object.defineProperty(el, 'extra', { get: () => open });   // el apartado de EXTRAS que se está viendo (src/car/garage-view.js monta el dron)
   el.close = () => toggle(false);
   el.cars = {   // para la sección GARAJE del menú (src/menu/menu.js)
     list: () => presets, factory: FACTORY, worn: c => same(c, C.cfg), open: () => toggle(true),

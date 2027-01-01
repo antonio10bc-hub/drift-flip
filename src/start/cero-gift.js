@@ -7,7 +7,8 @@ const SAY = [
   'ME HAS COGIDO. *DOS VECES*. NADIE HABÍA LLEGADO NI A LA PRIMERA.',
   'LA CIUDAD ES *TUYA*. Y YO NO SÉ PERDER, PERO SÉ HACER *REGALOS*.',
   'EL PRIMERO, EN EL TALLER: MIS *PROYECCIONES HOLOGRÁFICAS*. ELIGE UNA Y TU COCHE SE VERÁ COMO EL DE UN JEFE.',
-  'EL SEGUNDO ES MÍO: EL *MODO DRON*. CUATRO ROTORES, TU COCHE COLGANDO Y TODOS LOS *MISILES* QUE QUIERAS.',
+  'EL SEGUNDO ES MÍO: EL *MODO DRON*. TUS *RUEDAS* SE SUELTAN, SE TUMBAN Y TE LEVANTAN. Y LLEVA TODOS LOS *MISILES* QUE QUIERAS.',
+  'EN EL TALLER, EN *EXTRAS*, TIENES LAS PROYECCIONES Y OTROS *NUEVE DRONES*. PRUÉBALOS TODOS.',
   'LA CIUDAD SE ARREGLA SOLA, ASÍ QUE *NO TE CORTES*. LO QUE ROMPAS TAMBIÉN SUMA.',
   { key: 'DALE A LA *X*. Y MIRA LA CIUDAD DESDE DONDE LA VEO YO.', touch: 'TOCA EL *DRON*. Y MIRA LA CIUDAD DESDE DONDE LA VEO YO.', pad: 'PULSA *{b}*. Y MIRA LA CIUDAD DESDE DONDE LA VEO YO.' },
 ];
@@ -22,7 +23,7 @@ export function createCeroGift({ busy, color, METER }) {
       if (busy.any() || !LIVE.running || RACE.on || LIVE.INI || LIVE.DFILM.busy || R.busy || LIVE.RETO?.on || S.leap || (!S.grounded && t > WAIT - .1 && t < 12)) return;
       if ((t += dt) < (seen ? WAIT : LATER)) return; t = 0;
       LIVE.DFILM.talk.start({ def: R.cero, color, lines: SAY, ask: { code: 'KeyX', sel: '#qk .dro, #tc .tx', next: { key: 'X', touch: 'DRON', pad: R3 } },
-        line(i) { cl.toggle('gift', i >= 0); cl.toggle('gtal', i === 2); cl.toggle('gdro', i === 3 || i === SAY.length - 1); },
+        line(i) { cl.toggle('gift', i >= 0); cl.toggle('gtal', i === 2 || i === 4); cl.toggle('gdro', i === 3 || i === SAY.length - 1); },
         done(ok) { R.gifted(); METER.track('zero_gifts', { dron: !!ok }); if (ok) LIVE.DRONE?.toggle(true); } });
     },
   };

@@ -7,13 +7,14 @@ import { clamp, rnd, TAU } from '../core/math.js';
 import { S, K, pressed, RACE, GR, LIVE } from '../game/state.js';
 import { JOY } from '../input/mobile.js';
 import { createShell } from './shell.js';
+import { dronNow } from './drone-list.js';
 import { createMissiles } from './missiles.js';
 import { createDroneHud } from './drone-hud.js';
 
 const ON = 1.5, OFF = .55, GO = 40, REV = 18, LIFT = 20, HIGH = 1.7, CD = .28, HOVER = 1.5;   // s de montar y de soltar · m/s · alto del coche con rotores · s entre misiles · m sobre el suelo, como poco
 
 export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, groundH, edges, ROOF, spawn, dustRing, AU, pop, bankCombo, wreck, megaShock, megaOn, garageEl, isRP, LATE }) {
-  const shell = createShell({ tilt, body, grad, HULL }), MIS = createMissiles({ scene, camera, grad, HULL, GB, groundH, spawn, dustRing, AU, wreck, megaShock, megaOn }), HUD = createDroneHud({ pad: i => LATE.PAD.name(i) });
+  const shell = createShell({ tilt, body, wheels: CAR.wheels, grad, HULL }), MIS = createMissiles({ scene, camera, grad, HULL, GB, groundH, spawn, dustRing, AU, wreck, megaShock, megaOn }), HUD = createDroneHud({ pad: i => LATE.PAD.name(i) });
   let on = false, k = 0, hide = false, rise = 0, cd = 0, side = 0, mouse = false, tick = 0, topT = 0, cPts = 0, cT = 0, had = null;
   const near = [], own = () => !!LIVE.RIV?.ceroDone;
   const free = () => own() && LIVE.running && !RACE.on && !LATE.MODES.over && !LIVE.INI && !LIVE.RIV.busy && !LIVE.RETO?.on && !LATE.TOUR.phase && !isRP() && garageEl.hidden && !GR.on && !S.leap;
@@ -70,12 +71,19 @@ export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, gr
     toggle();
   });
   document.getElementById('c').addEventListener('pointerdown', e => { if (on && e.pointerType === 'mouse' && e.button === 0) mouse = true; }); for (const n of ['pointerup', 'blur']) addEventListener(n, () => { mouse = false; });
+  // en el taller, con los drones delante: el elegido se monta en el coche y da vueltas. Otro coche u otro dron lo vuelven a montar
+  let pk = 0, pid = '', pt = 0;
+  function preview(dt, show) {
+    if (!show) { if (pk) { pk = 0; pid = ''; shell.pose(0, 0); } return; }
+    const id = dronNow() + Object.values(CAR.cfg).join(), p0 = pk; if (id !== pid) { if (!pid.startsWith(dronNow())) { pk = 0; AU.sfx('dronOn'); } pid = id; shell.make(); }
+    pk = Math.min(1, pk + dt / ON); shell.pose(pk, pt += dt); if (pk < 1 || p0 < 1) shell.clacs.forEach((c, i) => { if (p0 < c && pk >= c) AU.sfx('dronClac', i); });
+  }
   return {
-    toggle, fly, step, TOP, shell, MIS,
+    preview, toggle, fly, step, TOP, shell, MIS,
     get on() { return on; }, get k() { return k; }, get own() { return own(); },
     draw() { MIS.draw(); }, clean() { MIS.show(false); ROOF.show(false); },   // fotos y repetición: sin mira ni rejilla
     pose(v, t) { shell.pose(v, t, hide); }, get shown() { return shell.group.visible || hide; },   // repetición y fotos
-    get hide() { return hide; }, set hide(v) { if (v === hide || v && !shell.group.visible) return; hide = v; shell.group.visible = !v; },   // solo se esconde lo que se veía
+    get hide() { return hide; }, set hide(v) { if (v === hide || v && !shell.group.visible) return; hide = v; shell.hide(v); },   // solo se esconde lo que se veía
     park() { if (!on && !k) return; if (on) HUD.set(on = false); k = 0; shell.pose(0, 0); MIS.clear(); ROOF.show(false); },   // de golpe: taller, circuitos y menú de mundos
   };
 }
