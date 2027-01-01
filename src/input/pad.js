@@ -111,7 +111,7 @@ export function createPad(D) {
   function guide() {   // la chuleta de AJUSTES
     const g = (t, L) => `<div class="kg"><i>${t}</i><div>${L.map(([i, s]) => `<span><b>${typeof i === 'number' ? N[i] : i}</b> ${s}</span>`).join('')}</div></div>`, el = $('padk'); if (!el) return;
     el.innerHTML = g('CONDUCIR', [['LS', 'GIRAR'], [RT, 'ACELERAR'], [LT, 'FRENAR'], [A, 'FRENO DE MANO'], [Y, 'CLAXON'], [RB, 'PARACAÍDAS']])
-      + (LIVE.RIV?.ceroDone ? g('MODO DRON', [[R3, 'DRON'], [A, 'SUBIR'], [RB, 'BAJAR'], [`${N[X]} ${N[B]}`, 'MISILES']]) : '')
+      + (LIVE.RIV?.ceroDone ? g('MODO DRON', [[R3, 'DRON'], [A, 'SUBIR'], [RB, 'BAJAR'], [`${N[X]} ${N[B]}`, 'TONEL'], [LB, 'MISILES']]) : '')
       + g('TRUCOS CON EL STICK DERECHO', [['← →', 'BARREL ROLL'], ['↑', 'FRONT FLIP'], ['↓', 'BACK FLIP'], ['↖ ↗', 'HELICÓPTERO'], ['↙ ↘', 'SACACORCHOS'], [`${N[X]} ${N[B]}`, 'COMO Q Y E'], [`${N[LT]}+${N[RT]}`, 'MANUAL']])
       + g('MENÚS', [[VIEW, 'MENÚ'], [MENU, 'AJUSTES'], ['✚ ↑', 'FOTO'], ['✚ ↓', 'REINICIAR'], ['✚ ←', 'REINICIAR PIEZA'], ['✚ →', 'REPETICIÓN']]);
   }
@@ -130,10 +130,10 @@ export function createPad(D) {
     drive(dt) {
       const x = gp.axes[0], l = Math.max(0, Math.abs(x) - DEAD) / (1 - DEAD), j = Math.sign(x) * Math.min(1, l) ** CURVE;
       if (j && !D.auto()) { steering = JOY.on = true; JOY.x = j; } else if (steering) { steering = JOY.on = false; JOY.x = 0; }   // con el stick quieto valen las teclas
-      const fly = LIVE.DRONE?.on; if (hit(R3)) tap('KeyX');   // volando (§30): A sube, RB baja y X o B disparan
-      want({ KeyW: gp.buttons[RT].value > TRIG, KeyS: gp.buttons[LT].value > TRIG, KeyA: j < -.5, KeyD: j > .5, Space: down(A) || down(LB), ShiftLeft: fly && down(RB), KeyE: fly && (down(X) || down(B)), KeyB: down(Y), KeyP: down(DOWN) });   // reiniciar se mantiene: en carrera un toque no basta
-      const t = !fly && flicked(); if (t) { JOY.trick = t; tips = Math.min(tips, 1.5); }
-      if (!fly) { if (hit(X)) tap('KeyQ'); if (hit(B)) tap('KeyE'); if (hit(RB)) tap('Digit1'); }
+      const fly = LIVE.DRONE?.on; if (hit(R3)) tap('KeyX');   // volando (§30): A sube, RB baja, LB dispara y X, B o el stick derecho hacen el tonel
+      want({ KeyW: gp.buttons[RT].value > TRIG, KeyS: gp.buttons[LT].value > TRIG, KeyA: j < -.5, KeyD: j > .5, Space: down(A) || !fly && down(LB), ShiftLeft: fly && down(RB), KeyR: fly && down(LB), KeyB: down(Y), KeyP: down(DOWN) });   // reiniciar se mantiene: en carrera un toque no basta
+      const t = flicked(); if (t) { JOY.trick = t; tips = Math.min(tips, 1.5); }
+      if (hit(X)) tap('KeyQ'); if (hit(B)) tap('KeyE'); if (!fly && hit(RB)) tap('Digit1');
       if (hit(UP)) tap('KeyF'); else if (hit(LEFT)) tap('KeyO'); else if (hit(RIGHT)) tap('KeyL');
       else if (hit(VIEW)) tap('Tab'); else if (hit(MENU)) tap('KeyC');
       if (tips > 0) tips -= dt;

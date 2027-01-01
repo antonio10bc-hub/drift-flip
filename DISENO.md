@@ -642,7 +642,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 
 ## 23. El mando ([src/input/pad.js](src/input/pad.js))
 
-1. **No cambia la conducción:** cada botón simula su tecla y los sticks usan `JOY` (como el táctil). Una acción nueva se programa con su tecla y luego se le da un botón en `RUN`. **Volando** (§30), pulsar el stick derecho engancha o suelta el dron, A sube, RB baja y X o B disparan.
+1. **No cambia la conducción:** cada botón simula su tecla y los sticks usan `JOY` (como el táctil). Una acción nueva se programa con su tecla y luego se le da un botón en `RUN`. **Volando** (§30), pulsar el stick derecho engancha o suelta el dron, A sube, RB baja, LB dispara y X, B o el stick derecho hacen el tonel.
 2. **Los trucos van en el stick derecho,** uno por dirección (`TRICKS`): arriba y abajo son los flips; los lados, barrel roll; las diagonales, helicóptero y sacacorchos. Hay que soltarlo entre truco y truco.
 3. **Todo se puede hacer sin ratón.** Una pantalla nueva necesita su sitio en `where()` y en `RUN`; si son botones normales, le basta con `RUN.list`. Lo que ya venía pulsado al cambiar de pantalla no cuenta hasta soltarlo, salvo gatillos y stick al volver a conducir.
 4. **Manda lo último que se toca:** con el mando salen la barra de ayuda y el foco, y se esconden las teclas; al tocar teclado, ratón o pantalla, al revés. Los nombres de los botones son los del mando conectado (Xbox, PlayStation o Switch).
@@ -664,7 +664,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 1. **En el menú solo existe la CIUDAD:** ni flechas, ni puntos, ni otros sitios bloqueados. Al terminar la primera partida, el menú sale entero. Quien ya había jugado no la ve nunca.
 2. **Se empieza en un yermo:** cemento sin fin y cielo de día. Es un sitio aparte, con sus propias listas de piezas: nada de la ciudad se mueve ni se toca.
 3. **Se enseña haciendo, sin textos de explicación:** cada cosa aparece cuando la anterior ya se ha hecho, tras un par de segundos. Teclas de conducir → trucos (Q y E) → una barra → más barras y rampas → dos paredes (una baja, para saltar; otra alta).
-4. **Las teclas son hologramas en 3D alrededor del coche**, giradas con la cámara. La que se pulsa baja al 10 % de opacidad. En el móvil son los gestos y con mando, sus botones.
+4. **Las teclas son hologramas en 3D alrededor del coche** ([src/render/holo-keys.js](src/render/holo-keys.js)), giradas con la cámara. La que se pulsa baja al 10 % de opacidad. En el móvil son los gestos y con mando, sus botones.
 5. **Las piezas salen delante de donde estés**, con columna de luz, onda holográfica, guía en el suelo y marcador amarillo. Si te alejas sin usarlas, salen otras delante: nunca hay que volver a buscarlas.
 6. **Vale cualquier forma de usarlas:** a una pared se la salta, se sube, se corre por ella o se rompe.
 7. **La ciudad se genera desde el coche hacia fuera** ([src/render/gen-fx.js](src/render/gen-fx.js)): el borde de la onda va siempre dentro del plano mientras la cámara sube, y no hay tirones (todo se prepara con el cartel puesto). Con la altura, el plano cercano de la cámara se aleja (de 0,3 a 12 m): si no, desde arriba los suelos parpadean.
@@ -732,15 +732,16 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 
 ## 30. Los regalos de CERO y el modo dron ([src/start/cero-gift.js](src/start/cero-gift.js), [src/drone/drone.js](src/drone/drone.js))
 
-1. **Ganar a CERO abre dos cosas:** las proyecciones del taller (§17.13) y el modo dron. Tras el cartel de «¡LA CIUDAD ES TUYA!» las da él hablando, señalando cada botón, y acaba pidiéndote la X. Sale una vez (`won.regalo`); quien ya le había ganado lo ve al volver a la ciudad.
+1. **Ganar a CERO abre dos cosas:** las proyecciones del taller (§17.13) y el modo dron. Tras el cartel de «¡LA CIUDAD ES TUYA!» las da él hablando, señalando cada botón con el azul holográfico de las llamadas (el de ALEATORIO), y acaba pidiéndote la X. Sale una vez (`won.regalo`); quien ya le había ganado lo ve al volver a la ciudad.
 2. **Es tu coche en una carcasa, no otro vehículo** ([src/drone/shell.js](src/drone/shell.js)): bastidor y cuatro rotores gigantes que se montan alrededor pieza a pieza en 1,5 s. Vale para las cuatro clases. Al soltarla, el coche cae con su física de siempre.
    - **Hay diez** ([src/drone/drone-list.js](src/drone/drone-list.js), formas en [src/drone/models.js](src/drone/models.js)) y todos vuelan y disparan igual: solo cambia el aspecto. Se eligen en EXTRAS (§17.13), donde se montan en tu coche al momento. La elección es tuya, no de cada coche, y no va en los códigos DF-….
    - **El de serie son las RUEDAS VOLADORAS:** tus propias ruedas salen, se tumban, crecen y encienden. Las de verdad se esconden mientras tanto.
    - **Uno nuevo** se dibuja sobre el deportivo y se adapta solo a los demás coches: lo que abraza la carrocería se estira y los rotores se apartan. Necesita cuatro brazos con su rotor, algo que se encienda al arrancar y lanzamisiles.
-3. **Se vuela con lo que ya sabes:** acelerar, frenar y girar igual; ESPACIO sube, MAYÚS baja y Q o E disparan. La chuleta sale arriba al despegar; en táctil hay botones de subir, bajar y misil.
+3. **Se vuela con lo que ya sabes:** acelerar, frenar y girar igual; ESPACIO sube, MAYÚS baja, **Q y E hacen un tonel a izquierda y derecha** (una vuelta entera que aparta unos 6 m) y la R o el clic disparan. En táctil hay botones de subir, bajar y misil, y el tonel es deslizar hacia ese lado (en tableta, Q y E).
+   - **El primer vuelo lo enseñan las teclas holográficas** de la primera partida (§25.4, [src/drone/fly-guide.js](src/drone/fly-guide.js)): subir y bajar, y al usarlas, tonel y misil. Salen hasta completarlas una vez. Después, y en los demás vuelos al despegar, la chuleta de arriba.
 4. **El borde del mapa es el mismo que conduciendo** ([src/drive/edges.js](src/drive/edges.js)) y **hay techo** (`TOP`, 150 m, por encima de todo lo construido): una rejilla holográfica como la del borde, que solo se ve al acercarse. Los edificios paran al dron y sobre el agua flota.
 5. **Los misiles** ([src/drone/missiles.js](src/drone/missiles.js)) van a la mira y usan la destrucción de siempre, con sus materiales, su reparación y **sus puntos**.
-6. **Es para pasear y romper, no para correr:** volando no cuentan récords de zona, ni salta ningún duelo, ni hay guía. Una carrera, el taller o cambiar de mapa sueltan el dron.
+6. **Es para pasear y romper, no para correr:** volando no cuentan récords de zona, ni salta ningún duelo, ni hay guía. Una carrera o cambiar de mapa sueltan el dron. **El taller (G), no:** se abre en el aire, en EXTRAS, y al cerrarlo sigues volando donde estabas, con el dron que hayas elegido. Si lo sueltas ahí (X o su botón), el taller se cierra y el coche cae con su física de siempre.
 7. **Foto y repetición** lo enseñan volando, sin mira ni rejilla. En la foto, DRON (6) quita la carcasa y deja el coche flotando.
 8. El zumbido de los rotores es continuo: calla en pausa, menú y cambio de mapa (§28).
 

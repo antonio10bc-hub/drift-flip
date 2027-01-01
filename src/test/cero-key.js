@@ -7,7 +7,7 @@ export function createCeroKey({ RING, rails, railAt, placeAt }) {
   let test = false;
   LOCK.push(e => {
     if (!test || e.code !== 'Escape' || e.repeat || !LIVE.running || ['map', 'set', 'garage'].some(i => !document.getElementById(i).hidden) || LIVE.PHOTO?.ph) return false;
-    test = false; if (!LIVE.DFILM?.fin.on && !LIVE.RIV.ring && !S.grind) return false; LIVE.RIV.winCero(); return true;
+    test = false; if (!LIVE.DFILM?.fin.on && !LIVE.RIV.ring && !S.grind) return false; localStorage.removeItem('driftflip.vuelo'); LIVE.RIV.winCero(); return true;
   });
   addEventListener('keydown', e => {
     const R = LIVE.RIV; if (e.code !== 'Digit0' && e.code !== 'Numpad0' || e.repeat || e.target.tagName === 'INPUT' || !LIVE.running || RACE.on || S.grind || LIVE.DFILM?.on || R.busy) return;

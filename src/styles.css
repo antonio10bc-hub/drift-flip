@@ -971,17 +971,21 @@ body.touch #qk { display: none; }
 body.dron #tc :is(.tq, .te, .th) { display: none; }   /* volando, sus mandos son los de #drc */
 #drt { left: 50%; top: 16px; transform: translateX(-50%); display: flex; gap: 8px 18px; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 440px); padding: 10px 18px; background: var(--ink); color: #fff; font: 400 15px/1 var(--font); -webkit-text-stroke: 0; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); animation: rivIn .3s cubic-bezier(.2, 1.3, .4, 1) both; }
 #drt[hidden] { display: none; } #drt span { display: flex; align-items: center; gap: 7px; } #drt b { font-weight: 400; background: var(--red); padding: 4px 7px; } #drt i { font-style: normal; }
-#drc { display: none; } body.touch.dron:not(.dlg):not(.photo):not(.replay) #drc { display: block; }
+#drc { display: none; } body.touch.dron:not(.garage):not(.dlg):not(.photo):not(.replay) #drc { display: block; }
 #drc button { position: fixed; z-index: 6; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; display: grid; place-items: center; width: 64px; height: 64px; padding: 0; border-radius: 50%; border: 3px solid var(--ink); background: rgba(255, 255, 255, .82); color: var(--ink); font: 400 12px var(--font); -webkit-text-stroke: 0; }
 #drc button.on { background: var(--red); color: #fff; transform: scale(.95); } #drc .ic { width: 36px; height: 36px; margin: 0; }
 #drc .u { right: 14px; bottom: 250px; } #drc .d { right: 14px; bottom: 176px; } #drc .m { left: 14px; bottom: 200px; width: 84px; height: 84px; font-size: 13px; background: var(--red); color: #fff; }
 html:not(.mob) #drc .u { bottom: 200px; } html:not(.mob) #drc .d { bottom: 126px; } html:not(.mob) #drc .m { left: auto; right: 96px; bottom: 150px; }
+#drc .q { right: 164px; bottom: 244px; } #drc .e { right: 90px; bottom: 244px; } html.mob #drc :is(.q, .e) { display: none; }   /* en el móvil, el tonel es deslizar */
 body.gift #jdlg .bx { bottom: 104px; }   /* deja a la vista los botones que va señalando */
 #fin.habla u { display: none !important; }   /* mientras CERO habla, el botón de seguir está en su cuadro */
 /* CERO señala sus regalos mientras los cuenta (src/start/cero-gift.js) */
-body.gtal :is(#qk .gar, #tc .tw), body.gdro :is(#qk .dro, #tc .tx) { background: #ff4257; color: #fff; border-color: #fff; box-shadow: 0 0 0 3px var(--ink), 0 0 22px 4px #ff4257; animation: gcBeat 1.1s ease-in-out infinite; }
+body.gtal :is(#qk .gar, #tc .tw), body.gdro :is(#qk .dro, #tc .tx) { background: #062233; color: #fff; border-color: #35d8ff; box-shadow: 0 0 0 3px var(--ink), 0 0 26px 7px #35d8ff; }   /* el azul de las llamadas: taller, menú y ALEATORIO */
+body.gtal :is(#qk .gar, #tc .tw)::after, body.gdro :is(#qk .dro, #tc .tx)::after { content: ''; position: absolute; inset: -3px; border: 3px solid #35d8ff; pointer-events: none; animation: gcRing 1.1s ease-out infinite; }
+body.gtal :is(#qk .gar, #tc .tw) .ic, body.gdro :is(#qk .dro, #tc .tx) .ic { animation: gcBeat 1.1s ease-in-out infinite; }
+body.gtal #qk .gar, body.gdro #qk .dro { width: 60px; height: 60px; } body.gtal #qk .gar .ic, body.gdro #qk .dro .ic { width: 46px; height: 46px; } body.gtal #qk .gar b, body.gdro #qk .dro b { background: #35d8ff; color: var(--ink); font-size: 14px; }
 body.gdro :is(#qk, #tc) { z-index: 46; }   /* por encima del cuadro: hay que poder darle */
-@media (prefers-reduced-motion: reduce) { body.gtal :is(#qk .gar, #tc .tw), body.gdro :is(#qk .dro, #tc .tx), #drt { animation: none; } }
+@media (prefers-reduced-motion: reduce) { body.gtal :is(#qk .gar, #tc .tw)::after, body.gdro :is(#qk .dro, #tc .tx)::after, body.gtal :is(#qk .gar, #tc .tw) .ic, body.gdro :is(#qk .dro, #tc .tx) .ic, #drt { animation: none; } }
 html:not(.mob) body.touch #spd { bottom: calc(max(24px, env(safe-area-inset-bottom, 0px)) + 98px); }   /* encima de las flechas de girar */
 html:not(.mob) body.touch #dx { bottom: calc(max(24px, env(safe-area-inset-bottom, 0px)) + 98px); }
 

@@ -57,7 +57,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const css = c => hex((SIGN[c] || HOLO[c] || { c: 0xffffff }).c);
   const extraBox = () => `<button class="xb" data-xt="${xt}">${icon('dron')}<strong>EXTRAS</strong><small>HOLOGRAMAS · DRONES</small>${icon('arrow-right')}</button>`;
   const extraTabs = k => `<div class="xt"><button data-xt="" aria-label="VOLVER">${icon('arrow-left')}</button>${[['holo', 'HOLOGRAMAS'], ['dron', 'DRONES']].map(([x, t]) => `<button data-xt="${x}" class="${x === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-  const dronGrid = () => `<div class="hg dg">${DRON_IDS.map(d => `<button data-dr="${d}" class="${d === dronNow() ? 'on' : ''}" style="--h:${hex(DRON[d].c)}"><i></i><span>${DRON[d].name}</span></button>`).join('')}</div>`;
+  const dronGrid = () => `<div class="hg dg">${LIVE.DRONE?.on ? '<button data-dr="no" class="w">SOLTAR EL DRON</button>' : ''}${DRON_IDS.map(d => `<button data-dr="${d}" class="${d === dronNow() ? 'on' : ''}" style="--h:${hex(DRON[d].c)}"><i></i><span>${DRON[d].name}</span></button>`).join('')}</div>`;
   const extraGrid = k => k === 'dron' ? dronGrid() : holoGrid();
   const putDron = d => { sfx(setDron(d) ? 'part' : 'click'); };
   const holoGrid = () => { const pr = progress(), chip = (h, boss) => { const l = lockOf('holo', h, pr);
@@ -186,7 +186,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   let outT = 0;
   const toggle = on => {   // MIS COCHES siempre abierto a la derecha; los dos paneles entran y salen deslizando por los lados
     clearTimeout(outT); el.classList.remove('out'); sub.classList.remove('out');
-    if (on) { if (row >= rowKeys().length) setRow(0, true); el.hidden = false; sub.hidden = MOB; document.body.classList.add('garage'); render(); renderSub(); return; }
+    if (on) { if (LIVE.DRONE?.on) setRow(nav().indexOf('dron')); else if (row >= rowKeys().length) setRow(0, true); el.hidden = false; sub.hidden = MOB; document.body.classList.add('garage'); render(); renderSub(); return; }
     unpv(); ren = men = -1; codeOn = false; document.body.classList.remove('garage');
     if (el.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.hidden = sub.hidden = true; return; }
     el.classList.add('out'); sub.classList.add('out');   // animación de salida; luego se ocultan de verdad
@@ -199,6 +199,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     if (d.x) { toggle(false); return; }
     if (d.tab) setTab(+d.tab);
     else if (d.xt !== undefined) { if (d.xt) setRow(nav().indexOf(d.xt)); else setRow(0, true); sfx('click'); }
+    else if (d.dr === 'no') { LIVE.DRONE.drop(); return; }   // abierto volando: el coche cae desde donde esté
     else if (d.dr) putDron(d.dr);
     else if (d.help) { helpOn = !helpOn; try { localStorage.setItem('driftflip.ayudaTaller', helpOn ? '1' : '0'); } catch {} sfx('click'); }
     else if (d.cl) selCls(d.cl);

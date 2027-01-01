@@ -14,6 +14,7 @@ export function createDriveView({ groundH, CAR, car, tilt, body, wheels, tailSet
     car.position.set(S.x, S.y + S.manK * .42, S.z); car.rotation.y = S.yaw;
     let tR = 0, tP = 0, tY = 0;
     if (S.trick) { const p = S.trick.done ? 1 : clamp(S.trick.t / S.trick.T.dur, 0, 1), e = (1 - (1 - p) ** 2.4) * TAU, T = S.trick.T; tR = (T.roll || 0) * e; tP = (T.pitch || 0) * e; tY = (T.yaw || 0) * e; }
+    tR += LIVE.DRONE?.roll || 0;   // el tonel del dron
     tilt.rotation.set(S.pitch - S.surfP + tP, tY, S.lean + S.surfR + tR + S.wallRoll);
     if (S.leap) LATE.LEAP.tilt(tilt);
     body.scale.set(1 + S.comp * .5, 1 - S.comp, 1 + S.comp * .25); body.position.y = -S.comp * .2;

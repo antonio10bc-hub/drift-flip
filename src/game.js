@@ -488,7 +488,7 @@ function drive(dt) {
   }
   interpPose(LIVE.physAcc / FIXED_DT); if (!RACE.on && !MODES.over) { const k = clamp(LIVE.physAcc / FIXED_DT, 0, 1); LIVE.RIV.draw(k); LIVE.RETO.draw(k); ARROW.draw(dt, !!N.guide?.riv && !LIVE.EX.word.on, car, S, N.guide?.to.entry, COURSEFX.bad); if (LIVE.DFILM?.on) ARROW.hide(); }
   RESULT.step(LIVE.DFILM?.talk?.on ? 0 : dt); HITO.step(dt, USE.section === 'ciudad' && mine() && !TOUR.phase && !BARRIOS.on && !LIVE.RIV.hunt && !LIVE.DFILM?.on && !LIVE.EX.word.on); LIVE.DFILM?.step(dt); LIVE.INI?.draw(dt); { const z = barrioNow(); if (BARRIOS.step(dt, z, S)) METER.track('district_discovered', { barrio: z, lleva: BARRIOS.count }); }
-  GIFT.step(dt); LIVE.DRONE.draw();
+  GIFT.step(dt); LIVE.DRONE.draw(dt);
   if (RACE.on) GHOST.draw(clamp(LIVE.physAcc / FIXED_DT, 0, 1));
   if (RACE.done) RCAM.step(RACE.slow > 0 ? dt * .6 : dt);
 }
@@ -501,7 +501,7 @@ function frame(now) {
   const rp = isRP(), ph = LIVE.PHOTO.ph, fly = LIVE.PHOTO.fly, md = MODES.active(); if (LIVE.INI?.over) LIVE.INI = null;
   post.uniforms.uFish.value = SEL.on || !LIVE.running ? 0 : ph ? +!!LIVE.PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on && !RACE.done ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
   RND.quality.tick(raw, LIVE.running && !SEL.on && !rp && !ph && mapEl.hidden && setEl.hidden && garageEl.hidden && !GR.on && !LIVE.CREATOR?.paused && !LIVE.INI?.lock && !LIVE.DFILM?.on);
-  if (SEL.on || !RACE.on) GHOST.hide(); if (SEL.on || RACE.on || !garageEl.hidden || GR.on) LIVE.DRONE.park();
+  if (SEL.on || !RACE.on) GHOST.hide(); if (SEL.on || RACE.on || (!garageEl.hidden || GR.on) && !LIVE.DRONE.on) LIVE.DRONE.park();   // el taller abierto en el aire no lo suelta
   if (SEL.on) { LIVE.physAcc = 0; prevP.ok = false; selStep(dt); }   // mapa del mundo: islas, cámara propia
   else if (LIVE.running) {
     if (ph) { LIVE.physAcc = 0; LIVE.PHOTO.photoCam(dt); }   // modo foto: todo congelado (también sobre una repetición en pausa)
