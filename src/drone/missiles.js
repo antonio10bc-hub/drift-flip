@@ -66,7 +66,7 @@ export function createMissiles({ foes, tilt, scene, camera, grad, HULL, GB, grou
   return {
     get aim() { return at; }, get n() { return pool.filter(m => m.on).length; }, get busy() { return BM.on || hits.length > 0; },
     fire(from) {   // from: la boca del lanzador · false: no queda ninguno libre
-      const m = pool.find(o => !o.on && !o.big); if (!m) return false; launch(m, from, at, SPEED); m.foe = foe; AU.sfx('misil', from.x, from.y, from.z);
+      const m = pool.find(o => !o.on && !o.big); if (!m) return false; launch(m, from, at, SPEED); m.foe = foe; m.seen = false; AU.sfx('misil', from.x, from.y, from.z);
       for (let i = 0; i < 7; i++) spawn(i % 2 ? 0xffe070 : 0xffffff, from, V(S.vx - m.v.x * .1 + rnd(-3, 3), S.vy + rnd(-2, 2), S.vz - m.v.z * .1 + rnd(-3, 3)), .22, rnd(.25, .5), { basic: true });
       return true;
     },
@@ -87,6 +87,7 @@ export function createMissiles({ foes, tilt, scene, camera, grad, HULL, GB, grou
       if (flT > 0) { flT -= dt; flash.visible = flT > 0; flash.scale.setScalar(flK * (3.5 + (1 - Math.min(1, flT / .22)) * 5)); flash.material.opacity = clamp(flT / .22, 0, 1) * .8; }
       for (const m of pool) {
         if (!m.on) continue; const p = m.g.position, l = m.v.length() * dt, n = Math.ceil(l / 1.2); m.d += l; m.g.rotateZ(dt * (m.big ? 4 : 9)); if (m.big) m.g.scale.setScalar(Math.min(BIG.fly, m.g.scale.x + dt * 9)); let hit = m.d > RANGE * 1.3, b = null;
+        if (m.foe && !m.big && !m.seen) { const k = foes.see(m.foe, m.v, m.foe.p.distanceTo(p)); if (k) m.seen = true; if (k > 0) m.foe = null; }   // te ha visto venir
         if (m.foe?.on) { dir2.copy(m.foe.p).sub(p); dir2.y += m.foe.cy; const v = m.v.length(); if (dir2.dot(m.v) > 0) { m.v.lerp(dir2.setLength(v), Math.min(1, dt * 9)).setLength(v); m.g.lookAt(dir2.copy(p).add(m.v)); } }
         for (let i = 0; i < n && !hit; i++) { p.addScaledVector(m.v, dt / n); b = inBox(p.x, p.y, p.z); hit = !!b || under(p.x, p.y, p.z) || (m.big ? foes.hit(p, 7, true) : foes.hit(p, 3.6)); }
         if (hit) { m.on = false; m.g.visible = false; dir2.copy(m.v).normalize(); if (Math.hypot(dir2.x, dir2.z) < .2) dir2.x = .2; if (m.big) foes.blast(p, BIG.blast); (m.big ? bigBoom : boom)(p, b); continue; }
