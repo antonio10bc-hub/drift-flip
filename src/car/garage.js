@@ -1,5 +1,6 @@
 // Drift Flip · el taller (G): pestañas, piezas, muestras de color y MIS COCHES.
 import { icon } from '../hud/icons.js';
+import { LIVE } from '../game/state.js';
 import { MOB } from '../input/mobile.js';
 import { VEH } from './car-oddballs.js';
 import { PAL } from './paint.js';
@@ -199,7 +200,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   };
   el.addEventListener('click', onClick);
   addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT') return;
+    if (e.target.tagName === 'INPUT' || LIVE.PHOTO?.ph) return;   // en la foto, la G es el ESTUDIO
     if (e.code === 'KeyG') { toggle(el.hidden || el.classList.contains('out')); return; }
     if (el.hidden) return;
     unpv();   // con el ratón encima de una muestra, el teclado cambiaba el coche de vista previa y al salir se perdía el cambio
