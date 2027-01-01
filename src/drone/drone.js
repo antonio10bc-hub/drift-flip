@@ -7,7 +7,8 @@ import { clamp, rnd, smooth, TAU } from '../core/math.js';
 import { S, K, pressed, RACE, GR, LIVE } from '../game/state.js';
 import { JOY } from '../input/mobile.js';
 import { createShell } from './shell.js';
-import { dronNow, dronFly } from './drone-list.js';
+import { dronNow, dronFly, skinNow, setSkin } from './drone-list.js';
+import { makeCar } from '../car/car.js';
 import { createMissiles } from './missiles.js';
 import { createFoes } from './foes.js';
 import { createGraze } from './graze.js';
@@ -15,10 +16,11 @@ import { createDroneHud } from './drone-hud.js';
 import { createRun } from './run.js';
 import { createFlyGuide } from './fly-guide.js';
 
+const CALM = { lv: 0, boss: 0 };
 const ON = 1.5, OFF = .55, REV = 18, R3 = 2.9, HIGH = 1.7, HOVER = 1.5, PUSH = .14, SLIDE = 2.7, ARC = 1.7, WIND = .24, OUT = 5.6, HOLD = .35, HULLS = 3;   // s de montar y de soltar · m/s marcha atrás · m de radio con los rotores puestos · alto del coche con rotores · m sobre el suelo, como poco · s que tarda el tonel en dar su empujón, lo que se frena y m que sube en arco · rad que coge de carrerilla hacia el otro lado y rad/s con los que sale, que el muelle frena pasándose un poco · s con la R pulsada hasta que empieza a cargarse el misil enorme · misiles que aguanta. Lo que cambia de un dron a otro, en drone-list.js
 
-export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, groundH, edges, ROOF, spawn, dustRing, AU, pop, bankCombo, addCombo, showTrick, DX, wreck, megaShock, megaOn, garageEl, isRP, LCARS, front, LATE }) {
-  const RUN = createRun({ AU, DX, LCARS, front, cero: () => LIVE.RIV?.cero });
+export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, groundH, edges, ROOF, spawn, dustRing, AU, pop, bankCombo, addCombo, showTrick, DX, wreck, megaShock, megaOn, garageEl, isRP, LCARS, front, part, snapObj, LATE }) {
+  const RUN = createRun({ AU, DX, LCARS, front, cero: () => LIVE.RIV?.cero, prize: () => { if (skinNow() === null) { setSkin(false); gift = 2.6; } } }); let gift = 0;   // gift: s hasta ponerte los colores de CERO, la primera vez que cae su gigante
   const shell = createShell({ tilt, body, wheels: CAR.wheels, grad, HULL }), FOES = createFoes({ scene, camera, grad, HULL, SOLID: shell.SOLID, GB, groundH, TOP, spawn, dustRing, AU, pop, score, hurt, DX, rolling: () => rollT < 1, log: RUN.add, say: RUN.say }), GRAZE = createGraze({ scene, GB, spawn, AU, pay }), MIS = createMissiles({ foes: FOES, tilt, scene, camera, grad, HULL, GB, groundH, spawn, dustRing, AU, wreck, megaShock, megaOn }), HUD = createDroneHud({ pad: i => LATE.PAD.name(i) });
   let on = false, k = 0, hide = false, rise = 0, cd = 0, side = 0, mouse = false, tick = 0, topT = 0, cPts = 0, cT = 0, had = null;
   let roll = 0, rollT = 1, next = 0, ac = 0, sway = 0, lag = 0, arc = 0, tT = 0, tCd = 0, dash = false, tapW = -1e4, rT = 0, tic = 0, revT = 0, hp = HULLS, inv = 0, F = dronFly();   // inv: s que no te pueden volver a dar · tonel en marcha: lado, por dónde va (0..1) y el que espera · aceleración hacia delante, que no cambia de golpe · m/s de lado que lleva del tonel, que la cámara no sigue de golpe · m que se queda atrás la cámara · altura del arco · turbo que queda, lo que falta para el siguiente, si se ha pedido y cuándo se pulsó la W · s con la R pulsada y avisos de carga que han sonado
@@ -102,6 +104,7 @@ export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, gr
   }
   function step(dt) {   // en cada paso de física, antes de conducir o volar
     if (inv > 0) inv -= dt;
+    if (gift > 0 && (gift -= dt) <= 0) { setSkin(true); pop('¡LOS COLORES DE CERO SON TUYOS!', '#ff4257'); AU.sfx('letraFull'); if (on) { shell.make(); burst(V(S.x, S.y + .8, S.z), 40, 14); dustRing(S.x, S.y, S.z, 22, 12, .9); } }
     if (own() !== had) HUD.own(had = own());
     if (on && !free()) toggle(false); const k0 = k; k = clamp(k + (on ? dt / ON : -dt / OFF), 0, 1); shell.pose(k, LIVE.simT, hide); HUD.step(dt); RUN.step(dt); MIS.step(dt); if (k >= 1) GUIDE.step(dt); if (rollT < 1 && (rollT = Math.min(1, rollT + dt / F.roll)) === 1) S.leanV += roll * OUT; MIS.show(on && k > .9);
     if (on) { shell.clacs.forEach((c, i) => { if (k0 < c && k >= c) { AU.sfx('dronClac', i); burst(shell.arm(i), 12, 6); S.trauma = Math.min(1, S.trauma + .16); S.compV += .6; } }); if (k0 < 1 && k >= 1) dustRing(S.x, groundH(S.x, S.z, S.y + .6), S.z, 22, 12, .9); }
@@ -123,7 +126,7 @@ export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, gr
   function drop() { toggle(false); garageEl.close(); }   // soltarlo desde el taller abierto en el aire: se cierra y el coche cae
   function preview(dt, show) {
     if (!show) { if (pk) { if (on) { k = pk; shell.make(); } pk = 0; pid = ''; shell.pose(on ? k : 0, LIVE.simT); } return; }
-    const id = dronNow() + Object.values(CAR.cfg).join();
+    const id = dronNow() + skinNow() + Object.values(CAR.cfg).join();
     if (on && !pk) { pk = Math.max(k, .01); pid = id; rollT = 1; next = ac = sway = lag = arc = tT = rT = tic = 0; GUIDE.clean(); FOES.hide(); MIS.show(false); ROOF.show(false); }   // abierto volando: sigue puesto, no se vuelve a montar
     const p0 = pk; if (id !== pid) { if (!pid.startsWith(dronNow())) { pk = 0; AU.sfx('dronOn'); } pid = id; shell.make(); }
     pk = Math.min(1, pk + dt / ON); shell.pose(pk, pt += dt); if (pk < 1 || p0 < 1) shell.clacs.forEach((c, i) => { if (p0 < c && pk >= c) AU.sfx('dronClac', i); });
@@ -131,13 +134,18 @@ export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, gr
   return {
     preview, toggle, drop, fly, step, TOP, shell, MIS, FOES, RUN, get hp() { return hp; },
     get on() { return on; }, get k() { return k; }, get own() { return own(); },
+    get war() { return on ? { lv: FOES.level, boss: FOES.boss ? FOES.rage ? 2 : 1 : 0 } : CALM; },   // para la música
+    shot() {   // tu coche con su dron puesto, para la imagen del récord (src/share/chaos-card.js)
+      const c = makeCar(part, { cfg: CAR.cfg, persist: false }), s = createShell({ tilt: c.tilt, body: c.body, wheels: c.wheels, grad, HULL }); s.make(); s.pose(1, 0);
+      try { return snapObj(c.car, { clear: true, trim: true, px: [960, 600], dir: V(-5, 3.4, 8).normalize() }, c); } finally { s.group.traverse(o => o.geometry?.dispose()); c.dispose(); }
+    },
     get roll() {   // giro del tonel, para dibujarlo (drive-view.js): se recuesta hacia el otro lado, da la vuelta y llega con velocidad, que remata el muelle
       if (rollT >= 1) return 0; if (rollT < .16) return -roll * WIND * smooth(rollT / .16);
       const u = (rollT - .16) / .84, u2 = u * u, u3 = u2 * u; return roll * (-WIND * (2 * u3 - 3 * u2 + 1) + 3 * (u3 - 2 * u2 + u) + TAU * (3 * u2 - 2 * u3) + OUT * F.roll * .84 * (u3 - u2));
     },
     get turbo() { return on ? { k: 1 - tCd / F.wait, wait: tCd > 0, run: tT > 0 } : null; },   // para la barra (src/drive/boost.js)
     get sway() { return sway; }, get lag() { return on ? lag : 0; },
-    draw(dt) { MIS.draw(); FOES.draw(dt); GRAZE.show(true); GUIDE.draw(dt, tilt.getWorldPosition(at)); }, clean() { FOES.hide(); GRAZE.show(false); HUD.war(0); MIS.show(false); ROOF.show(false); GUIDE.clean(); },   // fotos y repetición: sin mira ni rejilla
+    draw(dt) { MIS.draw(); FOES.draw(dt); GRAZE.show(true); GUIDE.draw(dt, tilt.getWorldPosition(at)); }, clean(photo) { if (!photo) FOES.hide(); GRAZE.show(false); HUD.war(0); MIS.show(false); ROOF.show(false); GUIDE.clean(); },   // fotos y repetición: sin mira ni rejilla; los de CERO, solo en la foto (photo)
     pose(v, t) { shell.pose(v, t, hide); }, get shown() { return shell.group.visible || hide; },   // repetición y fotos
     get hide() { return hide; }, set hide(v) { if (v === hide || v && !shell.group.visible) return; hide = v; shell.hide(v); },   // solo se esconde lo que se veía
     park() { if (!on && !k) return; if (on) HUD.set(on = false); RUN.end(false); RUN.clean(); GUIDE.stop(); GUIDE.clean(); FOES.stop(); GRAZE.clear(); HUD.war(0); k = 0; rollT = 1; next = ac = sway = lag = arc = tT = tCd = rT = tic = 0; S.boost = S.boostL = 0; shell.pose(0, 0); MIS.clear(); ROOF.show(false); },   // de golpe: taller, circuitos y menú de mundos

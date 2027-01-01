@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { clamp, TAU } from '../core/math.js';
 import { buildDrone } from './builder.js';
 import { MODELS } from './models.js';
-import { dronNow } from './drone-list.js';
+import { dronNow, skinNow } from './drone-list.js';
 
 const AT = [.3, .42, .54, .66], CLAC = .2, Y = -.7;   // cuándo sale cada brazo y cuánto tarda en encajar (en k) · el suelo, visto desde el coche
 const WAT = [.06, .14, .22, .3], WCLAC = .44;   // las ruedas salen antes y tardan más: se tumban y crecen por el camino
@@ -22,9 +22,9 @@ export function createShell({ tilt, body, wheels, grad, HULL }) {
   }
   const bare = () => { for (const w of wheels) w.piv.visible = true; };
   function make() {
-    bare(); const s = size(), id = dronNow(), n = id + s.X.toFixed(2) + s.hl.toFixed(2) + s.h.toFixed(2); if (n === key) return; key = n; fly = id === 'ruedas';
+    bare(); const s = size(), id = dronNow(), n = id + !!skinNow() + s.X.toFixed(2) + s.hl.toFixed(2) + s.h.toFixed(2); if (n === key) return; key = n; fly = id === 'ruedas';
     for (const g of [...all.children]) { all.remove(g); g.traverse(o => o.geometry?.dispose()); }
-    M = buildDrone(MODELS[id], s, SOLID, HULL); all.add(M.frame, ...M.arms, ...M.guns);
+    M = buildDrone(MODELS[id], s, SOLID, HULL, skinNow()); all.add(M.frame, ...M.arms, ...M.guns);
     from = M.arms.map(g => { const w = fly && own(g.userData); if (!w) return null; const p = new THREE.Vector3(); for (let o = w.piv; o && o !== tilt; o = o.parent) p.applyMatrix4(o.matrix); p.y -= Y; return { w, p }; });
   }
   return {

@@ -29,6 +29,8 @@ export function createMainMenu({ LCARS, mapEl, setEl, CAR, snapCar, spinCar, gar
     canOpen: () => LIVE.running && !LATE.SEL.on && !LIVE.PHOTO?.ph && garageEl.hidden && !GR.on && setEl.hidden && !isRP() && !LIVE.CREATOR?.paused,
     onOpen: on => { LATE.GLOBO.open(on, RACE.on, MENU.teach); STATS.score(LIVE.score, mine()); for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; },
     nav: { cell: CELL, keys: ZKEY, zones: () => LIVE.ZONES, pieces: () => LIVE.PIECES, color: z => ZCOL[z], name: z => ZNAME[z], rec: z => ZREC[z], at: (x, z) => pieceAt(x, z)?.zone || areaOf(x, z), go: goZone, own: ownOf, seen: z => LATE.BARRIOS.has(z), count: () => LATE.BARRIOS.count, pic: z => LATE.BARRIOS.pic(z), front: z => LATE.BARRIOS.front(z), cars: LCARS, fresh: () => LATE.BARRIOS.fresh() },
+    chaos: () => LIVE.DRONE?.own ? LIVE.DRONE.RUN.best : null,
+    chaosCard: async () => { const C = await import('../share/chaos-card.js'), r = await C.sendImage(await C.makeChaosCard({ ...LIVE.DRONE.RUN.best, name: STATS.name, car: LIVE.DRONE.shot(), fmt })), b = mapEl.querySelector('[data-caos]'); if (r === 'no' || !b) return; AU.sfx('ui', 'save'); b.textContent = { copied: 'COPIADA', saved: 'GUARDADA', shared: 'COMPARTIDA' }[r]; },
     photo: () => MMA.photo(), car: () => S, snap: () => snapCar(CAR.cfg, { clear: true }),
     words: () => [{ title: 'LETRAS DE LA CIUDAD', ...LIVE.EX.W }, { title: 'LETRAS DEL AEROPUERTO', ...LIVE.EX.WA }], missing: () => LIVE.EX.letters.filter(L => !L.W.got.has(L.i) && !L.off).map(L => ({ x: L.x, z: L.z, css: L.W.css, ch: L.ch })), letters: () => LIVE.EX.letters.filter(L => !L.off).map(L => ({ x: L.x, z: L.z, css: L.W.css, ch: L.ch, got: L.W.got.has(L.i) })),
     circuits: {

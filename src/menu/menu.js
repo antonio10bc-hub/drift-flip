@@ -170,8 +170,10 @@ export function createMenu(D) {
   const CAR = { id: 'carrera', name: 'CARRERA', kana: '一時停止', icon: IC.carrera, when: () => D.inRace(), ...raceSection({ box, race: { ...D.race, resume: () => toggle(false), again: () => { toggle(false); D.race.again(); }, world: () => D.world(), city: () => { toggle(false); D.race.city(); } }, fmtT, medals: D.medals, medalC: D.medalC }) };
 
   // ---------- TROFEOS: medallas, palabras y récords ----------
+  const chaos = c => !c ? '' : `<h3>RÉCORD DE CAOS ${c.pts ? '<button data-caos="1">COMPARTIR</button>' : ''}</h3><div class="zr ca" style="--c:#ffe070">${[['PUNTOS', c.pts], ['OLEADAS', c.olas], ['GIGANTES', c.gig]].map(([n, v]) => `<div class="${v ? 'g' : ''}"><span>${n}</span><b>${fmt(v)}</b></div>`).join('')}</div>`;   // c: null si aún no tienes el dron
   const TRO = {
     id: 'trofeos', name: 'TROFEOS', kana: '栄光', icon: IC.trofeos,
+    async click(d) { if (!d.caos || busy) return; busy = true; try { await D.chaosCard(); } catch {} finally { busy = false; } },
     render() {
       const cl = Object.keys(D.classes), n = [0, 0, 0, 0], M = D.circuits.list.map(c => ['', ...cl].map(k => { const m = D.circuits.rec(k ? c.id + '|' + k : c.id).medal || 0; n[m]++; return m; }));
       const total = M.length * (cl.length + 1), zs = D.nav.zones(), zr = zs.filter(z => D.nav.rec(z) != null).length;
@@ -179,7 +181,7 @@ export function createMenu(D) {
       box.innerHTML = '<div class="tr"><div><div class="md">' + [1, 2, 3].map(m => `<div>${coin(m, true)}<b>${n[m]}</b><small>${D.medals[m]}</small></div>`).join('') + `<p>${total - n[0]}/${total}<small>MEDALLAS</small></p></div>`
         + '<div class="tb"><table><thead><tr><th></th><th>LIBRE</th>' + cl.map(k => `<th>${D.classes[k].label}</th>`).join('') + '</tr></thead><tbody>'
         + D.circuits.list.map((c, i) => `<tr><th>${c.name}</th>${M[i].map(m => `<td>${coin(m)}</td>`).join('')}</tr>`).join('') + '</tbody></table></div></div>'
-        + '<div>' + `<h3>RIVALES VENCIDOS <small>${D.riv().count()}/${D.riv().total}</small></h3><div class="rvs">` + [...zs, 'cero'].map(z => { const r = z === 'cero' ? CERO : RIVAL[z], w = z === 'cero' ? D.riv().ceroDone : mineZ(z), hid = z === 'cero' ? !D.riv().open : !known(z); return `<div class="${w ? 'g' : ''}" style="--c:${z === 'cero' ? '#fff' : D.nav.color(z)}">${hid ? icon('rival-hidden', 'em') + '<b>???</b>' : emblemSvg(r.id) + '<b>' + r.name + '</b>'}</div>`; }).join('') + '</div>' + D.words().map(w => `<h3>${w.title} <small>${w.got.size}/${w.w.length}</small></h3><div class="wd" style="--c:${w.css}">${[...w.w].map((ch, i) => `<i class="${w.got.has(i) ? 'g' : ''}">${ch}</i>`).join('')}</div>`).join('')
+        + '<div>' + `<h3>RIVALES VENCIDOS <small>${D.riv().count()}/${D.riv().total}</small></h3><div class="rvs">` + [...zs, 'cero'].map(z => { const r = z === 'cero' ? CERO : RIVAL[z], w = z === 'cero' ? D.riv().ceroDone : mineZ(z), hid = z === 'cero' ? !D.riv().open : !known(z); return `<div class="${w ? 'g' : ''}" style="--c:${z === 'cero' ? '#fff' : D.nav.color(z)}">${hid ? icon('rival-hidden', 'em') + '<b>???</b>' : emblemSvg(r.id) + '<b>' + r.name + '</b>'}</div>`; }).join('') + '</div>' + chaos(D.chaos()) + D.words().map(w => `<h3>${w.title} <small>${w.got.size}/${w.w.length}</small></h3><div class="wd" style="--c:${w.css}">${[...w.w].map((ch, i) => `<i class="${w.got.has(i) ? 'g' : ''}">${ch}</i>`).join('')}</div>`).join('')
         + `<h3>TERRITORIOS CON RÉCORD <small>${zr}/${zs.length}</small></h3><div class="zr">` + zs.map(z => `<div class="${D.nav.rec(z) != null ? 'g' : ''}" style="--c:${D.nav.color(z)}"><span>${known(z) ? D.nav.name(z) : '???'}</span><b>${fmtT(D.nav.rec(z))}</b></div>`).join('') + '</div></div></div>';
     },
   };

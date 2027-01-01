@@ -19,6 +19,7 @@ function mobile() {
   const rot = document.createElement('div'); rot.id = 'rot'; rot.textContent = 'GIRA EL MÓVIL EN VERTICAL'; document.body.append(rot);
   if (matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) try { screen.orientation?.lock?.('portrait')?.catch(() => {}); } catch {}   // instalado como app: se queda en vertical
   const R = 105, DEAD = 14, CURVE = 1.8, SWT = 160, BRK = 46;   // px de giro completo, zona muerta, curva de respuesta (suave cerca del centro), ventana del deslizamiento (ms), tirar hacia abajo para frenar
+  const FLICK = [110, 52];   // volando: ventana del gesto (ms) y px hacia un lado. Girar normal es más lento y no llega
   const SW = () => Math.max(120, innerWidth * .32);   // deslizamiento mínimo: un gesto exagerado (un tercio de pantalla en SWT ms) para no saltar sin querer al conducir
   const ring = document.createElement('div'); ring.id = 'joy'; ring.innerHTML = '<i></i>'; ring.hidden = true; document.body.append(ring);
   const knob = ring.firstChild;
@@ -51,8 +52,11 @@ function mobile() {
     if (e.pointerId !== id) return;
     const t = e.timeStamp; cx = e.clientX; cy = e.clientY;
     pts.push({ x: cx, y: cy, t, jx: JOY.x }); while (pts.length > 1 && t - pts[0].t > SWT) pts.shift();   // solo cuenta lo recorrido en los últimos SWT ms
+    const fly = document.body.classList.contains('dron'); if (fly) while (pts.length > 1 && t - pts[0].t > FLICK[0]) pts.shift();
     const p0 = pts[0], dx = cx - p0.x, dy = cy - p0.y;
-    if (t > cool && Math.hypot(dx, dy) > SW() && Math.abs(dy) > Math.abs(dx) * .5 && Math.abs(dy) > 70) {   // deslizamiento rápido en diagonal: truco
+    if (fly) {   // volando, el tonel es un toque rápido hacia ese lado: corto y en horizontal también vale
+      if (t > cool && Math.abs(dx) > FLICK[1] && Math.abs(dx) > Math.abs(dy) * .6) { JOY.trick = dx < 0 ? 'barrelL' : 'barrelR'; cool = t + 320; vib(12); ox = cx; oy = cy; pts = [{ x: cx, y: cy, t, jx: 0 }]; ring.classList.remove('fl'); void ring.offsetWidth; ring.classList.add('fl'); }
+    } else if (t > cool && Math.hypot(dx, dy) > SW() && Math.abs(dy) > Math.abs(dx) * .5 && Math.abs(dy) > 70) {   // deslizamiento rápido en diagonal: truco
       const L = dx < 0, px = p0.jx;   // el giro de antes del gesto elige helicóptero o sacacorchos
       JOY.trick = dy < 0 ? (L ? (px < -.5 ? 'heliL' : px > .5 ? 'corkL' : 'barrelL') : (px > .5 ? 'heliR' : px < -.5 ? 'corkR' : 'barrelR')) : (L ? 'front' : 'back');
       cool = t + 260; vib(12);

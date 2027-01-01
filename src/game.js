@@ -467,7 +467,7 @@ const RESULT = createResult({ CARTEL });   // el cartel de fin de carrera
 const TOUR = createTour({ AU, mapEl, garageEl, front: snapFront, INTRO, GCALL, RESULT, rookie, LCARS, LATE });   // CHISPA te enseña el juego al ganarle
 const HITO = createMilestone({ pts: () => STATS.get('pts'), rank: () => RANK.load(), up: () => RESULT.on, sfx: () => AU.sfx('letraFull'), track: (puntos, puesto) => METER.track('points_milestone', { puntos, puesto }),   // 100.000, 1 millón…: el cartel grande con tu coche y tu puesto
   show: o => RESULT.show({ ...o, cfg: CAR.cfg }) });
-LIVE.DRONE = createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, groundH, edges, ROOF, spawn, dustRing, AU, pop, bankCombo, addCombo, showTrick, DX, wreck, megaShock, megaOn, garageEl, isRP, LCARS, front: cfg => snapFront(cfg), LATE });   // el modo dron (X), al vencer a CERO
+LIVE.DRONE = createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, groundH, edges, ROOF, spawn, dustRing, AU, pop, bankCombo, addCombo, showTrick, DX, wreck, megaShock, megaOn, garageEl, isRP, LCARS, front: cfg => snapFront(cfg), part, snapObj, LATE });   // el modo dron (X), al vencer a CERO
 const GIFT = createCeroGift({ METER, color: '#ff4257', busy: { up: () => RESULT.on, any: () => !!TOUR.phase || BARRIOS.on || HITO.on || LIVE.EX.word.on || isRP() || SEL.on } });   // CERO te da sus regalos
 // conducir: simulación a paso fijo, con el dibujo interpolado entre los dos últimos pasos
 function drive(dt) {
@@ -512,7 +512,7 @@ function frame(now) {
     else if ((!garageEl.hidden || GR.on) && garageStep(dt)) { LIVE.physAcc = 0; prevP.ok = false; }
     else drive(dt);
     if (rp) GHOST.hide();
-    if (!rp) COURSEFX.tick(dt); TALK.step(dt, !rp && !LIVE.PHOTO?.ph && !LIVE.DFILM?.on && (!LIVE.INI || LIVE.INI.over) && !BARRIOS.title && !RESULT.on && !LIVE.EX.word.on, camera); COURSEFX.show(!rp && !LIVE.PHOTO?.ph); if (rp || LIVE.PHOTO?.ph) { ARROW.hide(); LIVE.DRONE.clean(); }   // en la repetición y en las fotos, sin hologramas
+    if (!rp) COURSEFX.tick(dt); TALK.step(dt, !rp && !LIVE.PHOTO?.ph && !LIVE.DFILM?.on && (!LIVE.INI || LIVE.INI.over) && !BARRIOS.title && !RESULT.on && !LIVE.EX.word.on, camera); COURSEFX.show(!rp && !LIVE.PHOTO?.ph); if (rp || LIVE.PHOTO?.ph) { ARROW.hide(); LIVE.DRONE.clean(!rp); }   // en la repetición y en las fotos, sin hologramas
     if (!rp && !IS_TOUCH && (!LIVE.INI || LIVE.INI.over)) { miniT -= dt; if (miniT <= 0) { miniT = .033; md.drawMini(); } }
   }
   else { LIVE.physAcc = 0; prevP.ok = false; camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, S.y + 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, S.y + .8, S.z); car.position.set(S.x, S.y, S.z); sky.position.copy(camera.position); }

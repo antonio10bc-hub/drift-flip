@@ -6,10 +6,12 @@ import { TAU } from '../core/math.js';
 
 const PI = Math.PI, BX = 1.386, BZ = 2.395, BH = 1.3, V = (x, y, z) => new THREE.Vector3(x, y, z);   // medidas del deportivo: de medio ancho (con su holgura), de medio largo y de alto
 const T = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')).setPosition(x, y, z);
-const MATS = new Map(), col = new THREE.Color();
+const MATS = new Map(), col = new THREE.Color(), hsl = {};
+// los colores de CERO (el premio por su gigante): lo vivo, rojo; lo oscuro, tinta; lo claro se queda claro
+const TINT = c => { col.setHex(c).getHSL(hsl, THREE.SRGBColorSpace); return hsl.s > .32 && hsl.l > .2 ? hsl.l > .72 ? 0xff7a86 : 0xff1f3d : hsl.l > .62 ? 0xf4f4ec : hsl.l > .36 ? 0x3d3d50 : 0x23232f; }, GLOW = c => { col.setHex(c).getHSL(hsl, THREE.SRGBColorSpace); return hsl.l > .9 ? c : 0xff3a4a; };
 function light(c, o, add) { const k = c + ':' + o + ':' + !!add; let m = MATS.get(k); if (!m) MATS.set(k, m = new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, side: THREE.DoubleSide, depthWrite: o >= 1, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, fog: false })); return m; }
 
-export function buildDrone(model, { X, hl, h }, SOLID, HULL) {
+export function buildDrone(model, { X, hl, h }, SOLID, HULL, cero = false) {
   const warp = (v, b, B) => Math.abs(v) <= b ? v * B / b : v + Math.sign(v) * (B - b), wx = x => warp(x, BX, X), wz = z => warp(z, BZ, hl);
   const bucket = () => ({ a: [], h: [], g: new Map(), spins: [], jets: [], at: V(0, 0, 0) }), frame = bucket(), arms = [];
   let B = frame, M = new THREE.Matrix4(), rigid = null, lift = 0, gun = [1.78, .28, 1.2];
@@ -19,12 +21,12 @@ export function buildDrone(model, { X, hl, h }, SOLID, HULL) {
   };
   const add = (g, c) => {
     g = place(g.index ? g.toNonIndexed() : g); for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k); g.computeVertexNormals();
-    const n = g.attributes.position.count, A = new Float32Array(n * 3); col.setHex(c); for (let i = 0; i < n; i++) col.toArray(A, i * 3);
+    const n = g.attributes.position.count, A = new Float32Array(n * 3); col.setHex(cero ? TINT(c) : c); for (let i = 0; i < n; i++) col.toArray(A, i * 3);
     let k = g.clone(); k.deleteAttribute('normal'); k = mergeVertices(k, 1e-3); k.computeVertexNormals(); const p = k.attributes.position, q = k.attributes.normal;   // el contorno: la misma pieza, un pelo más gorda
     for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + q.getX(i) * .05, p.getY(i) + q.getY(i) * .05, p.getZ(i) + q.getZ(i) * .05); k.deleteAttribute('normal'); B.h.push(k.toNonIndexed());
     g.setAttribute('color', new THREE.BufferAttribute(A, 3)); B.a.push(g);
   };
-  const glow = (g, c, o = 1, ad) => { g = place(g.index ? g.toNonIndexed() : g); g.deleteAttribute('uv'); g.deleteAttribute('normal'); const m = light(c, o, ad); if (!B.g.has(m)) B.g.set(m, []); B.g.get(m).push(g); };
+  const glow = (g, c, o = 1, ad) => { g = place(g.index ? g.toNonIndexed() : g); g.deleteAttribute('uv'); g.deleteAttribute('normal'); const m = light(cero ? GLOW(c) : c, o, ad); if (!B.g.has(m)) B.g.set(m, []); B.g.get(m).push(g); };
   const at = (x, y, z, rx, ry, rz, f) => { const old = M; M = M.clone().multiply(T(x, y, z, rx, ry, rz)); f(); M = old; };
   const sub = (list, o, f) => { const b = B, m = M, c = { ...bucket(), ...o, local: true, m: M.clone() }; if (rigid) c.m.setPosition(V().setFromMatrixPosition(M).add(rigid)); else { const p = V().setFromMatrixPosition(M); c.m.setPosition(wx(p.x), p.y + lift, wz(p.z)); } b[list].push(c); B = c; M = new THREE.Matrix4(); f(); B = b; M = m; };
   const box = (w, t, d, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => add(new THREE.BoxGeometry(w, t, d).applyMatrix4(T(x, y, z, rx, ry, rz)), c), two = f => { for (const x of [-1, 1]) f(x); };

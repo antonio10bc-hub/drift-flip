@@ -109,7 +109,7 @@ export function makeMusic() {
   M.drop = left => { if (M.now !== 'genesis') return false; const el = cur.el, go = () => { const to = Math.max(0, GENESIS_T - left); if (Math.abs(el.currentTime - to) > .06) el.currentTime = to; }, t0 = performance.now(); if (el.readyState) go(); else el.addEventListener('loadedmetadata', () => { left -= (performance.now() - t0) / 1000; go(); }, { once: true }); return true; };
   Object.defineProperty(M, 'at', { get: () => cur ? cur.el.currentTime : -1 });
   function stop(tc) { if (cur) { fade(cur, 0, tc); cur.off = H.now() + tc * 5; cur = null; M.now = null; } }
-  // s: { scene: 'menu' | 'city' | 'race' | 'yermo' | 'genesis', hush: con el filtro cerrado, id: 'race:<circuito>' en carrera, on, duel: '' | 'duelo:<jefe>' (sin jefe en el reto del día) | 'cero', fase: persiguiendo a CERO, 1 o 2, air: en el aeropuerto, day: hora del ciclo 0..1, mult, spd, finalLap, paused, garage, replay }
+  // s: { scene: 'menu' | 'city' | 'race' | 'yermo' | 'genesis', hush: con el filtro cerrado, id: 'race:<circuito>' en carrera, on, duel: '' | 'duelo:<jefe>' (sin jefe en el reto del día) | 'cero', fase: persiguiendo a CERO o contra su dron gigante, 1 o 2, war: su enfado mientras vuelas, 0..6, air: en el aeropuerto, day: hora del ciclo 0..1, mult, spd, finalLap, paused, garage, replay }
   M.tick = (dt, s) => {
     if (!H) return; const t = H.now();
     for (const d of dk) if (d.off && t > d.off) { d.off = 0; d.el.pause(); }
@@ -135,7 +135,7 @@ export function makeMusic() {
       const go = left - tail(cur.name), d = cur, sc = scene, next = () => { d.due = false; if (cur === d && scene === sc) start(pick(to), .5, 0, TRACKS[d.name].bpm ? .02 : .3); };
       if (go <= 0) next(); else if (go < .35 && !d.due && !el.paused) { d.due = true; setTimeout(() => { if (d.due && !el.paused) next(); d.due = false; }, go * 1000 / el.playbackRate); }   // con reloj propio: el golpe no espera al siguiente fotograma
       else if (el.paused && (tryT -= dt) <= 0) { tryT = 1; play(cur); }
-      const rate = s.finalLap ? 1.05 : key === 'city' && s.mult >= 10 ? 1.04 : 1; if (el.playbackRate !== rate) el.playbackRate = rate;   // última vuelta: aprieta el paso
+      const rate = s.finalLap ? 1.05 : key === 'city' && s.mult >= 10 || s.war >= 4 ? 1.04 : 1; if (el.playbackRate !== rate) el.playbackRate = rate;   // última vuelta: aprieta el paso
     }
     const T = cur && TRACKS[cur.name]; if (T?.mot && s.duel && !s.paused && !s.replay && M.onMotif) {   // el jefe mete su melodía en los huecos de su tema, a compás
       const B = 240 / T.bpm, x = cur.el.currentTime + .14, b = Math.floor(x / B); if (b !== bar) { if (bar >= 0 && T.mot.includes(b)) M.onMotif(s.duel.slice(6), Math.max(0, (b * B - cur.el.currentTime) / cur.el.playbackRate), B / 16); bar = b; }
@@ -144,9 +144,9 @@ export function makeMusic() {
     else if (cur.el.readyState && (heavy !== s.fase || cur.el.currentTime < CERO_T[1])) { const to = CERO_T[heavy === s.fase ? 1 : s.fase]; heavy = s.fase; if (Math.abs(cur.el.currentTime - to) > .06) cur.el.currentTime = to; }
     if (!air) flown = false; else if (key === 'city' && key === scene && air > 8 && !flown && (s.mult || 0) < 3 && !s.paused && !s.garage && !s.replay) { flown = true; if (last !== 'embarque') start(last = 'embarque', 1.2); }   // recién llegado al aeropuerto: su tema entra despacio, una vez por visita
     if (sun !== calm) { if (!sun) calm = null; else if ((s.mult || 0) < 3 && !s.paused && !s.garage && !s.replay) { calm = sun; start(sun, 1.6); } }
-    const chill = M.now === 'alba' || M.now === 'ocaso' || M.now === 'yermo', far = s.paused || s.garage || s.hush, k = key === 'genesis' ? 1 : chill ? .8 : s.scene === 'menu' ? .75 : s.scene === 'race' || s.duel ? 1 : Math.min(1, .35 + (s.spd || 0) / 55 + Math.min(s.mult || 0, 5) * .13);
+    const chill = M.now === 'alba' || M.now === 'ocaso' || M.now === 'yermo', far = s.paused || s.garage || s.hush, k = key === 'genesis' ? 1 : chill ? .8 : s.scene === 'menu' ? .75 : s.scene === 'race' || s.duel ? 1 : Math.min(1, .35 + (s.spd || 0) / 55 + Math.min(s.mult || 0, 5) * .13 + (s.war || 0) * .12);   // war: el enfado de CERO la va abriendo
     open += (k - open) * Math.min(1, dt * (k > open ? 2.5 : .5));
-    H.ramp(M.lp.frequency, far ? 620 : 1800 + open * open * 15000, far ? .12 : .25); H.ramp(M.out.gain, far ? .5 : s.replay ? .6 : .62 + open * .38 + (key === 'city' && s.mult >= 10 ? .15 : 0), .25);
+    H.ramp(M.lp.frequency, far ? 620 : 1800 + open * open * 15000, far ? .12 : .25); H.ramp(M.out.gain, far ? .5 : s.replay ? .6 : .62 + open * .38 + (key === 'city' ? Math.max(s.mult >= 10 ? .15 : 0, (s.war || 0) * .03) : 0), .25);
   };
   M.duck = (k = .4, dur = 1.2) => { if (!H) return; const g = M.duckG.gain, t = H.now(); g.cancelScheduledValues(t); g.setTargetAtTime(k, t, .03); g.setTargetAtTime(1, t + dur, .5); };
   M.sleep = () => { asleep = true; for (const d of dk) d.el.pause(); };   // silencio o segundo plano: no gasta datos ni batería

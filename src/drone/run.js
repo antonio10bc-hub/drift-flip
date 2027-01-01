@@ -11,7 +11,8 @@ const SAYS = {
 };
 
 // cero(): su ficha · LCARS, front: el coche en 3D y su foto fija, como en el diálogo (src/hud/talk-box.js)
-export function createRun({ AU, DX, LCARS, front, cero }) {
+// prize(): ha caído un gigante
+export function createRun({ AU, DX, LCARS, front, cero, prize }) {
   const mk = id => { const e = document.createElement('div'); e.id = id; e.className = 'hud'; e.hidden = true; document.body.append(e); return e; };
   const card = mk('drr'), box = mk('drv'); let R = null, ct = 0, bt = 0, turn = 0, best = { pts: 0, olas: 0, gig: 0 };
   box.innerHTML = '<figure><img alt=""></figure><div><b>CERO</b><p></p></div>'; const img = box.querySelector('img'), txt = box.querySelector('p'), car = LCARS.slot(() => bt > .6); img.after(car.cv); let ready = false;
@@ -20,7 +21,7 @@ export function createRun({ AU, DX, LCARS, front, cero }) {
   return {
     get now() { return R; }, get best() { return best; },
     start() { load(); R = { pts: 0, foes: 0, olas: 0, gig: 0, all: DX.all, dmg: DX.dmg }; card.hidden = true; ct = 0; },
-    add(what, pts = 0) { if (!R) return; R.pts += pts; if (what) R[what]++; },
+    add(what, pts = 0) { if (!R) return; R.pts += pts; if (what) R[what]++; if (what === 'gig') prize(); },
     end(show) {
       if (!R) return; const r = R, pts = Math.round(r.pts + DX.all - r.all), rec = pts > best.pts, old = best.pts; R = null; if (pts < MIN) return;
       best = { pts: Math.max(pts, best.pts), olas: Math.max(r.olas, best.olas), gig: Math.max(r.gig, best.gig) }; try { localStorage.setItem(KEY, JSON.stringify(best)); } catch {}

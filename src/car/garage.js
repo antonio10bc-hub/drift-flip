@@ -9,7 +9,7 @@ import { TABS, ORDER, DEFAULT, CLASES, CLS_KEYS, FACTORY, okIn, nameOf, norm, lo
 import { BOSS, FREE, HOLO_N } from './holo-list.js';
 import { HOLO } from './holo-signs.js';
 import { SIGN } from '../rivals/rival-signs.js';
-import { DRON, DRON_IDS, dronNow, dronBars, setDron } from '../drone/drone-list.js';
+import { DRON, DRON_IDS, dronNow, dronBars, setDron, skinNow, setSkin } from '../drone/drone-list.js';
 import { TRY_TOTAL, markTried, triedN, carCode, codeCar } from './car-code.js';
 
 // ---------- taller: pestañas por categoría, ◀ ▶ por pieza, muestras de color (tecla G lo abre/cierra) ----------
@@ -57,8 +57,9 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const css = c => hex((SIGN[c] || HOLO[c] || { c: 0xffffff }).c);
   const extraBox = () => `<button class="xb" data-xt="${xt}">${icon('dron')}<strong>EXTRAS</strong><small>HOLOGRAMAS · DRONES</small>${icon('arrow-right')}</button>`;
   const extraTabs = k => `<div class="xt"><button data-xt="" aria-label="VOLVER">${icon('arrow-left')}</button>${[['holo', 'HOLOGRAMAS'], ['dron', 'DRONES']].map(([x, t]) => `<button data-xt="${x}" class="${x === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-  const dronGrid = () => `<div class="hg dg">${LIVE.DRONE?.on ? '<button data-dr="no" class="w">SOLTAR EL DRON</button>' : ''}${DRON_IDS.map(d => `<button data-dr="${d}" class="${d === dronNow() ? 'on' : ''}" style="--h:${hex(DRON[d].c)}"><i></i><span>${DRON[d].name}</span></button>`).join('')}</div><div class="db" style="--h:${hex(DRON[dronNow()].c)}">${dronBars().map(([n, v]) => `<span>${n}</span><u>${[1, 2, 3, 4, 5].map(i => `<s class="${i <= v ? 'on' : ''}"></s>`).join('')}</u>`).join('')}</div>`;
+  const dronGrid = () => `<div class="hg dg">${LIVE.DRONE?.on ? '<button data-dr="no" class="w">SOLTAR EL DRON</button>' : ''}${DRON_IDS.map(d => `<button data-dr="${d}" class="${d === dronNow() ? 'on' : ''}" style="--h:${hex(DRON[d].c)}"><i></i><span>${DRON[d].name}</span></button>`).join('')}<button data-dr="piel" class="w${skinNow() === null ? ' no' : skinNow() ? ' on' : ''}" style="--h:#ff1f3d">${skinNow() === null && ask === LOCKD ? LOCKD : 'COLORES DE CERO'}</button></div><div class="db" style="--h:${hex(DRON[dronNow()].c)}">${dronBars().map(([n, v]) => `<span>${n}</span><u>${[1, 2, 3, 4, 5].map(i => `<s class="${i <= v ? 'on' : ''}"></s>`).join('')}</u>`).join('')}</div>`;
   const extraGrid = k => k === 'dron' ? dronGrid() : holoGrid();
+  const LOCKD = 'TUMBA AL DRON GIGANTE';
   const putDron = d => { sfx(setDron(d) ? 'part' : 'click'); };
   const holoGrid = () => { const pr = progress(), chip = (h, boss) => { const l = lockOf('holo', h, pr);
       return `<button data-k="holo" data-v="${h}" class="${C.cfg.holo === h ? 'on' : ''}${l ? ' no' : ''}" style="--h:${css(h)}"${l ? ` title="${l}"` : ''}>${boss ? icon('rival-' + h) : '<i></i>'}<span>${HOLO_N[h]}</span></button>`; };
@@ -200,6 +201,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     if (d.tab) setTab(+d.tab);
     else if (d.xt !== undefined) { if (d.xt) setRow(nav().indexOf(d.xt)); else setRow(0, true); sfx('click'); }
     else if (d.dr === 'no') { LIVE.DRONE.drop(); return; }   // abierto volando: el coche cae desde donde esté
+    else if (d.dr === 'piel') { if (skinNow() === null) { ask = LOCKD; sfx('click'); } else { setSkin(!skinNow()); sfx('part'); } }   // los colores de CERO, para el dron que lleves
     else if (d.dr) putDron(d.dr);
     else if (d.help) { helpOn = !helpOn; try { localStorage.setItem('driftflip.ayudaTaller', helpOn ? '1' : '0'); } catch {} sfx('click'); }
     else if (d.cl) selCls(d.cl);

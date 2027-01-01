@@ -19,6 +19,11 @@ try { const v = localStorage.getItem(KEY); if (DRON[v]) now = v; } catch {}
 export const dronNow = () => now;
 export function setDron(id) { if (!DRON[id] || id === now) return false; now = id; try { localStorage.setItem(KEY, id); } catch {} return true; }
 for (const d of Object.values(DRON)) d.f = { ...BASE, ...d.f };
+// el premio por el dron gigante: los colores de CERO, para cualquiera de los diez. null: aún no · true / false: puestos o no
+const SKIN = 'driftflip.dronpiel'; let skin = null;
+try { const v = localStorage.getItem(SKIN); skin = v ? v === 'on' : JSON.parse(localStorage.getItem('driftflip.caos'))?.gig > 0 ? false : null; } catch {}
+export const skinNow = () => skin;
+export function setSkin(v) { skin = v; try { localStorage.setItem(SKIN, v ? 'on' : 'off'); } catch {} }
 export const dronFly = () => DRON[now].f;
 // para el taller: de 1 a 5, sacado de los números de verdad
 const five = (v, a, b) => Math.round(1 + 4 * Math.max(0, Math.min(1, (v - a) / (b - a))));

@@ -192,7 +192,7 @@ export function createFoes({ scene, camera, grad, HULL, SOLID, GB, groundH, TOP,
     else {
       daze = S.boost > 0 ? DAZE : daze - dt; let min = 1e9; for (const s of ships) if (s.on) { fly(s, dt); if (!n) break; if (!s.on) continue; if (s.kind === 'fran') { min = Math.min(min, s.p.distanceTo(q.set(S.x, S.y, S.z)) - 45); continue; } min = Math.min(min, s.boss && (s.p.x - S.x) * Math.sin(S.yaw) + (s.p.z - S.z) * Math.cos(S.yaw) > 0 ? 50 : Math.hypot(s.p.x - S.x, s.p.z - S.z)); }   // el gigante se pone lejos: solo cuenta si lo has dejado detrás
       if (!n) return;
-      if (min < 60) met = true; if ((lost = met && min > LOST ? lost + dt : 0) > .6) { heat *= .5; stop(Math.max(20, GAP[level()])); pop('LOS HAS DESPISTADO', '#8ad8f0'); hurt(null); return; }
+      if (min < 60) met = true; if ((lost = met && min > LOST ? lost + dt : 0) > .6) { heat *= .85; stop(GAP[level()]); pop('LOS HAS DESPISTADO', '#8ad8f0'); hurt(null); return; }
       hold -= dt; if ((fireT -= dt) <= 0 && hold <= 0) { const L = live().filter(s => AIMS(s) && s.p.distanceTo(q.set(S.x, S.y, S.z)) < 95 && (s.p.x - S.x) * Math.sin(S.yaw) + (s.p.z - S.z) * Math.cos(S.yaw) > 8 && clear(s)), s = L[Math.random() * L.length | 0]; if (s) { hold = 1.2; s.aim = AIM; AU.sfx('alerta', 1); fireT = Math.max(1.5, 3.9 - n * .33); } else fireT = .3; }
     }
     for (const s of ships) if (s.fall > 0) wreck(s, dt);
@@ -222,7 +222,7 @@ export function createFoes({ scene, camera, grad, HULL, SOLID, GB, groundH, TOP,
   let danger = 1e9;   // a cuánto está el misil más cercano
   return {
     step, stop, call, kill, see(s, v, d) { const [far] = s.boss ? DODGE.big : DODGE.small; return d < far && s.on ? s.kind !== 'escudo' && !(s.warn > 0 || s.rush > 0) && dodge(s, v) ? 1 : -1 : 0; },   // tu misil se acerca: 0, aún lejos · 1, esquivado · -1, le va a dar
-    get level() { return level(); }, get boss() { const b = ships[MAX]; return b?.on ? Math.max(0, b.hp / BOSS.hp) : 0; }, get n() { return n; }, get heat() { return heat; }, set heat(v) { heat = v; due = true; }, get ships() { return live(); }, get shots() { return shots.filter(m => m.on); }, get close() { return n && danger < 75 ? danger : 0; },
+    get level() { return level(); }, get boss() { const b = ships[MAX]; return b?.on ? Math.max(0, b.hp / BOSS.hp) : 0; }, get n() { return n; }, get rage() { return !!ships[MAX]?.on && !!ships[MAX].rage; }, get heat() { return heat; }, set heat(v) { heat = v; due = true; }, get ships() { return live(); }, get shots() { return shots.filter(m => m.on); }, get close() { return n && danger < 75 ? danger : 0; },
     get threat() { if (!n) return ''; const c = danger < 75 ? diveD <= danger ? 'kami' : 'misil' : ''; return c && danger < 45 ? c : ships.some(s => s.on && (s.la > 0 || s.sw > 0)) ? 'laser' : c || (ships.some(s => s.on && s.warn > 0) ? 'kami' : ''); },   // de qué hay que apartarse ahora
     wait(t) { had = DX.all; if (!n) wait = t; }, calm() { heat = 0; },   // al montarse: lo roto conduciendo no cuenta · derribado: se le pasa
     target(from, yaw) {   // el que tienes delante, para la mira
