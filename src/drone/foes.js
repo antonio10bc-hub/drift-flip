@@ -1,12 +1,12 @@
-// Drift Flip · los drones de CERO: vienen por oleadas mientras vuelas, pocos si paseas y más cuanto más rompas, se ponen delante y disparan misiles que te siguen. Un tonel a tiempo los devuelve; con la R los derribas (DISENO.md §30.9).
+// Drift Flip · los drones de CERO: vienen por oleadas mientras vuelas, solo si rompes algo y más cuanto más rompas, hasta el gigante, se ponen delante y disparan misiles que te siguen. Un tonel a tiempo los devuelve; con la R los derribas (DISENO.md §30.9).
 import * as THREE from 'three';
 import { V } from '../core/vec.js';
 import { clamp, rnd, TAU } from '../core/math.js';
 import { S, LIVE } from '../game/state.js';
 import { buildDrone } from './builder.js';
 
-const HEAT = [0, 400, 1400, 3000, 5200, 8000], GAP = [90, 35, 26, 19, 14, 10], MAX = HEAT.length, COOL = 40, FIRST = 30, SLOT = [0, 1, -1, .5, -.5, 1.5], VMAX = 62, SLOW = 28, DAZE = 3.5, LOST = 75, AIM = .75, SHOT = 50, TURN = 1.5, LIFE = 6, NEAR = 9, HIT = 2.8, SIZE = 1.5, INK = 0x23232f, RED = 0xff1f3d, FIRE = [0xffffff, 0xffe070, 0xff9a2a, 0xff4a20];
-// puntos de destrozos para que vengan 1, 2, 3… y s entre oleadas con cada enfado · s que tarda en pasársele si dejas de romper · s hasta la primera · a qué lado se pone cada uno · m/s, como mucho; m/s y s cuando metes el turbo, que los descoloca: en línea recta te escapas · m a los que los has despistado · s que avisa antes de disparar · su misil: m/s, rad/s que gira y s que dura · m a los que lo devuelve un tonel y a los que te da
+const HEAT = [0, 100, 600, 1700, 3200, 5200, 8000], GAP = [20, 20, 18, 15, 12, 10, 10], TOPL = HEAT.length - 1, MAX = TOPL - 1, COOL = 40, SLOT = [0, 1, -1, .5, -.5, 0], BOSS = { size: 9.5, hp: 40, r: 15, cy: 6, far: 82, slow: 14 }, VMAX = 62, SLOW = 28, DAZE = 3.5, LOST = 75, AIM = .75, SHOT = 50, TURN = 1.5, LIFE = 6, NEAR = 9, HIT = 2.8, SIZE = 1.5, INK = 0x23232f, RED = 0xff1f3d, FIRE = [0xffffff, 0xffe070, 0xff9a2a, 0xff4a20];
+// puntos de destrozos de cada nivel de enfado (0, nadie; 1 a 5, otros tantos drones; 6, el gigante) y s entre oleadas · s que tarda en pasársele si dejas de romper · a qué lado se pone cada uno · el gigante: tamaño, vida, m a los que le das, altura de su centro, a cuánto se pone y m/s cuando metes el turbo · m/s, como mucho; m/s y s cuando metes el turbo, que los descoloca: en línea recta te escapas · m a los que los has despistado · s que avisa antes de disparar · su misil: m/s, rad/s que gira y s que dura · m a los que lo devuelve un tonel y a los que te da
 
 function cero({ THREE: T, TAU: A, PI, box, two, four, hub, spin, jet, beam, plate, duct, blades, ring, glow, cyl, lite }) {   // negro y rojo, con un ojo delante
   const P = [[0, 2.3], [1.05, .7], [.85, -1.7], [0, -1.1], [-.85, -1.7], [-1.05, .7]];
@@ -23,72 +23,83 @@ export function createFoes({ scene, grad, HULL, SOLID, GB, groundH, TOP, spawn, 
     b.position.z = 1.1; c.position.z = -.6; g.add(a, b, c, h); g.visible = false; all.add(g); return { g, p: g.position, v: V(), on: false, t: 0, back: null, past: false };
   });
   const near = [], q = V(), to = V();
-  let n = 0, size = 0, heat = 0, had = DX.all, still = 0, more = 0, wait = FIRST, fireT = 2, beep = 0, lost = 0, daze = 0, met = false;
+  let n = 0, size = 0, heat = 0, had = DX.all, still = 0, more = 0, due = false, wait = 4, fireT = 2, beep = 0, lost = 0, daze = 0, met = false;
   const box = (x, y, z, m = 0) => { for (const b of GB.near(x, z, near)) if (y < b.h + m && y > (b.y0 || 0) - m && Math.abs(x - b.x) <= b.hw + m && Math.abs(z - b.z) <= b.hd + m) return b; return null; };
   const live = () => ships.filter(s => s.on);
   function make() {
-    while (ships.length < MAX) {
-      const M = buildDrone(cero, { X: 1.386, hl: 2.395, h: 1.3 }, SOLID, HULL), g = new THREE.Group(), eye = new THREE.Mesh(new THREE.SphereGeometry(.5, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, depthWrite: false, fog: false }));
-      for (const a of M.arms) a.position.copy(a.userData.at); eye.position.set(0, .55, 1.9); eye.visible = false; g.add(M.frame, ...M.arms, eye); g.scale.setScalar(SIZE); g.visible = false; all.add(g);
-      ships.push({ g, eye, spins: M.arms.flatMap(a => a.userData.spins), p: V(), v: V(), on: false, aim: 0, ph: ships.length * 1.9, i: 0 });
+    while (ships.length <= MAX) {   // el último, el gigante
+      const big = ships.length === MAX, M = buildDrone(cero, { X: 1.386, hl: 2.395, h: 1.3 }, SOLID, HULL), g = new THREE.Group(), eye = new THREE.Mesh(new THREE.SphereGeometry(.5, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, depthWrite: false, fog: false }));
+      for (const a of M.arms) a.position.copy(a.userData.at); eye.position.set(0, .55, 1.9); eye.visible = false; g.add(M.frame, ...M.arms, eye); g.scale.setScalar(big ? BOSS.size : SIZE); g.visible = false; all.add(g);
+      ships.push({ g, eye, spins: M.arms.flatMap(a => a.userData.spins), p: V(), v: V(), on: false, aim: 0, ph: ships.length * 1.9, i: ships.length, boss: big, hp: 0, flash: 0, vol: 0, vt: 0, cy: big ? BOSS.cy : .8 });
     }
   }
   function boom(p, k = 1) {
     AU.sfx('explo', p.x, p.y, p.z); for (let i = 0; i < 26 * k; i++) spawn(FIRE[i % 4], p, V(rnd(-1, 1), rnd(-.5, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(6, 20) * k), rnd(.3, .7), rnd(.5, 1.2) * k, { basic: true, drag: 3 });
     for (let i = 0; i < 8 * k; i++) spawn(i % 2 ? 0xb8b4ac : 0x6a6872, p, V(rnd(-4, 4), rnd(1, 6), rnd(-4, 4)), rnd(1, 2), rnd(1, 2.2) * k, { drag: 1.6, grow: true });
   }
-  const level = () => { let l = 0; while (l + 1 < MAX && heat >= HEAT[l + 1]) l++; return l; };
+  const level = () => { let l = 0; while (l < TOPL && heat >= HEAT[l + 1]) l++; return l; };
   function join(i) {   // uno más, que llega de frente desde lejos
-    const s = ships[i], fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), l = SLOT[i] * 24; s.on = s.g.visible = true; s.i = i; s.aim = 0; n++; size++;
+    const s = ships[i], fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), l = SLOT[i] * 24; s.on = s.g.visible = true; s.aim = s.vol = s.flash = 0; s.hp = BOSS.hp; n++; if (!s.boss) size++;
     s.p.set(S.x + fx * 130 - fz * l, Math.min(TOP, S.y + 50), S.z + fz * 130 + fx * l); s.v.set(0, 0, 0); s.g.position.copy(s.p);
   }
+  const giant = () => { join(MAX); AU.sfx('alerta', 0); AU.sfx('roar', ships[MAX].p.x, ships[MAX].p.y, ships[MAX].p.z); S.trauma = Math.min(1, S.trauma + .5); pop('¡EL DRON GIGANTE DE CERO!', '#ff4257'); };
   function call() {
-    make(); n = size = 0; fireT = 3.2; lost = 0; met = false; for (let i = 0; i <= level(); i++) join(i);
+    make(); const l = level(); n = size = 0; fireT = 3.2; lost = 0; met = due = false; for (let i = 0; i < (l === TOPL ? 2 : Math.max(1, l)); i++) join(i); if (l === TOPL) { giant(); return; }
     AU.sfx('alerta', 0); pop(n > 1 ? '¡CERO TE MANDA SUS DRONES!' : '¡CERO TE MANDA UN DRON!', '#ff4257');
   }
-  function anger(dt) {   // lo que rompes volando lo enfada; si paras, se le va pasando
-    const d = DX.all - had; had = DX.all; const l0 = level(); if (d > 0) { heat = Math.min(HEAT[MAX - 1] * 1.3, heat + d); still = 0; } else if ((still += dt) > 6) heat *= Math.exp(-dt / COOL);
+  function anger(dt) {   // lo que rompes volando lo enfada; si paras, se le va pasando. Con el gigante delante no cambia
+    const d = DX.all - had; had = DX.all; if (n && ships[MAX].on) return;
+    const l0 = level(); if (d > 0) { heat = Math.min(HEAT[TOPL] * 1.1, heat + d); still = 0; due = true; } else if ((still += dt) > 6) heat *= Math.exp(-dt / COOL);
     const l = level(); if (l > l0 && !n) wait = Math.min(wait, 4);
-    if (n && size <= l && (more -= dt) <= 0) { const i = ships.findIndex(s => !s.on); if (i >= 0) { more = 1.2; join(i); AU.sfx('alerta', 0); pop('¡CERO MANDA MÁS DRONES!', '#ff4257'); } }   // refuerzos en plena oleada
+    if (n && l === TOPL) giant();
+    else if (n && size < l && (more -= dt) <= 0) { const i = ships.findIndex(s => !s.on && !s.boss); if (i >= 0) { more = 1.2; join(i); AU.sfx('alerta', 0); pop('¡CERO MANDA MÁS DRONES!', '#ff4257'); } }   // refuerzos en plena oleada
   }
-  function stop(w = GAP[0]) { for (const s of ships) { if (s.on) for (let i = 0; i < 8; i++) spawn(RED, s.p, V(rnd(-5, 5), rnd(-3, 6), rnd(-5, 5)), .4, .3, { basic: true }); s.on = s.g.visible = false; } for (const m of shots) m.on = m.g.visible = false; n = 0; wait = w; }
-  function kill(s, how) {
-    if (!s.on) return; s.on = s.g.visible = false; n--; boom(s.p, 1.5); S.trauma = Math.min(1, S.trauma + .2); score(how, how === 'MISIL DEVUELTO' ? 500 : 300);
-    if (n === 0) { const pts = 300 * size; LIVE.score += pts; pop('¡OLEADA SUPERADA! +' + pts, '#ffe070'); AU.sfx('clean'); for (const m of shots) m.on = m.g.visible = false; heat *= .6; wait = GAP[level()]; hurt(null); }
+  function stop(w = GAP[0]) { for (const s of ships) { if (s.on) for (let i = 0; i < 8; i++) spawn(RED, s.p, V(rnd(-5, 5), rnd(-3, 6), rnd(-5, 5)), .4, .3, { basic: true }); s.on = s.g.visible = false; } for (const m of shots) m.on = m.g.visible = false; n = 0; wait = w; due = false; }
+  function kill(s, how, dmg = 1) {
+    if (!s.on) return;
+    if (s.boss && (s.hp -= dmg) > 0) { s.flash = .12; q.set(s.p.x, s.p.y + s.cy, s.p.z); boom(q, .6); return; }   // al gigante hay que darle muchas veces
+    s.on = s.g.visible = false; n--;
+    if (s.boss) { heat = 0; for (let i = 0; i < 6; i++) boom(V(s.p.x + rnd(-8, 8), s.p.y + s.cy + rnd(-4, 5), s.p.z + rnd(-8, 8)), 2); AU.sfx('exploG', s.p.x, s.p.y, s.p.z); S.trauma = 1; LIVE.hitstop = Math.max(LIVE.hitstop || 0, .12); how = 'DRON GIGANTE'; score(how, 3000); for (const o of ships) if (o.on) kill(o, 'DRON DERRIBADO'); return end(); }
+    boom(s.p, 1.5); S.trauma = Math.min(1, S.trauma + .2); score(how, how === 'MISIL DEVUELTO' ? 500 : 300); end();
+  }
+  function end() {
+    if (n === 0 && size) { const pts = 300 * size * (heat ? 1 : 5); LIVE.score += pts; pop('¡OLEADA SUPERADA! +' + pts, '#ffe070'); AU.sfx('clean'); for (const m of shots) m.on = m.g.visible = false; heat *= .85; wait = GAP[level()]; size = 0; due = false; hurt(null); }
   }
   function shoot(s) {
     const m = shots.find(o => !o.on); if (!m) return; m.on = m.g.visible = true; m.t = LIFE; m.back = null; m.past = false;
-    m.v.set(S.x - s.p.x, S.y + .6 - s.p.y, S.z - s.p.z).normalize(); m.p.copy(s.p).addScaledVector(m.v, 4); m.v.multiplyScalar(SHOT); AU.sfx('misil', s.p.x, s.p.y, s.p.z);
+    m.v.set(S.x - s.p.x, S.y + .6 - s.p.y - (s.boss ? s.cy : 0), S.z - s.p.z).normalize(); m.p.copy(s.p).addScaledVector(m.v, s.boss ? 19 : 4); if (s.boss) { m.p.y += s.cy; m.p.x += Math.cos(S.yaw) * (s.vol - 1) * 4; m.p.z -= Math.sin(S.yaw) * (s.vol - 1) * 4; } m.v.multiplyScalar(SHOT); AU.sfx('misil', s.p.x, s.p.y, s.p.z);
   }
   const clear = s => { q.set(S.x, S.y + .8, S.z).sub(s.p); const d = q.length(), k = Math.ceil(d / 4); for (let i = 1; i < k; i++) if (box(s.p.x + q.x * i / k, s.p.y + q.y * i / k, s.p.z + q.z * i / k)) return false; return true; };
   function fly(s, dt) {
-    const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), t = LIVE.simT + s.ph, back = s.i > 2, l = SLOT[s.i] * 13 + Math.sin(t * .9) * 4, d = (back ? 54 : 38) + (s.i % 2) * 7 + Math.sin(t * .6) * 5; let y = S.y + (back ? 11 : 4) + Math.sin(t * 1.4) * 2.5;
-    to.set(S.x + fx * d - fz * l, y, S.z + fz * d + fx * l); if (box(to.x, y, to.z, 3)) to.set(S.x + fx * d, y, S.z + fz * d);   // en una calle estrecha se ponen por el medio
-    const b = box(s.p.x, s.p.y, s.p.z, 2.5) || box(s.p.x + s.v.x * .4, s.p.y, s.p.z + s.v.z * .4, 2.5) || box(to.x, y, to.z, 2.5); if (b) y = b.h + 6;   // y los edificios los salta por encima
-    y = clamp(y, groundH(s.p.x, s.p.z, s.p.y) + 4, TOP - 2);
-    to.set((to.x - s.p.x) * 1.5 + S.vx, 0, (to.z - s.p.z) * 1.5 + S.vz); const v = Math.hypot(to.x, to.z); const top = daze > 0 ? SLOW : VMAX; if (v > top) to.multiplyScalar(top / v); to.y = clamp((y - s.p.y) * 2.5, -26, b ? 48 : 26);
+    const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), t = LIVE.simT + s.ph, back = s.i > 2, M = s.boss ? 12 : 2.5, l = SLOT[s.i] * 13 + Math.sin(t * .9) * (s.boss ? 14 : 4), d = (s.boss ? BOSS.far : back ? 54 : 38) + (s.i % 2) * 7 + Math.sin(t * .6) * 5; let y = S.y + (s.boss ? -14 : back ? 11 : 4) + Math.sin(t * 1.4) * 2.5;
+    to.set(S.x + fx * d - fz * l, y, S.z + fz * d + fx * l); if (!s.boss && box(to.x, y, to.z, 3)) to.set(S.x + fx * d, y, S.z + fz * d);   // en una calle estrecha se ponen por el medio
+    const b = box(s.p.x, s.p.y, s.p.z, M) || box(s.p.x + s.v.x * .4, s.p.y, s.p.z + s.v.z * .4, M) || box(to.x, y, to.z, M); if (b) y = b.h + M + 3.5;   // y los edificios los salta por encima
+    y = clamp(y, groundH(s.p.x, s.p.z, s.p.y) + (s.boss ? 10 : 4), TOP - 2);
+    to.set((to.x - s.p.x) * 1.5 + S.vx, 0, (to.z - s.p.z) * 1.5 + S.vz); const v = Math.hypot(to.x, to.z); const top = daze > 0 ? s.boss ? BOSS.slow : SLOW : VMAX; if (v > top) to.multiplyScalar(top / v); to.y = clamp((y - s.p.y) * 2.5, -26, b ? 48 : 26);
     s.v.lerp(to, Math.min(1, dt * 2.6)); s.p.addScaledVector(s.v, dt);
-    if (s.aim > 0 && (s.aim -= dt) <= 0) shoot(s);
+    if (s.aim > 0 && (s.aim -= dt) <= 0) { s.vol = s.boss ? 3 : 1; s.vt = 0; }
+    if (s.vol > 0 && (s.vt -= dt) <= 0) { s.vol--; s.vt = .2; shoot(s); }   // el gigante dispara de tres en tres
+    if (s.flash > 0) s.flash -= dt; if (s.boss && s.hp < BOSS.hp / 2 && Math.random() < .5) spawn(Math.random() < .3 ? 0xff9a2a : 0x6a6872, V(s.p.x + rnd(-5, 5), s.p.y + s.cy + rnd(0, 3), s.p.z + rnd(-5, 5)), V(rnd(-2, 2), rnd(3, 8), rnd(-2, 2)), rnd(.8, 1.6), rnd(1, 2.2), { drag: 1, grow: true });
   }
   function guide(m, x, y, z, rate, sp, dt) {   // gira hacia un punto, pero solo hasta cierto ritmo: por eso se le puede esquivar
     q.set(x, y, z).sub(m.p).normalize(); to.copy(m.v).normalize(); const a = to.angleTo(q); if (a > 1e-3) to.lerp(q, Math.min(1, rate * dt / a)).normalize(); m.v.copy(to).multiplyScalar(sp);
   }
   function step(dt, calm) {   // calm: todavía no es momento (primer vuelo, montándose: lo que se lleve por delante aún es cosa del coche)
-    if (calm) had = DX.all; anger(dt); if (!n) { if (!calm && (wait -= dt) <= 0) call(); }
+    if (calm) had = DX.all; anger(dt); if (!n) { if (!calm && (wait -= dt) <= 0 && due && level()) call(); }
     else {
-      daze = S.boost > 0 ? DAZE : daze - dt; let min = 1e9; for (const s of ships) if (s.on) { fly(s, dt); min = Math.min(min, Math.hypot(s.p.x - S.x, s.p.z - S.z)); }
+      daze = S.boost > 0 ? DAZE : daze - dt; let min = 1e9; for (const s of ships) if (s.on) { fly(s, dt); min = Math.min(min, s.boss && (s.p.x - S.x) * Math.sin(S.yaw) + (s.p.z - S.z) * Math.cos(S.yaw) > 0 ? 50 : Math.hypot(s.p.x - S.x, s.p.z - S.z)); }   // el gigante se pone lejos: solo cuenta si lo has dejado detrás
       if (min < 60) met = true; if ((lost = met && min > LOST ? lost + dt : 0) > .6) { heat *= .5; stop(Math.max(20, GAP[level()])); pop('LOS HAS DESPISTADO', '#8ad8f0'); hurt(null); return; }
       if ((fireT -= dt) <= 0) { const L = live().filter(s => s.p.distanceTo(q.set(S.x, S.y, S.z)) < 95 && (s.p.x - S.x) * Math.sin(S.yaw) + (s.p.z - S.z) * Math.cos(S.yaw) > 8 && clear(s)), s = L[Math.random() * L.length | 0]; if (s) { s.aim = AIM; AU.sfx('alerta', 1); fireT = Math.max(1.3, 3.6 - n * .42); } else fireT = .3; }
     }
     let close = 1e9;
     for (const m of shots) {
       if (!m.on) continue; const d = Math.hypot(S.x - m.p.x, S.y + .6 - m.p.y, S.z - m.p.z); m.t -= dt;
-      if (m.back) { if (!m.back.on) m.back = live()[0] || null; if (m.back) { guide(m, m.back.p.x, m.back.p.y + .6, m.back.p.z, 7, 92, dt); if (m.p.distanceTo(m.back.p) < 4.5) { m.on = m.g.visible = false; kill(m.back, 'MISIL DEVUELTO'); continue; } } }
+      if (m.back) { if (!m.back.on) m.back = live()[0] || null; if (m.back) { guide(m, m.back.p.x, m.back.p.y + m.back.cy, m.back.p.z, 7, 92, dt); if (m.p.distanceTo(m.back.p) < (m.back.boss ? BOSS.r : 4.5)) { m.on = m.g.visible = false; kill(m.back, 'MISIL DEVUELTO', 3); continue; } } }
       else if (m.past) { /* ya te ha pasado: sigue recto */ }
       else {
         close = Math.min(close, d); guide(m, S.x, S.y + .6, S.z, TURN, SHOT, dt); if ((S.x - m.p.x) * m.v.x + (S.y + .6 - m.p.y) * m.v.y + (S.z - m.p.z) * m.v.z < 0) { m.past = true; m.t = Math.min(m.t, 1); }
         if (d < NEAR && rolling()) {   // el tonel lo devuelve
-          m.back = live().sort((a, b) => a.p.distanceTo(m.p) - b.p.distanceTo(m.p))[0] || null; m.past = true; m.t = 4; if (!m.back) m.v.multiplyScalar(-1); AU.sfx('holoZap', m.p.x, m.p.y, m.p.z); S.trauma = Math.min(1, S.trauma + .25);
+          m.back = live().sort((a, b) => b.boss - a.boss || a.p.distanceTo(m.p) - b.p.distanceTo(m.p))[0] || null; m.past = true; m.t = 4; if (!m.back) m.v.multiplyScalar(-1); AU.sfx('holoZap', m.p.x, m.p.y, m.p.z); S.trauma = Math.min(1, S.trauma + .25);
           for (let i = 0; i < 16; i++) spawn(i % 2 ? 0x8fe8ff : 0xffffff, m.p, V(rnd(-12, 12) + S.vx, rnd(-8, 12), rnd(-12, 12) + S.vz), rnd(.2, .45), rnd(.2, .45), { basic: true });
         } else if (d < HIT) { m.on = m.g.visible = false; boom(m.p); hurt(m.v); if (!n) return; continue; }
       }
@@ -100,20 +111,20 @@ export function createFoes({ scene, grad, HULL, SOLID, GB, groundH, TOP, spawn, 
   }
   let danger = 1e9;   // a cuánto está el misil más cercano
   return {
-    step, stop, call, kill, get n() { return n; }, get heat() { return heat; }, get ships() { return live(); }, get shots() { return shots.filter(m => m.on); }, get close() { return n && danger < 75 ? danger : 0; },
-    wait(t) { had = DX.all; if (!n) wait = Math.max(wait, t); }, calm() { heat = 0; },   // al montarse: lo roto conduciendo no cuenta · derribado: se le pasa
+    step, stop, call, kill, get level() { return level(); }, get boss() { const b = ships[MAX]; return b?.on ? Math.max(0, b.hp / BOSS.hp) : 0; }, get n() { return n; }, get heat() { return heat; }, set heat(v) { heat = v; due = true; }, get ships() { return live(); }, get shots() { return shots.filter(m => m.on); }, get close() { return n && danger < 75 ? danger : 0; },
+    wait(t) { had = DX.all; if (!n) wait = t; }, calm() { heat = 0; },   // al montarse: lo roto conduciendo no cuenta · derribado: se le pasa
     target(from, yaw) {   // el que tienes delante, para la mira
       let best = null, a = .93; for (const s of ships) { if (!s.on) continue; q.copy(s.p).sub(from); const d = q.length(), c = (q.x * Math.sin(yaw) + q.z * Math.cos(yaw)) / d; if (d < 170 && c > a && clear(s)) { a = c; best = s; } } return best;
     },
-    hit(p, r) { for (const s of ships) if (s.on && s.p.distanceToSquared(p) < r * r) { kill(s, 'DRON DERRIBADO'); return true; } return false; },
-    blast(p, r) { for (const s of ships) if (s.on && s.p.distanceTo(p) < r) kill(s, 'DRON DERRIBADO'); },
+    hit(p, r, look) { for (const s of ships) { if (!s.on) continue; q.set(s.p.x, s.p.y + s.cy, s.p.z); if (q.distanceTo(p) < (s.boss ? BOSS.r - 2 : r)) { if (!look) kill(s, 'DRON DERRIBADO'); return true; } } return false; },   // look: solo mirar
+    blast(p, r) { for (const s of ships) if (s.on && s.p.distanceTo(p) < r + (s.boss ? 8 : 0)) kill(s, 'DRON DERRIBADO', 6); },
     hide() { all.visible = false; },
     draw(dt) {
       all.visible = true; const e = Math.min(1, dt * 14);
       for (const s of ships) {
         if (!s.on) continue; const o = s.g; o.position.addScaledVector(s.v, dt).lerp(s.p, e); o.rotation.order = 'YXZ'; o.rotation.y = Math.atan2(S.x - o.position.x, S.z - o.position.z); const c = Math.cos(o.rotation.y), d = Math.sin(o.rotation.y);
-        o.rotation.x = clamp((s.v.x * d + s.v.z * c) * .008, -.45, .45); o.rotation.z = clamp((s.v.x * c - s.v.z * d) * -.012, -.5, .5); s.spins.forEach((r, i) => { r.o.rotation.y = (i % 2 ? 1 : -1) * LIVE.simT * 31 % TAU; });
-        s.eye.visible = s.aim > 0; if (s.aim > 0) s.eye.scale.setScalar(1 + (1 - s.aim / AIM) * 2.2 + Math.sin(LIVE.simT * 60) * .15);
+        o.rotation.x = clamp((s.v.x * d + s.v.z * c) * .008, -.45, .45); o.rotation.z = clamp((s.v.x * c - s.v.z * d) * -.012, -.5, .5); s.spins.forEach((r, i) => { r.o.rotation.y = (i % 2 ? 1 : -1) * LIVE.simT * (s.boss ? 17 : 31) % TAU; });
+        s.eye.visible = s.aim > 0 || s.flash > 0; if (s.flash > 0) s.eye.scale.setScalar(1.5); o.scale.setScalar((s.boss ? BOSS.size : SIZE) * (1 + Math.max(0, s.flash) * .6)); if (s.aim > 0) s.eye.scale.setScalar(1 + (1 - s.aim / AIM) * 2.2 + Math.sin(LIVE.simT * 60) * .15);
       }
       for (const m of shots) if (m.on) m.g.lookAt(q.copy(m.p).add(m.v));
     },

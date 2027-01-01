@@ -24,10 +24,11 @@ export function createDroneHud({ pad }) {
       const P = cl.contains('pad') ? [[pad(0), 'SUBIR'], [pad(5), 'BAJAR'], [`${pad(7)} ${pad(7)}`, 'TURBO'], [`${pad(2)} ${pad(1)}`, 'TONEL'], [pad(4), 'MISIL · MANTENER: ENORME'], [pad(11), 'SOLTAR EL DRON']] : [['ESPACIO', 'SUBIR'], ['MAYÚS', 'BAJAR'], ['W W', 'TURBO'], ['Q E', 'TONEL'], ['R', 'MISIL · MANTENER: ENORME'], ['X', 'SOLTAR EL DRON']];
       tip.innerHTML = P.map(([k, s]) => `<span><b>${k}</b> <i>${s}</i></span>`).join('');
     },
-    war(n, hp, of, close) {   // los drones de CERO que quedan, lo que aguantas y el aviso de misil
-      const s = n ? [n, hp, !!close, cl.contains('pad'), cl.contains('touch')].join() : ''; if (s === was) return; was = s; war.hidden = !n; if (!n) return; if (t > 0) { t = 0; tip.hidden = true; }
+    war(n, hp, of, close, lv = 0, boss = 0) {   // los drones de CERO que quedan, lo que aguantas, el aviso de misil, su enfado (seis rayas abajo) y la vida del gigante
+      const s = n || lv ? [n, hp, !!close, lv, boss, cl.contains('pad'), cl.contains('touch')].join() : ''; if (s === was) return; was = s; war.hidden = !(n || lv); if (war.hidden) return; if (t > 0) { t = 0; tip.hidden = true; }
       war.classList.toggle('al', !!close); const K = cl.contains('touch') ? '' : cl.contains('pad') ? `<b>${pad(2)}</b><b>${pad(1)}</b>` : '<b>Q</b><b>E</b>';
-      war.innerHTML = close ? `<i>¡MISIL!</i>${K}<i>TONEL</i>` : `<i>DRONES</i><em>${n}</em><i>ESCUDO</i><u>${Array.from({ length: of }, (_, i) => `<s class="${i < hp ? 'on' : ''}"></s>`).join('')}</u>`;
+      war.innerHTML = (close ? `<i>¡MISIL!</i>${K}<i>TONEL</i>` : !n ? '<i>ENFADO DE CERO</i>' : `<i>DRONES</i><em>${n}</em><i>ESCUDO</i><u>${Array.from({ length: of }, (_, i) => `<s class="${i < hp ? 'on' : ''}"></s>`).join('')}</u>`)
+        + `<span class="lv">${[1, 2, 3, 4, 5, 6].map(i => `<s class="${i <= lv ? 'on' : ''}"></s>`).join('')}</span>` + (boss ? `<span class="bo"><i>GIGANTE</i><q><s style="width:${Math.ceil(boss * 100)}%"></s></q></span>` : '');
     },
     step(dt) { if (t > 0 && (t -= dt) <= 0) tip.hidden = true; }, mob: MOB,
   };

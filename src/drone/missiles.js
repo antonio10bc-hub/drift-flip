@@ -29,7 +29,7 @@ export function createMissiles({ foes, tilt, scene, camera, grad, HULL, GB, grou
   function look(from, yaw) {
     const alt = S.y - groundH(S.x, S.z, S.y), p = -.1 - clamp((alt - 6) / 130, 0, 1) * .42 + clamp(S.vy * .006, -.1, .1);
     dir.set(Math.sin(yaw) * Math.cos(p), Math.sin(p), Math.cos(yaw) * Math.cos(p)); locked = false; at.copy(from).addScaledVector(dir, RANGE);
-    foe = foes.target(from, yaw); if (foe) { at.copy(foe.p); at.y += .8; locked = true; return; }   // un dron de CERO delante: la mira se le pega
+    foe = foes.target(from, yaw); if (foe) { at.copy(foe.p); at.y += foe.cy; locked = true; return; }   // un dron de CERO delante: la mira se le pega
     for (let d = 5; d < RANGE; d += d < 60 ? 2 : 3.5) { q.copy(from).addScaledVector(dir, d); const b = inBox(q.x, q.y, q.z); if (b || under(q.x, q.y, q.z)) { locked = !!b; at.copy(q); break; } }
   }
   function boom(p, b) {
@@ -87,8 +87,8 @@ export function createMissiles({ foes, tilt, scene, camera, grad, HULL, GB, grou
       if (flT > 0) { flT -= dt; flash.visible = flT > 0; flash.scale.setScalar(flK * (3.5 + (1 - Math.min(1, flT / .22)) * 5)); flash.material.opacity = clamp(flT / .22, 0, 1) * .8; }
       for (const m of pool) {
         if (!m.on) continue; const p = m.g.position, l = m.v.length() * dt, n = Math.ceil(l / 1.2); m.d += l; m.g.rotateZ(dt * (m.big ? 4 : 9)); if (m.big) m.g.scale.setScalar(Math.min(BIG.fly, m.g.scale.x + dt * 9)); let hit = m.d > RANGE * 1.3, b = null;
-        if (m.foe?.on) { dir2.copy(m.foe.p).sub(p); dir2.y += .8; const v = m.v.length(); if (dir2.dot(m.v) > 0) { m.v.lerp(dir2.setLength(v), Math.min(1, dt * 9)).setLength(v); m.g.lookAt(dir2.copy(p).add(m.v)); } }
-        for (let i = 0; i < n && !hit; i++) { p.addScaledVector(m.v, dt / n); b = inBox(p.x, p.y, p.z); hit = !!b || under(p.x, p.y, p.z) || (m.big ? foes.ships.some(s => s.p.distanceTo(p) < 7) : foes.hit(p, 3.6)); }
+        if (m.foe?.on) { dir2.copy(m.foe.p).sub(p); dir2.y += m.foe.cy; const v = m.v.length(); if (dir2.dot(m.v) > 0) { m.v.lerp(dir2.setLength(v), Math.min(1, dt * 9)).setLength(v); m.g.lookAt(dir2.copy(p).add(m.v)); } }
+        for (let i = 0; i < n && !hit; i++) { p.addScaledVector(m.v, dt / n); b = inBox(p.x, p.y, p.z); hit = !!b || under(p.x, p.y, p.z) || (m.big ? foes.hit(p, 7, true) : foes.hit(p, 3.6)); }
         if (hit) { m.on = false; m.g.visible = false; dir2.copy(m.v).normalize(); if (Math.hypot(dir2.x, dir2.z) < .2) dir2.x = .2; if (m.big) foes.blast(p, BIG.blast); (m.big ? bigBoom : boom)(p, b); continue; }
         if (m.big) { for (let i = 0; i < 3; i++) spawn(FIRE[i + 1], p, V(rnd(-3, 3) - m.v.x * .15, rnd(-3, 3), rnd(-3, 3) - m.v.z * .15), rnd(.2, .4), rnd(1, 1.9), { basic: true }); spawn(SMOKE[m.d % 2 | 0], p, V(rnd(-1.5, 1.5), rnd(0, 2), rnd(-1.5, 1.5)), rnd(1.1, 1.9), 1.3, { drag: 1, grow: true }); continue; }
         spawn(0xffb040, p, V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)), .12, .34, { basic: true }); spawn(SMOKE[0], p, V(rnd(-.5, .5), rnd(0, .8), rnd(-.5, .5)), rnd(.5, .9), .3, { drag: 1, grow: true });

@@ -35,7 +35,7 @@ export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, gr
   function burst(p, n, s) { for (let i = 0; i < n; i++) spawn(i % 2 ? 0xffe070 : 0xffffff, p, V(rnd(-s, s) + S.vx * .6, rnd(0, s), rnd(-s, s) + S.vz * .6), rnd(.2, .45), rnd(.1, .22), { basic: true, g: 18 }); }
   function toggle(v = !on) {
     if (v === on) return; if (v && !free()) { if (own()) { AU.sfx('ui', 'no'); pop('AQUÍ NO PUEDES VOLAR', '#fff'); } return; }
-    on = v; F = dronFly(); hp = HULLS; GRAZE.clear(); if (on) FOES.wait(12); else FOES.stop(); ac = sway = lag = arc = rT = tT = tCd = 0; dash = false; S.boost = S.boostL = 0; HUD.set(on); mouse = false; if (on) { GUIDE.start(); if (!GUIDE.on) HUD.tip(); } else GUIDE.stop();
+    on = v; F = dronFly(); hp = HULLS; GRAZE.clear(); if (on) FOES.wait(4); else FOES.stop(); ac = sway = lag = arc = rT = tT = tCd = 0; dash = false; S.boost = S.boostL = 0; HUD.set(on); mouse = false; if (on) { GUIDE.start(); if (!GUIDE.on) HUD.tip(); } else GUIDE.stop();
     if (on) { shell.make(); rise = S.grounded ? 3.5 : 0; if (S.combo) bankCombo(); AU.sfx('dronOn'); }
     else { S.grounded = false; S.airT = 0; S.apex = S.y; S.chute = null; S.chuteCut = false; S.camRef = S.y; MIS.show(false); AU.sfx('dronOff'); burst(V(S.x, S.y + .8, S.z), 16, 7); }
   }
@@ -102,7 +102,7 @@ export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, gr
     if (own() !== had) HUD.own(had = own());
     if (on && !free()) toggle(false); const k0 = k; k = clamp(k + (on ? dt / ON : -dt / OFF), 0, 1); shell.pose(k, LIVE.simT, hide); HUD.step(dt); MIS.step(dt); if (k >= 1) GUIDE.step(dt); if (rollT < 1 && (rollT = Math.min(1, rollT + dt / F.roll)) === 1) S.leanV += roll * OUT; MIS.show(on && k > .9);
     if (on) { shell.clacs.forEach((c, i) => { if (k0 < c && k >= c) { AU.sfx('dronClac', i); burst(shell.arm(i), 12, 6); S.trauma = Math.min(1, S.trauma + .16); S.compV += .6; } }); if (k0 < 1 && k >= 1) dustRing(S.x, groundH(S.x, S.z, S.y + .6), S.z, 22, 12, .9); }
-    if (on) FOES.step(dt, k < 1 || GUIDE.on || !LIVE.running); HUD.war(on && FOES.n, hp, HULLS, FOES.close);
+    if (on) FOES.step(dt, k < 1 || GUIDE.on || !LIVE.running); HUD.war(on && FOES.n, hp, HULLS, FOES.close, on ? FOES.level : 0, FOES.boss);
     ROOF.show(k > 0 && S.y > TOP - 45);
   }
   addEventListener('keydown', e => {   // doble W
