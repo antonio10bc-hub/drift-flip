@@ -1606,7 +1606,7 @@ body.dinc .hud, body.dinc #act, body.dinc #tlines, body.dinc #qk, body.dinc #pop
 body:has(#res:not([hidden])) :is(#rts, #pop, #bnew) { visibility: hidden; }
 @keyframes resIn { from { transform: translateX(-60vw); opacity: 0; } }
 @keyframes resX { from { scale: 0 1; } }
-@media (max-aspect-ratio: 1 / 1) { :is(#res, #bnew) { --u: 1.4vw; --f: min(9.7vw, 65vw / (var(--w) * .8)); top: 11%; } :is(#res, #bnew) b { line-height: 1.05; white-space: normal; max-width: 96vw; } :is(#res, #bnew) > div { flex-direction: column; max-width: 94vw; } :is(#res, #bnew) p { justify-content: center; text-align: center; } :is(#res, #bnew) ul { max-width: 94vw; } }
+@media (max-aspect-ratio: 1 / 1) { :is(#res, #bnew) { --u: 1.4vw; --f: min(9.7vw, 65vw / (var(--w) * .8)); top: max(11%, calc(env(safe-area-inset-top, 0px) + 70px)); } body:not(.touch) :is(#res, #bnew) { --f: max(26px, min(9.7vw, (100vw - 400px) / (var(--w) * .8))); } body:not(.touch) :is(#res, #bnew) b { max-width: max(200px, calc(100vw - 400px)); } :is(#res, #bnew) b { line-height: 1.05; white-space: normal; max-width: 96vw; } :is(#res, #bnew) > div { flex-direction: column; max-width: 94vw; } :is(#res, #bnew) p { justify-content: center; text-align: center; } :is(#res, #bnew) ul { max-width: 94vw; } }
 @media (max-height: 500px) { :is(#res, #bnew) { top: 30px; } :is(#res, #bnew) > div { padding: 7px 22px 4px 19px; } :is(#res, #bnew) ul { margin-top: 6px; } :is(#res, #bnew) li { padding: 4px 7px; font-size: 10.5px; } }
 @media (prefers-reduced-motion: reduce) { :is(#res, #bnew) *, :is(#res, #bnew) i::after { animation: none !important; } }
 

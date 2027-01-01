@@ -9,6 +9,8 @@ export function createFirstRun({
   swapSets, engineStart, MODES, enterCity, selFl, closeSel, WARM,
 }) {
   const FIRST_BACK = 28;   // metros entre donde apareces tras la primera partida y CHISPA
+  const spot = () => { const e = CITY.spawn; placeAt({ x: e.x - Math.sin(e.yaw) * FIRST_BACK, z: e.z - Math.cos(e.yaw) * FIRST_BACK, yaw: e.yaw }); };   // CHISPA espera en la salida de su circuito: tú, bastante más atrás, con sitio para coger carrerilla
+  const meet = () => LIVE.RIV.meet('parque', { x: S.x, y: S.y, z: S.z, yaw: S.yaw });   // CHISPA espera a la vista (DISENO.md §20.7)
   function startFirst(m) {
     closeSel(); LIVE.selFirst = false; start.hidden = true; MODES.over = 'yermo';
     const city = swapSets({ b: [], s: [], r: [] }); cityWorld.visible = WATER.visible = LIVE.BWALL_G.visible = false; ARROW.hide(); N.cur = N.run = N.guide = null;
@@ -31,15 +33,14 @@ export function createFirstRun({
       near: v => { camera.near = RND.post.uniforms.uNear.value = v; },
       compile: WARM.start,
       toCity: () => {
-        swapSets(city); MODES.over = null; cityWorld.visible = WATER.visible = LIVE.BWALL_G.visible = true; RND.cycle.setTime(.23); setLook(RND.getBase()); RND.cycle.setTime(.23); LIVE.score = 0; enterCity();
-        const e = CITY.spawn; placeAt({ x: e.x - Math.sin(e.yaw) * FIRST_BACK, z: e.z - Math.cos(e.yaw) * FIRST_BACK, yaw: e.yaw });   // CHISPA espera en la salida de su circuito: tú, bastante más atrás, con sitio para coger carrerilla
+        swapSets(city); MODES.over = null; cityWorld.visible = WATER.visible = LIVE.BWALL_G.visible = true; RND.cycle.setTime(.23); setLook(RND.getBase()); RND.cycle.setTime(.23); LIVE.score = 0; enterCity(); spot();
       },
-      end: () => { zoneMsg('CIUDAD'); LIVE.RIV.meet('parque', { x: S.x, y: S.y, z: S.z, yaw: S.yaw }); },   // CHISPA espera a la vista (DISENO.md §20.7)
+      end: () => { zoneMsg('CIUDAD'); meet(); },
       music: { ready: () => AU.musicReady(), drop: left => AU.musicDrop(left) },
     });
     placeAt(LIVE.INI.origin); clearSkids(); clearParts(); REC.clear(); FXL.clear(); AU.reset();
     selFl.classList.remove('go'); void selFl.offsetWidth; selFl.classList.add('go'); AU.init(); AU.sfx('travel'); LIVE.running = true; engineStart();
   }
 
-  return { startFirst };
+  return { startFirst, arrive() { enterCity(); spot(); meet(); } };   // arrive: la llegada a la ciudad, tal cual, para la prueba (src/test/first-duel.js)
 }

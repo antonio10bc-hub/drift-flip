@@ -71,6 +71,7 @@ import { createSigns } from './city/signs.js';
 import { createSoundFrame } from './audio/sound-frame.js';
 import { createSong } from './hud/song.js';
 import { createResult } from './hud/result.js';
+import { createMilestone } from './hud/milestone.js';
 import { createSignCar } from './hud/sign-car.js';
 import { createTour } from './start/chispa-tour.js';
 import { createGarageView } from './car/garage-view.js';
@@ -346,7 +347,7 @@ const RCAM = createRaceCam({ RACE, camera, sky, post, car, getS: () => S, ground
 const MSHOW = createMedalShow({ snapObj, part, sfx: (...a) => AU.sfx(...a) });   // la medalla a lo grande: en la meta y al volver al globo
 const GHOST = createRaceGhost({ scene, part, camera, tilt, cfg: () => CAR.cfg, rk, LATE });   // tu mejor carrera, como fantasma
 const { RHUD, drawRaceMini } = createRaceHud({ MSHOW, RACE, LAPS, MEDAL, MEDAL_C, fmtT, pop, racePlace, raceProg, MMS, mmX, RHW, rails, getS: () => S, sfx: (...a) => AU.sfx(...a), shot: () => snapCar(CAR.cfg, { clear: true }), LATE });
-const { ALBUM, ownOf, MENU } = createMainMenu({ LCARS, mapEl, setEl, CAR, snapCar, spinCar, garageEl, isRP, AU, STATS, mine, ZCOL, ZNAME, pieceAt, areaOf, ZREC, fmtT, MMA, ZKEY, goReto, SHARE, goZone, MEDAL, MEDAL_C, rk, LAPS, racePlace, LATE });
+const { ALBUM, ownOf, MENU, RANK } = createMainMenu({ LCARS, mapEl, setEl, CAR, snapCar, spinCar, garageEl, isRP, AU, STATS, mine, ZCOL, ZNAME, pieceAt, areaOf, ZREC, fmtT, MMA, ZKEY, goReto, SHARE, goZone, MEDAL, MEDAL_C, rk, LAPS, racePlace, LATE });
 // ---------- bucle ----------
 $('qk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: b.dataset.key, key: b.dataset.key.slice(3).toLowerCase() })); });   // accesos rápidos: hacen lo mismo que su tecla
 const { toggleSet, sndLabel, engineStart } = createSettingsMenu({ setEl, start, RND, gl, lookCtl, AU, applySet, METER, ALBUM });
@@ -407,7 +408,7 @@ const BARRIOS = createBarrios({ sign: CARTEL.put, zones: () => LIVE.ZONES, own: 
 gl.compile(BARRIOS.mesh, camera, scene);   // que no se compile al entrar en el primer barrio, con el coche en marcha
 const { rookie, parkShut, parkFence } = createParkFence({ mine, ZCOL, BARRIOS, COURSEFX, AU, pop, endDrift, placeAt, tour: () => LATE.TOUR });
 const barrioNow = () => { const z = barrioAt(); return z && z !== 'parque' && (parkShut() || LATE.TOUR.busy) ? null : z; };   // la calle de alrededor es del parque mientras está cerrado o CHISPA te está enseñando el juego
-const barrioAt = () => mine() && !RACE.on && !MODES.over && (!LIVE.INI || LIVE.INI.over) && !LIVE.DFILM?.on && !LIVE.RIV.duel && !LIVE.RIV.ring && !LIVE.RETO.on && !LIVE.EX.word.on ? pieceAt(S.x, S.z)?.zone || ownOf(Math.round(S.x / CELL), Math.round(S.z / CELL)) : null;
+const barrioAt = () => mine() && !RESULT.on && !RACE.on && !MODES.over && (!LIVE.INI || LIVE.INI.over) && !LIVE.DFILM?.on && !LIVE.RIV.duel && !LIVE.RIV.ring && !LIVE.RETO.on && !LIVE.EX.word.on ? pieceAt(S.x, S.z)?.zone || ownOf(Math.round(S.x / CELL), Math.round(S.z / CELL)) : null;
 const MODES = createModes({ CITY, AIR, RACE, SOUTH_LIMIT, districtOf, areaOf, TRAFFIC, loco, LOC, BOSS, CRANE, BENDS, EX: LIVE.EX, railNear, RING, drawMini, drawRaceMini, RIV: () => LIVE.RIV, RETO: () => LIVE.RETO });
 LIVE.MEGA = createMega({ scene, BOX, grad, HULL, boxes, GB, D: DEB, getStat: z => MODES.active().stat?.(z),
   onBrk: R => { const md = MODES.active(), BK = md.hasBreakables && md.brk; if (!BK) return; for (const o of bkGrid(BK).range(R[0] - 1, R[2] - 1, R[3] + 1, R[5] + 1, [])) if (!o.broken && o.h > R[1] && o.x + o.r > R[0] && o.x - o.r < R[3] && o.z + o.r > R[2] && o.z - o.r < R[5]) brkSmash(BK, o); } });
@@ -435,7 +436,7 @@ const { selFl, SEL, optEl, layoutOpt, openSel, closeSel, selPick, nextCircuit, g
 });
 // ---------- primera partida (src/start/inicio.js): el yermo es otro sitio, con las listas de piezas vacías; la ciudad espera guardada y sin tocar ----------
 const { WARM } = createWarm({ gl, scene, camera, cityWorld, STAND, WATER });
-const { startFirst } = createFirstRun({
+const { startFirst, arrive } = createFirstRun({
   start, RND, scene, camera, IS_TOUCH, grad, BOX, part, sky, LOOKS, setLook, ground, cityWorld, boxes, surfs, rails, reindex, kicker, railPath, railAt,
   CITY, drawPoly, car, REC, FXL, spawn, dustRing, clearSkids, DEB, clearParts, AU, bigHit, zoneMsg, addCombo, showTrick, ARROW, placeAt, MMA, WATER,
   swapSets, engineStart, MODES, enterCity, selFl, closeSel, WARM,
@@ -460,6 +461,8 @@ const GLOBO = createGlobeCall({ sfx: (...a) => AU.sfx(...a), track: METER.track,
 const { USE, usage } = createUsage({ mapEl, setEl, RND, garageEl, isRP, mine, METER, MENU, SEL, LATE });
 const RESULT = createResult({ CARTEL });   // el cartel de fin de carrera
 const TOUR = createTour({ AU, mapEl, garageEl, front: snapFront, INTRO, GCALL, RESULT, rookie, LCARS, LATE });   // CHISPA te enseña el juego al ganarle
+const HITO = createMilestone({ pts: () => STATS.get('pts'), rank: () => RANK.load(), up: () => RESULT.on, sfx: () => AU.sfx('letraFull'), track: (puntos, puesto) => METER.track('points_milestone', { puntos, puesto }),   // 100.000, 1 millón…: el cartel grande con tu coche y tu puesto
+  show: o => RESULT.show({ ...o, cfg: CAR.cfg }) });
 // conducir: simulación a paso fijo, con el dibujo interpolado entre los dos últimos pasos
 function drive(dt) {
   if (LIVE.teleported) { LIVE.teleported = false; syncPrevPose(); }
@@ -478,7 +481,7 @@ function drive(dt) {
     if (LIVE.hitstop > 0) { LIVE.physAcc = 0; break; }
   }
   interpPose(LIVE.physAcc / FIXED_DT); if (!RACE.on && !MODES.over) { const k = clamp(LIVE.physAcc / FIXED_DT, 0, 1); LIVE.RIV.draw(k); LIVE.RETO.draw(k); ARROW.draw(dt, !!N.guide?.riv && !LIVE.EX.word.on, car, S, N.guide?.to.entry, COURSEFX.bad); if (LIVE.DFILM?.on) ARROW.hide(); }
-  RESULT.step(dt); LIVE.DFILM?.step(dt); LIVE.INI?.draw(dt); { const z = barrioNow(); if (BARRIOS.step(dt, z, S)) METER.track('district_discovered', { barrio: z, lleva: BARRIOS.count }); }
+  RESULT.step(dt); HITO.step(dt, USE.section === 'ciudad' && mine() && !TOUR.phase && !BARRIOS.on && !LIVE.RIV.hunt && !LIVE.DFILM?.on && !LIVE.EX.word.on); LIVE.DFILM?.step(dt); LIVE.INI?.draw(dt); { const z = barrioNow(); if (BARRIOS.step(dt, z, S)) METER.track('district_discovered', { barrio: z, lleva: BARRIOS.count }); }
   if (RACE.on) GHOST.draw(clamp(LIVE.physAcc / FIXED_DT, 0, 1));
   if (RACE.done) RCAM.step(RACE.slow > 0 ? dt * .6 : dt);
 }
@@ -487,7 +490,7 @@ function frame(now) {
   if (shown < 3 && ++shown === 3) { loaded(); METER.loaded(); AU.auto(); }   // con dos fotogramas ya pintados, fuera la pantalla de carga
   if (ATS.run) { ATS.frame(); last = now; requestAnimationFrame(frame); return; }   // ?autotest: solo simulación, sin dibujar
   const raw = (now - last) / 1000, dt = Math.max(0, Math.min(.05, raw)); last = now;   // el primer rAF puede llegar con un now anterior a last
-  PAD.step(dt); TOUR.step(dt); METER.tick(raw, usage()); { const n = rookie(); GCALL.step(dt, USE.section, n); INTRO.rookie(n); GLOBO.step(dt, USE.section, !n && GCALL.done); SONG.step(dt, USE.section === 'ciudad' && !isRP()); }
+  PAD.step(dt); TOUR.step(dt); METER.tick(raw, usage()); { const n = rookie(), hd = HITO.on ? 0 : dt; GCALL.step(hd, USE.section, n); INTRO.rookie(n); GLOBO.step(hd, USE.section, !n && GCALL.done); SONG.step(dt, USE.section === 'ciudad' && !isRP() && !HITO.on); }
   const rp = isRP(), ph = LIVE.PHOTO.ph, fly = LIVE.PHOTO.fly, md = MODES.active(); if (LIVE.INI?.over) LIVE.INI = null;
   post.uniforms.uFish.value = SEL.on || !LIVE.running ? 0 : ph ? +!!LIVE.PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on && !RACE.done ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
   RND.quality.tick(raw, LIVE.running && !SEL.on && !rp && !ph && mapEl.hidden && setEl.hidden && garageEl.hidden && !GR.on && !LIVE.CREATOR?.paused && !LIVE.INI?.lock && !LIVE.DFILM?.on);
@@ -502,7 +505,7 @@ function frame(now) {
     else if ((!garageEl.hidden || GR.on) && garageStep(dt)) { LIVE.physAcc = 0; prevP.ok = false; }
     else drive(dt);
     if (rp) GHOST.hide();
-    if (!rp) COURSEFX.tick(dt); TALK.step(dt, !rp && !LIVE.PHOTO?.ph && !LIVE.DFILM?.on && (!LIVE.INI || LIVE.INI.over) && !BARRIOS.title && !LIVE.EX.word.on, camera); COURSEFX.show(!rp && !LIVE.PHOTO?.ph); if (rp || LIVE.PHOTO?.ph) ARROW.hide();   // en la repetición y en las fotos, sin hologramas
+    if (!rp) COURSEFX.tick(dt); TALK.step(dt, !rp && !LIVE.PHOTO?.ph && !LIVE.DFILM?.on && (!LIVE.INI || LIVE.INI.over) && !BARRIOS.title && !RESULT.on && !LIVE.EX.word.on, camera); COURSEFX.show(!rp && !LIVE.PHOTO?.ph); if (rp || LIVE.PHOTO?.ph) ARROW.hide();   // en la repetición y en las fotos, sin hologramas
     if (!rp && !IS_TOUCH && (!LIVE.INI || LIVE.INI.over)) { miniT -= dt; if (miniT <= 0) { miniT = .033; md.drawMini(); } }
   }
   else { LIVE.physAcc = 0; prevP.ok = false; camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, S.y + 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, S.y + .8, S.z); car.position.set(S.x, S.y, S.z); sky.position.copy(camera.position); }
@@ -534,10 +537,10 @@ await stage(.9);
 startLoop();
 import('./input/touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { GHOST, MSHOW, RESULT, TOUR, MENU, openSel, PORTAL, INTRO, GLOBO, garageEl, get DFILM() { return LIVE.DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return LIVE.RIV; }, get RETO() { return LIVE.RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, BARRIOS, get CDET() { return LIVE.CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return LIVE.MEGA; }, DEB, get simT() { return LIVE.simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return LIVE.PIECES; }, get SEL() { return SEL; }, get INI() { return LIVE.INI; }, pick: id => { LIVE.FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX: LIVE.EX, get PH() { return LIVE.PHOTO.ph; }, PHOTO: LIVE.PHOTO, RACE, enterRace, exitRace, PORT, PIECES: LIVE.PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return LIVE.REPLAY.state; }, get REPLAY() { return LIVE.REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return LIVE.CITYFX; }, get DRONES() { return LIVE.DRONES; }, setLook, LOOKS };
+  window.__dbg = { GHOST, MSHOW, RESULT, HITO, STATS, TOUR, MENU, openSel, PORTAL, INTRO, GLOBO, garageEl, get DFILM() { return LIVE.DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return LIVE.RIV; }, get RETO() { return LIVE.RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, BARRIOS, get CDET() { return LIVE.CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return LIVE.MEGA; }, DEB, get simT() { return LIVE.simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return LIVE.PIECES; }, get SEL() { return SEL; }, get INI() { return LIVE.INI; }, pick: id => { LIVE.FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX: LIVE.EX, get PH() { return LIVE.PHOTO.ph; }, PHOTO: LIVE.PHOTO, RACE, enterRace, exitRace, PORT, PIECES: LIVE.PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return LIVE.REPLAY.state; }, get REPLAY() { return LIVE.REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return LIVE.CITYFX; }, get DRONES() { return LIVE.DRONES; }, setLook, LOOKS };
 }
 if (import.meta.env.DEV || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) import('./test/cero-key.js').then(m => m.createCeroKey({ RING, rails, railAt, placeAt }));   // tecla 0: directo a CERO, solo en localhost (dev o preview). En la web publicada ni se descarga
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 showPiecesGrid({ start, snapCar, closeSel });
-launchAutotest({ start, boxes, surfs, rails, reindex, railAt, RING, step, NAV, placeAt, nav, ATS, closeSel });
+launchAutotest({ start, boxes, surfs, rails, reindex, railAt, RING, step, NAV, placeAt, nav, ATS, closeSel, arrive });
 //FIN

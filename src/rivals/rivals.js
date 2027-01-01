@@ -320,7 +320,7 @@ export function createRivals(D) {
       if (r.z === 'parque' && r.v > 6) D.casa(r);
       if (!quiet) touch(r, S);
     }
-    callStep(dt, S, quiet); seek = quiet ? null : duel ? duel.r : hunt ? hunt.r : ringRun ? boss : seekOf(S) || (open() && won.cero !== 1 && boss.on ? boss : null); nearId = seek && seek !== boss && Math.hypot(seek.x - S.x, seek.z_ - S.z) < 160 ? seek.def.id : ''; FX.boss(D.solo() || inFilm ? null : seek, S, seek && D.color(seek.z), !!duel || !!ringRun, D.hush() ? '' : call && call === seek ? CALL_SAY[(callN - 1 + CALL_SAY.length) % CALL_SAY.length] : seek && !duel && !hunt && seek.cd <= 0 && clock % 9 < 3 && Math.hypot(seek.x - S.x, seek.z_ - S.z) < 90 ? seek.def.call : '', !call);
+    callStep(dt, S, quiet); seek = quiet ? null : duel ? duel.r : hunt ? hunt.r : ringRun ? boss : seekOf(S) || (open() && won.cero !== 1 && boss.on ? boss : null); nearId = seek && seek !== boss && Math.hypot(seek.x - S.x, seek.z_ - S.z) < 160 ? seek.def.id : ''; FX.boss(D.solo() || inFilm ? null : seek, S, seek && D.color(seek.z), !!duel || !!ringRun, D.hush() ? '' : call && call === seek ? CALL_SAY[(callN - 1 + CALL_SAY.length) % CALL_SAY.length] : seek && !duel && !hunt && seek.cd <= 0 && clock % 9 < 3 && Math.hypot(seek.x - S.x, seek.z_ - S.z) < 90 ? seek.def.call : '', !call, D.hush());
     if (!quiet) bossStep(dt, S); if (cardT > 0 && !(late && D.solo()) && (cardT -= dt) <= 0) el.card.hidden = true;
   }
   let seek = null, zone = null;   // el jefe del barrio en el que estás, si aún no lo has vencido: se marca aunque haya edificios por medio

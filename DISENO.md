@@ -610,7 +610,7 @@ Lo que cuesta no es lo grande que es el mapa, sino lo que se dibuja en cada foto
 12. **Solo hablan los jefes de zona** ([src/rivals/car-talk.js](src/rivals/car-talk.js)): el tráfico, los aparcados y los rivales de circuito no llevan bocadillo nunca, para que un bocadillo signifique «aquí hay un jefe». El que te reta lleva el grande, con su frase (`call`); vencido, uno pequeño de dos segundos en el que te pide la revancha. En un duelo solo habla tu rival. **Un bocadillo se lee entero y limpio:** caben cuatro líneas y la chapa del nombre (`BUB`), y escribe su profundidad para que los contornos de lo que tiene detrás no lo crucen.
 
 Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 0; a `v=18` se pierden casi todos y a `v=24` se ganan varios.
-13. **Toda carrera por la ciudad acaba en un cartel grande** ([src/hud/result.js](src/hud/result.js)): ¡VICTORIA!, DERROTA o CARRERA ANULADA, con el título gigante y debajo el coche del jefe, en 3D y vivo como en el diálogo de CHISPA (§25.12, [src/hud/sign-car.js](src/hud/sign-car.js)), que da un brinco al salir y no tapa ni el título ni los textos, y una tira con su emblema (tachado si le ganas; todo en gris si se anula), su frase o el motivo y los datos. Vale para duelos, el reto, CERO y un circuito del mundo que se deja a medias (con tu coche); la meta de un circuito tiene su propia pantalla. El título se mide por sus letras para caber entero, sin llegar al minimapa. No quita los mandos y se va solo a los 3,6 s.
+13. **Toda carrera por la ciudad acaba en un cartel grande** ([src/hud/result.js](src/hud/result.js)): ¡VICTORIA!, DERROTA o CARRERA ANULADA, con el título gigante y debajo el coche del jefe, en 3D y vivo como en el diálogo de CHISPA (§25.12, [src/hud/sign-car.js](src/hud/sign-car.js)), que da un brinco al salir y no tapa ni el título ni los textos, y una tira con su emblema (tachado si le ganas; todo en gris si se anula), su frase o el motivo y los datos. Vale para duelos, el reto, CERO y un circuito del mundo que se deja a medias (con tu coche); la meta de un circuito tiene su propia pantalla. El título se mide por sus letras para caber entero, sin llegar al minimapa. No quita los mandos y se va solo a los 3,6 s. **Mientras hay un cartel grande no habla ni se anuncia nada más:** los bocadillos y el nombre del jefe se apartan (`hush`, en [src/rivals/rivals-setup.js](src/rivals/rivals-setup.js)) y un barrio nuevo espera a que se vaya.
 
 ## 21. Reto del día ([src/rivals/reto.js](src/rivals/reto.js))
 
@@ -676,6 +676,8 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
    - **Nunca tapa lo que señala:** ni el barrio, ni el globo, ni el botón del taller, ni el coche recién salido.
    - Sale una vez, justo al abrirse el muro. Quien ya lo tenía abierto no la ve.
 
+**El primer duelo se prueba solo** ([src/test/first-duel.js](src/test/first-duel.js)): antes de cada publicación, el piloto automático llega a la ciudad como un jugador nuevo y choca con CHISPA. Si el duelo no empieza, `scripts/check.sh` falla.
+
 ## 26. Barrios por descubrir ([src/city/barrios.js](src/city/barrios.js))
 
 1. **El mapa del menú empieza tapado.** Un barrio se descubre al entrar en él conduciendo, y solo entonces se ven su dibujo, su nombre, su rival y sus letras, y se puede viajar allí. Los tapados llevan niebla, su frontera a trazos y el coche de su jefe a contraluz con un interrogante, sin nombre ni color. El aeropuerto cuenta por sus zonas, como todo lo demás.
@@ -693,7 +695,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 3. **Sin datos personales:** un identificador al azar por navegador. Nunca el nombre del piloto, los textos de la serigrafía ni lo que trae un enlace. Con Global Privacy Control no se manda nada. `?medir=0` deja de contar un navegador.
 4. **El embudo:** `$pageview` → `game_loaded` → `play_started` → `onboarding_step` (empieza, conducir, trucos, barra, rampas, paredes, ciudad) → `milestone` (3-minutos) → `duel_started` → `duel_ended` (gana).
 5. **Cuánto se usa cada sección:** `section_used`, con sus segundos, al salir de ella. Lo decide `usage()` en [src/game/usage.js](src/game/usage.js): una sección o pantalla nueva se añade allí (la guía de CHISPA cuenta como `guia` hasta que se abre el mapa). Un minuto sin tocar nada deja de contar.
-6. **Lo que se hace:** `race_started/ended/left`, `duel_started/ended`, `challenge_started/ended`, `zone_circuit_done`, `district_discovered`, `letter_found`, `map_travel`, `garage_call`, `garage_opened` (la primera vez), `menu_call`, `menu_opened` (con la llamada puesta), `globe_opened` (la primera vez), `car_changed`, `photo_taken`, `video_recorded`, `link_shared`, `ranking_joined`, `invite_opened/accepted`, `settings_changed`, `onboarding_skipped`.
+6. **Lo que se hace:** `race_started/ended/left`, `duel_started/ended`, `challenge_started/ended`, `zone_circuit_done`, `district_discovered`, `letter_found`, `map_travel`, `garage_call`, `garage_opened` (la primera vez), `menu_call`, `menu_opened` (con la llamada puesta), `globe_opened` (la primera vez), `car_changed`, `photo_taken`, `video_recorded`, `link_shared`, `ranking_joined`, `points_milestone`, `invite_opened/accepted`, `settings_changed`, `onboarding_skipped`.
 7. **Cómo va:** `session_summary` (acumulado al esconder la pestaña: vale el último de cada sesión, con fps y calidad) y `js_error`, cinco por visita como mucho.
 8. **Las pruebas no cuentan:** solo se envía desde la web publicada, en sus dos dominios (`driftflip.fun` y `drift-flip.vercel.app`): uno nuevo se añade a `HOSTS`. En localhost los eventos quedan en `window.__medir`.
 
@@ -722,6 +724,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
 4. **Los puntos los cuenta el navegador,** así que se puede hacer trampa. El servidor solo frena lo imposible: nunca bajan, 5.000 por segundo al volante como mucho, y ese tiempo no corre más que el reloj. Un puesto falso se borra a mano en la tabla.
 5. **El id va en la copia de seguridad** y no se pierde al borrar el progreso: es lo único que permite actualizar o quitar tu fila.
 6. **En localhost no hay red:** para probarlo, `window.__ranking = (fn, datos) => respuesta`.
+7. **Cada cifra redonda se celebra** ([src/hud/milestone.js](src/hud/milestone.js)): 100.000, 500.000, 1, 2, 3, 4, 5, 10, 20, 30, 40, 50, 75, 100, 200, 500 y 1000 millones (y 2000, 5000 y 10.000) sacan el cartel grande (§20.13) con tu coche en 3D y tu puesto mundial. Una vez cada una; si se pasan varias de golpe, solo la mayor; si el servidor no contesta o has salido del ranking, sale sin puesto. **Nunca se solapa:** espera a que conduzcas libre por la ciudad y a que pasen 1,2 s sin ningún otro aviso en pantalla. Un aviso nuevo del HUD se añade a `OTHERS`.
 
 ## Lista de comprobación: pieza nueva
 

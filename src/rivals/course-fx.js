@@ -195,13 +195,13 @@ export function createCourseFx(D) {
   // ---------- dónde está el jefe ----------
   const mk = label(G, 256, 256, .13), colM = holo(0xffffff, .3), colM2 = holo(0xffffff, .1, false), cols = new THREE.Group(); for (const m of [colM, colM2]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(1.500, 1.500, 110, 12, 1, true), m); c.position.y = 55; c.renderOrder = 12; cols.add(c); } cols.visible = false; G.add(tag(cols));
   const bub = label(G, ...BUB, .2); bub.s.renderOrder = 32; let bubT = 0, bubS = '';
-  function boss(r, S, color, racing, say, soft) {   // r: { x, y, z_, def } o null · say: lo que te dice, en un bocadillo · soft: más pequeño, sin la insistencia del primero
+  function boss(r, S, color, racing, say, soft, mute) {   // r: { x, y, z_, def } o null · say: lo que te dice, en un bocadillo · soft: más pequeño, sin la insistencia del primero · mute: hay un cartel grande en pantalla, así que ni el bocadillo ni su nombre
     const sp = r && say ? say : ''; if (sp !== bubS) { bubS = sp; bubT = 0; } bub.s.visible = !!sp;
     if (sp) {
       bubT += 1 / 60; const e = Math.min(1, bubT / .22), k = Math.round((e < 1 ? e * (1.500 - .5 * e) : 1) * 20) / 20, d = Math.hypot(r.x - S.x, r.z_ - S.z), z = (D.portrait?.() ? .15 : .26) * (soft ? .77 : 1);
       bub.draw(sp + k, (x, w, h) => { x.save(); bubble(x, w, h, sp, r.def.name, color, k); x.restore(); }); bub.s.scale.set(z * BUB[0] / 300, z * BUB[1] / 300, 1); bub.s.position.set(r.x, r.y + 2.300 + d * .012, r.z_);
     }
-    mk.s.visible = !!r && !sp; cols.visible = !!r && !racing; if (!r) return; const d = Math.hypot(r.x - S.x, r.z_ - S.z), m = d < 20 ? 0 : Math.round(d / 5) * 5;
+    mk.s.visible = !!r && !sp && !mute; cols.visible = !!r && !racing; if (!r) return; const d = Math.hypot(r.x - S.x, r.z_ - S.z), m = d < 20 ? 0 : Math.round(d / 5) * 5;
     mk.s.position.set(r.x, r.y + 3.200 + d * .02, r.z_); mk.s.scale.setScalar(racing ? .09 : .13); cols.position.set(r.x, r.y + 5, r.z_); colM.color.set(color); colM2.color.set(color); colM.opacity = .3 * Math.min(1, d / 40); colM2.opacity = .12 * Math.min(1, d / 40);
     mk.draw(r.def.id + color + m, (x, w, h) => { D.drawEmblem(x, r.def.id, w / 2, 84, 62, color); sign(x, w, h, r.def.name + (m ? ' ' + m + ' M' : ''), '#111', '#fff'); });
   }

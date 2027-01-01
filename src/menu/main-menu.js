@@ -38,5 +38,5 @@ export function createMainMenu({ LCARS, mapEl, setEl, CAR, snapCar, spinCar, gar
     world: () => { LATE.GLOBO.used(); MENU.toggle(false); LATE.openSel(true); }, settings: () => { MENU.toggle(false); LATE.toggleSet(true); },
   });
 
-  return { ALBUM, ownOf, MENU };
+  return { ALBUM, ownOf, MENU, RANK };
 }
