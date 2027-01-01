@@ -71,6 +71,7 @@ import { createSigns } from './city/signs.js';
 import { createSoundFrame } from './audio/sound-frame.js';
 import { createSong } from './hud/song.js';
 import { createResult } from './hud/result.js';
+import { createSignCar } from './hud/sign-car.js';
 import { createTour } from './start/chispa-tour.js';
 import { createGarageView } from './car/garage-view.js';
 import { createGlobeCall } from './menu/globe-call.js';
@@ -145,7 +146,7 @@ const LATE = {
   get segHit() { return segHit; }, get showTrick() { return showTrick; }, get spawn() { return spawn; }, get startFirst() { return startFirst; },
   get syncPrevPose() { return syncPrevPose; }, get toggleSet() { return toggleSet; }, get trailOn() { return trailOn; }, get tryWall() { return tryWall; },
   get turboHud() { return turboHud; }, get turboKick() { return turboKick; }, get updateSkyClock() { return updateSkyClock; },
-  get RESULT() { return RESULT; }, get TOUR() { return TOUR; }, get PAD() { return PAD; }, get rookie() { return rookie; },
+  get RESULT() { return RESULT; }, get CARTEL() { return CARTEL; }, get TOUR() { return TOUR; }, get PAD() { return PAD; }, get rookie() { return rookie; },
 };
 /*FIN*/
 for (const n of ['keydown', 'keyup']) addEventListener(n, e => { LIVE.INI?.key(e); LIVE.DFILM?.key(e); }, true);   // el primero de todos: el mando y los botones táctiles mandan sus teclas a window, y ahí cuenta el orden
@@ -401,7 +402,8 @@ const { COURSEFX, TALK } = setupRivals({
 });
 // barrios por descubrir (src/city/barrios.js): el MAPA enseña solo los que ya has pisado
 const snapFront = cfg => snapCar(cfg, { clear: true, trim: true, px: [480, 300], dir: new THREE.Vector3(-5, .9, 8).normalize() });   // el coche de los carteles: casi de frente, mirando a la derecha
-const BARRIOS = createBarrios({ zones: () => LIVE.ZONES, own: ownOf, cells: z => LIVE.PIECES.filter(p => p.zone === z).map(p => p.cell), known: z => ZREC[z] != null || LIVE.RIV.beaten(z), color: z => ZCOL[z] || '#fff', name: z => ZNAME[z], boss: z => LIVE.RIV.def(z), snap: cfg => snapCar(cfg, { clear: true }), front: snapFront, cell: CELL, group: cityWorld, post, el: $('bnew'), sfx: (...a) => AU.sfx(...a) });
+const CARTEL = createSignCar({ LCARS, snap: snapFront });   // el coche en 3D de los carteles grandes
+const BARRIOS = createBarrios({ sign: CARTEL.put, zones: () => LIVE.ZONES, own: ownOf, cells: z => LIVE.PIECES.filter(p => p.zone === z).map(p => p.cell), known: z => ZREC[z] != null || LIVE.RIV.beaten(z), color: z => ZCOL[z] || '#fff', name: z => ZNAME[z], boss: z => LIVE.RIV.def(z), snap: cfg => snapCar(cfg, { clear: true }), front: snapFront, cell: CELL, group: cityWorld, post, el: $('bnew'), sfx: (...a) => AU.sfx(...a) });
 gl.compile(BARRIOS.mesh, camera, scene);   // que no se compile al entrar en el primer barrio, con el coche en marcha
 const { rookie, parkShut, parkFence } = createParkFence({ mine, ZCOL, BARRIOS, COURSEFX, AU, pop, endDrift, placeAt, tour: () => LATE.TOUR });
 const barrioNow = () => { const z = barrioAt(); return z && z !== 'parque' && (parkShut() || LATE.TOUR.busy) ? null : z; };   // la calle de alrededor es del parque mientras está cerrado o CHISPA te está enseñando el juego
@@ -456,7 +458,7 @@ const { takeOver, giveBack } = createPilotKeys({ AUTO });
 const SONG = createSong({ AU });   // el título del tema que entra
 const GLOBO = createGlobeCall({ sfx: (...a) => AU.sfx(...a), track: METER.track, raced: () => Object.keys(RACE.rec || {}).length > 0 });   // la llamada al menú y al globo
 const { USE, usage } = createUsage({ mapEl, setEl, RND, garageEl, isRP, mine, METER, MENU, SEL, LATE });
-const RESULT = createResult({ snap: snapFront });   // el cartel de fin de carrera
+const RESULT = createResult({ CARTEL });   // el cartel de fin de carrera
 const TOUR = createTour({ AU, mapEl, garageEl, front: snapFront, INTRO, GCALL, RESULT, rookie, LCARS, LATE });   // CHISPA te enseña el juego al ganarle
 // conducir: simulación a paso fijo, con el dibujo interpolado entre los dos últimos pasos
 function drive(dt) {

@@ -10,11 +10,11 @@ const LEAD = .42, UP = 1.500, DRAW0 = .9, DRAW = 2.300, HOLD = .5, BEAT = .5, DO
 const DRIVE = /^(Key[WASDM]|Arrow(Up|Down|Left|Right))$/, SKIP = /^(Space|Enter|Escape)$/;
 const FONT = px => px + "px 'Dela Gothic One', sans-serif", YEL = 0xffd21f, NMAX = 26;
 
-// H: { scene, camera, sky, S(), pressed, near(v), grid(h), sfx, holo(dt), emblem(id) }
+// H: { scene, camera, sky, S(), pressed, near(v), grid(h), sfx, holo(dt), emblem(id), sign(figure, id, cfg): el coche en 3D }
 export function createDuelFilm(H) {
   const { camera, sfx } = H, G = new THREE.Group(); G.visible = false; G.userData.dyn = G.userData.noMini = true; H.scene.add(G);
-  const el = document.createElement('div'); el.id = 'din'; el.hidden = true; el.innerHTML = '<div class="vs"><i></i><span><small></small><b></b><em></em></span></div><p></p><strong></strong><u></u>'; document.body.append(el);
-  const [vs, info, num, hint] = el.children, tx = { ico: vs.children[0], top: vs.querySelector('small'), name: vs.querySelector('b'), say: vs.querySelector('em') };
+  const el = document.createElement('div'); el.id = 'din'; el.hidden = true; el.innerHTML = '<div class="vs"><figure></figure><i></i><span><small></small><b></b><em></em></span></div><p></p><strong></strong><u></u>'; document.body.append(el);
+  const [vs, info, num, hint] = el.children, tx = { car: vs.children[0], ico: vs.children[1], top: vs.querySelector('small'), name: vs.querySelector('b'), say: vs.querySelector('em') };
 
   const LINE = createFilmLine(G, YEL), lineU = LINE.u;   // el trazo
   const pins = [];   // chapas numeradas de cada pieza y la bandera de la meta; miden lo mismo de cerca que de lejos
@@ -31,7 +31,7 @@ export function createDuelFilm(H) {
 
   let f = null, fov = 62, ya = 0;
   const at = (T, s) => { const w = T.closed ? ((s % T.L) + T.L) % T.L : clamp(s, 0, T.L); let a = 0, b = T.s.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (T.s[m] <= w) a = m; else b = m; } return T.P[a]; };
-  // o: { T, ss, s0, h, color, id, name, say, top, info, full }
+  // o: { T, ss, s0, h, color, id, cfg, name, say, top, info, full }
   function start(o) {
     stop(); const { T } = o, lap = T.closed ? Math.min(o.ss.at(-1) - o.s0, T.L) : o.ss.at(-1) - o.s0, S = H.S();
     f = { ...o, t: -LEAD, full: o.full, put: false, n: 4, shown: 0, lap }; fov = camera.fov;
@@ -44,7 +44,7 @@ export function createDuelFilm(H) {
       f.marks = o.ss.map((s, i) => ({ d: s - o.s0, end: i === o.ss.length - 1, n: String(i + 1) })).filter(m => m.end || m.d < lap - 4).slice(-NMAX).map((m, i) => { const p = pin(i), q = at(T, o.s0 + m.d); paint(p, m.end ? '' : m.n); p.s.position.set(q[0], q[1] + 2, q[2]); p.s.center.set(m.end ? .16 : .5, m.end ? 0 : .5); p.s.visible = false; return { ...m, d: Math.min(m.d, lap), p, t: 0 }; });
       pins.forEach((p, i) => { if (i >= f.marks.length) p.s.visible = false; });
     }
-    el.style.setProperty('--c', o.color); tx.ico.innerHTML = H.emblem(o.id); tx.top.textContent = o.top; tx.name.textContent = o.name; tx.say.textContent = o.say; info.innerHTML = ''; for (const s of o.info) { const b = document.createElement('span'); b.textContent = s; info.append(b); }
+    el.style.setProperty('--c', o.color); H.sign(tx.car, o.id, o.cfg); tx.ico.innerHTML = H.emblem(o.id); tx.top.textContent = o.top; tx.name.textContent = o.name; tx.say.textContent = o.say; info.innerHTML = ''; for (const s of o.info) { const b = document.createElement('span'); b.textContent = s; info.append(b); }
     hint.textContent = H.touch ? 'TOCA PARA SALTAR' : 'ESPACIO: SALTAR'; num.textContent = '';
   }
   function stop() { if (!f) return; f = null; G.visible = false; el.hidden = true; el.className = ''; document.body.classList.remove('dinc'); H.near(.3); camera.fov = fov; camera.updateProjectionMatrix(); }

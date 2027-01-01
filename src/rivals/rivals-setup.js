@@ -20,7 +20,7 @@ export function setupRivals({
   const guideTo = (k, aim, p) => { if (!k) { if (N.guide?.riv) N.guide = null; } else if (N.guide?.riv === k && N.guide.p === p) N.guide.to.entry = aim; else N.guide = { riv: k, p, to: { ...p, entry: aim }, off: 0, t: 0, dead: false }; };   // flecha por el recorrido de un duelo o del reto; k: de quién es · p: la pieza que toca (el minimapa la marca)
   const COURSEFX = createCourseFx({ portrait: () => camera.aspect < 1, group: cityWorld, cell: CELL, pieces: () => LIVE.PIECES, surfs, rails, boxes, railAt, drawEmblem: (...a) => LIVE.RIV.drawEmblem(...a) });
   const near = v => { camera.near = RND.post.uniforms.uNear.value = v; }, FILMS = !/[?&]autotest/.test(location.search);
-  const duelFilm = FILMS && createDuelFilm({ scene, camera, sky, S: () => S, pressed, touch: IS_TOUCH, sfx: (...a) => AU.sfx(...a), duck: (k, d) => AU.duckMusic(k, d), emblem: id => LIVE.RIV.emblemSvg(id), holo: dt => COURSEFX.grow(dt),
+  const duelFilm = FILMS && createDuelFilm({ scene, camera, sky, S: () => S, pressed, touch: IS_TOUCH, sfx: (...a) => AU.sfx(...a), duck: (k, d) => AU.duckMusic(k, d), emblem: id => LIVE.RIV.emblemSvg(id), sign: (...a) => LATE.CARTEL.put(...a), holo: dt => COURSEFX.grow(dt),
     near,
     grid: o => { const g = o.grid?.(); if (g) { placeAt(g); o.h = g.yaw; } const h = o.h; S.yaw = camYaw.v = h; S.vx = S.vz = S.w = S.trauma = S.camOcc = 0; MSLOW.t = 0; camPos.set(S.x - Math.sin(h) * 7, S.y + 3.2, S.z - Math.cos(h) * 7); camLook.set(S.x + Math.sin(h) * 3, S.y + 1.1, S.z + Math.cos(h) * 3); LATE.syncPrevPose(); },   // los dos en la salida, mirando al recorrido, y él un poco por detrás (line, en src/rivals/rivals.js)
     go: h => { S.vx = Math.sin(h) * 15; S.vz = Math.cos(h) * 15; } });

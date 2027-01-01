@@ -143,7 +143,7 @@ export function createRivals(D) {
     D.healRails(); D.slow(hx, S.y + .7, hz); D.sfx('crash', .8); D.sfx('claxon', r.def.cfg.claxon); D.sfx('jefe', r.def.id, 'reto');
     for (let i = 0; i < 34; i++) D.spawn([0xffffff, 0xffe070, r.def.smoke][i % 3], D.V(hx, S.y + .7, hz), D.V(rnd(-10, 10), rnd(2, 11), rnd(-10, 10)), .6, rnd(.12, .24), { g: 25, basic: true });
     const say = from === 'revancha' ? r.def.say[3] : !from && r.def.hit || r.def.say[0], len = duel.ss.at(-1) - r.s; D.result.ready(r.def.id, r.def.cfg); card(r, say, 'in'); hud(true, r);
-    D.film?.({ T, ss, s0: r.s, h: r.h, color: D.color(r.z), id: r.def.id, name: r.def.name, say, top: beaten(r.z) ? 'REVANCHA' : 'DUELO', full: !seen[r.z], grid: () => line(r), info: ['CIRCUITO: ' + D.name(r.z), steps + ' PIEZAS', Math.round(len / 10) * 10 + ' M', 'GANA EL PRIMERO EN LLEGAR'] }); seen[r.z] = 1; return true;
+    D.film?.({ T, ss, s0: r.s, h: r.h, color: D.color(r.z), id: r.def.id, cfg: r.def.cfg, name: r.def.name, say, top: beaten(r.z) ? 'REVANCHA' : 'DUELO', full: !seen[r.z], grid: () => line(r), info: ['CIRCUITO: ' + D.name(r.z), steps + ' PIEZAS', Math.round(len / 10) * 10 + ' M', 'GANA EL PRIMERO EN LLEGAR'] }); seen[r.z] = 1; return true;
   }
   // la salida: tú en el recorrido y él BACK metros por detrás y a un lado, por mucho que el choque os haya dejado al revés. Devuelve dónde vas tú, o null si por ahí no hay suelo llano
   const BACK = 4.5, SIDE = 2.2;
