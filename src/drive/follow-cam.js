@@ -47,7 +47,7 @@ export function createFollowCam({ camera, post, sky, railAt, groundH, CAR, camPo
     if (S.leap) LATE.LEAP.cam(camPos, camLook, dt);   // salto de fe: cámara de cine mientras te lleva
     const tr = S.trauma * S.trauma * SET.shake / 100;
     camera.position.copy(camPos).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(tr * .6));
-    camera.lookAt(camLook); camera.rotateZ(rnd(-1, 1) * tr * .05 + (S.trick && S.trick.T.roll && !S.trick.done ? -S.trick.T.roll * Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) * .08 : 0));
+    camera.lookAt(camLook); camera.rotateZ(rnd(-1, 1) * tr * .05 + (S.trick && S.trick.T.roll && !S.trick.done ? -S.trick.T.roll * Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) * .08 : LIVE.DRONE?.bank || 0));
     const fov = clamp(60 + 20 * por + SET.fov + SET.fish * .35 + Math.min(spd, 60) * .26 + clamp(spd - 60, 0, 60) * .1 + (S.boost > 0 ? (S.boostL === 2 ? 15 : S.boostL === 1 ? 11 : 7) : 0), 45, 92 + 20 * por + SET.fov + SET.fish * .35); camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
     post.uniforms.uVig.value = .28 + (S.boost > 0 ? (S.boostL ? .4 : .25) : 0) + clamp((spd - 30) / 40, 0, .15);
     sky.position.copy(camera.position);

@@ -83,6 +83,7 @@ export function createDrive({
     const tT = S.turboT || 0, lvl = !S.drifting ? 0 : tT > TB_HI ? 2 : tT > TB_LO ? 1 : 0;
     return { fx, fz, vf, vl, spd, slip, lvl, getGradH };
   }
+  const FLY = { k: 95, c: 11 };   // volando, todas igual: con peso, se pasa un poco y vuelve
   // suspensión, inclinación con la superficie y squash
   function springStep(dt, thr, { fx, fz, vf, vl, spd, getGradH }) {
     const aF = (vf - S.prevVf) / Math.max(dt, 1e-3); S.prevVf = vf;
@@ -91,7 +92,7 @@ export function createDrive({
     else pT = S.lip ? .45 : S.manual ? -.3 : S.grounded ? clamp(-aF * .0075, -.09, .09) : S.grind ? S.grind.axle * .09 : S.chute ? Math.sin(S.chute.t * 1.7 + 1) * .06 : clamp(-Math.atan2(S.vy, Math.max(spd, 5)) * .5, -.4, .4);
     let lT = S.grind ? S.grind.bal * .45 + Math.sin(performance.now() / 120) * .03 : S.manual ? S.manual.bal * .3 : S.lip ? S.lip.bal * .35 : S.grounded ? clamp(S.w * vf * .0055 + (S.drifting ? -Math.sign(vl) * .05 : 0), -.12, .12) : S.chute ? Math.sin(S.chute.t * 2.3 + 1) * -.08 : 0;
     const fly = LIVE.DRONE?.on; if (fly) { pT = S.pT + Math.sin(LIVE.simT * 1.9) * .018; lT = S.lT + Math.sin(LIVE.simT * 1.3) * .022; }
-    const CF = CAR.fx;   // cada clase se mueve a su manera (solo lo visual): el truck se mece, el deportivo va duro, las rarezas son de gelatina
+    const CF = fly ? FLY : CAR.fx;   // cada clase se mueve a su manera (solo lo visual): el truck se mece, el deportivo va duro, las rarezas son de gelatina
     S.pitchV += (CF.k * (pT - S.pitch) - CF.c * S.pitchV) * dt; S.pitch += S.pitchV * dt;
     S.leanV += (CF.k * (lT - S.lean) - CF.c * S.leanV) * dt; S.lean += S.leanV * dt;
     S.compV += (-CF.k * 1.4 * S.comp - CF.c * 1.1 * S.compV) * dt; S.comp += S.compV * dt; S.comp = clamp(S.comp, -.35, .4);
