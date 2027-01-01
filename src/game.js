@@ -121,6 +121,9 @@ import { createRoll } from './drive/roll.js';
 import { createGrind } from './drive/grind.js';
 import { createUsage } from './game/usage.js';
 import { openSharedLink } from './share/shared-links.js';
+import { createDrone } from './drone/drone.js';
+import { createCeroGift } from './start/cero-gift.js';
+import { createEdges } from './drive/edges.js';
 import { createParkFence } from './rivals/park-fence.js';
 import { setupRivals } from './rivals/rivals-setup.js';
 import { finishWorld } from './city/finish-world.js';
@@ -186,7 +189,7 @@ const RING = (() => {
   railPath(pts.map((p, i) => [p[0], p[1], 34 + 2.5 * Math.sin(ls[i] / L * TAU * 6)]), true, true);
   const r = rails.at(-1); r.own = r.sky = true; return r;
 })();
-const { BWALL } = createBorderWall({ scene });
+const { BWALL, ROOF } = createBorderWall({ scene });
 const nB0 = boxes.length; const CITY = buildCity({ world: LIVE.world, scene, boxes, surfs, rails, grad, railPath, arcPts, ring: RING, railNear, seedAt }); seedAt('g:city'); RND.setWin(CITY.win); for (let i = nB0; i < boxes.length; i++) boxes[i].st = 1;   // st: caja del lote estático del mapa (la destrucción masiva sabe agujerearla)
 buildRoads({ BOX, mat, part });
 await stage(.5, RAND);
@@ -271,7 +274,7 @@ listenKeys();
 const AU = makeAudio();
 const glassT = { s: -9, t: -9, n: 0, r: 0 };   // jarrones: último sonido, racha y última reposición
 const { MBRK, inCasa, casaRival, casasUp, brkSmash } = createSmash({ CITY, CASAS, FXL, spawn, dustRing, DEB, megaOn, AU, glassT, pop, LATE });
-const { MSLOW, MRAIL, railHeal, railRestoreAll, DX, eur, dxAdd, dxStep, bigHit, BRK_SP, groundWall, megaHit, megaThru, brkKind } = createMegaMode({ camera, railShow, cones, PARKED, TRAFFIC, spawn, dustRing, DEB, AU, brkSmash, pop, LATE });
+const { MSLOW, MRAIL, railHeal, railRestoreAll, DX, eur, dxAdd, dxStep, bigHit, BRK_SP, groundWall, megaHit, megaThru, brkKind, wreck, megaShock } = createMegaMode({ camera, railShow, cones, PARKED, TRAFFIC, spawn, dustRing, DEB, AU, brkSmash, pop, LATE });
 
 // ---------- estado ----------
 function reset() {
@@ -304,8 +307,9 @@ const { startTrick, snapRail, autoRail, grabRail, finishTrick, manualStart, manu
 const { turnWallNear, tryWall, wallStep, hopStart, hopStep, exitWall, trackWallStart, CWALL, cityWallEdge } = createWallride({ HULL, glow, part, GB, GS, qB3, qS3, railAt, surfLocal, surfH, groundH, CAR, fxN, spawn, AU, addCombo, showTrick, ceilHit, finishTrick, LATE });
 
 const { grindStep } = createGrind({ railAt, railNear, railBroken, CAR, fxN, spawn, AU, pop, addCombo, balStep, loseCombo, hopStart, LATE });
+const edges = createEdges({ BWALL, LATE });
 const { rollStep } = createRoll({
-  GS, qS, qpH, surfLocal, groundH, gradH, BWALL, parkHit, CAR, CHUTE_MIN, CHUTE_VY, spawn, megaOn, AU, BRK_SP, groundWall, megaHit, megaThru, camPos,
+  GS, qS, qpH, surfLocal, groundH, gradH, edges, parkHit, CAR, CHUTE_MIN, CHUTE_VY, spawn, megaOn, AU, BRK_SP, groundWall, megaHit, megaThru, camPos,
   camLook, camYaw, pop, loseCombo, glance, blocked, ceilHit, snapRail, autoRail, finishTrick, manualStep, turnWallNear, tryWall, cityWallEdge, LATE,
 });
 const { driveFx } = createDriveFx({ camera, CAR, tipL, tipR, exL, exR, _nc2, classFx, FXK, fxN, spawn, skidSeg, skLast, TRL, trailOn, trailSeg });
@@ -399,7 +403,7 @@ reindex();
 const { SEALIFE, GLASS } = finishWorld({ RAND, gl, scene, BOX, part, sky, sun, ground, cityWorld, boxes, CITY, cones, PARKED, TRAFFIC, CRANE, BOSS, car, STAND, WATER, airGroup });
 const { COURSEFX, TALK } = setupRivals({
   RND, scene, camera, IS_TOUCH, part, sky, cityWorld, boxes, surfs, rails, railAt, groundH, RING, TRAFFIC, CAR, tilt, spawn, AU, casaRival, casasUp,
-  MSLOW, railRestoreAll, bigHit, camPos, camLook, camYaw, pop, STATS, ZCOL, ZNAME, pieceAt, METER, placeAt, retoReady, LATE,
+  MSLOW, railRestoreAll, bigHit, camPos, camLook, camYaw, pop, STATS, ZCOL, ZNAME, pieceAt, METER, placeAt, retoReady, LCARS, front: cfg => snapFront(cfg), LATE,
 });
 // barrios por descubrir (src/city/barrios.js): el MAPA enseña solo los que ya has pisado
 const snapFront = cfg => snapCar(cfg, { clear: true, trim: true, px: [480, 300], dir: new THREE.Vector3(-5, .9, 8).normalize() });   // el coche de los carteles: casi de frente, mirando a la derecha
@@ -463,6 +467,8 @@ const RESULT = createResult({ CARTEL });   // el cartel de fin de carrera
 const TOUR = createTour({ AU, mapEl, garageEl, front: snapFront, INTRO, GCALL, RESULT, rookie, LCARS, LATE });   // CHISPA te enseña el juego al ganarle
 const HITO = createMilestone({ pts: () => STATS.get('pts'), rank: () => RANK.load(), up: () => RESULT.on, sfx: () => AU.sfx('letraFull'), track: (puntos, puesto) => METER.track('points_milestone', { puntos, puesto }),   // 100.000, 1 millón…: el cartel grande con tu coche y tu puesto
   show: o => RESULT.show({ ...o, cfg: CAR.cfg }) });
+LIVE.DRONE = createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, groundH, edges, ROOF, spawn, dustRing, AU, pop, bankCombo, wreck, megaShock, megaOn, garageEl, isRP, LATE });   // el modo dron (X), al vencer a CERO
+const GIFT = createCeroGift({ METER, color: '#ff4257', busy: { up: () => RESULT.on, any: () => !!TOUR.phase || BARRIOS.on || HITO.on || LIVE.EX.word.on || isRP() || SEL.on } });   // CERO te da sus regalos
 // conducir: simulación a paso fijo, con el dibujo interpolado entre los dos últimos pasos
 function drive(dt) {
   if (LIVE.teleported) { LIVE.teleported = false; syncPrevPose(); }
@@ -474,14 +480,15 @@ function drive(dt) {
     const sd = raceSlow(FIXED_DT), endK = RACE.done && takeOver();
     step(sd); LIVE.REPLAY.record(sd); STATS.score(LIVE.score, mine()); if (mine()) { const v = Math.hypot(S.vx, S.vz); STATS.drive(v, sd); STATS.max('kmh', Math.round(v * 3.6)); }
     if (endK) giveBack(endK);
-    if (RACE.on) raceStep(sd, FIXED_DT); else if (!LIVE.INI || LIVE.INI.over) { parkFence(sd); LIVE.RIV.step(sd, S, LIVE.RETO.quiet); LIVE.RETO.step(sd, S); nav(sd); } else LIVE.INI.post(sd);
+    if (RACE.on) raceStep(sd, FIXED_DT); else if (!LIVE.INI || LIVE.INI.over) { parkFence(sd); LIVE.RIV.step(sd, S, LIVE.RETO.quiet || LIVE.DRONE.on); LIVE.RETO.step(sd, S); if (LIVE.DRONE.on) N.cur = N.run = N.guide = null; else nav(sd); } else LIVE.INI.post(sd);   // volando no se corre: ni récords ni guía
     if (LIVE.teleported) { LIVE.teleported = false; syncPrevPose(); break; }
     snapCurPose();
     LIVE.physAcc -= FIXED_DT;
     if (LIVE.hitstop > 0) { LIVE.physAcc = 0; break; }
   }
   interpPose(LIVE.physAcc / FIXED_DT); if (!RACE.on && !MODES.over) { const k = clamp(LIVE.physAcc / FIXED_DT, 0, 1); LIVE.RIV.draw(k); LIVE.RETO.draw(k); ARROW.draw(dt, !!N.guide?.riv && !LIVE.EX.word.on, car, S, N.guide?.to.entry, COURSEFX.bad); if (LIVE.DFILM?.on) ARROW.hide(); }
-  RESULT.step(dt); HITO.step(dt, USE.section === 'ciudad' && mine() && !TOUR.phase && !BARRIOS.on && !LIVE.RIV.hunt && !LIVE.DFILM?.on && !LIVE.EX.word.on); LIVE.DFILM?.step(dt); LIVE.INI?.draw(dt); { const z = barrioNow(); if (BARRIOS.step(dt, z, S)) METER.track('district_discovered', { barrio: z, lleva: BARRIOS.count }); }
+  RESULT.step(LIVE.DFILM?.talk?.on ? 0 : dt); HITO.step(dt, USE.section === 'ciudad' && mine() && !TOUR.phase && !BARRIOS.on && !LIVE.RIV.hunt && !LIVE.DFILM?.on && !LIVE.EX.word.on); LIVE.DFILM?.step(dt); LIVE.INI?.draw(dt); { const z = barrioNow(); if (BARRIOS.step(dt, z, S)) METER.track('district_discovered', { barrio: z, lleva: BARRIOS.count }); }
+  GIFT.step(dt); LIVE.DRONE.draw();
   if (RACE.on) GHOST.draw(clamp(LIVE.physAcc / FIXED_DT, 0, 1));
   if (RACE.done) RCAM.step(RACE.slow > 0 ? dt * .6 : dt);
 }
@@ -494,7 +501,7 @@ function frame(now) {
   const rp = isRP(), ph = LIVE.PHOTO.ph, fly = LIVE.PHOTO.fly, md = MODES.active(); if (LIVE.INI?.over) LIVE.INI = null;
   post.uniforms.uFish.value = SEL.on || !LIVE.running ? 0 : ph ? +!!LIVE.PHOTO.fx.fish : !fly && garageEl.hidden && !GR.on && !RACE.done ? SET.fish / 100 : 0;   // ojo de pez: foto o ajuste de conducción
   RND.quality.tick(raw, LIVE.running && !SEL.on && !rp && !ph && mapEl.hidden && setEl.hidden && garageEl.hidden && !GR.on && !LIVE.CREATOR?.paused && !LIVE.INI?.lock && !LIVE.DFILM?.on);
-  if (SEL.on || !RACE.on) GHOST.hide();
+  if (SEL.on || !RACE.on) GHOST.hide(); if (SEL.on || RACE.on || !garageEl.hidden || GR.on) LIVE.DRONE.park();
   if (SEL.on) { LIVE.physAcc = 0; prevP.ok = false; selStep(dt); }   // mapa del mundo: islas, cámara propia
   else if (LIVE.running) {
     if (ph) { LIVE.physAcc = 0; LIVE.PHOTO.photoCam(dt); }   // modo foto: todo congelado (también sobre una repetición en pausa)
@@ -505,7 +512,7 @@ function frame(now) {
     else if ((!garageEl.hidden || GR.on) && garageStep(dt)) { LIVE.physAcc = 0; prevP.ok = false; }
     else drive(dt);
     if (rp) GHOST.hide();
-    if (!rp) COURSEFX.tick(dt); TALK.step(dt, !rp && !LIVE.PHOTO?.ph && !LIVE.DFILM?.on && (!LIVE.INI || LIVE.INI.over) && !BARRIOS.title && !RESULT.on && !LIVE.EX.word.on, camera); COURSEFX.show(!rp && !LIVE.PHOTO?.ph); if (rp || LIVE.PHOTO?.ph) ARROW.hide();   // en la repetición y en las fotos, sin hologramas
+    if (!rp) COURSEFX.tick(dt); TALK.step(dt, !rp && !LIVE.PHOTO?.ph && !LIVE.DFILM?.on && (!LIVE.INI || LIVE.INI.over) && !BARRIOS.title && !RESULT.on && !LIVE.EX.word.on, camera); COURSEFX.show(!rp && !LIVE.PHOTO?.ph); if (rp || LIVE.PHOTO?.ph) { ARROW.hide(); LIVE.DRONE.clean(); }   // en la repetición y en las fotos, sin hologramas
     if (!rp && !IS_TOUCH && (!LIVE.INI || LIVE.INI.over)) { miniT -= dt; if (miniT <= 0) { miniT = .033; md.drawMini(); } }
   }
   else { LIVE.physAcc = 0; prevP.ok = false; camYaw.v += dt * .15; camera.position.set(S.x + Math.sin(camYaw.v) * 9, S.y + 3.2, S.z + Math.cos(camYaw.v) * 9); camera.lookAt(S.x, S.y + .8, S.z); car.position.set(S.x, S.y, S.z); sky.position.copy(camera.position); }
@@ -537,7 +544,7 @@ await stage(.9);
 startLoop();
 import('./input/touch.js');   // controles táctiles: simulan teclas, así que van cuando ya hay quien las oiga
 if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-  window.__dbg = { GHOST, MSHOW, RESULT, HITO, STATS, TOUR, MENU, openSel, PORTAL, INTRO, GLOBO, garageEl, get DFILM() { return LIVE.DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return LIVE.RIV; }, get RETO() { return LIVE.RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, BARRIOS, get CDET() { return LIVE.CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return LIVE.MEGA; }, DEB, get simT() { return LIVE.simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return LIVE.PIECES; }, get SEL() { return SEL; }, get INI() { return LIVE.INI; }, pick: id => { LIVE.FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX: LIVE.EX, get PH() { return LIVE.PHOTO.ph; }, PHOTO: LIVE.PHOTO, RACE, enterRace, exitRace, PORT, PIECES: LIVE.PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return LIVE.REPLAY.state; }, get REPLAY() { return LIVE.REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return LIVE.CITYFX; }, get DRONES() { return LIVE.DRONES; }, setLook, LOOKS };
+  window.__dbg = { GIFT, get DRONE() { return LIVE.DRONE; }, GHOST, MSHOW, RESULT, HITO, STATS, TOUR, MENU, openSel, PORTAL, INTRO, GLOBO, garageEl, get DFILM() { return LIVE.DFILM; }, TALK, WARM, GLASS, PAD, JOY, K, SHARE, readLink, get RIV() { return LIVE.RIV; }, get RETO() { return LIVE.RETO; }, ALBUM, CCITY, FLOOR, SEALIFE, RCAM, TRL, snapCar, bodySet, BARRIOS, get CDET() { return LIVE.CDET; }, HFX, addCombo, showTrick, bankCombo, loseCombo, pop, get MEGA() { return LIVE.MEGA; }, DEB, get simT() { return LIVE.simT; }, MODES, ATS, AUTO, AU, AIR, airGroup, placeAt, get PIECES_() { return LIVE.PIECES; }, get SEL() { return SEL; }, get INI() { return LIVE.INI; }, pick: id => { LIVE.FIRST = false; selPick(id); }, LOC, gl, GB, GS, GRail: GR_, groundH, EX: LIVE.EX, get PH() { return LIVE.PHOTO.ph; }, PHOTO: LIVE.PHOTO, RACE, enterRace, exitRace, PORT, PIECES: LIVE.PIECES, N, ARROW, COURSEFX, scene, rails, RING, BENDS, CRANE, BOSS, surfs, camNear, segHit, railAt, get S() { return S; }, get RP() { return LIVE.REPLAY.state; }, get REPLAY() { return LIVE.REPLAY; }, REC, FXL, boxes, tryWall, GR, CAR, car, camera, set: o => Object.assign(S, o), K, pressed, pressT, TRAFFIC, brk: CITY.brk, AU, CITY, PARKED, RND, get CITYFX() { return LIVE.CITYFX; }, get DRONES() { return LIVE.DRONES; }, setLook, LOOKS };
 }
 if (import.meta.env.DEV || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) import('./test/cero-key.js').then(m => m.createCeroKey({ RING, rails, railAt, placeAt }));   // tecla 0: directo a CERO, solo en localhost (dev o preview). En la web publicada ni se descarga
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)

@@ -1,5 +1,5 @@
 // Drift Flip · el coche rodando o en el aire, y la caída al agua.
-import { SOUTH_LIMIT, NORTH_LIMIT } from '../city/city-grid.js';
+import { SOUTH_LIMIT } from '../city/city-grid.js';
 import { TAU, clamp, rnd } from '../core/math.js';
 import { V } from '../core/vec.js';
 import { VMAX, RACE_VMAX, ACC, G, WORLD } from '../game/constants.js';
@@ -7,7 +7,7 @@ import { SET } from '../game/saved.js';
 import { S, K, N, RACE, AIR, LIVE } from '../game/state.js';
 
 export function createRoll({
-  GS, qS, qpH, surfLocal, groundH, gradH, BWALL, parkHit, CAR, CHUTE_MIN, CHUTE_VY, spawn, megaOn, AU, BRK_SP, groundWall, megaHit, megaThru, camPos,
+  GS, qS, qpH, surfLocal, groundH, gradH, edges, parkHit, CAR, CHUTE_MIN, CHUTE_VY, spawn, megaOn, AU, BRK_SP, groundWall, megaHit, megaThru, camPos,
   camLook, camYaw, pop, loseCombo, glance, blocked, ceilHit, snapRail, autoRail, finishTrick, manualStep, turnWallNear, tryWall, cityWallEdge, LATE,
 }) {
   // rodando o en el aire: motor, giro, agarre, choques, tubos, gravedad y aterrizaje. Devuelve la fuerza del golpe (0: ninguno) o null si ha acabado en el agua
@@ -65,13 +65,8 @@ export function createRoll({
       else if (!blocked(S.x, nz)) { S.z = nz; hitImp = Math.abs(S.vx); S.vx *= -.3; }
       else { hitImp = Math.hypot(S.vx, S.vz); S.vx *= -.3; S.vz *= -.3; }
     }
-    const open = LATE.MODES.active().open;   // sitio sin bordes (el yermo de la primera partida)
-    if (!open && Math.abs(S.x) > WORLD) { S.x = clamp(S.x, -WORLD, WORLD); if (Math.abs(S.vx) > 3) BWALL.uHit.value = 1; hitImp = Math.max(hitImp, Math.abs(S.vx)); S.vx *= -.4; }
-    // el borde del muelle es un muro a ras de suelo; por el aire (saltos, barra del barco, cable de la grúa) se puede pasar sobre el agua
-    const zMin = LATE.MODES.active().zMin(S);
-    const zMax = RACE.on ? WORLD : NORTH_LIMIT;
-    if (!open && (S.z > zMax || S.z < zMin)) { S.z = clamp(S.z, zMin, zMax); if ((S.z >= zMax || S.z <= -470) && Math.abs(S.vz) > 3) BWALL.uHit.value = 1; hitImp = Math.max(hitImp, Math.abs(S.vz)); S.vz *= -.4; }
-    if (!open) cityWallEdge();
+    hitImp = Math.max(hitImp, edges());
+    if (!LATE.MODES.active().open) cityWallEdge();
 
     // cuarto de tubo: al cruzar la zona casi vertical sale hacia arriba y vuelve a caer en la curva
     if (S.grounded) for (const sf of GS.near(S.x, S.z, qS)) {

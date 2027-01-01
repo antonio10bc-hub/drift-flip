@@ -74,7 +74,7 @@ export function setupPhoto({
     return segHit(a, b, 0) >= 1;
   };
   LIVE.PHOTO = createPhoto({
-    album: ALBUM, hunt: CAZA, place: photoPlace, dropHere, info: photoInfo, lights: photoLights, carFx: photoCar,
+    album: ALBUM, hunt: CAZA, place: photoPlace, dropHere, info: photoInfo, lights: photoLights, recopy: () => { if (stdMirror) stdCopy(); }, carFx: photoCar,
     scan: createHunt({ camera, car, clear: huntClear, G: { city: cityWorld, air: airGroup, BOSS, LOC, CRANE, AIR, SEA: SEALIFE, get DRONES() { return LIVE.DRONES; }, party: () => !RACE.on && !isRP() && CCITY.step === 3 && CCITY.sky > .5 && RND.filtName() === 'NATURAL' } }),
     canvas, phEl: $('ph'), rpfEl: $('rpf'), scene, camera, sky, camPos, car, K, pressed, groundH,
     AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop,

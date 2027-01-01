@@ -33,5 +33,6 @@ export const LIVE = {
   REPLAY: null, PHOTO: null, CREATOR: null,   // CREATOR: modo creador (J, src/photo/creator.js), cargado al abrirlo
   MEGA: null,   // se crea cuando ya existen los modos (necesita el lote estático del mapa activo)
   RIV: null, RETO: null,   // rivales con territorio (src/rivals/rivals.js) y reto del día (src/rivals/reto.js): se montan cuando ya existe todo el mapa
+  DRONE: null,   // el modo dron (src/drone/drone.js)
   EX: null, CITYFX: null, CDET: null, DRONES: null,   // EX: rampas hidráulicas, carteles y letras de la ciudad
 };

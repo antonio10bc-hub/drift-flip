@@ -2,7 +2,7 @@
 import { clamp, rnd, angDiff } from '../core/math.js';
 import { V } from '../core/vec.js';
 import { SET } from '../game/saved.js';
-import { S } from '../game/state.js';
+import { S, LIVE } from '../game/state.js';
 
 export function createFollowCam({ camera, post, sky, railAt, groundH, CAR, camPos, camLook, camYaw, LATE }) {
   // cámara que persigue al coche: detrás de hacia donde va, abierta en las curvas de las barras y sin nada que lo tape
@@ -15,8 +15,9 @@ export function createFollowCam({ camera, post, sky, railAt, groundH, CAR, camPo
     S.camRef += (refT - S.camRef) * Math.min(1, dt * (sup || refT < S.camRef ? 5 : 8));
     const CC = CAR.fx.cam;   // cámara de la clase: el truck, más alta y lejos para ver por encima; el deportivo, baja y pegada
     const por = clamp((1 - camera.aspect) / .55, 0, 1);   // pantalla en vertical: cámara más lejos, alta y abierta (si no, el coche tapa la calle y no se ven las curvas)
-    const dist = (7 * CC.d + Math.min(spd, 58) * .05 + (S.vflip ? 4 : 0) + S.chK * 5) * SET.camD / 100 * (1 + .55 * por), look = V(S.x, S.y + 1.1 * CC.l + S.chK * 2.5, S.z);
-    let camY = (S.vflip ? S.camRef + 6 + (S.y - S.camRef) * .45 : S.camRef + 3 * CC.h * SET.camH / 100 + (S.y - S.camRef) * .6) + Math.min(spd, 60) * .014 + 1.8 * por;
+    const dk = LIVE.DRONE?.k || 0;   // modo dron: más lejos y más alta, que la carcasa es grande y hay que ver dónde apuntas
+    const dist = (7 * CC.d + dk * 6.5 + Math.min(spd, 58) * .05 + (S.vflip ? 4 : 0) + S.chK * 5) * SET.camD / 100 * (1 + .55 * por), look = V(S.x, S.y + 1.1 * CC.l + S.chK * 2.5, S.z);
+    let camY = (S.vflip ? S.camRef + 6 + (S.y - S.camRef) * .45 : S.camRef + 3 * CC.h * SET.camH / 100 + (S.y - S.camRef) * .6) + Math.min(spd, 60) * .014 + 1.8 * por + dk * 2.4 - dk * clamp(S.vy * .1, -2, 1.5);
     let camAt = a => V(S.x - Math.sin(camYaw.v + a) * dist, camY, S.z - Math.cos(camYaw.v + a) * dist);
     if (S.grind) {   // en barra: detrás según la barra; en curvas cerradas (espiral de la torre) se abre hacia fuera de la curva
       const g = S.grind, at = k => railAt(g.r, g.r.closed ? g.t - g.dir * dist * k : clamp(g.t - g.dir * dist * k, 0, g.r.len));

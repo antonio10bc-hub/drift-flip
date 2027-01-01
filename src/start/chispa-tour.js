@@ -5,10 +5,9 @@ import { LOCK } from '../input/keys.js';
 import { JOY } from '../input/mobile.js';
 import { K, pressed, S, LIVE, GR } from '../game/state.js';
 import { RIVAL } from '../rivals/rivals-data.js';
-import { voice } from '../hud/voice.js';
-import { t } from '../i18n.js';
+import { createTalkBox } from '../hud/talk-box.js';
 
-const SHOW = 3.5, MAX = 7, CPS = 24;   // s de cartel · como mucho, si aún vas por el aire o en una barra · ms por letra
+const SHOW = 3.5, MAX = 7;   // s de cartel · como mucho, si aún vas por el aire o en una barra
 const ME = RIVAL.parque;
 // *así* se resalta. Cada frase según con qué se juega: teclado, mando ({b}: el botón) o dedo
 const SAY = {
@@ -22,24 +21,12 @@ const SAY = {
 const VIEW = 8, A = 0;   // botones del mando (src/input/pad.js)
 
 export function createTour({ AU, mapEl, garageEl, front, INTRO, GCALL, RESULT, rookie, LCARS, LATE }) {
-  const el = document.createElement('div'); el.id = 'dlg'; el.hidden = true;
-  el.innerHTML = `<div class="bx" role="dialog" aria-live="polite"><figure><img alt=""></figure><b>${ME.name}</b><div>${voice()}<p></p></div><button class="nx"></button><button class="sk" data-sk="1">SALTAR</button></div>`; document.body.append(el);
-  const img = el.querySelector('img'), txt = el.querySelector('p'), nx = el.querySelector('.nx');
-  const OFF = /[?&]autotest/.test(location.search), cl = document.body.classList;
-  let phase = '', time = 0, line = 0, typed = 0, len = 0, was = false, blip = 0;   // typed: ms que lleva escribiendo · was: hace un momento aún estaba encerrado en el parque
-  const mode = () => cl.contains('pad') ? 'pad' : cl.contains('touch') ? 'touch' : 'key';
-
-  function say(s, key, b = '') {   // key: lo que pone el botón de seguir
-    s = (typeof s === 'string' ? t(s) : t(s[mode()])).replace('{b}', b); len = s.length; typed = 0; let n = 0;
-    txt.innerHTML = s.split(' ').map(w => { const h = w.includes('*'), c = w.replace(/\*/g, ''), d = n * CPS; n += c.length + 1; return `<span class="${h ? 'hi' : ''}" style="--d:${d}ms;--n:${c.length};--t:${c.length * CPS}ms">${c}</span>`; }).join(' ');
-    nx.innerHTML = key; el.classList.remove('all'); el.hidden = false; cl.add('dlg'); if (!line) AU.sfx('jefe', ME.id);
-  }
-  const shut = () => { if (!phase && live) { live = false; car.set(null); } el.hidden = true; el.className = ''; cl.remove('dlg'); };
-  const busy = () => !el.hidden && typed < len * CPS;
-  const all = () => { typed = 1e9; el.classList.add('all'); };
+  const box = createTalkBox({ id: 'dlg', AU, LCARS, front }), { el, busy, all, nope, mode } = box, OFF = /[?&]autotest/.test(location.search), cl = document.body.classList;
+  let phase = '', time = 0, line = 0, was = false;   // was: hace un momento aún estaba encerrado en el parque
+  const say = (s, key, b) => { box.say(s, key, b); if (!line) AU.sfx('jefe', ME.id); };   // key: lo que pone el botón de seguir
+  const shut = () => { if (!phase) box.face(null); box.shut(); };
   const KEY = { key: 'ESPACIO', touch: 'SIGUIENTE' }, go = () => KEY[mode()] || LATE.PAD.name(A), pad = i => LATE.PAD.name(i);
-  const car = LCARS.slot(() => busy()); img.after(car.cv); let live = false;
-  const face = () => { if (!live) { live = true; car.set(ME.cfg); } if (img.src) return; try { img.src = front(ME.cfg); } catch { img.remove(); } };
+  const face = () => box.face(ME);
   let skip = null;   // viaja: qué hacer si se pulsa SALTAR
   const free = () => phase === 'fin' || phase === 'viaja';   // habla sin quitar los mandos
   function to(p) { phase = p; time = 0; line = 0; el.className = p; }
@@ -55,7 +42,6 @@ export function createTour({ AU, mapEl, garageEl, front, INTRO, GCALL, RESULT, r
   const last = () => phase === 'mapa' && line === SAY.mapa.length;
   // cuando pide algo concreto, solo vale eso: con teclado, TAB y G (ni clics ni ESPACIO ni ESC); ALEATORIO, en su propio botón
   const asks = () => last() || phase === 'taller' || phase === 'azar';
-  const nope = () => { if (el.hidden) return; nx.classList.remove('no'); void nx.offsetWidth; nx.classList.add('no'); AU.sfx('ui', 'no'); };
   // seguir: lo que hace el botón de cada momento
   function act() {
     if (el.hidden) return; if (busy()) return all();
@@ -102,7 +88,7 @@ export function createTour({ AU, mapEl, garageEl, front, INTRO, GCALL, RESULT, r
     },
     step(dt) {   // cada fotograma
       if (!phase) { was = rookie(); return; } time += dt;
-      if (busy()) { typed += dt * 1000; if ((blip -= dt) <= 0) { blip = .07; AU.sfx('tick', 'move', 1); } if (!busy()) all(); }
+      box.step(dt);
       if (phase === 'viaja') { if (mapEl.hidden) this.calla(); return; }
       if (phase === 'cartel') { if (time > SHOW && (time > MAX || S.grounded && !S.grind && Math.hypot(S.vx, S.vz) < 3) && !cl.contains('letra')) { to('mapa'); RESULT.hide(); LATE.MENU.conquer('parque', () => { if (phase === 'mapa') talk(); }); } }
       else if (phase === 'mapa') { if (mapEl.hidden) { to('taller'); shut(); el.className = 'taller'; GCALL.now(); } }

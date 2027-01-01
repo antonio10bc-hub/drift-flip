@@ -17,7 +17,7 @@ export function createSoundFrame({ mapEl, setEl, camera, GB, magPos, car, garage
     const spd = paused ? 0 : Math.hypot(S.vx, S.vz);
     const tk = !S.grounded && !S.grind && S.trick && !S.trick.done ? Math.sin(Math.PI * clamp(S.trick.t / S.trick.T.dur, 0, 1)) : GR.trick ? .6 : 0;
     const bm = S.grind || S.manual || S.lip;
-    const c = { spd: garage ? 0 : spd, vf: paused ? 0 : S.vx * fx + S.vz * fz, thr: !paused && !!(K.KeyW || K.ArrowUp), grounded: paused || S.grounded, grind: !paused && !!S.grind, wall: !paused && !!S.wall, slipping: !paused && !!S.slipping, boost: paused ? 0 : S.boost, garage, spin: GR.spin, paused,
+    const c = { dron: paused || garage || LIVE.DFILM?.on && !LIVE.DRONE?.on ? 0 : LIVE.DRONE?.k || 0, spd: garage ? 0 : spd, vf: paused ? 0 : S.vx * fx + S.vz * fz, thr: !paused && !!(K.KeyW || K.ArrowUp), grounded: paused || S.grounded, grind: !paused && !!S.grind, wall: !paused && !!S.wall, slipping: !paused && !!S.slipping, boost: paused ? 0 : S.boost, garage, spin: GR.spin, paused,
       neutral: RACE.on && RACE.cd > 0 || !!LIVE.DFILM?.on,   // semáforo: el coche no se mueve, pero el pedal revoluciona el motor
       skid: paused ? 0 : S.skid || 0, gMat: S.grind ? railMat(S.grind.r) : 0, gSpd: S.grind ? S.grind.spd : 0, gSlide: S.grind && S.grind.slide, wallSpd: S.wall && !paused ? S.wall.spd : 0,
       rot: paused ? 0 : Math.min(1, tk + (S.grounded || S.grind || S.wall || garage ? 0 : Math.abs(S.w) / 6) + (S.vflip ? .3 : 0)), air: !paused && !S.grounded && !S.grind && !S.wall && !garage, balT: bm ? clamp((Math.abs(bm.bal) - .55) / .45, 0, 1) : 0, draft: RACE.on ? Math.max(RACE.draft > 0 ? clamp(RACE.draft / 1.3, 0, 1) : 0, RACE.gust || 0) : 0 };

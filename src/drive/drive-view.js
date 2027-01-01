@@ -19,7 +19,8 @@ export function createDriveView({ groundH, CAR, car, tilt, body, wheels, tailSet
     body.scale.set(1 + S.comp * .5, 1 - S.comp, 1 + S.comp * .25); body.position.y = -S.comp * .2;
     { const CF = CAR.fx; body.rotation.set(S.pitch * Math.max(.45, CF.roll) * .7, 0, S.lean * Math.max(.4, CF.roll));   // la carrocería se mece sobre las ruedas
       if (CF.bob && S.grounded) body.position.y += Math.abs(Math.sin(LIVE.simT * 13)) * CF.bob * clamp(spd / 20, 0, 1); }
-    for (const w of wheels) { w.sp.rotation.x += (S.grind ? 0 : vf) * dt / .36; if (w.front) w.piv.rotation.y = S.sSm * .45; }
+    const dk = LIVE.DRONE?.k || 0; if (dk) { body.rotation.x *= 1 - dk; body.rotation.z *= 1 - dk; }   // con la carcasa puesta va sujeto: se inclina todo junto
+    for (const w of wheels) { w.sp.rotation.x += (S.grind || dk ? 0 : vf) * dt / .36; if (w.front) w.piv.rotation.y = S.sSm * .45; }
     tailSet(brk || hb, vf < -.5, groundH(S.x, S.z, S.y + .6));
     S.chV += (((S.chute ? 1 : 0) - S.chK) * (S.chute ? 160 : 90) - (S.chute ? 9 : 16) * S.chV) * dt; S.chK = Math.max(0, S.chK + S.chV * dt); chuteVis(S.chK, S.chute ? S.chute.t : 0);
     const sh = groundH(S.x, S.z, S.y + .6); shadow.position.set(S.x, sh + .05, S.z); shadow.rotation.z = S.yaw; const hk = clamp(1 - (S.y - sh) / 12, .3, 1); shadow.scale.setScalar(.7 + hk * .3); shadow.material.opacity = .5 * hk;

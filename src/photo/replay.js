@@ -5,6 +5,7 @@
 // primer plano, con fondo abierto y sin barridos bruscos. Mandan los planos medios y generales; de cerca, solo si hay un derrape.
 // Cada toma es una función suave del tiempo (posición del coche promediada y rumbo de su velocidad, no del morro): nada
 // tiembla, y la pausa, el fotograma a fotograma y el vídeo ven exactamente el mismo montaje.
+import { LIVE } from '../game/state.js';
 import * as THREE from 'three';
 import { icon } from '../hud/icons.js';
 import { startRec } from './rec.js';
@@ -33,7 +34,7 @@ export function createReplay({ getCreator, REC, FXL, canvas, camera, sky, post, 
     const simT = addSimT(dt);
     const { car, tilt, body, wheels, tailM } = getCarNodes();
     const S = getS(), fw = wheels.find(w => w.front);
-    REC.push([simT, car.position.x, car.position.y, car.position.z, car.rotation.y, tilt.rotation.x, tilt.rotation.y, tilt.rotation.z, body.scale.x, body.scale.y, body.scale.z, body.position.y, wheels[0].sp.rotation.x, fw ? fw.piv.rotation.y : 0, tailM.color.getHex(), worldSnap(), S.chK, S.chute ? S.chute.t : 0]);
+    REC.push([simT, car.position.x, car.position.y, car.position.z, car.rotation.y, tilt.rotation.x, tilt.rotation.y, tilt.rotation.z, body.scale.x, body.scale.y, body.scale.z, body.position.y, wheels[0].sp.rotation.x, fw ? fw.piv.rotation.y : 0, tailM.color.getHex(), worldSnap(), S.chK, S.chute ? S.chute.t : 0, LIVE.DRONE?.k || 0]);
     REC.dropWhile(r => r[0] < simT - 10);
     const t0 = REC.first()[0];
     FXL.dropWhile(e => e[0] < t0);
@@ -45,7 +46,7 @@ export function createReplay({ getCreator, REC, FXL, canvas, camera, sky, post, 
     car.position.set(f[1], f[2], f[3]); car.rotation.y = f[4]; tilt.rotation.set(f[5], f[6], f[7]);
     body.scale.set(f[8], f[9], f[10]); body.position.y = f[11];
     for (const w of wheels) { w.sp.rotation.x = f[12]; if (w.front) w.piv.rotation.y = f[13]; }
-    tailSet(f[14] === TAIL_BRK); chuteVis(f[16] || 0, f[17] || 0);
+    tailSet(f[14] === TAIL_BRK); chuteVis(f[16] || 0, f[17] || 0); LIVE.DRONE?.pose(f[18] || 0, f[0]);
     const sh = groundH(f[1], f[3], f[2] + .6);
     shadow.position.set(f[1], sh + .05, f[3]); shadow.rotation.z = f[4];
     const hk = clamp(1 - (f[2] - sh) / 12, .3, 1); shadow.scale.setScalar(.7 + hk * .3); shadow.material.opacity = .32 * hk;
@@ -158,7 +159,7 @@ export function createReplay({ getCreator, REC, FXL, canvas, camera, sky, post, 
   }
 
   // coche en el instante t: entre dos fotogramas grabados se interpola (si no, a 120 Hz o con el paso de física irregular va a saltos)
-  const FI = new Array(18), WI = [];
+  const FI = new Array(19), WI = [];
   function lerpWorld(A, B, a) {   // solo carrera: rivales (posición y giros); lo demás, el fotograma de antes
     if (!A || !B || !A.race || !B.race || A.length !== B.length) return A;
     WI.length = A.length; WI.race = true; WI.lp = a < .5 ? A.lp : B.lp;   // salto de fe: el personaje (src/race/leap.js)
@@ -169,7 +170,7 @@ export function createReplay({ getCreator, REC, FXL, canvas, camera, sky, post, 
     const i = idxAt(t), a = fracAt(i, t), A = REC.at(i);
     if (a <= 0) { applyRec(A); return; }
     const B = REC.at(i + 1);
-    for (const k of [1, 2, 3, 8, 9, 10, 11, 13, 16]) FI[k] = A[k] + (B[k] - A[k]) * a;
+    for (const k of [1, 2, 3, 8, 9, 10, 11, 13, 16, 18]) FI[k] = A[k] + (B[k] - A[k]) * a;
     for (const k of [4, 5, 6, 7, 12]) FI[k] = A[k] + angD(B[k], A[k]) * a;
     FI[0] = t; FI[14] = a < .5 ? A[14] : B[14]; FI[17] = a < .5 ? A[17] : B[17]; FI[15] = lerpWorld(A[15], B[15], a);
     applyRec(FI);

@@ -291,7 +291,7 @@ export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBr
     }
   }
 
-  // choque contra la caja b (estática del mapa o resto de un agujero). c: { x, y, z, vx, vz, t }
+  // choque contra la caja b (estática del mapa o resto de un agujero). c: { x, y, z, vx, vz, t, hard }
   function hit(b, c) {
     const A = boxA(b), { V, small } = boxSize(b), sp = Math.hypot(c.vx, c.vz);
     if (isFloor(A)) return null;
@@ -320,7 +320,7 @@ export function createMega({ scene, BOX, grad, HULL, boxes, GB, D, getStat, onBr
       if (sg > 0 ? exitF >= A[i0 + 3] : exitF <= A[i0]) edge(sc, R, A, i0, exitF - sg * .2, -sg, col, true);   // sale por el otro lado: también dientes y grietas en la salida
       // derrumbe: al segundo agujero en el mismo edificio alto, lo de encima se viene abajo
       for (const o of origs) {
-        if (fresh) o.holes = (o.holes || 0) + 1;
+        if (fresh) o.holes = (o.holes || 0) + 1; else if (c.hard) o.holes = (o.holes || 1) + .34;   // misiles (src/drone/missiles.js): insistir en el mismo agujero también lo tira
         if (o.holes >= 2 && o.h - (o.y0 || 0) > 9 && R[4] < o.h - 2) {
           const R2 = [o.x - o.hw - .3, R[4] - .02, o.z - o.hd - .3, o.x + o.hw + .3, o.h + 40, o.z + o.hd + .3];
           const r2 = carve(R2, c.t);

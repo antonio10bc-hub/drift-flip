@@ -204,7 +204,8 @@ export function progress() {
   let jefes = {}; try { jefes = JSON.parse(localStorage.getItem('driftflip.rivales')) || {}; } catch {}
   return { letras, zonas, jefes };
 }
-export function lockOf(k, v, pr) { const L = LOCKS[k + ':' + v]; if (!L) return null; pr = pr || progress(); if (L.jefe) return pr.jefes[L.jefe] === 1 ? null : 'VENCE A ' + L.name; return (L.letras && pr.letras < L.letras) ? L.letras + ' LETRAS' : (L.zonas && pr.zonas < L.zonas) ? L.zonas + (L.zonas > 1 ? ' ZONAS' : ' ZONA') + ' CON RÉCORD' : null; }
+export const holoOpen = pr => (pr || progress()).jefes.cero === 1;   // las proyecciones enteras son el regalo de CERO (DISENO.md §17.13): antes ni se ven en el taller
+export function lockOf(k, v, pr) { const L = LOCKS[k + ':' + v]; if (k === 'holo' && v && v !== 'ninguna' && !holoOpen(pr = pr || progress())) return 'VENCE A CERO'; if (!L) return null; pr = pr || progress(); if (L.jefe) return pr.jefes[L.jefe] === 1 ? null : 'VENCE A ' + L.name; return (L.letras && pr.letras < L.letras) ? L.letras + ' LETRAS' : (L.zonas && pr.zonas < L.zonas) ? L.zonas + (L.zonas > 1 ? ' ZONAS' : ' ZONA') + ' CON RÉCORD' : null; }
 
 // config guardada → config completa y válida (las piezas nuevas toman su valor por defecto)
 export function norm(o) {

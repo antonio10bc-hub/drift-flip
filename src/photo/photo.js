@@ -2,8 +2,9 @@
 import { FRAMES, drawFrame, frameFont } from './photo-frames.js';
 import { V } from '../core/vec.js';
 import { clamp } from '../core/math.js';
+import { LIVE } from '../game/state.js';
 
-export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, car, K, pressed, groundH, AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop, canOpen, isReplay, wheels, post, studio, studioAim, hd, present, stepTime, timeLabel, album, scan, hunt, place, info, lights, carFx, dropHere }) {
+export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, car, K, pressed, groundH, AU, homeLook, filtLook, setLook, nextFilt, resetFilt, pop, canOpen, isReplay, wheels, post, studio, studioAim, hd, present, stepTime, timeLabel, album, scan, hunt, place, info, lights, recopy, carFx, dropHere }) {
   // album: src/photo/album.js · scan({ frame, fish }): qué cazable sale (src/photo/caza.js) · hunt: la lista · place(): dónde estás
   let PH = null, FLY = null, aimT = 0, last = null, svT = 0;
   const flEl = document.getElementById('flyh'); flEl.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button'); if (!b) return; b.blur(); if (b.dataset.a === 'go') land(); else toggleFly(false); });
@@ -24,6 +25,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     btn('mot').textContent = 'BARRIDO · ' + MOT[FX.mot][0]; btn('mot').classList.toggle('on', FX.mot > 0);
     btn('light').textContent = 'LUCES · ' + LIGHT[FX.light]; btn('light').classList.toggle('on', FX.light > 0);
     btn('frame').textContent = 'MARCO · ' + FRAMES[FX.frame]; btn('frame').classList.toggle('on', FX.frame > 0);
+    btn('dron').hidden = !LIVE.DRONE?.shown; btn('dron').textContent = 'DRON · ' + (LIVE.DRONE?.hide ? 'NO' : 'SÍ'); btn('dron').classList.toggle('on', !LIVE.DRONE?.hide);
     btn('grid').textContent = 'GUÍAS · ' + (FX.grid ? 'SÍ' : 'NO'); btn('grid').classList.toggle('on', !!FX.grid); phEl.classList.toggle('grid', !!FX.grid);
     btn('hd').textContent = 'CALIDAD · ' + (FX.hd ? 'HD' : 'PÍXEL'); btn('hd').classList.toggle('on', !!FX.hd);
     btn('fmt').textContent = 'FORMATO · ' + (FX.vert ? 'VERTICAL' : 'HORIZONTAL'); btn('fmt').classList.toggle('on', !!FX.vert); phEl.classList.toggle('vert', !!FX.vert);
@@ -56,6 +58,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
     else if (a === 'mot') { FX.mot = (FX.mot + 1) % MOT.length; fxSync(); AU.sfx('ui', 'click'); }
     else if (a === 'light') { FX.light = (FX.light + 1) % LIGHT.length; fxSync(); AU.sfx('ui', 'click'); }
     else if (a === 'frame') { FX.frame = (FX.frame + 1) % FRAMES.length; fxSync(); AU.sfx('ui', 'click'); }
+    else if (a === 'dron') { const D = LIVE.DRONE; if (!D?.shown) return; D.hide = !D.hide; recopy(); fxSync(); AU.sfx('ui', 'click'); }   // el coche solo, flotando
     else if (a === 'grid') { FX.grid = FX.grid ? 0 : 1; fxSync(); AU.sfx('ui', 'click'); }
     else if (a === 'mid') center();
     else if (a === 'hide') { bare(!phEl.classList.contains('bare')); AU.sfx('ui', 'click'); }
@@ -73,7 +76,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
       for (const [w, r] of FX.steer) if (Math.abs(r) < .05) w.piv.rotation.y = .3;
       fxSync(); if (FX.std) studio(FX.std - 1);
     } else {
-      PH = null; for (const [w, r] of FX.steer) w.piv.rotation.y = r;
+      PH = null; if (LIVE.DRONE) LIVE.DRONE.hide = false; for (const [w, r] of FX.steer) w.piv.rotation.y = r;
       studio(-1); hd(0); lights(0); carFx(0); post.uniforms.uDof.value = 0; camera.fov = FX.fov0; camera.updateProjectionMatrix();
     }
     if (!isReplay()) resetFilt();
@@ -217,7 +220,7 @@ export function createPhoto({ canvas, phEl, rpfEl, scene, camera, sky, camPos, c
   addEventListener('mousemove', e => { if (!FLY || document.pointerLockElement !== canvas) return; FLY.yaw -= e.movementX * .0025; FLY.pitch = clamp(FLY.pitch - e.movementY * .0025, -1.55, 1.55); });
   phEl.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a; if (a === 'snap') PH.snap = true; else if (a === 'dl') { if (last) album.send(last); } else if (a === 'share') share(b); else if (a === 'filt') nextFilt(); else if (a === 'x') togglePhoto(false); else fxAct(a); });
   rpfEl?.addEventListener('click', e => { e.stopPropagation(); if (isReplay()) nextFilt(); });
-  const KEYS = { KeyM: 'mot', KeyP: 'light', KeyY: 'grid', KeyU: 'hide', KeyR: 'mid', Digit5: 'frame' };
+  const KEYS = { KeyM: 'mot', KeyP: 'light', KeyY: 'grid', KeyU: 'hide', KeyR: 'mid', Digit5: 'frame', Digit6: 'dron' };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
     if (PH && e.code === 'KeyT') nextFilt();

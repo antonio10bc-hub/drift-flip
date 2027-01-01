@@ -3,15 +3,17 @@
 // giro analógico y truco directo. En los menús, la cruceta o el stick izquierdo mueven un foco por lo que se puede pulsar.
 import { JOY } from './mobile.js';
 import { $ } from '../core/dom.js';
+import { LIVE } from '../game/state.js';
 const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
 const tap = code => { key('keydown', code); key('keyup', code); };
 const DEAD = .16, CURVE = 1.4, TRIG = .15, FLICK = .72, REARM = .4;   // zona muerta y curva del giro; gatillo; stick derecho: truco al pasar de FLICK, y otro solo si antes vuelve de REARM
 const TRICKS = ['barrelR', 'heliR', 'front', 'heliL', 'barrelL', 'corkL', 'back', 'corkR'];   // stick derecho, de 45 en 45 grados desde la derecha y en contra del reloj
 const [A, B, X, Y, LB, RB, LT, RT, VIEW, MENU, , , UP, DOWN, LEFT, RIGHT] = Array.from({ length: 16 }, (_, i) => i);
+export const R3 = 11;   // pulsar el stick derecho: el modo dron
 const NAMES = {
-  xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'VISTA', 'MENÚ'],
-  ps: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'SHARE', 'OPTIONS'],
-  nin: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+'],
+  xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'VISTA', 'MENÚ', 'LS', 'RS'],
+  ps: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'SHARE', 'OPTIONS', 'L3', 'R3'],
+  nin: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+', 'L', 'R'],
 };
 const kind = id => /054c|playstation|dualsense|dualshock|^wireless controller/i.test(id) ? 'ps' : /057e|switch|joy-con|pro controller/i.test(id) ? 'nin' : 'xbox';
 
@@ -104,11 +106,12 @@ export function createPad(D) {
     sel: () => k('◀ ▶', 'ELEGIR') + k(A, 'JUGAR') + k(B, 'VOLVER') + k(MENU, 'AJUSTES'), start: () => k(A, 'JUGAR'),
     photo: () => k(A, 'GUARDAR') + k('LS RS', 'CÁMARA') + k(RT, 'ZOOM') + k(X, 'FILTRO') + k(LB, 'HORA') + k(RB, 'DESENFOQUE') + k(Y, 'ESTUDIO') + k(VIEW, 'CALIDAD') + k(MENU, 'BARRIDO') + k(B, 'SALIR'),
     replay: () => k(A, 'PAUSA') + k('◀ ▶', 'FOTOGRAMA') + k(X, 'FILTRO') + k(B, 'SALIR'),
-    drive: () => tips > 0 ? k(RT, 'ACELERAR') + k(A, 'DERRAPE') + k('RS', 'SALTO Y TRUCOS') + k(VIEW, 'MENÚ') : '',
+    drive: () => tips > 0 && !LIVE.DRONE?.on ? k(RT, 'ACELERAR') + k(A, 'DERRAPE') + k('RS', 'SALTO Y TRUCOS') + k(VIEW, 'MENÚ') : '',
   };
   function guide() {   // la chuleta de AJUSTES
     const g = (t, L) => `<div class="kg"><i>${t}</i><div>${L.map(([i, s]) => `<span><b>${typeof i === 'number' ? N[i] : i}</b> ${s}</span>`).join('')}</div></div>`, el = $('padk'); if (!el) return;
     el.innerHTML = g('CONDUCIR', [['LS', 'GIRAR'], [RT, 'ACELERAR'], [LT, 'FRENAR'], [A, 'FRENO DE MANO'], [Y, 'CLAXON'], [RB, 'PARACAÍDAS']])
+      + (LIVE.RIV?.ceroDone ? g('MODO DRON', [[R3, 'DRON'], [A, 'SUBIR'], [RB, 'BAJAR'], [`${N[X]} ${N[B]}`, 'MISILES']]) : '')
       + g('TRUCOS CON EL STICK DERECHO', [['← →', 'BARREL ROLL'], ['↑', 'FRONT FLIP'], ['↓', 'BACK FLIP'], ['↖ ↗', 'HELICÓPTERO'], ['↙ ↘', 'SACACORCHOS'], [`${N[X]} ${N[B]}`, 'COMO Q Y E'], [`${N[LT]}+${N[RT]}`, 'MANUAL']])
       + g('MENÚS', [[VIEW, 'MENÚ'], [MENU, 'AJUSTES'], ['✚ ↑', 'FOTO'], ['✚ ↓', 'REINICIAR'], ['✚ ←', 'REINICIAR PIEZA'], ['✚ →', 'REPETICIÓN']]);
   }
@@ -127,9 +130,10 @@ export function createPad(D) {
     drive(dt) {
       const x = gp.axes[0], l = Math.max(0, Math.abs(x) - DEAD) / (1 - DEAD), j = Math.sign(x) * Math.min(1, l) ** CURVE;
       if (j && !D.auto()) { steering = JOY.on = true; JOY.x = j; } else if (steering) { steering = JOY.on = false; JOY.x = 0; }   // con el stick quieto valen las teclas
-      want({ KeyW: gp.buttons[RT].value > TRIG, KeyS: gp.buttons[LT].value > TRIG, KeyA: j < -.5, KeyD: j > .5, Space: down(A) || down(LB), KeyB: down(Y), KeyP: down(DOWN) });   // reiniciar se mantiene: en carrera un toque no basta
-      const t = flicked(); if (t) { JOY.trick = t; tips = Math.min(tips, 1.5); }
-      if (hit(X)) tap('KeyQ'); if (hit(B)) tap('KeyE'); if (hit(RB)) tap('Digit1');
+      const fly = LIVE.DRONE?.on; if (hit(R3)) tap('KeyX');   // volando (§30): A sube, RB baja y X o B disparan
+      want({ KeyW: gp.buttons[RT].value > TRIG, KeyS: gp.buttons[LT].value > TRIG, KeyA: j < -.5, KeyD: j > .5, Space: down(A) || down(LB), ShiftLeft: fly && down(RB), KeyE: fly && (down(X) || down(B)), KeyB: down(Y), KeyP: down(DOWN) });   // reiniciar se mantiene: en carrera un toque no basta
+      const t = !fly && flicked(); if (t) { JOY.trick = t; tips = Math.min(tips, 1.5); }
+      if (!fly) { if (hit(X)) tap('KeyQ'); if (hit(B)) tap('KeyE'); if (hit(RB)) tap('Digit1'); }
       if (hit(UP)) tap('KeyF'); else if (hit(LEFT)) tap('KeyO'); else if (hit(RIGHT)) tap('KeyL');
       else if (hit(VIEW)) tap('Tab'); else if (hit(MENU)) tap('KeyC');
       if (tips > 0) tips -= dt;

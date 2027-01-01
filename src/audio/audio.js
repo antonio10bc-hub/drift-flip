@@ -184,6 +184,8 @@ export function makeAudio() {
     LOOP.whistF = F('bandpass', 4000, 9); L2('whist', src(WHITE), LOOP.whistF).connect(engV);
     LOOP.gearO = ac.createOscillator(); LOOP.gearO.type = 'triangle'; LOOP.gearO.frequency.value = 300; LOOP.gearO.start(); L2('gear', LOOP.gearO, F('lowpass', 2600)).connect(engV);
     L2('burn', src(PINK), F('bandpass', 620, .6)).connect(carIn);   // llama del turbo mientras empuja
+    // modo dron: cuatro rotores casi a la vez (baten entre sí) y el aire que mueven
+    { const m = G(.5), n = src(PINK), nf = F('bandpass', 420, .7), ng = G(1.1); LOOP.dronO = [1, .8, .45, .25].map((a, i) => { const o = ac.createOscillator(), g = G(a); o.type = i < 2 ? 'sawtooth' : 'triangle'; o.frequency.value = 90 + i; o.connect(g); g.connect(m); o.start(); return o; }); chain(n, nf, ng, m); LOOP.dronF = F('lowpass', 700, .8); const g = G(0); chain(m, LOOP.dronF, g, carIn); LOOP.dron = g; }
     // wallride: hueco del hormigón (la goma la pone el neumático)
     LOOP.wallF = F('bandpass', 170, 1.1); L2('wall', src(BROWN), LOOP.wallF).connect(carIn);
     // viento (oyente) y remolino al girar en el aire
@@ -364,6 +366,11 @@ export function makeAudio() {
     },
     // un trozo que llega al suelo (render/destroy.js avisa en cada bote): lo grande suena más grave
     trozo(mat, x, y, z, m = 1, v = 5) { hit(out([x, y, z, 5], 1, .15, 1), now(), { glass: 'esquirla', metal: 'lata', wood: 'astilla', leaf: 'hojas' }[mat] || 'cascote', clamp(v / 22, .1, .6) * ({ leaf: .3, glass: .45, metal: .7 }[mat] || 2), clamp(1.5 - m * .3, .55, 1.4) * rnd(.9, 1.12)); },
+    dronOn() { const t = now(); nz(carIn, t, { type: 'bandpass', f: 300, f2: 2600, Q: 1.2, d: 1, a: .2, v: .3 }); tone(carIn, t, { type: 'sawtooth', f: 60, f2: 190, d: 1.1, v: .14, lp: 800, a: .1 }); for (let i = 0; i < 3; i++) note(t + 1.25 + i * .07, [12, 19, 24][i], .14); },   // modo dron: la carcasa llega
+    dronClac(i) { const t = now(); thump(carIn, t, 120 + i * 14, 50, .16, .6); modal(carIn, t, [[520 + i * 70, .18, .5], [1340 + i * 120, .12, .35], [2900, .06, .2]], .5); },   // cada brazo que encaja, un poco más agudo
+    dronOff() { const t = now(); modal(carIn, t, [[420, .2, .5], [1100, .12, .3]], .5); nz(carIn, t, { type: 'bandpass', f: 2200, f2: 260, Q: 1.1, d: .5, v: .35 }); tone(carIn, t, { type: 'sawtooth', f: 190, f2: 45, d: .5, v: .14, lp: 700 }); },
+    misil(x, y, z) { const o = out([x, y, z, 20], 1, .25, 1.4), t = now(); thump(o, t, 150, 60, .12, .45); nz(o, t, { type: 'bandpass', f: 900, f2: 4200, Q: .9, d: .7, a: .01, v: .55, sweep: .25 }); nz(o, t, { type: 'highpass', f: 3500, d: .25, v: .2 }); },
+    explo(x, y, z) { const o = out([x, y, z, 30], 1.2, .5, 2.6), t = now(); thump(o, t, 95, 28, .7, 1); nz(o, t, { buf: BROWN, type: 'lowpass', f: 1800, f2: 160, d: 1.1, v: 1 }); nz(o, t, { type: 'bandpass', f: 1400, Q: .6, d: .18, v: .6 }); for (let i = 0; i < 6; i++) nz(o, t + rnd(.15, .8), { f: rnd(900, 3200), Q: 3, d: .05, v: .25 }); },   // misil que revienta
     boom(x, y, z) { SFX.smash('boom', x, y, z, .6); },   // golpe grave aparte (no se lo come la separación mínima de 'smash')
     honk(x, y, z, cls) { const H = HONK_CLS[cls] || HONK_CLS.x, o = out([x, y, z], 1, .25, 1.2), t = now(), f = F('bandpass', H.bp, 1.2); f.connect(o); reap(1.2, f); for (const fr of H.f) tone(f, t, { type: H.w, f: fr, d: H.d, v: .35, a: .01, h: .3 }); },   // claxon de dos tonos (el de cada clase en los coches de calle)
     bumper(x, y, z) { const o = out([x, y, z], 1, .3, 1.0), t = now(); for (const [f, v] of [[1320, .3], [1980, .16], [2640, .08]]) tone(o, t, { type: 'square', f, d: .2, v, lp: 5000 }); thump(o, t, 170, 80, .08, .4); },   // campana de pinball
@@ -468,7 +475,7 @@ export function makeAudio() {
   // un sonido puntual: suena ya y se apunta para la repetición
   let clock = () => 0;
   // separación mínima entre dos disparos del mismo sonido: evita que se apilen (choques en cadena, rompibles en racimo, claxon mantenido…)
-  const GAP = { place: .5, pass: .16, crowd: 1, rivalGrind: .15, rivalLand: .15, crash: .08, land: .1, badLand: .25, smash: .03, trozo: .045, honk: .4, grindOn: .08, grindOff: .08, wallOn: .15, wallJump: .1, sky: .4, turbo: .15, turboReady: .2, bank: .15, lose: .3, clean: .15, holoZap: .15, bumper: .08, magGrab: .3, catapult: .3, roar: .6, fire: .25, boing: .2, dragon: .6, trumpet: .6, stampede: .4, claw: .5, clawDrop: .3, samba: .15, burner: .5, puff: .12, toucan: .3, leaf: .12, hop: .12, yeti: .6, snow: .3, whoosh: .2, jefe: .8, holoOn: .3, universo: .4, huye: .5, ceroListo: 5, ceroLatido: .25, ceroReloj: .5, ceroRompe: .5, cork: .4, squeak: .12, claxon: .15, trick: .08, jump: .08, draftGo: .5, lip: .2, manual: .2, chute: .3, splash: .5, bell: 1, horn: 1, thunder: 1, ui: .03, tick: .028, count: .2 }, lastAt = {};
+  const GAP = { explo: .05, misil: .05, place: .5, pass: .16, crowd: 1, rivalGrind: .15, rivalLand: .15, crash: .08, land: .1, badLand: .25, smash: .03, trozo: .045, honk: .4, grindOn: .08, grindOff: .08, wallOn: .15, wallJump: .1, sky: .4, turbo: .15, turboReady: .2, bank: .15, lose: .3, clean: .15, holoZap: .15, bumper: .08, magGrab: .3, catapult: .3, roar: .6, fire: .25, boing: .2, dragon: .6, trumpet: .6, stampede: .4, claw: .5, clawDrop: .3, samba: .15, burner: .5, puff: .12, toucan: .3, leaf: .12, hop: .12, yeti: .6, snow: .3, whoosh: .2, jefe: .8, holoOn: .3, universo: .4, huye: .5, ceroListo: 5, ceroLatido: .25, ceroReloj: .5, ceroRompe: .5, cork: .4, squeak: .12, claxon: .15, trick: .08, jump: .08, draftGo: .5, lip: .2, manual: .2, chute: .3, splash: .5, bell: 1, horn: 1, thunder: 1, ui: .03, tick: .028, count: .2 }, lastAt = {};
   const NOREC = ['ceroListo', 'letraIn', 'letraFull', 'barrio', 'sitio', 'holoOn', 'ui', 'tick', 'dive', 'garageIn', 'replayIn', 'replayOut', 'start', 'travel', 'trozo'];
   A.sfx = (name, ...args) => {
     if (!ac || !SFX[name]) return;   // suena aunque esté en mute (master a 0): así la repetición y el vídeo exportado tienen audio
@@ -521,18 +528,19 @@ export function makeAudio() {
     // a velocidad de crucero el motor se aparta poco a poco (deja sitio a la música); vuelve entero al cambiar, soltar gas o tirar de turbo
     st.calm = c.thr && c.grounded && !c.slipping && !c.garage && st.cut <= 0 && c.boost <= 0 ? Math.min(1, st.calm + dt / 5) : Math.max(0, st.calm - dt * 2.5);
     const slip = c.skid, roll = c.grounded && !c.grind ? clamp(spd / 40, 0, 1.4) : 0;
-    return [st.rpm, st.load, st.tp, roll, slip, c.grind ? 1 : 0, c.gMat, c.gSpd || 0, c.gSlide ? 1 : 0, c.wallSpd || 0, c.rot || 0, c.boost > 0 ? 1 : 0, spd, c.air ? 1 : 0, c.balT || 0, c.draft || 0, st.gear, st.calm, wet, surf, cov, wall];
+    return [st.rpm, st.load, st.tp, roll, slip, c.grind ? 1 : 0, c.gMat, c.gSpd || 0, c.gSlide ? 1 : 0, c.wallSpd || 0, c.rot || 0, c.boost > 0 ? 1 : 0, spd, c.air ? 1 : 0, c.balT || 0, c.draft || 0, st.gear, st.calm, wet, surf, cov, wall, c.dron || 0];
   }
   function carRender(v) {
-    const [rpm, load, tp, roll, slip, grind, gMat, gSpd, gSlide, wallSpd, rot, boost, spd, air, balT, draft = 0, gear = 0, calm = 0, wet = 0, surf = 0, cov = 0, wall = 0] = v, P = engProf, r = rpm / P.red, t = now();
+    const [rpm, load, tp, roll, slip, grind, gMat, gSpd, gSlide, wallSpd, rot, boost, spd, air, balT, draft = 0, gear = 0, calm = 0, wet = 0, surf = 0, cov = 0, wall = 0, dron = 0] = v, P = engProf, r = rpm / P.red, t = now();
     const par = (n, o) => { for (const k in o) n.parameters.get(k).setTargetAtTime(o[k], t, .015); };
     if (engNode) par(engNode, { rpm: rpm * CAR.dop * slowK, load });
-    ramp(engG.gain, ENG_VOL * P.vol * (.62 + .38 * Math.min(1, load)) * (1 - .38 * calm) * (grind || air ? .6 : 1) * (boost ? 1.12 : 1) * (inGarage ? .6 : 1), .06);
+    ramp(engG.gain, ENG_VOL * P.vol * (.62 + .38 * Math.min(1, load)) * (1 - .38 * calm) * (grind || air ? .6 : 1) * (boost ? 1.12 : 1) * (inGarage ? .6 : 1) * (1 - .7 * dron), .06);
     ramp(LOOP.whist.gain, P.turbo * tp * tp * (.03 + .13 * Math.min(1, load)) * (1 - .4 * calm), .08); ramp(LOOP.whistF.frequency, 2200 + tp * 3600 + r * 900, .08);
     ramp(LOOP.gear.gain, roll > 0 && P.gear ? P.gear * .02 * (.3 + load) * (1 - .6 * calm) : 0, .06); ramp(LOOP.gearO.frequency, 180 + rpm * .19 + gear * 40, .03);   // dientes rectos: silban con las vueltas
     // neumáticos: resbalan en el suelo o contra la pared; en mojado, tierra o nieve cambian de voz
     if (tireNode) par(tireNode, { slip: wallSpd ? .42 : slip, v: wallSpd || spd, roll: wallSpd ? .8 : clamp(roll, 0, 1) * (A.knobby ? 1.5 : 1) * .8, wet: wallSpd ? 0 : wet, surf: wallSpd ? 0 : surf });
     if (grindNode) par(grindNode, { on: grind, v: gSpd, slide: gSlide, bal: balT }), grind && grindNode.parameters.get('mat').setValueAtTime(gMat, t);
+    ramp(LOOP.dron.gain, dron * dron * (.1 + .05 * Math.min(1, load) + .03 * clamp(spd / 40, 0, 1)), .12); { const f = (44 + dron * 48 + load * 9 + spd * .28) * CAR.dop * slowK; LOOP.dronO.forEach((o, i) => ramp(o.frequency, f * [1, 1.013, 2.02, 2.99][i], .09)); ramp(LOOP.dronF.frequency, 380 + dron * 700 + load * 260, .1); }   // los cuatro rotores
     ramp(LOOP.burn.gain, boost ? .2 : 0, boost ? .05 : .2);
     ramp(LOOP.wall.gain, wallSpd ? .8 : 0, .05); ramp(LOOP.wallF.frequency, 120 + wallSpd * 3, .05);
     ramp(LOOP.whoosh.gain, rot * .55, .04); ramp(LOOP.whooshF.frequency, 380 + rot * 1300, .05);
@@ -615,7 +623,7 @@ export function makeAudio() {
     if (!ac) return; setBed(null); spotId = ''; spot = PLACES.ciudad; cutScene(); const t = now();
     for (const e of EM.v) { e.g.gain.cancelScheduledValues(t); e.g.gain.setTargetAtTime(0, t, .02); e.g.gain._v = 0; }
     if (EM.apex) { ramp(EM.apex.o1.frequency, 92, .05); ramp(EM.apex.o2.frequency, 138, .05); ramp(EM.apex.f.frequency, 380, .05); }
-    for (const k of ['holo', 'wall', 'whoosh', 'wind', 'whist', 'gear', 'burn']) { const g = LOOP[k].gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, .02); g._v = 0; }
+    for (const k of ['holo', 'wall', 'whoosh', 'wind', 'whist', 'gear', 'burn', 'dron']) { const g = LOOP[k].gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, .02); g._v = 0; }
     if (tireNode) for (const [n, k] of [[tireNode, 'slip'], [tireNode, 'roll'], [grindNode, 'on']]) { const q = n.parameters.get(k); q.cancelScheduledValues(t); q.setValueAtTime(0, t); }
     splashUntil = 0;
   };

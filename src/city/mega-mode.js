@@ -66,30 +66,35 @@ export function createMegaMode({ camera, railShow, cones, PARKED, TRAFFIC, spawn
     const sp = Math.hypot(S.vx, S.vz); if (sp < GROUND_WALL || wallHit(b).vn > sp * HEAD_ON) return false;
     return LATE.tryWall(nx, nz, b);
   }
+  // abre un agujero en la caja b, con sus daños, su polvo y su derrumbe. at: { x, y, z, vx, vz, t } · far: desde lejos (un misil): sin cámara lenta ni sacudida, que eso es de quien choca
+  function wreck(b, at, far) {
+    const r = LIVE.MEGA?.hit(b, at); if (!r) return null; const { x, y, z } = at, big = far ? (...p) => AU.sfx('boom', ...p.slice(0, 3)) : bigHit;
+    const cx = (r.R[0] + r.R[3]) / 2, cz = (r.R[2] + r.R[5]) / 2;
+    if (r.fresh) {
+      if (!far) S.trauma = Math.min(1, S.trauma + (r.small ? .25 : .55)); LIVE.score += r.small ? 40 : 120;
+      LIVE.CITYFX?.damageLed(r.R, false); LIVE.CDET?.damage(r.R);
+      AU.sfx('smash', r.mat, cx, y + 1, cz, r.small ? 1.2 : 2, r.vid); if (!far) AU.sfx('crash', r.small ? .35 : .75);
+      dustRing(x, y, z, r.small ? 8 : 12, r.small ? 4 : 6, r.small ? .5 : .65);
+      if (!r.small) { big(cx, y + 1, cz, 1); for (let i = 0; i < 10; i++) spawn(i % 2 ? 0xd8d4cc : 0xb8b4ac, V(cx + rnd(-3, 3), y + rnd(.5, 4), cz + rnd(-3, 3)), V(rnd(-1, 1), rnd(.2, 1), rnd(-1, 1)), rnd(2.5, 4), rnd(1.2, 2), { drag: 1.5, grow: true }); }   // polvo que se queda flotando en el agujero
+    } else { if (!far) S.trauma = Math.min(1, S.trauma + .1); AU.sfx('smash', r.mat, cx, y + 1, cz, .9, r.vid); }
+    if (r.collapse) {   // derrumbe: lo de arriba se viene abajo
+      const c = r.collapse; big(c.x, c.y, c.z, 1.6); if (!far) S.trauma = 1; AU.sfx('smash', 'stone', c.x, c.y + 4, c.z, 3, r.vid); LATE.showTrick('¡DERRUMBE!', LATE.addCombo('DERRUMBE', 2000));
+      LIVE.CITYFX?.damageLed([c.x - c.w - 2, 0, c.z - c.w - 2, c.x + c.w + 2, c.h + 4, c.z + c.w + 2], true); LIVE.CDET?.damage([c.x - c.w - 2, c.y, c.z - c.w - 2, c.x + c.w + 2, c.h + 4, c.z + c.w + 2]);
+      for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; spawn(smokeCols[i % 3], V(c.x + Math.cos(a) * c.w, rnd(.5, 3), c.z + Math.sin(a) * c.w), V(Math.cos(a) * rnd(6, 12), rnd(1, 4), Math.sin(a) * rnd(6, 12)), rnd(2, 3.2), rnd(1.6, 2.8), { drag: 2, grow: true }); }
+    }
+    dxAdd(r.value, r.collapse ? 2000 : r.small ? 40 : r.fresh ? 150 : 30, !r.small);
+    return r;
+  }
   // choque contra una caja del mapa, un camión o un coche de calle. Devuelve true si lo atraviesas
   function megaHit(b) {
     const sp = Math.hypot(S.vx, S.vz); if (!LIVE.MEGA) return false;
     if (b.smash) return b.smash(sp);   // las paredes de la primera partida saben romperse solas
     if (b.st || b.scar) {
       if (!megaBreaks(b, sp)) return false;
-      const r = LIVE.MEGA.hit(b, { x: S.x, y: S.y, z: S.z, vx: S.vx, vz: S.vz, t: LIVE.simT }); if (!r) return false;
+      const r = wreck(b, { x: S.x, y: S.y, z: S.z, vx: S.vx, vz: S.vz, t: LIVE.simT }); if (!r) return false;
       if (!r.small) megaT = LIVE.simT;
       const k = 1 - r.slow; S.vx *= k; S.vz *= k;
-      const cx = (r.R[0] + r.R[3]) / 2, cz = (r.R[2] + r.R[5]) / 2;
-      if (r.fresh) {
-        S.trauma = Math.min(1, S.trauma + (r.small ? .25 : .55)); LIVE.score += r.small ? 40 : 120;
-        LIVE.CITYFX?.damageLed(r.R, false); LIVE.CDET?.damage(r.R);
-        AU.sfx('smash', r.mat, cx, S.y + 1, cz, r.small ? 1.2 : 2, r.vid); AU.sfx('crash', r.small ? .35 : .75);
-        dustRing(S.x, S.y, S.z, r.small ? 8 : 12, r.small ? 4 : 6, r.small ? .5 : .65);
-        if (!r.small) { bigHit(cx, S.y + 1, cz, 1); for (let i = 0; i < 10; i++) spawn(i % 2 ? 0xd8d4cc : 0xb8b4ac, V(cx + rnd(-3, 3), S.y + rnd(.5, 4), cz + rnd(-3, 3)), V(rnd(-1, 1), rnd(.2, 1), rnd(-1, 1)), rnd(2.5, 4), rnd(1.2, 2), { drag: 1.5, grow: true }); }   // polvo que se queda flotando en el agujero
-        if (sp > BRK_SP.shock) megaShock(S.x, S.z, 7);
-      } else { S.trauma = Math.min(1, S.trauma + .1); AU.sfx('smash', r.mat, cx, S.y + 1, cz, .9, r.vid); }
-      if (r.collapse) {   // derrumbe: lo de arriba se viene abajo
-        const c = r.collapse; bigHit(c.x, c.y, c.z, 1.6); S.trauma = 1; AU.sfx('smash', 'stone', c.x, c.y + 4, c.z, 3, r.vid); LATE.showTrick('¡DERRUMBE!', LATE.addCombo('DERRUMBE', 2000));
-        LIVE.CITYFX?.damageLed([c.x - c.w - 2, 0, c.z - c.w - 2, c.x + c.w + 2, c.h + 4, c.z + c.w + 2], true); LIVE.CDET?.damage([c.x - c.w - 2, c.y, c.z - c.w - 2, c.x + c.w + 2, c.h + 4, c.z + c.w + 2]);
-        for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; spawn(smokeCols[i % 3], V(c.x + Math.cos(a) * c.w, rnd(.5, 3), c.z + Math.sin(a) * c.w), V(Math.cos(a) * rnd(6, 12), rnd(1, 4), Math.sin(a) * rnd(6, 12)), rnd(2, 3.2), rnd(1.6, 2.8), { drag: 2, grow: true }); }
-      }
-      dxAdd(r.value, r.collapse ? 2000 : r.small ? 40 : r.fresh ? 150 : 30, !r.small);
+      if (r.fresh && sp > BRK_SP.shock) megaShock(S.x, S.z, 7);
       return true;
     }
     if (sp < BRK_SP.car) return false;
@@ -125,5 +130,5 @@ export function createMegaMode({ camera, railShow, cones, PARKED, TRAFFIC, spawn
   }
   const brkKind = o => o.casa ? 'casa' : o.glass ? 'glass' : (o.hydrant || o.vending) ? 'metal' : o.cafe ? 'crate' : o.cols[1] === 0xfff2c0 ? 'lamp' : o.cols[2] === 0xe8c870 ? 'crate' : o.cols[1] === 0x2a2a36 ? 'drum' : o.h > 3 ? 'tree' : 'bush';
 
-  return { MSLOW, MRAIL, railHeal, railRestoreAll, DX, eur, dxAdd, dxStep, bigHit, BRK_SP, groundWall, megaHit, megaThru, brkKind };
+  return { MSLOW, MRAIL, railHeal, railRestoreAll, DX, eur, dxAdd, dxStep, bigHit, BRK_SP, groundWall, megaHit, megaThru, brkKind, wreck, megaShock };
 }

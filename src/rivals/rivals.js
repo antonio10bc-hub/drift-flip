@@ -1,6 +1,7 @@
 // Drift Flip · Rivales con territorio (DISENO.md §20). Cada zona tiene el suyo, que patrulla su circuito. Darle de frente es la salida: cámara
 // lenta, su nombre y a correr hasta la bandera, sin menú ni cuenta atrás. Ganas y el territorio es tuyo. Con todos, CERO espera en la barra infinita.
 // Van por recorridos grabados con la física real (src/rivals/rival-routes.js), así que no atraviesan paredes; aquí solo se decide a qué ritmo.
+import { LINES } from './boss-lines.js';
 import * as THREE from 'three';
 import { rig } from '../core/rig.js';
 import { ROUTES } from './rival-routes.js';
@@ -80,7 +81,6 @@ export function createRivals(D) {
     if (r.C) return; const C = r.C = D.makeCar(D.part, { persist: false, cfg: r.def.cfg }); C.car.userData.dyn = C.car.userData.noMini = true; C.car.visible = false; D.group.add(C.car); r.meshes = rig([C.car]);
     r.sh = new THREE.Mesh(new THREE.PlaneGeometry(2.300, 4.700), new THREE.MeshBasicMaterial({ color: 0x0f0f1b, transparent: true, opacity: .3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24 })); r.sh.rotation.x = -Math.PI / 2; r.sh.userData.dyn = r.sh.userData.noMini = true; r.sh.visible = false; D.group.add(r.sh); r.fx = createAura(D.group, r.def.id, { makeCar: D.makeCar, part: D.part });
   }
-  const newHolo = d => { setTimeout(() => D.sfx('holoOn'), 1500); return 'NUEVA PROYECCIÓN: ' + d.name; };   // la suya, para tu coche (src/car/holo-list.js)
   const show = (r, on) => { if (r.C) { r.C.car.visible = r.sh.visible = on; r.fx.show(on); } r.on = on; };
   const wrap = (T, s) => T.closed ? ((s % T.L) + T.L) % T.L : clamp(s, 0, T.L);
   const idx = (T, s) => { let a = 0, b = T.s.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (T.s[m] <= s) a = m; else b = m; } return a; };
@@ -143,7 +143,7 @@ export function createRivals(D) {
     D.healRails(); D.slow(hx, S.y + .7, hz); D.sfx('crash', .8); D.sfx('claxon', r.def.cfg.claxon); D.sfx('jefe', r.def.id, 'reto');
     for (let i = 0; i < 34; i++) D.spawn([0xffffff, 0xffe070, r.def.smoke][i % 3], D.V(hx, S.y + .7, hz), D.V(rnd(-10, 10), rnd(2, 11), rnd(-10, 10)), .6, rnd(.12, .24), { g: 25, basic: true });
     const say = from === 'revancha' ? r.def.say[3] : !from && r.def.hit || r.def.say[0], len = duel.ss.at(-1) - r.s; D.result.ready(r.def.id, r.def.cfg); card(r, say, 'in'); hud(true, r);
-    D.film?.({ T, ss, s0: r.s, h: r.h, color: D.color(r.z), id: r.def.id, cfg: r.def.cfg, name: r.def.name, say, top: beaten(r.z) ? 'REVANCHA' : 'DUELO', full: !seen[r.z], grid: () => line(r), info: ['CIRCUITO: ' + D.name(r.z), steps + ' PIEZAS', Math.round(len / 10) * 10 + ' M', 'GANA EL PRIMERO EN LLEGAR'] }); seen[r.z] = 1; return true;
+    D.film?.({ T, ss, s0: r.s, h: r.h, color: D.color(r.z), id: r.def.id, cfg: r.def.cfg, name: r.def.name, say, top: beaten(r.z) ? 'REVANCHA' : 'DUELO', habla: !beaten(r.z) && !seen[r.z] && r.def, lines: LINES[r.def.id].reta, full: !seen[r.z], grid: () => line(r), info: ['CIRCUITO: ' + D.name(r.z), steps + ' PIEZAS', Math.round(len / 10) * 10 + ' M', 'GANA EL PRIMERO EN LLEGAR'] }); seen[r.z] = 1; return true;
   }
   // la salida: tú en el recorrido y él BACK metros por detrás y a un lado, por mucho que el choque os haya dejado al revés. Devuelve dónde vas tú, o null si por ahí no hay suelo llano
   const BACK = 4.5, SIDE = 2.2;
@@ -167,7 +167,7 @@ export function createRivals(D) {
     const first = how === 'gana' && !beaten(r.z);
     if (how === 'gana') {
       won[r.z] = 1; save(); D.score(first ? 5000 : 2000); D.stats.add('duelos'); D.sfx('bank', 5000, true); setTimeout(() => D.sfx('jefe', r.def.id, 'pierde'), 900); D.meter.once('duelo-gana'); D.slow(r.x, r.y, r.z_, true);
-      D.result.show({ ...base, kind: 'win', title: '¡VICTORIA!', say: r.def.say[2], info: [secs(sec), 'LE SACAS ' + Math.max(1, Math.round(fin - rs)) + ' M', ...(first ? ['¡TERRITORIO TUYO! ' + count() + '/' + TOTAL, newHolo(r.def)] : ['¡REVANCHA GANADA!'])] }); D.changed(r.z);
+      D.result.show({ ...base, kind: 'win', title: '¡VICTORIA!', say: r.def.say[2], info: [secs(sec), 'LE SACAS ' + Math.max(1, Math.round(fin - rs)) + ' M', ...(first ? ['¡TERRITORIO TUYO! ' + count() + '/' + TOTAL] : ['¡REVANCHA GANADA!'])] }); D.changed(r.z); const cae = first && LINES[r.def.id].cae; if (cae) D.says?.({ def: r.def, color: D.color(r.z), lines: count() === TOTAL ? [...cae, 'ERA EL ÚLTIMO JEFE QUE TE QUEDABA. ALGUIEN TE ESPERA EN LA *BARRA INFINITA*.'] : cae, delay: 1.1 });
       if (first && count() === TOTAL && won.lib !== 1) { won.lib = 1; save(); setTimeout(() => { D.pop('ALGUIEN TE ESPERA EN LA BARRA INFINITA', '#f2c230'); D.sfx('sky'); D.meter.once('ciudad-completa'); }, 3200); }
     } else { D.sfx('lose'); D.meter.once('duelo-pierde'); D.result.show({ ...base, kind: 'lose', title: 'DERROTA', say: r.def.say[1], info: [secs(sec), 'TE HAN FALTADO ' + Math.max(1, Math.round(fin - me)) + ' M', ...again] }); D.sfx('claxon', r.def.cfg.claxon); setTimeout(() => D.sfx('jefe', r.def.id, 'gana'), 700); }
   }
@@ -269,7 +269,13 @@ export function createRivals(D) {
       seenF[1] = true; film('huye', 1, { mount: () => D.mount(r2, g.s0, 1, 30), done: () => chase(1, D.car().grind) }); return;
     }
     const first = won.cero !== 1; won.cero = 1; won.f2 = 0; save(); ringCd = 40;
-    film('gana', 1, { done: () => { show(boss, false); D.score(first ? 25000 : 8000); D.stats.add('duelos'); D.meter.track('zero_phase', { fase: 2, segundos: Math.round(q.t) }); D.result.show({ ...ZERO(), kind: 'win', title: first ? '¡LA CIUDAD ES TUYA!' : '¡VICTORIA!', say: CERO.say[2], info: ['¡CERO, ALCANZADO!', secs(q.t), ...(first ? [newHolo(CERO)] : [])] }); D.changed('cero'); } });
+    film('gana', 1, { done: () => { D.meter.track('zero_phase', { fase: 2, segundos: Math.round(q.t) }); fin(first, q.t); } });
+  }
+  function fin(first, t) {   // CERO ha caído: el cartel. Los regalos los da él mismo poco después (src/start/cero-gift.js), mientras won.regalo no sea 1
+    show(boss, false); D.score(first ? 25000 : 8000); D.stats.add('duelos'); D.result.show({ ...ZERO(), kind: 'win', title: first ? '¡LA CIUDAD ES TUYA!' : '¡VICTORIA!', say: CERO.say[2], info: ['¡CERO, ALCANZADO!', ...(t ? [secs(t)] : [])] }); D.changed('cero');
+  }
+  function winCero() {   // solo para probar (src/test/cero-key.js): ya le has ganado, como la primera vez
+    D.unfilm?.(); ringRun = null; inFilm = false; BF?.stop(); UNI?.stop(); hud(false); D.tip?.(''); FX.boss(null); body(boss); Object.assign(won, { lib: 1, cero: 1, f2: 0, regalo: 0 }); save(); ringCd = 40; fin(true);
   }
   function bossStep(dt, S) {
     ringCd = Math.max(0, ringCd - dt); const i = ringRun ? ringRun.i : phase(), p = PHASE[i], ring = p.ring(), on = open() && (won.cero !== 1 || ringCd <= 0) && Math.hypot(S.x, S.z - p.z) < p.far; if (!on && !ringRun) { if (boss.on) show(boss, false); return; }
@@ -384,7 +390,7 @@ export function createRivals(D) {
     cancel() { D.unfilm?.(); if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); D.result.show({ ...ZERO(), kind: 'off', title: 'CARRERA ANULADA', say: 'HAS DEJADO EL DUELO A MEDIAS' }); } BF?.stop(); UNI?.stop(); inFilm = false; D.tip?.(''); crumbs.length = 0; el.card.hidden = true; cardT = 0; },
     get bad() { return FX.bad; }, get duel() { return duel; }, get hunt() { return hunt; }, get ring() { return ringRun; }, get last() { return last; }, get rival() { return nearId; }, get busy() { return !!(duel || ringRun || hunt); },
     get call() { return call; }, meet, aside, where: z => byZone[z], get seek() { return seek; },
-    cast, beaten, count, total: TOTAL, get open() { return open(); }, def: z => RIVAL[z], cero: CERO, get ceroDone() { return won.cero === 1; }, get won() { return won; },
+    cast, winCero, gifted() { won.regalo = 1; save(); }, beaten, count, total: TOTAL, get open() { return open(); }, def: z => RIVAL[z], cero: CERO, get ceroDone() { return won.cero === 1; }, get won() { return won; },
     near: L => list.filter(r => r.on && Math.hypot(r.x - L.x, r.z_ - L.z) < 140).map(r => ({ id: 'riv:' + r.z, x: r.x, y: r.y, z: r.z_, v: r.v, tow: false })),
     marks: () => [...list, boss].filter(r => r.on || r === seek).map(r => ({ x: r.x, z: r.z_, id: r.def.id, zone: r.z, edge: r === seek, won: beaten(r.z) || (r === boss && won.cero === 1), hot: r === duel?.r || r === hunt?.r })),
   };

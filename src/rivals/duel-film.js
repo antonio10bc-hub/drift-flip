@@ -34,7 +34,7 @@ export function createDuelFilm(H) {
   // o: { T, ss, s0, h, color, id, cfg, name, say, top, info, full }
   function start(o) {
     stop(); const { T } = o, lap = T.closed ? Math.min(o.ss.at(-1) - o.s0, T.L) : o.ss.at(-1) - o.s0, S = H.S();
-    f = { ...o, t: -LEAD, full: o.full, put: false, n: 4, shown: 0, lap }; fov = camera.fov;
+    f = { ...o, t: -(o.lead ?? LEAD), full: o.full, put: false, n: 4, shown: 0, lap }; fov = camera.fov;
     f.end = (f.full ? DRAW0 + DRAW + HOLD : 0) + BEAT * 3; f.back = f.end - (f.full ? DOWN : BEAT * 3);
     if (f.full) {
       const P = []; for (let s = 0; s <= lap; s += 3) P.push(at(T, o.s0 + s)); LINE.build(P);

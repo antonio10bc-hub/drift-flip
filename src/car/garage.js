@@ -4,7 +4,7 @@ import { MOB } from '../input/mobile.js';
 import { VEH } from './car-oddballs.js';
 import { PAL } from './paint.js';
 import { MODULES, TUNE_PTS } from './modules.js';
-import { TABS, ORDER, DEFAULT, CLASES, CLS_KEYS, FACTORY, okIn, nameOf, norm, lockOf, progress } from './classes.js';
+import { TABS, ORDER, DEFAULT, CLASES, CLS_KEYS, FACTORY, okIn, nameOf, norm, lockOf, holoOpen, progress } from './classes.js';
 import { BOSS, FREE, HOLO_N } from './holo-list.js';
 import { HOLO } from './holo-signs.js';
 import { SIGN } from '../rivals/rival-signs.js';
@@ -32,7 +32,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const lit = c => c.neon !== 'ninguno' || c.acabado === 'ledpulso' || Object.values(c).includes('neon');
   const idle = k => k === 'patronC' ? C.cfg.patron === 'ninguno' : (k === 'neonC' || k === 'neonModo') && !lit(C.cfg);
   const rowKeys = () => { const cl = C.cfg.clase; return TABS[tab][1].filter(k => !idle(k) && !(MODULES[k].text ? cl === 'rarezas' : (CLASES[cl].p[k]?.length ?? 2) < 2)); };
-  const nav = () => [...rowKeys(), 'holo'];   // debajo de las filas de cualquier pestaña, el recuadro de la proyección
+  const nav = () => holoOpen() ? [...rowKeys(), 'holo'] : rowKeys();   // debajo de las filas de cualquier pestaña, el recuadro de la proyección (cuando CERO lo regala)
   const setRow = (i, isTab) => { row = i; ask = ''; const k = nav()[i]; if (k && hooks.look) hooks.look(k, isTab); };   // la cámara enfoca la zona de la pieza
   const setTab = i => { tab = i; sfx('click'); setRow(0, true); };
   const saved = () => presets.some(p => same(p.cfg, C.cfg));
@@ -61,7 +61,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   let bdAt = '', bdRow = 0;   // pestaña+clase y fila del último pintado: si no cambian, el panel conserva su scroll
   const render = () => {
     if (!pv) markTried(C.cfg);
-    const keys = rowKeys(), used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0); row = Math.max(0, Math.min(row, keys.length)); const holo = row === keys.length;
+    const keys = rowKeys(), used = ORDER.filter(q => MODULES[q].tune).reduce((s, q) => s + +C.cfg[q], 0); row = Math.max(0, Math.min(row, nav().length - 1)); const holo = row === keys.length;
     const cl = C.cfg.clase, RND = `<button data-r="1">${CALL}<span>ALEATORIO</span></button>`;
     if (MOB) {   // móvil: solo las clases arriba y ALEATORIO abajo (sin pestañas, MIS COCHES ni vista previa)
       el.innerHTML = '<div class="cl">' + CLS_KEYS.map(c => `<button data-cl="${c}" class="${c === cl ? 'on' : ''}">${CLASES[c].label}</button>`).join('') + '<button data-x="1" aria-label="CERRAR">' + icon('close') + '</button></div>'
@@ -86,7 +86,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
       }).join(''))
       + (!holo && keys.includes('tDer') ? `<p>PUESTA A PUNTO: ${TUNE_PTS - used} PUNTOS LIBRES · SUBIR UNO OBLIGA A BAJAR OTRO</p>` : '')
       + (!holo && keys.includes('cabina') && C.cfg.lunas !== 'claras' && C.cfg.techo !== 'descapotable' && !['serie'].includes(C.cfg.cabina) ? '<p>EL INTERIOR SE VE CON LUNAS CLARAS O DESCAPOTABLE</p>' : '')
-      + '</div>' + holoBox(holo)
+      + '</div>' + (holoOpen() ? holoBox(holo) : '')
       + (helpOn ? '<div class="hl">' + HELP.map(([k, t]) => `<span><b>${k}</b> ${t}</span>`).join('') + '</div>' : '')
       + `<div class="pz"><span>PIEZAS PROBADAS</span><b>${triedN(cl)}/${TRY_TOTAL[cl]}</b><i style="width:${Math.round(triedN(cl) / TRY_TOTAL[cl] * 100)}%"></i></div>`
       + `<div class="ft">${RND}<button data-u="1" aria-label="DESHACER (Z)" title="DESHACER (Z)"${hist.length ? '' : ' disabled'}>${icon('restart')}</button></div>`;

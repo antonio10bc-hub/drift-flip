@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { clamp, TAU } from '../core/math.js';
 import { createFilmLine } from './film-line.js';
+import { LINES } from './boss-lines.js';
 
 const ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, rnd = (a, b) => a + Math.random() * (b - a);
 const FLAT = matchMedia('(prefers-reduced-motion: reduce)').matches, BEAT = .55;
 const DRIVE = /^(Key[WASDM]|Arrow(Up|Down|Left|Right))$/, SKIP = /^(Space|Enter|Escape)$/;
 
-// H: { scene, camera, sky, S(), pressed, near(v), sfx, duck, railAt, spawn, V, touch, horn, cast(o, dt): mueve a CERO, hold(yaw): cámara del juego detrás del coche }
+// H: { scene, camera, sky, S(), pressed, near(v), sfx, duck, railAt, spawn, V, touch, horn, talk(frases), talking(), hush(): su diálogo, cast(o, dt): mueve a CERO, hold(yaw): cámara del juego detrás del coche }
 export function createFinalFilm(H) {
   const { camera, sfx, V } = H, G = new THREE.Group(); G.visible = false; G.userData.dyn = G.userData.noMini = true; H.scene.add(G);
   const LINE = createFilmLine(G, 0xffffff);
@@ -66,11 +67,19 @@ export function createFinalFilm(H) {
     go(u, dt) { me(dt); cero(dt); if (H.S().grind) sparks(H.S(), H.S().yaw, 3); },
     cam(u) { const S = H.S(), m = { x: (S.x + W.x) / 2, y: (S.y + W.y) / 2, z: (S.z + W.z) / 2 }, z = FLAT ? .4 : u; by(m, W.h, mix(7, -1, z), mix(6, 9.5, z), mix(1, 2.4, z), P); look(P, L.set(m.x, m.y - .3, m.z), mix(52, 42, u)); } });
 
+  // CERO te habla (src/rivals/boss-talk.js): parado en la barra, con la cámara dándole la vuelta despacio. Dura lo que dure la conversación
+  const talk = lines => ({ d: 1, talk: true,
+    on() { noTitle(); wipe(); C.v = 0; C.up = C.roll = C.spin = C.tilt = 0; C.free = null; cero(0); H.talk(lines); },
+    go(u, dt) { cero(dt); },
+    cam(u, t) { const a = FLAT ? .5 : .5 + Math.sin(t * .22) * .55, D = camera.aspect < 1 ? 9 : 6.6; by(W, W.h, Math.cos(a) * D, Math.sin(a) * D, 1.5, P); by(W, W.h, 0, 0, camera.aspect < 1 ? .4 : -.1, L); look(P, L, 44); },
+    off() { H.hush(); } });
+
   const INTRO = () => [
     { d: 2.7,   // viene de frente por la barra y te pasa por encima
       on() { const g = H.S().grind; C.r = g.r; C.dir = g.dir; C.t = g.t + g.dir * f.gap; C.v = 34; C.free = null; C.hide = false; C.up = C.roll = C.spin = 0; this.at = C.t + C.dir * 74; cero(0); white(); H.horn(); sfx('ceroLlega'); setTitle = false; },
-      go(u, dt) { cero(dt); if (u > .17 && !setTitle) { setTitle = true; title('JEFE FINAL', 'CERO', 'ALCÁNZAME Y LA CIUDAD ES TUYA'); sfx('ceroTitulo'); shake = .35; } },
+      go(u, dt) { cero(dt); if (u > .17 && !setTitle) { setTitle = true; title('JEFE FINAL', 'CERO', ''); sfx('ceroTitulo'); shake = .35; } },
       cam(u) { rail(C.r, this.at, 3.1 * C.dir, .9, P); look(P, L.set(W.x, W.y + 1.3, W.z), mix(24, 46, ease(u))); } },
+    talk(LINES.cero.uno),
     { d: 3.4,   // la lección: salta girando, cae en la barra y sale disparado
       on() { noTitle(); C.v = 24; this.t0 = C.t; this.x = 0; this.land = false; chip((KEYS || '') + '<b>SALTA Y VUELVE A CAER EN LA BARRA</b>'); },
       go(u, dt) { const k = clamp((u - .2) / .3, 0, 1); if (k > 0 && !this.jump) { this.jump = true; sfx('ceroSalta'); burst(W, 12, [0xffffff], .5); } C.up = Math.sin(k * Math.PI) * 4.4; C.roll = ease(k) * TAU * (k < 1 ? 1 : 0);
@@ -78,16 +87,16 @@ export function createFinalFilm(H) {
       cam(u) { const t = this.t0 + C.dir * (this.x + 3); rail(C.r, t, -8.5 * C.dir, mix(1.4, 2.4, u), P); look(P, L.set(W.x, W.y + 1.1 - C.up * .35, W.z), mix(46, 38, u)); } },
     ringShot(f.ring, 3.2, [['<b>ALCÁNZALO ANTES DE ' + f.T + ' S</b>'], ['<b>SI TE CAES, SE ESCAPA</b>', true]]), count];
 
-  const ESCAPE = () => [hit('FASE 1', '¡PILLADO!', ''),
-    { d: 2.8,   // se ríe, salta de la barra y sale volando hacia el norte
-      on() { noTitle(); this.up = false; C.v = 16; C.up = 0; title('CERO', '¿YA ESTÁ?', 'ESTO ERA EL CALENTAMIENTO'); sfx('ceroRisa'); },
-      go(u, dt) { me(dt * .5); const k = clamp((u - .42) / .58, 0, 1); if (k > 0 && !this.up) { this.up = true; noTitle(); this.p = { ...W }; sfx('ceroDespega'); shake = .8; white(); burst(W, 70, [0xffffff, 0x15151c, 0xff1f3d]); }
+  const ESCAPE = () => [hit('FASE 1', '¡PILLADO!', ''), talk(LINES.cero.dos),
+    { d: 2.1,   // se ríe, salta de la barra y sale volando hacia el norte
+      on() { noTitle(); this.up = false; C.v = 16; C.up = 0; sfx('ceroRisa'); },
+      go(u, dt) { me(dt * .5); const k = clamp((u - .2) / .8, 0, 1); if (k > 0 && !this.up) { this.up = true; this.p = { ...W }; sfx('ceroDespega'); shake = .8; white(); burst(W, 70, [0xffffff, 0x15151c, 0xff1f3d]); }
         if (this.up) { const e = k * k, h = mix(W.h, 0, Math.min(1, k * .2)); C.free = { x: mix(this.p.x, 0, e * .35), y: this.p.y + 26 * k + 120 * e, z: this.p.z + 30 * k + 190 * e, h, pitch: -.9 * ease(k * 3) }; C.roll = k * TAU * 2; sparks(W, W.h, 5); } cero(dt); },
-      cam(u) { const S = H.S(); if (!this.up) { by(W, W.h, 9, 5, 1.6, P); by(W, W.h, 0, -1.6, -.5, L); look(P, L, 44); this.c = P.clone(); } else { by(S, S.yaw, -7, 3.2, 1.6, P); look(P, L.set(W.x, W.y, W.z), mix(60, 13, ease((u - .42) / .5))); } } },
+      cam(u) { const S = H.S(); if (!this.up) { by(W, W.h, 9, 5, 1.6, P); by(W, W.h, 0, -1.6, -.5, L); look(P, L, 44); this.c = P.clone(); } else { by(S, S.yaw, -7, 3.2, 1.6, P); look(P, L.set(W.x, W.y, W.z), mix(60, 13, ease((u - .2) / .68))); } } },
     { d: 3.1,   // cae del cielo sobre La Gran Vuelta
       on() { white(); sfx('ceroPortal'); f.mount(); drop = 16; const g = H.S().grind; C.r = g.r; C.dir = g.dir; C.t = g.t + g.dir * f.gap; C.v = 0; C.up = 0; C.roll = 0; C.free = null; this.at = C.t; this.land = false; const q = H.railAt(C.r, C.t); this.q = { x: q.x, y: q.h - .25, z: q.z, h: Math.atan2(q.dx * C.dir, q.dz * C.dir) }; me(0); this.go(0, 0); },
       go(u, dt) { const q = this.q, k = clamp(u / .4, 0, 1); if (k < 1) { const e = 1 - k * k; C.free = { x: q.x - Math.sin(q.h) * 55 * (1 - k), y: q.y + 75 * e, z: q.z - Math.cos(q.h) * 55 * (1 - k), h: q.h, pitch: .7 * (1 - k) }; C.roll = (1 - k) * TAU * 2; }
-        else if (!this.land) { this.land = true; C.free = null; C.roll = 0; C.v = 14; shake = 1.1; white(); sfx('ceroAterriza'); burst(q, 90, [0xffffff, 0xffe070, 0xff1f3d, 0x15151c], 1.2); title('FASE 2', 'LA GRAN VUELTA', 'NADIE ME ALCANZA DOS VECES'); }
+        else if (!this.land) { this.land = true; C.free = null; C.roll = 0; C.v = 14; shake = 1.1; white(); sfx('ceroAterriza'); burst(q, 90, [0xffffff, 0xffe070, 0xff1f3d, 0x15151c], 1.2); title('FASE 2', 'LA GRAN VUELTA', ''); }
         if (this.land && u > .68) C.v = Math.min(70, C.v + 60 * dt); cero(dt); },
       cam(u) { rail(C.r, this.at + C.dir * 17, 5.5 * C.dir, .8, P); look(P, L.set(W.x, W.y + 1.2, W.z), mix(56, 42, ease(u * 1.6))); } },
     ringShot(f.ring, 2.8, [['<b>MÁS LARGA Y MÁS RÁPIDA</b>'], ['<b>ALCÁNZALO ANTES DE ' + f.T + ' S</b>', true]]), count];
@@ -133,14 +142,14 @@ export function createFinalFilm(H) {
   }
   function stop() { if (!f) return; f.shots[f.i]?.off?.(); f = null; drop = C.tilt = 0; C.free = null; C.hide = false; G.visible = false; el.hidden = true; el.className = ''; noTitle(); wipe(); document.body.classList.remove('dinc'); H.near(.3); camera.fov = fov; camera.updateProjectionMatrix(); }
   function skip() {   // a la cuenta atrás; en la victoria, al juego. Lo que cambia el mundo (mount) se hace igual
-    if (!f || f.shots.length < 2 || f.shots[f.i].count || f.i === f.shots.length - 1 || f.i === 0 && f.t < .3) return;
-    f.shots[f.i].off?.(); if (f.kind === 'huye' && f.i < 2) f.mount(); if (f.kind === 'gana') C.hide = true; f.i = f.shots.length - 1; f.t = 0; f.shots[f.i].on();
+    if (!f || f.shots[f.i].talk || f.shots.length < 2 || f.shots[f.i].count || f.i === f.shots.length - 1 || f.i === 0 && f.t < .3) return;
+    f.shots[f.i].off?.(); if (f.kind === 'huye' && f.i < 3) f.mount(); if (f.kind === 'gana') C.hide = true; f.i = f.shots.length - 1; f.t = 0; f.shots[f.i].on();
   }
   addEventListener('pointerdown', skip);
   function step(dt) {   // la cámara mira lo que ya está dibujado; luego se mueve todo para el fotograma siguiente
     if (!f) return; for (const k in H.pressed) H.pressed[k] = false;
-    const s = f.shots[f.i]; s.cam(clamp(f.t / s.d, 0, 1), f.t); H.sky.position.copy(camera.position); shake *= Math.exp(-5 * dt); f.t += dt; el.classList.toggle('cnt', !!s.count);
-    if (f.t < s.d) { s.go(f.t / s.d, dt); return; }
+    const s = f.shots[f.i]; s.cam(clamp(f.t / s.d, 0, 1), f.t); H.sky.position.copy(camera.position); shake *= Math.exp(-5 * dt); f.t += dt; el.classList.toggle('cnt', !!s.count); el.classList.toggle('habla', !!s.talk);
+    if (f.t < s.d || s.talk && H.talking()) { s.go(Math.min(1, f.t / s.d), dt); return; }
     s.off?.(); if (++f.i < f.shots.length) { f.t = 0; f.shots[f.i].on(); return; }
     const o = f, last = s.count; stop(); o.done();
     if (last) { sfx('ceroCuenta', 0); el.hidden = false; el.className = 'ya'; num.textContent = '¡YA!'; again(num, 'on'); ya = setTimeout(() => { if (!f) { el.hidden = true; el.className = ''; } }, 700); }
@@ -151,6 +160,6 @@ export function createFinalFilm(H) {
     tip(k) {   // en marcha: qué hacer. k: '' · 'salta' · 'vuelve'
       if (k === tipK) return; tipK = k; tip.hidden = !k; if (k) { tip.innerHTML = k === 'salta' ? KEYS + '<b>SALTA Y VUELVE A CAER EN LA BARRA</b>' : '<b>¡VUELVE A LA BARRA!</b>'; tip.className = 'hud' + (k === 'vuelve' ? ' r' : ''); }
     },
-    key(e) { if (!f || e.type !== 'keydown' || DRIVE.test(e.code) || e.metaKey || e.ctrlKey) return; e.stopImmediatePropagation(); e.preventDefault(); if (SKIP.test(e.code) && !e.repeat) skip(); },
+    key(e) { if (!f || f.shots[f.i].talk || e.type !== 'keydown' || DRIVE.test(e.code) || e.metaKey || e.ctrlKey) return; e.stopImmediatePropagation(); e.preventDefault(); if (SKIP.test(e.code) && !e.repeat) skip(); },
   };
 }
