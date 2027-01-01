@@ -976,6 +976,7 @@ body.dron #tc :is(.tq, .te, .th) { display: none; }   /* volando, sus mandos son
 #drc button.on { background: var(--red); color: #fff; transform: scale(.95); } #drc .ic { width: 36px; height: 36px; margin: 0; }
 #drc .u { right: 14px; bottom: 250px; } #drc .d { right: 14px; bottom: 176px; } #drc .m { left: 14px; bottom: 200px; width: 84px; height: 84px; font-size: 13px; background: var(--red); color: #fff; }
 html:not(.mob) #drc .u { bottom: 200px; } html:not(.mob) #drc .d { bottom: 126px; } html:not(.mob) #drc .m { left: auto; right: 96px; bottom: 150px; }
+#drc .w { left: 14px; bottom: 296px; font-size: 11px; } html:not(.mob) #drc .w { left: auto; right: 190px; bottom: 150px; }
 #drc .q { right: 164px; bottom: 244px; } #drc .e { right: 90px; bottom: 244px; } html.mob #drc :is(.q, .e) { display: none; }   /* en el móvil, el tonel es deslizar */
 body.gift #jdlg .bx { bottom: 104px; }   /* deja a la vista los botones que va señalando */
 #fin.habla u { display: none !important; }   /* mientras CERO habla, el botón de seguir está en su cuadro */

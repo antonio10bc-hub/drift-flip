@@ -11,7 +11,9 @@ export function createBoost({ spawn, megaOn, AU, DX, eur, SPDO, pop, addCombo, s
     const cd = S.turboCd > 0, dk = RACE.on && RACE.draft > 0 && !cd && !S.drifting ? clamp(RACE.draft / 1.3, 0, 1) : 0;   // en la estela: la barra se llena de REBUFO
     const dxOn = megaOn() && DX.dmg > 0; if (elDx.hidden === dxOn) elDx.hidden = !dxOn;   // daños en € y combo DESTRUCCIÓN ×N
     if (dxOn) { setTxt(elDxd, 'DAÑOS ' + eur(DX.dmg)); setTxt(elDxn, DX.n >= 2 ? 'DESTRUCCIÓN ×' + DX.n : ''); }
-    SPDO.turbo(cd ? S.turboCd / TB_CD : S.drifting ? (S.turboT || 0) / TB_MAX : dk || (S.tbBank || 0) / TB_MAX, cd ? 'cd' : lvl === 2 ? 'l2' : lvl === 1 ? 'l1' : dk ? 'df' : '', cd ? 'ESPERA' : lvl ? '¡SUELTA!' : dk ? 'REBUFO' : 'TURBO');
+    const D = LIVE.DRONE?.turbo;   // volando: llena y azul, listo; gris, cuánto falta
+    if (D) SPDO.turbo(D.k, D.run ? 'l2' : D.wait ? 'cd' : 'df', D.wait && !D.run ? 'ESPERA' : 'TURBO');
+    else SPDO.turbo(cd ? S.turboCd / TB_CD : S.drifting ? (S.turboT || 0) / TB_MAX : dk || (S.tbBank || 0) / TB_MAX, cd ? 'cd' : lvl === 2 ? 'l2' : lvl === 1 ? 'l1' : dk ? 'df' : '', cd ? 'ESPERA' : lvl ? '¡SUELTA!' : dk ? 'REBUFO' : 'TURBO');
     setSty(elLines, 'opacity', String(+Math.max(S.boost > 0 && S.boostL ? Math.min(1, S.boost * 1.5) * (S.boostL === 2 ? 1 : .7) : 0, dk * .6).toFixed(2)));
   }
   // sk: firma propia del golpe ('air' rebufo: blanco y estelas de aire; 'wall' salto de pared: amarillo; 'rail' nitro raíl: azul eléctrico)

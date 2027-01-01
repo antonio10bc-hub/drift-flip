@@ -19,7 +19,8 @@ export function createFollowCam({ camera, post, sky, railAt, groundH, CAR, camPo
     const dk = LIVE.DRONE?.k || 0;   // modo dron: más lejos y más alta, que la carcasa es grande y hay que ver dónde apuntas
     const dist = (7 * CC.d + dk * 6.5 + Math.min(spd, 58) * .05 + (S.vflip ? 4 : 0) + S.chK * 5) * SET.camD / 100 * (1 + .55 * por), look = V(S.x, S.y + 1.1 * CC.l + S.chK * 2.5, S.z);
     let camY = (S.vflip ? S.camRef + 6 + (S.y - S.camRef) * .45 : S.camRef + 3 * CC.h * SET.camH / 100 + (S.y - S.camRef) * .6) + Math.min(spd, 60) * .014 + 1.8 * por + dk * 2.4 - dk * clamp(S.vy * .1, -2, 1.5);
-    let camAt = a => V(S.x - Math.sin(camYaw.v + a) * dist, camY, S.z - Math.cos(camYaw.v + a) * dist);
+    const lg = D?.lag || 0, lx = fz * lg, lz = -fx * lg;   // en el tonel la cámara se queda un poco atrás, de lado y sin girar: así se ve al dron cruzar la pantalla
+    let camAt = a => V(S.x + lx - Math.sin(camYaw.v + a) * dist, camY, S.z + lz - Math.cos(camYaw.v + a) * dist);
     if (S.grind) {   // en barra: detrás según la barra; en curvas cerradas (espiral de la torre) se abre hacia fuera de la curva
       const g = S.grind, at = k => railAt(g.r, g.r.closed ? g.t - g.dir * dist * k : clamp(g.t - g.dir * dist * k, 0, g.r.len));
       // flecha de la curva medida sobre la propia barra (no sobre el coche, que en nose/5-0 va desplazado 1,4 m y fingía una curva) y sin componente a lo largo de ella
@@ -43,7 +44,7 @@ export function createFollowCam({ camera, post, sky, railAt, groundH, CAR, camPo
     S.camLast = V(S.x, S.y, S.z);
     camPos.lerp(camAt(S.camOcc), Math.min(1, dt * 7)); camPos.y = Math.max(camPos.y, groundH(camPos.x, camPos.z, camPos.y) + 1.2);
     LATE.pullIn(look, camPos);
-    camLook.lerp(V(S.x + fx * 3, S.y + 1.1, S.z + fz * 3), Math.min(1, dt * (10 - 3 * dk)));   // volando, a la par que la cámara: así un empujón de lado la traslada, no la gira
+    camLook.lerp(V(S.x + lx + fx * 3, S.y + 1.1, S.z + lz + fz * 3), Math.min(1, dt * (10 - 3 * dk)));   // volando, a la par que la cámara: así un empujón de lado la traslada, no la gira
     if (apexRide && LATE.LOC.apexRide()) LATE.apexCam(LATE.LOC.apexRide(), dt, por);
     if (S.leap) LATE.LEAP.cam(camPos, camLook, dt);   // salto de fe: cámara de cine mientras te lleva
     const tr = S.trauma * S.trauma * SET.shake / 100;
