@@ -471,6 +471,8 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/race/circui
 7. **Cinco pestañas:** carrocería (con aero e interior), ruedas, pintura (con serigrafía), luces, y motor y efectos. Cada pieza ocupa una línea: los colores solo abren su paleta en la fila elegida, y no salen las filas que no harían nada (el tono del segundo color sin segundo color, las del neón si nada lleva neón). La cámara gira al lado del coche donde está la pieza elegida.
 8. **Las pestañas y los códigos DF-… van aparte:** `TABS` ordena lo que se ve y `ORDER` ([src/car/classes.js](src/car/classes.js)) los códigos. `ORDER` no se reordena nunca, o los códigos ya compartidos dejarían de valer.
 
+9. **Las ruedas son círculos de píxeles** (`wheelGeo` en [src/car/car.js](src/car/car.js)): neumático y llanta a escalones, también las de repuesto. Ni cuadradas ni lisas: un círculo perfecto no pega con un coche hecho de bloques.
+
 ### 17.12 Los vehículos del mundo ([src/city/modelos.js](src/city/modelos.js))
 
 1. **Ningún vehículo es un cubo con ruedas.** Coches, taxis, autobuses, camiones, aviones, helicópteros, trenes y barcos salen de `modelos.js`, y los comparten la ciudad, el aeropuerto y los circuitos. Uno nuevo se añade ahí y se coloca desde su zona, no se dibuja con cajas sueltas.

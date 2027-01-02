@@ -4,6 +4,7 @@ import { DK, MET, CARB, W, TIRE, GOLD, RED, SILV, YEL, NEON, PAINTS, PAINT0, NEO
 import { HOLO_N } from './holo-list.js';
 import { stamp, WRAP, wrapRows } from './decals.js';
 
+const pix = f => { f(1, .5); f(.75, .75); f(.5, 1); };   // rueda de repuesto a escalones, como las de verdad (wheelGeo en car.js)
 // ---------- módulos ----------
 // Cada variante: (g, P, put, c, X) -> añade piezas. put(w,h,d,color,x,y,z,hull,mat). c = config, X = ayudas (luces, techo...).
 // Las que definen puntas de alerón o salidas de escape devuelven esos puntos.
@@ -115,7 +116,7 @@ export const MODULES = {
       for (const z of [-.8, -.1]) put(.56, .03, .06, DK, 0, y + .13, z, false);
     },
     antena: (g, P, put, c, X) => { if (X.top == null) return; put(.03, .7, .03, DK, .55, X.top + .35, -1.05, false); put(.08, .08, .08, RED, .55, X.top + .72, -1.05); },
-    rueda: (g, P, put, c, X) => { if (X.top == null) return; put(.7, .18, .7, TIRE, 0, X.top + .09, -.6); put(.36, .19, .36, SILV, 0, X.top + .1, -.6, false); },
+    rueda: (g, P, put, c, X) => { if (X.top == null) return; pix((a, b) => { put(.7 * a, .18, .7 * b, TIRE, 0, X.top + .09, -.6); put(.36 * a, .19, .36 * b, SILV, 0, X.top + .1, -.6, false); }); },
     snorkel: (g, P, put) => { put(.12, .44, .12, DK, .98, .78, .9); put(.12, .6, .12, DK, .98, 1.2, .66); put(.16, .12, .26, DK, .98, 1.52, .74); put(.12, .08, .02, 0x101018, .98, 1.52, .875, false); },
   }, n: { naca: 'TOMA NACA', aleta: 'ALETA DE TIBURÓN', skate: 'MONOPATÍN', surf: 'TABLA DE SURF', rueda: 'RUEDA DE REPUESTO' } },
   retro: { label: 'RETROVISORES', v: {
@@ -201,7 +202,7 @@ export const MODULES = {
       for (const [y, h] of [[.18, .03], [.04, .03]]) put(.03, h, .16, GOLD, -.55, y, -2.3, false); for (const z of [-2.23, -2.37]) put(.03, .14, .03, GOLD, -.55, .11, z, false);
     },
     faldillas: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); for (const s of [1, -1]) { put(.34, .32, .04, P.a, s * .88, .3, -1.92); put(.3, .05, .045, DK, s * .88, .2, -1.92, false); } },
-    repuesto: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); put(.62, .62, .2, TIRE, .58, .8, -2.36); put(.32, .32, .21, SILV, .58, .8, -2.36, false); },
+    repuesto: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); pix((a, b) => { put(.62 * a, .62 * b, .2, TIRE, .58, .8, -2.36); put(.32 * a, .32 * b, .21, SILV, .58, .8, -2.36, false); }); },
     cromo: (g, P, put) => { put(2.04, .18, .3, SILV, 0, .4, -2.18); for (const s of [1, -1]) put(.14, .22, .12, SILV, s * .5, .44, -2.36); },
   }, n: { gancho: 'GANCHO', anilla: 'ANILLA COLGANTE', repuesto: 'RUEDA DE REPUESTO', cromo: 'CROMADO' } },
   escape: { label: 'ESCAPE', v: {
@@ -406,7 +407,7 @@ ADD('paraT', {
   enganche: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); put(.2, .12, .4, DK, 0, .34, -2.4); put(.12, .12, .12, SILV, 0, .44, -2.56, false); for (const s of [1, -1]) put(.03, .12, .03, SILV, s * .12, .28, -2.5, false); },
   cinta: (g, P, put) => { put(1.98, .16, .3, DK, 0, .4, -2.16); put(.12, .06, .3, RED, -.55, .3, -2.36); put(.12, .2, .04, RED, -.55, .22, -2.5, false); },
   f1: (g, P, put) => { put(1.98, .16, .3, DK, 0, .44, -2.16); put(1.6, .06, .4, CARB, 0, .3, -2.2); for (const x of [-.5, 0, .5]) put(.05, .16, .4, CARB, x, .3, -2.2, false); put(.16, .1, .02, 0, 0, .3, -2.41, false, glowM(RED)); },
-  continental: (g, P, put) => { put(2.04, .18, .3, SILV, 0, .4, -2.18); put(.7, .7, .24, P.m, 0, .86, -2.42); put(.46, .46, .25, SILV, 0, .86, -2.42, false); put(.6, .06, .3, SILV, 0, .5, -2.38); },
+  continental: (g, P, put) => { put(2.04, .18, .3, SILV, 0, .4, -2.18); pix((a, b) => { put(.7 * a, .7 * b, .24, P.m, 0, .86, -2.42); put(.46 * a, .46 * b, .25, SILV, 0, .86, -2.42, false); }); put(.6, .06, .3, SILV, 0, .5, -2.38); },
 }, { enganche: 'BOLA DE REMOLQUE', cinta: 'CINTA DE REMOLQUE', f1: 'DIFUSOR CON LUZ', continental: 'KIT CONTINENTAL' });
 ADD('escape', {
   bajo: (g, P, put) => { put(.12, .12, .5, MET, -.9, .3, -.6); put(.1, .1, .02, DK, -.9, .3, -.86, false); return { ex: [[-.9, .3, -.9], [-.9, .3, -.9]] }; },

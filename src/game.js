@@ -550,6 +550,7 @@ if (import.meta.env.DEV || /[?&](debug|autotest)/.test(location.search) || locat
 }
 if (import.meta.env.DEV || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) import('./test/cero-key.js').then(m => m.createCeroKey({ RING, rails, railAt, placeAt }));   // tecla 0: directo a CERO, solo en localhost (dev o preview). En la web publicada ni se descarga
 if (import.meta.env.DEV) import('./test/story-menu.js').then(m => m.createStory({ start, selPick, arrive, placeAt, pieceAt }));   // columna de momentos de la historia; en la web publicada no existe
+if (import.meta.env.DEV) import('./test/campo.js').then(m => m.createCampo({ startFirst, garage: garageEl }));   // ?campo: suelo vacío para probar el coche; en la web publicada no existe
 // ?piezas: parrilla de miniaturas de cada pieza en cada clase (revisar encajes de un vistazo tras cada cambio)
 showPiecesGrid({ start, snapCar, closeSel });
 launchAutotest({ start, boxes, surfs, rails, reindex, railAt, RING, step, NAV, placeAt, nav, ATS, closeSel, arrive });

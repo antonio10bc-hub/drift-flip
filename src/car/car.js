@@ -17,9 +17,21 @@ export function zBias(w, h, d) {
   const L = Math.max(-3, Math.min(20, -Math.log2(Math.max(1e-7, w * h * d))));
   return Math.min(.0015 + .0003 * (L + 3), Math.max(.0015, .35 * Math.min(w, h, d))) + .00002 * L;
 }
+// ruedas de píxeles: un círculo a escalones, del mismo mundo de bloques que el coche (DISENO.md §17.11). Diámetro 1, ancho 1, eje en x; half: solo la mitad de arriba
+const wheelGeo = half => {
+  const q = [[.5, .25], [.375, .25], [.375, .375], [.25, .375], [.25, .5]], up = [...q, ...q.map(([a, b]) => [-a, b]).reverse()], P = half ? [[.5, 0], ...up, [-.5, 0]] : [...up, ...up.map(([a, b]) => [-a, -b])];
+  return new THREE.ExtrudeGeometry(new THREE.Shape(P.map(p => new THREE.Vector2(...p))), { depth: 1, bevelEnabled: false }).translate(0, 0, -.5).rotateY(Math.PI / 2);
+};
+const G_WHEEL = wheelGeo(false), G_HALF = wheelGeo(true);
 // part(g, w, h, d, color, x, y, z, hull, mat) viene de game.js (material toon + contorno de tinta)
 export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persist === false: no guarda (miniaturas, rivales)
   const part = (g, w, h, d, ...r) => { const e = 2 * zBias(w, h, d); return zAxis < 0 ? part0(g, w + e, h + e, d + e, ...r) : part0(g, w + (zAxis === 0) * e, h + (zAxis === 1) * e, d + (zAxis === 2) * e, ...r); };
+  // pieza de rueda: lo cuadrado y centrado (y la media llanta) toma esa silueta; lo pequeño, las barras y los tacos siguen siendo cajas
+  const wpart = (g, a, b, cc, col, x, y, z, hull, mm) => {
+    const half = Math.abs(b * 2 - cc) < 1e-6 && Math.abs(y - b / 2) < 1e-6;
+    if (z || cc < .2 || !(half || (b === cc && !y))) return part(g, a, b, cc, col, x, y, z, hull, mm);
+    const n = g.children.length, o = part(g, a, cc, cc, col, x, 0, z, hull, mm); for (const m of g.children.slice(n)) m.geometry = half ? G_HALF : G_WHEEL; return o;
+  };
   const car = new THREE.Group();
   const tilt = new THREE.Group(); tilt.position.y = .7; tilt.rotation.order = 'YXZ'; car.add(tilt);
   const inner = new THREE.Group(); inner.position.y = -.7; tilt.add(inner);
@@ -245,7 +257,7 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
       const fk = w.front ? CH.fw : 1, fv = w.front ? CH.fvk : 1, r = ws * fk;   // rarezas: ruedas delanteras más pequeñas (carrito) o juntas en una sola (tuk-tuk)
       w.piv.position.set(CH.mx(w.side * via * fv), .36 * r, CH.wz ? CH.wz[w.front ? 0 : 1] : CH.mz(w.z)); w.cam.scale.set(r * wx, r, r); w.cam.rotation.z = w.side * camber;
       if (CH.hide) continue;   // tanque (orugas) y nave (levita): sin ruedas a la vista
-      const wp = (a, b, cc, col, x, y, z, hull = true, mm) => part(w.sp, a, b, cc, col, x, y, z, hull, mm);
+      const wp = (a, b, cc, col, x, y, z, hull = true, mm) => wpart(w.sp, a, b, cc, col, x, y, z, hull, mm);
       if (cfg.ruedas !== 'tacos') MODULES.neumatico.v[cfg.neumatico](wp);
       const rimW = cfg.neumatico === 'slick' ? 1.27 : 1;   // el slick es más ancho: la llanta también, o no se ve
       const rp2 = rimK === 1 && rimW === 1 ? wp : (a, b, cc, col, x, y, z, hull, mm) => wp(a * rimW, b * rimK, cc * rimK, col, x, y * rimK, z * rimK, hull, mm);
@@ -253,9 +265,9 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
       const rim = bath && cfg.ruedas !== 'tacos' ? (a, b, cc, col, x, y, z, hull, mm) => rp2(a, b, cc, col, x, y, z, hull, mm || (RC != null && col === RC ? undefined : bathM(col))) : rp2;   // baño: las llantas también, salvo color elegido
       MODULES.ruedas.v[cfg.ruedas](w.sp, P, rim, cfg, RC, X);
       if (cfg.ruedas !== 'tacos' && cfg.ruedas !== 'neon') for (let i = 0; i < 5; i++) { const a = i * TAU5; for (const s of [1, -1]) wp(.012, .035, .035, 0x24242c, s * .197, Math.sin(a) * .085 * rimK, Math.cos(a) * .085 * rimK, false); }   // tuercas
-      if (cfg.discos !== 'si') part(w.cam, .012, .52, .52, 0x6e727e, w.side * .166, 0, 0, false);   // disco de freno (sin brillo) asomando tras la llanta
+      if (cfg.discos !== 'si') wpart(w.cam, .012, .52, .52, 0x6e727e, w.side * .166, 0, 0, false);   // disco de freno (sin brillo) asomando tras la llanta
       if (cfg.pinzaC !== 'ninguna') part(w.cam, .05, .15, .12, PAINTS[cfg.pinzaC].m, w.side * .2, .13, -.12, false);
-      if (cfg.discos === 'si') part(w.cam, .012, .62, .62, 0, w.side * .166, 0, 0, false, discM).userData.dyn = true;
+      if (cfg.discos === 'si') wpart(w.cam, .012, .62, .62, 0, w.side * .166, 0, 0, false, discM).userData.dyn = true;
     }
 
     tipL.position.set(...wpt(pts.tips[0])); tipR.position.set(...wpt(pts.tips[1]));
