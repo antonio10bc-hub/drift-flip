@@ -687,7 +687,7 @@ Se comprueba con `?autotest=duelos` (`&zona=parque-extra`, `&v=24`): `fallos` a 
    - **Nunca tapa lo que señala:** ni el barrio, ni el globo, ni el botón del taller, ni el coche recién salido.
    - Sale una vez, justo al abrirse el muro. Quien ya lo tenía abierto no la ve.
 
-**El primer duelo se prueba solo** ([src/test/first-duel.js](src/test/first-duel.js)): antes de cada publicación, el piloto automático llega a la ciudad como un jugador nuevo y choca con CHISPA. Si el duelo no empieza, `scripts/check.sh` falla.
+**El primer duelo se prueba solo** ([src/test/first-duel.js](src/test/first-duel.js)): antes de cada publicación, el piloto automático llega a la ciudad como un jugador nuevo y choca con CHISPA. Si el duelo no empieza, `scripts/check.sh` falla. **Interrumpir el tutorial y la guía** se prueba a mano con [src/test/principio.js](src/test/principio.js): en cada paso, ninguna tecla ni botón abre nada por debajo, y saltárselo deja la ciudad libre.
 
 ## 26. Barrios por descubrir ([src/city/barrios.js](src/city/barrios.js))
 
