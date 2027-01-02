@@ -390,6 +390,7 @@ export function createRivals(D) {
     cancel() { D.unfilm?.(); if (duel) end(null); if (hunt) giveUp(); if (ringRun) { ringRun = null; hud(false); D.result.show({ ...ZERO(), kind: 'off', title: 'CARRERA ANULADA', say: 'HAS DEJADO EL DUELO A MEDIAS' }); } BF?.stop(); UNI?.stop(); inFilm = false; D.tip?.(''); crumbs.length = 0; el.card.hidden = true; cardT = 0; },
     get bad() { return FX.bad; }, get duel() { return duel; }, get hunt() { return hunt; }, get ring() { return ringRun; }, get last() { return last; }, get rival() { return nearId; }, get busy() { return !!(duel || ringRun || hunt); },
     get call() { return call; }, meet, aside, where: z => byZone[z], get seek() { return seek; },
+    prueba: { reta(z, S) { const r = byZone[z]; safe = null; body(r); return begin(r, S); }, gana() { D.unfilm?.(); if (duel) end('gana'); } },   // solo para probar (src/test/story-menu.js)
     cast, winCero, gifted() { won.regalo = 1; save(); }, beaten, count, total: TOTAL, get open() { return open(); }, def: z => RIVAL[z], cero: CERO, get ceroDone() { return won.cero === 1; }, get won() { return won; },
     near: L => list.filter(r => r.on && Math.hypot(r.x - L.x, r.z_ - L.z) < 140).map(r => ({ id: 'riv:' + r.z, x: r.x, y: r.y, z: r.z_, v: r.v, tow: false })),
     marks: () => [...list, boss].filter(r => r.on || r === seek).map(r => ({ x: r.x, z: r.z_, id: r.def.id, zone: r.z, edge: r === seek, won: beaten(r.z) || (r === boss && won.cero === 1), hot: r === duel?.r || r === hunt?.r })),
