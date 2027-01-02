@@ -27,6 +27,7 @@ import { FIX } from './fixed.js';
 import { flowRails } from './city/flow.js';
 import { fixRails } from './city/flow-fixes.js';
 import { createRender } from './render/render.js';
+import { createBalHole } from './rivals/bal-hole.js';
 import { INK, RAIL } from './render/looks.js';
 import { createTrails, TRAIL_FX } from './render/trails.js';
 import { createParticles } from './render/particles.js';
@@ -357,6 +358,7 @@ $('qk').addEventListener('click', e => { const b = e.target.closest('button'); i
 const { toggleSet, sndLabel, engineStart } = createSettingsMenu({ setEl, start, RND, gl, lookCtl, AU, applySet, METER, ALBUM });
 bindMenuInput({ mapEl, setEl, start, resize, toggleLines, nextFilt, CAR, garageEl, isRP, AU, pop, AUTO, MENU, toggleSet, sndLabel, engineStart, LATE });
 const PORTAL = createPortal({ gl, scene, camera, target: RND.target, car }); RND.setAfter(PORTAL.draw);
+RND.setOver(createBalHole({ gl, el: elBal }).draw);   // segunda fase de CERO: el agujero que se traga el indicador de equilibrio
 const INTRO = createGarageIntro({ scene, camera, gl, CAR, garageEl, sfx: (...a) => AU.sfx(...a) });
 const { garageLook, garageStep } = createGarageView({
   camera, post, sky, groundH, CAR, car, tilt, body, wheels, tipL, tipR, exL, exR, tailSet, chuteVis, garageEl, shadow, spawn, TRL, trailSeg, AU,

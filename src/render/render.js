@@ -152,6 +152,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(HORIZON, 150, 700);
   const camera = new THREE.PerspectiveCamera(62, 1, .3, 2000);
 
+  let over = null;   // lo que se pinta encima de la imagen acabada, que recibe como textura (src/rivals/bal-hole.js)
   let after = null;   // lo que se añade a la escena ya dibujada, antes del acabado (src/render/portal.js)
   function present() {
     onBeforeRender?.(); FLOOR.uFlLow.value = LOD.px > 1.5 ? 1 : 0;
@@ -167,7 +168,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
       u.uSkyA.value.copy(sky.material.uniforms.uHor.value); u.uSkyB.value.copy(sky.material.uniforms.uMid.value);
     }
     quad.material = post; gl.setRenderTarget(graded); gl.render(postScene, postCam);
-    quad.material = blit; gl.setRenderTarget(null); gl.render(postScene, postCam);
+    quad.material = blit; gl.setRenderTarget(null); gl.render(postScene, postCam); over?.(graded.texture);
   }
   // salida fija (modo creador): el lienzo mide lo que el vídeo (1080×1920 o 1920×1080) y no la ventana; lines, las líneas del
   // render bajo, para que cada píxel del juego sean justo 2×2 del vídeo
@@ -862,7 +863,7 @@ export function createRender({ canvas, onBeforeRender, getRace, onFiltSfx }) {
   setLook(BASE);
 
   return {
-    target, setAfter: f => { after = f; },
+    target, setAfter: f => { after = f; }, setOver: f => { over = f; },
     gl, scene, camera, post, target, quality, present, resize, toggleLines, IS_TOUCH, SUN_DIR, HORIZON,
     grad, BOX, HULL, RAILM, mat, glow, part, sky, sun, rim, hemi,
     LOOKS, NLOOK, DEF_LOOK, setLook, lookCtl, raceLook, homeLook, filtLook, nextFilt, resetFilt,

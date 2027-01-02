@@ -244,12 +244,11 @@ export function createRivals(D) {
   const phase = () => won.f2 === 1 ? 1 : 0;   // f2: ya le alcanzaste en la ciudad. Si pierdes en el aeropuerto, se repite desde ahí
   // en la segunda, su agujero negro se traga el indicador de equilibrio (#bal): queda un rastro y hay que mirar cuánto se inclina el coche, que se inclina más (LIVE.blind, src/drive/drive.js)
   function blind() {
-    const on = ringRun?.i === 1; if (on !== LIVE.blind) { LIVE.blind = on; document.body.classList.toggle('hoyo', on); if (!on) document.body.classList.remove('hoyo-in'); }
-    if (on && ringRun.t > 2.400) document.body.classList.remove('hoyo-in');
+    const on = ringRun?.i === 1; if (on !== LIVE.blind) { LIVE.blind = on; document.body.classList.toggle('hoyo', on); }
   }
   function chase(i, G) { boss.fx?.world(false);   // empieza a correr: los dos en la barra y él por delante
     const p = PHASE[i]; G.spd = Math.max(26, Math.min(G.spd, 34)); ringRun = { i, t: 0, off: 0, dir: G.dir, v: G.spd, g: G, idle: 0, tricks: 0, esc: 0, load: 0, b: 9 }; BF ??= createBoostFx(D); UNI ??= createUniverse({ scene: D.scene, camera: D.camera, railAt: D.railAt, car: D.body, keep: () => [boss.C.car, boss.sh, ...boss.fx.parts, ...BF.parts, FX.mark] }); Object.assign(boss, { t: G.t + G.dir * p.gap, prev: null, tr: null, lean: 0, pitch: 0, roll: 0, on: false }); show(boss, true);
-    if (i) { document.body.classList.add('hoyo-in'); D.sfx('ceroCarga', 1); D.pop('SIN INDICADOR: MIRA CÓMO SE INCLINA TU COCHE', '#8a5cff'); } blind();
+    if (i) { D.sfx('ceroCarga', 1); D.pop('SIN INDICADOR: MIRA CÓMO SE INCLINA TU COCHE', '#8a5cff'); } blind();
     hud(true, boss); el.hud.querySelector('b').textContent = 'CERO · ' + (i + 1) + '/2'; D.sfx('claxon', CERO.cfg.claxon); D.sfx('jefe', 'cero');
   }
   // con él a tiro: carga, estallido y ventaja nueva. Mientras tanto no se le puede tocar
