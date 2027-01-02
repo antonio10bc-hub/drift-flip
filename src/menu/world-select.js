@@ -141,6 +141,7 @@ export async function createWorldSelect({
   selEl.addEventListener('click', e => { const o = e.target.closest('[data-o]'); if (o) { e.stopPropagation(); o.blur(); optHl(+o.dataset.o); return; } const b = e.target.closest('[data-s]'); if (!b) return; e.stopPropagation(); const a = b.dataset.s;
     const n = SELI.length; if (SEL.opt && (a === 'prev' || a === 'next')) { const m = optBox.children.length; optHl((optSel + (a === 'prev' ? m - 1 : 1)) % m); } else if (a === 'prev') SEL.select((SEL.index + n - 1) % n); else if (a === 'next') SEL.select((SEL.index + 1) % n); else if (a === 'go') { b.blur(); if (SEL.opt) optGo(optSel); else SEL.enter(); } else if (a === 'back') SEL_BACK(); });
   function openSel(back = false) {
+    if (LIVE.PHOTO?.ph) LIVE.PHOTO.togglePhoto(false); if (LIVE.PHOTO?.fly) LIVE.PHOTO.toggleFly(false); if (LIVE.REPLAY?.state) LIVE.REPLAY.toggleReplay();   // nada de esto viaja contigo a otro sitio
     LIVE.RIV?.cancel(); LIVE.RETO?.cancel();
     LIVE.running = false; mapEl.hidden = true; for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false;
     selEl.hidden = false; requestAnimationFrame(fitSel); selEl.classList.toggle('back', back); selFl.classList.remove('go'); document.body.classList.add('sel'); start.hidden = true;
@@ -200,7 +201,7 @@ export async function createWorldSelect({
   const selPick = (id, cls = null) => {
     if (LIVE.FIRST && INI_MOD) { LIVE.FIRST = false; INI_MOD.then(m => LATE.startFirst(m)).catch(e => { console.error('primera partida', e); selPick('ciudad'); }); return; }
     const same = id === LIVE.MAP_ID && !LIVE.selFirst, circ = CIRCUIT_BY_ID[id]; closeSel();
-    if (circ) { if (!same || !RACE.on || RACE.cls !== cls) enterRace(id, cls); LIVE.MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {} }   // circuito: carrera desde la parrilla
+    if (circ) { enterRace(id, cls); LIVE.MAP_ID = id; try { localStorage.setItem('driftflip.mundo', id); } catch (e) {} }   // circuito: carrera desde la parrilla, también si es el mismo (seguir la que llevas es VOLVER)
     else if (!same || LIVE.selFirst || RACE.on) enterCity();
     if (!circ) MMA.photo();   // la foto del minimapa, bajo el destello del viaje: si no, paraba el juego 0,1 s al dar la primera acelerada
     selFl.classList.remove('go'); void selFl.offsetWidth; selFl.classList.add('go');

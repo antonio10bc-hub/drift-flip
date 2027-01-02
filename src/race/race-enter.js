@@ -58,7 +58,8 @@ export function createRaceEnter({
     }).catch(e => console.error('decorado ' + def.id, e));
   }
   function enterRace(id, cls = null) {
-    LIVE.MEGA?.restoreAll(); railRestoreAll(); LIVE.RIV?.cancel(); LIVE.RETO?.cancel(); LATE.RESULT.hide();
+    LIVE.MEGA?.restoreAll(); railRestoreAll(); LIVE.RIV?.cancel(); LIVE.RETO?.cancel(); LATE.RESULT.hide(); if (LATE.AUTO.on) LATE.AUTO.stop();
+    if (RACE.on && RACE.id === id && !RACE.done) raceLeft('reinicia');
     if (RACE.on && RACE.id !== id) exitRace(true);
     buildRaceOnce(id);
     if (cls && CAR.cfg.clase !== cls) { rememberCar(); CAR.load(CLSCAR[cls] || { clase: cls, ...CLASES[cls].base }); carChanged(); }   // copa: con tu coche de esa clase
@@ -74,7 +75,7 @@ export function createRaceEnter({
     raceStart(); zoneMsg(RACE.def.name + (cls ? ' · COPA ' + CLASES[cls].label : ''));
   }
   function exitRace(keep = false) {
-    if (!RACE.on) return; if (!RACE.done) raceLeft('sale');
+    if (!RACE.on) return; if (!RACE.done) raceLeft('sale'); if (LATE.AUTO.on) LATE.AUTO.stop();   // el piloto automático no sigue conduciendo en la ciudad
     RACE.set = swapSets(RACE.city); RACE.on = false; RACE.done = null; RACE.slow = 0; if (LATE.KP.m) LATE.KP.m.visible = false;
     cityWorld.visible = true; if (WATER) WATER.visible = true; ground.visible = true; raceGroup.visible = false; LATE.RHUD.hide();
     setLook(RND.getBase()); clearSkids(); clearParts(); REC.clear(); FXL.clear(); AU.reset();
@@ -86,7 +87,7 @@ export function createRaceEnter({
   function raceStart(again) {   // a la parrilla: semáforo, rivales en su sitio, vueltas a cero
     S.combo = null; elCombo.hidden = true;
     placeAt(RACE.R.spawn); RACE.riv.grid();
-    Object.assign(RACE, { cd: again ? CD_AGAIN : CD, go: null, lap: null, lapN: 0, cps: 0, idx: -1, last: null, done: null, slow: 0, resc: null, best: null, padCd: 0, outT: 0, cutI: null, cutT: 0, draft: 0, launch: 0, thrPrev: false, secMask: 0, curSec: [], secs: newSectors() });
+    Object.assign(RACE, { cd: again ? CD_AGAIN : CD, go: null, lap: null, lapN: 0, cps: 0, idx: -1, last: null, done: null, again: false, slow: 0, resc: null, best: null, padCd: 0, outT: 0, cutI: null, cutT: 0, draft: 0, launch: 0, thrPrev: false, secMask: 0, curSec: [], secs: newSectors() });
     for (const h of RACE.R.hoops) { h.cd = 0; h.hitT = 0; }
     for (const r of RACE.riv.list) r.fin = null;
     RACE.t0 = RACE.t; METER.track('race_started', { ...raceId(), clase: CAR.cfg.clase });

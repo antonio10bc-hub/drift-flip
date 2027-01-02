@@ -26,7 +26,7 @@ export function createMainMenu({ LCARS, mapEl, setEl, CAR, snapCar, spinCar, gar
         rows: [['MEJOR COMBO', fmt(BEST.combo)], ['DISTANCIA', fmt(STATS.get('m') / 1000) + ' KM'], ['VELOCIDAD MÁXIMA', STATS.get('kmh') + ' KM/H'], ['DAÑOS CAUSADOS', fmt(STATS.get('eur')) + ' €'], ['RIVALES VENCIDOS', LIVE.RIV.count() + '/' + LIVE.RIV.total], ['MEJOR RACHA', String(I.max)]] }); },
     el: mapEl, sfx: n => AU.sfx('ui', n), tick: (k, p) => AU.sfx('tick', k, p), bell: () => AU.sfx('sitio', 4), fall: n => AU.sfx(...[['holoOn'], ['crash', .8], ['letraFull']][n]), fmt, fmtT, t, inRace: () => RACE.on, stats: STATS, best: BEST, classes: CLASES, medals: MEDAL, medalC: MEDAL_C,
     race: { info: raceInfo, again: () => { RACE.again = true; }, city: () => { AU.sfx('ui', 'go'); LATE.selPick('ciudad'); } },
-    canOpen: () => LIVE.running && !LATE.SEL.on && !LIVE.PHOTO?.ph && garageEl.hidden && !GR.on && setEl.hidden && !isRP() && !LIVE.CREATOR?.paused,
+    canOpen: () => LIVE.running && !LATE.SEL.on && !LIVE.PHOTO?.ph && !LIVE.PHOTO?.fly && garageEl.hidden && !GR.on && setEl.hidden && !isRP() && !LIVE.CREATOR?.paused,
     onOpen: on => { LATE.GLOBO.open(on, RACE.on, MENU.teach); STATS.score(LIVE.score, mine()); for (const k in pressed) pressed[k] = false; for (const k in K) K[k] = false; },
     nav: { cell: CELL, keys: ZKEY, zones: () => LIVE.ZONES, pieces: () => LIVE.PIECES, color: z => ZCOL[z], name: z => ZNAME[z], rec: z => ZREC[z], at: (x, z) => pieceAt(x, z)?.zone || areaOf(x, z), go: goZone, own: ownOf, seen: z => LATE.BARRIOS.has(z), count: () => LATE.BARRIOS.count, pic: z => LATE.BARRIOS.pic(z), front: z => LATE.BARRIOS.front(z), cars: LCARS, fresh: () => LATE.BARRIOS.fresh() },
     chaos: () => LIVE.DRONE?.own ? LIVE.DRONE.RUN.best : null,

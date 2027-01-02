@@ -1,6 +1,6 @@
 // Drift Flip · el taller (G): pestañas, piezas, muestras de color y MIS COCHES.
 import { icon } from '../hud/icons.js';
-import { LIVE } from '../game/state.js';
+import { LIVE, pressed } from '../game/state.js';
 import { MOB } from '../input/mobile.js';
 import { VEH } from './car-oddballs.js';
 import { PAL } from './paint.js';
@@ -188,6 +188,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const toggle = on => {   // MIS COCHES siempre abierto a la derecha; los dos paneles entran y salen deslizando por los lados
     clearTimeout(outT); el.classList.remove('out'); sub.classList.remove('out');
     if (on) { if (LIVE.DRONE?.on) setRow(nav().indexOf('dron')); else if (row >= rowKeys().length) setRow(0, true); el.hidden = false; sub.hidden = MOB; document.body.classList.add('garage'); render(); renderSub(); return; }
+    for (const k in pressed) pressed[k] = false;   // lo pulsado aquí dentro (la P, un truco) no salta al volver a conducir
     unpv(); ren = men = -1; codeOn = false; document.body.classList.remove('garage');
     if (el.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.hidden = sub.hidden = true; return; }
     el.classList.add('out'); sub.classList.add('out');   // animación de salida; luego se ocultan de verdad
@@ -213,6 +214,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   el.addEventListener('click', onClick);
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || LIVE.PHOTO?.ph) return;   // en la foto, la G es el ESTUDIO
+    if (e.code === 'KeyG' && (document.body.classList.contains('sel') || !document.getElementById('set').hidden || LIVE.PHOTO?.fly || LIVE.REPLAY?.state)) return;   // en el globo, los ajustes, volando la cámara o en la repetición no se abre por debajo
     if (e.code === 'KeyG') { toggle(el.hidden || el.classList.contains('out')); return; }
     if (el.hidden) return;
     unpv();   // con el ratón encima de una muestra, el teclado cambiaba el coche de vista previa y al salir se perdía el cambio

@@ -422,6 +422,7 @@ El menú del globo es la CIUDAD y nueve circuitos por el mundo ([src/race/circui
 18. **Las secciones se pasan como páginas:** la nueva entra desde el lado hacia el que te mueves. La cabecera enseña las teclas que valen (W S y ESC) solo con teclado.
 19. **La primera vez que se abre una sección que lo necesita, una línea dice para qué sirve** ([src/menu/menu-help.js](src/menu/menu-help.js)): va entre la cabecera y el contenido, sin tapar nada, y no vuelve a salir. MAPA, RETO, ÁLBUM y PILOTO ya se explican solos.
 20. **Todo lo que se puede pulsar responde:** se levanta al pasar por encima y se hunde al pulsar (la regla está junta al final de `src/styles.css`; un panel nuevo se apunta ahí).
+21. **Cambiar de sitio lo cierra todo:** foto, cámara libre, repetición, taller y piloto automático no viajan contigo, y ninguna tecla abre un menú por debajo de otro. JUGAR en el globo empieza siempre de cero, también en el circuito en el que ya estás; para seguir, VOLVER. Se comprueba con [src/test/flujos.js](src/test/flujos.js).
 
 ### 17.8 El álbum y la caza de fotos ([src/photo/album.js](src/photo/album.js), [src/photo/caza.js](src/photo/caza.js))
 
