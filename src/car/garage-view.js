@@ -40,7 +40,7 @@ export function createGarageView({
     return size = _b.isEmpty() ? 2.5 : Math.hypot(_b.max.x - _b.min.x, _b.max.z - _b.min.z) / 2;
   }
   function fit() {   // volando, los rotores también tienen que caber
-    return fitCar() * (LIVE.DRONE?.on && garageEl.extra !== 'dron' ? 1.4 : 1);
+    return fitCar() * ((LIVE.DRONE?.on || garageEl.worn) && garageEl.extra !== 'dron' ? 1.4 : 1);
   }
   function fitCar() {
     const a = garageEl.offsetLeft + garageEl.offsetWidth, b = cars && cars.offsetWidth ? cars.offsetLeft : innerWidth, m = innerWidth / 2, half = Math.min(m - a, b - m); if (half < 60) return garageEl.extra ? 1.5 : 1;   // en el móvil los paneles no van a los lados: EXTRAS sale por abajo
@@ -48,7 +48,7 @@ export function createGarageView({
   }
   const holoOn = () => CAR.cfg.holo !== 'ninguna' && !!LIVE.RIV?.ceroDone;   // la proyección, cuando ya es tuya
   function garageStep(dt) {
-    const open = !garageEl.hidden; LIVE.DRONE?.preview(dt, open && (LIVE.DRONE.on || garageEl.extra === 'dron' && !GR.air));
+    const open = !garageEl.hidden; LIVE.DRONE?.preview(dt, open && (LIVE.DRONE.on || garageEl.worn && !GR.air));
     if (!GR.on) {   // entrar: parar el coche en el suelo y olvidar estados de movimiento
       AU.sfx('garageIn'); GR.on = true; GR.was = { ...CAR.cfg }; GR.hu = CAR.cfg.huella; GR.pitch = .12; GR.trick = null; GR.spin = 0; GR.tgt = null; seen = first(!!LIVE.DRONE?.on);
       S.grind = null; S.trick = null; S.vflip = null; S.drifting = false; S.combo = null; S.manual = null; S.wall = null; S.lip = null; S.airYaw = 0; S.wallRoll = 0; elBal.hidden = true; S.vx = S.vz = S.vy = S.w = 0; S.chute = S.apex = null; S.chK = S.chV = 0; chuteVis(0);
@@ -69,10 +69,12 @@ export function createGarageView({
     pressed.KeyQ = pressed.KeyE = pressed.Space = pressed.KeyP = pressed.KeyO = false;
     GR.spin = hb ? GR.spin * Math.exp(-6 * dt) : clamp(GR.spin + ((thr ? 40 : 0) - (brk ? 30 : 0)) * dt - GR.spin * .6 * dt, -12, 60);   // velocidad virtual de las ruedas
     if (open || !GR.air) GR.lift += ((open ? 3.2 : 0) - GR.lift) * Math.min(1, dt * 4);
-    if (!open) {   // salir: caída en picado desde donde flota y aterrizaje con golpe (lo resuelve la física normal)
-      const h = groundH(S.x, S.z, S.y + .6); S.y = GR.air ? S.y + GR.lift : h + GR.lift; S.grounded = false; S.vy = GR.air ? 0 : -30; S.airT = 0; S.slam = !GR.air; if (GR.air) { S.apex = S.y; S.camRef = S.y; }   // en el aire: sigue volando o, si ya no lleva el dron, cae con la física de siempre
+    if (!open) { let wear = false;   // salir: caída en picado desde donde flota y aterrizaje con golpe (lo resuelve la física normal)
+      const h = groundH(S.x, S.z, S.y + .6); S.y = GR.air ? S.y + GR.lift : h + GR.lift; S.grounded = false; S.vy = GR.air ? 0 : -30; S.airT = 0; S.slam = !GR.air; if (GR.air) { S.apex = S.y; S.camRef = S.y; } else wear = garageEl.worn;   // en el aire: sigue volando o, si ya no lleva el dron, cae con la física de siempre
       { const a = GR.was || {}, b = CAR.cfg, piezas = Object.keys(b).filter(k => a[k] !== b[k]); if (piezas.length) METER.track('car_changed', { clase: b.clase, piezas, cambia_clase: a.clase !== b.clase }); }   // solo qué partes, no los textos de serigrafía
-      GR.on = false; GR.op = null; INTRO.close(); PORTAL.set(false); GR.lift = 0; GR.trick = null; GR.show = null; GR.demo = null; TRL.clear(); LIVE.demoT = 0; camPos.copy(camera.position); return false;
+      GR.on = false; GR.op = null; INTRO.close(); PORTAL.set(false); GR.lift = 0; GR.trick = null; GR.show = null; GR.demo = null; TRL.clear(); LIVE.demoT = 0; camPos.copy(camera.position);
+      if (wear && LIVE.DRONE.wear()) { S.vy = 0; S.slam = false; }   // con el dron elegido aquí: sales volando desde donde flotaba el coche
+      return false;
     }
     let tR = 0, tP = 0, tY = 0;
     if (GR.trick) { const T = GR.trick.T; GR.trick.t += dt; const p = clamp(GR.trick.t / T.dur, 0, 1), e = (1 - (1 - p) ** 2.4) * TAU; tR = (T.roll || 0) * e; tP = (T.pitch || 0) * e; tY = (T.yaw || 0) * e; if (p >= 1) GR.trick = null; }

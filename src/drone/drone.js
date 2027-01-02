@@ -116,23 +116,25 @@ export function createDrone({ scene, camera, CAR, tilt, body, grad, HULL, GB, gr
     if (e.code === 'DronTurbo') dash = true; else if (e.code === 'KeyW' || e.code === 'ArrowUp') { const t = performance.now(); if (t - tapW < 320) { dash = true; tapW = -1e4; } else tapW = t; }
   });
   addEventListener('keydown', e => {
-    if (e.code === 'KeyX' && !e.repeat && on && !garageEl.hidden && e.target.tagName !== 'INPUT') { drop(); return; }
+    if (e.code === 'KeyX' && !e.repeat && !garageEl.hidden && e.target.tagName !== 'INPUT') { garageEl.offDron(); return; }
     if (e.code !== 'KeyX' || e.repeat || !own() || e.target.tagName === 'INPUT' || !LIVE.running || LIVE.PHOTO?.ph || LIVE.PHOTO?.fly || isRP() || LIVE.CREATOR?.on || LATE.SEL.on || ['map', 'set', 'garage'].some(i => !document.getElementById(i).hidden) || LIVE.DFILM?.on) return;
     toggle();
   });
   document.getElementById('c').addEventListener('pointerdown', e => { if (on && e.pointerType === 'mouse' && e.button === 0) mouse = true; }); for (const n of ['pointerup', 'blur']) addEventListener(n, () => { mouse = false; });
   // en el taller, con los drones delante: el elegido se monta en el coche y da vueltas. Otro coche u otro dron lo vuelven a montar
-  let pk = 0, pid = '', pt = 0;
+  let pk = 0, pid = '', pt = 0, was = 0;   // was: lo montado que estaba al cerrar el taller
   function drop() { toggle(false); garageEl.close(); }   // soltarlo desde el taller abierto en el aire: se cierra y el coche cae
   function preview(dt, show) {
-    if (!show) { if (pk) { if (on) { k = pk; shell.make(); } pk = 0; pid = ''; shell.pose(on ? k : 0, LIVE.simT); } return; }
+    if (!show) { was = on ? 0 : pk; if (pk) { if (on) { k = pk; shell.make(); } pk = 0; pid = ''; shell.pose(on ? k : 0, LIVE.simT); } return; }
     const id = dronNow() + skinNow() + Object.values(CAR.cfg).join();
     if (on && !pk) { pk = Math.max(k, .01); pid = id; rollT = 1; next = ac = sway = lag = arc = tT = rT = tic = 0; GUIDE.clean(); FOES.hide(); MIS.show(false); ROOF.show(false); }   // abierto volando: sigue puesto, no se vuelve a montar
     const p0 = pk; if (id !== pid) { if (!pid.startsWith(dronNow())) { pk = 0; AU.sfx('dronOn'); } pid = id; shell.make(); }
     pk = Math.min(1, pk + dt / ON); shell.pose(pk, pt += dt); if (pk < 1 || p0 < 1) shell.clacs.forEach((c, i) => { if (p0 < c && pk >= c) AU.sfx('dronClac', i); });
   }
+  // el taller se ha cerrado en el suelo con un dron puesto: se sale con él, ya montado (o acabando de montarse)
+  function wear() { const k0 = was; was = 0; if (!k0) return false; toggle(true); if (!on) return false; k = k0; shell.pose(k, LIVE.simT); return true; }
   return {
-    preview, toggle, drop, fly, step, TOP, shell, MIS, FOES, RUN, get hp() { return hp; },
+    preview, toggle, drop, wear, unwear: () => AU.sfx('dronOff'), fly, step, TOP, shell, MIS, FOES, RUN, get hp() { return hp; },
     get on() { return on; }, get k() { return k; }, get own() { return own(); },
     get war() { return on ? { lv: FOES.level, boss: FOES.boss ? FOES.rage ? 2 : 1 : 0 } : CALM; },   // para la música
     shot() {   // tu coche con su dron puesto, para la imagen del récord (src/share/chaos-card.js)

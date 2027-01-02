@@ -35,8 +35,9 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const idle = k => k === 'patronC' ? C.cfg.patron === 'ninguno' : (k === 'neonC' || k === 'neonModo') && !lit(C.cfg);
   const rowKeys = () => { const cl = C.cfg.clase; return TABS[tab][1].filter(k => !idle(k) && !(MODULES[k].text ? cl === 'rarezas' : (CLASES[cl].p[k]?.length ?? 2) < 2)); };
   const XT = ['holo', 'dron'], nav = () => holoOpen() ? [...rowKeys(), ...XT] : rowKeys();   // debajo de las filas de cualquier pestaña, EXTRAS: los dos regalos de CERO
+  let worn = 0;   // dron en el taller, sin ir volando: 0 no lo llevas · 1 se ve puesto por estar en DRONES · 2 lo has elegido, y sigue puesto en las demás pestañas. Al cerrar te vas con el que se vea
   let open = '', xt = 'holo';   // el apartado de EXTRAS abierto, si lo está · el último que se miró
-  const setRow = (i, isTab) => { row = i; ask = ''; const k = nav()[i]; open = XT.includes(k) ? k : ''; if (k && hooks.look) hooks.look(k, isTab); };   // la cámara enfoca la zona de la pieza
+  const setRow = (i, isTab) => { row = i; ask = ''; const k = nav()[i]; open = XT.includes(k) ? k : ''; if (worn < 2) worn = +(open === 'dron'); if (k && hooks.look) hooks.look(k, isTab); };   // la cámara enfoca la zona de la pieza
   const setTab = i => { tab = i; sfx('click'); setRow(0, true); };
   const saved = () => presets.some(p => same(p.cfg, C.cfg));
   // vista previa al pasar el ratón por ◀ ▶ o por una muestra de color: se monta sin guardar y vuelve al salir
@@ -57,10 +58,11 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   const css = c => hex((SIGN[c] || HOLO[c] || { c: 0xffffff }).c);
   const extraBox = () => `<button class="xb" data-xt="${xt}">${icon('dron')}<strong>EXTRAS</strong><small>HOLOGRAMAS · DRONES</small>${icon('arrow-right')}</button>`;
   const extraTabs = k => `<div class="xt"><button data-xt="" aria-label="VOLVER">${icon('arrow-left')}</button>${[['holo', 'HOLOGRAMAS'], ['dron', 'DRONES']].map(([x, t]) => `<button data-xt="${x}" class="${x === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-  const dronGrid = () => `<div class="hg dg">${LIVE.DRONE?.on ? '<button data-dr="no" class="w">SOLTAR EL DRON</button>' : ''}${DRON_IDS.map(d => `<button data-dr="${d}" class="${d === dronNow() ? 'on' : ''}" style="--h:${hex(DRON[d].c)}"><i></i><span>${DRON[d].name}</span></button>`).join('')}<button data-dr="piel" class="w${skinNow() === null ? ' no' : skinNow() ? ' on' : ''}" style="--h:#ff1f3d">${skinNow() === null && ask === LOCKD ? LOCKD : 'COLORES DE CERO'}</button></div><div class="db" style="--h:${hex(DRON[dronNow()].c)}">${dronBars().map(([n, v]) => `<span>${n}</span><u>${[1, 2, 3, 4, 5].map(i => `<s class="${i <= v ? 'on' : ''}"></s>`).join('')}</u>`).join('')}</div>`;
+  const dronGrid = () => `<div class="hg dg">${LIVE.DRONE?.on || worn ? '<button data-dr="no" class="w">SOLTAR EL DRON</button>' : ''}${DRON_IDS.map(d => `<button data-dr="${d}" class="${d === dronNow() ? 'on' : ''}" style="--h:${hex(DRON[d].c)}"><i></i><span>${DRON[d].name}</span></button>`).join('')}<button data-dr="piel" class="w${skinNow() === null ? ' no' : skinNow() ? ' on' : ''}" style="--h:#ff1f3d">${skinNow() === null && ask === LOCKD ? LOCKD : 'COLORES DE CERO'}</button></div><div class="db" style="--h:${hex(DRON[dronNow()].c)}">${dronBars().map(([n, v]) => `<span>${n}</span><u>${[1, 2, 3, 4, 5].map(i => `<s class="${i <= v ? 'on' : ''}"></s>`).join('')}</u>`).join('')}</div>`;
   const extraGrid = k => k === 'dron' ? dronGrid() : holoGrid();
   const LOCKD = 'TUMBA AL DRON GIGANTE';
-  const putDron = d => { sfx(setDron(d) ? 'part' : 'click'); };
+  const putDron = d => { sfx(setDron(d) || !worn ? 'part' : 'click'); worn = 2; };
+  const offDron = () => { if (LIVE.DRONE.on) LIVE.DRONE.drop(); else if (worn) { worn = 0; LIVE.DRONE.unwear(); render(); } };   // abierto volando: el coche cae desde donde esté; en el suelo, te quedas en el taller sin él
   const holoGrid = () => { const pr = progress(), chip = (h, boss) => { const l = lockOf('holo', h, pr);
       return `<button data-k="holo" data-v="${h}" class="${C.cfg.holo === h ? 'on' : ''}${l ? ' no' : ''}" style="--h:${css(h)}"${l ? ` title="${l}"` : ''}>${boss ? icon('rival-' + h) : '<i></i>'}<span>${HOLO_N[h]}</span></button>`; };
     const w = Object.keys(BOSS).filter(h => !lockOf('holo', h, pr)).length;
@@ -187,7 +189,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
   let outT = 0;
   const toggle = on => {   // MIS COCHES siempre abierto a la derecha; los dos paneles entran y salen deslizando por los lados
     clearTimeout(outT); el.classList.remove('out'); sub.classList.remove('out');
-    if (on) { if (LIVE.DRONE?.on) setRow(nav().indexOf('dron')); else if (row >= rowKeys().length) setRow(0, true); el.hidden = false; sub.hidden = MOB; document.body.classList.add('garage'); render(); renderSub(); return; }
+    if (on) { worn = 0; if (LIVE.DRONE?.on) setRow(nav().indexOf('dron')); else if (row >= rowKeys().length) setRow(0, true); el.hidden = false; sub.hidden = MOB; document.body.classList.add('garage'); render(); renderSub(); return; }
     for (const k in pressed) pressed[k] = false;   // lo pulsado aquí dentro (la P, un truco) no salta al volver a conducir
     unpv(); ren = men = -1; codeOn = false; document.body.classList.remove('garage');
     if (el.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.hidden = sub.hidden = true; return; }
@@ -201,7 +203,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     if (d.x) { toggle(false); return; }
     if (d.tab) setTab(+d.tab);
     else if (d.xt !== undefined) { if (d.xt) setRow(nav().indexOf(d.xt)); else setRow(0, true); sfx('click'); }
-    else if (d.dr === 'no') { LIVE.DRONE.drop(); return; }   // abierto volando: el coche cae desde donde esté
+    else if (d.dr === 'no') { offDron(); return; }
     else if (d.dr === 'piel') { if (skinNow() === null) { ask = LOCKD; sfx('click'); } else { setSkin(!skinNow()); sfx('part'); } }   // los colores de CERO, para el dron que lleves
     else if (d.dr) putDron(d.dr);
     else if (d.help) { helpOn = !helpOn; try { localStorage.setItem('driftflip.ayudaTaller', helpOn ? '1' : '0'); } catch {} sfx('click'); }
@@ -238,6 +240,7 @@ export function makeGarage(C, snap, hooks = {}) {   // snap(cfg) -> dataURL con 
     render(); if (!sub.hidden) renderSub();
   });
   Object.defineProperty(el, 'extra', { get: () => open });   // el apartado de EXTRAS que se está viendo (src/car/garage-view.js monta el dron)
+  Object.defineProperty(el, 'worn', { get: () => !!worn }); el.offDron = offDron;
   el.close = () => toggle(false);
   el.cars = {   // para la sección GARAJE del menú (src/menu/menu.js)
     list: () => presets, factory: FACTORY, worn: c => same(c, C.cfg), open: () => toggle(true),
