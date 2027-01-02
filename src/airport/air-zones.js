@@ -1,7 +1,7 @@
 // Drift Flip · LOS EDIFICIOS DEL AEROPUERTO (DISENO.md §12.1): cada zona con su arquitectura, sus colores y su gente. Se construye al final, en coordenadas de la
 // pieza (entrada en z = -32), sobre los huecos que dejan los recorridos: `casa` no levanta nada encima de una rampa, una barra u otra caja.
 //   Terminal: blanco y cristal, tiendas y salas. Llegadas: amarillo taxi, hotel y aparcamiento. Hangares: óxido y verde. Carga: naranja y azul. Plataforma: una aerolínea por puerta.
-import { AIR_DZ } from '../city/city-grid.js';
+import { AIR_DZ, TERM_H } from '../city/city-grid.js';
 import { makeArch } from './air-arch.js';
 import { PEOPLE } from './air-barrio.js';
 import { avion as modeloAvion, enLote } from '../city/modelos.js';
@@ -9,7 +9,7 @@ import { avion as modeloAvion, enLote } from '../city/modelos.js';
 const HP = Math.PI / 2, WHITE = 0xf4f0e8, INK = 0x1a1c28, STEEL = 0x5a6070, YEL = 0xf2c230, RED = 0xd83a4a, GREEN = 0x4a9a6a, RUST = 0xb0603a, ORANGE = 0xe8803a, BLUE = 0x3a6ab8, AQUA = 0x3ae0e0, PINK = 0xff5aa0, GOLD = 0xffd060;
 // las aerolíneas: nombre, color de la cola, color del detalle
 const LINES = [['NIMBO', 0x3a8ae8, WHITE], ['FENIX', 0xe8503a, GOLD], ['KOALA', 0x3aa06a, WHITE], ['LUNA AIR', 0x7a4ac8, 0xffd8f0], ['SOLAR', 0xf0a030, INK], ['MAREA', 0x20a0a8, WHITE]];
-const ZC = 640 + AIR_DZ, ROOF = { x: 126, z0: ZC - 114, z1: ZC + 112, y: 14.8 };
+const ZC = 640 + AIR_DZ, ROOF = { x: 126, z0: ZC - 114, z1: ZC + 112, y: TERM_H - .6 };
 
 export function buildZones(K, lit, dz) {
   const { seedAt, setT, W, solid, hit, deco, palm, suitcases, stanchions, cone, drums, pallets, cart, brk, BR, list, cones, boxes, surfs, rails, pieces } = K;
@@ -67,7 +67,7 @@ export function buildZones(K, lit, dz) {
   for (const s of [-1, 1]) for (const [w, d, x, z] of [[4, 226, s * 40, ZC - 1], [4, 226, s * 120, ZC - 1], [252, 4, 0, ZC + s * 40]]) deco(w, .08, d, 0x8ec8dc, x, ROOF.y - .05, z, 0, false, true);
   // muro cortina: cristal colgado del borde de la cubierta. Por debajo de 9 m sigue abierto por los cuatro lados
   for (const s of ['n', 's', 'e', 'o']) {
-    const p = face(0, (ROOF.z0 + ROOF.z1) / 2, 252, 226, s), H = 5.4, y = ROOF.y - H / 2, corta = s === 's' ? 111 : 999;   // al sur entran las rampas de salidas
+    const p = face(0, (ROOF.z0 + ROOF.z1) / 2, 252, 226, s), H = ROOF.y - 9.4, y = ROOF.y - H / 2, corta = s === 's' ? 111 : 999;   // al sur entran las rampas de salidas
     const L = corta < 900 ? 222 : p.len; p(L, H, .3, 0x8ecce4, 0, y, -.1, false, true); p(L, .5, .7, WHITE, 0, y - H / 2, .1, false, true); p(L, .18, .4, 0x3a8ae8, 0, y + .4, .06);
     for (let u = -L / 2 + 4; u < L / 2; u += 8) { p(.4, H, .5, WHITE, u, y, .1); p(7, 1.5, .1, (u / 8 | 0) % 3 ? 0x6ab0d0 : 0xb8e4f4, u + 4 > L / 2 ? u - 4 : u + 4, y + 1.6, .07); if (u + 4 < L / 2) p.lit(7, 4.4, u + 4, y, pick([0xffe8b8, 0xffd890, 0xd8f0ff]), .12); }
     if (s === 's') { sign(p, 'TERMINAL', 0, y + .1, .82, WHITE, { board: 0x1c3a6a, o: .5 }); for (const e of [-1, 1]) sign(p, 'SALIDAS', e * 78, y, .5, YEL, { board: INK, o: .5 }); }

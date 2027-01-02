@@ -102,12 +102,17 @@ export function createCourseFx(D) {
   // lo que toca hacer en ese punto: rampas, barras y plataformas de la pieza por las que pasa el recorrido (y si no hay, las que tenga la pieza)
   function parts(p, T, s) {
     const way = []; for (let k = -34; k <= 30; k += 2) { if (!T.closed && (s + k < 0 || s + k > T.L)) continue; way.push(T.P[idx(T, wrap(T, s + k))]); }
+    const q = { x: p.cell[0] * C, z: p.cell[1] * C };
     const cell = (x, z) => Math.abs(x - p.cell[0] * C) < C * .5 && Math.abs(z - p.cell[1] * C) < C * .5;
     const S = D.surfs.filter(f => !f.dyn && !f.off && cell(f.x + f.s * f.end / 2, f.z + f.c * f.end / 2)), R = D.rails.slice(p.r0, p.r1).filter(r => r && !r.own && !r.off && r.segs?.length);
     const onS = f => way.some(q => { const dx = q[0] - f.x, dz = q[2] - f.z, u = dx * f.s + dz * f.c, v = dx * f.c - dz * f.s; return u > -2 && u < f.end + 1 && Math.abs(v) < f.w / 2 + 2; });
     const onR = r => { for (let k = 0; k <= r.len; k += 2) { const a = D.railAt(r, k); if (way.some(q => Math.hypot(q[0] - a.x, q[2] - a.z) < 5 && Math.abs(q[1] - a.h) < 6)) return true; } return false; };
     const B = D.boxes.filter(b => b.floor && !b.dyn && b.h > .3 && b.h < 14 && b.hw < 22 && b.hd < 22 && cell(b.x, b.z) && way.some(q => Math.abs(q[0] - b.x) < b.hw && Math.abs(q[2] - b.z) < b.hd && Math.abs(q[1] - b.h) < 1.500));
-    const s1 = S.filter(onS), r1 = R.filter(onR); return s1.length + r1.length + B.length ? { S: s1, R: r1, B, fit: true } : p.bare ? { S: [], R: [], B, fit: false } : { S, R, B, fit: false };
+    const s1 = S.filter(onS), r1 = R.filter(onR); if (s1.length + r1.length + B.length) return { S: s1, R: r1, B, fit: true }; if (p.bare) return { S: [], R: [], B, fit: false };
+    // nada suyo por donde se pasa: la barra de la calle que lleva hasta ella o, si no, lo que tenga a mano. Nunca lo de lejos ni lo que sube a otro sitio (la rampa de la autopista)
+    const inW = D.rails.filter(r => r && !r.own && !r.off && !r.dyn && r.segs?.length && r.len < 60 && r.minx < q.x + 40 && r.maxx > q.x - 40 && r.minz < q.z + 40 && r.maxz > q.z - 40).filter(onR);
+    const by = (x, y, z) => way.some(a => Math.hypot(a[0] - x, a[2] - z) < 14 && Math.abs(a[1] - y) < 8), top = f => (f.b || 0) + (f.k === 'q' ? f.Hc : f.H);
+    return inW.length ? { S: [], R: inW, B, fit: true } : { S: S.filter(f => by(f.x + f.s * f.end / 2, top(f), f.z + f.c * f.end / 2)), R: R.filter(r => { const a = D.railAt(r, r.len / 2); return by(a.x, a.h, a.z); }), B, fit: false };
   }
   function build2(p, q, T, s) {
     const L = parts(p, T, s), W = []; for (let k = -48; k <= 48; k += 1.5) if (T.closed || (s + k >= 0 && s + k <= T.L)) W.push({ k, ...pt(T, s + k) });
@@ -155,6 +160,7 @@ export function createCourseFx(D) {
     close(); away = 0; api.bad = false; cur = { ...o, g: -1, q: o.ss.map(s => pt(o.T, s)) }; const z = o.gates[0].zone; cells = new Set(D.pieces().filter(p => p.zone === z).map(p => p.cell.join()));
     const need = (x, y) => { if (!inside(x, y, OUT - .08)) cells.add(Math.round(x / C) + ',' + Math.round(y / C)); };   // si el recorrido o tú estáis fuera, esa casilla también es barrio
     need(o.x, o.z); for (let s = o.s0; s < o.ss.at(-1); s += 3) { const p = o.T.P[idx(o.T, wrap(o.T, s))]; need(p[0], p[2]); }
+    for (const g of o.gates) if (g.bare) for (const p of g.via) for (const e of [-18, 18]) { need(p[0] + e, p[2] ?? p[1]); need(p[0], (p[2] ?? p[1]) + e); }   // la calle de vuelta (src/airport/air-arenas.js) va por el borde: sitio para abrirse en la curva
     U.uCol.value.set(o.color); up = 0; build();
   }
   function close() { if (wall) { wall.geometry.dispose(); wall.removeFromParent(); wall = null; } cur = null; api.bad = false; wipe(); }

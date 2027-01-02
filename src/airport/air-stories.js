@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { PEOPLE } from './air-barrio.js';
 import { loop } from './air-convoys.js';
 import { makeMoverRail } from '../city/map-kit.js';
+import { TERM_H } from '../city/city-grid.js';
 import { TAU } from '../core/math.js';
 import { enLote, furgoneta } from '../city/modelos.js';
 
@@ -109,7 +110,7 @@ export function makeStories(H) {
   drawPoly(rg, [...VUELTA, VUELTA[0]], { r: basic({ color: 0x58e4ff }), i: basic({ color: INK, side: THREE.BackSide }), s: basic({ color: 0xffffff }), g: basic({ color: 0x9af4ff, transparent: true, opacity: .22, depthWrite: false }) }, .55); bake(rg, { geo: BOX }); rg.traverse(o => { if (o.isMesh) o.userData.noMini = false; });
 
   // ---- EL ZEPELÍN CORREO: morro de tiburón, franjas de barbería y saca de cartas colgando ----
-  const g = dyn(), HC = 62, top = 15.4, P = (w, h, d, c, x, y, z, hull, m) => part(g, w, h, d, c, x, y, z, hull, m); g.rotation.order = 'YXZ';
+  const g = dyn(), HC = 62, top = TERM_H, P = (w, h, d, c, x, y, z, hull, m) => part(g, w, h, d, c, x, y, z, hull, m); g.rotation.order = 'YXZ';
   for (let k = -18; k <= 18; k += 2) { const r = 5.6 * Math.sqrt(Math.max(.05, 1 - (k / 19.5) ** 2)), c = k > 12 ? WHITE : [TEAL, TEAL, CREAM, ORANGE, CREAM][((k + 18) / 2) % 5]; P(r * 2, r * 1.5, 2.15, c, 0, 0, k); P(r * 1.5, r * 2, 2.15, c, 0, 0, k); }
   for (const s of [-1, 1]) { P(.2, 1.5, 1.7, WHITE, s * 4.2, 1.7, 12.6, false); P(.24, .9, .9, INK, s * 4.25, 1.7, 13, false); for (let k = 0; k < 5; k++) P(.3, .9, .7, k % 2 ? WHITE : RED, s * (4.1 - k * .22), -1.7, 11 + k * .8, false); P(.5, 2.6, 5, ORANGE, s * 6, 0, 0, false); P(.4, .6, 13, 0xfff0b0, s * 5.7, 0, -1, false, glow(0xffe890)); }
   P(.5, 7, 5, ORANGE, 0, 4.6, -16.4); P(.5, 5, 4, ORANGE, 0, -4.2, -16.4); P(12, .5, 4.4, ORANGE, 0, 0, -16.4); P(3.4, 2.4, 13, WOOD, 0, -9.4, 0); P(3.5, .9, 11, 0xffe8a8, 0, -9, 0, false, glow(0xffe8a8)); for (let k = -5; k <= 5; k += 2) P(3.6, 1, .3, WOOD, 0, -9, k, false); P(4.2, .3, 14, YEL, 0, -10.7, 0, false);

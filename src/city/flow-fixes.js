@@ -34,6 +34,7 @@ export const AIR_RAMPS = [
 export const AIR_RAILS = [
   [78.4, 869, 56, 869, { cut: 4 }],
   [107, 565, 133, 565, { cut: 4 }],
+  [55, 724.4, 67.5, 724.4, { pts: [[55, 724.4, .12], [61, 724.4, 3], [65, 725.2, 5], [68, 727.2, 6], [70, 730, 6.1]] }],   // con la cubierta más alta el salto llegaba a la pared del fondo: suelta hacia la rampa de bajada
   [-220, 544.4, -254, 544.4, { cut: 20 }],   // suelta sobre el andén, no contra su canto
 ];
 

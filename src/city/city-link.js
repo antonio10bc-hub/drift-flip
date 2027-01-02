@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { buildBarrio } from '../airport/air-barrio.js';
 import { LIT } from '../airport/air-around.js';
-import { CELL, AIR_DZ, DECK, deckY, LINK_Z0, LINK_Z1 } from './city-grid.js';
+import { CELL, AIR_DZ, DECK, deckY, LINK_Z0, LINK_Z1, TERM_H } from './city-grid.js';
 import { enGrupo, rueda, vagon } from './modelos.js';
 
 const HP = Math.PI / 2, YEL = 0xf2c230, WHITE = 0xf4f4f0, INK = 0x0f0f1b;
@@ -15,7 +15,7 @@ const ASPH = 0x34363e, CONC = 0x9a9ea8, BEAM = 0x6a7080, PIER = 0x7e8796, BAR = 
 const JN = 4, CZ = JN * CELL;                       // fila de celdas del barrio
 export const LINK_CIRCUIT = { cells: [3, 2, 1, 0, -1, -2, -3].map(i => [i, JN]), next: [-3, JN + 1] };
 const TRAIN = { x: 52, y: 27, z0: 212, z1: 500 + AIR_DZ };   // vía: eje, altura y tramo llano
-const BR = { x: 40, w: 11, z1: 526 + AIR_DZ, y1: 15.4 };     // ramales a la cubierta de la terminal
+const BR = { x: 40, w: 11, z1: 526 + AIR_DZ, y1: TERM_H };     // ramales a la cubierta de la terminal
 
 export function buildLink(K) {
   const { B, seedAt, setT, solid, deco, paint, ramp, qp, rail, platform, suitcases, cart, palm, drums, cone, arrow, car, taxi, bus, pon, stanchions, boxes, surfs, rails, pieces } = K;
@@ -85,7 +85,7 @@ export function buildLink(K) {
     // ramal a la cubierta de la terminal, por encima de llegadas
     const L = BR.z1 - zN;
     // (pendiente tan suave que los escalones de ramp() quedarían casi en el mismo plano: aquí van tramos de 9 m)
-    surfs.push({ k: 'k', x: sx * BR.x, z: BR.z1, yaw: Math.PI, w: BR.w, L, H: D.y - BR.y1, b: BR.y1, end: L, s: 0, c: -1, hang: true });
+    surfs.push({ k: 'k', x: sx * BR.x, z: zN, yaw: 0, w: BR.w, L, H: BR.y1 - D.y, b: D.y, end: L, s: 0, c: 1, hang: true });   // de la autopista a la cubierta, que queda algo más alta
     const yB = z => BR.y1 + (D.y - BR.y1) * (BR.z1 - z) / L;
     { const n = 26, l = L / n; for (let k = 0; k < n; k++) { const z = zN + (k + .5) * l; deco(BR.w, .9, l, 0x3c3f49, sx * BR.x, yB(z) - .47, z, 0, false); if (k % 2) deco(.25, .03, 4, WHITE, sx * BR.x, yB(z), z, 0, false); for (const e of [-1, 1]) deco(.5, .4, l, BAR, sx * BR.x + e * (BR.w / 2 - .4), yB(z) + .12, z, 0, false); } }
     for (const e of [-1, 1]) for (const [a, b] of [[zN + 5, 380], [390, 460], [470, 540], [550, 612], [622, 678]]) {
@@ -107,7 +107,7 @@ export function buildLink(K) {
 
   // ===================== TREN COLGANTE (la vía) =====================
   const T = TRAIN; seedAt('a:n-tren');
-  { const r = rail([[T.x, 140, .6], [T.x, T.z0, T.y], [T.x, T.z1, T.y], [T.x, 534 + AIR_DZ, 16.1]], true); Object.assign(r, { lift: 24, metal: true, straight: true, label: '¡TREN DEL AEROPUERTO!', comboName: 'TREN', comboPts: 300 }); }
+  { const r = rail([[T.x, 140, .6], [T.x, T.z0, T.y], [T.x, T.z1, T.y], [T.x, 534 + AIR_DZ, TERM_H + .7]], true); Object.assign(r, { lift: 24, metal: true, straight: true, label: '¡TREN DEL AEROPUERTO!', comboName: 'TREN', comboPts: 300 }); }
   deco(1.1, 1, T.z1 - T.z0, 0xd8dce4, T.x, T.y - .75, (T.z0 + T.z1) / 2); deco(1.16, .3, T.z1 - T.z0, 0xd83a4a, T.x, T.y - .75, (T.z0 + T.z1) / 2, 0, false);
   let last = 205;
   for (let z = 222; z < T.z1 - 2; z += 3) {

@@ -2,6 +2,7 @@
 // fin, pieza a pieza y con las mismas reglas que el cronómetro (pasar por el centro y salir por el lado bueno). Primero prueba cada pieza
 // por cinco carriles (mala: ninguno pasa; justa: solo uno) y luego da la vuelta entera del tirón (DISENO.md §3).
 // Resultado en window.__autotest = { done, fallos, zonas: { terminal: { ok, tiempo, reintentos, malas, justas } } } y en la consola ([CIRCUITO]).
+import { backPieces } from '../airport/air-arenas.js';
 const V = 21, LANES = [0, 4.5, -4.5, 9, -9], STUCK = 3;
 
 export function createCircuitTest({ K, getS, step, clearHitstop, placeAt, NAV, reindex, boxes, surfs, rails }) {
@@ -42,6 +43,7 @@ export function createCircuitTest({ K, getS, step, clearHitstop, placeAt, NAV, r
       good.push(ok); const f = { pieza: p.idx + 1, celda: p.cell.join(), carriles: ok.join(' '), choca: bad }; if (!ok.length) malas.push(f); else if (ok.length < 2) justas.push(f);
     }
     // 2 · la vuelta entera del tirón, sin parar entre piezas; si un carril no sale, se repite desde la entrada por otro (cuenta como reintento)
+    if (REC) for (const p of backPieces(z, ps.length)) { ps.push(p); good.push(LANES); }   // la vuelta por la calle también se graba
     const clock = { t: 0 }, reintentos = [], ruta = []; placeAt(ps[0].entry);
     for (const p of ps) { const s0 = getS(), from = { x: s0.x, y: s0.y, z: s0.z, yaw: s0.yaw }, v0 = [s0.vx, s0.vz]; let k = 0; for (const l of [...good[p.idx], ...(REC ? LANES : []), null]) { if (l === null) { if (p.next) placeAt(p.next.entry); break; } log = REC ? [] : null; const r = yield* drive(p, l, clock); if (!r) { if (REC) ruta.push(log); break; } reintentos.push(p.idx + 1 + ':' + l + '@' + r); const go = REC && ++k < LANES.length; placeAt(go ? from : p.entry); if (go) { getS().vx = v0[0]; getS().vz = v0[1]; } } }
     return { ok: !malas.length, tiempo: +clock.t.toFixed(1), reintentos, malas, justas, ...(REC && { ruta: pack(ruta) }) };

@@ -49,3 +49,15 @@ export const arenaPieces = () => ARENA_ZONES.flatMap(zone => { const A = ARENAS[
   const entry = idx ? { x: via[0][0], z: via[0][1], yaw: yin, ...(y && { y }) } : { ...A.entry };
   return { zone, idx, n, cell, cx, cz, yin, yout, din: [Math.sin(yin), Math.cos(yin)], dout: [Math.sin(yout), Math.cos(yout)], entry, sea: false, r0: 0, r1: 0, r: A.r, via: dense(via), bare: true };
 }); });
+
+// VUELTA POR LA CALLE: un circuito abierto que se queda corto para un duelo se cierra volviendo por las calles de su propia zona, sin construir nada.
+// Pasos sin pieza que solo ven los duelos y el coche que graba los recorridos: [centro por el que se pasa, rumbo de salida, trazada]. En llegadas,
+// junto a la rampa de salidas (por fuera de sus pilares) y entre las dos barras de la calle de la terminal.
+const BACK = {
+  llegadas: [
+    [[130, 640], N, [[104, 562], [116, 563], ...arc(118, 575, 12, PI, PI / 2), [130, 620], [130, 640], [130, 668]]],
+    [[20, 679.6], W, [[130, 660], ...arc(119, 668.6, 11, PI / 2, 0), [90, 679.6], [20, 679.6], [-20, 679.6]]],
+    [[-60, 679.6], W, [[-20, 679.6], [-60, 679.6], [-84, 679.6]]],
+  ],
+};
+export const backPieces = (zone, n0) => (BACK[zone] || []).map(([[cx, cz], yout, via], k) => ({ zone, idx: n0 + k, cell: [Math.round(cx / CELL), Math.round(cz / CELL)], cx, cz, yin: yout, yout, din: [Math.sin(yout), Math.cos(yout)], dout: [Math.sin(yout), Math.cos(yout)], entry: { x: via[0][0], z: via[0][1], yaw: yout }, r0: 0, r1: 0, r: 10, via: dense(via), bare: true }));

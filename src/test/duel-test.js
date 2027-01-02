@@ -25,7 +25,7 @@ export function createDuelTest({ K, getS, step, clearHitstop, placeAt, RIV, RETO
       if (f % 240 === 0) yield; if (f > 9000) return { fin: 'no acaba' };
     }
     const g = d.g === d.gates.length;
-    return { fin: RIV.last, t: +d.t.toFixed(1), pasos: d.g + '/' + d.gates.length, dif: Math.round(d.me - d.rs), largo: Math.round(d.ss.at(-1) - d.s0), salto: +salto.toFixed(2), lento: +lento.toFixed(1), rojo: +rojo.toFixed(1), resets, v: +((d.rs - d.s0) / d.t).toFixed(1), marcado: (RIV.won[r.z] === 1) === (g || w0[r.z] === 1) };
+    return { fin: RIV.last, t: +d.t.toFixed(1), pasos: d.g + '/' + d.gates.length, dif: Math.round(d.me - d.rs), largo: Math.round(d.ss.at(-1) - d.s0), salto: +salto.toFixed(2), lento: +lento.toFixed(1), rojo: +rojo.toFixed(1), resets, v: +((d.rs - d.s0) / d.t).toFixed(1), marcado: (RIV.won[r.z] === 1) === (g || w0[r.z] === 1), ...(RIV.last === 'anulado' && { donde: [getS().x, getS().y, getS().z].map(Math.round) }) };
   }
   function* extra() {
     const o = {}, r = RIV.list.find(q => q.z === 'parque');

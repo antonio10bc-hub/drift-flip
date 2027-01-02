@@ -79,7 +79,7 @@ export function createFinalFilm(H) {
       on() { const g = H.S().grind; C.r = g.r; C.dir = g.dir; C.t = g.t + g.dir * f.gap; C.v = 34; C.free = null; C.hide = false; C.up = C.roll = C.spin = 0; this.at = C.t + C.dir * 74; cero(0); white(); H.horn(); sfx('ceroLlega'); setTitle = false; },
       go(u, dt) { cero(dt); if (u > .17 && !setTitle) { setTitle = true; title('JEFE FINAL', 'CERO', ''); sfx('ceroTitulo'); shake = .35; } },
       cam(u) { rail(C.r, this.at, 3.1 * C.dir, .9, P); look(P, L.set(W.x, W.y + 1.3, W.z), mix(24, 46, ease(u))); } },
-    talk(LINES.cero.uno),
+    talk(f.fase ? LINES.cero.dos.slice(1) : LINES.cero.uno),
     { d: 3.4,   // la lección: salta girando, cae en la barra y sale disparado
       on() { noTitle(); C.v = 24; this.t0 = C.t; this.x = 0; this.land = false; chip((KEYS || '') + '<b>SALTA Y VUELVE A CAER EN LA BARRA</b>'); },
       go(u, dt) { const k = clamp((u - .2) / .3, 0, 1); if (k > 0 && !this.jump) { this.jump = true; sfx('ceroSalta'); burst(W, 12, [0xffffff], .5); } C.up = Math.sin(k * Math.PI) * 4.4; C.roll = ease(k) * TAU * (k < 1 ? 1 : 0);

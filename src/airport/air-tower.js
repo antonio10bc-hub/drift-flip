@@ -5,7 +5,7 @@
 // lanzamiento, si hay un avión a tiro, el salto se corrige hacia el último que alcances (cuantos más queden por delante, más larga la cadena);
 // de cada lomo se salta al siguiente y el primero te deja en la cubierta. Un truco a medias al llegar hace fallar el enganche.
 import * as THREE from 'three';
-import { AIR_DZ } from '../city/city-grid.js';
+import { AIR_DZ, TERM_H } from '../city/city-grid.js';
 import { TAU, clamp } from '../core/math.js';
 import { avion, enGrupo } from '../city/modelos.js';
 
@@ -51,7 +51,7 @@ export function buildTower(K) {
   L.boosts = [{ a: 15, b: L.len - .5 }];
   for (const f of [.42, .62, .86]) { const [px, pz, h] = LAUNCH[Math.floor(f * (LAUNCH.length - 1))]; for (const s of [-1, 1]) { const qx = px - Math.sin(DIR) * s * 2.2, qz = pz + Math.cos(DIR) * s * 2.2; B.box(.9, h - 1, .9, 0x8a92a0, qx, (h - 1) / 2, qz, -DIR); K.boxes.push({ x: qx, z: qz, hw: .45, hd: .45, h: h - 1, floor: false }); } B.box(.6, .6, 5.2, 0x8a92a0, px, h - 1, pz, -DIR); }
   // TIROLINA a la cubierta de la terminal
-  const zip = [], a0 = [X + 3, Z - 10, top + .25], b0 = [-66, 728 + AIR_DZ, 16]; for (let i = 0; i <= 14; i++) { const t = i / 14; zip.push([a0[0] + (b0[0] - a0[0]) * t, a0[1] + (b0[1] - a0[1]) * t, a0[2] + (b0[2] - a0[2]) * t - Math.sin(t * Math.PI) * 9]); }
+  const zip = [], a0 = [X + 3, Z - 10, top + .25], b0 = [-66, 728 + AIR_DZ, TERM_H + .6]; for (let i = 0; i <= 14; i++) { const t = i / 14; zip.push([a0[0] + (b0[0] - a0[0]) * t, a0[1] + (b0[1] - a0[1]) * t, a0[2] + (b0[2] - a0[2]) * t - Math.sin(t * Math.PI) * 9]); }
   Object.assign(rail(zip, true), { label: '¡TIROLINA A LA TERMINAL!', comboName: 'TIROLINA', comboPts: 300, straight: true });
   anchors.push({ type: 'tower', x: X, z: Z });
   return L;
@@ -138,7 +138,7 @@ export function makeSquadron(H) {
     }
     const full = run && run.n >= N; s.vx += r.vx; s.vz += r.vz; const sp = Math.hypot(s.vx, s.vz) || 1;
     const tx = clamp(s.x + s.vx / sp * 60, -80, 85), tz = 596 + AIR_DZ, D = Math.hypot(tx - s.x, tz - s.z);
-    if (D < 230) { const T = clamp(D / 62, 1.1, 2.6); takeoff(s.vx, 0, s.vz); s.railCd = .5; steer(tx, 15.6, tz, T); sq = { end: true, t: T, tx, tz }; } else { takeoff(s.vx * .8, 9, s.vz * .8); s.railCd = .4; }
+    if (D < 230) { const T = clamp(D / 62, 1.1, 2.6); takeoff(s.vx, 0, s.vz); s.railCd = .5; steer(tx, TERM_H + .2, tz, T); sq = { end: true, t: T, tx, tz }; } else { takeoff(s.vx * .8, 9, s.vz * .8); s.railCd = .4; }
     if (full) showTrick('¡ESCUADRILLA COMPLETA!', addCombo('ESCUADRILLA COMPLETA', 3000)); else showTrick('¡SALTO DEL AVIÓN!', addCombo('PARACAIDISTA', 800));
     run = null; return true;
   }
@@ -161,7 +161,7 @@ export function makeSquadron(H) {
     if (!sq) return;
     if (s.grind || s.wall || s.grounded || s.chute) { sq = null; return; }
     sq.t -= dt;
-    if (sq.end) { if (sq.t > .15) steer(sq.tx, 15.6, sq.tz, sq.t); else sq = null; return; }
+    if (sq.end) { if (sq.t > .15) steer(sq.tx, TERM_H + .2, sq.tz, sq.t); else sq = null; return; }
     const { p, rel } = sq, tr = s.trick;
     if (sq.t > dt * 1.5) { const q = spot(p.k, J.t + sq.t, -LEN / 2 + 2.5); steer(q.x, q.y - .25, q.z, sq.t); return; }
     sq = null; if (tr && !tr.done && tr.t / tr.T.dur < .5) { s.railCd = .3; return; }   // truco a medias: se pasa de largo

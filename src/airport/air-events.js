@@ -3,7 +3,7 @@
 //   EL PANEL DE SALIDAS: cuenta atrás real del avión de carga, la escuadrilla y el tren, repetido por la terminal, la cubierta y la pista.
 //   LA EMERGENCIA: de vez en cuando aterriza un avión con un motor ardiendo, acuden los bomberos y la espuma deja la pista resbaladiza.
 import * as THREE from 'three';
-import { AIR_DZ } from '../city/city-grid.js';
+import { AIR_DZ, TERM_H } from '../city/city-grid.js';
 import { bodyKit } from './air-convoys.js';
 import { clamp } from '../core/math.js';
 import { LINEA, avion, bomberos, enGrupo, rueda } from '../city/modelos.js';
@@ -12,7 +12,7 @@ const WHITE = 0xf0f2f4, INK = 0x0f0f1b, YEL = 0xf2c230, RED = 0xd83a4a, GLASS = 
 const ZC = 970 + AIR_DZ;                                                     // eje de la pista
 export const DUEL = { x0: -165, x1: 215, z: ZC - 25, w: 8.4 };               // carril junto a la pista: parrilla y meta
 // paneles: [x, y, z, rumbo al que miran, ancho, dos caras, altura de los postes (0 = colgado)]
-const BOARDS = [[56, 11.9, 685.2, Math.PI, 19, false, 0], [-56, 11.9, 685.2, Math.PI, 19, false, 0], [0, 11.6, 775, Math.PI, 17, true, 0], [0, 21.5, 774.6, Math.PI, 17, true, 15.4], [-128, 7.6, ZC - 37, -HP, 13, true, .001]];
+const BOARDS = [[56, 11.9, 685.2, Math.PI, 19, false, 0], [-56, 11.9, 685.2, Math.PI, 19, false, 0], [0, 11.6, 775, Math.PI, 17, true, 0], [0, TERM_H + 6.1, 774.6, Math.PI, 17, true, TERM_H], [-128, 7.6, ZC - 37, -HP, 13, true, .001]];
 const RATIO = 288 / 640;
 
 // ---- lo fijo: carril, parrilla, meta y marcos de los paneles ----
@@ -30,7 +30,7 @@ export function buildEvents({ B }) {
     const H = W * RATIO, c = Math.cos(ry), s = Math.sin(ry), at = (u, v, o) => [x + u * c + o * s, y + v, zb - u * s + o * c], box = (w, h, d, col, u, v, o, hull = false, glow = false) => { const p = at(u, v, o); B.box(w, h, d, col, ...p, ry, hull, glow); };
     box(W + .8, H + .8, .5, 0x1a1c28, 0, 0, 0, true); box(W + .9, .22, .6, YEL, 0, H / 2 + .42, 0, false, true);
     const base = post > 1 ? post : 0; if (post) for (const u of [-W / 2 + .8, W / 2 - .8]) box(.5, y - H / 2 - base, .5, STEEL, u, -(y + H / 2 - base) / 2 , 0, true);
-    else for (const u of [-W / 3, W / 3]) box(.2, Math.max(.3, 14.8 - y - H / 2), .2, STEEL, u, (14.8 - y + H / 2) / 2, 0);
+    else for (const u of [-W / 3, W / 3]) box(.2, Math.max(.3, TERM_H - .6 - y - H / 2), .2, STEEL, u, (TERM_H - .6 - y + H / 2) / 2, 0);
   }
 }
 

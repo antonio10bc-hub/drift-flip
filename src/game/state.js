@@ -19,6 +19,7 @@ export const LIVE = {
   simT: 0, demoT: 0,   // reloj de la simulación y, con ella parada en el taller, el de la muestra de huellas
   physAcc: 0,   // tiempo que falta por simular: la física va a pasos fijos
   teleported: false, hitstop: 0,
+  blind: false,   // segunda fase de CERO: sin indicador de equilibrio (src/rivals/rivals.js)
   score: 0, bestDirty: false, bestSaveT: 0,   // score: no sale en pantalla; suma para el historial y el récord de la sesión
   selFirst: true, FIRST: false,   // selFirst: aún en el menú de entrada · FIRST: en el menú solo existe la CIUDAD y al entrar toca el yermo (DISENO.md §25)
   MAP_ID: 'ciudad', world: null,   // lugar elegido en el mapa del mundo · grupo donde se monta lo que se está construyendo

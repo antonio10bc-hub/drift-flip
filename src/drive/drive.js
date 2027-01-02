@@ -90,7 +90,7 @@ export function createDrive({
     let pT;
     if (S.vflip) { const p = clamp(S.vflip.t / S.vflip.dur, 0, 1); pT = -(1 - 2 * p) * 1.25; }
     else pT = S.lip ? .45 : S.manual ? -.3 : S.grounded ? clamp(-aF * .0075, -.09, .09) : S.grind ? S.grind.axle * .09 : S.chute ? Math.sin(S.chute.t * 1.7 + 1) * .06 : clamp(-Math.atan2(S.vy, Math.max(spd, 5)) * .5, -.4, .4);
-    let lT = S.grind ? S.grind.bal * .45 + Math.sin(performance.now() / 120) * .03 : S.manual ? S.manual.bal * .3 : S.lip ? S.lip.bal * .35 : S.grounded ? clamp(S.w * vf * .0055 + (S.drifting ? -Math.sign(vl) * .05 : 0), -.12, .12) : S.chute ? Math.sin(S.chute.t * 2.3 + 1) * -.08 : 0;
+    let lT = S.grind ? S.grind.bal * (LIVE.blind ? .8 : .45) + Math.sin(performance.now() / 120) * .03 : S.manual ? S.manual.bal * .3 : S.lip ? S.lip.bal * .35 : S.grounded ? clamp(S.w * vf * .0055 + (S.drifting ? -Math.sign(vl) * .05 : 0), -.12, .12) : S.chute ? Math.sin(S.chute.t * 2.3 + 1) * -.08 : 0;
     const fly = LIVE.DRONE?.on; if (fly) { pT = S.pT + Math.sin(LIVE.simT * 1.9) * .018; lT = S.lT + Math.sin(LIVE.simT * 1.3) * .022; }
     const CF = fly ? FLY : CAR.fx;   // cada clase se mueve a su manera (solo lo visual): el truck se mece, el deportivo va duro, las rarezas son de gelatina
     S.pitchV += (CF.k * (pT - S.pitch) - CF.c * S.pitchV) * dt; S.pitch += S.pitchV * dt;

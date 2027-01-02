@@ -2,9 +2,11 @@
 // lenta, su nombre y a correr hasta la bandera, sin menú ni cuenta atrás. Ganas y el territorio es tuyo. Con todos, CERO espera en la barra infinita.
 // Van por recorridos grabados con la física real (src/rivals/rival-routes.js), así que no atraviesan paredes; aquí solo se decide a qué ritmo.
 import { LINES } from './boss-lines.js';
+import { LIVE } from '../game/state.js';
 import * as THREE from 'three';
 import { rig } from '../core/rig.js';
 import { ROUTES } from './rival-routes.js';
+import { backPieces } from '../airport/air-arenas.js';
 import { RIVAL, CERO, emblemSvg, drawEmblem } from './rivals-data.js';
 import { createAura } from './rival-fx.js';
 import { createUniverse } from './universe.js';
@@ -21,6 +23,7 @@ const RING_GAP = 160, RING_T = 65;       // CERO: ventaja al salir y tiempo para
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), dec = c => c === 126 ? 92 : c;
 
 // D: { group, makeCar, part, pieces(), groundH, gravity, railAt, ring, spawn, V, angDiff, sfx, pop, slow(x, y, z), traffic, healRails(), score(n), meter, stats, el: { hud, card }, guide(p | null), inside(x, z) → zona }
+const LAPS = { carga: 2 };   // vueltas de su duelo, si una se queda corta
 const OLD = ['parque', 'centro', 'poligono', 'puerto', 'nudo', 'terminal', 'llegadas', 'hangares', 'pistas', 'carga', 'hoteles', 'mercado'];   // los 12 primeros
 export function createRivals(D) {
   const won = (() => { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && typeof o === 'object' ? o : {}; } catch { return {}; } })();   // { zona: 1 (vencido) | 0 (visto), cero, n: duelos }
@@ -32,7 +35,7 @@ export function createRivals(D) {
 
   // ---------- recorrido de cada zona: puntos cada 2 m, largo acumulado, velocidad que admite cada curva y dónde está el centro de cada pieza ----------
   function route(z) {
-    const [o, ends, str] = ROUTES[z], ps = D.pieces().filter(p => p.zone === z && p.idx >= 0).sort((a, b) => a.idx - b.idx), closed = ps.at(-1).next === ps[0], P = [[...o, 0]];
+    const [o, ends, str] = ROUTES[z], ps = D.pieces().filter(p => p.zone === z && p.idx >= 0).sort((a, b) => a.idx - b.idx), back = backPieces(z, ps.length), closed = !!back.length || ps.at(-1).next === ps[0], P = [[...o, 0]]; ps.push(...back);   // back: la vuelta por la calle que cierra un recorrido abierto
     for (let i = 0, a = P[0]; i < str.length; i += 4) { a = [0, 1, 2].map(k => a[k] + dec(str.charCodeAt(i + k)) - 81).concat(+str[i + 3]); P.push(a); }
     for (const p of P) for (let k = 0; k < 3; k++) p[k] /= 10;
     if (closed) { const a = P.at(-1), b = P[0], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 2)); for (let k = 1; k <= n; k++) P.push([0, 1, 2].map(i => a[i] + (b[i] - a[i]) * k / n).concat(0)); }
@@ -46,7 +49,7 @@ export function createRivals(D) {
     for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * 22 * (s[i + 1] - s[i])));
     const turn = Float32Array.from(P, (_, i) => { let q = 0; for (let j = -2; j <= 2; j++) { const a = at(i + j - 2), b = at(i + j), c = at(i + j + 2); q += D.angDiff(Math.atan2(c[0] - b[0], c[2] - b[2]), Math.atan2(b[0] - a[0], b[2] - a[2])) / Math.max(1, Math.hypot(c[0] - a[0], c[2] - a[2]) / 2); } return clamp(q / 5, -.2, .2); });   // curvatura (rad/m), ya suave
     const mid = ps.map((p, k) => { let b = 0, bd = 1e9; for (let i = k ? ends[k - 1] : 0; i <= ends[k]; i++) { const d = Math.hypot(P[i][0] - p.cx, P[i][2] - p.cz); if (d < bd) { bd = d; b = i; } } return s[b]; });
-    const T = { P, s, v, turn, L: s[n - 1], closed, ps, mid }; T.n = lenOf(T); T.flat = i => flat(i);
+    const T = { P, s, v, turn, L: s[n - 1], closed, ps, mid }; T.n = LAPS[z] ? ps.length * LAPS[z] : lenOf(T); T.flat = i => flat(i);
     T.gate = mid.map((m, k) => { const p = P[s.findIndex(q => q >= m)]; return { ...ps[k], cx: p[0], cz: p[2] }; });   // cada paso, por donde va el recorrido y no en el centro exacto de la casilla: hay piezas que se cruzan por un lado
     // en los abiertos espera donde aún cabe un duelo entero, y siempre en el suelo: subido a una barra no se le puede dar de frente
     const flat = i => { for (let k = -4; k <= 4; k++) { const p = P[clamp(i + k, 0, n - 1)]; if (p[3] || Math.abs(p[1] - P[i][1]) > .3) return false; } return true; };
@@ -239,8 +242,14 @@ export function createRivals(D) {
   const NEAR = 17, LOAD = .45, KICK = 260, FADE = .75, AWAY = 150; let BF = null, seenB = false, inFilm = false;   // a cuántos metros salta · cuánto carga · cuánto corre de más y en cuánto se le pasa (KICK × FADE = metros que gana). Si ibas más rápido que él, sale además con tu velocidad: la ventaja es la misma para todos. AWAY: a cuánto queda tras la película del primero
   let ringRun = null, ringCd = 0, tipT = 0, UNI = null; const seenF = [];
   const phase = () => won.f2 === 1 ? 1 : 0;   // f2: ya le alcanzaste en la ciudad. Si pierdes en el aeropuerto, se repite desde ahí
+  // en la segunda, su agujero negro se traga el indicador de equilibrio (#bal): queda un rastro y hay que mirar cuánto se inclina el coche, que se inclina más (LIVE.blind, src/drive/drive.js)
+  function blind() {
+    const on = ringRun?.i === 1; if (on !== LIVE.blind) { LIVE.blind = on; document.body.classList.toggle('hoyo', on); if (!on) document.body.classList.remove('hoyo-in'); }
+    if (on && ringRun.t > 2.400) document.body.classList.remove('hoyo-in');
+  }
   function chase(i, G) { boss.fx?.world(false);   // empieza a correr: los dos en la barra y él por delante
     const p = PHASE[i]; G.spd = Math.max(26, Math.min(G.spd, 34)); ringRun = { i, t: 0, off: 0, dir: G.dir, v: G.spd, g: G, idle: 0, tricks: 0, esc: 0, load: 0, b: 9 }; BF ??= createBoostFx(D); UNI ??= createUniverse({ scene: D.scene, camera: D.camera, railAt: D.railAt, car: D.body, keep: () => [boss.C.car, boss.sh, ...boss.fx.parts, ...BF.parts, FX.mark] }); Object.assign(boss, { t: G.t + G.dir * p.gap, prev: null, tr: null, lean: 0, pitch: 0, roll: 0, on: false }); show(boss, true);
+    if (i) { document.body.classList.add('hoyo-in'); D.sfx('ceroCarga', 1); D.pop('SIN INDICADOR: MIRA CÓMO SE INCLINA TU COCHE', '#8a5cff'); } blind();
     hud(true, boss); el.hud.querySelector('b').textContent = 'CERO · ' + (i + 1) + '/2'; D.sfx('claxon', CERO.cfg.claxon); D.sfx('jefe', 'cero');
   }
   // con él a tiro: carga, estallido y ventaja nueva. Mientras tanto no se le puede tocar
@@ -260,7 +269,7 @@ export function createRivals(D) {
     if (q.b < 9) { boss.v = Math.max(boss.v, q.v + (q.over || 0) * Math.exp(-q.b / 1.600) + KICK * Math.exp(-q.b / FADE)); if (q.b > 2.200 && q.b - dt <= 2.200 && q.esc === p.esc) { D.pop('YA NO LE QUEDA TURBO: ¡A POR ÉL!', '#ffd21f'); D.sfx('ceroVacio'); } }
     return !q.load && q.b > 1.200 && q.esc >= p.esc;   // ¿se le puede tocar?
   }
-  function film(kind, i, o = {}) { BF?.stop(); UNI?.stop(); const p = PHASE[i]; hud(false); D.tip?.(''); FX.boss(null); el.card.hidden = true; cardT = 0; body(boss); if (o.full || kind === 'huye' || kind === 'gana') boss.fx.world(true); D.finale({ kind, ring: p.ring(), gap: p.gap, T: p.T, ...o }); }
+  function film(kind, i, o = {}) { BF?.stop(); UNI?.stop(); const p = PHASE[i]; hud(false); D.tip?.(''); FX.boss(null); el.card.hidden = true; cardT = 0; body(boss); if (o.full || kind === 'huye' || kind === 'gana') boss.fx.world(true); D.finale({ kind, fase: i, ring: p.ring(), gap: p.gap, T: p.T, ...o }); }
   const ZERO = () => ({ id: 'cero', cfg: CERO.cfg, name: CERO.name, color: '#fff', top: 'DUELO FINAL' });
   function caught(S) {
     const q = ringRun, p = PHASE[q.i], spd = S.grind?.spd || 30; ringRun = null; D.mount(p.ring(), boss.t - q.dir * 4.600, q.dir, spd);
@@ -303,7 +312,7 @@ export function createRivals(D) {
 
   // ---------- cada paso de la simulación (60 por segundo) ----------
   function step(dt, S, quiet) {   // quiet: hay un reto del día en marcha (src/rivals/reto.js): nadie te busca ni te corta el paso. Si es una zona, su jefe espera justo tras la salida del reto y se quita
-    clock += dt; if (safe && Math.hypot(S.x - safe.x, S.z - safe.z) > SAFE) safe = null; crumb(S); const sp = Math.hypot(S.vx, S.vz); if (sp > 5) { drove += dt; D.meter.drive(dt); }
+    blind(); clock += dt; if (safe && Math.hypot(S.x - safe.x, S.z - safe.z) > SAFE) safe = null; crumb(S); const sp = Math.hypot(S.vx, S.vz); if (sp > 5) { drove += dt; D.meter.drive(dt); }
     for (const r of list) { r.prev = r.on || r === duel?.r ? pose(r) : null; r.cd = Math.max(0, r.cd - dt); } boss.prev = boss.on ? pose(boss) : null;
     if (!quiet && !duel && !hunt && !ringRun) maybeHunt(S, D.inside(S.x, S.z));
     if (hunt) huntStep(dt, S);
