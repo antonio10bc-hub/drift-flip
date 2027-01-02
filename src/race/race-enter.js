@@ -23,6 +23,15 @@ export function createRaceEnter({
   // último coche montado de cada clase: al entrar en la copa de otra clase te lo pone
   const CLSCAR = (() => { try { return JSON.parse(localStorage.getItem('driftflip.porclase')) || {}; } catch (e) { return {}; } })();
   function rememberCar() { CLSCAR[CAR.cfg.clase] = { ...CAR.cfg }; try { localStorage.setItem('driftflip.porclase', JSON.stringify(CLSCAR)); } catch (e) {} }
+  // en la copa de otra clase corres con un coche prestado: el tuyo se guarda aparte y vuelve al salir. Si se cierra el juego a medias, al abrirlo ya sale el tuyo (src/car/car.js lee antes 'mio')
+  let own = null; const OWNK = 'driftflip.mio'; try { localStorage.removeItem(OWNK); } catch (e) {}
+  function setOwn(c) { own = c; try { if (c) localStorage.setItem(OWNK, JSON.stringify(c)); else localStorage.removeItem(OWNK); } catch (e) {} }
+  function ownBack() { if (!own) return; const c = own; setOwn(null); CAR.load(c); carChanged(); }
+  function cupCar(cls) {   // el coche con el que se corre: el tuyo si es de la clase (o es carrera libre); si no, el último que llevaste de ella
+    if (!cls || (own || CAR.cfg).clase === cls) { ownBack(); return; }
+    if (CAR.cfg.clase === cls) return;
+    if (!own) { rememberCar(); setOwn({ ...CAR.cfg }); } CAR.load(CLSCAR[cls] || { clase: cls, ...CLASES[cls].base }); carChanged();
+  }
   const saveRec = () => { try { localStorage.setItem('driftflip.circuitos', JSON.stringify(RACE.rec)); } catch (e) {} };
   const raceGroup = new THREE.Group(); raceGroup.visible = false; scene.add(raceGroup);
   const WATER = CITY.water; const CALM_SEA = seaMat({ calm: true });   // el canal y el estanque del parque: agua quieta
@@ -62,8 +71,7 @@ export function createRaceEnter({
     if (RACE.on && RACE.id === id && !RACE.done) raceLeft('reinicia');
     if (RACE.on && RACE.id !== id) exitRace(true);
     buildRaceOnce(id);
-    if (cls && CAR.cfg.clase !== cls) { rememberCar(); CAR.load(CLSCAR[cls] || { clase: cls, ...CLASES[cls].base }); carChanged(); }   // copa: con tu coche de esa clase
-    RACE.cls = cls; if (RACE.rivCls !== cls) { RACE.riv.restyle(cls); RACE.rivCls = cls; }
+    RACE.cls = cls; cupCar(cls); if (RACE.rivCls !== cls) { RACE.riv.restyle(cls); RACE.rivCls = cls; }
     if (!RACE.on) {
       RACE.back = { x: S.x, z: S.z, yaw: S.yaw };
       RACE.city = swapSets(RACE.set); RACE.on = true;
@@ -79,7 +87,7 @@ export function createRaceEnter({
     RACE.set = swapSets(RACE.city); RACE.on = false; RACE.done = null; RACE.slow = 0; if (LATE.KP.m) LATE.KP.m.visible = false;
     cityWorld.visible = true; if (WATER) WATER.visible = true; ground.visible = true; raceGroup.visible = false; LATE.RHUD.hide();
     setLook(RND.getBase()); clearSkids(); clearParts(); REC.clear(); FXL.clear(); AU.reset();
-    if (keep) return;
+    if (keep) return; ownBack();
     const b = RACE.back || CITY.spawn; placeAt({ x: b.x, z: b.z, yaw: b.yaw }); S.combo = null; elCombo.hidden = true;
   }
   const raceId = () => ({ circuito: RACE.id, copa: RACE.cls || 'libre' }), raceLeft = how => METER.track('race_left', { ...raceId(), como: how, vuelta: RACE.lapN + 1, segundos: Math.round(RACE.t - (RACE.t0 || 0)) });
@@ -100,5 +108,5 @@ export function createRaceEnter({
     const p = CL[(i + 2) % n]; placeAt({ x: p.x, z: p.z, yaw: p.h, y: p.y + 1 }); RACE.idx = i; AU.sfx('ui', 'part');
   }
 
-  return { LAPS, rk, CLSCAR, rememberCar, saveRec, raceGroup, WATER, CALM_SEA, swapSets, enterRace, exitRace, raceId, raceRespawn };
+  return { LAPS, rk, CLSCAR, rememberCar, keepCar: () => setOwn(null), saveRec, raceGroup, WATER, CALM_SEA, swapSets, enterRace, exitRace, raceId, raceRespawn };
 }

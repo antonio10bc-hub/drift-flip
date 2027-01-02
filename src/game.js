@@ -147,7 +147,7 @@ const LATE = {
   get lettersFx() { return lettersFx; }, get lipStart() { return lipStart; }, get lipStep() { return lipStep; }, get mine() { return mine; },
   get openChute() { return openChute; }, get openCreator() { return openCreator; }, get goNext() { return goNext; }, get nextCircuit() { return nextCircuit; }, get openSel() { return openSel; }, get selPick() { return selPick; }, get placeAt() { return placeAt; },
   get pullIn() { return pullIn; }, get raceGroup() { return raceGroup; }, get raceRescue() { return raceRescue; }, get raceRespawn() { return raceRespawn; },
-  get railBroken() { return railBroken; }, get railKick() { return railKick; }, get rememberCar() { return rememberCar; }, get restartPiece() { return restartPiece; },
+  get railBroken() { return railBroken; }, get railKick() { return railKick; }, get rememberCar() { return rememberCar; }, get keepCar() { return keepCar; }, get restartPiece() { return restartPiece; },
   get segHit() { return segHit; }, get showTrick() { return showTrick; }, get spawn() { return spawn; }, get startFirst() { return startFirst; },
   get syncPrevPose() { return syncPrevPose; }, get toggleSet() { return toggleSet; }, get trailOn() { return trailOn; }, get tryWall() { return tryWall; },
   get turboHud() { return turboHud; }, get turboKick() { return turboKick; }, get updateSkyClock() { return updateSkyClock; },
@@ -334,7 +334,7 @@ const { mmX, MMS, MMA, drawMini } = createMinimapView({ RND, gl, scene, LOOKS, s
 const ZKEY = '1234567890HM';   // tecla de cada zona en el mapa
 const { goReto, SHARE, retoReady, goZone } = createMenuActions({ zoneMsg, pop, STATS, ZNAME, METER, placeAt, LATE });
 // ---------- CIRCUITOS DEL MUNDO (src/race/circuits.js + src/race/race.js): carrera de 3 vueltas contra 9 rivales, cada circuito en su escena ----------
-const { LAPS, rk, CLSCAR, rememberCar, saveRec, raceGroup, WATER, CALM_SEA, swapSets, enterRace, exitRace, raceId, raceRespawn } = createRaceEnter({
+const { LAPS, rk, CLSCAR, rememberCar, keepCar, saveRec, raceGroup, WATER, CALM_SEA, swapSets, enterRace, exitRace, raceId, raceRespawn } = createRaceEnter({
   RAND, RND, scene, grad, BOX, glow, part, setLook, raceLook, ground, cityWorld, boxes, surfs, rails, reindex, unindex, platform, kicker, slope, tint,
   qp, railPath, railAt, buildRails, groundH, CITY, CAR, carChanged, REC, FXL, spawn, dustRing, clearSkids, clearParts, AU, railRestoreAll, elCombo,
   zoneMsg, METER, ARROW, placeAt, LATE,

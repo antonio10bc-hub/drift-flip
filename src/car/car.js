@@ -53,7 +53,7 @@ export function makeCar(part0, opt = {}) {   // opt.cfg: config fija; opt.persis
     wheels.push({ piv, cam, sp, front: z > 0, side: Math.sign(x), z });
   }
   let cfg;
-  if (opt.cfg) cfg = norm(opt.cfg); else { let s = null; try { s = JSON.parse(localStorage.getItem('driftflip.car') || 'null'); } catch {} cfg = norm(s); }
+  if (opt.cfg) cfg = norm(opt.cfg); else { let s = null; try { s = JSON.parse(localStorage.getItem('driftflip.mio') || localStorage.getItem('driftflip.car') || 'null'); } catch {} cfg = norm(s); }
 
   let baked = [], pts = {}, noSave = false;   // noSave: vista previa del taller (no se guarda)
   const R = { neonHex: 0x40e0ff, headTint: 0xffffff, tune: { drift: 1, spin: 1, turbo: 1 } };

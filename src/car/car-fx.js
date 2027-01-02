@@ -52,7 +52,7 @@ export function createCarFx({ scene, groundH, CAR, car, exL, exR, applyLights, z
   function carChanged() {
     if (GR.on && GR.hu !== CAR.cfg.huella) { GR.hu = CAR.cfg.huella; GR.demo = LATE.trailOn() ? 0 : null; LATE.TRL.clear(); }
     LATE.AU.setCar(CAR.cfg); if (LIVE.LIGHT_C) applyLights(LIVE.LIGHT_C); LATE.rememberCar(); LIVE.CREATOR?.mine();   // modo creador: este pasa a ser «tu coche» (al salir vuelve este)
-    if (RACE.on && RACE.cls && CAR.cfg.clase !== RACE.cls) { RACE.cls = null; zoneMsg('CARRERA LIBRE'); }   // cambiar de clase en plena copa la convierte en libre
+    if (RACE.on && RACE.cls && CAR.cfg.clase !== RACE.cls) { RACE.cls = null; LATE.keepCar(); zoneMsg('CARRERA LIBRE'); }   // cambiar de clase en plena copa la convierte en libre, y el que has elegido pasa a ser el tuyo
   }   // voz del motor y color de faros del coche recién montado
 
   return { FXC, _nc2, carFx, classFx, confetti, carChanged };

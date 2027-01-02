@@ -216,7 +216,7 @@ export function createCreator({ glCanvas, setOut, AU, CAR, FXK, isRP, replay, fi
   return {
     get on() { return ON; }, get paused() { return ON && PANEL; }, get rec() { return !!rec; },
     get canvas() { return cv; }, get tag() { return FMT[fmt].tag; },
-    toggle, key, compose,
+    toggle, key, compose, exit,
     mine() { if (!ON) return; orig = { ...CAR.cfg }; if (list[0]) { list[0].cfg = orig; idx = 0; } },
   };
 }

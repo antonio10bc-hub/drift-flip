@@ -8,7 +8,7 @@ const vis = q => { const e = $(q); return !!e && !e.hidden && getComputedStyle(e
 const click = q => { const e = typeof q === 'string' ? $(q) : q; if (!e) throw new Error('no hay botón ' + q); e.click(); return w(90); };
 const hasta = async (f, s = 6) => { const t = performance.now(); while (!f()) { if (performance.now() - t > s * 1000) return false; await w(30); } return true; };
 const errs = []; addEventListener('error', e => errs.push(e.message)); addEventListener('unhandledrejection', e => errs.push('promesa: ' + e.reason)); { const ce = console.error; console.error = (...a) => { errs.push(a.map(String).join(' ').slice(0, 300)); ce(...a); }; }
-let base = null;   // cuántas cajas, barras y rampas tiene la ciudad: si al volver no cuadran, el mapa se ha mezclado con un circuito
+let mio = null, base = null;   // cuántas cajas, barras y rampas tiene la ciudad: si al volver no cuadran, el mapa se ha mezclado con un circuito
 
 export const foto = () => { const d = D(), R = d.RACE, P = d.PHOTO; return {
   sel: d.SEL.on, selv: vis('#sel'), tab: vis('#map'), aj: vis('#set'), ini: vis('#start'), taller: !d.garageEl.hidden || d.GR.on, rep: !!d.RP, foto: !!P.ph, volar: !!P.fly, race: R.on ? R.id + (R.cls ? '|' + R.cls : '') : '', done: !!R.done, hud: vis('#race'),
@@ -20,12 +20,14 @@ async function revisa(quiero) {   // quiero: 'ciudad' o 'circuito|clase'
   const d = D(), mal = [], f = foto(); if (d.DRONE.on && quiero === 'ciudad') d.DRONE.toggle(false);   // viajar volando te deja volando: no es un fallo
   for (const k of ['sel', 'selv', 'tab', 'aj', 'ini', 'taller', 'rep', 'foto', 'volar', 'duelo', 'reto', 'film', 'auto', 'done']) if (f[k]) mal.push(k);
   if (f.teclas) mal.push('tecla pegada ' + f.teclas);
-  if (/\b(sel|garage|replay|photo|hoyo)\b/.test(f.body)) mal.push('body ' + f.body);
+  if (/\b(sel|garage|replay|photo|hoyo|crv)\b/.test(f.body)) mal.push('body ' + f.body);
   if (quiero === 'ciudad') {
     if (f.race) mal.push('sigue en ' + f.race); if (f.hud) mal.push('HUD de carrera'); if (f.modo !== 'ciudad') mal.push('modo ' + f.modo);
     if (base && (d.rails.length !== base.r || d.surfs.length !== base.s || Math.abs(d.boxes.length - base.b) > 40)) mal.push(`mapa ${d.boxes.length}/${d.rails.length}/${d.surfs.length} y era ${base.b}/${base.r}/${base.s}`);
     d.placeAt(d.CITY.spawn); await w(150); const a = await anda(); if (a.m < 4) mal.push(`no anda ${a.m} m, ${a.sim} s`);
+    if (mio && d.CAR.cfg.clase !== mio) mal.push(`vuelve con un ${d.CAR.cfg.clase} y el suyo es ${mio}`);
   } else {
+    const cl = quiero.split('|')[1] || mio; if (mio && d.CAR.cfg.clase !== cl) mal.push(`corre con un ${d.CAR.cfg.clase} y tocaba ${cl}`);
     if (f.race !== quiero) mal.push(`está en «${f.race}»`); if (!f.hud) mal.push('sin HUD de carrera');
     const R = d.RACE; if (R.on) {
       if (!(R.cd > 0) || R.go !== null || R.lapN) mal.push(`no empieza de cero (cd ${(+R.cd).toFixed(1)}, go ${R.go}, vuelta ${R.lapN})`);
@@ -70,14 +72,14 @@ export const HACIA = {
 const B = () => CIRC().find(c => c !== A && c !== 'ciudad');
 export async function limpia() {   // vuelta a la ciudad a la fuerza, para que un fallo no estropee el siguiente recorrido
   const d = D(); for (const k in d.K) d.K[k] = false; for (let k = 0; k < 8; k++) { const f = foto(); if (f.sel || !(f.tab || f.aj || f.taller || f.rep || f.foto || f.volar || d.CREATOR?.on)) break; await cierra(); }
-  if (d.AUTO.on) d.AUTO.stop(); if (d.DRONE.on) d.DRONE.toggle(false); d.RIV.cancel(); d.RETO.cancel(); if (d.RACE.on || d.SEL.on) d.pick('ciudad'); d.RESULT.hide(); if (vis('#start')) $('#start').click(); d.placeAt(d.CITY.spawn); await w(250);
+  if (d.AUTO.on) d.AUTO.stop(); if (document.body.classList.contains('creator')) { d.openSel(true); await w(200); await tap('Escape', 200); } if (d.DRONE.on) d.DRONE.toggle(false); d.RIV.cancel(); d.RETO.cancel(); if (d.RACE.on || d.SEL.on) d.pick('ciudad'); d.RESULT.hide(); if (vis('#start')) $('#start').click(); d.placeAt(d.CITY.spawn); await w(250);
 }
-export async function flujos({ de = Object.keys(DE), a = Object.keys(HACIA), max = 55 } = {}) {
+export async function flujos({ de = Object.keys(DE), a = Object.keys(HACIA), max = 55 } = {}) {   // cada uno, unos 10 s: en tandas cortas y de una en una, para no calentar el ordenador
   const t0 = performance.now(), out = [], ok = [], pend = []; C_ ||= (await import('../menu/selector.js')).ISLANDS.map(c => c.id);
   await limpia(); const d = D(); base ||= { b: d.boxes.length, r: d.rails.length, s: d.surfs.length };
   for (const o of de) for (const h of a) {
     const n = o + ' → ' + h; if ((performance.now() - t0) / 1000 > max) { pend.push(n); continue; } const e0 = errs.length;
-    try { await limpia(); await DE[o](); const antes = foto(), q = await HACIA[h](); await w(150); if (q === 'nada') continue; let mal = q ? await revisa(q) : []; if (!q) { const f = foto(); if (f.race !== antes.race) mal.push('ESC cambia de sitio'); if (f.sel || f.tab || f.ini) mal.push('ESC no cierra'); } if (errs.length > e0) mal.push(...errs.slice(e0)); mal.length ? out.push(n + ': ' + mal.join(' · ')) : ok.push(n); } catch (e) { out.push(n + ': ¡! ' + e.message); }
+    try { await limpia(); mio = d.CAR.cfg.clase; await DE[o](); const antes = foto(), q = await HACIA[h](); await w(150); if (q === 'nada') continue; let mal = q ? await revisa(q) : []; if (!q) { const f = foto(); if (f.race !== antes.race) mal.push('ESC cambia de sitio'); if (f.sel || f.tab || f.ini) mal.push('ESC no cierra'); } if (errs.length > e0) mal.push(...errs.slice(e0)); mal.length ? out.push(n + ': ' + mal.join(' · ')) : ok.push(n); } catch (e) { out.push(n + ': ¡! ' + e.message); }
   }
   return { mal: out, bien: ok.length, pend, s: Math.round((performance.now() - t0) / 1000) };
 }
